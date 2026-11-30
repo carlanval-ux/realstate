@@ -67,6 +67,12 @@ final class PisosApiTransport implements PisosTransport
         return null;
     }
 
+    /** «Probar conexión»: lists the agency's listings (read only) to check the key and the user id. */
+    public function ping(): PisosResult
+    {
+        return $this->send(fn (PendingRequest $h) => $h->get($this->url('usuarios/'.(int) config('pisos.user_id').'/inmuebles')));
+    }
+
     private function url(string $path): string
     {
         return rtrim((string) config('pisos.base_url'), '/').'/'.$path.'?apiKey='.rawurlencode((string) config('pisos.api_key'));

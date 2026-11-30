@@ -7,7 +7,7 @@ namespace App\Providers;
 use App\Ai\AiClient;
 use App\Ai\Contracts\TextCompleter;
 use App\Console\Commands\TestClartoModules;
-use App\Filament\Pages\AiSettings;
+use AppFilamentPagesServiceProviders;
 use App\Models\PropertyText;
 use App\Modules\ClartoModules;
 use App\Portals\Pisos\PisosConnector;
@@ -36,7 +36,7 @@ final class ClartoModulesServiceProvider extends ServiceProvider
 
         ClartoModules::implement(ClartoModules::IDIOMAS,
             missingConfiguration: fn (): ?string => $this->app->make(TextCompleter::class)->missingConfiguration(),
-            settingsUrl: fn (): string => AiSettings::getUrl(),
+            settingsUrl: fn (): string => ServiceProviders::tabUrl('ia'),
         );
 
         // Official documents work today; the forms part comes with feat/formularios-firma.
@@ -57,12 +57,14 @@ final class ClartoModulesServiceProvider extends ServiceProvider
             missingConfiguration: fn (): ?string => config('firma.driver') !== 'docuseal' || blank(config('firma.docuseal.api_key')) || blank(config('firma.docuseal.webhook_secret'))
                 ? __('Simulation mode: real signatures need DocuSeal on the server (FIRMA_DRIVER=docuseal, DocuSeal API key and webhook secret).')
                 : null,
+            settingsUrl: fn (): string => ServiceProviders::tabUrl('firma'),
         );
 
         ClartoModules::implement(ClartoModules::PISOS,
             missingConfiguration: fn (): ?string => config('pisos.driver') !== 'api'
                 ? __('Simulation mode: real sends to pisos.com need the agency gateway credentials on the server (PISOS_DRIVER=api, PISOS_ENABLED, PISOS_API_KEY, PISOS_USER_ID).')
                 : PisosConnector::make()->refusal(),
+            settingsUrl: fn (): string => ServiceProviders::tabUrl('pisos'),
         );
 
         ClartoModules::implement(ClartoModules::CAPTACION,
@@ -76,6 +78,7 @@ final class ClartoModulesServiceProvider extends ServiceProvider
 
                 return $missing === [] ? null : __('GoHighLevel is not configured on the server: :vars.', ['vars' => implode(', ', $missing)]);
             },
+            settingsUrl: fn (): string => ServiceProviders::tabUrl('ghl'),
         );
     }
 

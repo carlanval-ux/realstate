@@ -157,14 +157,35 @@ a Google account whose e-mail address **matches** the one in the panel. You can 
 
 ## 8. Platform settings (administrators)
 
-* **Outgoing mail**: the mailbox from which the panel sends invitations and notifications (for example info@clarto.es on
-  Hostinger: smtp.hostinger.com, port 465, SSL). Use **Send test e-mail** after saving.
-* **Artificial intelligence**: OpenRouter key, writing and translation models, and **Test connection**. The
-  paid fallback is only used if you expressly authorise it.
+* **Service providers**: keys and settings of every external service (AI, WhatsApp, signing, SMS, GoHighLevel, TARMIO,
+  Factúralo, mail, Google, pisos.com), one tab each. See below.
 * **Site settings**: name, appearance and general details.
 * **WhatsApp**: link the company line by scanning the QR from its phone (WhatsApp → Linked devices), see number and status, reconnect, send a test, disconnect and edit the **reusable texts** (viewing, follow-up, signing link).
 * **Ajustes del informe semanal** (button in **Organisation → Informe semanal de socios**): partners with their area and
   WhatsApp, optional coordinator, reminder day and time and deadline (see «Partners' weekly report»).
+
+### Service providers
+
+**Platform settings → Service providers** has one tab per external service: **AI**, **WhatsApp**, **Signing
+(DocuSeal)**, **SMS**, **GoHighLevel**, **TARMIO**, **Factúralo**, **Mail** (outgoing and incoming mailbox), **Google**
+and **pisos.com**. Only administrators see it.
+
+* **At the top, the status**: «Configured» or what is missing, the mode of each switch (for example «Mode: Simulated»),
+  the last connection test (OK or why it failed, when and by whom) and the last change.
+* **Keys** are stored encrypted and never shown again; you will see «Saved ••••abcd» with the last 4 characters. To
+  change one, type the new one and press **Save**; if you leave the field empty, the current one is kept.
+* **The panel wins.** If a key or setting is not saved here, the server configuration is used (the one set with the
+  installation scripts). Under each field it says which one is in use. **Back to the server values** deletes what is
+  saved in that tab.
+* **Switches** (real or simulated mode, DocuSeal environment, «Sends enabled», «Test numbers only»…): if you change one,
+  saving shows what will change and asks you to confirm, because it decides whether anything is really sent.
+* **Test connection** checks with the saved values that the provider accepts the keys, without sending anything (for
+  mail it signs in but sends no message). Save before testing. SMS and Google have no test: a test SMS would be a real
+  send, and Google is tested by signing in with **Continue with Google**.
+* **Change log** (at the end of each tab): who changed what and when. For keys it only records «key replaced», never
+  the key.
+* The WhatsApp line (QR code, number, texts) is still linked in **Settings → WhatsApp**; the WhatsApp tab only holds
+  the connection to the WAHA server, which you do not need to touch.
 
 ## Issues and improvements
 
@@ -410,7 +431,7 @@ conversation on the right. WhatsApp messages from numbers that belong to no clie
 **commercial** ones only to clients who gave their **consent**. Each company sees only its own conversations.
 
 Today **SMS** are simulated (they do not reach the phone) until the provider is enabled; **e-mails** go out from the
-**Outgoing mail** mailbox, and e-mail replies arrive in that mailbox, not in the panel.
+outgoing mailbox (**Service providers → Mail**), and e-mail replies arrive in that mailbox, not in the panel.
 
 ## 9. Frequently asked questions
 
