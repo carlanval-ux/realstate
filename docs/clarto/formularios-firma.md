@@ -16,7 +16,7 @@ siga activo. La única plantilla sembrada es **ficticia** (`prueba-hoja-de-encar
 ficticia»); los documentos definitivos en castellano se añadirán cuando estén aprobados.
 
 Prueba de extremo a extremo: `php artisan clarto:firma-prueba` (DocuSeal y SMS simulados con `Http::fake`, webhooks
-por la ruta HTTP real, transacción deshecha, ficheros en un disco temporal). 60 comprobaciones, 21 de ellas del
+por la ruta HTTP real, transacción deshecha, ficheros en un disco temporal). 65 comprobaciones, 26 de ellas del
 acuerdo de colaboración con un colaborador ficticio de cada tipo (persona física y jurídica).
 
 **Primer documento real: «Acuerdo de colaboración inmobiliaria» v1**, en dos versiones (**persona física** y
@@ -256,47 +256,68 @@ solo deja enviar desde cuentas de Gmail o Microsoft.
 
 ### DocuSeal: cuenta de equipo CLARTO
 
-En la cuenta de DocuSeal UE del grupo (la de Teleco) hay ahora una **cuenta de equipo «CLARTO»** (*Configuración →
-Equipos*, plan ampliado a 2), con su usuario `info@clarto.es`. Cada equipo tiene sus usuarios, documentos, textos,
-clave de API y webhook; la cuenta principal se queda como estaba para Teleco. Configurado en la cuenta CLARTO
-(30/11/2026):
+En la cuenta de DocuSeal UE del grupo (la de Teleco) hay una **cuenta de equipo «CLARTO»** (*Configuración → Equipos*,
+plan ampliado a 2) con su usuario `info@clarto.es`. Cada equipo tiene sus usuarios, documentos, textos, clave de API y
+webhook; la cuenta principal se queda como estaba para Teleco. **El panel firma con la cuenta CLARTO** desde el
+30/11/2026: la clave de API del usuario `info@clarto.es` y el secreto de su webhook están en *Proveedores de
+servicios → Firma* (mandan sobre los del servidor). Configurado en la cuenta CLARTO:
 
-* nombre «CLARTO», hora de Madrid y español;
-* correo de invitación, recordatorios, SMS del enlace y del código, aviso de firmado y copia firmada, con textos de
+* nombre «CLARTO», hora de Madrid, español y logo de la identidad v2.0;
+* correo de invitación, recordatorio, SMS del enlace y del código, aviso de firmado y copia firmada, con textos de
   CLARTO de tú;
 * sin el pie «Enviado con DocuSeal Pro»;
 * al terminar de firmar: «¡Listo, ya está firmado!» y botón «Ir a clarto.es»;
 * recordatorios automáticos a los 2 y a los 5 días;
-* nombre del PDF descargado «Nombre del documento - Firmado».
+* nombre del PDF descargado «Nombre del documento - Firmado»;
+* webhook `https://panel.clarto.es/api/v1/firma/docuseal` con los eventos `form.*` y `submission.completed/expired/archived`;
+* certificado digital de la sociedad y firma de Carlos subidos por el propietario.
 
-**Pendiente:**
+**Lo que DocuSeal no permite en la nube:** enviar desde `info@clarto.es` (el correo de clarto.es está en Hostinger y
+solo conecta Gmail o Microsoft; el panel pone `reply_to = info@clarto.es`), dominio propio (solo con **plan anual**:
+dominio en la consola + CNAME en Hostinger) y marca blanca total (solo con DocuSeal instalado en vuestro servidor).
 
-1. **Logo**: súbelo en *Equipos → CLARTO → Logotipo* (`clarto-v2-horizontal-color.png` del generador).
-2. **Que el panel firme con la cuenta CLARTO**: en *Equipos → CLARTO → Clave API* copia la clave; en la cuenta CLARTO
-   (*Suplantar → Webhooks*) crea el webhook `https://panel.clarto.es/api/v1/firma/docuseal` y copia su secreto. Después,
-   en el servidor, `sudo bash scripts/set-docuseal.sh produccion` con esa clave y ese secreto, y `--activar`. Hasta
-   entonces el panel sigue usando la cuenta principal y sus textos.
-3. **Dominio propio** (firmar en, por ejemplo, firmas.clarto.es): DocuSeal solo lo permite con el **plan anual**. Con él,
-   se añade el dominio en la consola y un registro CNAME en el DNS de clarto.es (Hostinger).
-4. **Certificado propio** (opcional): en *Firma electrónica → Certificados de firma* se puede subir el certificado de la
-   sociedad para que los PDF los selle CLARTO y no DocuSeal.
-5. **Marca blanca total** (sin DocuSeal en la página de firma): solo con DocuSeal instalado en vuestro servidor.
+La clave de API **va con el usuario**, no con la cuenta: la de *Equipos → CLARTO → Clave API* es la del usuario
+principal y crea los envíos en la cuenta principal. La buena es la del usuario `info@clarto.es` (*Consola → API*
+entrando con ese usuario). Se comprueba con `clarto:firma-comprobar`: con la clave de CLARTO, los envíos de la cuenta
+principal no se ven.
+
+### Firma automática de CLARTO
+
+Con `firma_automatica => true` en `config/clarto.php` (`App\Signing\AutoSign`), el firmante con rol **CLARTO** no
+recibe correo y, **en cuanto han firmado todos los demás**, el panel completa su parte en DocuSeal
+(`PUT /submitters/{id}` con `completed: true`). Lo hace al recibir el webhook, o al pulsar «Comprobar estado»: no hace
+falta nadie. DocuSeal sella el PDF con el certificado de la cuenta y lo anota en el registro de auditoría. Si falla,
+la solicitud lo muestra en «Error» y CLARTO puede firmar desde su enlace.
+
+La firma que se estampa: la imagen subida en *Formularios → Firma automática de CLARTO* (PNG con fondo transparente)
+o, sin imagen, el nombre del representante (`clarto.empresa.representante`) como firma escrita. **DocuSeal no usa por
+sí solo la firma guardada en su panel** (probado el 30/11/2026: la casilla quedó vacía), por eso el panel se la pasa.
+
+### Seguimiento desde el panel
+
+En *Firmas*, cada solicitud muestra el estado de cada firmante, el código por SMS y los documentos. Mientras falte
+alguien por firmar, el botón **«Firmantes»** permite:
+* **reenviar el correo de firma** a un firmante, con la opción **«Sin el código por SMS»** si no le llega;
+* **ver el enlace de firma** de un firmante (es personal: quien lo abre firma en su nombre).
 
 ### Antes de la primera firma real (decisiones tuyas)
 
-1. **Datos de CLARTO SOLUTIONS, S.L. en `config/clarto.php`.** Ya puestos, del modelo 036 del 27/11/2026:
-   NIF **B32512428** (provisional), domicilio fiscal y social **Calle Garrigues, 15, piso 5, puerta 9, 46001
-   Valencia** y representante **Carlos Miguel Landaeta Valdivia** (NIF 78851252F), **administrador único**. Firmado
-   en **Valencia** (la misma localidad fija los juzgados competentes). Queda el **Registro Mercantil**, opcional, cuando
-   la sociedad esté inscrita. Cuando Hacienda dé el NIF definitivo, se cambia en ese fichero.
+1. ~~Datos de CLARTO SOLUTIONS, S.L.~~: **puestos** en `config/clarto.php` (modelo 036 del 27/11/2026, administrador
+   único, Valencia). Queda el **Registro Mercantil**, opcional, cuando la sociedad esté inscrita, y el NIF definitivo
+   cuando lo dé Hacienda.
 2. ~~Registro de agentes y Registro Mercantil del colaborador~~: **decidido**, se quedan opcionales.
 3. ~~Presentación~~: **decidido**, tu Word con el diseño de marca (versión 2).
-4. **Quién firma por CLARTO y con qué correo** (por defecto, quien envía), y **orden**: colaborador primero.
+4. ~~Quién firma por CLARTO~~: **decidido**, Carlos, automáticamente cuando firma el colaborador.
 5. **Activar** la versión 2 de persona física cuando haga falta (la jurídica ya está activa).
-6. DocuSeal: lo pendiente de la cuenta CLARTO (arriba) y el **DPA** que cubra a CLARTO SOLUTIONS, S.L.
+6. El **DPA** de DocuSeal que cubra a CLARTO SOLUTIONS, S.L.
 
-**Prueba real del 30/11/2026** (v1, colaborador ficticio, Carlos en las dos firmas, DocuSeal UE producción): correo,
-SMS con el código y su verificación, y firma del colaborador, bien y registrados por el panel por el webhook.
+**Pruebas reales del 30/11/2026** (DocuSeal UE producción, colaborador ficticio, Carlos como firmante):
+1. v1 desde la cuenta principal: correo, SMS con el código y su verificación, y firma del colaborador; CLARTO no llegó
+   a firmar.
+2. v2 (tu Word) desde la cuenta CLARTO: las dos firmas, código verificado, «Completada» y PDF firmado y auditoría
+   guardados por el panel.
+3. v2 con CLARTO firmando por API: completada y guardada sola; la casilla de firma quedó vacía porque no se pasó la
+   firma (de ahí la imagen o el nombre escrito de la firma automática).
 
 ## Variables del servidor
 

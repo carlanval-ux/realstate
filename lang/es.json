@@ -851,5 +851,19 @@
     "This document is for a collaborator: choose one.": "Este documento es para un colaborador: elige uno.",
     "This version is for another type of collaborator: use the one for :kind.": "Esta versión es para otro tipo de colaborador: usa la de :kind.",
     "Missing in the collaborator's file (complete it there): :fields": "Falta en la ficha del colaborador (complétalo allí): :fields",
-    "Pending in CLARTO's fixed data (config/clarto.php): :fields": "Pendiente en los datos fijos de CLARTO (config/clarto.php): :fields"
+    "Pending in CLARTO's fixed data (config/clarto.php): :fields": "Pendiente en los datos fijos de CLARTO (config/clarto.php): :fields",
+    "CLARTO's automatic signature failed: :e": "Falló la firma automática de CLARTO: :e",
+    "Send the signing e-mail again": "Reenviar el correo de firma",
+    "Without the code by SMS": "Sin el código por SMS",
+    "Only if the code does not reach the signer.": "Solo si al firmante no le llega el código.",
+    "E-mail sent again to :e": "Correo reenviado a :e",
+    "Show signing link": "Ver el enlace de firma",
+    "Personal link of that signer: whoever opens it can sign as them. Give it only to them.": "Es el enlace personal de ese firmante: quien lo abra puede firmar en su nombre. Dáselo solo a él.",
+    "CLARTO's automatic signature": "Firma automática de CLARTO",
+    "CLARTO signs by itself when everyone else has signed, with the signature image saved here. Upload another one to replace it.": "CLARTO firma solo cuando han firmado todos los demás, con la imagen de firma guardada aquí. Sube otra para cambiarla.",
+    "CLARTO signs by itself when everyone else has signed. There is no signature image yet: the representative's name is used as a typed signature. Upload a PNG of the signature (transparent background) to use it instead.": "CLARTO firma solo cuando han firmado todos los demás. Todavía no hay imagen de firma: se usa el nombre del representante como firma escrita. Sube un PNG de la firma (con fondo transparente) para usarla en su lugar.",
+    "Signature (PNG)": "Firma (PNG)",
+    "Use the typed name": "Usar el nombre escrito",
+    "Signature image removed: the typed name is used.": "Imagen de firma quitada: se usa el nombre escrito.",
+    "Signature saved for CLARTO's automatic signature.": "Firma guardada para la firma automática de CLARTO."
 }

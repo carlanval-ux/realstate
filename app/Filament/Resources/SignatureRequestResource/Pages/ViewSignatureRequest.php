@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Resources\SignatureRequestResource\Pages;
 
 use App\Filament\Resources\SignatureRequestResource;
+use App\Signing\AutoSign;
+use App\Signing\DocusealProvider;
 use App\Signing\SignatureDocument;
 use App\Signing\SignatureRequest;
 use App\Signing\SignatureSigner;
@@ -13,6 +15,7 @@ use App\Signing\SigningFailed;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Support\Facades\Storage;
@@ -28,6 +31,10 @@ final class ViewSignatureRequest extends ViewRecord
         $request = $this->getRecord();
         $pendingSigners = fn (): array => $request->signers()->whereNotIn('status', ['firmado', 'rechazado'])->whereNotNull('phone')->get()
             ->mapWithKeys(fn (SignatureSigner $s): array => [$s->getKey() => $s->name.' · +'.$s->phone])->all();
+        // Signers still to sign (CLARTO's automatic signature is not one of them: it needs no e-mail or link).
+        $waiting = fn (): array => $request->signers()->whereNotIn('status', ['firmado', 'rechazado'])->whereNotNull('provider_submitter_id')->get()
+            ->reject(fn (SignatureSigner $s): bool => AutoSign::isFor($s))
+            ->mapWithKeys(fn (SignatureSigner $s): array => [$s->getKey() => $s->name.' · '.$s->email])->all();
 
         return [
             Action::make('reconcile')->label(__('Check status'))->icon('heroicon-m-arrow-path')
@@ -41,6 +48,31 @@ final class ViewSignatureRequest extends ViewRecord
                     }
                     $this->redirect(SignatureRequestResource::getUrl('view', ['record' => $request]));
                 }),
+            ActionGroup::make([
+                Action::make('resend')->label(__('Send the signing e-mail again'))->icon('heroicon-m-envelope')
+                    ->schema([
+                        Select::make('signer')->label(__('Signer'))->options($waiting)->required(),
+                        Toggle::make('without_code')->label(__('Without the code by SMS'))->helperText(__('Only if the code does not reach the signer.')),
+                    ])
+                    ->action(function (array $data) use ($request): void {
+                        $signer = $request->signers()->findOrFail($data['signer']);
+                        try {
+                            (new DocusealProvider)->resend((string) $signer->provider_submitter_id, (bool) ($data['without_code'] ?? false));
+                            if ($data['without_code'] ?? false) {
+                                $signer->forceFill(['require_phone_2fa' => false])->save();
+                            }
+                            Notification::make()->title(__('E-mail sent again to :e', ['e' => $signer->email]))->success()->send();
+                        } catch (SigningFailed $e) {
+                            Notification::make()->title(__('Not sent'))->body($e->getMessage())->danger()->send();
+                        }
+                    }),
+                Action::make('link')->label(__('Show signing link'))->icon('heroicon-m-link')
+                    ->schema([Select::make('signer')->label(__('Signer'))->options($waiting)->required()])
+                    ->modalDescription(__('Personal link of that signer: whoever opens it can sign as them. Give it only to them.'))
+                    ->action(fn (array $data) => Notification::make()->title(__('Signing link'))
+                        ->body((string) $request->signers()->findOrFail($data['signer'])->sign_url)->persistent()->send()),
+            ])->label(__('Signers'))->icon('heroicon-m-user-group')->button()->color('gray')
+                ->visible(fn (): bool => ! $request->isFinal() && $request->driver === 'docuseal' && filled($request->provider_submission_id)),
             ActionGroup::make([
                 $this->smsAction('enlace', __('Send signing link by SMS'), $pendingSigners),
                 $this->smsAction('recordatorio', __('Send SMS reminder'), $pendingSigners),

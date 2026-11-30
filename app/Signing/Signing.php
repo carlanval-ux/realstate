@@ -276,27 +276,17 @@ final class Signing
         return Cache::lock('firma-solicitud:'.$request->getKey(), 120)->block(30, function () use ($request, $provider): SignatureRequest {
             $request->refresh();
             $state = $provider->fetch($request->provider_submission_id);
-
-            $signers = $request->signers()->get()->keyBy('external_id');
-            foreach ($state['submitters'] as $s) {
-                $signer = $signers[$s['external_id'] ?? ''] ?? $request->signers()->where('provider_submitter_id', $s['id'])->first();
-                if ($signer === null) {
-                    continue;
+            $this->applySigners($request, $state);
+            // Everyone else has signed: CLARTO signs by itself (AutoSign), then the state is read again.
+            if ($provider instanceof DocusealProvider && ! $request->isFinal() && ($clarto = AutoSign::due($request)) !== null) {
+                try {
+                    $provider->autoSign((string) $clarto->provider_submitter_id, AutoSign::fields());
+                    $state = $provider->fetch($request->provider_submission_id);
+                    $this->applySigners($request, $state);
+                } catch (SigningFailed $e) {   // never blocks the webhook: CLARTO can still sign from its link
+                    report($e);
+                    $request->forceFill(['last_error' => mb_substr(__('CLARTO\'s automatic signature failed: :e', ['e' => $e->getMessage()]), 0, 250)])->save();
                 }
-                $changes = ['provider_submitter_id' => $signer->provider_submitter_id ?? $s['id']];
-                if ((SignatureSigner::RANK[$s['status']] ?? 0) > (SignatureSigner::RANK[$signer->status] ?? 0)) {
-                    $changes['status'] = $s['status'];
-                }
-                foreach (['viewed_at', 'signed_at', 'declined_at'] as $col) {
-                    if ($signer->{$col} === null && filled($s[$col] ?? null)) {
-                        $changes[$col] = $s[$col];
-                    }
-                }
-                // Recorded only when the provider itself confirms the code (an SMS of ours never counts).
-                if ($signer->otp_verified_at === null && filled($s['otp_verified_at'] ?? null)) {
-                    $changes += ['otp_verified_at' => $s['otp_verified_at'], 'otp_channel' => 'sms'];
-                }
-                $signer->forceFill($changes)->save();
             }
 
             $rank = ['borrador' => 0, 'error' => 0, 'enviada' => 1, 'en_curso' => 2];
@@ -314,6 +304,36 @@ final class Signing
 
             return $request->refresh();
         });
+    }
+
+    /**
+     * Each signer to the provider's state; a state never goes back.
+     *
+     * @param  array{submitters: list<array<string, mixed>>}  $state
+     */
+    private function applySigners(SignatureRequest $request, array $state): void
+    {
+        $signers = $request->signers()->get()->keyBy('external_id');
+        foreach ($state['submitters'] as $s) {
+            $signer = $signers[$s['external_id'] ?? ''] ?? $request->signers()->where('provider_submitter_id', $s['id'])->first();
+            if ($signer === null) {
+                continue;
+            }
+            $changes = ['provider_submitter_id' => $signer->provider_submitter_id ?? $s['id']];
+            if ((SignatureSigner::RANK[$s['status']] ?? 0) > (SignatureSigner::RANK[$signer->status] ?? 0)) {
+                $changes['status'] = $s['status'];
+            }
+            foreach (['viewed_at', 'signed_at', 'declined_at'] as $col) {
+                if ($signer->{$col} === null && filled($s[$col] ?? null)) {
+                    $changes[$col] = $s[$col];
+                }
+            }
+            // Recorded only when the provider itself confirms the code (an SMS of ours never counts).
+            if ($signer->otp_verified_at === null && filled($s['otp_verified_at'] ?? null)) {
+                $changes += ['otp_verified_at' => $s['otp_verified_at'], 'otp_channel' => 'sms'];
+            }
+            $signer->forceFill($changes)->save();
+        }
     }
 
     /**

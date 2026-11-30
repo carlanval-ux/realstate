@@ -25,6 +25,13 @@ return [
     ],
 
     /*
+     * Firma automática de CLARTO (App\Signing\AutoSign): el firmante con rol «CLARTO» no recibe correo y, cuando han
+     * firmado todos los demás, el panel completa su parte en DocuSeal con la firma de Carlos (decidido por el
+     * propietario, 30/11/2026). false = CLARTO firma desde su enlace, como un firmante más.
+     */
+    'firma_automatica' => true,
+
+    /*
      * Pie de correo de empresa (identidad v2.0): el texto que el propietario guardó el 30/11/2026 para el equipo,
      * ordenado como la firma del manual (06-Papeleria/CLARTO-Firma-Correo.html). Lo usa el pie por defecto de cada
      * persona (App\InboundMail\MailSignature::defaultHtml) y el comando clarto:pie-correo-v2.
