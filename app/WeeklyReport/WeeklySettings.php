@@ -12,7 +12,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class WeeklySettings extends Model
 {
-    public const DEFAULTS = ['enabled' => false, 'reminder_day' => 1, 'reminder_time' => '09:00', 'deadline_time' => '14:00', 'coordinator_id' => null, 'partners' => []];
+    public const DEFAULTS = ['enabled' => false, 'reminder_day' => 1, 'reminder_time' => '09:00', 'deadline_time' => '14:00', 'coordinator_id' => null, 'partners' => [],
+        'whatsapp_agent' => false, 'whatsapp_ai' => false, 'whatsapp_only' => []];
 
     protected $table = 'clarto_weekly_settings';
 
@@ -24,7 +25,7 @@ final class WeeklySettings extends Model
 
     protected function casts(): array
     {
-        return ['enabled' => 'boolean', 'reminder_day' => 'integer', 'coordinator_id' => 'integer', 'partners' => 'array', 'last_reminder_week' => 'date'];
+        return ['enabled' => 'boolean', 'whatsapp_agent' => 'boolean', 'whatsapp_ai' => 'boolean', 'whatsapp_only' => 'array', 'reminder_day' => 'integer', 'coordinator_id' => 'integer', 'partners' => 'array', 'last_reminder_week' => 'date'];
     }
 
     public static function forTeam(int|string|null $teamId): self
@@ -43,6 +44,17 @@ final class WeeklySettings extends Model
         }
 
         return $list;
+    }
+
+    /**
+     * «Rellenar por WhatsApp» for this partner: switched on, and either for everyone or this partner is in «Probar solo
+     * con». The others keep the form (normal reminder, no replies, no AI).
+     */
+    public function usesAgent(?int $userId): bool
+    {
+        $only = array_map('intval', (array) $this->whatsapp_only);
+
+        return $this->whatsapp_agent && $this->partner($userId) !== null && ($only === [] || in_array((int) $userId, $only, true));
     }
 
     public function partner(?int $userId): ?array

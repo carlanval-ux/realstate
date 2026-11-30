@@ -22,6 +22,10 @@ semanal*:
 3. **Recordatorio del lunes**: día (lunes por defecto), hora (09:00) y hora límite (14:00).
 4. **Enviar el recordatorio automáticamente**: viene **apagado**. Mientras esté apagado no sale nada solo; el
    cualquier socio puede enviarlo a mano desde «1. Envíos».
+5. **Rellenar por WhatsApp** (opcional, los dos vienen **apagados**): *Rellenar las novedades por WhatsApp* y, una vez
+   encendido, *Pulir y ordenar con la IA gratuita*, y *Probar solo con* (opcional): si eliges socios, el WhatsApp y la IA
+   solo funcionan para ellos; los demás reciben el recordatorio de siempre y siguen con el formulario. Ver «Por
+   WhatsApp» más abajo.
 
 ## Lunes: el recordatorio
 
@@ -34,7 +38,8 @@ semanal*:
 - **Si un socio contesta por WhatsApp**, su mensaje no va a «WhatsApp por vincular» ni a GoHighLevel (el conector
   pregunta a Liberu y los socios cuentan como excluidos, igual que los colaboradores). Se guarda en Comunicaciones con
   origen `informe-semanal`, en sus novedades de esa semana, y el panel común lo enseña: columna «WhatsApp recibidos» y
-  botón *Ver*. De momento nadie le contesta automáticamente (ver `informe-semanal-whatsapp-agente.md`).
+  botón *Ver*. Con *Rellenar por WhatsApp* encendido, además, el panel le contesta y le pregunta los cinco pasos
+  (ver «Por WhatsApp»).
 - Si un canal falla, el otro sale igual y la pantalla dice qué pasó con cada uno (sin correo, sin número, módulo
   WhatsApp desactivado, línea desconectada…). Con el módulo WhatsApp desactivado solo sale el correo.
 
@@ -52,6 +57,32 @@ Pasos, cada uno con una ayuda breve y un ejemplo:
 Se puede **guardar como borrador** en cualquier momento. Lo enviado después de la hora límite sale marcado «fuera de
 plazo». Después de enviar se puede corregir y volver a enviar. Si otro socio pide una aclaración, aparece encima
 del formulario para responderla.
+
+## Por WhatsApp (opcional)
+
+Con *Rellenar las novedades por WhatsApp* encendido, el recordatorio del lunes invita a contestar «sí» por WhatsApp y
+el panel conversa con cada socio desde la línea de la empresa. Solo contesta a los números de los socios; a nadie
+más. Para probarlo con una persona, elígela en *Probar solo con*: el resto ni recibe la invitación ni respuestas.
+
+1. Pregunta los cinco pasos uno a uno; cada respuesta se guarda al momento como **borrador del mismo formulario**
+   (se puede seguir en el panel).
+2. Al acabar, ordena lo escrito en listas. Con *Pulir y ordenar con la IA gratuita* encendido, lo hace el modelo de
+   redacción de «Ajustes de IA» (una sola petición por ronda, como mucho 30 s, **nunca un modelo de pago**, sin el
+   nombre del socio). Sin IA, o si falla, tarda o no hay cuota, lo hace con reglas: una cosa por línea o «;», fechas
+   como «12/12», «el viernes», «el lunes que viene», «mañana», «fin de mes», y «propongo…» como propuesta.
+3. Pregunta lo que falte: fecha de lo que está en curso, de quién depende un bloqueo, propuesta de una decisión.
+4. Enseña el resumen (el mismo texto que el panel) y **solo lo envía con su «sí»**.
+
+Palabras que entiende: «atrás», «cambiar N» (rehacer un paso), «borrador», «original» (su texto sin pulir), «sin ia»,
+«parar» (lo deja para el formulario; «empezar» vuelve), «ayuda». Si ya las envió, se lo dice y «cambiar» empieza
+de nuevo. Si las envía desde el panel a mitad de conversación, el WhatsApp no las pisa.
+
+Todo queda en Comunicaciones (origen `informe-semanal`) y en sus novedades de la semana. Funciona en la cola de
+Laravel (el worker), nunca dentro del webhook de WAHA. Más de 30 mensajes de un socio en una hora no se contestan.
+
+**Privacidad de la IA gratuita:** los modelos `:free` de OpenRouter pueden guardar lo que se les manda. Por eso va
+aparte y apagada, el socio recibe un aviso al empezar y puede escribir «sin ia». Más detalle en
+`informe-semanal-whatsapp-agente.md`.
 
 ## Martes: consolidación
 
@@ -76,7 +107,8 @@ lo prepare esa semana usa estas acciones y su nombre figura en las aclaraciones 
 
 ## IA
 
-No se usa. El borrador se arma con las propias novedades y quien prepara el informe reescribe el resumen. La IA local
+En el informe del martes no se usa: el borrador se arma con las propias novedades y quien prepara el informe
+reescribe el resumen. (Solo la conversación por WhatsApp puede usar la IA gratuita del panel, y es opcional.) La IA local
 medida en este VPS (ver la medición de «Preguntar a CLARTO») tarda entre 24 y 94 segundos por respuesta y se inventa
 cosas; un resumen de socios mal hecho es peor que ninguno. Si más adelante hay un modelo local más rápido, se puede
 añadir un botón «Proponer resumen» que rellene solo el apartado 1.
@@ -98,7 +130,12 @@ añadir un botón «Proponer resumen» que rellene solo el apartado 1.
 - Páginas: `WeeklyUpdateForm` (`informe-semanal/mis-novedades`), `WeeklyReportPage` (`informe-semanal`),
   `WeeklyReportSettingsPage` (`informe-semanal/ajustes`). Registradas por `ClartoWeeklyReportServiceProvider` (no se
   toca ningún módulo).
+- Por WhatsApp: migración `2026_12_19_000001` (`whatsapp_agent`, `whatsapp_ai` y `whatsapp_only` en los ajustes, `chat` con el estado de
+  la conversación en cada novedad). `App\WeeklyReport\WeeklyChat` (máquina de estados, reglas, fechas y validación de la
+  IA) y `WeeklyChatJob` (cola, tras el commit del webhook; 80 s y 3 intentos). Respuestas con clave de idempotencia
+  por mensaje recibido: un reintento no envía dos veces. `AiClient::complete(..., timeout:)`: con tiempo máximo hace un
+  solo intento.
 - Programador: tarea `clarto-informe-semanal`, cada cinco minutos, `onOneServer`.
 - Textos: `lang/es/informe.php` (el resto de idiomas usan el castellano).
-- Prueba: `php artisan clarto:informe-semanal-prueba` (empresa y socios ficticios, correo en memoria, WAHA simulado con
-  `Http::fake`, base de datos revertida).
+- Prueba: `php artisan clarto:informe-semanal-prueba` (empresa y socios ficticios, correo en memoria, WAHA y OpenRouter
+  simulados con `Http::fake`, base de datos revertida).
