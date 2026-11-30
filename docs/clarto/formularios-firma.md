@@ -251,16 +251,14 @@ idéntica byte a byte. **Sin verificar con la cuenta real**: que DocuSeal detect
 
 1. **Datos de CLARTO SOLUTIONS, S.L. en `config/clarto.php`.** Ya puestos, del modelo 036 del 27/11/2026:
    NIF **B32512428** (provisional), domicilio fiscal y social **Calle Garrigues, 15, piso 5, puerta 9, 46001
-   Valencia** y representante **Carlos Miguel Landaeta Valdivia** (NIF 78851252F). Faltan, y hasta entonces no se
-   puede enviar ningún contrato:
-   - el **cargo** del representante (el 036 solo da claves: tipo 08, título 11), p. ej. «administrador único»;
-   - la **localidad** para el lugar de firma y los juzgados (¿Valencia, por el domicilio social?);
-   - el **Registro Mercantil**, opcional, cuando la sociedad esté inscrita.
+   Valencia** y representante **Carlos Miguel Landaeta Valdivia** (NIF 78851252F), **administrador único**. Firmado
+   en **Valencia** (la misma localidad fija los juzgados competentes). Queda el **Registro Mercantil**, opcional, cuando
+   la sociedad esté inscrita.
 
    El texto pasa de «D. Carlos Landaeta Valdivia, profesional autónomo» a la sociedad, como pediste. Cuando Hacienda
    dé el NIF definitivo, se cambia en ese fichero.
-2. **Registro de agentes inmobiliarios** y **Registro Mercantil** del colaborador: hoy son opcionales (si no hay dato,
-   la frase desaparece). ¿Alguno debe ser obligatorio?
+2. ~~Registro de agentes y Registro Mercantil del colaborador~~: **decidido**, se quedan opcionales (si no hay dato,
+   la frase desaparece).
 3. **Quién firma por CLARTO y con qué correo** (por defecto, quien envía), y **orden**: colaborador primero.
 4. **Presentación**: ¿te vale el PDF de texto sencillo o quieres el diseño de marca (vía DOCX)?
 5. **Revisión del texto** de las dos versiones y su activación en *Formularios* (están en borrador).
