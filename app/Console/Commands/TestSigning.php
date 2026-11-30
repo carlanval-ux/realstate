@@ -145,6 +145,11 @@ final class TestSigning extends Command
 
                 return Http::response(['id' => (int) $m[1], 'status' => ($r->data()['completed'] ?? false) ? 'completed' : 'sent']);
             }
+            if ($r->method() === 'DELETE' && preg_match('#^/submissions/(\d+)$#', (string) $path, $m) && isset($state['pdf'][(int) $m[1]])) {
+                $state['archived'][(int) $m[1]] = true;
+
+                return Http::response(['id' => (int) $m[1], 'archived_at' => '2026-11-30T20:00:00Z']);
+            }
             if ($r->method() === 'GET' && preg_match('#^/submissions/(\d+)(/documents)?$#', (string) $path, $m) && isset($state['pdf'][(int) $m[1]])) {
                 $subs = $state['pdf'][(int) $m[1]];
                 $done = collect($subs)->every(fn ($s) => $s['completed']);
@@ -153,7 +158,7 @@ final class TestSigning extends Command
                 }
 
                 return Http::response(['id' => (int) $m[1], 'status' => $done ? 'completed' : 'pending', 'completed_at' => $done ? '2026-11-30T19:30:00Z' : null,
-                    'audit_log_url' => $done ? 'https://docuseal.com/file/audit.pdf' : null, 'submission_events' => [],
+                    'audit_log_url' => $done ? 'https://docuseal.com/file/audit.pdf' : null, 'submission_events' => [], 'archived_at' => isset($state['archived'][(int) $m[1]]) ? '2026-11-30T20:00:00Z' : null,
                     'submitters' => collect($subs)->map(fn ($s, $sid) => ['id' => $sid, 'external_id' => $s['external_id'], 'status' => $s['completed'] ? 'completed' : 'sent',
                         'sent_at' => '2026-11-30T19:00:00Z', 'opened_at' => null, 'completed_at' => $s['completed'] ? '2026-11-30T19:30:00Z' : null, 'declined_at' => null])->values()->all()]);
             }
@@ -557,6 +562,26 @@ final class TestSigning extends Command
             $this->check('persona física enviada con su versión y sin escribir a mano sus datos', $personal->template_key === 'acuerdo-colaboracion-inmobiliaria-prueba-fisica'
                 && $personal->values['colaborador_nif'] === '11111111H' && $calls['create'] === $before + 2
                 && ! array_key_exists('send_email', $created['submitters'][1]));
+            // ── Follow-up: who is missing and since when, the safety net, the «Resumen» card, cancelling ────────────────
+            $personal->refresh();
+            $this->check('seguimiento: falta el colaborador desde el envío; la completada no espera a nadie', $personal->waitingSigner()?->name === 'Agente Ficticia Prueba'
+                && $personal->waitingSince()?->equalTo($personal->sent_at) && $request->refresh()->waitingSigner() === null
+                && SignatureRequest::query()->open()->whereKey($personal->getKey())->exists() && ! SignatureRequest::query()->open()->whereKey($request->getKey())->exists());
+            $state['pdf'][(int) $personal->provider_submission_id][(int) $personal->signers->firstWhere('role', 'colaborador')->provider_submitter_id]['completed'] = true;
+            $net = Signing::make()->reconcileOpen();
+            $personal->refresh();
+            $this->check('comprobación periódica: trae lo que el webhook no avisó; ahora falta CLARTO desde la firma del colaborador', $net['failed'] === 0 && $net['checked'] >= 1
+                && $personal->status === 'en_curso' && $personal->waitingSigner()?->role === 'clarto'
+                && $personal->waitingSince()?->equalTo($personal->signers->firstWhere('role', 'colaborador')->signed_at));
+            \Filament\Facades\Filament::setTenant($team, isQuiet: true);
+            $this->check('«Firmas pendientes» del inicio: cuenta los abiertos de la empresa', \App\Filament\Widgets\SignaturesPending::query()->whereKey($personal->getKey())->exists()
+                && ! \App\Filament\Widgets\SignaturesPending::query()->whereKey($request->getKey())->exists()
+                && \App\Filament\Resources\SignatureRequestResource::counterpart($personal) === 'Agente Ficticia Prueba');
+            Signing::make()->cancel($personal);
+            $this->check('cancelar: DocuSeal archiva el envío, el panel lo deja «anulada» y no se puede cancelar dos veces', $personal->refresh()->status === 'anulada'
+                && isset($state['archived'][(int) $personal->provider_submission_id]) && $this->refused(fn () => Signing::make()->cancel($personal))
+                && $personal->waitingSigner() === null && ! \App\Filament\Widgets\SignaturesPending::query()->whereKey($personal->getKey())->exists());
+
             $this->check('ni contactos nuevos ni GoHighLevel: el colaborador no se convierte en propietario', Party::query()->count() === $parties
                 && Http::recorded(fn (HttpRequest $r) => str_contains($r->url(), 'leadconnectorhq') || str_contains($r->url(), 'gohighlevel'))->isEmpty());
         } finally {

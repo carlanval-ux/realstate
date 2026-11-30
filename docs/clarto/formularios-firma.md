@@ -295,10 +295,32 @@ sí solo la firma guardada en su panel** (probado el 30/11/2026: la casilla qued
 
 ### Seguimiento desde el panel
 
-En *Firmas*, cada solicitud muestra el estado de cada firmante, el código por SMS y los documentos. Mientras falte
-alguien por firmar, el botón **«Firmantes»** permite:
-* **reenviar el correo de firma** a un firmante, con la opción **«Sin el código por SMS»** si no le llega;
-* **ver el enlace de firma** de un firmante (es personal: quien lo abre firma en su nombre).
+**Lista *Firmas*** (el menú lleva un contador de las pendientes): cada envío con **con quién** es (colaborador, o
+propietario e inmueble), su **estado** (enviada, en curso, completada, rechazada, caducada, anulada, error), **cada
+parte** en orden de firma con su estado y hora de firma, **quién falta y desde cuándo** (en rojo pasados 3 días),
+fechas de envío y de firma, y el **PDF firmado** para descargar. Filtros: **solo pendientes**, estado, **formulario**
+y **colaborador**.
+
+**Detalle de un envío**: estado y fechas de cada firmante (enviado, visto, firmado o rechazado), código por SMS,
+datos enviados, documentos (PDF enviado, PDF firmado y registro de auditoría), SMS y estos botones:
+* **«Comprobar estado»**: lo trae de DocuSeal en el momento;
+* **«Firmantes»**, mientras falte alguien: **reenviar el correo de firma** (con la opción **«Sin el código por
+  SMS»** si no le llega) y **ver el enlace de firma** (es personal: quien lo abre firma en su nombre);
+* **«Cancelar el envío»**: DocuSeal archiva la solicitud, los enlaces dejan de funcionar y queda «Anulada»;
+* **«Descargar»**: PDF enviado, PDF firmado y registro de auditoría.
+
+**Inicio («Resumen»)**: tarjeta **«Firmas pendientes»** con cada documento abierto, quién falta y desde cuándo, y el
+enlace al seguimiento (solo administradores, como el resto de la firma).
+
+**Lo que el webhook no trae y cómo se cubre.** DocuSeal avisa de visto, empezado, firmado, rechazado, completado,
+caducado y archivado, pero **no** de un correo rebotado ni de un SMS que no llega (solo dice que los envió), y si el
+panel está caído cuando llega un aviso, sus reintentos tienen un límite. Por eso **`clarto:firma-conciliar` repasa
+cada 15 minutos** las solicitudes abiertas con DocuSeal: recupera lo perdido, recoge las caducidades y dispara la
+firma automática de CLARTO si se perdió el aviso del colaborador. Para el correo o el SMS que no llega, el remedio es
+«Reenviar el correo de firma» (sin código si hace falta).
+
+**Caducidad:** hoy los envíos no caducan (el panel no pone `expire_at`). Si se decide un plazo, DocuSeal los marca
+caducados y el panel lo recoge.
 
 ### Antes de la primera firma real (decisiones tuyas)
 

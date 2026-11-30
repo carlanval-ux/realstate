@@ -61,6 +61,11 @@ final class SimulatedSignatureProvider implements SignatureProvider
         throw new SigningFailed(__('Simulation: there is nothing to download.'));
     }
 
+    public function cancel(string $submissionId): void
+    {
+        // Nothing left the server: there is nothing to cancel at a provider.
+    }
+
     public function verifyWebhook(string $rawBody, ?string $signature): bool
     {
         return false;

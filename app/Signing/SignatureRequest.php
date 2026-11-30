@@ -63,4 +63,32 @@ final class SignatureRequest extends Model
     {
         return __(self::STATUSES[$this->status][0] ?? $this->status);
     }
+
+    /** Open requests: sent and not finished (what the follow-up and the «Resumen» card count). */
+    public function scopeOpen(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->whereIn('status', ['enviada', 'en_curso']);
+    }
+
+    /** Who has to sign now (signing order): the first one that has neither signed nor declined; null when finished. */
+    public function waitingSigner(): ?SignatureSigner
+    {
+        if ($this->isFinal()) {
+            return null;
+        }
+
+        return $this->signers->first(fn (SignatureSigner $s): bool => ! in_array($s->status, ['firmado', 'rechazado'], true));
+    }
+
+    /** Since when that signer is waiting: the previous signer's signature or, for the first one, the send. */
+    public function waitingSince(): ?\Illuminate\Support\Carbon
+    {
+        $waiting = $this->waitingSigner();
+        if ($waiting === null) {
+            return null;
+        }
+        $previous = $this->signers->filter(fn (SignatureSigner $s): bool => $s->position < $waiting->position && $s->signed_at !== null)->max('signed_at');
+
+        return $previous ? \Illuminate\Support\Carbon::parse($previous) : $this->sent_at;
+    }
 }
