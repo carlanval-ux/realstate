@@ -129,7 +129,7 @@ revisado (si quiere otra propuesta, use **Traducir al … con IA** en la pestañ
 de IA, queda marcado **«Corregido por una persona»** y la IA no lo vuelve a escribir: apruébelo o descártelo. Si en la
 pestaña aparece **«Pendiente de configurar: falta la clave del proveedor de IA…»**, la traducción automática no está
 disponible todavía: puede escribir los textos a mano y avisar a un administrador para que ponga la clave en **Ajustes
-de la plataforma → Inteligencia artificial**.
+de la plataforma → Proveedores de servicios → IA**.
 
 Si aparece **«Se ha agotado el cupo de IA»**, espere unos minutos y vuelva a intentarlo: lo que ya se generó queda
 guardado.
@@ -679,10 +679,8 @@ una cuenta de Google cuyo correo **coincida** con el del panel. Después podrá 
 
 ## 8. Ajustes de la plataforma (administradores)
 
-* **Correo saliente**: el buzón desde el que el panel envía invitaciones y avisos (por ejemplo info@clarto.es en
-  Hostinger: smtp.hostinger.com, puerto 465, SSL). Use **Enviar correo de prueba** tras guardar.
-* **Inteligencia artificial**: clave de OpenRouter, modelos de redacción y de traducción y **Probar conexión**. El
-  respaldo de pago solo se usa si lo autoriza expresamente.
+* **Proveedores de servicios**: claves y ajustes de todos los servicios externos (IA, WhatsApp, firma, SMS,
+  GoHighLevel, TARMIO, Factúralo, correo, Google, pisos.com), una pestaña cada uno. Ver más abajo.
 * **Ajustes del sitio**: nombre, apariencia y datos generales.
 * **WhatsApp**: vincular la línea de la empresa escaneando el QR desde su móvil (WhatsApp → Dispositivos vinculados), ver número y estado, reconectar, enviar una prueba, desconectar y editar los **textos reutilizables** (visita, seguimiento, enlace de firma).
 * **Módulos**: activa o desactiva cada función de CLARTO (correo entrante, solicitudes, valoraciones, Preguntar a
@@ -702,6 +700,30 @@ una cuenta de Google cuyo correo **coincida** con el del panel. Después podrá 
   útil**): activar el asistente en la empresa, modelo de IA y límites. Actívelo también en **Módulos**.
 * **Ajustes del informe semanal** (botón en **Organización → Informe semanal de socios**): socios con su área y su
   WhatsApp, coordinador opcional, día y hora del recordatorio y hora límite (ver «Informe semanal de socios»).
+
+### Proveedores de servicios
+
+En **Ajustes de la plataforma → Proveedores de servicios** tienes una pestaña por cada servicio externo: **IA**,
+**WhatsApp**, **Firma (DocuSeal)**, **SMS**, **GoHighLevel**, **TARMIO**, **Factúralo**, **Correo** (buzón de salida y
+de entrada), **Google** y **pisos.com**. Solo la ven los administradores.
+
+* **Arriba, el estado**: «Configurado» o lo que falta, el modo de cada interruptor (por ejemplo «Modo: Simulado»), la
+  última prueba de conexión (correcta o por qué falló, cuándo y quién) y el último cambio.
+* **Claves**: se guardan cifradas y no se vuelven a mostrar; verás «Guardada ••••abcd» con los últimos 4 caracteres.
+  Para cambiar una, escribe la nueva y pulsa **Guardar**; si dejas el campo vacío, se conserva la que había.
+* **Lo del panel manda.** Si una clave o un ajuste no está guardado aquí, se usa la configuración del servidor (la que
+  se puso con los scripts de instalación). Debajo de cada campo pone cuál está en uso. **Volver a los valores del
+  servidor** borra lo guardado en esa pestaña.
+* **Interruptores** (modo real o simulado, entorno de DocuSeal, «Envíos activados», «Solo a números de prueba»…): si
+  cambias alguno, al guardar te enseña qué va a cambiar y te pide confirmación, porque decide si se envía algo de
+  verdad.
+* **Probar conexión** comprueba con lo guardado que el proveedor acepta las claves, sin enviar nada (en el correo
+  inicia sesión pero no manda ningún mensaje). Guarda antes de probar. SMS y Google no tienen prueba: un SMS de prueba
+  sería un envío real, y Google se prueba entrando con **Continuar con Google**.
+* **Registro de cambios** (al final de cada pestaña): quién cambió qué y cuándo. De las claves solo apunta «clave
+  sustituida», nunca la clave.
+* La línea de WhatsApp (código QR, número, textos) se sigue vinculando en **Ajustes → WhatsApp**; en la pestaña
+  WhatsApp solo está la conexión con el servidor WAHA, que no hace falta tocar.
 
 ## Incidencias y mejoras
 
@@ -937,7 +959,7 @@ en **Contactos → WhatsApp por vincular**, donde se elige el cliente o se desca
 los **comerciales** solo a clientes que hayan dado su **consentimiento**. Cada empresa ve solo sus conversaciones.
 
 Hoy: los **SMS** están simulados (no llegan al móvil) hasta que se active el proveedor; los **correos** salen del
-buzón de **Correo saliente**. Las respuestas por correo llegan a ese buzón y, con **Correo entrante** activado, el
+buzón de salida (**Proveedores de servicios → Correo**). Las respuestas por correo llegan a ese buzón y, con **Correo entrante** activado, el
 panel las lleva a la cronología de la ficha del cliente (ver «Correo entrante»).
 
 ## Procesos y conocimiento

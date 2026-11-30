@@ -158,6 +158,12 @@ final class FacturaloTransport implements BillingTransport
     }
 
     /** Stable Factúralo client code from our reference (`clarto-party-12` → `CLP0000012`); codcliente allows 10 alphanumerics. */
+    /** «Probar conexión»: one read-only request (first client) to check the URL and the token. */
+    public function ping(): BillingResult
+    {
+        return $this->send('get', 'clientes', ['limit' => 1]);
+    }
+
     public static function clientCode(string $externalRef): string
     {
         return 'CLP'.str_pad(substr(preg_replace('/\D/', '', $externalRef) ?? '', -7), 7, '0', STR_PAD_LEFT);

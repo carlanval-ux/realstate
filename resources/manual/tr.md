@@ -157,15 +157,37 @@ Her kişi, kendi oturumu açıkken: **kullanıcı simgesi → Profil → Bağlı
 
 ## 8. Platform ayarları (yöneticiler)
 
-* **Giden e-posta**: panelin davetleri ve bildirimleri gönderdiği posta kutusu (örneğin Hostinger'da info@clarto.es:
-  smtp.hostinger.com, port 465, SSL). Kaydettikten sonra **Test e-postası gönder** düğmesini kullanın.
-* **Yapay zekâ**: OpenRouter anahtarı, metin yazma ve çeviri modelleri ile **Bağlantıyı test et**. Ücretli
-  yedek yalnızca açıkça izin verirseniz kullanılır.
+* **Hizmet sağlayıcılar**: tüm harici hizmetlerin anahtarları ve ayarları (yapay zekâ, WhatsApp, imza, SMS,
+  GoHighLevel, TARMIO, Factúralo, e-posta, Google, pisos.com), her biri için bir sekme. Aşağıya bakın.
 * **Site ayarları**: ad, görünüm ve genel bilgiler.
 * **WhatsApp**: şirket hattını telefonundan QR kodunu tarayarak bağlayın (WhatsApp → Bağlı cihazlar), numarayı ve durumu görün, yeniden bağlanın, test gönderin, bağlantıyı kesin ve **hazır metinleri** (gösterim, takip, imza bağlantısı) düzenleyin.
 * **Ajustes del informe semanal** (**Organizasyon → Informe semanal de socios** içindeki düğme): alanı ve WhatsApp'ı ile
   ortaklar, isteğe bağlı koordinatör, hatırlatma günü ve saati ve son teslim saati («Ortakların haftalık raporu» bölümüne
   bakın).
+
+### Hizmet sağlayıcılar
+
+**Platform ayarları → Hizmet sağlayıcılar** içinde her harici hizmet için bir sekme vardır: **Yapay zekâ**,
+**WhatsApp**, **İmza (DocuSeal)**, **SMS**, **GoHighLevel**, **TARMIO**, **Factúralo**, **E-posta** (giden ve gelen
+kutusu), **Google** ve **pisos.com**. Yalnızca yöneticiler görür.
+
+* **Üstte durum**: «Yapılandırıldı» ya da eksik olanlar, her anahtarın modu (örneğin «Mod: Simülasyon»), son bağlantı
+  testi (başarılı ya da neden başarısız olduğu, ne zaman ve kim) ve son değişiklik.
+* **Anahtarlar** şifreli saklanır ve bir daha gösterilmez; son 4 karakterle «Kayıtlı ••••abcd» görürsün. Değiştirmek
+  için yenisini yaz ve **Kaydet**'e bas; alanı boş bırakırsan mevcut olan korunur.
+* **Panel önceliklidir.** Bir anahtar ya da ayar burada kayıtlı değilse sunucu yapılandırması (kurulum betikleriyle
+  ayarlanan) kullanılır. Her alanın altında hangisinin kullanıldığı yazar. **Sunucu değerlerine dön** o sekmede
+  kayıtlı olanları siler.
+* **Açma/kapama anahtarları** (gerçek ya da simülasyon modu, DocuSeal ortamı, «Gönderimler açık», «Yalnızca test
+  numaraları»…): birini değiştirirsen kaydederken neyin değişeceğini gösterir ve onay ister, çünkü gerçekten bir şey
+  gönderilip gönderilmeyeceğine karar verir.
+* **Bağlantıyı test et**, kayıtlı değerlerle sağlayıcının anahtarları kabul ettiğini hiçbir şey göndermeden denetler
+  (e-postada oturum açar ama mesaj göndermez). Test etmeden önce kaydet. SMS ve Google'ın testi yoktur: test SMS'i
+  gerçek bir gönderim olur, Google ise **Google ile devam et** ile giriş yaparak denenir.
+* **Değişiklik kaydı** (her sekmenin sonunda): kim neyi ne zaman değiştirdi. Anahtarlar için yalnızca «anahtar
+  değiştirildi» yazar, anahtarın kendisini asla.
+* WhatsApp hattı (QR kodu, numara, metinler) yine **Ayarlar → WhatsApp** içinde bağlanır; WhatsApp sekmesinde yalnızca
+  WAHA sunucusuyla bağlantı vardır ve ona dokunman gerekmez.
 
 ## Sorunlar ve iyileştirmeler
 
@@ -405,8 +427,8 @@ WhatsApp** bölümünde bekler; orada müşteri seçilir veya mesaj yok sayılı
 **Amaç**: hizmet mesajları (gösterimler, ödemeler, sözleşmeler, arızalar, imzalar) her zaman gönderilebilir;
 **ticari** mesajlar yalnızca **onay** vermiş müşterilere. Her şirket yalnızca kendi konuşmalarını görür.
 
-Şu an **SMS** sağlayıcı etkinleştirilene kadar simüledir (telefona ulaşmaz); **e-postalar** **Giden e-posta**
-kutusundan çıkar ve e-posta yanıtları panele değil o kutuya gelir.
+Şu an **SMS** sağlayıcı etkinleştirilene kadar simüledir (telefona ulaşmaz); **e-postalar** giden posta
+kutusundan (**Hizmet sağlayıcılar → E-posta**) çıkar ve e-posta yanıtları panele değil o kutuya gelir.
 
 ## 9. Sıkça sorulan sorular
 

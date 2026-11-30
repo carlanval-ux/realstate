@@ -48,6 +48,20 @@ final class ClartoServiceProvider extends ServiceProvider
             : $this->app->resolving(\Filament\PanelRegistry::class, $addImprovementRequests);
         // ── Solicitud de mejoras (end) ────────────────────────────────────────────────────────────────
 
+        // «Proveedores de servicios» (docs/clarto/proveedores.md): added to the staff panel without touching a module.
+        $addServiceProviders = function (\Filament\PanelRegistry $registry): void {
+            foreach ($registry->all() as $panel) {
+                if ($panel->getId() === 'admin' && ! in_array(\App\Filament\Pages\ServiceProviders::class, $panel->getPages(), true)) {
+                    $panel->pages([\App\Filament\Pages\ServiceProviders::class]);
+                }
+            }
+            [, $name] = app(\Livewire\Finder\Finder::class)->parseNamespaceAndName(\App\Filament\Pages\ServiceProviders::class);
+            \Livewire\Livewire::component($name, \App\Filament\Pages\ServiceProviders::class);
+        };
+        $this->app->resolved(\Filament\PanelRegistry::class)
+            ? $addServiceProviders($this->app->make(\Filament\PanelRegistry::class))
+            : $this->app->resolving(\Filament\PanelRegistry::class, $addServiceProviders);
+
         // Login recognisable by password managers (App\Filament\Pages\Auth\ClartoLogin) on the staff panels.
         $passwordManagerLogin = function (\Filament\PanelRegistry $registry): void {
             foreach ($registry->all() as $panel) {
@@ -120,8 +134,8 @@ final class ClartoServiceProvider extends ServiceProvider
         $this->app->booted(function (): void {
             Socialstream::authenticatesOAuthCallbackUsing(GoogleSignIn::class);
             Socialstream::handlesInvalidStateUsing(RejectInvalidOAuthState::class);
-            // Outgoing mail configured in the panel (Platform settings → Outgoing mail) overrides MAIL_*.
-            \App\Models\MailSetting::apply();
+            // «Proveedores de servicios»: keys and switches saved in the panel override the .env (and the outgoing mailbox MAIL_*).
+            \App\Support\ProviderSettings::apply();
         });
         // Choosing a password from the e-mailed link proves the address: mark it verified (invited users).
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\PasswordReset::class, function (\Illuminate\Auth\Events\PasswordReset $event): void {
@@ -222,7 +236,7 @@ final class ClartoServiceProvider extends ServiceProvider
         }
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CheckPropertyTextLanguages::class, CompareAiModels::class, TestPisosConnector::class, TestGoogleSignIn::class, UserAccess::class, \App\Console\Commands\TestGhlHandoff::class, \App\Console\Commands\TestOwnerProfiles::class, \App\Console\Commands\TestAlbaranes::class, \App\Console\Commands\TestTarmioTasks::class, \App\Console\Commands\TestWhatsApp::class, \App\Console\Commands\TestSigning::class, \App\Console\Commands\CheckDocuseal::class,\App\Console\Commands\TestCommunications::class]);
+            $this->commands([CheckPropertyTextLanguages::class, CompareAiModels::class, TestPisosConnector::class, TestGoogleSignIn::class, UserAccess::class, \App\Console\Commands\TestGhlHandoff::class, \App\Console\Commands\TestOwnerProfiles::class, \App\Console\Commands\TestAlbaranes::class, \App\Console\Commands\TestTarmioTasks::class, \App\Console\Commands\TestWhatsApp::class, \App\Console\Commands\TestSigning::class, \App\Console\Commands\CheckDocuseal::class, \App\Console\Commands\TestCommunications::class, \App\Console\Commands\TestProviderSettings::class]);
             $this->commands([\App\Console\Commands\TestImprovementRequests::class]); // Solicitud de mejoras
         }
     }

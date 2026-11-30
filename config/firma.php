@@ -20,6 +20,11 @@ return [
         'urls' => ['sandbox' => 'https://api.docuseal.com', 'production' => 'https://api.docuseal.eu'],
         'api_key' => env('DOCUSEAL_ENVIRONMENT', 'sandbox') === 'production' ? env('DOCUSEAL_API_KEY_PROD') : env('DOCUSEAL_API_KEY_SANDBOX'),
         'webhook_secret' => env('DOCUSEAL_ENVIRONMENT', 'sandbox') === 'production' ? env('DOCUSEAL_WEBHOOK_SECRET_PROD') : env('DOCUSEAL_WEBHOOK_SECRET_SANDBOX'),
+        // Both environments' values, so «Proveedores de servicios» can override them and pick the active pair again.
+        'api_key_sandbox' => env('DOCUSEAL_API_KEY_SANDBOX'),
+        'api_key_prod' => env('DOCUSEAL_API_KEY_PROD'),
+        'webhook_secret_sandbox' => env('DOCUSEAL_WEBHOOK_SECRET_SANDBOX'),
+        'webhook_secret_prod' => env('DOCUSEAL_WEBHOOK_SECRET_PROD'),
         'webhook_tolerance' => 300,
         // Hosts (and their subdomains) the signed documents and audit logs may be downloaded from, https only
         // (anti-SSRF). DOCUSEAL_DOWNLOAD_HOSTS adds more, comma separated, if the real account serves files elsewhere.

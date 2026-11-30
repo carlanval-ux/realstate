@@ -100,6 +100,14 @@ final class HttpTarmioClient implements TarmioClient
         return ['id' => $rows[0]['id'], 'ref' => $rows[0]['public_ref'] ?? null];
     }
 
+    /** «Probar conexión»: signs in again with the current credentials (no cached session); returns the user id. */
+    public function ping(): ?string
+    {
+        Cache::forget('tarmio-session');
+
+        return $this->session()['user_id'];
+    }
+
     private function rest(): PendingRequest
     {
         return Http::baseUrl((string) config('tarmio.url'))->acceptJson()->timeout(15)
