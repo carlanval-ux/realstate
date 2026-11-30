@@ -12,6 +12,7 @@ use App\InboundMail\InboundMailAccess;
 use App\InboundMail\InboundMailRule;
 use App\InboundMail\InboundMails;
 use App\InboundMail\InboundMailSettings;
+use App\InboundMail\MailSignature;
 use App\InboundMail\MimeMessage;
 use App\Models\AiSetting;
 use App\Models\Communication;
@@ -393,6 +394,22 @@ final class TestInboundMail extends Command
             && ! InboundMailAccess::canView($lawyer, $teamId) && InboundMailAccess::canReadMail($lawyer, $new) && InboundMailAccess::canReply($lawyer, $new) && InboundMailAccess::canAssign($lawyer, $new)
             && ! InboundMailAccess::canReadMail($lawyer, $amb) && $this->get(route('clarto.correo.adjunto', ['mail' => $amb->getKey(), 'index' => 0], false), $lawyer) === 404);
 
+        // «Pie de correo»: a default from the panel's data until saved; the administrator edits the lawyer's from the panel.
+        $default = MailSignature::htmlFor($lawyer, $teamId);
+        $this->check('pie de correo por defecto: nombre y datos de empresa del panel (sin guardar nada)', str_contains($default, e($lawyer->name))
+            && str_contains($default, '@') && MailSignature::query()->where('user_id', $lawyer->getKey())->doesntExist(), $default);
+        Auth::login($staff);
+        \Filament\Facades\Filament::setCurrentPanel('admin');
+        \Filament\Facades\Filament::setTenant($team, isQuiet: true);
+        $admin = \Livewire\Livewire::withQueryParams(['bandeja' => 'entrada'])->test(\App\Filament\Pages\InboundMailInbox::class);
+        $admin->mountAction('signature')->set('mountedActions.0.data.user_id', $lawyer->getKey())
+            ->set('mountedActions.0.data.html', '<p>--<br><strong>Abogada Ficticia</strong><br>Área de Extranjería<br>Tel. 600 000 000<br><script>alert(1)</script></p>')->call('callMountedAction');
+        $saved = MailSignature::htmlFor($lawyer, $teamId);
+        $this->check('el administrador edita el pie de otra persona desde el panel (guardado sin scripts)', str_contains($saved, 'Área de Extranjería') && ! str_contains($saved, 'script'),
+            json_encode([$saved, $admin->instance()->getErrorBag()->all()]));
+        $this->check('quien no administra solo puede editar su propio pie', ! InboundMailAccess::canEditSignatures($lawyer, $teamId) && InboundMailAccess::canEditSignatures($staff, $teamId));
+        Auth::logout();
+
         // The assignee's screen: only «Asignados a mí» (whatever tray is asked for); replies from it.
         Auth::login($lawyer);
         \Filament\Facades\Filament::setCurrentPanel('admin');
@@ -404,12 +421,22 @@ final class TestInboundMail extends Command
             json_encode([str_contains($html, 'Consulta renovación'), ! str_contains($html, 'Duda fiscal'), ! str_contains($html, e(__('correo.ajustes.titulo')))]));
         $n = $sent()->count();
         // Same steps as Filament's callAction(), without its PHPUnit assertions (PHPUnit is not installed on the server).
-        $page->mountAction(\Filament\Actions\Testing\TestAction::make('reply')->table($new))
-            ->set('mountedActions.0.data.body', 'Soy la abogada que lleva tu caso: te llamo mañana.')->call('callMountedAction');
+        $page->mountAction(\Filament\Actions\Testing\TestAction::make('reply')->table($new));
+        $filled = json_encode($page->get('mountedActions.0.data.body'), JSON_UNESCAPED_UNICODE);
+        $this->check('al abrir «Responder» el editor ya trae su pie de correo', str_contains((string) $filled, 'Área de Extranjería'), (string) $filled);
+        $page->set('mountedActions.0.data.body', '<p><strong>Soy la abogada</strong> que lleva tu caso:</p><ul><li>te llamo mañana</li></ul>'
+            .'<table><tbody><tr><td>Cita</td><td>lunes</td></tr></tbody></table>'.$saved)->call('callMountedAction');
         $mine = $new->replies()->latest('id')->first();
         $out = $sent()->slice($n)->first(fn (Email $m) => $to($m) === "nueva.{$tag}@example.test");
         $this->check('la persona asignada responde desde la pantalla (botón «Responder»)', $mine !== null && (int) $mine->user_id === (int) $lawyer->getKey()
             && $mine->status === 'enviado' && $out !== null && $header($out, 'In-Reply-To') === "<nueva-{$tag}@example.test>", json_encode([$page->instance()->getErrorBag()->all(), $mine?->status, $mine?->error]));
+        $htmlPart = (string) $out?->getHtmlBody();
+        $textPart = (string) $out?->getTextBody();
+        $this->check('la respuesta sale en HTML (negrita, lista, tabla, pie y cita) y con su versión en texto', str_contains($htmlPart, '<strong>Soy la abogada</strong>')
+            && str_contains($htmlPart, '<li>') && str_contains($htmlPart, '<table') && str_contains($htmlPart, 'Área de Extranjería') && str_contains($htmlPart, '<blockquote')
+            && ! preg_match('#</?(p|strong|li|ul|table|td|br)\b#i', $textPart) && str_contains($textPart, 'Soy la abogada') && str_contains($textPart, '- te llamo mañana')
+            && str_contains($textPart, 'Tel. 600 000 000') && str_contains($textPart, '> Hola, necesito la renovación')
+            && trim(str_replace("\r\n", "\n", $textPart)) === trim((string) $mine?->body), $htmlPart.' ||| '.$textPart);
         Auth::logout();
 
         // The client's answer to that reply: same category and area, back to the assignee (who is told).
@@ -420,6 +447,41 @@ final class TestInboundMail extends Command
         $this->check('la respuesta del cliente vuelve por el hilo a la misma área y a la misma persona (con aviso)', $answer->method === 'hilo' && $answer->category === 'consulta'
             && $answer->area === 'extranjeria' && $answer->status === 'entrada' && (int) $answer->assigned_to === (int) $lawyer->getKey()
             && $sent()->slice($n)->contains(fn (Email $m) => $to($m) === $lawyer->email), json_encode([$answer->method, $answer->category, $answer->area, $answer->assigned_to, $answer->reason]));
+
+        // «Resumen» (dashboard): counter and list of what waits for an answer.
+        $fiscal = InboundMail::query()->where('team_id', $teamId)->where('message_id', "<fis-{$tag}@example.test>")->first();
+        Auth::login($lawyer);
+        $lawyerList = \Livewire\Livewire::test(\App\Filament\Widgets\InboundMailPendingTable::class)->html();
+        $lawyerCount = InboundMails::pendingFor($lawyer, $teamId)->pluck('id')->all();
+        $lawyerCard = \Livewire\Livewire::test(\App\Filament\Widgets\InboundMailPendingStats::class)->html();
+        Auth::logout();
+        Auth::login($staff);
+        $dashboard = \Livewire\Livewire::test('Liberu\\RealEstate\\Application\\Filament\\Pages\\Dashboard')->html();
+        $adminPending = InboundMails::pendingFor($staff, $teamId)->pluck('id')->all();
+        Auth::logout();
+        $this->check('Resumen de la persona asignada: solo lo suyo pendiente (la respuesta del cliente), con contador', $lawyerCount === [$answer->getKey()]
+            && str_contains($lawyerList, 'Re: Consulta renovación') && ! str_contains($lawyerList, 'Duda fiscal') && str_contains($lawyerCard, e(__('correo.resumen.contador'))),
+            json_encode([$lawyerCount, $answer->getKey()]));
+        $this->check('Resumen del administrador: también lo sin asignar, no lo ya respondido ni lo asignado a otra persona', $fiscal !== null && in_array($fiscal->getKey(), $adminPending, true)
+            && ! in_array($new->getKey(), $adminPending, true) && ! in_array($answer->getKey(), $adminPending, true)
+            && str_contains($dashboard, e(__('correo.resumen.titulo'))) && str_contains($dashboard, e(__('correo.resumen.contador'))), json_encode([$adminPending, $fiscal?->status]));
+        Auth::login($staff);
+        $n = $sent()->count();
+        \Livewire\Livewire::test(\App\Filament\Widgets\InboundMailPendingTable::class)->mountAction(\Filament\Actions\Testing\TestAction::make('reply')->table($fiscal))
+            ->set('mountedActions.0.data.body', '<p>Le respondemos desde el Resumen.</p>')->call('callMountedAction');
+        Auth::logout();
+        $this->check('desde el Resumen se abre y se responde la consulta (deja de estar pendiente)', $sent()->slice($n)->contains(fn (Email $m) => $to($m) === "otra.persona.{$tag}@example.org")
+            && ! InboundMails::pendingFor($staff, $teamId)->whereKey($fiscal->getKey())->exists());
+        $tenantPath = parse_url(\Filament\Facades\Filament::getPanel('admin')->getUrl($team), PHP_URL_PATH) ?: '/admin/'.$teamId;
+        $this->check('la página de inicio (Resumen) carga con el correo pendiente', $this->get($tenantPath, $staff) === 200, $tenantPath);
+
+        $hidden = [];
+        foreach ([$outsider, $collabUser] as $who) {
+            Auth::login($who);
+            $hidden[] = ! \App\Filament\Widgets\InboundMailPendingTable::shows() && ! \App\Filament\Widgets\InboundMailPendingStats::canView();
+            Auth::logout();
+        }
+        $this->check('el Resumen no muestra el correo a otra empresa ni a colaboradores', $hidden === [true, true], json_encode($hidden));
 
         // Removed from the team: no access any more.
         DB::table('team_user')->where(['team_id' => $teamId, 'user_id' => $lawyer->getKey()])->delete();

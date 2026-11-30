@@ -62,13 +62,28 @@ idempotencia, así que un correo que llegue por los dos se registra una vez.
 - **Ajustes** (administradores): leer el buzón sí/no (solo una empresa), intervalo, IA sí/no, responsable de cada área
   (usuario de TARMIO), días de conservación, «Probar conexión», «Leer ahora».
 
+## Resumen (página de inicio)
+
+Tras las tarjetas del Resumen aparecen la tarjeta **Correos pendientes** (lleva a la bandeja) y la lista **Correo
+pendiente de responder**: «Entrada» y «Pendiente de revisar» sin respuesta enviada, las asignadas a quien mira y, si ve
+toda la bandeja, también las sin asignar. De cada una: remitente, asunto, fecha y a quién está asignada, con «Ver»,
+«Responder» y «Asignar» ahí mismo. Solo personal de esa empresa; los colaboradores y otras empresas no lo ven. El
+Resumen es del módulo real-estate-application: se añade con un render hook desde `ClartoInboundMailServiceProvider`.
+
 ## Responder y asignar
 
-- **Responder** (en cada correo con remitente que no sea automático): se escribe la respuesta y se envía por el
+- **Responder** (en cada correo con remitente que no sea automático): editor de texto tipo Word (negrita, cursiva,
+  subrayado, títulos, listas, enlaces, citas y tablas) con el **pie de correo** ya puesto al final, que se puede
+  cambiar en cada respuesta. Se envía por el
   **Correo saliente** del panel (Ajustes de plataforma → Correo saliente: info@clarto.es por SMTP de Hostinger).
   Asunto «Re: …», el original citado debajo, `In-Reply-To`/`References` al correo recibido y `Message-ID`
   `<clarto-com-{id}@…>`. Queda registrada como comunicación de ese correo (se ve en «Ver», con autor, fecha y estado)
   y, si el remitente es un contacto de la empresa, en su cronología. Si el SMTP falla, se avisa y queda «error».
+  El correo sale en HTML (el contenido del editor, saneado) y con su versión en texto plano.
+- **Pie de correo** (botón en la bandeja): uno por persona y empresa. Hasta que se guarda, se propone uno con el nombre
+  y los datos de empresa del panel (nombre de la empresa, teléfono si está puesto en los ajustes del sitio, la dirección
+  del Correo saliente y la web de ese dominio); el panel no guarda cargo ni teléfono personal, así que cada cual los
+  añade al editarlo. Los administradores pueden editar el de cualquier persona del equipo.
 - Cuando el cliente contesta a esa respuesta, el hilo la reconoce: misma categoría y área, y vuelve a quien tenía el
   correo asignado (con aviso).
 - **Asignar / Reasignar**: a cualquier persona del **personal de esa empresa** (nunca colaboradores ni otra empresa),

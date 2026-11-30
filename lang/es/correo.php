@@ -59,8 +59,17 @@ return [
     'respuesta' => [
         'titulo' => 'Responder a :de',
         'ayuda' => 'Se envía desde :desde (Correo saliente) y queda en el hilo de este correo y en la cronología del contacto, si lo hay.',
-        'cita_ayuda' => 'Debajo se añade el correo original citado.',
+        'cita_ayuda' => 'Tu pie de correo ya está puesto (puedes cambiarlo). Debajo se añade el correo original citado.',
         'cita' => 'El :fecha, :de escribió:',
+    ],
+    'pie' => [
+        'titulo' => 'Pie de correo',
+        'ayuda' => 'Se añade ya puesto al final de cada respuesta y se puede cambiar en cada una. Si aún no lo has guardado, se propone uno con tu nombre y los datos de la empresa del panel: añade tu cargo y tu teléfono.',
+        'persona' => 'De quién', 'pie' => 'Pie', 'guardado' => 'Pie de correo guardado',
+    ],
+    'resumen' => [
+        'titulo' => 'Correo pendiente de responder', 'contador' => 'Correos pendientes', 'ir' => 'Abrir la bandeja',
+        'vacio' => 'No hay correos pendientes de responder', 'sin_asignar' => 'Sin asignar',
     ],
     'asignacion' => [
         'asunto' => 'Te han asignado un correo entrante (#:n)',

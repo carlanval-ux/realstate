@@ -59,8 +59,17 @@ return [
     'respuesta' => [
         'titulo' => 'Reply to :de',
         'ayuda' => 'Sent from :desde (Outgoing mail) and kept on this message thread and on the contact timeline, if any.',
-        'cita_ayuda' => 'The original message is quoted below.',
+        'cita_ayuda' => 'Your signature is already in place (you can change it). The original message is quoted below.',
         'cita' => 'On :fecha, :de wrote:',
+    ],
+    'pie' => [
+        'titulo' => 'E-mail signature',
+        'ayuda' => 'Added at the end of every reply, ready to send, and editable in each one. Until you save yours, one with your name and the company data of the panel is proposed: add your job title and phone.',
+        'persona' => 'Whose', 'pie' => 'Signature', 'guardado' => 'E-mail signature saved',
+    ],
+    'resumen' => [
+        'titulo' => 'E-mail waiting for an answer', 'contador' => 'Pending e-mails', 'ir' => 'Open the inbox',
+        'vacio' => 'No e-mails waiting for an answer', 'sin_asignar' => 'Unassigned',
     ],
     'asignacion' => [
         'asunto' => 'An inbound message was assigned to you (#:n)',

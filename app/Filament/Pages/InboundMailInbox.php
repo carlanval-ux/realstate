@@ -11,12 +11,15 @@ use App\InboundMail\InboundMails;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use App\Models\User;
+use App\InboundMail\MailSignature;
+use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -91,6 +94,7 @@ final class InboundMailInbox extends Page implements HasTable
             $actions[] = Action::make('tray_'.$tray)->label(__('correo.bandeja.'.$tray).(in_array($tray, ['revisar', 'entrada', 'mios'], true) ? " ({$n})" : ''))
                 ->color($this->tray() === $tray ? 'primary' : 'gray')->url(self::getUrl(['bandeja' => $tray]));
         }
+        $actions[] = self::signatureAction($teamId);
         if ($all) {
             $actions[] = Action::make('settings')->label(__('correo.ajustes.titulo'))->icon('heroicon-m-cog-6-tooth')->color('gray')->url(InboundMailSettingsPage::getUrl());
         }
@@ -143,28 +147,7 @@ final class InboundMailInbox extends Page implements HasTable
                 SelectFilter::make('area')->label(__('correo.campo.area'))->options($areas),
             ])
             ->recordActions([
-                Action::make('view')->label(__('correo.accion.ver'))->icon('heroicon-m-eye')->color('gray')
-                    ->visible(fn (InboundMail $record) => InboundMailAccess::canReadMail(auth()->user(), $record))
-                    ->modalHeading(fn (InboundMail $record) => (string) $record->subject ?: __('correo.sin_asunto'))
-                    ->modalContent(fn (InboundMail $record) => self::preview($record))->modalSubmitAction(false)->modalCancelActionLabel(__('Close')),
-                Action::make('reply')->label(__('correo.accion.responder'))->icon('heroicon-m-arrow-uturn-left')->color('primary')
-                    ->visible(fn (InboundMail $record) => InboundMailAccess::canReply(auth()->user(), $record))
-                    ->modalHeading(fn (InboundMail $record) => __('correo.respuesta.titulo', ['de' => $record->sender()]))
-                    ->modalDescription(fn (InboundMail $record) => __('correo.respuesta.ayuda', ['desde' => (string) config('mail.from.address')]))
-                    ->modalSubmitActionLabel(__('correo.accion.enviar'))
-                    ->schema([Textarea::make('body')->label(__('correo.campo.respuesta'))->required()->rows(10)->maxLength(20000)
-                        ->helperText(__('correo.respuesta.cita_ayuda'))])
-                    ->action(fn (InboundMail $record, array $data) => self::attempt(fn () => InboundMails::reply($record, auth()->user(), (string) $data['body']), __('correo.aviso.enviado'))),
-                Action::make('assign')->label(fn (InboundMail $record) => $record->assigned_to ? __('correo.accion.reasignar') : __('correo.accion.asignar'))
-                    ->icon('heroicon-m-user-plus')->color('gray')
-                    ->visible(fn (InboundMail $record) => InboundMailAccess::canAssign(auth()->user(), $record))
-                    ->fillForm(fn (InboundMail $record): array => ['user_id' => $record->assigned_to])
-                    ->schema([
-                        Select::make('user_id')->label(__('correo.campo.asignar_a'))->options(fn () => InboundMailAccess::assignableUsers($teamId))->searchable()->required()
-                            ->helperText(__('correo.ayuda.asignar')),
-                        Textarea::make('note')->label(__('correo.campo.nota'))->rows(3)->maxLength(490),
-                    ])
-                    ->action(fn (InboundMail $record, array $data) => self::attempt(fn () => InboundMails::assign($record, User::query()->findOrFail((int) $data['user_id']), auth()->user(), $data['note'] ?? null), __('correo.aviso.asignado'))),
+                self::viewAction(), self::replyAction(), self::assignAction(),
                 Action::make('confirm')->label(__('correo.accion.confirmar'))->icon('heroicon-m-check')->color('success')
                     ->visible(fn (InboundMail $record) => $all && $record->status === 'revisar' && filled($record->suggested_category))
                     ->requiresConfirmation()->modalDescription(fn (InboundMail $record) => __('correo.confirmar_texto', ['c' => $record->categoryLabel($record->suggested_category)]))
@@ -192,6 +175,70 @@ final class InboundMailInbox extends Page implements HasTable
                     ->visible(fn (InboundMail $record) => $record->status === 'entrada' && ($all || InboundMailAccess::isAssignee(auth()->user(), $record)))
                     ->action(fn (InboundMail $record) => InboundMails::markHandled($record, auth()->user())),
             ]);
+    }
+
+    /** Body, attachments, assignment and replies (also on the «Resumen» widget). */
+    public static function viewAction(): Action
+    {
+        return Action::make('view')->label(__('correo.accion.ver'))->icon('heroicon-m-eye')->color('gray')
+            ->visible(fn (InboundMail $record) => InboundMailAccess::canReadMail(auth()->user(), $record))
+            ->modalHeading(fn (InboundMail $record) => (string) $record->subject ?: __('correo.sin_asunto'))
+            ->modalContent(fn (InboundMail $record) => self::preview($record))->modalSubmitAction(false)->modalCancelActionLabel(__('Close'));
+    }
+
+    /** Rich-text reply with the writer's «pie de correo» already in place (also on the «Resumen» widget). */
+    public static function replyAction(): Action
+    {
+        return Action::make('reply')->label(__('correo.accion.responder'))->icon('heroicon-m-arrow-uturn-left')->color('primary')
+            ->visible(fn (InboundMail $record) => InboundMailAccess::canReply(auth()->user(), $record))
+            ->modalHeading(fn (InboundMail $record) => __('correo.respuesta.titulo', ['de' => $record->sender()]))
+            ->modalDescription(__('correo.respuesta.ayuda', ['desde' => (string) config('mail.from.address')]))
+            ->modalSubmitActionLabel(__('correo.accion.enviar'))->modalWidth('4xl')
+            ->fillForm(fn (InboundMail $record): array => ['body' => '<p></p><p></p>'.MailSignature::htmlFor(auth()->user(), $record->team_id)])
+            ->schema([self::editor('body')->label(__('correo.campo.respuesta'))->required()->helperText(__('correo.respuesta.cita_ayuda'))])
+            ->action(fn (InboundMail $record, array $data) => self::attempt(fn () => InboundMails::reply($record, auth()->user(), (string) $data['body']), __('correo.aviso.enviado')));
+    }
+
+    public static function assignAction(): Action
+    {
+        return Action::make('assign')->label(fn (InboundMail $record) => $record->assigned_to ? __('correo.accion.reasignar') : __('correo.accion.asignar'))
+            ->icon('heroicon-m-user-plus')->color('gray')
+            ->visible(fn (InboundMail $record) => InboundMailAccess::canAssign(auth()->user(), $record))
+            ->fillForm(fn (InboundMail $record): array => ['user_id' => $record->assigned_to])
+            ->schema([
+                Select::make('user_id')->label(__('correo.campo.asignar_a'))->options(fn (InboundMail $record) => InboundMailAccess::assignableUsers($record->team_id))->searchable()->required()
+                    ->helperText(__('correo.ayuda.asignar')),
+                Textarea::make('note')->label(__('correo.campo.nota'))->rows(3)->maxLength(490),
+            ])
+            ->action(fn (InboundMail $record, array $data) => self::attempt(fn () => InboundMails::assign($record, User::query()->findOrFail((int) $data['user_id']), auth()->user(), $data['note'] ?? null), __('correo.aviso.asignado')));
+    }
+
+    /** «Pie de correo»: one's own; team administrators can also edit anyone's on the team. */
+    private static function signatureAction(int|string $teamId): Action
+    {
+        $admin = InboundMailAccess::canEditSignatures(auth()->user(), $teamId);
+
+        return Action::make('signature')->label(__('correo.pie.titulo'))->icon('heroicon-m-pencil-square')->color('gray')
+            ->modalHeading(__('correo.pie.titulo'))->modalDescription(__('correo.pie.ayuda'))->modalWidth('3xl')
+            ->fillForm(fn (): array => ['user_id' => auth()->id(), 'html' => MailSignature::htmlFor(auth()->user(), $teamId)])
+            ->schema([
+                Select::make('user_id')->label(__('correo.pie.persona'))->options(fn () => InboundMailAccess::assignableUsers($teamId))->visible($admin)->required($admin)->live()
+                    ->afterStateUpdated(fn ($state, Set $set) => $set('html', ($u = User::query()->find($state)) ? MailSignature::htmlFor($u, $teamId) : '')),
+                self::editor('html')->label(__('correo.pie.pie'))->required(),
+            ])
+            ->action(fn (array $data) => self::attempt(function () use ($data, $teamId, $admin): void {
+                $target = $admin && filled($data['user_id'] ?? null) ? User::query()->findOrFail((int) $data['user_id']) : auth()->user();
+                throw_unless(InboundMailAccess::isTeamStaff($target, $teamId), new \RuntimeException(__('correo.error.no_es_del_equipo')));
+                MailSignature::store($target, $teamId, (string) $data['html']);
+            }, __('correo.pie.guardado')));
+    }
+
+    /** Word-like editor: bold, italic, lists, links, tables (no file attachments). */
+    private static function editor(string $name): RichEditor
+    {
+        return RichEditor::make($name)->toolbarButtons([
+            ['bold', 'italic', 'underline', 'strike', 'link'], ['h2', 'h3'], ['bulletList', 'orderedList', 'blockquote'], ['table'], ['undo', 'redo'],
+        ])->fileAttachments(false);
     }
 
     private function tray(): string

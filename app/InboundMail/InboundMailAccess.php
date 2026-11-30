@@ -66,6 +66,13 @@ final class InboundMailAccess
         return self::canView($user, $mail->team_id) || self::isAssignee($user, $mail);
     }
 
+    /** Edit the «pie de correo» of anyone on the team (everyone edits their own): super and team administrators. */
+    public static function canEditSignatures(?object $user, int|string|null $teamId): bool
+    {
+        return $teamId !== null && $user instanceof \App\Models\User && CollaboratorAccess::isStaff($user)
+            && ($user->isSuperAdmin() || ImprovementRequest::isTeamAdmin($user, $teamId));
+    }
+
     /** Staff (never collaborators) who belong to that team: who a message can be assigned to. */
     public static function isTeamStaff(?object $user, int|string $teamId): bool
     {

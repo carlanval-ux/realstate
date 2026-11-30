@@ -54,6 +54,15 @@ final class ClartoInboundMailServiceProvider extends ServiceProvider
             $schedule->command('clarto:correo-sondear')->name('clarto-correo-sondear')->everyMinute()->onOneServer()->withoutOverlapping(15);
         });
 
+        // «Resumen» (real-estate-application Dashboard, whose widget list is fixed): pending e-mails after its cards.
+        \Livewire\Livewire::component('clarto-correo-pendiente-contador', \App\Filament\Widgets\InboundMailPendingStats::class);
+        \Livewire\Livewire::component('clarto-correo-pendiente-lista', \App\Filament\Widgets\InboundMailPendingTable::class);
+        \Filament\Support\Facades\FilamentView::registerRenderHook(\Filament\View\PanelsRenderHook::PAGE_FOOTER_WIDGETS_BEFORE,
+            fn (): string => \App\Filament\Widgets\InboundMailPendingTable::shows()
+                ? \Illuminate\Support\Facades\Blade::render("@livewire('clarto-correo-pendiente-contador', [], key('clarto-correo-pendiente-contador'))\n@livewire('clarto-correo-pendiente-lista', [], key('clarto-correo-pendiente-lista'))")
+                : '',
+            scopes: 'Liberu\\RealEstate\\Application\\Filament\\Pages\\Dashboard');
+
         // Our e-mails carry a Message-ID that replies point back to. Never breaks the mailer.
         Event::listen(MessageSending::class, fn (MessageSending $e) => rescue(fn () => InboundMails::stampMessageId($e), report: true));
 

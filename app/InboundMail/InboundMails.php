@@ -495,15 +495,19 @@ final class InboundMails
      * communication of this message (and of the contact's timeline when there is one). The MessageSending listener adds
      * In-Reply-To / References, so the answer threads in the client's mailbox and their next answer comes back here.
      */
-    public static function reply(InboundMail $mail, Authenticatable $user, string $text): Communication
+    public static function reply(InboundMail $mail, Authenticatable $user, string $content): Communication
     {
         throw_unless(InboundMailAccess::canReply($user, $mail), new RuntimeException(__('correo.error.no_responder')));
-        throw_if(trim($text) === '', new RuntimeException(__('The message is empty.')));
+        $html = $content === strip_tags($content) ? nl2br(e(trim($content)), false) : self::sanitize($content);   // editor HTML, or plain text
+        $text = self::htmlToText($html);
+        throw_if($text === '', new RuntimeException(__('The message is empty.')));
         $partyId = $mail->party_id ?? Communications::partyFor($mail->team_id, null, $mail->from_email);
         $party = $partyId !== null ? Party::query()->forTeam($mail->team_id)->find($partyId) : null;
+        [$quoteText, $quoteHtml] = self::quote($mail);
 
-        $c = Communications::send($mail->team_id, $party, 'email', (string) $mail->from_email, trim($text)."\n\n".self::quote($mail), [
+        $c = Communications::send($mail->team_id, $party, 'email', (string) $mail->from_email, $text."\n\n".$quoteText, [
             'subject' => self::replySubject($mail), 'user_id' => $user->getAuthIdentifier(), 'source' => 'correo', 'related' => $mail,
+            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.$quoteHtml.'</div>',
         ]);
         throw_if($c->status === 'error', new RuntimeException(__('correo.error.envio', ['e' => (string) $c->error])));
 
@@ -527,6 +531,21 @@ final class InboundMails
         if ($by === null || (string) $by->getAuthIdentifier() !== (string) $assignee->getKey()) {
             self::notifyAssignee($mail, $assignee, $by);
         }
+    }
+
+    /**
+     * Waiting for an answer («Resumen»): «Entrada» and «Pendiente de revisar» with no reply sent yet — the user's own,
+     * plus the unassigned ones for whoever sees the whole inbox. Same team only.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<InboundMail>
+     */
+    public static function pendingFor(Authenticatable $user, int|string $teamId): \Illuminate\Database\Eloquent\Builder
+    {
+        $all = InboundMailAccess::canView($user, $teamId);
+
+        return InboundMail::query()->where('team_id', $teamId)->whereIn('status', ['entrada', 'revisar'])
+            ->whereDoesntHave('replies', fn ($q) => $q->where('status', '!=', 'error'))
+            ->where(fn ($q) => $q->where('assigned_to', $user->getAuthIdentifier())->when($all, fn ($q) => $q->orWhereNull('assigned_to')));
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -672,13 +691,31 @@ final class InboundMails
         return preg_match('/^\s*(re|rv|aw)\s*:/i', $subject) ? $subject : 'Re: '.$subject;
     }
 
-    /** The message answered, quoted under the reply (as mail programs do). */
-    private static function quote(InboundMail $mail): string
+    /**
+     * The message answered, quoted under the reply (as mail programs do).
+     *
+     * @return array{0: string, 1: string} text, HTML
+     */
+    private static function quote(InboundMail $mail): array
     {
-        $lines = explode("\n", Str::limit(trim(str_replace("\r\n", "\n", (string) $mail->text_body)), 5000));
+        $original = Str::limit(trim(str_replace("\r\n", "\n", (string) $mail->text_body)), 5000);
+        $intro = __('correo.respuesta.cita', ['fecha' => ($mail->sent_at ?? $mail->created_at)?->timezone('Europe/Madrid')->format('d/m/Y H:i'), 'de' => $mail->sender()]);
 
-        return __('correo.respuesta.cita', ['fecha' => ($mail->sent_at ?? $mail->created_at)?->timezone('Europe/Madrid')->format('d/m/Y H:i'), 'de' => $mail->sender()])
-            ."\n".implode("\n", array_map(fn (string $l) => '> '.$l, $lines));
+        return [
+            $intro."\n".implode("\n", array_map(fn (string $l) => '> '.$l, explode("\n", $original))),
+            '<p style="color:#666">'.e($intro).'</p><blockquote style="margin:0 0 0 .8ex;border-left:2px solid #ccc;padding-left:1ex;color:#555">'.nl2br(e($original), false).'</blockquote>',
+        ];
+    }
+
+    /** Plain-text part of an HTML reply: paragraphs and line breaks kept, lists as dashes, links as «text (url)». */
+    public static function htmlToText(string $html): string
+    {
+        $t = (string) preg_replace('#<a\s[^>]*href="([^"]+)"[^>]*>(.*?)</a>#is', '$2 ($1)', $html);
+        $t = (string) preg_replace(['#<br\s*/?>#i', '#</(p|div|h[1-6]|tr|blockquote|ul|ol|table)>#i', '#<li[^>]*>#i', '#</(li)>#i', '#</t[dh]>#i'], ["\n", "\n", '- ', "\n", "\t"], $t);
+        $t = html_entity_decode(strip_tags($t), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $t = (string) preg_replace(['/[ \t]+\n/', '/\n{3,}/'], ["\n", "\n\n"], str_replace("\u{a0}", ' ', $t));
+
+        return trim((string) preg_replace('/ \(mailto:[^)]+\)/', '', $t));   // «info@clarto.es (mailto:info@clarto.es)» → the address once
     }
 
     private static function isOwner(int $partyId): bool
