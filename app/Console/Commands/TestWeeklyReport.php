@@ -61,8 +61,11 @@ final class TestWeeklyReport extends Command
     /** @var list<array<string, mixed>> every request the fake OpenRouter received */
     private array $ai = [];
 
-    /** What the fake OpenRouter answers: the model's text, or an HTTP status. */
-    private string|int $aiReply = 500;
+    /** Body of the last page opened with get(). */
+    private string $lastBody = '';
+
+    /** What the fake OpenRouter answers: the model's text, or an HTTP status; a list = one per call, in order. */
+    private string|int|array $aiReply = 500;
 
     public function handle(): int
     {
@@ -71,9 +74,10 @@ final class TestWeeklyReport extends Command
         Http::fake(function (ClientRequest $r) {
             if (str_starts_with($r->url(), 'https://openrouter.ai/api/v1/chat/completions')) {
                 $this->ai[] = $r->data();
+                $reply = is_array($this->aiReply) ? (array_shift($this->aiReply) ?? 500) : $this->aiReply;
 
-                return is_int($this->aiReply) ? Http::response(['error' => ['message' => 'Rate limit exceeded (prueba)']], $this->aiReply)
-                    : Http::response(['model' => $r->data()['model'] ?? '', 'choices' => [['message' => ['content' => $this->aiReply]]]]);
+                return is_int($reply) ? Http::response(['error' => ['message' => 'Rate limit exceeded (prueba)']], $reply)
+                    : Http::response(['model' => $r->data()['model'] ?? '', 'choices' => [['message' => ['content' => $reply]]]]);
             }
             if (str_starts_with($r->url(), 'http://waha.prueba:3000/api/sendText')) {
                 $this->whatsapp[] = $r->data();
@@ -142,7 +146,7 @@ final class TestWeeklyReport extends Command
             ->set('data.reminder_time', '09:00')->set('data.deadline_time', '14:00')->call('save');
         $s = WeeklySettings::forTeam($teamId);
         $this->check('ajustes: socios con área y WhatsApp normalizado, sin coordinador fijo y recordatorio activo', $s->exists && $s->enabled && $s->coordinator_id === null
-            && $s->partner($ana->id) === ['user_id' => $ana->id, 'area' => 'Comercial', 'whatsapp' => '+34600000101'] && $s->partner($bruno->id)['whatsapp'] === '+34600000102'
+            && $s->partner($ana->id) === ['user_id' => $ana->id, 'area' => 'Comercial', 'whatsapp' => '+34600000101', 'idioma' => null] && $s->partner($bruno->id)['whatsapp'] === '+34600000102'
             && $s->partner($celia->id)['whatsapp'] === null && $s->reminder_time === '09:00' && $s->deadline_time === '14:00', json_encode($s->toArray()));
         Livewire::test(WeeklyReportSettingsPage::class)->set('data.partners', [['user_id' => $ana->id, 'area' => 'Comercial', 'whatsapp' => 'no es un número']])->call('save');
         $this->check('ajustes: un WhatsApp no válido no se guarda', count(WeeklySettings::forTeam($teamId)->partnerList()) === 3);
@@ -606,6 +610,118 @@ final class TestWeeklyReport extends Command
         $this->check('informes antiguos: el formulario no borra lo «hecho» y se sigue viendo; en los nuevos no sale', ($kept['hecho'] ?? null) === [['texto' => 'Algo hecho antes del cambio']]
             && str_contains(WeeklyUpdate::text($kept), "Hecho esta semana:\n- Algo hecho antes del cambio")
             && ! str_contains(WeeklyUpdate::text(['previstos' => [['texto' => 'Algo previsto']]]), 'Hecho esta semana'), json_encode($kept, JSON_UNESCAPED_UNICODE));
+
+        $this->languages($team, $owner, $ana, $session, $write, $talk, $to);
+    }
+
+    /**
+     * A partner in Turkish (chosen in the settings) and one in English (their profile's): notices, e-mails and the
+     * conversation in their language; the common report in Spanish, translated by the (fake) free AI.
+     */
+    private function languages(Team $team, User $owner, User $ana, string $session, \Closure $write, \Closure $talk, \Closure $to): void
+    {
+        $teamId = (int) $team->id;
+        $week = '2026-12-21';
+        $keys = function (string $lang): array {
+            $k = array_keys(\Illuminate\Support\Arr::dot(require lang_path("{$lang}/informe.php")));
+            sort($k);
+
+            return $k;
+        };
+        $this->check('idiomas: inglés y turco tienen los mismos textos que el castellano', $keys('en') === $keys('es') && $keys('tr') === $keys('es'),
+            json_encode([array_values(array_diff($keys('es'), $keys('en'))), array_values(array_diff($keys('es'), $keys('tr')))]));
+
+        $deniz = $this->user('Deniz Ficticia', $team);
+        $emma = $this->user('Emma Ficticia', $team);
+        $deniz->forceFill(['locale' => 'es'])->saveQuietly();   // profile in Spanish, but the settings say Turkish
+        $emma->forceFill(['locale' => 'en'])->saveQuietly();    // no choice in the settings: her profile's
+        $this->panel($owner, $team);
+        Livewire::test(WeeklyReportSettingsPage::class)->set('data.partners', array_merge(array_values(WeeklySettings::forTeam($teamId)->partnerList()), [
+            ['user_id' => $deniz->id, 'area' => 'Marketing', 'whatsapp' => '+34600000104', 'idioma' => 'tr'],
+            ['user_id' => $emma->id, 'area' => 'Red', 'whatsapp' => '+34600000105', 'idioma' => null],
+        ]))->call('save');
+        $s = WeeklySettings::forTeam($teamId);
+        $this->check('idiomas: el de Ajustes manda sobre el del perfil; si no hay, el del perfil; si no, castellano', $s->language($deniz->id) === 'tr'
+            && $s->language($emma->id) === 'en' && $s->language($ana->id) === 'es' && $s->partner($deniz->id)['idioma'] === 'tr', json_encode($s->partnerList()));
+
+        // Notices and e-mails in their language
+        $n = count($this->whatsapp);
+        WeeklyReports::remind($teamId, $week, [$deniz->id, $emma->id], $owner);
+        $mail = fn (User $u) => app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()->map(fn ($m) => $m->getOriginalMessage())
+            ->filter(fn (Email $m) => $m->getTo()[0]->getAddress() === $u->email)->last();
+        $this->check('idiomas: aviso del lunes por WhatsApp y correo en turco y en inglés', str_contains(implode('', $to('34600000104', $n)), 'Merhaba Deniz')
+            && str_contains(implode('', $to('34600000104', $n)), '«evet» yaz') && str_contains(implode('', $to('34600000104', $n)), 'Aralık')
+            && str_contains(implode('', $to('34600000105', $n)), 'Hi Emma') && str_contains(implode('', $to('34600000105', $n)), 'Reply «yes»')
+            && str_contains((string) $mail($deniz)?->getSubject(), 'haftasının gelişmeleri') && str_contains((string) $mail($emma)?->getTextBody(), 'six short steps'),
+            implode(' | ', [...$to('34600000104', $n), ...$to('34600000105', $n), (string) $mail($deniz)?->getSubject()]));
+
+        // Turkish, with the AI: polished in Turkish, translated into Spanish when confirmed
+        $r = $talk('34600000104', 'evet');
+        $this->check('turco: empieza en turco, con el aviso de la IA', str_contains($r, '0/5 · Geçen haftadan ne kaldı') && str_contains($r, 'yapay zeka yok'), $r);
+        $this->check('turco: «yok» es nada', str_contains($talk('34600000104', 'yok'), 'Not aldım. 1/5 · Bu hafta hangi işleri planlıyorsun?'));
+        $talk('34600000104', "Benimaclet'teki çatı katının satışını imzalamak");
+        $talk('34600000104', 'Ruzafa ekspertizi cumaya kadar');
+        $draft = WeeklyUpdate::query()->where(['team_id' => $teamId, 'week' => $week, 'user_id' => $deniz->id])->first();
+        $this->check('turco: «cumaya kadar» es el viernes', ($draft?->content['en_curso'][0] ?? null) === ['texto' => 'Ruzafa ekspertizi', 'fecha' => '2026-12-25'], json_encode($draft?->content, JSON_UNESCAPED_UNICODE));
+        $talk('34600000104', 'yok');
+        $talk('34600000104', 'komisyonu artırmak, önerim %3');
+        $calls = count($this->ai);
+        $this->aiReply = [
+            json_encode(['pendientes' => [], 'previstos' => [['texto' => "Benimaclet'teki çatı katının satışını imzalamak"]], 'en_curso' => [['texto' => "Ruzafa'daki ekspertiz", 'fecha' => '2026-12-25']],
+                'bloqueos' => [], 'decisiones' => [['tema' => 'Komisyonu artırmak', 'propuesta' => '%3']], 'datos' => 'Bu ay iki satış'], JSON_UNESCAPED_UNICODE),
+            json_encode(['pendientes' => [], 'previstos' => [['texto' => 'Firmar la venta del ático de Benimaclet']], 'en_curso' => [['texto' => 'Tasación de Ruzafa', 'fecha' => '2026-12-25']],
+                'bloqueos' => [], 'decisiones' => [['tema' => 'Subir la comisión', 'propuesta' => '3 %']], 'datos' => 'Dos ventas este mes'], JSON_UNESCAPED_UNICODE),
+        ];
+        $r = $talk('34600000104', 'bu ay iki satış');
+        $this->check('turco: la IA pule en turco y el resumen sale en turco', str_contains($r, 'Bir saniye, düzenliyorum') && str_contains($r, 'Bu hafta planlanan işler:')
+            && str_contains($r, "Ruzafa'daki ekspertiz (tahmini: 25/12/2026)") && str_contains($r, '«evet»')
+            && str_contains(json_encode($this->ai[$calls]['messages'] ?? [], JSON_UNESCAPED_UNICODE), 'Idioma del socio: turco'), $r);
+        $r = $talk('34600000104', 'evet');
+        $saved = WeeklyUpdate::query()->where(['team_id' => $teamId, 'week' => $week, 'user_id' => $deniz->id])->first();
+        $this->check('turco: con su «evet» se guarda traducido al castellano y se queda el original', $saved?->status === 'enviado'
+            && ($saved->content['previstos'][0]['texto'] ?? '') === 'Firmar la venta del ático de Benimaclet' && ($saved->content['en_curso'][0]['fecha'] ?? '') === '2026-12-25'
+            && ($saved->content['datos'] ?? '') === 'Dos ventas este mes' && ($saved->chat['traducido'] ?? false) === true
+            && ($saved->chat['original_enviado']['previstos'][0]['texto'] ?? '') === "Benimaclet'teki çatı katının satışını imzalamak"
+            && str_contains(json_encode($this->ai[$calls + 1]['messages'] ?? [], JSON_UNESCAPED_UNICODE), 'Traduce al castellano') && str_contains($r, 'itibarıyla gönderildi'), $r.' '.json_encode($saved?->content, JSON_UNESCAPED_UNICODE));
+        app()->setLocale('tr');
+        $body = WeeklyReports::draft($teamId, $week)['body'];
+        app()->setLocale('es');
+        $this->check('idiomas: el informe común sale en castellano aunque quien lo prepara tenga el panel en turco', str_contains($body, "Trabajos previstos esta semana:\n- Firmar la venta del ático de Benimaclet")
+            && ! str_contains($body, 'Bu hafta planlanan'), $body);
+
+        // English, without the AI: as written, keywords and dates in English
+        $calls = count($this->ai);
+        $this->check('inglés: «no ai» apaga la IA para ella', str_contains($talk('34600000105', 'no ai'), 'I will not use the AI'));
+        $r = $talk('34600000105', 'yes');
+        $this->check('inglés: empieza en inglés y sin aviso de IA', str_contains($r, '0/5 · What was left open from last week') && ! str_contains($r, 'external AI'), $r);
+        $talk('34600000105', 'nothing');
+        $talk('34600000105', 'Visit the flat in Patraix');
+        $talk('34600000105', 'Rental contract for Russafa by Friday');
+        $talk('34600000105', 'none');
+        $talk('34600000105', 'New price list, I propose 3%');
+        $r = $talk('34600000105', 'nothing');
+        $this->check('inglés: resumen en inglés, con la fecha y la propuesta entendidas', str_contains($r, 'This is how it looks:') && str_contains($r, "Work planned this week:\n- Visit the flat in Patraix")
+            && str_contains($r, 'Rental contract for Russafa (expected: 25/12/2026)') && str_contains($r, 'New price list · proposal: 3%'), $r);
+        $r = $talk('34600000105', 'yes');
+        $emmaU = WeeklyUpdate::query()->where(['team_id' => $teamId, 'week' => $week, 'user_id' => $emma->id])->first();
+        $this->check('inglés: sin IA se guarda tal cual, sin traducir y sin llamar a la IA', $emmaU?->status === 'enviado' && ($emmaU->content['previstos'][0]['texto'] ?? '') === 'Visit the flat in Patraix'
+            && ($emmaU->chat['traducido'] ?? null) === false && count($this->ai) === $calls && str_contains($r, 'Sent at 10:00. Thank you, Emma.'), $r);
+        $this->check('inglés: «report» en inglés', str_contains($talk('34600000105', 'report'), "Partners' report for the week of 21/12/2026"));
+        $this->check('inglés: «stop» en inglés', str_contains($talk('34600000105', 'stop'), 'OK, I will leave it'));
+
+        $d = fn (string $t): ?string => WeeklyChat::findDate($t, CarbonImmutable::parse('2026-12-23'), CarbonImmutable::parse($week))[0];
+        $this->check('fechas en inglés y en turco', $d('by Friday') === '2026-12-25' && $d('next Monday') === '2026-12-28' && $d('tomorrow') === '2026-12-24'
+            && $d('December 31') === '2026-12-31' && $d('3rd of January') === '2027-01-03' && $d('end of the month') === '2026-12-31'
+            && $d('cumaya kadar') === '2026-12-25' && $d('yarın') === '2026-12-24' && $d('12 Aralık') === '2027-12-12' && $d('gelecek pazartesi') === '2026-12-28'
+            && $d('ay sonu') === '2026-12-31' && $d('cumartesi') === '2026-12-26' && $d('pazartesi') === '2026-12-28'
+            && WeeklyChat::findDate('Tapu işlemi cumaya kadar', CarbonImmutable::parse('2026-12-23'), CarbonImmutable::parse($week))[1] === 'Tapu işlemi',
+            json_encode(array_map($d, ['by Friday', 'next Monday', 'tomorrow', 'December 31', '3rd of January', 'end of the month', 'cumaya kadar', 'yarın', '12 Aralık', 'gelecek pazartesi', 'ay sonu', 'cumartesi', 'pazartesi'])));
+
+        $this->check('fechas: «precio de salida» no es un martes en turco', $d('Precio de salida del ático') === null);
+
+        $path = fn (string $url): string => (string) parse_url($url, PHP_URL_PATH).'?'.parse_url($url, PHP_URL_QUERY);
+        $this->check('idiomas: el formulario del panel sale en el idioma de su perfil', $this->get($path(WeeklyUpdateForm::getUrl(['semana' => $week], panel: 'admin', tenant: $team)), $emma) === 200
+            && str_contains($this->lastBody, 'Open from last week') && str_contains($this->lastBody, 'Work planned this week'));
     }
 
     private function travel(string $madrid): void
@@ -666,7 +782,9 @@ final class TestWeeklyReport extends Command
         app('session')->driver()->flush();
         Auth::forgetGuards();
         Auth::guard('web')->setUser($user);
-        $status = app(HttpKernel::class)->handle(Request::create($uri, 'GET'))->getStatusCode();
+        $response = app(HttpKernel::class)->handle(Request::create($uri, 'GET'));
+        $this->lastBody = (string) $response->getContent();
+        $status = $response->getStatusCode();
         Auth::logout();
 
         return $status;

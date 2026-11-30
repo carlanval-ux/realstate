@@ -62,11 +62,11 @@ final class WeeklyReportSettingsPage extends Page
     {
         $x = fn (string $k): string => __('informe.ajustes.'.$k);
         $members = fn (): array => WeeklyReports::members(Filament::getTenant()?->getKey());
-        $days = collect(range(1, 7))->mapWithKeys(fn (int $d) => [$d => now()->locale('es')->startOfWeek()->addDays($d - 1)->translatedFormat('l')])->all();
+        $days = collect(range(1, 7))->mapWithKeys(fn (int $d) => [$d => now()->locale(app()->getLocale())->startOfWeek(1)->addDays($d - 1)->translatedFormat('l')])->all();
 
         return $schema->statePath('data')->components([
             Section::make($x('socios'))->description($x('socios_ayuda'))->schema([
-                Repeater::make('partners')->hiddenLabel()->columns(3)->defaultItems(0)->reorderable(false)->addActionLabel($x('anadir_socio'))->schema([
+                Repeater::make('partners')->hiddenLabel()->columns(4)->defaultItems(0)->reorderable(false)->addActionLabel($x('anadir_socio'))->schema([
                     Select::make('user_id')->label($x('usuario'))->options($members)->required()->searchable()->distinct(),
                     TextInput::make('area')->label($x('area'))->required()->maxLength(120)->placeholder($x('area_ejemplo')),
                     TextInput::make('whatsapp')->label($x('whatsapp'))->tel()->maxLength(30)->helperText($x('whatsapp_ayuda'))
@@ -75,6 +75,7 @@ final class WeeklyReportSettingsPage extends Page
                                 $fail(__('informe.ajustes.whatsapp_mal'));
                             }
                         }),
+                    Select::make('idioma')->label($x('idioma'))->options(WeeklySettings::LANGUAGES)->placeholder($x('idioma_perfil'))->helperText($x('idioma_ayuda')),
                 ]),
             ]),
             Section::make($x('coordinacion'))->schema([
@@ -117,7 +118,8 @@ final class WeeklyReportSettingsPage extends Page
         $data = $this->form->getState();
         $members = WeeklyReports::members($teamId);
         $partners = collect((array) $data['partners'])->filter(fn ($p) => isset($members[(int) ($p['user_id'] ?? 0)]))
-            ->map(fn ($p) => ['user_id' => (int) $p['user_id'], 'area' => trim((string) $p['area']), 'whatsapp' => Phone::e164((string) ($p['whatsapp'] ?? ''))])
+            ->map(fn ($p) => ['user_id' => (int) $p['user_id'], 'area' => trim((string) $p['area']), 'whatsapp' => Phone::e164((string) ($p['whatsapp'] ?? '')),
+                'idioma' => isset(WeeklySettings::LANGUAGES[$p['idioma'] ?? '']) ? (string) $p['idioma'] : null])
             ->unique('user_id')->values()->all();
         WeeklySettings::query()->updateOrCreate(['team_id' => $teamId], [
             'enabled' => (bool) $data['enabled'], 'reminder_day' => (int) $data['reminder_day'],

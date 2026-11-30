@@ -62,9 +62,12 @@ final class WeeklyReports
         return CarbonImmutable::parse($d)->format('d/m/Y');
     }
 
-    public static function day(CarbonInterface $d): string
+    /** «lunes 7 de diciembre» / «Monday 7 December» / «7 Aralık Pazartesi»; the current language by default. */
+    public static function day(CarbonInterface $d, ?string $locale = null): string
     {
-        return $d->locale('es')->translatedFormat('l j \d\e F');
+        $locale ??= app()->getLocale();
+
+        return $d->locale($locale)->translatedFormat(['es' => 'l j \d\e F', 'tr' => 'j F l'][$locale] ?? 'l j F');
     }
 
     // ── Who ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -170,12 +173,13 @@ final class WeeklyReports
             if ($user === null || $update === null || $update->status === 'enviado' || ($userIds !== null && ! in_array($p['user_id'], $userIds, true))) {
                 continue;
             }
+            $lang = $s->language($p['user_id']);
             $args = ['nombre' => self::firstName($user), 'area' => $p['area'] ?? '—', 'semana' => self::date($week),
-                'dia' => self::day($deadline), 'hora' => $deadline->format('H:i'), 'enlace' => self::formUrl($teamId, $week)];
+                'dia' => self::day($deadline, $lang), 'hora' => $deadline->format('H:i'), 'enlace' => self::formUrl($teamId, $week)];
             $key = "informe:{$teamId}:{$week->toDateString()}:{$p['user_id']}:recordatorio".($by ? ':'.Str::uuid() : '');
             $results[$p['user_id']] = self::notify($teamId, $p, $user,
-                self::t('mensaje.recordatorio.asunto', $args), self::t('mensaje.recordatorio.correo', $args),
-                self::t($s->usesAgent($p['user_id']) ? 'mensaje.recordatorio.whatsapp_agente' : 'mensaje.recordatorio.whatsapp', $args), $key, $update, $by);
+                self::t('mensaje.recordatorio.asunto', $args, $lang), self::t('mensaje.recordatorio.correo', $args, $lang),
+                self::t($s->usesAgent($p['user_id']) ? 'mensaje.recordatorio.whatsapp_agente' : 'mensaje.recordatorio.whatsapp', $args, $lang), $key, $update, $by);
             $update->update(['reminded_at' => now()]);
         }
 
@@ -221,9 +225,11 @@ final class WeeklyReports
         $p = WeeklySettings::forTeam($update->team_id)->partner((int) $update->user_id) ?? ['user_id' => (int) $update->user_id, 'area' => $update->area, 'whatsapp' => null];
         $user = User::query()->findOrFail($update->user_id);
         $args = ['nombre' => self::firstName($user), 'quien' => $by->name, 'punto' => $label, 'pregunta' => $question, 'enlace' => self::formUrl($update->team_id, $update->week)];
+        $s = WeeklySettings::forTeam($update->team_id);
+        $lang = $s->language((int) $update->user_id);
 
-        return self::notify($update->team_id, $p, $user, self::t('mensaje.aclaracion.asunto', $args), self::t('mensaje.aclaracion.correo', $args),
-            self::t(WeeklySettings::forTeam($update->team_id)->usesAgent((int) $update->user_id) ? 'mensaje.aclaracion.whatsapp_agente' : 'mensaje.aclaracion.whatsapp', $args),
+        return self::notify($update->team_id, $p, $user, self::t('mensaje.aclaracion.asunto', $args, $lang), self::t('mensaje.aclaracion.correo', $args, $lang),
+            self::t($s->usesAgent((int) $update->user_id) ? 'mensaje.aclaracion.whatsapp_agente' : 'mensaje.aclaracion.whatsapp', $args, $lang),
             'informe:aclaracion:'.Str::uuid(), $update, $by);
     }
 
@@ -279,7 +285,7 @@ final class WeeklyReports
         foreach ($sent as $u) {
             $body[] = '';
             $body[] = '## '.($u->area ?: self::t('texto.sin_area')).' — '.($u->user?->name ?? '');
-            $body[] = WeeklyUpdate::text((array) $u->content, withEmpty: false) ?: '- '.self::t('texto.nada');
+            $body[] = WeeklyUpdate::text((array) $u->content, withEmpty: false, locale: 'es') ?: '- '.self::t('texto.nada');
             foreach ((array) $u->clarifications as $c) {
                 if (filled($c['answer'] ?? null)) {
                     $body[] = '- '.self::t('texto.aclaracion', ['punto' => $c['point'] ?? '', 'respuesta' => $c['answer']]);
@@ -342,9 +348,10 @@ final class WeeklyReports
             if ($user === null) {
                 continue;
             }
+            $lang = $s->language($p['user_id']);   // the report itself stays in Spanish; the e-mail and notice around it are theirs
             $args = ['nombre' => self::firstName($user), 'semana' => self::date($report->week), 'informe' => $report->fullText(), 'enlace' => self::reportUrl($report->team_id, $report->week)];
-            $results[$p['user_id']] = self::notify($report->team_id, $p, $user, self::t('mensaje.informe.asunto', $args), self::t('mensaje.informe.correo', $args),
-                self::t('mensaje.informe.whatsapp', $args), "informe:{$report->getKey()}:{$round}:{$p['user_id']}", $report, $by);
+            $results[$p['user_id']] = self::notify($report->team_id, $p, $user, self::t('mensaje.informe.asunto', $args, $lang), self::t('mensaje.informe.correo', $args, $lang),
+                self::t('mensaje.informe.whatsapp', $args, $lang), "informe:{$report->getKey()}:{$round}:{$p['user_id']}", $report, $by);
         }
         $report->update(['status' => 'enviado', 'sent_at' => now()]);
 
@@ -400,8 +407,8 @@ final class WeeklyReports
     }
 
     /** @param array<string, mixed> $replace */
-    private static function t(string $key, array $replace = []): string
+    private static function t(string $key, array $replace = [], string $locale = 'es'): string
     {
-        return (string) __('informe.'.$key, $replace, 'es');
+        return (string) __('informe.'.$key, $replace, $locale);
     }
 }

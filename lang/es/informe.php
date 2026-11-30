@@ -7,6 +7,8 @@ return [
         'coordinador' => 'Informe semanal de socios',
     ],
 
+    'idiomas' => ['es' => 'castellano', 'en' => 'inglés', 'tr' => 'turco'],
+
     'ejemplo' => 'Ejemplo',
     'anadir' => 'Añadir un punto',
 
@@ -142,6 +144,7 @@ return [
         'recordar_ayuda' => 'Se envía a :nombre por correo y por WhatsApp, con el enlace a su formulario.',
         'ver' => 'Ver',
         'whatsapp_recibido' => 'Mensaje por WhatsApp (:fecha)',
+        'traducido' => '[Traducido del :idioma con la IA gratuita. Sus mensajes originales están al final.]',
         'pedir_aclaracion' => 'Pedir aclaración',
         'resumen' => '1. Resumen general',
         'resumen_ayuda' => 'Tres o cuatro líneas con lo más importante de la semana. El borrador trae cifras; reescríbelo con tus palabras.',
@@ -237,6 +240,9 @@ return [
         'whatsapp' => 'WhatsApp',
         'whatsapp_ayuda' => 'Con prefijo si no es de España. Vacío: solo correo.',
         'whatsapp_mal' => 'Ese número de WhatsApp no es válido.',
+        'idioma' => 'Idioma',
+        'idioma_perfil' => 'El de su perfil',
+        'idioma_ayuda' => 'Avisos, WhatsApp y correos en este idioma. El informe común va en castellano.',
         'coordinacion' => 'Coordinación (opcional)',
         'coordinador' => 'Quién coordina',
         'coordinador_ayuda' => 'Déjalo vacío si no hay una persona fija: el panel del informe lo ven y lo usan todos los socios. Si eliges a alguien que no es socio, también tendrá acceso y recibirá el informe.',
@@ -253,7 +259,7 @@ return [
         'agente' => 'Rellenar las novedades por WhatsApp',
         'agente_ayuda' => 'Encendido, el recordatorio invita a contestar por WhatsApp y el panel responde a los socios (solo a sus números). Necesita el módulo WhatsApp y la línea conectada.',
         'ia' => 'Pulir y ordenar con la IA gratuita',
-        'ia_ayuda' => 'Usa el modelo de redacción de «Ajustes de IA» (nunca uno de pago) para mejorar la redacción y convertir lo que escriben en listas. Los modelos gratuitos pueden guardar lo que se les manda: solo se envía el texto de ese socio, sin su nombre, y se le avisa. Cada socio puede escribir «sin ia».',
+        'ia_ayuda' => 'Usa el modelo de redacción de «Ajustes de IA» (nunca uno de pago) para mejorar la redacción y convertir lo que escriben en listas, y para traducir al castellano lo que escriban en inglés o turco (el informe común va en castellano). Los modelos gratuitos pueden guardar lo que se les manda: solo se envía el texto de ese socio, sin su nombre, y se le avisa. Cada socio puede escribir «sin ia».',
         'solo' => 'Probar solo con',
         'solo_ayuda' => 'Opcional. Si eliges socios, el WhatsApp (y la IA) solo funcionan para ellos; los demás reciben el recordatorio de siempre y siguen con el formulario. Vacío: todos los socios.',
         'guardado' => 'Ajustes guardados.',

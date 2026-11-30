@@ -14,8 +14,8 @@ Circuito semanal entre socios (rama `feat/informe-semanal`):
 **Nadie es socio hasta que lo decides tú.** Como administrador: *Informe semanal de socios → Ajustes del informe
 semanal*:
 
-1. **Socios**: elige cada persona, su área (Comercial, Alquileres, Gestoría…) y su WhatsApp. Sin WhatsApp, solo le
-   llega el correo.
+1. **Socios**: elige cada persona, su área (Comercial, Alquileres, Gestoría…), su WhatsApp y su **idioma**
+   (castellano, English o Türkçe; vacío = el de su perfil). Sin WhatsApp, solo le llega el correo. Ver «Idiomas».
 2. **Quién coordina** (opcional): de momento no hay coordinador fijo, así que se deja vacío y el panel del
    informe lo ven y lo usan todos los socios (y los administradores). Si algún día se elige a alguien que no es
    socio, también tendrá acceso y recibirá el informe.
@@ -104,6 +104,24 @@ Laravel (el worker), nunca dentro del webhook de WAHA. Más de 30 mensajes de un
 aparte y apagada, el socio recibe un aviso al empezar y puede escribir «sin ia». Más detalle en
 `informe-semanal-whatsapp-agente.md`.
 
+## Idiomas
+
+Cada socio recibe en **su idioma** (castellano, inglés o turco) todo lo que le llega: el aviso del lunes y el de las
+dos horas antes, las aclaraciones y el aviso del informe, por WhatsApp y por correo, y la conversación del agente. El
+idioma se elige en *Ajustes → Socios → Idioma*; si se deja vacío, es el de su perfil del panel, y si no, castellano.
+
+- **El agente** entiende también las palabras clave en inglés y en turco («yes» / «evet», «nothing» / «yok», «back» /
+  «geri», «change 2» / «değiştir 2», «report» / «rapor», «agreement:» / «anlaşma:»…) y las fechas («by Friday», «next
+  Monday», «December 31», «cumaya kadar», «yarın», «12 Aralık», «gelecek pazartesi», «ay sonu»…).
+- **El informe común va en castellano.** Con la IA gratuita encendida, lo que un socio en inglés o turco confirma
+  con su «sí» se guarda traducido al castellano (una petición más, con el mismo límite de 30 s). Su versión queda
+  guardada con la conversación y sus mensajes originales, en Comunicaciones; en el panel, *Ver* avisa de que está
+  traducido. Sin IA, o si la traducción falla, se guarda tal cual lo escribió.
+- **El panel** (formulario, panel común y ajustes) sale en el idioma del perfil de quien lo usa. El informe que se
+  genera y se envía sigue en castellano aunque quien lo prepare tenga el panel en otro idioma.
+- Los textos en inglés y turco están en `lang/en/informe.php` y `lang/tr/informe.php`. Conviene que una persona que
+  hable turco los revise.
+
 ## Martes: consolidación
 
 Pantalla *Informe semanal de socios*: un panel común que ven todos los socios (no hay coordinador fijo; quien
@@ -159,6 +177,7 @@ añadir un botón «Proponer resumen» que rellene solo el apartado 1.
 - Programador: tarea `clarto-informe-semanal`, cada cinco minutos, `onOneServer`, y `clarto-informe-semanal-plazo`
   (aviso por WhatsApp dos horas antes de la hora límite, `WeeklyChat::remindBeforeDeadline`; una vez por socio y semana
   por su clave de idempotencia).
-- Textos: `lang/es/informe.php` (el resto de idiomas usan el castellano).
+- Textos: `lang/es/informe.php`, `lang/en/informe.php` y `lang/tr/informe.php` con las mismas claves (la prueba lo comprueba).
+  Idioma de cada socio: `WeeklySettings::language()` (Ajustes → su perfil → castellano).
 - Prueba: `php artisan clarto:informe-semanal-prueba` (empresa y socios ficticios, correo en memoria, WAHA y OpenRouter
   simulados con `Http::fake`, base de datos revertida).
