@@ -337,7 +337,7 @@ step has a short help text and an example. Write one item per line and use **Añ
 0. **Pendientes de la semana anterior** (open from last week): what was left open (your tasks in progress and the
    Thursday agreements) and how each one is going: done, still going (with a new date) or dropped. What you had is
    shown above.
-1. **Trabajos de esta semana** (work this week): what you did or delivered this week.
+1. **Trabajos previstos esta semana** (work planned this week): what you plan to do or close this week.
 2. **En curso** (in progress): what is still open, with its **Fecha prevista** (expected date), even if approximate.
 3. **Bloqueos o necesidades** (blockers or needs): **Qué necesitas** (what you need) and **De quién** (from whom: a
    partner, a client, a supplier…).

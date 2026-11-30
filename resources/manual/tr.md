@@ -336,7 +336,7 @@ düğmesine basın. **Siguiente** (ileri) ve **Anterior** (geri) adımlar arası
 
 0. **Pendientes de la semana anterior** (geçen haftadan kalanlar): açık kalan işler (devam eden görevleriniz ve perşembe
    kararları) ve her birinin durumu: bitti, devam ediyor (yeni tarihle) veya iptal. Üstte neler olduğunu görürsünüz.
-1. **Trabajos de esta semana** (bu haftanın işleri): bu hafta yaptığınız veya teslim ettiğiniz işler.
+1. **Trabajos previstos esta semana** (bu hafta planlanan işler): bu hafta yapmayı veya bitirmeyi planladığınız işler.
 2. **En curso** (devam edenler): hâlâ açık olan işler ve yaklaşık da olsa **Fecha prevista** (tahmini tarih).
 3. **Bloqueos o necesidades** (engeller veya ihtiyaçlar): **Qué necesitas** (neye ihtiyacınız var) ve **De quién**
    (kimden: bir ortak, bir müşteri, bir tedarikçi…).

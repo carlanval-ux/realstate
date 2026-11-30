@@ -30,7 +30,7 @@ use Throwable;
 final class WeeklyChat
 {
     /** Numbered from 0 in the conversation («0/5 · Pendientes…»), so «cambiar N» is the step's index. */
-    public const STEPS = ['pendientes', 'hecho', 'en_curso', 'bloqueos', 'decisiones', 'datos'];
+    public const STEPS = ['pendientes', 'previstos', 'en_curso', 'bloqueos', 'decisiones', 'datos'];
 
     /** Words that say nothing about which task it is (for matching step 0 with last week's open items). */
     private const STOPWORDS = ['para', 'esta', 'este', 'esto', 'semana', 'sigue', 'seguimos', 'hecho', 'hecha', 'terminado', 'terminada', 'pendiente',
@@ -50,10 +50,11 @@ final class WeeklyChat
 
     private const AI_SYSTEM = <<<'TXT'
         Eres el ayudante de redacción del informe semanal interno de una inmobiliaria. Recibes lo que un socio ha contestado a seis preguntas. Devuelve SOLO un objeto JSON, sin texto alrededor, con esta forma:
-        {"pendientes":[{"texto":"…"}],"hecho":[{"texto":"…"}],"en_curso":[{"texto":"…","fecha":"AAAA-MM-DD o null"}],"bloqueos":[{"que":"…","de_quien":"… o null"}],"decisiones":[{"tema":"…","propuesta":"… o null"}],"datos":"… o null"}
+        {"pendientes":[{"texto":"…"}],"previstos":[{"texto":"…"}],"en_curso":[{"texto":"…","fecha":"AAAA-MM-DD o null"}],"bloqueos":[{"que":"…","de_quien":"… o null"}],"decisiones":[{"tema":"…","propuesta":"… o null"}],"datos":"… o null"}
         Reglas:
         - Separa cada cosa distinta en un punto propio de su apartado.
         - «pendientes» es lo que quedó de la semana anterior: cada punto dice qué era y cómo va (hecho, sigue y para cuándo, o se cae), tal como lo cuenta el socio.
+        - «previstos» es lo que el socio tiene previsto hacer esta semana (no lo que ya hizo).
         - Mejora la redacción: ortografía, mayúsculas, tildes y frases claras y breves, en castellano. Respeta el sentido y todas las cifras, nombres y fechas.
         - No añadas nada que no esté en el texto: ni tareas, ni fechas, ni personas, ni cifras.
         - «fecha»: solo si el socio dice cuándo; conviértela a AAAA-MM-DD con la fecha de hoy que se indica. Si no lo dice, null.
@@ -204,6 +205,8 @@ final class WeeklyChat
     private function organize(): array
     {
         $raw = (array) $this->chat['raw'];
+        $raw['previstos'] ??= $raw['hecho'] ?? null;   // a conversation started before step 1 became «previstos»
+        $this->chat['raw'] = $raw;
         $this->chat['original'] = self::rules($raw, $this->week());
         $this->chat['asked'] = [];
         $this->chat['previos'] = WeeklyReports::previousPending($this->update->team_id, (int) $this->update->user_id, $this->update->week);
@@ -248,15 +251,15 @@ final class WeeklyChat
     }
 
     /**
-     * Step 0 named something that matches nothing the partner had open: new this week → moved to «Trabajos de esta
-     * semana» (hecho) or «En curso» (then its date is asked), or left as a pending item.
+     * Step 0 named something that matches nothing the partner had open: new this week → moved to «Trabajos previstos esta
+     * semana» (previstos) or «En curso» (then its date is asked), or left as a pending item.
      *
      * @return array<string, mixed>
      */
     private function answerNew(int $i, string $word): array
     {
         $to = match (true) {
-            in_array($word, ['hecho', 'hecha', 'terminado', 'terminada', 'trabajos', 'trabajo'], true) => 'hecho',
+            in_array($word, ['esta semana', 'semana', 'previsto', 'prevista', 'previstos', 'trabajos', 'trabajo'], true) => 'previstos',
             in_array($word, ['en curso', 'curso', 'sigue', 'en marcha', 'abierto'], true) => 'en_curso',
             self::isNothing($word) || $word === 'pendiente' => 'pendientes',
             default => null,
@@ -445,8 +448,9 @@ final class WeeklyChat
     }
 
     /**
-     * The AI's JSON, accepted only when it has the expected shape, sensible lengths, real dates from this week on, and
-     * no more points than separate things the partner wrote (nothing added).
+     * The AI's JSON, accepted only when it has the expected shape, sensible lengths, real dates from this week on, no
+     * more points than separate things the partner wrote (nothing added) and nothing left out (a section the partner
+     * wrote in may not come back empty).
      *
      * @param  array<string, string>  $raw
      * @return array<string, mixed>|null
@@ -456,10 +460,11 @@ final class WeeklyChat
         if (! preg_match('/\{.*\}/s', $reply, $m) || ! is_array($data = json_decode($m[0], true))) {
             return null;
         }
-        $fields = ['pendientes' => ['texto'], 'hecho' => ['texto'], 'en_curso' => ['texto', 'fecha'], 'bloqueos' => ['que', 'de_quien'], 'decisiones' => ['tema', 'propuesta']];
+        $fields = ['pendientes' => ['texto'], 'previstos' => ['texto'], 'en_curso' => ['texto', 'fecha'], 'bloqueos' => ['que', 'de_quien'], 'decisiones' => ['tema', 'propuesta']];
         foreach ($fields as $section => $keys) {
             $items = $data[$section] ?? [];
-            if (! is_array($items) || ! array_is_list($items) || count($items) > self::things($raw[$section] ?? '')) {
+            $written = self::things($raw[$section] ?? '');
+            if (! is_array($items) || ! array_is_list($items) || count($items) > $written || ($written > 0 && $items === [])) {
                 return null;
             }
             foreach ($items as $item) {
@@ -478,11 +483,11 @@ final class WeeklyChat
             }
         }
         $datos = $data['datos'] ?? null;
-        if ($datos !== null && (! is_string($datos) || mb_strlen($datos) > 3000 || (filled($datos) && self::things($raw['datos'] ?? '') === 0))) {
+        if (($datos !== null && ! is_string($datos)) || mb_strlen((string) $datos) > 3000 || filled($datos) !== (self::things($raw['datos'] ?? '') > 0)) {
             return null;
         }
 
-        return WeeklyUpdateForm::clean($data);
+        return WeeklyUpdateForm::clean(['hecho' => []] + array_intersect_key($data, $fields + ['datos' => true]));   // only the asked sections
     }
 
     // ── Without AI: simple rules ─────────────────────────────────────────────────────────────────────────────
@@ -500,7 +505,7 @@ final class WeeklyChat
 
         return WeeklyUpdateForm::clean([
             'pendientes' => array_map(fn ($p) => ['texto' => $cut($p)], self::pieces($raw['pendientes'] ?? '')),
-            'hecho' => array_map(fn ($p) => ['texto' => $cut($p)], self::pieces($raw['hecho'] ?? '')),
+            'previstos' => array_map(fn ($p) => ['texto' => $cut($p)], self::pieces($raw['previstos'] ?? '')),
             'en_curso' => array_map(function ($p) use ($cut, $today, $week) {
                 [$date, $rest] = self::findDate($p, $today, $week);
 

@@ -18,10 +18,17 @@ return [
             'ejemplo' => 'Tasación del local de Ruzafa: hecha. Nota simple del registro: sigue, la espero el viernes.',
             'tenias' => 'Tenías pendiente:',
         ],
+        'previstos' => [
+            'titulo' => 'Trabajos previstos esta semana',
+            'corto' => 'Lo que vas a hacer esta semana',
+            'ayuda' => 'Lo que tienes previsto hacer o cerrar esta semana, una cosa por línea. Basta con una frase: qué y, si ayuda, para quién.',
+            'ejemplo' => 'Firmar la compraventa del piso de la calle Colón con la familia García.',
+        ],
+        // Informes anteriores al 1/12/2026: el paso 1 era lo hecho en la semana. Se sigue mostrando en esos informes.
         'hecho' => [
-            'titulo' => 'Trabajos de esta semana',
-            'corto' => 'Lo que has hecho esta semana',
-            'ayuda' => 'Apunta lo que has cerrado o entregado esta semana, una cosa por línea. Basta con una frase: qué y, si ayuda, para quién.',
+            'titulo' => 'Hecho esta semana',
+            'corto' => 'Lo que has terminado',
+            'ayuda' => 'Apunta lo que has cerrado o entregado esta semana, una cosa por línea.',
             'ejemplo' => 'Firmada la compraventa del piso de la calle Colón con la familia García.',
         ],
         'en_curso' => [
@@ -161,7 +168,7 @@ return [
     'borrador' => [
         'enviaron' => 'Han enviado sus novedades :n de :total socios.',
         'faltan' => 'Faltan: :nombres.',
-        'cifras' => 'Esta semana: :hecho cosas terminadas, :curso en curso, :bloqueos bloqueos y :decisiones decisiones para el jueves.',
+        'cifras' => 'Esta semana: :previstos trabajos previstos, :curso en curso, :bloqueos bloqueos y :decisiones decisiones para el jueves.',
         'acuerdos' => 'Acuerdos de la semana anterior: :hechos de :total hechos.',
         'reescribe' => '[Reescribe este resumen en 3 o 4 líneas antes de enviarlo.]',
     ],
@@ -190,7 +197,7 @@ return [
     'mensaje' => [
         'recordatorio' => [
             'asunto' => 'Tus novedades de la semana del :semana (hasta el :dia a las :hora)',
-            'correo' => "Hola, :nombre:\n\nToca enviar tus novedades de esta semana para el informe de socios (área: :area). Tienes hasta el :dia a las :hora.\n\nRellénalas aquí:\n:enlace\n\nSon seis pasos cortos: lo pendiente de la semana anterior, los trabajos de esta semana, lo que está en curso, bloqueos, decisiones para el jueves y, si quieres, datos clave. Puedes guardar un borrador y terminar después.\n\nGracias.",
+            'correo' => "Hola, :nombre:\n\nToca enviar tus novedades de esta semana para el informe de socios (área: :area). Tienes hasta el :dia a las :hora.\n\nRellénalas aquí:\n:enlace\n\nSon seis pasos cortos: lo pendiente de la semana anterior, los trabajos previstos para esta semana, lo que está en curso, bloqueos, decisiones para el jueves y, si quieres, datos clave. Puedes guardar un borrador y terminar después.\n\nGracias.",
             'whatsapp' => 'Hola, :nombre. Toca enviar tus novedades de la semana para el informe de socios (hasta el :dia a las :hora). Tu formulario: :enlace',
             'whatsapp_agente' => "Hola, :nombre. Toca enviar tus novedades de la semana para el informe de socios (hasta el :dia a las :hora).\n¿Lo hacemos por aquí? Contesta «sí» y te lo pregunto paso a paso.\nSi prefieres el formulario: :enlace",
         ],
@@ -256,7 +263,7 @@ return [
         'aviso_ia' => 'Para ordenar tu texto uso un servicio de IA externo gratuito que puede guardar lo que le mando (sin tu nombre). Escribe «sin ia» si prefieres que no.',
         'pregunta' => [
             'pendientes' => '0/5 · ¿Qué te quedó pendiente de la semana anterior y cómo va? «nada» si no hay.',
-            'hecho' => '1/5 · ¿Qué trabajos has hecho esta semana? «nada» si no hay.',
+            'previstos' => '1/5 · ¿Qué trabajos tienes previstos para esta semana? «nada» si no hay.',
             'en_curso' => '2/5 · ¿Qué tienes en curso y para cuándo?',
             'bloqueos' => '3/5 · ¿Algún bloqueo o algo que necesites? Dime qué y de quién.',
             'decisiones' => '4/5 · ¿Alguna decisión para el jueves? Tema y tu propuesta.',
@@ -268,10 +275,10 @@ return [
             'fecha' => '¿Para cuándo «:texto»? (una fecha o «sin fecha»)',
             'de_quien' => '¿De quién depende «:texto»? («no sé» para dejarlo así)',
             'propuesta' => '¿Qué propones sobre «:texto»? («no sé» para dejarlo así)',
-            'nuevo' => '«:texto» no estaba entre tus pendientes de la semana pasada. ¿Es algo nuevo de esta semana? «hecho» lo paso a Trabajos de esta semana, «en curso» a En curso y «no» lo deja en pendientes.',
+            'nuevo' => '«:texto» no estaba entre tus pendientes de la semana pasada. ¿Es algo nuevo? «esta semana» lo paso a Trabajos previstos esta semana, «en curso» a En curso y «no» lo deja en pendientes.',
         ],
         'fecha_no_entiendo' => 'No entiendo esa fecha. Prueba con «12/12», «el viernes» o «sin fecha».',
-        'nuevo_no_entiendo' => 'Contesta «hecho», «en curso» o «no».',
+        'nuevo_no_entiendo' => 'Contesta «esta semana», «en curso» o «no».',
         'resumen' => 'Así queda:',
         'resumen_ia' => 'Así queda (redacción mejorada; escribe «original» si prefieres tu texto tal cual):',
         'resumen_sin_ia' => 'Te lo enseño tal cual lo escribiste:',
@@ -279,7 +286,7 @@ return [
         'enviado' => 'Enviado a las :hora. Gracias, :nombre.',
         'enviado_fuera' => 'Enviado a las :hora (fuera de plazo). Gracias, :nombre.',
         'borrador' => 'Guardado como borrador. Puedes terminarlo aquí («sí» para enviar) o en el formulario: :enlace',
-        'vacio' => 'No hay nada que enviar todavía. «cambiar 1» para empezar por lo hecho esta semana.',
+        'vacio' => 'No hay nada que enviar todavía. «cambiar 0» para empezar por los pendientes de la semana anterior.',
         'ya_enviado' => 'Ya enviaste tus novedades de esta semana. Escribe «cambiar» para corregirlas por aquí o usa el formulario: :enlace',
         'enviado_en_panel' => 'Mientras tanto las enviaste desde el panel, así que no las piso. Escribe «cambiar» si quieres corregirlas por aquí.',
         'parado' => 'Vale, lo dejo. Puedes rellenarlo en el formulario: :enlace (o escribe «empezar» para seguir por aquí).',
