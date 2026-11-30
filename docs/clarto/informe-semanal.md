@@ -23,7 +23,9 @@ semanal*:
 4. **Enviar el recordatorio automáticamente**: viene **apagado**. Mientras esté apagado no sale nada solo; el
    cualquier socio puede enviarlo a mano desde «1. Envíos».
 5. **Rellenar por WhatsApp** (opcional, los dos vienen **apagados**): *Rellenar las novedades por WhatsApp* y, una vez
-   encendido, *Pulir y ordenar con la IA gratuita*. Ver «Por WhatsApp» más abajo.
+   encendido, *Pulir y ordenar con la IA gratuita*, y *Probar solo con* (opcional): si eliges socios, el WhatsApp y la IA
+   solo funcionan para ellos; los demás reciben el recordatorio de siempre y siguen con el formulario. Ver «Por
+   WhatsApp» más abajo.
 
 ## Lunes: el recordatorio
 
@@ -60,7 +62,7 @@ del formulario para responderla.
 
 Con *Rellenar las novedades por WhatsApp* encendido, el recordatorio del lunes invita a contestar «sí» por WhatsApp y
 el panel conversa con cada socio desde la línea de la empresa. Solo contesta a los números de los socios; a nadie
-más.
+más. Para probarlo con una persona, elígela en *Probar solo con*: el resto ni recibe la invitación ni respuestas.
 
 1. Pregunta los cinco pasos uno a uno; cada respuesta se guarda al momento como **borrador del mismo formulario**
    (se puede seguir en el panel).
@@ -128,7 +130,7 @@ añadir un botón «Proponer resumen» que rellene solo el apartado 1.
 - Páginas: `WeeklyUpdateForm` (`informe-semanal/mis-novedades`), `WeeklyReportPage` (`informe-semanal`),
   `WeeklyReportSettingsPage` (`informe-semanal/ajustes`). Registradas por `ClartoWeeklyReportServiceProvider` (no se
   toca ningún módulo).
-- Por WhatsApp: migración `2026_12_19_000001` (`whatsapp_agent` y `whatsapp_ai` en los ajustes, `chat` con el estado de
+- Por WhatsApp: migración `2026_12_19_000001` (`whatsapp_agent`, `whatsapp_ai` y `whatsapp_only` en los ajustes, `chat` con el estado de
   la conversación en cada novedad). `App\WeeklyReport\WeeklyChat` (máquina de estados, reglas, fechas y validación de la
   IA) y `WeeklyChatJob` (cola, tras el commit del webhook; 80 s y 3 intentos). Respuestas con clave de idempotencia
   por mensaje recibido: un reintento no envía dos veces. `AiClient::complete(..., timeout:)`: con tiempo máximo hace un

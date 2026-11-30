@@ -17,6 +17,7 @@ return new class extends Migration
         Schema::table('clarto_weekly_settings', function (Blueprint $table): void {
             $table->boolean('whatsapp_agent')->default(false);   // partners fill the five steps by WhatsApp
             $table->boolean('whatsapp_ai')->default(false);      // the panel's free AI polishes and splits their text
+            $table->json('whatsapp_only')->nullable();           // trial: only these partners (user ids); empty = all
         });
         Schema::table('clarto_weekly_updates', function (Blueprint $table): void {
             $table->json('chat')->nullable();                    // App\WeeklyReport\WeeklyChat state
@@ -26,6 +27,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('clarto_weekly_updates', fn (Blueprint $table) => $table->dropColumn('chat'));
-        Schema::table('clarto_weekly_settings', fn (Blueprint $table) => $table->dropColumn(['whatsapp_agent', 'whatsapp_ai']));
+        Schema::table('clarto_weekly_settings', fn (Blueprint $table) => $table->dropColumn(['whatsapp_agent', 'whatsapp_ai', 'whatsapp_only']));
     }
 };

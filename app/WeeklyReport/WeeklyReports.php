@@ -175,7 +175,7 @@ final class WeeklyReports
             $key = "informe:{$teamId}:{$week->toDateString()}:{$p['user_id']}:recordatorio".($by ? ':'.Str::uuid() : '');
             $results[$p['user_id']] = self::notify($teamId, $p, $user,
                 self::t('mensaje.recordatorio.asunto', $args), self::t('mensaje.recordatorio.correo', $args),
-                self::t($s->whatsapp_agent ? 'mensaje.recordatorio.whatsapp_agente' : 'mensaje.recordatorio.whatsapp', $args), $key, $update, $by);
+                self::t($s->usesAgent($p['user_id']) ? 'mensaje.recordatorio.whatsapp_agente' : 'mensaje.recordatorio.whatsapp', $args), $key, $update, $by);
             $update->update(['reminded_at' => now()]);
         }
 

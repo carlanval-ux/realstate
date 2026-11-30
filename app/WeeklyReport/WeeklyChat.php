@@ -82,8 +82,8 @@ final class WeeklyChat
     public static function handles(Communication $c): bool
     {
         return $c->channel === 'whatsapp' && $c->direction === Communication::IN && $c->source === WeeklyReports::SOURCE
-            && $c->related_type === (new WeeklyUpdate)->getMorphClass() && filled($c->related_id)
-            && WeeklySettings::forTeam($c->team_id)->whatsapp_agent && ClartoModules::enabled(ClartoModules::WHATSAPP);
+            && $c->related_type === (new WeeklyUpdate)->getMorphClass() && filled($c->related_id) && ClartoModules::enabled(ClartoModules::WHATSAPP)
+            && WeeklySettings::forTeam($c->team_id)->usesAgent(WeeklyUpdate::query()->whereKey($c->related_id)->value('user_id'));
     }
 
     /**
@@ -97,7 +97,7 @@ final class WeeklyChat
             $update = WeeklyUpdate::query()->find($updateId);
             $settings = $update ? WeeklySettings::forTeam($update->team_id) : null;
             $partner = $settings?->partner((int) $update->user_id);
-            if ($update === null || ! $settings->whatsapp_agent || blank($partner['whatsapp'] ?? null) || ! ClartoModules::enabled(ClartoModules::WHATSAPP)) {
+            if ($update === null || ! $settings->usesAgent((int) $update->user_id) || blank($partner['whatsapp'] ?? null) || ! ClartoModules::enabled(ClartoModules::WHATSAPP)) {
                 return;
             }
             while (true) {

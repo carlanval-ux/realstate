@@ -493,6 +493,24 @@ final class TestWeeklyReport extends Command
             && $d('el viernes') === '2026-12-25' && $d('el lunes que viene') === '2026-12-28' && $d('mañana') === '2026-12-24' && $d('fin de mes') === '2026-12-31'
             && $d('el 31/02') === null && $d('sin fecha') === null && WeeklyChat::findDate('Tasación para el viernes', CarbonImmutable::parse('2026-12-23'), $monday)[1] === 'Tasación');
 
+        // ── «Probar solo con»: only Bruno ─────────────────────────────────────────────────────────────────────
+        Livewire::test(WeeklyReportSettingsPage::class)->set('data.whatsapp_agent', true)->set('data.whatsapp_ai', true)->set('data.whatsapp_only', [$bruno->id])->call('save');
+        $s = WeeklySettings::forTeam($teamId);
+        $this->check('probar solo con: se guarda y solo vale para ese socio', $s->whatsapp_only === [$bruno->id] && $s->whatsapp_ai
+            && $s->usesAgent($bruno->id) && ! $s->usesAgent($ana->id), json_encode($s->whatsapp_only));
+        $n = count($this->whatsapp);
+        WeeklyReports::remind($teamId, '2026-12-28', [$ana->id, $bruno->id], $owner);
+        $this->check('probar solo con: el aviso invita a contestar por WhatsApp solo a ese socio', str_contains(implode('', $to('34600000101', $n)), 'Tu formulario:')
+            && ! str_contains(implode('', $to('34600000101', $n)), 'Contesta «sí»') && str_contains(implode('', $to('34600000102', $n)), 'Contesta «sí»'));
+        $calls = count($this->ai);
+        $hola = $write('34600000101', 'hola');
+        $this->check('probar solo con: a los demás no se les contesta ni se usa la IA', $hola !== null && ! WeeklyChat::handles($hola)
+            && $to('34600000101', $n + 2) === [] && count($this->ai) === $calls);
+        $this->check('probar solo con: al socio elegido sí', str_contains($talk('34600000102', 'ayuda'), 'Palabras útiles'));
+        Livewire::test(WeeklyReportSettingsPage::class)->set('data.whatsapp_agent', true)->set('data.whatsapp_only', [])->call('save');
+        $this->check('probar solo con vacío: vuelve a valer para todos', WeeklySettings::forTeam($teamId)->whatsapp_only === []
+            && str_contains($talk('34600000101', 'hola'), 'Ya enviaste'));
+
         // ── «parar», strangers, module off ────────────────────────────────────────────────────────────────────
         $talk('34600000102', 'cambiar');
         $r = $talk('34600000102', 'parar');

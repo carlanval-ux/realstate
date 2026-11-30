@@ -239,6 +239,8 @@ return [
         'agente_ayuda' => 'Encendido, el recordatorio invita a contestar por WhatsApp y el panel responde a los socios (solo a sus números). Necesita el módulo WhatsApp y la línea conectada.',
         'ia' => 'Pulir y ordenar con la IA gratuita',
         'ia_ayuda' => 'Usa el modelo de redacción de «Ajustes de IA» (nunca uno de pago) para mejorar la redacción y convertir lo que escriben en listas. Los modelos gratuitos pueden guardar lo que se les manda: solo se envía el texto de ese socio, sin su nombre, y se le avisa. Cada socio puede escribir «sin ia».',
+        'solo' => 'Probar solo con',
+        'solo_ayuda' => 'Opcional. Si eliges socios, el WhatsApp (y la IA) solo funcionan para ellos; los demás reciben el recordatorio de siempre y siguen con el formulario. Vacío: todos los socios.',
         'guardado' => 'Ajustes guardados.',
     ],
 
