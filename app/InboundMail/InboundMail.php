@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\InboundMail;
 
+use App\Models\Communication;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -34,7 +38,7 @@ final class InboundMail extends Model
     {
         return [
             'text_body' => 'encrypted', 'html_body' => 'encrypted', 'attachments' => 'array', 'is_auto' => 'boolean',
-            'sent_at' => 'datetime', 'reviewed_at' => 'datetime', 'confidence' => 'float',
+            'sent_at' => 'datetime', 'reviewed_at' => 'datetime', 'assigned_at' => 'datetime', 'confidence' => 'float',
         ];
     }
 
@@ -46,6 +50,18 @@ final class InboundMail extends Model
                 Storage::disk(self::DISK)->delete($paths);
             }
         });
+    }
+
+    /** Replies sent from the panel: communications with this message as their related record. */
+    public function replies(): MorphMany
+    {
+        return $this->morphMany(Communication::class, 'related');
+    }
+
+    /** Staff member of the team it is assigned to (sees it, is told, can reply). */
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
     }
 
     public function categoryLabel(?string $category = null): string

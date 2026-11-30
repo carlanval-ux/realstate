@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Liberu\Foundation\Organizations\Models\Team;
@@ -42,7 +43,8 @@ use Throwable;
  *  - new enquiry, supplier, official notice → «Entrada» by area with a TARMIO task to the area owner;
  *  - advertising and automatic messages (receipts, bounces, out-of-office) → archived in the panel only;
  *  - low confidence or conflicting signals → «Pendiente de revisar» with the suggestion; corrections become rules.
- * Never replies, never forwards, never touches the mailbox.
+ * Never replies or forwards by itself and never touches the mailbox. Staff can reply from the panel (sent through the
+ * panel's outgoing mail, logged on the thread, with In-Reply-To/References) and assign a message to a team member.
  */
 final class InboundMails
 {
@@ -238,6 +240,12 @@ final class InboundMails
         }
         $mail->forceFill(['method' => $d['method'], 'confidence' => $d['confidence'], 'ai_model' => $d['model'] ?? null])->save();
         self::route($mail, $d['category'], $d['area'] ?? null, $d['party_id'] ?? null, $d['related'] ?? null);
+
+        $thread = $d['thread'] ?? null;
+        $assignee = $thread?->assigned_to !== null && $mail->assigned_to === null ? User::query()->find($thread->assigned_to) : null;
+        if ($assignee !== null && InboundMailAccess::isTeamStaff($assignee, $mail->team_id)) {
+            self::assign($mail->refresh(), $assignee, null);
+        }
     }
 
     /**
@@ -252,7 +260,11 @@ final class InboundMails
         $threadIds = self::messageIds($mail->in_reply_to.' '.$mail->references);
         $comIds = array_filter(array_map(fn (string $id) => preg_match('/^<clarto-com-(\d+)@/', $id, $m) ? (int) $m[1] : null, $threadIds));
         foreach (Communication::query()->where('team_id', $teamId)->where('direction', Communication::OUT)->whereKey($comIds ?: [0])->get() as $c) {
-            if ($c->related_type === (new CollaboratorNotice)->getMorphClass()) {
+            $replied = $c->related_type === $mail->getMorphClass() ? InboundMail::query()->where('team_id', $teamId)->find($c->related_id) : null;
+            if ($replied?->category !== null && ! in_array($replied->category, ['publicidad', 'automatico'], true)) {
+                // Answer to a reply sent from this inbox: same category and area, and back to whoever had it.
+                $signals['hilo'][] = ['category' => $replied->category, 'area' => $replied->area, 'party_id' => $c->party_id ?? $replied->party_id, 'thread' => $replied];
+            } elseif ($c->related_type === (new CollaboratorNotice)->getMorphClass()) {
                 $notice = CollaboratorNotice::query()->find($c->related_id);
                 $signals['hilo'][] = ['category' => $notice?->subject_type === (new SearchRequest)->getMorphClass() ? 'solicitud' : 'colaborador'];
             } elseif ($c->related_type === (new ValuationRequest)->getMorphClass()) {
@@ -318,7 +330,7 @@ final class InboundMails
 
             return ['category' => $categories[0], 'area' => $pick('area'), 'confidence' => self::LEVELS[$level], 'method' => $level,
                 'party_id' => $pick('party_id') ?? ($pick('related') instanceof ValuationRequest && filled($mail->from_email) ? Communications::partyFor($teamId, null, $mail->from_email) : null),
-                'related' => $pick('related')];
+                'related' => $pick('related'), 'thread' => $pick('thread')];
         }
 
         return $mail->is_auto ? ['category' => 'automatico'] : self::askAi($mail);
@@ -478,6 +490,64 @@ final class InboundMails
         $mail->forceFill(['status' => 'atendido', 'reviewed_by' => $user->getAuthIdentifier(), 'reviewed_at' => now()])->save();
     }
 
+    /**
+     * «Responder»: e-mail to the sender through the panel's outgoing mail (Platform settings → Outgoing mail), logged as a
+     * communication of this message (and of the contact's timeline when there is one). The MessageSending listener adds
+     * In-Reply-To / References, so the answer threads in the client's mailbox and their next answer comes back here.
+     */
+    public static function reply(InboundMail $mail, Authenticatable $user, string $content): Communication
+    {
+        throw_unless(InboundMailAccess::canReply($user, $mail), new RuntimeException(__('correo.error.no_responder')));
+        $html = $content === strip_tags($content) ? nl2br(e(trim($content)), false) : self::sanitize($content);   // editor HTML, or plain text
+        $text = self::htmlToText($html);
+        throw_if($text === '', new RuntimeException(__('The message is empty.')));
+        $partyId = $mail->party_id ?? Communications::partyFor($mail->team_id, null, $mail->from_email);
+        $party = $partyId !== null ? Party::query()->forTeam($mail->team_id)->find($partyId) : null;
+        [$quoteText, $quoteHtml] = self::quote($mail);
+
+        $c = Communications::send($mail->team_id, $party, 'email', (string) $mail->from_email, $text."\n\n".$quoteText, [
+            'subject' => self::replySubject($mail), 'user_id' => $user->getAuthIdentifier(), 'source' => 'correo', 'related' => $mail,
+            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.$quoteHtml.'</div>',
+        ]);
+        throw_if($c->status === 'error', new RuntimeException(__('correo.error.envio', ['e' => (string) $c->error])));
+
+        return $c;
+    }
+
+    /**
+     * «Asignar»: a staff member of the team takes the message — they see it (body included) in «Asignados a mí», can
+     * reply or pass it on, get an e-mail and a panel notice, and the TARMIO task of an «Entrada» item moves to them.
+     * $by null: an answer to a reply of theirs that came back to them.
+     */
+    public static function assign(InboundMail $mail, User $assignee, ?Authenticatable $by, ?string $note = null): void
+    {
+        throw_if($by !== null && ! InboundMailAccess::canAssign($by, $mail), new RuntimeException(__('correo.error.no_asignar')));
+        throw_unless(InboundMailAccess::isTeamStaff($assignee, $mail->team_id), new RuntimeException(__('correo.error.no_es_del_equipo')));
+        $mail->forceFill(['assigned_to' => $assignee->getKey(), 'assigned_by' => $by?->getAuthIdentifier(), 'assigned_at' => now(),
+            'assignment_note' => filled($note) ? Str::limit(trim((string) $note), 495) : null])->save();
+        if ($mail->status === 'entrada') {
+            self::entryTask($mail);
+        }
+        if ($by === null || (string) $by->getAuthIdentifier() !== (string) $assignee->getKey()) {
+            self::notifyAssignee($mail, $assignee, $by);
+        }
+    }
+
+    /**
+     * Waiting for an answer («Resumen»): «Entrada» and «Pendiente de revisar» with no reply sent yet — the user's own,
+     * plus the unassigned ones for whoever sees the whole inbox. Same team only.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<InboundMail>
+     */
+    public static function pendingFor(Authenticatable $user, int|string $teamId): \Illuminate\Database\Eloquent\Builder
+    {
+        $all = InboundMailAccess::canView($user, $teamId);
+
+        return InboundMail::query()->where('team_id', $teamId)->whereIn('status', ['entrada', 'revisar'])
+            ->whereDoesntHave('replies', fn ($q) => $q->where('status', '!=', 'error'))
+            ->where(fn ($q) => $q->where('assigned_to', $user->getAuthIdentifier())->when($all, fn ($q) => $q->orWhereNull('assigned_to')));
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────────────────────────────────────────────
 
     /** MessageSending: our e-mails carry a Message-ID we recognise in replies (communication or valuation). */
@@ -485,13 +555,24 @@ final class InboundMails
     {
         $headers = $event->message->getHeaders();
         $value = trim((string) $headers->get(Communications::MAIL_HEADER)?->getBodyAsString());
-        if ($value === '' || $headers->has('Message-ID')) {
+        if ($value === '') {
             return;
         }
-        if (ctype_digit($value)) {
+        if ($headers->has('Message-ID')) {
+            // already stamped (another listener)
+        } elseif (ctype_digit($value)) {
             $headers->addIdHeader('Message-ID', SearchRequests::messageIdFor((int) $value));
         } elseif (preg_match('/^valoracion-(VAL-\d+)$/i', $value, $m)) {
             $headers->addIdHeader('Message-ID', 'clarto-val-'.strtoupper($m[1]).'.'.Str::lower(Str::random(12)).'@'.Str::after(SearchRequests::messageIdFor(0), '@'));
+        }
+
+        // A reply from «Correo entrante»: threads under the message it answers.
+        $c = ctype_digit($value) && ! $headers->has('In-Reply-To') ? Communication::query()->find((int) $value) : null;
+        $mail = $c?->related_type === (new InboundMail)->getMorphClass() ? InboundMail::query()->find($c->related_id) : null;
+        if (filled($mail?->message_id)) {
+            $strip = fn (string $id) => trim($id, '<>');
+            $headers->addIdHeader('In-Reply-To', $strip((string) $mail->message_id));
+            $headers->addIdHeader('References', array_map($strip, array_slice(array_values(array_unique([...self::messageIds((string) $mail->references), (string) $mail->message_id])), -10)));
         }
     }
 
@@ -580,11 +661,61 @@ final class InboundMails
     {
         $settings = InboundMailSettings::forTeam($mail->team_id);
         $team = Team::query()->find($mail->team_id);
-        $owner = $settings->ownerFor($mail->area ?? $mail->category) ?? User::query()->whereKey($team?->user_id)->value('email');
+        $owner = ($mail->assigned_to !== null ? User::query()->whereKey($mail->assigned_to)->value('email') : null)
+            ?? $settings->ownerFor($mail->area ?? $mail->category) ?? User::query()->whereKey($team?->user_id)->value('email');
         $url = rescue(fn () => InboundMailInbox::getUrl(panel: 'admin', tenant: $team), url('/admin'), report: false);
         // Only the category, area and number leave Liberu (no sender, no subject).
         rescue(fn () => TarmioTask::sync($mail, 'correo_entrada', 'Correo entrante · '.$mail->categoryLabel().($mail->area ? ' · '.$mail->areaLabel() : '').' · #'.$mail->getKey(),
             $owner, now()->addWeekday(), $url), report: true);
+    }
+
+    /** E-mail and panel notice to the new assignee: number, category and note only (no sender, no subject, no body). */
+    private static function notifyAssignee(InboundMail $mail, User $assignee, ?Authenticatable $by): void
+    {
+        $team = Team::query()->find($mail->team_id);
+        $url = rescue(fn () => InboundMailInbox::getUrl(['bandeja' => 'mios'], panel: 'admin', tenant: $team), url('/admin'), report: false);
+        $what = '#'.$mail->getKey().' · '.$mail->categoryLabel().($mail->area ? ' · '.$mail->areaLabel() : '');
+        $title = $by !== null ? __('correo.asignacion.asunto', ['n' => $mail->getKey()]) : __('correo.asignacion.asunto_respuesta', ['n' => $mail->getKey()]);
+        $body = ($by !== null ? __('correo.asignacion.texto', ['quien' => $by->name ?? '', 'que' => $what]) : __('correo.asignacion.texto_respuesta', ['que' => $what]))
+            .(filled($mail->assignment_note) && $by !== null ? "\n".__('correo.asignacion.nota', ['nota' => $mail->assignment_note]) : '');
+
+        rescue(fn () => Mail::raw($body."\n\n".__('correo.asignacion.abrir', ['url' => $url]), fn ($m) => $m->to((string) $assignee->email)->subject($title)), report: true);
+        rescue(fn () => \Filament\Notifications\Notification::make()->title($title)->body($body)->icon('heroicon-o-envelope-open')
+            ->actions([\Filament\Actions\Action::make('abrir')->label(__('correo.accion.abrir'))->url($url)])->sendToDatabase($assignee), report: true);
+    }
+
+    private static function replySubject(InboundMail $mail): string
+    {
+        $subject = trim((string) $mail->subject) ?: __('correo.sin_asunto');
+
+        return preg_match('/^\s*(re|rv|aw)\s*:/i', $subject) ? $subject : 'Re: '.$subject;
+    }
+
+    /**
+     * The message answered, quoted under the reply (as mail programs do).
+     *
+     * @return array{0: string, 1: string} text, HTML
+     */
+    private static function quote(InboundMail $mail): array
+    {
+        $original = Str::limit(trim(str_replace("\r\n", "\n", (string) $mail->text_body)), 5000);
+        $intro = __('correo.respuesta.cita', ['fecha' => ($mail->sent_at ?? $mail->created_at)?->timezone('Europe/Madrid')->format('d/m/Y H:i'), 'de' => $mail->sender()]);
+
+        return [
+            $intro."\n".implode("\n", array_map(fn (string $l) => '> '.$l, explode("\n", $original))),
+            '<p style="color:#666">'.e($intro).'</p><blockquote style="margin:0 0 0 .8ex;border-left:2px solid #ccc;padding-left:1ex;color:#555">'.nl2br(e($original), false).'</blockquote>',
+        ];
+    }
+
+    /** Plain-text part of an HTML reply: paragraphs and line breaks kept, lists as dashes, links as «text (url)». */
+    public static function htmlToText(string $html): string
+    {
+        $t = (string) preg_replace('#<a\s[^>]*href="([^"]+)"[^>]*>(.*?)</a>#is', '$2 ($1)', $html);
+        $t = (string) preg_replace(['#<br\s*/?>#i', '#</(p|div|h[1-6]|tr|blockquote|ul|ol|table)>#i', '#<li[^>]*>#i', '#</(li)>#i', '#</t[dh]>#i'], ["\n", "\n", '- ', "\n", "\t"], $t);
+        $t = html_entity_decode(strip_tags($t), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $t = (string) preg_replace(['/[ \t]+\n/', '/\n{3,}/'], ["\n", "\n\n"], str_replace("\u{a0}", ' ', $t));
+
+        return trim((string) preg_replace('/ \(mailto:[^)]+\)/', '', $t));   // «info@clarto.es (mailto:info@clarto.es)» → the address once
     }
 
     private static function isOwner(int $partyId): bool

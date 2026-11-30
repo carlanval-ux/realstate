@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Liberu\RealEstate\Parties\Models\Party;
 use RuntimeException;
@@ -38,7 +39,7 @@ final class Communications
     public const MAIL_HEADER = 'X-Clarto-Communication';
 
     /**
-     * @param  array{key?: string, subject?: ?string, user_id?: ?int, purpose?: string, source?: string, related?: ?Model, instruction_id?: ?int}  $o
+     * @param  array{key?: string, subject?: ?string, user_id?: ?int, purpose?: string, source?: string, related?: ?Model, instruction_id?: ?int, html?: ?string}  $o  html: e-mail only, sent as the HTML part ($body is its plain-text part and what is logged)
      *
      * @throws RuntimeException invalid recipient, empty text, unfilled {placeholder}, no consent for marketing
      */
@@ -86,7 +87,7 @@ final class Communications
                 [$ok, $providerId, $error] = match ($channel) {
                     'whatsapp' => self::viaWhatsApp($c, $waha ?? new Waha),
                     'sms' => self::viaSms($c),
-                    'email' => self::viaEmail($c),
+                    'email' => self::viaEmail($c, $o['html'] ?? null),
                 };
             } catch (Throwable $e) {
                 report($e);
@@ -234,9 +235,10 @@ final class Communications
     }
 
     /** @return array{0: bool, 1: ?string, 2: ?string} */
-    private static function viaEmail(Communication $c): array
+    private static function viaEmail(Communication $c, ?string $html = null): array
     {
-        Mail::raw($c->body, function ($m) use ($c): void {
+        $view = $html !== null ? ['html' => new HtmlString($html), 'text' => new HtmlString($c->body)] : ['raw' => $c->body];
+        Mail::send($view, [], function ($m) use ($c): void {
             $m->to($c->email)->subject($c->subject);
             $m->getSymfonyMessage()->getHeaders()->addTextHeader(self::MAIL_HEADER, (string) $c->getKey());
         });
