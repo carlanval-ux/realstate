@@ -72,7 +72,10 @@ final class DocusealProvider implements SignatureProvider
             ], fn ($v) => $v !== null);
         })->values()->all();
 
-        $body = ['send_email' => (bool) config('firma.docuseal.send_email'), 'order' => 'preserved', 'submitters' => $submitters];
+        $body = array_filter([
+            'send_email' => (bool) config('firma.docuseal.send_email'), 'order' => 'preserved', 'submitters' => $submitters,
+            'reply_to' => config('clarto.empresa.correo'),   // signers' replies go to CLARTO (DocuSeal sends from its own address)
+        ], fn ($v) => $v !== null);
         if ($pdf !== null) {
             $path = '/submissions/pdf';
             $body += ['name' => $request->title, 'documents' => [['name' => $request->title, 'file' => base64_encode($pdf)]]];

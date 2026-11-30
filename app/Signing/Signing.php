@@ -142,6 +142,10 @@ final class Signing
         }
 
         $labels = collect((array) $template?->fields)->pluck('label', 'key');
+        if ($template?->source === 'docx' && filled($template->pdf_path)) {   // the owner's Word document, filled in and converted
+            return DocxPdf::make((string) $disk->get($template->pdf_path), $values, $labels->all(),
+                collect((array) $template->fields)->mapWithKeys(fn (array $f): array => [$f['key'] => (bool) ($f['required'] ?? false)])->all());
+        }
         // {{#key}}…{{/key}}: that text only when the field has a value (optional parts of a clause).
         $text = preg_replace_callback('/\{\{#([a-zA-Z0-9_]+)\}\}(.*?)\{\{\/\1\}\}/s', fn (array $m): string => filled($values[$m[1]] ?? null) ? $m[2] : '', (string) $template?->body);
         $body = filled($template?->body)
@@ -196,6 +200,8 @@ final class Signing
         $signers = $this->signers($input['signers'] ?? [], $template);
         if ($template?->source === 'panel') {
             self::ensureSignatureTags((string) $template->body, $signers);
+        } elseif ($template?->source === 'docx') {
+            self::ensureSignatureTags(DocxPdf::text((string) Storage::disk(config('firma.disk'))->get((string) $template->pdf_path)), $signers);
         }
         if ($this->provider->name() === 'docuseal' && $this->provider->environment() === 'sandbox') {
             self::ensureFictitious($signers);
