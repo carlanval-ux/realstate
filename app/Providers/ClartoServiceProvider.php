@@ -103,6 +103,10 @@ final class ClartoServiceProvider extends ServiceProvider
         // ── Correo entrante (feat/correo-entrante) ── after Solicitudes (routes replies there); see ClartoInboundMailServiceProvider.
         $this->app->register(\App\Providers\ClartoInboundMailServiceProvider::class);
         // ── fin Correo entrante ──
+
+        // ── Informe semanal de socios (feat/informe-semanal) ── see ClartoWeeklyReportServiceProvider.
+        $this->app->register(\App\Providers\ClartoWeeklyReportServiceProvider::class);
+        // ── fin Informe semanal de socios ──
     }
 
     public function boot(): void

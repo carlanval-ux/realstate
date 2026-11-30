@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\WeeklyReport;
+
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * One partner's update for one week. content = {hecho: [{texto}], en_curso: [{texto, fecha}], bloqueos: [{que, de_quien}],
+ * decisiones: [{tema, propuesta}], datos: string}. Status: pendiente (reminded, not started) → borrador → enviado.
+ */
+final class WeeklyUpdate extends Model
+{
+    public const SECTIONS = ['hecho', 'en_curso', 'bloqueos', 'decisiones'];
+
+    protected $table = 'clarto_weekly_updates';
+
+    protected $guarded = ['id'];
+
+    protected function casts(): array
+    {
+        return ['content' => 'array', 'clarifications' => 'array', 'submitted_at' => 'datetime', 'reminded_at' => 'datetime'];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function pendingClarifications(): int
+    {
+        return collect((array) $this->clarifications)->filter(fn ($c) => blank($c['answer'] ?? null))->count();
+    }
+
+    /** Points the coordinator can ask about: "section: text" by a stable key. @return array<string, string> */
+    public function points(): array
+    {
+        $points = [];
+        foreach (self::SECTIONS as $section) {
+            foreach ((array) ($this->content[$section] ?? []) as $i => $item) {
+                $text = trim((string) ($item['texto'] ?? $item['que'] ?? $item['tema'] ?? ''));
+                if ($text !== '') {
+                    $points["{$section}.{$i}"] = __('informe.paso.'.$section.'.titulo').': '.mb_strimwidth($text, 0, 120, '…');
+                }
+            }
+        }
+        if (filled($this->content['datos'] ?? null)) {
+            $points['datos'] = __('informe.paso.datos.titulo').': '.mb_strimwidth((string) $this->content['datos'], 0, 120, '…');
+        }
+
+        return $points + ['general' => __('informe.aclaracion.general')];
+    }
+
+    /**
+     * The update as plain text: the partner's preview and their area in the consolidated report.
+     *
+     * @param  array<string, mixed>  $content
+     */
+    public static function text(array $content, bool $withEmpty = true): string
+    {
+        $date = fn ($d): string => filled($d) ? rescue(fn () => Carbon::parse($d)->format('d/m/Y'), (string) $d, report: false) : '';
+        $rows = [
+            'hecho' => fn (array $i): string => (string) ($i['texto'] ?? ''),
+            'en_curso' => fn (array $i): string => trim((string) ($i['texto'] ?? '').(filled($i['fecha'] ?? null) ? ' ('.__('informe.texto.prevista', ['fecha' => $date($i['fecha'])]).')' : '')),
+            'bloqueos' => fn (array $i): string => trim((string) ($i['que'] ?? '').(filled($i['de_quien'] ?? null) ? ' → '.__('informe.texto.de_quien', ['quien' => $i['de_quien']]) : '')),
+            'decisiones' => fn (array $i): string => trim((string) ($i['tema'] ?? '').(filled($i['propuesta'] ?? null) ? ' · '.__('informe.texto.propuesta', ['propuesta' => $i['propuesta']]) : '')),
+        ];
+        $out = [];
+        foreach ($rows as $section => $row) {
+            $items = array_values(array_filter(array_map(fn ($i) => trim($row((array) $i)), (array) ($content[$section] ?? []))));
+            if ($items === [] && ! $withEmpty) {
+                continue;
+            }
+            $out[] = __('informe.paso.'.$section.'.titulo').':';
+            $out = array_merge($out, $items === [] ? ['- '.__('informe.texto.nada')] : array_map(fn ($t) => '- '.$t, $items));
+        }
+        if (filled($content['datos'] ?? null)) {
+            $out[] = __('informe.paso.datos.titulo').':';
+            $out[] = trim((string) $content['datos']);
+        }
+
+        return implode("\n", $out);
+    }
+
+    public static function isEmpty(array $content): bool
+    {
+        return trim(self::text($content, withEmpty: false)) === '';
+    }
+}

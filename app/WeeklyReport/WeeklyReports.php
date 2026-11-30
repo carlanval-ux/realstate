@@ -1,0 +1,355 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\WeeklyReport;
+
+use App\Communications\Communications;
+use App\Filament\Pages\WeeklyReportPage;
+use App\Filament\Pages\WeeklyUpdateForm;
+use App\Models\ImprovementRequest;
+use App\Models\User;
+use App\Modules\ClartoModules;
+use App\Signing\SimplePdf;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+use Liberu\Foundation\Organizations\Models\Team;
+use RuntimeException;
+use Throwable;
+
+/**
+ * «Informe semanal de socios» (docs/clarto/informe-semanal.md):
+ *
+ * - Monday: remind() e-mails and WhatsApps every partner a direct link to their form of the week (runScheduled(),
+ *   from the scheduler, at the day and time of the settings, once a week).
+ * - The partner fills WeeklyUpdateForm (draft, preview, send).
+ * - Tuesday: the coordinator sees who sent, reminds the rest, asks for clarifications, generates draft() and sends
+ *   the report (sendReport(): e-mail with the report, WhatsApp notice).
+ * - Thursday: the meeting's agreements (WeeklyAgreement) show up by themselves in next week's draft().
+ *
+ * Messages go through App\Communications\Communications (logged, one send per idempotency key); WhatsApp through
+ * the company line (WAHA) and only while the «WhatsApp» module is on. Texts in Spanish (lang/es/informe.php).
+ */
+final class WeeklyReports
+{
+    public const TZ = 'Europe/Madrid';
+
+    public const SOURCE = 'informe-semanal';
+
+    /** Monday (date) of the week that contains $at, Madrid time. */
+    public static function week(CarbonInterface|string|null $at = null): CarbonImmutable
+    {
+        $at = $at === null ? CarbonImmutable::now(self::TZ) : CarbonImmutable::parse($at, self::TZ)->setTimezone(self::TZ);
+
+        return $at->startOfWeek(CarbonInterface::MONDAY)->startOfDay();
+    }
+
+    /** The day (reminder day of that week) and hour updates are due, Madrid time. */
+    public static function deadline(WeeklySettings $s, CarbonInterface $week): CarbonImmutable
+    {
+        [$h, $m] = array_map('intval', explode(':', $s->deadline_time ?: '14:00') + [1 => 0]);
+
+        return self::week($week)->addDays(max(1, min(7, (int) $s->reminder_day)) - 1)->setTime($h, $m);
+    }
+
+    public static function date(CarbonInterface|string $d): string
+    {
+        return CarbonImmutable::parse($d)->format('d/m/Y');
+    }
+
+    public static function day(CarbonInterface $d): string
+    {
+        return $d->locale('es')->translatedFormat('l j \d\e F');
+    }
+
+    // ── Who ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+    /** Super administrators and the company's administrators: settings, and coordination. */
+    public static function canConfigure(?User $user, int|string|null $teamId): bool
+    {
+        return $user !== null && $teamId !== null
+            && ((method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) || ImprovementRequest::isTeamAdmin($user, $teamId));
+    }
+
+    public static function canCoordinate(?User $user, int|string|null $teamId): bool
+    {
+        return $user !== null && $teamId !== null
+            && (WeeklySettings::forTeam($teamId)->coordinator_id === (int) $user->getKey() || self::canConfigure($user, $teamId));
+    }
+
+    public static function isPartner(?User $user, int|string|null $teamId): bool
+    {
+        return $user !== null && WeeklySettings::forTeam($teamId)->partner((int) $user->getKey()) !== null;
+    }
+
+    /** @return array<int, string> the company's people (id => name), for the settings and the agreements */
+    public static function members(int|string|null $teamId): array
+    {
+        $team = $teamId === null ? null : Team::query()->find($teamId);
+
+        return $team === null ? [] : collect($team->allUsers())->sortBy('name')->mapWithKeys(fn ($u) => [(int) $u->getKey() => (string) $u->name])->all();
+    }
+
+    public static function formUrl(int|string $teamId, CarbonInterface|string $week): string
+    {
+        return rescue(fn () => WeeklyUpdateForm::getUrl(['semana' => self::week($week)->toDateString()], panel: 'admin', tenant: Team::query()->find($teamId)), url('/admin'), report: false);
+    }
+
+    public static function reportUrl(int|string $teamId, CarbonInterface|string $week, string $view = 'informe'): string
+    {
+        return rescue(fn () => WeeklyReportPage::getUrl(['semana' => self::week($week)->toDateString(), 'vista' => $view], panel: 'admin', tenant: Team::query()->find($teamId)), url('/admin'), report: false);
+    }
+
+    // ── Monday: reminders ────────────────────────────────────────────────────────────────────────────────────
+
+    /** Every partner has a row for the week (pendiente until they start), so «who has not sent» is a query. */
+    public static function ensureRows(int|string $teamId, CarbonInterface|string $week): void
+    {
+        $week = self::week($week);
+        foreach (WeeklySettings::forTeam($teamId)->partnerList() as $p) {
+            $u = WeeklyUpdate::query()->firstOrCreate(['team_id' => $teamId, 'week' => $week->toDateString(), 'user_id' => $p['user_id']], ['area' => $p['area']]);
+            if ($u->status !== 'enviado' && $u->area !== $p['area']) {
+                $u->update(['area' => $p['area']]);
+            }
+        }
+    }
+
+    /**
+     * Reminds the partners who have not sent their update yet (all of them, or $userIds), by e-mail and WhatsApp.
+     * The automatic one goes once per partner and week; a manual one ($by) is a new message each time.
+     *
+     * @param  list<int>|null  $userIds
+     * @return array<int, array<string, string>> user id => channel => result
+     */
+    public static function remind(int|string $teamId, CarbonInterface|string $week, ?array $userIds = null, ?User $by = null): array
+    {
+        $s = WeeklySettings::forTeam($teamId);
+        $week = self::week($week);
+        self::ensureRows($teamId, $week);
+        $deadline = self::deadline($s, $week);
+        $results = [];
+        foreach ($s->partnerList() as $p) {
+            $update = WeeklyUpdate::query()->where(['team_id' => $teamId, 'week' => $week->toDateString(), 'user_id' => $p['user_id']])->first();
+            $user = User::query()->find($p['user_id']);
+            if ($user === null || $update === null || $update->status === 'enviado' || ($userIds !== null && ! in_array($p['user_id'], $userIds, true))) {
+                continue;
+            }
+            $args = ['nombre' => self::firstName($user), 'area' => $p['area'] ?? '—', 'semana' => self::date($week),
+                'dia' => self::day($deadline), 'hora' => $deadline->format('H:i'), 'enlace' => self::formUrl($teamId, $week)];
+            $key = "informe:{$teamId}:{$week->toDateString()}:{$p['user_id']}:recordatorio".($by ? ':'.Str::uuid() : '');
+            $results[$p['user_id']] = self::notify($teamId, $p, $user,
+                self::t('mensaje.recordatorio.asunto', $args), self::t('mensaje.recordatorio.correo', $args), self::t('mensaje.recordatorio.whatsapp', $args), $key, $update, $by);
+            $update->update(['reminded_at' => now()]);
+        }
+
+        return $results;
+    }
+
+    /**
+     * From the scheduler (every five minutes): the companies whose reminder day and time have come and that were
+     * not reminded this week yet. Off until the owner switches «Recordatorio automático» on.
+     *
+     * @return list<int> team ids reminded
+     */
+    public static function runScheduled(?CarbonInterface $now = null): array
+    {
+        $now = CarbonImmutable::parse($now ?? now())->setTimezone(self::TZ);
+        $week = self::week($now);
+        $done = [];
+        foreach (WeeklySettings::query()->where('enabled', true)->get() as $s) {
+            [$h, $m] = array_map('intval', explode(':', $s->reminder_time ?: '09:00') + [1 => 0]);
+            $due = $week->addDays(max(1, min(7, $s->reminder_day)) - 1)->setTime($h, $m);
+            if ($now->lt($due) || ! $now->isSameDay($due) || $s->last_reminder_week?->toDateString() === $week->toDateString() || $s->partnerList() === []) {
+                continue;
+            }
+            $s->forceFill(['last_reminder_week' => $week->toDateString()])->save();   // first: a failing partner never makes it resend to the rest
+            rescue(fn () => self::remind($s->team_id, $week), report: true);
+            $done[] = (int) $s->team_id;
+        }
+
+        return $done;
+    }
+
+    // ── Tuesday: coordination ────────────────────────────────────────────────────────────────────────────────
+
+    /** @return array<string, string> channel => result */
+    public static function askClarification(WeeklyUpdate $update, string $point, string $question, User $by): array
+    {
+        $question = trim($question);
+        throw_if($question === '', new RuntimeException(self::t('aclaracion.vacia')));
+        $label = $update->points()[$point] ?? self::t('aclaracion.general');
+        $update->update(['clarifications' => array_merge((array) $update->clarifications, [[
+            'point' => $label, 'question' => $question, 'asked_by' => (int) $by->getKey(), 'asked_at' => now()->toIso8601String(), 'answer' => null, 'answered_at' => null,
+        ]])]);
+        $p = WeeklySettings::forTeam($update->team_id)->partner((int) $update->user_id) ?? ['user_id' => (int) $update->user_id, 'area' => $update->area, 'whatsapp' => null];
+        $user = User::query()->findOrFail($update->user_id);
+        $args = ['nombre' => self::firstName($user), 'quien' => $by->name, 'punto' => $label, 'pregunta' => $question, 'enlace' => self::formUrl($update->team_id, $update->week)];
+
+        return self::notify($update->team_id, $p, $user, self::t('mensaje.aclaracion.asunto', $args), self::t('mensaje.aclaracion.correo', $args),
+            self::t('mensaje.aclaracion.whatsapp', $args), 'informe:aclaracion:'.Str::uuid(), $update, $by);
+    }
+
+    /** @return Collection<int, WeeklyAgreement> last week's agreements and older ones not done yet */
+    public static function agreementsToFollow(int|string $teamId, CarbonInterface|string $week): Collection
+    {
+        $previous = self::week($week)->subWeek()->toDateString();
+
+        return WeeklyAgreement::query()->with('user:id,name')->where('team_id', $teamId)
+            ->where(fn ($q) => $q->where('week', $previous)->orWhere(fn ($q) => $q->where('week', '<', $previous)->where('status', '!=', 'hecho')))
+            ->orderBy('week')->orderBy('id')->get();
+    }
+
+    /**
+     * The consolidated report built from the partners' updates: a 3–4 line summary to rewrite, one section per
+     * area, the decisions for Thursday and the follow-up of last week's agreements. The coordinator edits it.
+     *
+     * @return array{summary: string, body: string}
+     */
+    public static function draft(int|string $teamId, CarbonInterface|string $week): array
+    {
+        $week = self::week($week);
+        self::ensureRows($teamId, $week);
+        $updates = WeeklyUpdate::query()->with('user:id,name')->where('team_id', $teamId)->where('week', $week->toDateString())->orderBy('area')->orderBy('id')->get();
+        $sent = $updates->where('status', 'enviado');
+        $missing = $updates->where('status', '!=', 'enviado')->map(fn ($u) => $u->user?->name)->filter()->values();
+        $count = fn (string $section): int => $sent->sum(fn ($u) => count(array_filter((array) ($u->content[$section] ?? []), fn ($i) => filled(implode('', array_map('strval', (array) $i))))));
+        $agreements = self::agreementsToFollow($teamId, $week);
+
+        $summary = [self::t('borrador.enviaron', ['n' => $sent->count(), 'total' => $updates->count()]).($missing->isNotEmpty() ? ' '.self::t('borrador.faltan', ['nombres' => $missing->implode(', ')]) : '')];
+        $summary[] = self::t('borrador.cifras', ['hecho' => $count('hecho'), 'curso' => $count('en_curso'), 'bloqueos' => $count('bloqueos'), 'decisiones' => $count('decisiones')]);
+        $summary[] = self::t('borrador.acuerdos', ['hechos' => $agreements->where('status', 'hecho')->count(), 'total' => $agreements->count()]);
+        $summary[] = self::t('borrador.reescribe');
+
+        $body = [mb_strtoupper(self::t('texto.areas'))];
+        foreach ($sent as $u) {
+            $body[] = '';
+            $body[] = '## '.($u->area ?: self::t('texto.sin_area')).' — '.($u->user?->name ?? '');
+            $body[] = WeeklyUpdate::text((array) $u->content, withEmpty: false) ?: '- '.self::t('texto.nada');
+            foreach ((array) $u->clarifications as $c) {
+                if (filled($c['answer'] ?? null)) {
+                    $body[] = '- '.self::t('texto.aclaracion', ['punto' => $c['point'] ?? '', 'respuesta' => $c['answer']]);
+                }
+            }
+        }
+        foreach ($missing as $name) {
+            $body[] = '';
+            $body[] = '## '.self::t('texto.sin_enviar', ['nombre' => $name]);
+        }
+
+        $body[] = '';
+        $body[] = mb_strtoupper(self::t('texto.decisiones'));
+        $n = 0;
+        foreach ($sent as $u) {
+            foreach ((array) ($u->content['decisiones'] ?? []) as $d) {
+                if (filled($d['tema'] ?? null)) {
+                    $body[] = ++$n.'. '.trim((string) $d['tema']).' ('.($u->area ?: $u->user?->name).')'.(filled($d['propuesta'] ?? null) ? ' — '.self::t('texto.propuesta', ['propuesta' => $d['propuesta']]) : '');
+                }
+            }
+        }
+        if ($n === 0) {
+            $body[] = '- '.self::t('texto.nada');
+        }
+
+        $body[] = '';
+        $body[] = mb_strtoupper(self::t('texto.seguimiento'));
+        foreach ($agreements as $a) {
+            $body[] = '- '.$a->what.' — '.($a->user?->name ?? '—').($a->due_on ? ' — '.self::t('texto.para', ['fecha' => self::date($a->due_on)]) : '').' — '.self::t('acuerdo.estado.'.$a->status);
+        }
+        if ($agreements->isEmpty()) {
+            $body[] = '- '.self::t('texto.sin_acuerdos');
+        }
+
+        return ['summary' => implode("\n", $summary), 'body' => implode("\n", $body)];
+    }
+
+    public static function pdf(WeeklyReport $report): string
+    {
+        return SimplePdf::make(self::t('texto.titulo', ['semana' => self::date($report->week)]), $report->fullText());
+    }
+
+    /**
+     * E-mails the report to every partner (and the coordinator, if not a partner) with a WhatsApp notice.
+     *
+     * @return array<int, array<string, string>>
+     */
+    public static function sendReport(WeeklyReport $report, User $by): array
+    {
+        throw_if(blank($report->summary) || blank($report->body), new RuntimeException(self::t('informe.vacio')));
+        $s = WeeklySettings::forTeam($report->team_id);
+        $people = $s->partnerList();
+        if ($s->coordinator_id && ! isset($people[$s->coordinator_id])) {
+            $people[$s->coordinator_id] = ['user_id' => $s->coordinator_id, 'area' => null, 'whatsapp' => null];
+        }
+        $results = [];
+        $round = Str::uuid();   // a new send (e.g. after a correction) is a new message; a double click is not
+        foreach ($people as $p) {
+            $user = User::query()->find($p['user_id']);
+            if ($user === null) {
+                continue;
+            }
+            $args = ['nombre' => self::firstName($user), 'semana' => self::date($report->week), 'informe' => $report->fullText(), 'enlace' => self::reportUrl($report->team_id, $report->week)];
+            $results[$p['user_id']] = self::notify($report->team_id, $p, $user, self::t('mensaje.informe.asunto', $args), self::t('mensaje.informe.correo', $args),
+                self::t('mensaje.informe.whatsapp', $args), "informe:{$report->getKey()}:{$round}:{$p['user_id']}", $report, $by);
+        }
+        $report->update(['status' => 'enviado', 'sent_at' => now()]);
+
+        return $results;
+    }
+
+    // ── Sending ──────────────────────────────────────────────────────────────────────────────────────────────
+
+    /**
+     * E-mail and WhatsApp at the same time. Never throws: each channel's result is returned (and logged in
+     * Comunicaciones) so one channel failing does not stop the other.
+     *
+     * @param  array{user_id: int, area: ?string, whatsapp: ?string}  $partner
+     * @return array<string, string> channel => «enviado» or why not
+     */
+    public static function notify(int|string $teamId, array $partner, User $user, string $subject, string $mail, string $whatsapp, string $key, ?Model $related, ?User $by): array
+    {
+        $o = ['source' => self::SOURCE, 'related' => $related, 'user_id' => $by?->getKey()];
+        $send = function (string $channel, ?string $to, string $body, array $extra) use ($teamId, $o, $key): string {
+            if (blank($to)) {
+                return self::t('envio.sin_'.$channel);
+            }
+            try {
+                $c = Communications::send($teamId, null, $channel, (string) $to, $body, $o + $extra + ['key' => $key.':'.$channel]);
+
+                return $c->status === 'error' ? self::t('envio.error', ['e' => $c->error]) : 'enviado';
+            } catch (Throwable $e) {
+                return self::t('envio.error', ['e' => $e->getMessage()]);
+            }
+        };
+
+        return [
+            'email' => $send('email', $user->email, $mail, ['subject' => $subject]),
+            'whatsapp' => ClartoModules::enabled(ClartoModules::WHATSAPP) ? $send('whatsapp', $partner['whatsapp'] ?? null, $whatsapp, []) : self::t('envio.whatsapp_apagado'),
+        ];
+    }
+
+    /** «Correo enviado · WhatsApp: no está configurado» for a notification. @param array<int|string, array<string, string>> $results */
+    public static function describe(array $results): string
+    {
+        $lines = [];
+        foreach ($results as $userId => $r) {
+            $name = is_int($userId) ? (User::query()->whereKey($userId)->value('name') ?? '#'.$userId).': ' : '';
+            $lines[] = $name.collect($r)->map(fn (string $v, string $ch) => self::t('envio.canal.'.$ch).' '.($v === 'enviado' ? self::t('envio.ok') : $v))->implode(' · ');
+        }
+
+        return $lines === [] ? self::t('envio.nadie') : implode("\n", $lines);
+    }
+
+    private static function firstName(User $user): string
+    {
+        return trim((string) Str::of((string) $user->name)->before(' ')) ?: (string) $user->name;
+    }
+
+    /** @param array<string, mixed> $replace */
+    private static function t(string $key, array $replace = []): string
+    {
+        return (string) __('informe.'.$key, $replace, 'es');
+    }
+}
