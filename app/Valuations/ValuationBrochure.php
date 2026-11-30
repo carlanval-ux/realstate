@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Valuations;
 
+use App\Support\Brand;
+
 /**
  * Designed CLARTO report (ValuationReport formats «portada» and «esencial»): Manrope / DM Sans / Source Serif 4,
  * CLARTO palette, a photo from CLARTO's website, vector icons for the property data, the interval as a gauge and the
@@ -12,27 +14,27 @@ namespace App\Valuations;
  */
 final class ValuationBrochure
 {
-    private const PETROL = '173D38';
+    private const PETROL = Brand::EMERALD;   // v1 names kept; values from the v2.0 identity
 
-    private const PETROL_SOFT = '2A5650';
+    private const PETROL_SOFT = Brand::BLUE;
 
-    private const TERRA = 'BD7968';
+    private const TERRA = Brand::ORANGE;   // accent only: short rules, bullets, small marks
 
-    private const TERRA_TEXT = '9E5847';
+    private const TERRA_TEXT = Brand::ORANGE_TEXT;
 
-    private const TERRA_LIGHT = 'D99B8C';
+    private const TERRA_LIGHT = Brand::ORANGE_LIGHT;
 
-    private const IVORY = 'F5F1E9';
+    private const IVORY = Brand::SAND;
 
-    private const IVORY_DEEP = 'E4DBCB';
+    private const IVORY_DEEP = Brand::AQUA;
 
-    private const INK = '132A27';
+    private const INK = Brand::NAVY;
 
-    private const MUTED = '526663';
+    private const MUTED = Brand::MUTED;
 
-    private const ON_DARK = 'C9D3D1';
+    private const ON_DARK = Brand::AQUA;
 
-    private const LINE = 'D8D0C2';
+    private const LINE = Brand::LINE;
 
     private const LEFT = 40.0;
 
@@ -89,7 +91,7 @@ final class ValuationBrochure
         $pdf = $this->pdf;
         $pdf->addPage();
         $pdf->rect(0, 0, BrandPdf::W, BrandPdf::H, self::PETROL);
-        $pdf->jpeg(resource_path('valoraciones/logo-negativo.jpg'), self::LEFT - 6, 24, 176);
+        $pdf->vector(Brand::LOGO_NEGATIVE, self::LEFT, 25, 36);
         $pdf->textRight(self::RIGHT, 38, 'INFORME DE ESTIMACIÓN', 'heading', 8.5, self::TERRA_LIGHT, 1.6);
         $pdf->textRight(self::RIGHT, 53, 'Ref. '.$d->reference().' · '.$d->date, 'text', 8.5, self::ON_DARK);
 
@@ -186,8 +188,8 @@ final class ValuationBrochure
             foreach ($pair as $i => [$icon, $label, $value]) {
                 $cx = self::LEFT + $i * $col;
                 $cy = $this->y + $cell / 2;
-                $pdf->withAlpha(0.16, fn () => $pdf->circle($cx + 14, $cy, 13, self::TERRA));
-                $this->icon($icon, $cx + 14, $cy, 6.5, self::TERRA_TEXT);
+                $pdf->withAlpha(0.12, fn () => $pdf->circle($cx + 14, $cy, 13, Brand::GREEN));
+                $this->icon($icon, $cx + 14, $cy, 6.5, Brand::GREEN);
                 $pdf->text($cx + 36, $cy - 3, mb_strtoupper($label), 'heading', 6.8, self::MUTED, 0.6);
                 $pdf->text($cx + 36, $cy + 10, $this->fit($value, 'text-bold', 9.5, $col - 44), 'text-bold', 9.5, self::INK);
             }
@@ -294,11 +296,11 @@ final class ValuationBrochure
             $pdf->text($x, $titleTop + $i * 19, $line, 'display', $titleSize, 'FFFFFF');
         }
         foreach ($leadLines as $i => $line) {
-            $pdf->text($x, $leadTop + 11 + $i * 13.2, $line, 'serif-italic', 10, self::TERRA_LIGHT);
+            $pdf->text($x, $leadTop + 11 + $i * 13.2, $line, 'serif-italic', 10, self::ON_DARK);
         }
         foreach (ReportData::SALES_PILLARS as $i => [$icon, $title, $text]) {
             $px = $x + $i * $colWidth;
-            $pdf->circle($px + 11, $pillarsTop + 11, 11, self::TERRA);
+            $pdf->circle($px + 11, $pillarsTop + 11, 11, Brand::BLUE);
             $this->icon($icon, $px + 11, $pillarsTop + 11, 5.6, 'FFFFFF');
             $titleLines = $pdf->wrap($title, 'heading', 9.3, $colWidth - 40);
             foreach ($titleLines as $j => $line) {
@@ -317,7 +319,7 @@ final class ValuationBrochure
         $pdf->link($contactX, $bar + 8, $pdf->width(ReportData::PHONE, 'text-bold', 9), 18, $links['tel']);
         $pdf->link($contactX + $pdf->width(ReportData::PHONE.'  ·  ', 'text-bold', 9), $bar + 8, $pdf->width('WhatsApp '.ReportData::WHATSAPP, 'text-bold', 9), 18, $links['whatsapp']);
         $this->y = $top + $height;
-        $pdf->textCenter(BrandPdf::W / 2, $this->y + 13, ReportData::EMAIL.'  ·  '.ReportData::WEB, 'text-bold', 8.5, self::TERRA_TEXT);
+        $pdf->textCenter(BrandPdf::W / 2, $this->y + 13, ReportData::EMAIL.'  ·  '.ReportData::WEB, 'text-bold', 8.5, Brand::GREEN);
 
         return $height;
     }
@@ -332,7 +334,7 @@ final class ValuationBrochure
         $number = $pdf->pageCount();
         $total = $this->cover ? 3 : 2;
         $pdf->rect(0, 0, BrandPdf::W, 62, self::PETROL);
-        $pdf->jpeg(resource_path('valoraciones/logo-negativo.jpg'), self::LEFT - 5, 17, 146);
+        $pdf->vector(Brand::LOGO_NEGATIVE, self::LEFT, 17, 28);
         $pdf->textRight(self::RIGHT, 29, 'ESTIMACIÓN ORIENTATIVA', 'heading', 8, self::TERRA_LIGHT, 1.5);
         $pdf->textRight(self::RIGHT, 43, 'Ref. '.$this->d->reference().' · '.$this->d->date, 'text', 8, self::ON_DARK);
         $pdf->line(self::LEFT, 806, self::RIGHT, 806, self::TERRA, 1);
@@ -365,7 +367,7 @@ final class ValuationBrochure
         $hi = max($max * 1.15, $lo + 1);
         $angle = fn (float $v): float => 180 - 180 * (max($lo, min($hi, $v)) - $lo) / ($hi - $lo);
         $pdf->arc($cx, $cy, $radius, 0, 180, self::IVORY_DEEP, 14);
-        $pdf->arc($cx, $cy, $radius, $angle($max), $angle($min), self::TERRA_LIGHT, 14);
+        $pdf->arc($cx, $cy, $radius, $angle($max), $angle($min), Brand::BLUE, 14);
         $a = deg2rad($angle($central));
         $pdf->line($cx, $cy, $cx + ($radius - 4) * cos($a), $cy - ($radius - 4) * sin($a), self::PETROL, 2.6);
         $pdf->circle($cx, $cy, 5.5, self::PETROL);
@@ -380,7 +382,7 @@ final class ValuationBrochure
         $r = $this->d->r;
         [$min, $max, $central] = [(float) $r['intervalo']['min'], (float) $r['intervalo']['max'], (float) $r['precio_central']];
         $pdf->rect($x, $y, $width, 5, self::IVORY_DEEP);
-        $pdf->rect($x + $width * 0.13, $y, $width * 0.74, 5, self::TERRA_LIGHT);
+        $pdf->rect($x + $width * 0.13, $y, $width * 0.74, 5, Brand::BLUE);
         $pos = $x + $width * (0.13 + 0.74 * ($max > $min ? ($central - $min) / ($max - $min) : 0.5));
         $pdf->rect($pos - 1.5, $y - 4, 3, 13, self::PETROL);
     }

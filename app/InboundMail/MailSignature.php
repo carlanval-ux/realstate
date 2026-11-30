@@ -33,21 +33,42 @@ final class MailSignature extends Model
         self::query()->updateOrCreate(['team_id' => $teamId, 'user_id' => $user->getKey()], ['html' => InboundMails::sanitize($html)]);
     }
 
+    /**
+     * Identity v2.0: the company footer the owner saved for the team (config clarto.pie_correo), ordered like the
+     * manual's signature — the person's name first, then CLARTO SOLUTIONS, claim and activity, «T. · E. · web», offices
+     * and the confidentiality notice. Only tags the reply editor keeps (no styles or images: the sanitizer drops them)
+     * and no tel: link (not an allowed scheme), so the phone is plain text.
+     */
     public static function defaultHtml(User $user): string
     {
         $site = rescue(fn () => app(\Liberu\Foundation\Settings\Settings\SiteSettings::class), null, report: false);
-        $email = (string) (rescue(fn () => MailSetting::query()->value('from_address'), null, report: false) ?: ($site->site_email ?? config('mail.from.address')));
-        $domain = Str::after($email, '@');
+        $pie = (array) config('clarto.pie_correo');
+        $email = (string) (config('clarto.empresa.correo') ?: rescue(fn () => MailSetting::query()->value('from_address'), null, report: false) ?: ($site->site_email ?? config('mail.from.address')));
+        $phone = (string) (self::siteValue($site, 'site_phone') ?: config('clarto.empresa.telefono'));
+        $web = (string) ($pie['web'] ?? Str::after($email, '@'));
         $e = fn (?string $s) => e((string) $s);
+        $contact = array_filter([
+            filled($phone) ? 'T. '.$e($phone) : null,
+            filled($email) ? 'E. <a href="mailto:'.$e($email).'">'.$e($email).'</a>' : null,
+            filled($web) ? '<a href="https://'.$e($web).'">'.$e($web).'</a>' : null,
+        ]);
         $lines = array_filter([
             '<strong>'.$e($user->name).'</strong>',
-            $e(self::siteValue($site, 'site_name') ?: config('app.name')),
-            filled(self::siteValue($site, 'site_phone')) ? 'Tel. '.$e(self::siteValue($site, 'site_phone')) : null,
-            filled($email) ? '<a href="mailto:'.$e($email).'">'.$e($email).'</a>' : null,
-            filled($domain) ? '<a href="https://'.$e($domain).'">'.$e($domain).'</a>' : null,
+            '<strong>'.$e($pie['marca'] ?? config('app.name')).'</strong>',
+            $e($pie['lema'] ?? null),
+            $e($pie['actividad'] ?? null),
+            implode(' · ', $contact),
         ]);
+        $html = '<p>--<br>'.implode('<br>', $lines).'</p>';
+        if (filled($pie['oficinas'] ?? null)) {
+            $html .= '<p><small>'.$e($pie['oficinas']).'</small></p>';
+        }
+        if (filled($pie['aviso'] ?? null)) {
+            $privacy = (string) ($pie['privacidad'] ?? '');
+            $html .= '<p><small>'.$e($pie['aviso']).($privacy !== '' ? ' <a href="'.$e($privacy).'">'.$e(Str::after($privacy, '://')).'</a>.' : '').'</small></p>';
+        }
 
-        return '<p>--<br>'.implode('<br>', $lines).'</p>';
+        return $html;
     }
 
     private static function siteValue(?object $site, string $key): ?string

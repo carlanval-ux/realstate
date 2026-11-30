@@ -23,4 +23,19 @@ return [
         'telefono' => '960 30 31 31',
         'localidad' => 'Valencia',       // lugar de firma y juzgados competentes (decidido por el propietario, 30/11/2026)
     ],
+
+    /*
+     * Pie de correo de empresa (identidad v2.0): el texto que el propietario guardó el 30/11/2026 para el equipo,
+     * ordenado como la firma del manual (06-Papeleria/CLARTO-Firma-Correo.html). Lo usa el pie por defecto de cada
+     * persona (App\InboundMail\MailSignature::defaultHtml) y el comando clarto:pie-correo-v2.
+     */
+    'pie_correo' => [
+        'marca' => 'CLARTO SOLUTIONS',
+        'lema' => 'Lo complejo, claro.',
+        'actividad' => 'Abogados · Consultores · Gestores',
+        'web' => 'clarto.es',
+        'oficinas' => "Valencia: C/ Garrigues, 15, piso 5, puerta 9, 46001 · Puerto de Sagunto: C/ San Pedro, 46, bajo, 46520 · Bellreguard: Av. d'Alacant, 185, 46713",
+        'aviso' => 'Este mensaje y sus anexos son confidenciales y van dirigidos exclusivamente a su destinatario. Si lo has recibido por error, avísanos respondiendo a este correo y bórralo. Información sobre protección de datos:',
+        'privacidad' => 'https://clarto.es/privacidad',
+    ],
 ];

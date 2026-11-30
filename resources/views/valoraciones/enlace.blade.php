@@ -29,23 +29,23 @@
 <title>{{ $titles[$estado] }} · CLARTO</title>
 <style nonce="{{ $nonce }}">
     *{box-sizing:border-box}
-    body{margin:0;background:#EBE4D7;color:#132A27;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-    header{background:#173D38;padding:18px 20px}
+    body{margin:0;background:#F6EFE2;color:#0B3C4D;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+    header{background:#094D43;padding:18px 20px}
     header img{display:block;width:150px;height:auto}
     main{max-width:560px;margin:0 auto;padding:20px 16px 32px}
     .card{background:#fff;padding:24px 20px}
-    .eyebrow{margin:0 0 6px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#9E5847;font-weight:700}
-    h1{margin:0 0 10px;font-size:26px;line-height:1.2;color:#173D38}
+    .eyebrow{margin:0 0 6px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#B84A00;font-weight:700}
+    h1{margin:0 0 10px;font-size:26px;line-height:1.2;color:#108474}
     p{margin:0 0 14px}
-    .muted{color:#526663;font-size:14px}
-    .range{background:#F5F1E9;border-left:5px solid #BD7968;padding:14px 18px;margin:0 0 16px}
-    .range strong{display:block;font-size:24px;line-height:1.25;color:#173D38}
+    .muted{color:#46626C;font-size:14px}
+    .range{background:#E6F3F1;border-left:5px solid #EF6500;padding:14px 18px;margin:0 0 16px}
+    .range strong{display:block;font-size:24px;line-height:1.25;color:#108474}
     .btn{display:block;text-align:center;text-decoration:none;font-weight:700;padding:14px 18px;margin:0 0 10px}
-    .btn-main{background:#173D38;color:#fff}
-    .btn-alt{background:#fff;color:#173D38;border:2px solid #173D38}
-    .contact{margin-top:18px;font-size:14px;color:#526663}
-    .contact a{color:#173D38}
-    footer{text-align:center;font-size:12px;color:#526663;padding:0 16px 24px}
+    .btn-main{background:#108474;color:#fff}
+    .btn-alt{background:#fff;color:#108474;border:2px solid #108474}
+    .contact{margin-top:18px;font-size:14px;color:#46626C}
+    .contact a{color:#108474}
+    footer{text-align:center;font-size:12px;color:#46626C;padding:0 16px 24px}
 </style>
 </head>
 <body>

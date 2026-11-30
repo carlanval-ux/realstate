@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Valuations;
 
+use App\Support\Brand;
 use Illuminate\Support\Str;
 
 /**
@@ -216,6 +217,14 @@ final class BrandPdf
     }
 
     /** JPEG drawn at ($x, $y) top-left with width $w (height keeps the ratio). Returns the height. */
+    /** A brand SVG (App\Support\Brand::LOGO…) drawn as vectors, $h points high at ($x, $y). Returns its width. */
+    public function vector(string $file, float $x, float $y, float $h): float
+    {
+        $this->out(Brand::pdfVector($file, $x, $y, $h, self::H));
+
+        return Brand::pdfWidth($file, $h);
+    }
+
     public function jpeg(string $path, float $x, float $y, float $w): float
     {
         $name = $this->image($path);

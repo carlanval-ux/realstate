@@ -16,7 +16,7 @@
 <meta name="referrer" content="no-referrer">
 <title>{{ $request ? $request->reference.' · ' : '' }}CLARTO</title>
 <style nonce="{{ $nonce }}">
-    :root { --petrol: #173D38; --terra: #BD7968; --ink: #1d2624; --muted: #5f6b68; --line: #dfe5e3; --bg: #f6f7f6; }
+    :root { --petrol: #108474; --terra: #EF6500; --ink: #0B3C4D; --muted: #46626C; --line: #D8ECEA; --bg: #FFFDF9; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.5; }
     header { background: var(--petrol); color: #fff; padding: 18px 16px; }
@@ -39,7 +39,7 @@
     .err { border-color: #e2a99b; background: #fbefec; }
     .resp { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
     .resp:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
-    .tag { font-size: .8rem; background: #e7efed; color: var(--petrol); border-radius: 6px; padding: 2px 8px; }
+    .tag { font-size: .8rem; background: #E6F3F1; color: var(--petrol); border-radius: 6px; padding: 2px 8px; }
     a { color: var(--petrol); }
     .help { color: var(--muted); font-size: .85rem; }
 </style>
