@@ -1,8 +1,9 @@
 # Correo entrante (info@clarto.es)
 
 Módulo CLARTO «Correo entrante» (`clarto-correo`, rama `feat/correo-entrante`). Lee el buzón general por IMAP,
-**solo lectura**, guarda una copia de cada correo y lo reparte según lo que sea. Nunca responde, nunca reenvía fuera
-y nunca marca como leído, mueve ni borra nada en el buzón real.
+**solo lectura**, guarda una copia de cada correo y lo reparte según lo que sea. Nunca responde solo, nunca reenvía fuera
+y nunca marca como leído, mueve ni borra nada en el buzón real. Las respuestas las escribe una persona del equipo
+con «Responder» (ver abajo).
 
 ## Qué hace con cada correo
 
@@ -57,13 +58,30 @@ idempotencia, así que un correo que llegue por los dos se registra una vez.
   recordarse para el remitente o para todo su dominio (no para dominios públicos como gmail.com).
 - **Entrada**: consultas y avisos por área; «Atendido» al terminar; «Reclasificar».
 - **Enrutados** y **Archivo**: historial; desde el archivo se puede reclasificar.
+- **Asignados a mí**: los correos que alguien te ha asignado, en cualquier estado.
 - **Ajustes** (administradores): leer el buzón sí/no (solo una empresa), intervalo, IA sí/no, responsable de cada área
   (usuario de TARMIO), días de conservación, «Probar conexión», «Leer ahora».
+
+## Responder y asignar
+
+- **Responder** (en cada correo con remitente que no sea automático): se escribe la respuesta y se envía por el
+  **Correo saliente** del panel (Ajustes de plataforma → Correo saliente: info@clarto.es por SMTP de Hostinger).
+  Asunto «Re: …», el original citado debajo, `In-Reply-To`/`References` al correo recibido y `Message-ID`
+  `<clarto-com-{id}@…>`. Queda registrada como comunicación de ese correo (se ve en «Ver», con autor, fecha y estado)
+  y, si el remitente es un contacto de la empresa, en su cronología. Si el SMTP falla, se avisa y queda «error».
+- Cuando el cliente contesta a esa respuesta, el hilo la reconoce: misma categoría y área, y vuelve a quien tenía el
+  correo asignado (con aviso).
+- **Asignar / Reasignar**: a cualquier persona del **personal de esa empresa** (nunca colaboradores ni otra empresa),
+  con una nota opcional. Esa persona recibe un correo y un aviso en la campana del panel (solo número, categoría, área
+  y la nota: ni remitente ni asunto), la tarea TARMIO de la «Entrada» pasa a ella, y ve el correo en **Asignados a mí**
+  con su texto y adjuntos aunque no tenga `correo.ver` ni `correo.contenido`. Puede responderlo, marcarlo «Atendido»
+  o pasarlo a otra persona. Si deja el equipo, pierde el acceso.
 
 ## Permisos
 
 Solo personal de la empresa (los colaboradores nunca). Ven la bandeja: super administradores, administradores del
-equipo y quien tenga `correo.ver` en ese equipo. Cuerpos y adjuntos: administradores y `correo.contenido`. Otra
+equipo y quien tenga `correo.ver` en ese equipo. Cuerpos y adjuntos: administradores y `correo.contenido`, y quien
+tenga ese correo asignado (solo ese). Responder: quien puede leerlo. Asignar: quien ve la bandeja y quien lo tiene asignado. Otra
 empresa no ve nada (página, consulta y descarga de adjuntos filtradas por equipo).
 
 ## Lo que tiene que hacer el propietario

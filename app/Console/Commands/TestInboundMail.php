@@ -326,10 +326,104 @@ final class TestInboundMail extends Command
             && ! InboundMailAccess::canReadContent($viewer, $teamId) && $this->get(route('clarto.correo.adjunto', ['mail' => $amb->getKey(), 'index' => 0], false), $viewer) === 404);
         $this->check('un colaborador nunca ve esta bandeja', ! InboundMailAccess::canView($collabUser, $teamId));
 
+        $this->replyAndAssign($team, $staff, $new, $amb, $collabUser, $outsider, $tag);
+
         // ── Retention ──────────────────────────────────────────────────────────────────────────────────────────
         $pub->forceFill(['created_at' => now()->subDays(40)])->saveQuietly();
         $purged = InboundMails::purge(InboundMailSettings::forTeam($teamId));
         $this->check('la publicidad se borra pasados 30 días', $purged === 1 && InboundMail::query()->whereKey($pub->getKey())->doesntExist());
+    }
+
+    /**
+     * «Responder» and «Asignar»: the reply goes out through the panel's mailer ('array' here, nothing leaves) with
+     * In-Reply-To/References and stays on the thread; the assignee (staff without correo.* permissions) is told, sees
+     * only that message, replies to it, and the client's answer comes back to them.
+     */
+    private function replyAndAssign(Team $team, User $staff, InboundMail $new, InboundMail $amb, User $collabUser, User $outsider, string $tag): void
+    {
+        $teamId = (int) $team->getKey();
+        $sent = fn () => app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()->map(fn ($m) => $m->getOriginalMessage())->values();
+        $to = fn (Email $m) => $m->getTo()[0]->getAddress();
+        $header = fn (Email $m, string $name) => (string) $m->getHeaders()->get($name)?->getBodyAsString();
+        $staffRole = DB::table('roles')->where(['team_id' => $teamId, 'name' => 'staff'])->value('id');
+        DB::table('role_has_permissions')->where('role_id', $staffRole)
+            ->whereIn('permission_id', DB::table('permissions')->where('name', 'like', 'correo.%')->pluck('id'))->delete();
+        $lawyer = $this->user('Abogada Ficticia', $team, 'staff');
+        $this->check('personal sin permisos de correo no ve la bandeja ni puede responder', ! InboundMailAccess::canOpen($lawyer, $teamId)
+            && ! InboundMailAccess::canReadMail($lawyer, $new) && ! InboundMailAccess::canReply($lawyer, $new));
+
+        // Reply by the company administrator.
+        $n = $sent()->count();
+        $c = InboundMails::reply($new->fresh(), $staff, "Hola, te ayudamos con la renovación.\nUn saludo.");
+        $out = $sent()->slice($n)->first(fn (Email $m) => $to($m) === "nueva.{$tag}@example.test");
+        $this->check('responder: sale por el correo del panel al remitente, con «Re:» y el original citado', $c->status === 'enviado' && $out !== null
+            && $out->getSubject() === 'Re: Consulta renovación de residencia' && str_contains((string) $out->getTextBody(), 'te ayudamos')
+            && str_contains((string) $out->getTextBody(), '> Hola, necesito la renovación'), $c->status.' '.$c->error.' '.$out?->getSubject());
+        $this->check('…con In-Reply-To y References al correo recibido y Message-ID propio', $out !== null && $header($out, 'In-Reply-To') === "<nueva-{$tag}@example.test>"
+            && str_contains($header($out, 'References'), "<nueva-{$tag}@example.test>") && str_contains($header($out, 'Message-ID'), 'clarto-com-'.$c->getKey().'@'),
+            $out ? $header($out, 'In-Reply-To').' | '.$header($out, 'References').' | '.$header($out, 'Message-ID') : 'sin correo');
+        $this->check('…y queda registrada en el hilo del correo (autor, sin duplicar el registro)', $new->replies()->count() === 1 && (int) $c->user_id === (int) $staff->getKey()
+            && $c->direction === Communication::OUT && $c->source === 'correo' && Communication::query()->where('related_type', $new->getMorphClass())->where('related_id', (string) $new->getKey())->count() === 1);
+        $preview = (string) (fn (InboundMail $m) => self::preview($m))->call(new \App\Filament\Pages\InboundMailInbox, $new->fresh());
+        $this->check('la respuesta se ve en el correo (vista)', str_contains($preview, 'te ayudamos') && str_contains($preview, e((string) $staff->name)));
+        $auto = InboundMail::query()->where('team_id', $teamId)->where('category', 'automatico')->first();
+        $this->check('no se puede responder a un correo automático', $auto !== null && ! InboundMailAccess::canReply($staff, $auto));
+
+        // Assignment.
+        $refused = 0;
+        foreach ([$collabUser, $outsider] as $wrong) {
+            try {
+                InboundMails::assign($new->fresh(), $wrong, $staff);
+            } catch (\RuntimeException) {
+                $refused++;
+            }
+        }
+        $this->check('no se puede asignar a un colaborador ni a alguien de otra empresa', $refused === 2 && $new->fresh()->assigned_to === null
+            && ! array_key_exists((int) $collabUser->getKey(), InboundMailAccess::assignableUsers($teamId)) && array_key_exists((int) $lawyer->getKey(), InboundMailAccess::assignableUsers($teamId)));
+        $n = $sent()->count();
+        InboundMails::assign($new->fresh(), $lawyer, $staff, 'Llámala antes de contestar, por favor.');
+        $new->refresh();
+        $notice = $sent()->slice($n)->first(fn (Email $m) => $to($m) === $lawyer->email);
+        $task = TarmioTask::query()->where('source_type', $new->getMorphClass())->where('source_id', $new->getKey())->first();
+        $this->check('asignar: aviso por correo y en el panel (sin remitente ni asunto) y la tarea TARMIO pasa a esa persona', (int) $new->assigned_to === (int) $lawyer->getKey()
+            && $notice !== null && str_contains((string) $notice->getTextBody(), 'Llámala') && ! str_contains((string) $notice->getTextBody(), 'renovación') && ! str_contains((string) $notice->getTextBody(), 'nueva.')
+            && DB::table('notifications')->where('notifiable_id', $lawyer->getKey())->where('notifiable_type', $lawyer->getMorphClass())->exists()
+            && $task?->assignee_email === Str::lower($lawyer->email), json_encode([$new->assigned_to, $notice?->getSubject(), $task?->assignee_email]));
+        $this->check('la persona asignada ve ese correo con su texto, puede responderlo y reasignarlo; los demás no', InboundMailAccess::canOpen($lawyer, $teamId)
+            && ! InboundMailAccess::canView($lawyer, $teamId) && InboundMailAccess::canReadMail($lawyer, $new) && InboundMailAccess::canReply($lawyer, $new) && InboundMailAccess::canAssign($lawyer, $new)
+            && ! InboundMailAccess::canReadMail($lawyer, $amb) && $this->get(route('clarto.correo.adjunto', ['mail' => $amb->getKey(), 'index' => 0], false), $lawyer) === 404);
+
+        // The assignee's screen: only «Asignados a mí» (whatever tray is asked for); replies from it.
+        Auth::login($lawyer);
+        \Filament\Facades\Filament::setCurrentPanel('admin');
+        \Filament\Facades\Filament::setTenant($team, isQuiet: true);
+        $page = \Livewire\Livewire::withQueryParams(['bandeja' => 'entrada'])->test(\App\Filament\Pages\InboundMailInbox::class);
+        $html = $page->html();
+        $this->check('pantalla de la persona asignada: solo su correo, sin otras bandejas ni ajustes', str_contains($html, 'Consulta renovación de residencia')
+            && ! str_contains($html, 'Duda fiscal') && ! str_contains($html, e(__('correo.ajustes.titulo'))) && str_contains($html, e(__('correo.bandeja.mios'))),
+            json_encode([str_contains($html, 'Consulta renovación'), ! str_contains($html, 'Duda fiscal'), ! str_contains($html, e(__('correo.ajustes.titulo')))]));
+        $n = $sent()->count();
+        // Same steps as Filament's callAction(), without its PHPUnit assertions (PHPUnit is not installed on the server).
+        $page->mountAction(\Filament\Actions\Testing\TestAction::make('reply')->table($new))
+            ->set('mountedActions.0.data.body', 'Soy la abogada que lleva tu caso: te llamo mañana.')->call('callMountedAction');
+        $mine = $new->replies()->latest('id')->first();
+        $out = $sent()->slice($n)->first(fn (Email $m) => $to($m) === "nueva.{$tag}@example.test");
+        $this->check('la persona asignada responde desde la pantalla (botón «Responder»)', $mine !== null && (int) $mine->user_id === (int) $lawyer->getKey()
+            && $mine->status === 'enviado' && $out !== null && $header($out, 'In-Reply-To') === "<nueva-{$tag}@example.test>", json_encode([$page->instance()->getErrorBag()->all(), $mine?->status, $mine?->error]));
+        Auth::logout();
+
+        // The client's answer to that reply: same category and area, back to the assignee (who is told).
+        $n = $sent()->count();
+        $answer = InboundMails::ingest($teamId, $this->message(['From' => "Persona Nueva <nueva.{$tag}@example.test>", 'Subject' => 'Re: Consulta renovación de residencia',
+            'Message-ID' => "<nueva2-{$tag}@example.test>", 'In-Reply-To' => '<'.trim($header($out ?? new Email, 'Message-ID'), '<>').'>'], 'text', 'Perfecto, espero la llamada.'));
+        $answer->refresh();
+        $this->check('la respuesta del cliente vuelve por el hilo a la misma área y a la misma persona (con aviso)', $answer->method === 'hilo' && $answer->category === 'consulta'
+            && $answer->area === 'extranjeria' && $answer->status === 'entrada' && (int) $answer->assigned_to === (int) $lawyer->getKey()
+            && $sent()->slice($n)->contains(fn (Email $m) => $to($m) === $lawyer->email), json_encode([$answer->method, $answer->category, $answer->area, $answer->assigned_to, $answer->reason]));
+
+        // Removed from the team: no access any more.
+        DB::table('team_user')->where(['team_id' => $teamId, 'user_id' => $lawyer->getKey()])->delete();
+        $this->check('si deja el equipo, pierde el acceso a lo que tenía asignado', ! InboundMailAccess::canOpen($lawyer, $teamId) && ! InboundMailAccess::canReadMail($lawyer, $new->fresh()));
     }
 
     /**

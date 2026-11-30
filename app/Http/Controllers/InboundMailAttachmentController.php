@@ -10,12 +10,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Attachment of a message read from the company mailbox: staff of its team with «correo.contenido»; always downloaded. */
+/** Attachment of a message read from the company mailbox: staff of its team with «correo.contenido», or its assignee; always downloaded. */
 final class InboundMailAttachmentController
 {
     public function __invoke(Request $request, InboundMail $mail, int $index): Response
     {
-        abort_unless(InboundMailAccess::canReadContent($request->user(), $mail->team_id), 404);
+        abort_unless(InboundMailAccess::canReadMail($request->user(), $mail), 404);
         $file = ((array) $mail->attachments)[$index] ?? abort(404);
         abort_unless(filled($file['path'] ?? null) && Storage::disk(InboundMail::DISK)->exists($file['path']), 404);
 
