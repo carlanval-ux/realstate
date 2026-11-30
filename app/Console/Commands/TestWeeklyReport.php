@@ -187,13 +187,13 @@ final class TestWeeklyReport extends Command
         $this->panel($ana, $team);
         $form = Livewire::withQueryParams(['semana' => $week])->test(WeeklyUpdateForm::class);
         $html = $form->html();
-        $this->check('formulario: los seis pasos con su ayuda y su ejemplo, y la vista previa', collect(['Pendientes de la semana anterior', 'Trabajos de esta semana', 'En curso', 'Bloqueos o necesidades', 'Decisiones para el jueves', 'Datos clave', 'Vista previa',
+        $this->check('formulario: los seis pasos con su ayuda y su ejemplo, y la vista previa', collect(['Pendientes de la semana anterior', 'Trabajos previstos esta semana', 'En curso', 'Bloqueos o necesidades', 'Decisiones para el jueves', 'Datos clave', 'Vista previa',
             e(__('informe.paso.bloqueos.ayuda')), e(__('informe.paso.decisiones.ejemplo')), 'Guardar borrador', 'Enviar mis novedades'])->every(fn ($s) => str_contains($html, $s)));
-        $form->set('data.hecho', [['texto' => 'Firmada la reserva ficticia del piso de prueba']])
+        $form->set('data.previstos', [['texto' => 'Firmada la reserva ficticia del piso de prueba']])
             ->set('data.en_curso', [['texto' => 'Tasación ficticia del local', 'fecha' => '2026-12-12']])
             ->call('saveDraft');
         $ana_u = WeeklyUpdate::query()->where(['team_id' => $teamId, 'week' => $week, 'user_id' => $ana->id])->first();
-        $this->check('borrador guardado sin enviar', $ana_u?->status === 'borrador' && ($ana_u->content['hecho'][0]['texto'] ?? '') === 'Firmada la reserva ficticia del piso de prueba' && $ana_u->submitted_at === null);
+        $this->check('borrador guardado sin enviar', $ana_u?->status === 'borrador' && ($ana_u->content['previstos'][0]['texto'] ?? '') === 'Firmada la reserva ficticia del piso de prueba' && $ana_u->submitted_at === null);
         $form->set('data.bloqueos', [['que' => 'Nota simple ficticia', 'de_quien' => 'Bruno Ficticio'], ['que' => '', 'de_quien' => '']])
             ->set('data.decisiones', [['tema' => 'Precio de salida del ático ficticio', 'propuesta' => '289.000 € y revisar en 30 días']])
             ->set('data.datos', '3 captaciones ficticias');
@@ -209,7 +209,7 @@ final class TestWeeklyReport extends Command
         $this->check('no se envía vacío', WeeklyUpdate::query()->where(['team_id' => $teamId, 'week' => $week, 'user_id' => $bruno->id])->value('status') === 'pendiente');
         $this->travel("{$week} 15:30");
         Livewire::withQueryParams(['semana' => $week])->test(WeeklyUpdateForm::class)
-            ->set('data.hecho', [['texto' => 'Renovado el contrato ficticio de alquiler']])->set('data.decisiones', [['tema' => 'Cambiar de proveedor de limpieza ficticio', 'propuesta' => '']])->call('submit');
+            ->set('data.previstos', [['texto' => 'Renovado el contrato ficticio de alquiler']])->set('data.decisiones', [['tema' => 'Cambiar de proveedor de limpieza ficticio', 'propuesta' => '']])->call('submit');
 
         // ── Tuesday: coordination ─────────────────────────────────────────────────────────────────────────────
         $this->travel('2026-12-08 10:00');
@@ -416,7 +416,7 @@ final class TestWeeklyReport extends Command
             && WeeklyChat::matchesAny('bajar precio del ático: hecho', $previous) && ! WeeklyChat::matchesAny('Revisar la web con el informático', $previous)
             && WeeklyChat::matchesAny('arras de ruzafa sigue', ['Contrato de arras de Ruzafa']) && ! WeeklyChat::matchesAny('Contrato nuevo de alquiler', ['Contrato de arras de Ruzafa']));
         $r = $talk('34600000101', "La tasación del local ya está hecha\nRevisar la web con el informático");
-        $this->check('pendientes: apunta y pasa a los trabajos de esta semana', str_contains($r, 'Apuntado') && str_contains($r, '1/5 · ¿Qué trabajos has hecho esta semana?'), $r);
+        $this->check('pendientes: apunta y pasa a los trabajos previstos', str_contains($r, 'Apuntado') && str_contains($r, '1/5 · ¿Qué trabajos tienes previstos para esta semana?'), $r);
         $r = $talk('34600000101', "Visita con los clientes de la calle Mayor\nFirmada la exclusiva de Ruzafa");
         $this->check('sin IA: apunta y pasa al paso 2', str_contains($r, 'Apuntado') && str_contains($r, '2/5'), $r);
         $talk('34600000101', 'Tasación de Benimaclet para el viernes; Contrato de arras de Ruzafa');
@@ -428,8 +428,8 @@ final class TestWeeklyReport extends Command
         $r = $talk('34600000101', 'Seis captaciones este mes');
         $this->check('pendientes: lo que no cuadra con nada de lo que tenía se repregunta como algo nuevo', str_contains($r, '«Revisar la web con el informático» no estaba entre tus pendientes')
             && ! str_contains($r, 'La tasación del local'), $r);
-        $this->check('pendientes: una respuesta que no entiende se repregunta', str_contains($talk('34600000101', 'pues no sé'), 'Contesta «hecho», «en curso» o «no»'));
-        $r = $talk('34600000101', 'hecho');
+        $this->check('pendientes: una respuesta que no entiende se repregunta', str_contains($talk('34600000101', 'pues no sé'), 'Contesta «esta semana», «en curso» o «no»'));
+        $r = $talk('34600000101', 'esta semana');
         $this->check('sin IA: al acabar pregunta lo que falta (la fecha que no dijo)', str_contains($r, '¿Para cuándo «Contrato de arras de Ruzafa»?'), $r);
         $r = $talk('34600000101', 'pues no sé, cuando pueda');
         $this->check('sin IA: una fecha que no entiende se repregunta', str_contains($r, 'No entiendo esa fecha'), $r);
@@ -440,7 +440,7 @@ final class TestWeeklyReport extends Command
         $u = $update($ana);
         $this->check('sin IA: con su «sí» se guarda como enviado', $u?->status === 'enviado' && $u->submitted_at !== null && str_contains($r, 'Enviado a las 10:00')
             && $u->content === ['pendientes' => [['texto' => 'La tasación del local ya está hecha']],
-                'hecho' => [['texto' => 'Visita con los clientes de la calle Mayor'], ['texto' => 'Firmada la exclusiva de Ruzafa'], ['texto' => 'Revisar la web con el informático']],
+                'previstos' => [['texto' => 'Visita con los clientes de la calle Mayor'], ['texto' => 'Firmada la exclusiva de Ruzafa'], ['texto' => 'Revisar la web con el informático']], 'hecho' => [],
                 'en_curso' => [['texto' => 'Tasación de Benimaclet', 'fecha' => '2026-12-25'], ['texto' => 'Contrato de arras de Ruzafa', 'fecha' => '2027-01-12']],
                 'bloqueos' => [], 'decisiones' => [['tema' => 'Subir la comisión mínima', 'propuesta' => 'un 3 %']], 'datos' => 'Seis captaciones este mes'], $r.' '.json_encode($u?->content));
         $out = Communication::query()->where('team_id', $teamId)->where('phone', '+34600000101')->where('direction', Communication::OUT)
@@ -465,7 +465,7 @@ final class TestWeeklyReport extends Command
         $talk('34600000102', 'la tasacion de benimaclet para el viernes y las arras de ruzafa');
         $talk('34600000102', 'nada');
         $talk('34600000102', 'subir la comision minima, yo diria un 3');
-        $this->aiReply = "```json\n".json_encode(['hecho' => [['texto' => 'Visita con los clientes de la calle Mayor'], ['texto' => 'Firmada la exclusiva de Ruzafa']],
+        $this->aiReply = "```json\n".json_encode(['previstos' => [['texto' => 'Visita con los clientes de la calle Mayor'], ['texto' => 'Firmada la exclusiva de Ruzafa']],
             'en_curso' => [['texto' => 'Tasación de Benimaclet', 'fecha' => '2026-12-25'], ['texto' => 'Contrato de arras de Ruzafa', 'fecha' => null]],
             'bloqueos' => [], 'decisiones' => [['tema' => 'Subir la comisión mínima', 'propuesta' => '3 %']], 'datos' => null], JSON_UNESCAPED_UNICODE)."\n```";
         $calls = count($this->ai);
@@ -494,14 +494,14 @@ final class TestWeeklyReport extends Command
         $r = $talk('34600000102', 'enviar');
         $this->check('con IA: «enviar» guarda como enviado', $update($bruno)?->status === 'enviado' && str_contains($r, 'Enviado'), $r);
 
-        $raw = ['hecho' => 'una cosa', 'en_curso' => 'algo para el viernes', 'bloqueos' => '', 'decisiones' => '', 'datos' => ''];
+        $raw = ['previstos' => 'una cosa', 'en_curso' => 'algo para el viernes', 'bloqueos' => '', 'decisiones' => '', 'datos' => ''];
         $monday = CarbonImmutable::parse($week);
         $this->check('validar IA: no acepta puntos de más, fechas pasadas, datos inventados ni JSON roto',
-            WeeklyChat::validAi('{"hecho":[{"texto":"Una cosa"},{"texto":"Otra inventada"}]}', $raw, $monday) === null
+            WeeklyChat::validAi('{"previstos":[{"texto":"Una cosa"},{"texto":"Otra inventada"}]}', $raw, $monday) === null
             && WeeklyChat::validAi('{"en_curso":[{"texto":"Algo","fecha":"2026-11-02"}]}', $raw, $monday) === null
-            && WeeklyChat::validAi('{"hecho":[{"texto":"Una cosa"}],"datos":"Diez ventas"}', $raw, $monday) === null
+            && WeeklyChat::validAi('{"previstos":[{"texto":"Una cosa"}],"datos":"Diez ventas"}', $raw, $monday) === null
             && WeeklyChat::validAi('no sé', $raw, $monday) === null
-            && WeeklyChat::validAi('{"hecho":[{"texto":"Una cosa"}],"en_curso":[{"texto":"Algo","fecha":"2026-12-25"}]}', $raw, $monday) !== null);
+            && WeeklyChat::validAi('{"previstos":[{"texto":"Una cosa"}],"en_curso":[{"texto":"Algo","fecha":"2026-12-25"}]}', $raw, $monday) !== null);
         $d = fn (string $t): ?string => WeeklyChat::findDate($t, CarbonImmutable::parse('2026-12-23'), $monday)[0];
         $this->check('fechas en español', $d('para el 12/12') === '2027-12-12' && $d('el 28-12') === '2026-12-28' && $d('3 de enero') === '2027-01-03'
             && $d('el viernes') === '2026-12-25' && $d('el lunes que viene') === '2026-12-28' && $d('mañana') === '2026-12-24' && $d('fin de mes') === '2026-12-31'
@@ -538,6 +538,16 @@ final class TestWeeklyReport extends Command
         $off = $write('34600000101', 'hola');
         $this->check('agente: con el módulo WhatsApp desactivado no actúa', $off !== null && ! WeeklyChat::handles($off) && count($this->whatsapp) === $n);
         $this->whatsappModule(true);
+
+        // ── Updates from before «Trabajos previstos»: «Hecho esta semana» is kept and still shown ─────────────────
+        $old = WeeklyUpdate::query()->where(['team_id' => $teamId, 'week' => '2026-12-07', 'user_id' => $ana->id])->firstOrFail();
+        $old->forceFill(['content' => ['hecho' => [['texto' => 'Algo hecho antes del cambio']]] + (array) $old->content])->save();
+        $this->panel($ana, $team);
+        Livewire::withQueryParams(['semana' => '2026-12-07'])->test(WeeklyUpdateForm::class)->call('saveDraft');
+        $kept = (array) $old->fresh()->content;
+        $this->check('informes antiguos: el formulario no borra lo «hecho» y se sigue viendo; en los nuevos no sale', ($kept['hecho'] ?? null) === [['texto' => 'Algo hecho antes del cambio']]
+            && str_contains(WeeklyUpdate::text($kept), "Hecho esta semana:\n- Algo hecho antes del cambio")
+            && ! str_contains(WeeklyUpdate::text(['previstos' => [['texto' => 'Algo previsto']]]), 'Hecho esta semana'), json_encode($kept, JSON_UNESCAPED_UNICODE));
     }
 
     private function travel(string $madrid): void

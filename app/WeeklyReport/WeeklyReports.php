@@ -270,7 +270,7 @@ final class WeeklyReports
         $agreements = self::agreementsToFollow($teamId, $week);
 
         $summary = [self::t('borrador.enviaron', ['n' => $sent->count(), 'total' => $updates->count()]).($missing->isNotEmpty() ? ' '.self::t('borrador.faltan', ['nombres' => $missing->implode(', ')]) : '')];
-        $summary[] = self::t('borrador.cifras', ['hecho' => $count('hecho'), 'curso' => $count('en_curso'), 'bloqueos' => $count('bloqueos'), 'decisiones' => $count('decisiones')]);
+        $summary[] = self::t('borrador.cifras', ['previstos' => $count('previstos'), 'curso' => $count('en_curso'), 'bloqueos' => $count('bloqueos'), 'decisiones' => $count('decisiones')]);
         $summary[] = self::t('borrador.acuerdos', ['hechos' => $agreements->where('status', 'hecho')->count(), 'total' => $agreements->count()]);
         $summary[] = self::t('borrador.reescribe');
 

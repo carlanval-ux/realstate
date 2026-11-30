@@ -49,7 +49,8 @@ Pasos, cada uno con una ayuda breve y un ejemplo:
 
 0. **Pendientes de la semana anterior**: cómo va lo que quedó abierto. Encima se ve lo que tenía (sus tareas en curso
    del último envío y sus acuerdos del jueves abiertos).
-1. **Trabajos de esta semana** (una cosa por línea).
+1. **Trabajos previstos esta semana**: lo que va a hacer esta semana (una cosa por línea). Los informes anteriores al
+   1/12/2026 tenían aquí «Hecho esta semana» y lo siguen enseñando.
 2. **En curso**, con fecha prevista.
 3. **Bloqueos o necesidades**: qué y de quién.
 4. **Decisiones para el jueves**, con propuesta.
@@ -73,7 +74,7 @@ más. Para probarlo con una persona, elígela en *Probar solo con*: el resto ni 
    nombre del socio). Sin IA, o si falla, tarda o no hay cuota, lo hace con reglas: una cosa por línea o «;», fechas
    como «12/12», «el viernes», «el lunes que viene», «mañana», «fin de mes», y «propongo…» como propuesta.
 3. Pregunta lo que falte. Primero, los pendientes que no cuadran con nada de lo que tenía: «¿Es algo nuevo de esta
-   semana?» («hecho» lo pasa a Trabajos de esta semana, «en curso» a En curso, «no» lo deja). Si no tenía nada
+   semana?» («esta semana» lo pasa a Trabajos previstos, «en curso» a En curso, «no» lo deja). Si no tenía nada
    abierto, no hay con qué comparar y no pregunta. Después, la fecha de lo que está en curso, de quién depende un
    bloqueo y la propuesta de una decisión.
 4. Enseña el resumen (el mismo texto que el panel) y **solo lo envía con su «sí»**.

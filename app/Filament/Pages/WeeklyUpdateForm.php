@@ -85,7 +85,7 @@ final class WeeklyUpdateForm extends Page
         $this->form->fill([
             'aclaraciones' => collect((array) $u->clarifications)->map(fn ($c) => ['point' => $c['point'] ?? '', 'question' => $c['question'] ?? '', 'answer' => $c['answer'] ?? null])->all(),
             'pendientes' => $content['pendientes'] ?? [],
-            'hecho' => $content['hecho'] ?? [['texto' => null]],
+            'previstos' => $content['previstos'] ?? [['texto' => null]],
             'en_curso' => $content['en_curso'] ?? [],
             'bloqueos' => $content['bloqueos'] ?? [],
             'decisiones' => $content['decisiones'] ?? [],
@@ -121,7 +121,7 @@ final class WeeklyUpdateForm extends Page
                         ->visible(fn (): bool => WeeklyReports::previousPending(Filament::getTenant()?->getKey(), (int) auth()->id(), $this->semana) !== []),
                     $list('pendientes', [TextInput::make('texto')->hiddenLabel()->maxLength(500)]),
                 ]),
-                $step('hecho', [$list('hecho', [TextInput::make('texto')->hiddenLabel()->maxLength(500)])]),
+                $step('previstos', [$list('previstos', [TextInput::make('texto')->hiddenLabel()->maxLength(500)])]),
                 $step('en_curso', [$list('en_curso', [
                     TextInput::make('texto')->label(__('informe.campo.que'))->maxLength(500)->columnSpan(2),
                     DatePicker::make('fecha')->label(__('informe.campo.fecha_prevista'))->native(false)->displayFormat('d/m/Y'),
@@ -138,7 +138,7 @@ final class WeeklyUpdateForm extends Page
                 Step::make(__('informe.paso.vista_previa.titulo'))->description(__('informe.paso.vista_previa.corto'))->schema([
                     Text::make(__('informe.paso.vista_previa.ayuda')),
                     Text::make(fn (Get $get) => new HtmlString('<div style="white-space:pre-wrap">'.e(WeeklyUpdate::text(self::clean([
-                        'pendientes' => $get('pendientes'), 'hecho' => $get('hecho'), 'en_curso' => $get('en_curso'), 'bloqueos' => $get('bloqueos'), 'decisiones' => $get('decisiones'), 'datos' => $get('datos'),
+                        'pendientes' => $get('pendientes'), 'previstos' => $get('previstos'), 'hecho' => $this->update()->content['hecho'] ?? [], 'en_curso' => $get('en_curso'), 'bloqueos' => $get('bloqueos'), 'decisiones' => $get('decisiones'), 'datos' => $get('datos'),
                     ]))).'</div>')),
                 ]),
             ])->submitAction(new HtmlString(Blade::render('<x-filament::button type="submit" icon="heroicon-m-paper-airplane" wire:loading.attr="disabled" wire:target="submit">{{ $l }}</x-filament::button>',
@@ -195,6 +195,7 @@ final class WeeklyUpdateForm extends Page
                 $clarifications[$i] = ['answer' => $answer, 'answered_at' => now()->toIso8601String()] + $c;
             }
         }
+        $state['hecho'] = $u->content['hecho'] ?? [];   // updates before 1/12/2026: the form no longer edits it, but keeps it
         $u->fill([
             'content' => self::clean($state), 'clarifications' => $clarifications ?: null,
             'status' => $u->status === 'enviado' ? 'enviado' : $status,
@@ -225,6 +226,7 @@ final class WeeklyUpdateForm extends Page
 
         return [
             'pendientes' => $rows($state['pendientes'] ?? [], 'texto', ['texto']),
+            'previstos' => $rows($state['previstos'] ?? [], 'texto', ['texto']),
             'hecho' => $rows($state['hecho'] ?? [], 'texto', ['texto']),
             'en_curso' => $rows($state['en_curso'] ?? [], 'texto', ['texto', 'fecha']),
             'bloqueos' => $rows($state['bloqueos'] ?? [], 'que', ['que', 'de_quien']),
