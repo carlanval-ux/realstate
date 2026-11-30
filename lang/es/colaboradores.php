@@ -79,6 +79,15 @@ return [
         'status' => 'Estado',
         'notes' => 'Nota interna',
         'notes_help' => 'Solo la ve el equipo.',
+        'address' => 'Domicilio',
+        'address_company' => 'Domicilio social',
+        'mercantile_registry' => 'Datos del Registro Mercantil',
+        'mercantile_registry_help' => 'Tal como irán en el contrato, por ejemplo: «de Valencia al tomo 11.402, libro 8.680, folio 19, hoja V-000000».',
+        'agent_registry' => 'Nº en el registro de agentes inmobiliarios',
+        'representative_name' => 'Representante que firma',
+        'representative_tax_id' => 'NIF/NIE del representante',
+        'representative_capacity' => 'Condición en que firma',
+        'representative_capacity_help' => 'Por ejemplo: «administrador solidario».',
         'properties' => 'Inmuebles',
         'invited_at' => 'Invitado',
         'activated_at' => 'Cuenta activada',
@@ -126,6 +135,7 @@ return [
     ],
 
     'actions' => [
+        'contract' => 'Preparar contrato para firma',
         'invite' => 'Enviar invitación',
         'reinvite' => 'Reenviar invitación',
         'invite_help' => 'Recibe un correo para crear su contraseña y entrar en su panel de colaborador. Solo verá los inmuebles que le asignes.',
@@ -235,5 +245,7 @@ return [
         'updates_help' => 'Las notas internas solo las ve el equipo. Las novedades compartidas se envían por correo y WhatsApp a los colaboradores y quedan en su panel.',
         'contact' => 'Datos y contacto',
         'access' => 'Acceso y responsable',
+        'contract' => 'Datos para el contrato de colaboración',
+        'contract_help' => 'Rellenan solos el acuerdo de colaboración (versión de persona física o jurídica, según el tipo). Si falta algo, el envío a firma te dice qué.',
     ],
 ];

@@ -44,6 +44,11 @@ final class FormTemplateResource extends Resource
         'propietario.perfil.fiscal_city', 'propietario.perfil.representative_name', 'propietario.metadata.documento',
         'inmueble.referencia', 'inmueble.address', 'inmueble.postal_code', 'inmueble.municipio', 'inmueble.area_sqft', 'inmueble.bedrooms',
         'inmueble.bathrooms', 'inmueble.price', 'inmueble.operacion', 'encargo.subject', 'hoy',
+        'colaborador.name', 'colaborador.legal_name', 'colaborador.tax_id', 'colaborador.email', 'colaborador.whatsapp', 'colaborador.address',
+        'colaborador.mercantile_registry', 'colaborador.agent_registry', 'colaborador.representative_name', 'colaborador.representative_tax_id',
+        'colaborador.representative_capacity', 'colaborador.contacts.0.name', 'colaborador.contacts.0.email', 'colaborador.contacts.0.phone',
+        'clarto.razon_social', 'clarto.cif', 'clarto.domicilio', 'clarto.registro_mercantil', 'clarto.representante', 'clarto.representante_nif',
+        'clarto.representante_cargo', 'clarto.correo', 'clarto.telefono', 'clarto.localidad',
     ];
 
     public static function staff(): bool
@@ -127,14 +132,14 @@ final class FormTemplateResource extends Resource
                     ->helperText(__('Signature fields as DocuSeal text tags in the PDF, e.g. {{Firma;role=Propietario;type=signature}}.'))
                     ->visible(fn (Get $get): bool => $get('source') === 'pdf')->required(fn (Get $get): bool => $get('source') === 'pdf'),
                 Textarea::make('body')->label(__('Preview text'))->rows(8)->columnSpanFull()
-                    ->helperText(__('Text of the preview with {{field_key}} where each value goes.')),
+                    ->helperText(__('Text with {{field_key}} where each value goes; {{#field_key}}…{{/field_key}} only when that field has a value. In a document generated in the panel, "# " starts a heading and the signature fields are DocuSeal tags, e.g. {{Firma CLARTO;type=signature;role=CLARTO}}.')),
             ]),
             Section::make(__('Signer roles'))->disabled($locked)->schema([
                 Repeater::make('roles')->hiddenLabel()->columns(4)->defaultItems(1)->minItems(1)->schema([
                     TextInput::make('key')->label(__('Key'))->required()->alphaDash(),
                     TextInput::make('label')->label(__('Label'))->required(),
                     TextInput::make('docuseal_role')->label(__('Role in DocuSeal')),
-                    Select::make('from')->label(__('Filled from'))->options(fn () => ['owner' => __('Owner'), 'staff' => __('User sending'), 'other' => __('Typed in')])->default('other'),
+                    Select::make('from')->label(__('Filled from'))->options(fn () => ['owner' => __('Owner'), 'collaborator' => __('Collaborator'), 'staff' => __('User sending'), 'other' => __('Typed in')])->default('other'),
                 ]),
             ]),
             Section::make(__('Fields'))->disabled($locked)->schema([

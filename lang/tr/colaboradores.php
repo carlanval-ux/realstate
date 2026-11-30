@@ -74,6 +74,15 @@ return [
         'status' => 'Durum',
         'notes' => 'Dahili not',
         'notes_help' => 'Yalnızca ekip görür.',
+        'address' => 'Adres',
+        'address_company' => 'Kayıtlı merkez adresi',
+        'mercantile_registry' => 'Ticaret sicili bilgileri',
+        'mercantile_registry_help' => 'Sözleşmede yer alacağı şekliyle, örneğin: «de Valencia al tomo 11.402, libro 8.680, folio 19, hoja V-000000».',
+        'agent_registry' => 'Emlak danışmanları sicil no.',
+        'representative_name' => 'İmzalayan temsilci',
+        'representative_tax_id' => 'Temsilcinin kimlik no. (NIF/NIE)',
+        'representative_capacity' => 'İmza sıfatı',
+        'representative_capacity_help' => 'Örneğin: «müşterek yönetici».',
         'properties' => 'Mülkler',
         'invited_at' => 'Davet edildi',
         'activated_at' => 'Hesap etkinleştirildi',
@@ -121,6 +130,7 @@ return [
     ],
 
     'actions' => [
+        'contract' => 'Sözleşmeyi imzaya hazırla',
         'invite' => 'Davet gönder',
         'reinvite' => 'Daveti yeniden gönder',
         'invite_help' => 'Şifresini oluşturup iş ortağı paneline giriş yapması için bir e-posta alır. Yalnızca ona atadığınız mülkleri görür.',
@@ -228,5 +238,7 @@ return [
         'updates_help' => 'Dahili notları yalnızca ekip görür. Paylaşılan güncellemeler iş ortaklarına e-posta ve WhatsApp ile gönderilir ve panellerinde kalır.',
         'contact' => 'Bilgiler ve iletişim',
         'access' => 'Erişim ve sorumlu',
+        'contract' => 'İş birliği sözleşmesi bilgileri',
+        'contract_help' => 'İş birliği sözleşmesini kendiliğinden doldurur (türüne göre gerçek veya tüzel kişi sürümü). Eksik bir şey varsa imza ekranı size söyler.',
     ],
 ];

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Collaborators\Collaborator;
 use App\Signing\DocusealCheck;
 use App\Signing\DocusealProvider;
 use App\Signing\FormTemplate;
@@ -118,6 +119,16 @@ final class TestSigning extends Command
             }
             if ($r->method() === 'GET' && $path === '/submitters') {
                 return Http::response(['data' => [], 'pagination' => ['next' => null]]);
+            }
+            if ($r->method() === 'POST' && $path === '/submissions/pdf') {
+                $calls['create']++;
+                $created = $r->data();
+
+                $id = 9100 + $calls['create'];
+
+                return Http::response(['id' => $id, 'submitters' => array_map(fn (array $s, int $i) => [
+                    'id' => 601 + $i, 'submission_id' => $id, 'external_id' => $s['external_id'], 'role' => $s['role'], 'slug' => 'colab'.$i, 'status' => 'sent',
+                ], $created['submitters'], array_keys($created['submitters']))]);
             }
             if ($r->method() === 'POST' && $path === '/submissions') {
                 $calls['create']++;
@@ -354,6 +365,151 @@ final class TestSigning extends Command
         $this->check('descarga: subdominio de un host añadido sí, otro host no (ni se conecta)', str_starts_with($extra, '%PDF') && $refused && $calls['download'] === $before + 1);
 
         $this->check('solicitud consultable por inmueble y propietario', SignatureRequest::query()->where('property_id', $property->getKey())->where('party_id', $party->getKey())->count() === 1);
+
+        $this->collaborationAgreement($team, $actor, $calls, $created);
+    }
+
+    /**
+     * Acuerdo de colaboración inmobiliaria, persona física and jurídica: one fictitious collaborator of each type as data
+     * source and signer, CLARTO from config/clarto.php (fictitious values here),
+     * PDF generated here with DocuSeal text tags and sent to /submissions/pdf (simulated). Never GoHighLevel.
+     *
+     * @param  array<string, int>  $calls
+     * @param  array<string, mixed>  $created
+     */
+    private function collaborationAgreement(Team $team, int $actor, array &$calls, array &$created): void
+    {
+        $forms = FormTemplate::query()->where('key', 'like', 'acuerdo-colaboracion-inmobiliaria-persona-%')->orderBy('key')->get()->keyBy(fn (FormTemplate $t) => $t->collaboratorKind());
+        [$fisica, $juridica] = [$forms['persona'] ?? null, $forms['empresa'] ?? null];
+        $this->check('acuerdo sembrado en dos versiones (persona física y jurídica), en borrador, PDF del panel', $fisica !== null && $juridica !== null
+            && $forms->every(fn (FormTemplate $t) => $t->status === 'borrador' && $t->source === 'panel' && ! $t->fictitious
+                && collect((array) $t->roles)->pluck('docuseal_role')->all() === ['COLABORADOR', 'CLARTO']));
+        if ($fisica === null || $juridica === null) {
+            return;
+        }
+        $parties = Party::query()->count();
+
+        // ── Fictitious collaborators, one of each type ─────────────────────────────────────────────────────────
+        $company = new Collaborator;
+        $company->forceFill(['team_id' => $team->getKey(), 'kind' => 'empresa', 'name' => 'Inmobiliaria Ficticia', 'legal_name' => 'INMOBILIARIA FICTICIA PRUEBA, S.L.',
+            'tax_id' => 'B00000000', 'email' => 'colaborador.ficticio@example.com', 'whatsapp' => '+34600000001', 'locale' => 'es', 'status' => 'pendiente',
+            'address' => 'Calle Ficticia 1, 46000 Valencia', 'mercantile_registry' => 'de Valencia al tomo 1, folio 1, hoja V-000000', 'agent_registry' => 'CV-0000',
+            'representative_name' => 'Representante Ficticio', 'representative_tax_id' => '00000000T', 'representative_capacity' => 'administrador solidario',
+            'notes' => 'Nota interna ficticia',
+            'contacts' => [['name' => 'Contacto Ficticio', 'role' => 'Comercial', 'email' => 'contacto.ficticio@example.com', 'phone' => '600000002']]])->save();
+        $person = new Collaborator;
+        $person->forceFill(['team_id' => $team->getKey(), 'kind' => 'persona', 'name' => 'Agente Ficticia Prueba', 'tax_id' => '11111111H',
+            'email' => 'agente.ficticia@example.com', 'address' => 'Calle Inventada 2, 46520 Sagunto', 'locale' => 'es', 'status' => 'pendiente'])->save();
+
+        // ── CLARTO: fixed data from config/clarto.php; what is not decided yet blocks the send ─────────────────
+        $pending = Signing::prefill($juridica, Signing::context(null, null, null, $company));
+        $undecided = collect((array) $juridica->fields)->filter(fn (array $f): bool => ($f['required'] ?? false) && str_starts_with($f['source'], 'clarto.')
+            && blank(config('clarto.empresa.'.substr($f['source'], 7))))->pluck('label')->values()->all();
+        $this->check('datos de CLARTO desde config/clarto.php; lo que está en null bloquea el envío', $pending['values']['clarto_razon_social'] === config('clarto.empresa.razon_social')
+            && filled($pending['values']['clarto_razon_social']) && array_values(array_intersect($pending['missing'], $undecided)) === $undecided
+            && ! in_array('Razón social', $pending['missing'], true));
+        $realConfig = config('clarto.empresa');
+        config(['clarto.empresa' => ['razon_social' => 'CLARTO SOLUTIONS SL', 'cif' => 'B00000001', 'domicilio' => 'Calle Ficticia de CLARTO 1, 46520 Sagunto',
+            'registro_mercantil' => null, 'representante' => 'Representante Ficticio de CLARTO', 'representante_nif' => '22222222J', 'representante_cargo' => 'administrador único',
+            'correo' => 'info@clarto.es', 'telefono' => '960 30 31 31', 'localidad' => 'Sagunto']]);
+
+        try {
+            // ── Persona jurídica: everything from its file ───────────────────────────────────────────────────────
+            $ctx = Signing::context(null, null, null, $company);
+            ['values' => $values, 'missing' => $missing] = Signing::prefill($juridica, $ctx);
+            $this->check('persona jurídica: razón social, CIF, domicilio social y representante con su NIF y cargo, desde la ficha', $missing === []
+                && $values['colaborador_razon_social'] === 'INMOBILIARIA FICTICIA PRUEBA, S.L.' && $values['colaborador_cif'] === 'B00000000'
+                && $values['colaborador_domicilio'] === 'Calle Ficticia 1, 46000 Valencia' && $values['representante_nombre'] === 'Representante Ficticio'
+                && $values['representante_nif'] === '00000000T' && $values['representante_cargo'] === 'administrador solidario'
+                && $values['contacto_nombre'] === 'Contacto Ficticio' && $values['contacto_correo'] === 'contacto.ficticio@example.com' && $values['localidad'] === 'Sagunto');
+            $this->check('la nota interna del colaborador no entra en los datos del documento', ! array_key_exists('notes', $ctx['colaborador']) && ! array_key_exists('user_id', $ctx['colaborador']));
+            $gap = Signing::prefill($juridica, Signing::context(null, null, null, (clone $company)->forceFill(['representative_tax_id' => null, 'address' => null])));
+            $this->check('a la ficha le faltan datos: se dice cuáles (domicilio social, NIF del representante)', $gap['missing'] === ['Domicilio social', 'NIF/NIE del representante']);
+            $defaults = Signing::defaultSigners($juridica, $ctx, (object) ['name' => 'Personal Ficticio', 'email' => 'personal@example.com']);
+            $this->check('firmantes por defecto: el representante de la empresa y quien envía por CLARTO', $defaults[0]['role'] === 'colaborador'
+                && $defaults[0]['name'] === 'Representante Ficticio' && $defaults[0]['email'] === 'colaborador.ficticio@example.com' && $defaults[1]['name'] === 'Personal Ficticio');
+
+            $pdf = Signing::documentPdf($juridica, $values, $juridica->name);
+            $text = self::pdfText($pdf);
+            $this->check('PDF persona jurídica: CLARTO SOLUTIONS SL, la empresa con su representante y las firmas de los dos roles', str_starts_with($pdf, '%PDF')
+                && str_contains($text, 'De una parte, CLARTO SOLUTIONS SL, con CIF B00000001, domicilio social en Calle Ficticia de CLARTO 1, 46520 Sagunto, y representada por Representante Ficticio de CLARTO')
+                && str_contains($text, 'INMOBILIARIA FICTICIA PRUEBA, S.L., con CIF B00000000, domicilio social en Calle Ficticia 1, 46000 Valencia, inscrita en el Registro Mercantil de Valencia')
+                && str_contains($text, 'y representada por Representante Ficticio, con NIF/NIE 00000000T, en su condición de administrador solidario (en adelante, el COLABORADOR)')
+                && str_contains($text, '{{Firma COLABORADOR;type=signature;role=COLABORADOR') && str_contains($text, '{{Firma CLARTO;type=signature;role=CLARTO')
+                && str_contains($text, 'Tribunales de Sagunto') && ! str_contains($text, 'Carlos Landaeta') && ! str_contains($text, '{{colaborador_') && ! str_contains($text, '{{#')
+                && str_contains($text, 'Página 1 de'));
+
+            // ── Persona física ────────────────────────────────────────────────────────────────────────────────────
+            $own = Signing::prefill($fisica, Signing::context(null, null, null, $person));
+            $ownText = self::pdfText(Signing::documentPdf($fisica, $own['values'], $fisica->name));
+            $ownSigners = Signing::defaultSigners($fisica, Signing::context(null, null, null, $person), null);
+            $this->check('persona física: nombre, NIF/NIE y domicilio desde la ficha; firma en su propio nombre, sin representación', $own['missing'] === []
+                && str_contains($ownText, 'De otra parte, Agente Ficticia Prueba, con NIF/NIE 11111111H y domicilio en Calle Inventada 2, 46520 Sagunto, que actúa en su propio nombre')
+                && str_contains($ownText, 'Fdo.: Agente Ficticia Prueba · NIF/NIE 11111111H · En su propio nombre') && ! str_contains($ownText, 'registro de agentes')
+                && ! str_contains($ownText, 'Representante Ficticio,') && $ownSigners[0]['name'] === 'Agente Ficticia Prueba');
+
+            // ── The version is chosen by the collaborator's type ─────────────────────────────────────────────────
+            $this->check('sin versiones activas no se elige ninguna', FormTemplate::forCollaborator('persona') === null);
+            $signers = [
+                ['role' => 'colaborador', 'name' => 'Representante Ficticio', 'email' => 'colaborador.ficticio@example.com'],
+                ['role' => 'clarto', 'name' => 'Personal Ficticio', 'email' => 'personal@example.com'],
+            ];
+            $input = ['template_id' => $juridica->getKey(), 'title' => $juridica->name, 'collaborator_id' => $company->getKey(), 'values' => $values, 'signers' => $signers];
+            $before = $calls['create'];
+            $this->check('versión en borrador: no se puede enviar', $this->refused(fn () => Signing::make()->send($input, $actor)) && $calls['create'] === $before);
+            $fisica->forceFill(['status' => 'activo'])->save();
+            $juridica->forceFill(['status' => 'activo'])->save();
+            $this->check('la versión se elige sola por el tipo de la ficha', FormTemplate::forCollaborator('persona')?->is($fisica) && FormTemplate::forCollaborator('empresa')?->is($juridica));
+            $this->check('versión de persona jurídica con un colaborador persona física: rechazada', $this->refused(fn () => Signing::make()->send(['collaborator_id' => $person->getKey()] + $input, $actor), 'Persona')
+                && $this->refused(fn () => Signing::make()->send(['collaborator_id' => null] + $input, $actor)) && $calls['create'] === $before);
+            $incomplete = (clone $company)->replicate()->forceFill(['email' => 'incompleta@example.com', 'representative_tax_id' => null]);
+            $incomplete->save();
+            $this->check('ficha incompleta: no se envía y dice qué falta', $this->refused(fn () => Signing::make()->send(['collaborator_id' => $incomplete->getKey()] + $input, $actor), 'NIF/NIE del representante')
+                && $calls['create'] === $before);
+            $this->check('firmante sin campo de firma en el documento: rechazado antes de enviar', $this->refused(fn () => Signing::make()->send(['signers' => [...$signers,
+                ['role' => 'testigo', 'name' => 'Testigo Ficticio', 'email' => 'testigo@example.com']]] + $input, $actor), 'testigo') && $calls['create'] === $before);
+
+            // ── Send: the data of the file wins over anything typed ─────────────────────────────────────────────
+            $request = Signing::make()->send(['values' => ['colaborador_razon_social' => 'OTRA RAZON SOCIAL', 'clarto_cif' => 'X'] + $values] + $input, $actor);
+            $sent = base64_decode((string) ($created['documents'][0]['file'] ?? ''), true);
+            $this->check('lo escrito a mano no cambia los datos de la ficha ni los de CLARTO', $request->values['colaborador_razon_social'] === 'INMOBILIARIA FICTICIA PRUEBA, S.L.'
+                && $request->values['clarto_cif'] === 'B00000001' && $sent === $pdf);
+            $this->check('enviado a /submissions/pdf: el PDF generado aquí, idéntico al guardado y con su hash', $calls['create'] === $before + 1
+                && Storage::disk('firma-prueba')->get($request->document_path) === $pdf && $request->document_sha256 === hash('sha256', $pdf) && ! isset($created['template_id']));
+            $this->check('firmantes en orden: COLABORADOR y después CLARTO, sin valores aparte', ($created['order'] ?? null) === 'preserved'
+                && array_column($created['submitters'], 'role') === ['COLABORADOR', 'CLARTO'] && ! isset($created['submitters'][0]['values']));
+            $this->check('solicitud enlazada al colaborador y a su equipo, sin propietario', $request->status === 'enviada' && filled($request->provider_submission_id)
+                && (int) $request->collaborator_id === $company->getKey() && (int) $request->team_id === (int) $team->getKey() && $request->party_id === null
+                && $request->template_key === 'acuerdo-colaboracion-inmobiliaria-persona-juridica' && $request->signers[0]->sign_url === 'https://docuseal.com/s/colab0');
+            $personal = Signing::make()->send(['template_id' => $fisica->getKey(), 'title' => $fisica->name, 'collaborator_id' => $person->getKey(), 'values' => ['fecha' => $values['fecha']],
+                'signers' => [['role' => 'colaborador', 'name' => 'Agente Ficticia Prueba', 'email' => 'agente.ficticia@example.com'], $signers[1]]], $actor);
+            $this->check('persona física enviada con su versión y sin escribir a mano sus datos', $personal->template_key === 'acuerdo-colaboracion-inmobiliaria-persona-fisica'
+                && $personal->values['colaborador_nif'] === '11111111H' && $calls['create'] === $before + 2);
+            $this->check('ni contactos nuevos ni GoHighLevel: el colaborador no se convierte en propietario', Party::query()->count() === $parties
+                && Http::recorded(fn (HttpRequest $r) => str_contains($r->url(), 'leadconnectorhq') || str_contains($r->url(), 'gohighlevel'))->isEmpty());
+        } finally {
+            config(['clarto.empresa' => $realConfig]);
+        }
+    }
+
+    /** Whether the call is refused with SigningFailed (and, if given, a message containing $text). */
+    private function refused(callable $call, ?string $text = null): bool
+    {
+        try {
+            $call();
+
+            return false;
+        } catch (SigningFailed $e) {
+            return $text === null || str_contains($e->getMessage(), $text);
+        }
+    }
+
+    /** Text of a SimplePdf (its Tj strings, one per line, joined by spaces) back in UTF-8. */
+    private static function pdfText(string $pdf): string
+    {
+        preg_match_all('/\((?:[^()\\\\]|\\\\.)*\) Tj/s', $pdf, $m);
+
+        return (string) mb_convert_encoding(implode(' ', array_map(fn (string $t): string => stripcslashes(substr($t, 1, -4)), $m[0])), 'UTF-8', 'Windows-1252');
     }
 
     private function check(string $label, bool $ok): void

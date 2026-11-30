@@ -74,6 +74,15 @@ return [
         'status' => 'Status',
         'notes' => 'Internal note',
         'notes_help' => 'Only the team sees it.',
+        'address' => 'Address',
+        'address_company' => 'Registered office',
+        'mercantile_registry' => 'Commercial Registry details',
+        'mercantile_registry_help' => 'As they will appear in the contract, e.g. «de Valencia al tomo 11.402, libro 8.680, folio 19, hoja V-000000».',
+        'agent_registry' => 'Real estate agents registry no.',
+        'representative_name' => 'Representative who signs',
+        'representative_tax_id' => 'Representative ID (NIF/NIE)',
+        'representative_capacity' => 'Capacity in which they sign',
+        'representative_capacity_help' => 'E.g. «joint and several director».',
         'properties' => 'Properties',
         'invited_at' => 'Invited',
         'activated_at' => 'Account activated',
@@ -121,6 +130,7 @@ return [
     ],
 
     'actions' => [
+        'contract' => 'Prepare agreement for signature',
         'invite' => 'Send invitation',
         'reinvite' => 'Resend invitation',
         'invite_help' => 'They receive an e-mail to create their password and sign in to their collaborator panel. They only see the properties you assign to them.',
@@ -228,5 +238,7 @@ return [
         'updates_help' => 'Internal notes are for the team only. Shared updates are sent by e-mail and WhatsApp to the collaborators and stay in their panel.',
         'contact' => 'Details and contact',
         'access' => 'Access and owner',
+        'contract' => 'Data for the collaboration agreement',
+        'contract_help' => 'They fill in the collaboration agreement by themselves (individual or company version, by type). If something is missing, the signature screen tells you what.',
     ],
 ];
