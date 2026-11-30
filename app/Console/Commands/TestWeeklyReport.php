@@ -525,6 +525,64 @@ final class TestWeeklyReport extends Command
         $this->check('probar solo con vacío: vuelve a valer para todos', WeeklySettings::forTeam($teamId)->whatsapp_only === []
             && str_contains($talk('34600000101', 'hola'), 'Ya enviaste'));
 
+        // ── Phase 3: Tuesday clarifications by WhatsApp ───────────────────────────────────────────────────────
+        $n = count($this->whatsapp);
+        WeeklyReports::askClarification($update($ana), 'general', '¿Para cuándo la firma ficticia de Ruzafa?', $bruno);
+        WeeklyReports::askClarification($update($ana), 'general', '¿Quién lleva la tasación ficticia?', $bruno);
+        $this->check('aclaraciones: con el agente, el WhatsApp pide contestar ahí mismo', str_contains(implode('', $to('34600000101', $n)), 'Contesta a este WhatsApp con tu respuesta'));
+        $r = $talk('34600000101', 'La firma es el 12/01');
+        $this->check('aclaraciones: la respuesta por WhatsApp se guarda y avisa de la siguiente', str_contains($r, 'Apuntada tu respuesta') && str_contains($r, '¿Quién lleva la tasación ficticia?')
+            && ($update($ana)->clarifications[0]['answer'] ?? null) === 'La firma es el 12/01' && $update($ana)->pendingClarifications() === 1, $r);
+        $talk('34600000101', 'La lleva Bruno');
+        $this->check('aclaraciones: contestadas todas, vuelve a lo de siempre', $update($ana)->pendingClarifications() === 0
+            && ($update($ana)->clarifications[1]['answer'] ?? null) === 'La lleva Bruno' && str_contains($talk('34600000101', 'hola'), 'Ya enviaste'));
+
+        // ── «informe» and «mis acuerdos» ──────────────────────────────────────────────────────────────────────
+        $r = $talk('34600000101', 'informe');
+        $this->check('«informe»: sin enviar todavía, dice quién falta y pasa el último enviado', str_contains($r, 'aún no se ha enviado') && str_contains($r, '2 de 3')
+            && str_contains($r, 'Faltan: Celia Ficticia') && str_contains($r, 'Informe de socios de la semana del 07/12/2026') && str_contains($r, '/admin/'), $r);
+        WeeklyReport::query()->create(['team_id' => $teamId, 'week' => $week, 'summary' => 'Resumen ficticio de la semana del 21.', 'body' => 'Cuerpo ficticio.', 'status' => 'enviado', 'sent_at' => now()]);
+        $r = $talk('34600000101', 'Informe');
+        $this->check('«informe»: ya enviado, manda su resumen y el enlace', str_contains($r, 'semana del 21/12/2026') && str_contains($r, 'Resumen ficticio de la semana del 21.')
+            && ! str_contains($r, 'aún no'), $r);
+        $open = WeeklyAgreement::query()->where(['team_id' => $teamId, 'user_id' => $ana->id])->where('status', '!=', 'hecho')->pluck('what');
+        $r = $talk('34600000101', 'mis acuerdos');
+        $this->check('«mis acuerdos»: sus acuerdos abiertos', $open->isEmpty() ? str_contains($r, 'No tienes acuerdos abiertos') : $open->every(fn ($w) => str_contains($r, $w)), $r);
+
+        // ── Thursday agreements by WhatsApp ───────────────────────────────────────────────────────────────────
+        $r = $talk('34600000101', 'acuerdo: Revisar las comisiones ficticias, Bruno, 15/01');
+        $this->check('«acuerdo:»: entiende qué, quién y cuándo y pide confirmación', str_contains($r, 'Revisar las comisiones ficticias — Bruno Ficticio — para el 15/01/2027')
+            && str_contains($r, '¿Lo apunto?'), $r);
+        $r = $talk('34600000101', 'sí');
+        $made = WeeklyAgreement::query()->where(['team_id' => $teamId, 'what' => 'Revisar las comisiones ficticias'])->first();
+        $this->check('«acuerdo:»: con el «sí» queda apuntado, en la semana y sin tocar sus novedades', $made?->user_id === $bruno->id && $made->due_on?->toDateString() === '2027-01-15'
+            && $made->week === $week && $made->status === 'pendiente' && str_contains($r, 'Apuntado') && $update($ana)->status === 'enviado', $r);
+        $r = $talk('34600000101', 'acuerdo: Llamar al notario ficticio');
+        $this->check('«acuerdo:»: si falta quién, da la lista numerada', str_contains($r, '¿Quién se encarga de «Llamar al notario ficticio»?') && str_contains($r, '3. Celia Ficticia'), $r);
+        $this->check('«acuerdo:»: un nombre que no conoce se repregunta', str_contains($talk('34600000101', 'Fulano'), 'No encuentro a esa persona'));
+        $this->check('«acuerdo:»: por número, y luego la fecha', str_contains($talk('34600000101', '3'), '¿Para cuándo?'));
+        $r = $talk('34600000101', 'sin fecha');
+        $this->check('«acuerdo:»: confirma sin fecha', str_contains($r, 'Llamar al notario ficticio — Celia Ficticia — sin fecha'), $r);
+        $this->check('«acuerdo:»: «cancelar» no apunta nada', str_contains($talk('34600000101', 'cancelar'), 'no lo apunto')
+            && WeeklyAgreement::query()->where('what', 'Llamar al notario ficticio')->doesntExist());
+        $this->check('«mis acuerdos»: el acuerdo apuntado le sale a quien se encarga', str_contains($talk('34600000102', 'mis acuerdos'), 'Revisar las comisiones ficticias (para el 15/01/2027) · Pendiente'));
+
+        // ── Two hours before the deadline ─────────────────────────────────────────────────────────────────────
+        $this->check('aviso del plazo: está en el programador', collect(app(Schedule::class)->events())->contains(fn ($e) => $e->description === 'clarto-informe-semanal-plazo'));
+        WeeklySettings::forTeam($teamId)->forceFill(['enabled' => true])->save();
+        WeeklyUpdate::query()->where(['team_id' => $teamId, 'week' => '2026-12-28', 'user_id' => $bruno->id])->update(['chat' => json_encode(['state' => 'parado'])]);
+        $this->travel('2026-12-28 11:30');
+        $before = WeeklyChat::remindBeforeDeadline();
+        $this->travel('2026-12-28 12:30');
+        $n = count($this->whatsapp);
+        $now = WeeklyChat::remindBeforeDeadline();
+        $again = WeeklyChat::remindBeforeDeadline();
+        $this->travel('2026-12-28 14:30');
+        $late = WeeklyChat::remindBeforeDeadline();
+        $this->check('aviso del plazo: 2 h antes, una vez, solo a quien falta y no a quien dijo «parar»', $before === 0 && $now === 1 && $again === 0 && $late === 0
+            && str_contains(implode('', $to('34600000101', $n)), 'Te quedan menos de 2 horas') && $to('34600000102', $n) === [], json_encode([$before, $now, $again, $late]));
+        $this->travel("{$week} 10:00");
+
         // ── «parar», strangers, module off ────────────────────────────────────────────────────────────────────
         $talk('34600000102', 'cambiar');
         $r = $talk('34600000102', 'parar');

@@ -2,7 +2,7 @@
 
 Estado: **análisis** (30/11/2026, actualizado el mismo día con tu decisión sobre la IA de la fase 1). La **fase 0 está
 desplegada** (PR #70): los socios quedan fuera de GHL y de «por vincular», y sus mensajes se ven en el panel común.
-La **fase 1 está implementada** (rama `feat/informe-semanal-whatsapp-agente`; resumen para usarla en `informe-semanal.md` § Por WhatsApp). El resto está sin implementar. Parte del módulo desplegado hoy (`informe-semanal.md`, PR #68) y de la integración de
+La **fase 1 está desplegada** (PR #71, #72 y #75) y la **fase 3 está implementada** (rama `feat/informe-semanal-martes-jueves`); cómo se usan, en `informe-semanal.md` § Por WhatsApp. La fase 2 (notas de voz) está en medición. Parte del módulo desplegado hoy (`informe-semanal.md`, PR #68) y de la integración de
 WhatsApp (`whatsapp.md`).
 
 ## Resumen y recomendación
@@ -315,7 +315,7 @@ sensible que traducir una ficha de inmueble.
 | 0 (**hecha**) | Socios excluidos de GHL (`ConnectorExclusionController`, `GhlWhatsApp::inbound`) y sus mensajes fuera de la cola «por vincular», guardados con `source = informe-semanal` y visibles en el panel común. Prueba en `clarto:informe-semanal-prueba`. | 0,5 días | Sí al despliegue |
 | 1 | Agente de los 5 pasos: detección del socio en `receive()`, trabajo en cola, tabla `clarto_weekly_chats`, fechas en español, resumen y confirmación, guardado compartido con el formulario (mover `WeeklyUpdateForm::store()` a `WeeklyReports::saveUpdate()`), texto nuevo del aviso, interruptor en Ajustes. **Paso de IA gratuita:** una petición por ronda con `AiClient` (`paidFallback: false`), instrucciones y JSON de salida, validación, tiempo máximo en `AiClient`, «original» y «sin ia», seguir sin IA si falla, aviso de privacidad a los socios e interruptor propio. Medición del modelo con respuestas ficticias (tiempo y calidad). Suite con WAHA y OpenRouter simulados y socios ficticios: IA correcta, IA que falla, IA lenta, sin cuota y JSON inválido. | 3–4 días (2–3 de la máquina + 1 de la IA y su medición) | Revisar la privacidad del modelo gratuito, y activar los dos interruptores tras probarlo con un número de prueba |
 | 2 | Notas de voz: medir whisper.cpp en el VPS (audios ficticios), elegir modelo, contenedor interno, descarga del audio solo de socios, transcripción y borrado. El texto transcrito pasa por el mismo paso de IA. | 0,5 días de medición + 1,5 de desarrollo | Cómo sacar el audio de WAHA (§ 3.3) |
-| 3 | Recordatorio antes de la hora límite, aclaraciones del martes (respuesta pulida con la misma IA, con confirmación), «informe», «mis acuerdos», acuerdos del jueves (texto libre → qué, quién y para cuándo). | 2 días | — |
+| 3 (**hecha**) | Aviso por WhatsApp 2 h antes de la hora límite, aclaraciones del martes contestadas por WhatsApp (se guardan tal cual, como en el formulario, sin pasar por la IA), «informe», «mis acuerdos» y «acuerdo: qué, quién, para cuándo» con confirmación. | 2 días | — |
 | ~~4~~ | **Absorbida por la fase 1.** Solo queda, si hiciera falta, cambiar a un modelo de pago sin registro: configuración y contrato, sin desarrollo aparte. | — | Proveedor y DPA, si llega el caso |
 
 Total: **unos 7–8 días** de desarrollo y pruebas. Cada fase se puede desplegar sola.

@@ -133,6 +133,7 @@ final class WeeklyChat
         $state = $this->chat['state'] ?? null;
 
         if ($word === 'parar') {
+            unset($this->chat['acuerdo']);
             $this->chat['state'] = 'parado';
             $this->say('agente.parado', ['enlace' => $this->formUrl()]);
 
@@ -148,6 +149,24 @@ final class WeeklyChat
             $this->say('agente.sin_ia');
 
             return $this->chat;
+        }
+
+        // Phase 3: available at any moment, without losing the step the partner was on.
+        if (! empty($this->chat['acuerdo'])) {
+            return $this->agreementStep($text, $word);
+        }
+        if ($word === 'informe') {
+            return $this->sendReport();
+        }
+        if (in_array($word, ['mis acuerdos', 'acuerdos'], true)) {
+            return $this->myAgreements();
+        }
+        if (preg_match('/^\s*acuerdo\s*:(.*)$/isu', $text, $m)) {
+            return $this->newAgreement(trim($m[1]));
+        }
+        if (! in_array($state, ['paso', 'pregunta', 'resumen'], true) && ! in_array($word, ['cambiar', 'empezar', 'seguir'], true)
+            && ($i = $this->pendingClarification()) !== null) {
+            return $this->answerClarification($i, $text);
         }
 
         return match ($state) {
@@ -413,6 +432,206 @@ final class WeeklyChat
         }
 
         return false;
+    }
+
+    // ── Phase 3: deadline, clarifications, report, agreements ───────────────────────────────────────────────
+
+    /**
+     * From the scheduler: two hours before the deadline, one WhatsApp to each partner with the agent who has not sent yet
+     * (not to those who wrote «parar»). Once per partner and week (idempotency key); only with the automatic reminder on.
+     *
+     * @return int messages sent now
+     */
+    public static function remindBeforeDeadline(?CarbonInterface $now = null): int
+    {
+        $now = CarbonImmutable::parse($now ?? now())->setTimezone(WeeklyReports::TZ);
+        $week = WeeklyReports::week($now);
+        if (! ClartoModules::enabled(ClartoModules::WHATSAPP)) {
+            return 0;
+        }
+        $sent = 0;
+        foreach (WeeklySettings::query()->where('enabled', true)->where('whatsapp_agent', true)->get() as $s) {
+            $deadline = WeeklyReports::deadline($s, $week);
+            if ($now->lt($deadline->subHours(2)) || $now->gte($deadline)) {
+                continue;
+            }
+            foreach ($s->partnerList() as $p) {
+                $u = WeeklyUpdate::query()->where(['team_id' => $s->team_id, 'week' => $week->toDateString(), 'user_id' => $p['user_id']])->first();
+                $state = $u?->chat['state'] ?? null;
+                if ($u === null || $u->status === 'enviado' || $state === 'parado' || ! $s->usesAgent($p['user_id']) || blank($p['whatsapp'])) {
+                    continue;
+                }
+                $args = ['hora' => $deadline->format('H:i'), 'paso' => (string) (int) ($u->chat['paso'] ?? 0)];
+                $key = match ($state) { 'paso' => 'agente.plazo_seguir', 'pregunta', 'resumen' => 'agente.plazo_resumen', default => 'agente.plazo' };
+                $c = rescue(fn () => Communications::send($s->team_id, null, 'whatsapp', (string) $p['whatsapp'], self::t($key, $args),
+                    ['key' => "informe-plazo:{$s->team_id}:{$week->toDateString()}:{$p['user_id']}", 'source' => WeeklyReports::SOURCE, 'related' => $u]), report: true);
+                $sent += $c?->wasRecentlyCreated ? 1 : 0;
+            }
+        }
+
+        return $sent;
+    }
+
+    private function pendingClarification(): ?int
+    {
+        foreach (array_values((array) $this->update->clarifications) as $i => $c) {
+            if (blank($c['answer'] ?? null)) {
+                return $i;
+            }
+        }
+
+        return null;
+    }
+
+    /** Tuesday: a partner answers the clarification asked from the shared panel by replying to its WhatsApp. @return array<string, mixed> */
+    private function answerClarification(int $i, string $text): array
+    {
+        $all = array_values((array) $this->update->clarifications);
+        $all[$i] = ['answer' => $text, 'answered_at' => now()->toIso8601String()] + $all[$i];
+        $this->update->forceFill(['clarifications' => $all])->save();
+        $this->say('agente.aclaracion_ok', ['punto' => (string) ($all[$i]['point'] ?? '')]);
+        $next = $this->pendingClarification();
+        if ($next !== null) {
+            $this->say('agente.aclaracion_otra', ['punto' => (string) ($all[$next]['point'] ?? ''), 'pregunta' => (string) ($all[$next]['question'] ?? '')]);
+        }
+
+        return $this->chat;
+    }
+
+    /** «informe»: the summary of this week's report once sent (the same every partner gets by e-mail), else who is missing and the last one. @return array<string, mixed> */
+    private function sendReport(): array
+    {
+        $team = $this->update->team_id;
+        $week = (string) $this->update->week;
+        $sent = fn () => WeeklyReport::query()->where('team_id', $team)->where('status', 'enviado');
+        $report = $sent()->where('week', $week)->first();
+        if ($report === null) {
+            $updates = WeeklyUpdate::query()->with('user:id,name')->where('team_id', $team)->where('week', $week)->get();
+            $missing = $updates->where('status', '!=', 'enviado')->map(fn ($u) => $u->user?->name)->filter()->implode(', ');
+            $this->say('agente.informe_aun_no', ['n' => (string) $updates->where('status', 'enviado')->count(), 'total' => (string) $updates->count(),
+                'faltan' => $missing !== '' ? ' '.self::t('agente.informe_faltan', ['nombres' => $missing]) : '']);
+            $report = $sent()->where('week', '<', $week)->orderByDesc('week')->first();
+            if ($report === null) {
+                return $this->chat;
+            }
+        }
+        $this->sayText(self::t('agente.informe', ['semana' => WeeklyReports::date($report->week)])."\n\n".trim((string) $report->summary)."\n\n"
+            .self::t('agente.informe_enlace', ['enlace' => WeeklyReports::reportUrl($team, $report->week)]));
+
+        return $this->chat;
+    }
+
+    /** «mis acuerdos»: the Thursday agreements assigned to the partner that are not done. @return array<string, mixed> */
+    private function myAgreements(): array
+    {
+        $open = WeeklyAgreement::query()->where('team_id', $this->update->team_id)->where('user_id', $this->update->user_id)
+            ->where('status', '!=', 'hecho')->orderByRaw('due_on is null')->orderBy('due_on')->orderBy('id')->get();
+        if ($open->isEmpty()) {
+            $this->say('agente.acuerdos_ninguno');
+
+            return $this->chat;
+        }
+        $this->sayText(self::t('agente.acuerdos')."\n".$open->map(fn (WeeklyAgreement $a): string => '- '.$a->what
+            .($a->due_on ? ' ('.self::t('agente.para', ['fecha' => WeeklyReports::date($a->due_on)]).')' : '')
+            .' · '.__('informe.acuerdo.estado.'.$a->status, [], 'es'))->implode("\n"));
+
+        return $this->chat;
+    }
+
+    /**
+     * Thursday: «acuerdo: qué, quién, para cuándo». What is missing is asked (who from a numbered list, the date or «sin
+     * fecha»), then it is saved only with a «sí». Any partner may note one, as on the shared panel.
+     *
+     * @return array<string, mixed>
+     */
+    private function newAgreement(string $rest): array
+    {
+        $parts = array_values(array_filter(array_map('trim', preg_split('/\s*[,;·]\s*|\s+-\s+/u', $rest) ?: [])));
+        if ($parts === []) {
+            $this->say('agente.acuerdo_formato');
+
+            return $this->chat;
+        }
+        $agreement = ['que' => mb_substr(array_shift($parts), 0, 500), 'quien' => null, 'fecha' => null];
+        foreach ($parts as $part) {
+            $date = self::findDate($part, $this->today(), $this->week())[0];
+            $who = $this->member($part);
+            if ($date !== null && $agreement['fecha'] === null) {
+                $agreement['fecha'] = $date;
+            } elseif ($who !== null && $agreement['quien'] === null) {
+                $agreement['quien'] = $who;
+            }
+        }
+        $this->chat['acuerdo'] = $agreement;
+
+        return $this->nextAgreementQuestion();
+    }
+
+    /** @return array<string, mixed> */
+    private function agreementStep(string $text, string $word): array
+    {
+        $a = (array) $this->chat['acuerdo'];
+        if (in_array($word, ['cancelar', 'parar', 'no', 'dejalo'], true)) {
+            unset($this->chat['acuerdo']);
+            $this->say('agente.acuerdo_cancelado');
+
+            return $this->chat;
+        }
+        if ($a['quien'] === null) {
+            $members = array_keys(WeeklyReports::members($this->update->team_id));
+            $who = ctype_digit($word) ? ($members[(int) $word - 1] ?? null) : $this->member($text);
+            if ($who === null) {
+                $this->say('agente.quien_no_entiendo');
+
+                return $this->chat;
+            }
+            $this->chat['acuerdo']['quien'] = $who;
+        } elseif ($a['fecha'] === null) {
+            $date = in_array($word, ['sin fecha', 'no se', 'ninguna'], true) ? '' : self::findDate($text, $this->today(), $this->week())[0];
+            if ($date === null) {
+                $this->say('agente.fecha_no_entiendo');
+
+                return $this->chat;
+            }
+            $this->chat['acuerdo']['fecha'] = $date;
+        } elseif (in_array($word, ['si', 'vale', 'ok', 'apuntalo', 'adelante', 'de acuerdo'], true)) {
+            WeeklyAgreement::query()->create(['team_id' => $this->update->team_id, 'week' => (string) $this->update->week, 'what' => $a['que'],
+                'user_id' => $a['quien'], 'due_on' => $a['fecha'] ?: null, 'status' => 'pendiente']);
+            unset($this->chat['acuerdo']);
+            $this->say('agente.acuerdo_ok');
+
+            return $this->chat;
+        }
+
+        return $this->nextAgreementQuestion();
+    }
+
+    /** @return array<string, mixed> */
+    private function nextAgreementQuestion(): array
+    {
+        $a = (array) $this->chat['acuerdo'];
+        $members = WeeklyReports::members($this->update->team_id);
+        if ($a['quien'] === null) {
+            $list = collect(array_values($members))->map(fn (string $name, int $n): string => ($n + 1).'. '.$name)->implode("\n");
+            $this->say('agente.acuerdo_quien', ['que' => $a['que'], 'lista' => $list]);
+        } elseif ($a['fecha'] === null) {
+            $this->say('agente.acuerdo_fecha');
+        } else {
+            $this->say('agente.acuerdo_confirmar', ['que' => $a['que'], 'quien' => $members[(int) $a['quien']] ?? '—',
+                'fecha' => $a['fecha'] !== '' ? self::t('agente.para', ['fecha' => WeeklyReports::date($a['fecha'])]) : self::t('agente.sin_fecha')]);
+        }
+
+        return $this->chat;
+    }
+
+    /** The company's person a text names: full name or first name, when only one matches. */
+    private function member(string $text): ?int
+    {
+        $wanted = self::normal($text);
+        $found = collect(WeeklyReports::members($this->update->team_id))
+            ->filter(fn (string $name): bool => in_array($wanted, [self::normal($name), self::normal((string) Str::of($name)->before(' '))], true));
+
+        return $found->count() === 1 ? (int) $found->keys()->first() : null;
     }
 
     // ── AI ───────────────────────────────────────────────────────────────────────────────────────────────────

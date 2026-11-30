@@ -223,7 +223,8 @@ final class WeeklyReports
         $args = ['nombre' => self::firstName($user), 'quien' => $by->name, 'punto' => $label, 'pregunta' => $question, 'enlace' => self::formUrl($update->team_id, $update->week)];
 
         return self::notify($update->team_id, $p, $user, self::t('mensaje.aclaracion.asunto', $args), self::t('mensaje.aclaracion.correo', $args),
-            self::t('mensaje.aclaracion.whatsapp', $args), 'informe:aclaracion:'.Str::uuid(), $update, $by);
+            self::t(WeeklySettings::forTeam($update->team_id)->usesAgent((int) $update->user_id) ? 'mensaje.aclaracion.whatsapp_agente' : 'mensaje.aclaracion.whatsapp', $args),
+            'informe:aclaracion:'.Str::uuid(), $update, $by);
     }
 
     /**

@@ -83,6 +83,20 @@ Palabras que entiende: «atrás», «cambiar N» (rehacer un paso), «borrador»
 «parar» (lo deja para el formulario; «empezar» vuelve), «ayuda». Si ya las envió, se lo dice y «cambiar» empieza
 de nuevo. Si las envía desde el panel a mitad de conversación, el WhatsApp no las pisa.
 
+Además, por WhatsApp y en cualquier momento (sin perder el paso en el que iba):
+
+- **Aviso del plazo:** dos horas antes de la hora límite, un WhatsApp a quien aún no ha enviado («Te quedan menos de 2
+  horas…», o «ibas por el paso N»). Una vez por socio y semana, solo con el recordatorio automático encendido y nunca
+  a quien escribió «parar».
+- **Aclaraciones del martes:** el WhatsApp de la aclaración le pide contestar ahí mismo. Su respuesta se guarda en la
+  aclaración (como si la escribiera en el formulario) y, si tiene otra pendiente, se la recuerda.
+- **«informe»:** el resumen del informe de la semana ya enviado y el enlace al panel. Si aún no se ha enviado, dice
+  cuántos socios han enviado y quién falta (lo mismo que ve cualquier socio en el panel) y pasa el último enviado.
+- **«mis acuerdos»:** sus acuerdos del jueves sin terminar, con fecha y estado.
+- **«acuerdo: qué, quién, para cuándo»:** apunta un acuerdo del jueves, como en «3. Acuerdos del jueves». Si falta
+  quién, da la lista numerada de personas; si falta la fecha, la pregunta («sin fecha» vale). Solo se guarda con su
+  «sí»; «cancelar» lo deja.
+
 Todo queda en Comunicaciones (origen `informe-semanal`) y en sus novedades de la semana. Funciona en la cola de
 Laravel (el worker), nunca dentro del webhook de WAHA. Más de 30 mensajes de un socio en una hora no se contestan.
 
@@ -142,7 +156,9 @@ añadir un botón «Proponer resumen» que rellene solo el apartado 1.
   IA) y `WeeklyChatJob` (cola, tras el commit del webhook; 80 s y 3 intentos). Respuestas con clave de idempotencia
   por mensaje recibido: un reintento no envía dos veces. `AiClient::complete(..., timeout:)`: con tiempo máximo hace un
   solo intento.
-- Programador: tarea `clarto-informe-semanal`, cada cinco minutos, `onOneServer`.
+- Programador: tarea `clarto-informe-semanal`, cada cinco minutos, `onOneServer`, y `clarto-informe-semanal-plazo`
+  (aviso por WhatsApp dos horas antes de la hora límite, `WeeklyChat::remindBeforeDeadline`; una vez por socio y semana
+  por su clave de idempotencia).
 - Textos: `lang/es/informe.php` (el resto de idiomas usan el castellano).
 - Prueba: `php artisan clarto:informe-semanal-prueba` (empresa y socios ficticios, correo en memoria, WAHA y OpenRouter
   simulados con `Http::fake`, base de datos revertida).
