@@ -84,6 +84,7 @@ final class WeeklyUpdateForm extends Page
         $content = (array) $u->content;
         $this->form->fill([
             'aclaraciones' => collect((array) $u->clarifications)->map(fn ($c) => ['point' => $c['point'] ?? '', 'question' => $c['question'] ?? '', 'answer' => $c['answer'] ?? null])->all(),
+            'pendientes' => $content['pendientes'] ?? [],
             'hecho' => $content['hecho'] ?? [['texto' => null]],
             'en_curso' => $content['en_curso'] ?? [],
             'bloqueos' => $content['bloqueos'] ?? [],
@@ -114,6 +115,12 @@ final class WeeklyUpdateForm extends Page
                     ]),
                 ]),
             Wizard::make([
+                $step('pendientes', [
+                    Text::make(fn () => new HtmlString('<strong>'.e(__('informe.paso.pendientes.tenias')).'</strong> '
+                        .e(implode(' · ', WeeklyReports::previousPending(Filament::getTenant()?->getKey(), (int) auth()->id(), $this->semana)))))
+                        ->visible(fn (): bool => WeeklyReports::previousPending(Filament::getTenant()?->getKey(), (int) auth()->id(), $this->semana) !== []),
+                    $list('pendientes', [TextInput::make('texto')->hiddenLabel()->maxLength(500)]),
+                ]),
                 $step('hecho', [$list('hecho', [TextInput::make('texto')->hiddenLabel()->maxLength(500)])]),
                 $step('en_curso', [$list('en_curso', [
                     TextInput::make('texto')->label(__('informe.campo.que'))->maxLength(500)->columnSpan(2),
@@ -131,7 +138,7 @@ final class WeeklyUpdateForm extends Page
                 Step::make(__('informe.paso.vista_previa.titulo'))->description(__('informe.paso.vista_previa.corto'))->schema([
                     Text::make(__('informe.paso.vista_previa.ayuda')),
                     Text::make(fn (Get $get) => new HtmlString('<div style="white-space:pre-wrap">'.e(WeeklyUpdate::text(self::clean([
-                        'hecho' => $get('hecho'), 'en_curso' => $get('en_curso'), 'bloqueos' => $get('bloqueos'), 'decisiones' => $get('decisiones'), 'datos' => $get('datos'),
+                        'pendientes' => $get('pendientes'), 'hecho' => $get('hecho'), 'en_curso' => $get('en_curso'), 'bloqueos' => $get('bloqueos'), 'decisiones' => $get('decisiones'), 'datos' => $get('datos'),
                     ]))).'</div>')),
                 ]),
             ])->submitAction(new HtmlString(Blade::render('<x-filament::button type="submit" icon="heroicon-m-paper-airplane" wire:loading.attr="disabled" wire:target="submit">{{ $l }}</x-filament::button>',
@@ -217,6 +224,7 @@ final class WeeklyUpdateForm extends Page
             fn ($i) => filled($i[$main] ?? null)));
 
         return [
+            'pendientes' => $rows($state['pendientes'] ?? [], 'texto', ['texto']),
             'hecho' => $rows($state['hecho'] ?? [], 'texto', ['texto']),
             'en_curso' => $rows($state['en_curso'] ?? [], 'texto', ['texto', 'fecha']),
             'bloqueos' => $rows($state['bloqueos'] ?? [], 'que', ['que', 'de_quien']),

@@ -5,7 +5,7 @@ Circuito semanal entre socios (rama `feat/informe-semanal`):
 | Día | Qué pasa | Dónde |
 |---|---|---|
 | Lunes | Sale el recordatorio a cada socio, **por correo y por WhatsApp a la vez**, con el enlace directo a su formulario de esa semana. Límite de entrega: 14:00. | Automático (programador de Laravel) |
-| Lunes | Cada socio rellena «Mis novedades de la semana»: cinco pasos guiados y vista previa. | Organización → Mis novedades de la semana |
+| Lunes | Cada socio rellena «Mis novedades de la semana»: seis pasos guiados (del 0 al 5) y vista previa. | Organización → Mis novedades de la semana |
 | Martes | En un panel común que ven todos los socios: quién ha enviado y quién no, reenviar el recordatorio, pedir aclaraciones, generar el informe, editarlo, descargarlo en PDF y enviarlo a los socios. Lo prepara cualquier socio (no hay coordinador fijo). | Organización → Informe semanal de socios |
 | Jueves | Se apuntan los acuerdos de la reunión (qué, quién, para cuándo). Aparecen solos en el informe de la semana siguiente. | Informe semanal de socios → 3. Acuerdos del jueves |
 
@@ -38,7 +38,7 @@ semanal*:
 - **Si un socio contesta por WhatsApp**, su mensaje no va a «WhatsApp por vincular» ni a GoHighLevel (el conector
   pregunta a Liberu y los socios cuentan como excluidos, igual que los colaboradores). Se guarda en Comunicaciones con
   origen `informe-semanal`, en sus novedades de esa semana, y el panel común lo enseña: columna «WhatsApp recibidos» y
-  botón *Ver*. Con *Rellenar por WhatsApp* encendido, además, el panel le contesta y le pregunta los cinco pasos
+  botón *Ver*. Con *Rellenar por WhatsApp* encendido, además, el panel le contesta y le pregunta los seis pasos
   (ver «Por WhatsApp»).
 - Si un canal falla, el otro sale igual y la pantalla dice qué pasó con cada uno (sin correo, sin número, módulo
   WhatsApp desactivado, línea desconectada…). Con el módulo WhatsApp desactivado solo sale el correo.
@@ -47,7 +47,9 @@ semanal*:
 
 Pasos, cada uno con una ayuda breve y un ejemplo:
 
-1. **Hecho esta semana** (una cosa por línea).
+0. **Pendientes de la semana anterior**: cómo va lo que quedó abierto. Encima se ve lo que tenía (sus tareas en curso
+   del último envío y sus acuerdos del jueves abiertos).
+1. **Trabajos de esta semana** (una cosa por línea).
 2. **En curso**, con fecha prevista.
 3. **Bloqueos o necesidades**: qué y de quién.
 4. **Decisiones para el jueves**, con propuesta.
@@ -64,13 +66,16 @@ Con *Rellenar las novedades por WhatsApp* encendido, el recordatorio del lunes i
 el panel conversa con cada socio desde la línea de la empresa. Solo contesta a los números de los socios; a nadie
 más. Para probarlo con una persona, elígela en *Probar solo con*: el resto ni recibe la invitación ni respuestas.
 
-1. Pregunta los cinco pasos uno a uno; cada respuesta se guarda al momento como **borrador del mismo formulario**
+1. Pregunta los seis pasos uno a uno (del 0 al 5); cada respuesta se guarda al momento como **borrador del mismo formulario**
    (se puede seguir en el panel).
 2. Al acabar, ordena lo escrito en listas. Con *Pulir y ordenar con la IA gratuita* encendido, lo hace el modelo de
    redacción de «Ajustes de IA» (una sola petición por ronda, como mucho 30 s, **nunca un modelo de pago**, sin el
    nombre del socio). Sin IA, o si falla, tarda o no hay cuota, lo hace con reglas: una cosa por línea o «;», fechas
    como «12/12», «el viernes», «el lunes que viene», «mañana», «fin de mes», y «propongo…» como propuesta.
-3. Pregunta lo que falte: fecha de lo que está en curso, de quién depende un bloqueo, propuesta de una decisión.
+3. Pregunta lo que falte. Primero, los pendientes que no cuadran con nada de lo que tenía: «¿Es algo nuevo de esta
+   semana?» («hecho» lo pasa a Trabajos de esta semana, «en curso» a En curso, «no» lo deja). Si no tenía nada
+   abierto, no hay con qué comparar y no pregunta. Después, la fecha de lo que está en curso, de quién depende un
+   bloqueo y la propuesta de una decisión.
 4. Enseña el resumen (el mismo texto que el panel) y **solo lo envía con su «sí»**.
 
 Palabras que entiende: «atrás», «cambiar N» (rehacer un paso), «borrador», «original» (su texto sin pulir), «sin ia»,

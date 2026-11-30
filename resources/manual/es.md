@@ -850,7 +850,9 @@ Abre el enlace del aviso o **Organización → Mis novedades de la semana**. Arr
 ayuda breve y un ejemplo. Escribe una cosa por línea y usa **Añadir un punto** para otra. **Siguiente** y **Anterior**
 mueven entre pasos.
 
-1. **Hecho esta semana**: lo que has terminado o entregado.
+0. **Pendientes de la semana anterior**: lo que te quedó abierto (tus tareas en curso y los acuerdos del jueves) y cómo
+   va cada cosa: terminado, sigue (con nueva fecha) o se cae. Encima ves lo que tenías.
+1. **Trabajos de esta semana**: lo que has hecho o entregado esta semana.
 2. **En curso**: lo que sigue abierto, con su **Fecha prevista** (aunque sea aproximada).
 3. **Bloqueos o necesidades**: **Qué necesitas** y **De quién** (un socio, un cliente, un proveedor…).
 4. **Decisiones para el jueves**: el **Tema** y **Tu propuesta**. Trae siempre una propuesta concreta.

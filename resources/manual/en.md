@@ -313,7 +313,10 @@ Open the link in the notice or **Organisation → Mis novedades de la semana**. 
 step has a short help text and an example. Write one item per line and use **Añadir un punto** for another one.
 **Siguiente** and **Anterior** move between steps.
 
-1. **Hecho esta semana** (done this week): what you finished or delivered.
+0. **Pendientes de la semana anterior** (open from last week): what was left open (your tasks in progress and the
+   Thursday agreements) and how each one is going: done, still going (with a new date) or dropped. What you had is
+   shown above.
+1. **Trabajos de esta semana** (work this week): what you did or delivered this week.
 2. **En curso** (in progress): what is still open, with its **Fecha prevista** (expected date), even if approximate.
 3. **Bloqueos o necesidades** (blockers or needs): **Qué necesitas** (what you need) and **De quién** (from whom: a
    partner, a client, a supplier…).

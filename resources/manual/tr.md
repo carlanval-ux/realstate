@@ -312,7 +312,9 @@ Bildirimdeki bağlantıyı veya **Organizasyon → Mis novedades de la semana** 
 adımda kısa bir açıklama ve bir örnek vardır. Her satıra bir konu yazın; başka bir konu için **Añadir un punto**
 düğmesine basın. **Siguiente** (ileri) ve **Anterior** (geri) adımlar arasında geçiş yapar.
 
-1. **Hecho esta semana** (bu hafta yapılanlar): bitirdiğiniz veya teslim ettiğiniz işler.
+0. **Pendientes de la semana anterior** (geçen haftadan kalanlar): açık kalan işler (devam eden görevleriniz ve perşembe
+   kararları) ve her birinin durumu: bitti, devam ediyor (yeni tarihle) veya iptal. Üstte neler olduğunu görürsünüz.
+1. **Trabajos de esta semana** (bu haftanın işleri): bu hafta yaptığınız veya teslim ettiğiniz işler.
 2. **En curso** (devam edenler): hâlâ açık olan işler ve yaklaşık da olsa **Fecha prevista** (tahmini tarih).
 3. **Bloqueos o necesidades** (engeller veya ihtiyaçlar): **Qué necesitas** (neye ihtiyacınız var) ve **De quién**
    (kimden: bir ortak, bir müşteri, bir tedarikçi…).
