@@ -163,6 +163,8 @@ a Google account whose e-mail address **matches** the one in the panel. You can 
   paid fallback is only used if you expressly authorise it.
 * **Site settings**: name, appearance and general details.
 * **WhatsApp**: link the company line by scanning the QR from its phone (WhatsApp → Linked devices), see number and status, reconnect, send a test, disconnect and edit the **reusable texts** (viewing, follow-up, signing link).
+* **Ajustes del informe semanal** (button in **Organisation → Informe semanal de socios**): partners with their area and
+  WhatsApp, optional coordinator, reminder day and time and deadline (see «Partners' weekly report»).
 
 ## Issues and improvements
 
@@ -284,6 +286,106 @@ and delete the old one's row (there are no versions); descriptions are changed t
 deletes its files and annotations; the access log is kept.
 
 These case files never leave the panel: not the assistant, Processes, GHL, WhatsApp, the website or the API.
+
+## Partners' weekly report
+
+A weekly routine between the partners: on **Monday** each partner sends their news, on **Tuesday** one report is put
+together from all of them, and on **Thursday** the meeting is held and its agreements are recorded. Only the
+**partners** an administrator picks in the settings (and administrators) see it. There is no fixed coordinator: the
+panel is shared and any partner can prepare the report.
+
+The screens of this feature are **in Spanish**; the button names below are written as you will see them.
+
+Under **Organisation** in the menu you have two entries: **Mis novedades de la semana** (your form) and **Informe
+semanal de socios** (the shared panel).
+
+### Monday: the reminder
+
+On Monday morning you get a notice **by e-mail and WhatsApp at the same time** with a direct link to your form for that
+week. It states the deadline: by default **14:00 that Monday**. If you have no WhatsApp number in the settings, you only
+get the e-mail. The notice only goes to partners who have not sent their news yet.
+
+You can still send after the deadline, but the panel will mark it **fuera de plazo** (late).
+
+### Your news, step by step
+
+Open the link in the notice or **Organisation → Mis novedades de la semana**. The deadline is shown at the top. Each
+step has a short help text and an example. Write one item per line and use **Añadir un punto** for another one.
+**Siguiente** and **Anterior** move between steps.
+
+1. **Hecho esta semana** (done this week): what you finished or delivered.
+2. **En curso** (in progress): what is still open, with its **Fecha prevista** (expected date), even if approximate.
+3. **Bloqueos o necesidades** (blockers or needs): **Qué necesitas** (what you need) and **De quién** (from whom: a
+   partner, a client, a supplier…).
+4. **Decisiones para el jueves** (decisions for Thursday): the **Tema** (topic) and **Tu propuesta** (your proposal).
+   Always bring a concrete proposal.
+5. **Datos clave** (key figures, optional): figures for your area. You can skip this step.
+6. **Vista previa** (preview): this is what the other partners will see. If something is wrong, go back; if it is
+   right, press **Enviar mis novedades**.
+
+**Guardar borrador** (at the top) saves your work without sending it; you can carry on another day. Empty rows are
+dropped. If there is nothing at all, it is not sent. After sending you can correct it and send it again.
+
+**Clarifications**: if another partner asks you for a clarification, you get it by e-mail and WhatsApp and it appears
+above the form as **Te piden una aclaración**. Write **Tu respuesta** and save or send: it shows in the panel and in the
+report.
+
+### Tuesday: the shared panel
+
+**Organisation → Informe semanal de socios**. At the top are the three views (**1. Envíos**, **2. Informe**, **3.
+Acuerdos del jueves**), **Semana anterior** / **Semana siguiente** to move between weeks, and **Mis novedades de la
+semana**.
+
+**1. Envíos** (submissions): who has sent and who has not. For each partner you see the **Área**, the **Estado**
+(**Sin empezar** – not started, **Borrador** – draft, **Enviado** – sent, or **Enviado · fuera de plazo** – sent late),
+when it was sent, the **Último recordatorio** (last reminder) and their **Aclaraciones** (clarifications).
+
+* **Ver**: read their news and clarifications.
+* **Recordar**: send them the notice again by e-mail and WhatsApp with the link to their form.
+* **Reenviar el recordatorio a quien falta**: the same, to everyone who has not sent yet.
+* **Pedir aclaración**: choose **Sobre qué punto** (which item, for example a specific blocker) and write the
+  **Pregunta** (question). They get it by e-mail and WhatsApp, with your name and the link to answer.
+
+When something is sent, an on-screen notice tells you whether each channel worked or why not (no e-mail, no WhatsApp
+number, WhatsApp module switched off, line disconnected…). If one channel fails, the other still goes out.
+
+**2. Informe** (report): first check in **3. Estado de los acuerdos de la semana anterior** whether each agreement is
+**Pendiente** (pending), **En curso** (in progress) or **Hecho** (done). Then press **Generar borrador desde las
+novedades**. This fills in:
+
+* **1. Resumen general** (summary): a few figures (how many sent, who is missing, how many blockers and decisions).
+  **Rewrite it in 3 or 4 lines** with what matters most.
+* **2. Por áreas, decisiones y seguimiento**: one section per area with what was sent and the answered
+  clarifications; the list of **decisions for Thursday** with their proposals; and the **follow-up of last week's
+  agreements** (what, who, by when and status), plus older ones that are still open.
+
+All the text can be edited. **Guardar** saves it, **Descargar PDF** gives you the report as a PDF and **Enviar a los
+socios** e-mails it to every partner (the report is in the body of the e-mail) with a WhatsApp notice. If you generate
+the draft again when there is already text, or when you send it, the browser asks you to confirm: generating again
+replaces whatever you typed.
+
+### Thursday: the meeting's agreements
+
+In **3. Acuerdos del jueves**, during or after the meeting, press **Añadir un punto** for each agreement: **Qué se
+acordó** (what was agreed), **Quién** (who is in charge) and **Para cuándo** (by when). Press **Guardar acuerdos**. The
+following week they appear **by themselves** in the report's follow-up.
+
+### Weekly report settings
+
+Administrators only: **Ajustes del informe semanal** button in the shared panel.
+
+* **Socios** (partners): with **Añadir socio**, choose the **Persona**, their **Área** (Sales, Rentals, Administration…)
+  and their **WhatsApp** (with the country prefix if it is not Spanish; empty means e-mail only). Nobody is a partner
+  until you add them here.
+* **Coordinación (opcional)**: **Quién coordina**. Leave it empty: the panel is used by all the partners. If you ever
+  pick someone who is not a partner, they also get access and receive the report.
+* **Recordatorio del lunes**: **Día**, **Hora del recordatorio** (09:00) and **Hora límite de entrega** (deadline,
+  14:00).
+* **Enviar el recordatorio automáticamente**: **off** by default. While it is off nothing goes out on its own; any
+  partner can send it by hand from **1. Envíos**. The automatic notice goes out once a week.
+
+Press **Guardar**. WhatsApp messages go out from the company line (the one in **Platform settings → WhatsApp**) and every
+notice is logged.
 
 ## Client communications
 

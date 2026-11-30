@@ -163,6 +163,9 @@ Her kişi, kendi oturumu açıkken: **kullanıcı simgesi → Profil → Bağlı
   yedek yalnızca açıkça izin verirseniz kullanılır.
 * **Site ayarları**: ad, görünüm ve genel bilgiler.
 * **WhatsApp**: şirket hattını telefonundan QR kodunu tarayarak bağlayın (WhatsApp → Bağlı cihazlar), numarayı ve durumu görün, yeniden bağlanın, test gönderin, bağlantıyı kesin ve **hazır metinleri** (gösterim, takip, imza bağlantısı) düzenleyin.
+* **Ajustes del informe semanal** (**Organizasyon → Informe semanal de socios** içindeki düğme): alanı ve WhatsApp'ı ile
+  ortaklar, isteğe bağlı koordinatör, hatırlatma günü ve saati ve son teslim saati («Ortakların haftalık raporu» bölümüne
+  bakın).
 
 ## Sorunlar ve iyileştirmeler
 
@@ -282,6 +285,106 @@ Kayıt sayfası ayrıca **Erişim kaydını** gösterir: her belgeyi
 **silmek** belgelerini ve notlarını da siler; erişim kaydı korunur.
 
 Bu belgeler panelden çıkmaz: asistan, Süreçler, GHL, WhatsApp, web sitesi ve API bunları görmez.
+
+## Ortakların haftalık raporu
+
+Ortaklar arasında her hafta tekrarlanan bir döngü: **pazartesi** her ortak haftalık gelişmelerini gönderir, **salı**
+hepsinden tek bir rapor hazırlanır ve **perşembe** toplantı yapılıp kararlar kaydedilir. Bunu yalnızca bir yöneticinin
+ayarlarda seçtiği **ortaklar** (ve yöneticiler) görür. Sabit bir koordinatör yoktur: panel ortaktır ve raporu herhangi
+bir ortak hazırlayabilir.
+
+Bu özelliğin ekranları **İspanyolcadır**; aşağıdaki düğme adları ekranda gördüğünüz gibi yazılmıştır.
+
+Menüde **Organizasyon** altında iki giriş vardır: **Mis novedades de la semana** (sizin formunuz) ve **Informe semanal
+de socios** (ortak panel).
+
+### Pazartesi: hatırlatma
+
+Pazartesi sabahı, o haftaki formunuzun doğrudan bağlantısıyla **aynı anda e-posta ve WhatsApp** bildirimi alırsınız.
+Bildirimde son tarih yazar: varsayılan olarak **o pazartesi saat 14:00'e kadar**. Ayarlarda WhatsApp numaranız yoksa
+yalnızca e-posta gelir. Bildirim yalnızca gelişmelerini henüz göndermemiş ortaklara gider.
+
+Süre dolduktan sonra da gönderebilirsiniz, ancak panelde **fuera de plazo** (geç) olarak işaretlenir.
+
+### Gelişmeleriniz, adım adım
+
+Bildirimdeki bağlantıyı veya **Organizasyon → Mis novedades de la semana** sayfasını açın. Son tarih üstte görünür. Her
+adımda kısa bir açıklama ve bir örnek vardır. Her satıra bir konu yazın; başka bir konu için **Añadir un punto**
+düğmesine basın. **Siguiente** (ileri) ve **Anterior** (geri) adımlar arasında geçiş yapar.
+
+1. **Hecho esta semana** (bu hafta yapılanlar): bitirdiğiniz veya teslim ettiğiniz işler.
+2. **En curso** (devam edenler): hâlâ açık olan işler ve yaklaşık da olsa **Fecha prevista** (tahmini tarih).
+3. **Bloqueos o necesidades** (engeller veya ihtiyaçlar): **Qué necesitas** (neye ihtiyacınız var) ve **De quién**
+   (kimden: bir ortak, bir müşteri, bir tedarikçi…).
+4. **Decisiones para el jueves** (perşembe için kararlar): **Tema** (konu) ve **Tu propuesta** (öneriniz). Her zaman somut
+   bir öneri getirin.
+5. **Datos clave** (temel rakamlar, isteğe bağlı): alanınıza ait rakamlar. Bu adımı atlayabilirsiniz.
+6. **Vista previa** (önizleme): diğer ortaklar bunu böyle görecek. Bir şey yanlışsa geri dönün; doğruysa **Enviar mis
+   novedades** düğmesine basın.
+
+**Guardar borrador** (üstte) göndermeden kaydeder; başka bir gün devam edebilirsiniz. Boş satırlar kendiliğinden
+silinir. Hiçbir konu yoksa gönderilmez. Gönderdikten sonra düzeltip yeniden gönderebilirsiniz.
+
+**Açıklama istekleri**: başka bir ortak sizden açıklama isterse bunu e-posta ve WhatsApp ile alırsınız; formun üstünde
+**Te piden una aclaración** olarak görünür. **Tu respuesta** alanına yanıtınızı yazıp kaydedin veya gönderin: panelde ve
+raporda görünür.
+
+### Salı: ortak panel
+
+**Organizasyon → Informe semanal de socios**. Üstte üç görünüm (**1. Envíos**, **2. Informe**, **3. Acuerdos del
+jueves**), haftalar arasında geçmek için **Semana anterior** / **Semana siguiente** ve **Mis novedades de la semana**
+bulunur.
+
+**1. Envíos** (gönderimler): kim gönderdi, kim göndermedi. Her ortak için **Área** (alan), **Estado** (**Sin empezar** –
+başlanmadı, **Borrador** – taslak, **Enviado** – gönderildi veya **Enviado · fuera de plazo** – geç gönderildi),
+gönderim zamanı, **Último recordatorio** (son hatırlatma) ve **Aclaraciones** (açıklamalar) görünür.
+
+* **Ver**: gelişmelerini ve açıklamalarını okuyun.
+* **Recordar**: bildirimi formunun bağlantısıyla e-posta ve WhatsApp üzerinden yeniden gönderir.
+* **Reenviar el recordatorio a quien falta**: aynısını, henüz göndermemiş herkese.
+* **Pedir aclaración**: **Sobre qué punto** (hangi konu, örneğin belirli bir engel) seçin ve **Pregunta** (soru) yazın.
+  Ortak bunu adınızla ve yanıt bağlantısıyla e-posta ve WhatsApp üzerinden alır.
+
+Bir şey gönderildiğinde, ekrandaki bildirim her kanalın çalışıp çalışmadığını veya nedenini söyler (e-posta yok,
+WhatsApp numarası yok, WhatsApp modülü kapalı, hat bağlı değil…). Bir kanal başarısız olursa diğeri yine gider.
+
+**2. Informe** (rapor): önce **3. Estado de los acuerdos de la semana anterior** bölümünde her kararın **Pendiente**
+(bekliyor), **En curso** (devam ediyor) veya **Hecho** (yapıldı) olduğunu kontrol edin. Sonra **Generar borrador desde
+las novedades** düğmesine basın. Şunlar doldurulur:
+
+* **1. Resumen general** (genel özet): birkaç rakam (kaç kişi gönderdi, kim eksik, kaç engel ve karar var). En önemli
+  noktalarla **3 veya 4 satırda yeniden yazın**.
+* **2. Por áreas, decisiones y seguimiento**: gönderilenler ve yanıtlanan açıklamalarla her alan için bir bölüm;
+  önerileriyle birlikte **perşembe için kararlar** listesi; ve geçen haftanın **kararlarının takibi** (ne, kim, ne zamana
+  kadar ve durum), artı hâlâ açık olan eski kararlar.
+
+Metnin tamamı düzenlenebilir. **Guardar** kaydeder, **Descargar PDF** raporu PDF olarak verir ve **Enviar a los socios**
+raporu tüm ortaklara e-postayla (rapor e-postanın içinde) ve WhatsApp bildirimiyle gönderir. Zaten metin varken taslağı
+yeniden oluşturduğunuzda veya gönderirken tarayıcı onay ister: yeniden oluşturmak elle yazdıklarınızın yerine geçer.
+
+### Perşembe: toplantı kararları
+
+**3. Acuerdos del jueves** bölümünde, toplantı sırasında veya sonrasında her karar için **Añadir un punto** düğmesine
+basın: **Qué se acordó** (ne kararlaştırıldı), **Quién** (sorumlu kim) ve **Para cuándo** (ne zamana kadar). **Guardar
+acuerdos** düğmesine basın. Sonraki hafta raporun takip bölümünde **kendiliğinden** görünürler.
+
+### Haftalık rapor ayarları
+
+Yalnızca yöneticiler: ortak paneldeki **Ajustes del informe semanal** düğmesi.
+
+* **Socios** (ortaklar): **Añadir socio** ile **Persona** (kişi), **Área** (Satış, Kiralama, Danışmanlık…) ve
+  **WhatsApp** numarasını seçin (İspanya dışındaysa ülke koduyla; boşsa yalnızca e-posta). Burada eklemediğiniz sürece
+  kimse ortak değildir.
+* **Coordinación (opcional)**: **Quién coordina** (koordinatör). Boş bırakın: paneli tüm ortaklar kullanır. Bir gün ortak
+  olmayan birini seçerseniz o kişi de panele girer ve raporu alır.
+* **Recordatorio del lunes**: **Día** (gün), **Hora del recordatorio** (hatırlatma saati, 09:00) ve **Hora límite de
+  entrega** (son teslim saati, 14:00).
+* **Enviar el recordatorio automáticamente**: varsayılan olarak **kapalıdır**. Kapalıyken hiçbir şey kendiliğinden
+  gitmez; herhangi bir ortak hatırlatmayı **1. Envíos** bölümünden elle gönderebilir. Otomatik bildirim haftada bir kez
+  gider.
+
+**Guardar** düğmesine basın. WhatsApp mesajları şirket hattından (**Platform ayarları → WhatsApp** bölümündeki hat) gider
+ve tüm bildirimler kaydedilir.
 
 ## Müşteri iletişimi
 

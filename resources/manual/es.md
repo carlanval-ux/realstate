@@ -700,6 +700,8 @@ una cuenta de Google cuyo correo **coincida** con el del panel. Después podrá 
   responder, recordatorios, aviso al responsable y zona horaria.
 * **Ajustes de «Preguntar a CLARTO»** (en **Procesos y conocimiento → Gestión de procesos → Consultas sin respuesta
   útil**): activar el asistente en la empresa, modelo de IA y límites. Actívelo también en **Módulos**.
+* **Ajustes del informe semanal** (botón en **Organización → Informe semanal de socios**): socios con su área y su
+  WhatsApp, coordinador opcional, día y hora del recordatorio y hora límite (ver «Informe semanal de socios»).
 
 ## Incidencias y mejoras
 
@@ -823,6 +825,97 @@ un archivo, **Editar**, añada el nuevo y borre la fila del antiguo (no hay vers
 descripciones. **Borrar** un expediente borra sus archivos y sus anotaciones; el registro de accesos se conserva.
 
 Estos expedientes no salen del panel: no los ve el asistente, ni Procesos, ni GHL, ni WhatsApp, ni la web, ni la API.
+
+## Informe semanal de socios
+
+Un circuito de cada semana entre los socios: el **lunes** cada uno cuenta sus novedades, el **martes** se prepara un
+informe con todas y el **jueves** se celebra la reunión y se apuntan los acuerdos. Solo lo ven los **socios** que elija
+un administrador en los ajustes (y los administradores). No hay coordinador fijo: el panel es común y cualquier socio
+puede prepararlo.
+
+En el menú **Organización** tienes dos entradas: **Mis novedades de la semana** (tu formulario) e **Informe semanal de
+socios** (el panel común).
+
+### Lunes: el recordatorio
+
+El lunes por la mañana te llega un aviso **por correo y por WhatsApp a la vez** con el enlace directo a tu formulario de
+esa semana. Indica el plazo: por defecto, **hasta las 14:00 de ese lunes**. Si no tienes WhatsApp en los ajustes, solo
+te llega el correo. El aviso solo va a quien aún no ha enviado sus novedades.
+
+Puedes enviarlas después del plazo, pero en el panel saldrán marcadas **fuera de plazo**.
+
+### Tus novedades, paso a paso
+
+Abre el enlace del aviso o **Organización → Mis novedades de la semana**. Arriba ves el plazo. Cada paso tiene una
+ayuda breve y un ejemplo. Escribe una cosa por línea y usa **Añadir un punto** para otra. **Siguiente** y **Anterior**
+mueven entre pasos.
+
+1. **Hecho esta semana**: lo que has terminado o entregado.
+2. **En curso**: lo que sigue abierto, con su **Fecha prevista** (aunque sea aproximada).
+3. **Bloqueos o necesidades**: **Qué necesitas** y **De quién** (un socio, un cliente, un proveedor…).
+4. **Decisiones para el jueves**: el **Tema** y **Tu propuesta**. Trae siempre una propuesta concreta.
+5. **Datos clave** (opcional): cifras de tu área. Puedes saltar este paso.
+6. **Vista previa**: así lo verán los demás socios. Si algo no cuadra, vuelve atrás; si está bien, pulsa **Enviar mis
+   novedades**.
+
+**Guardar borrador** (arriba) guarda lo que lleves sin enviarlo; puedes seguir otro día. Las filas vacías se descartan
+solas. Si no hay ningún punto, no se envía. Después de enviar puedes corregir y volver a enviar.
+
+**Aclaraciones**: si otro socio te pide una aclaración, te llega por correo y WhatsApp y aparece encima del formulario
+como **Te piden una aclaración**. Escribe **Tu respuesta** y guarda o envía: se verá en el panel y en el informe.
+
+### Martes: el panel común
+
+**Organización → Informe semanal de socios**. Arriba tienes las tres vistas (**1. Envíos**, **2. Informe**, **3. Acuerdos
+del jueves**), **Semana anterior** y **Semana siguiente** para moverte entre semanas, y **Mis novedades de la semana**.
+
+**1. Envíos**: quién ha enviado y quién no. Por cada socio ves el **Área**, el **Estado** (**Sin empezar**,
+**Borrador**, **Enviado** o **Enviado · fuera de plazo**), cuándo lo envió, el **Último recordatorio** y sus
+**Aclaraciones**.
+
+* **Ver**: lee sus novedades y sus aclaraciones.
+* **Recordar**: le reenvía el aviso por correo y WhatsApp con el enlace a su formulario.
+* **Reenviar el recordatorio a quien falta**: lo mismo, a todos los que aún no han enviado.
+* **Pedir aclaración**: elige **Sobre qué punto** (por ejemplo, un bloqueo concreto) y escribe la **Pregunta**. Le llega
+  por correo y WhatsApp con tu nombre y el enlace para responder.
+
+Al enviar, un aviso en pantalla te dice si ha salido por cada canal o por qué no (sin correo, sin número de WhatsApp,
+módulo WhatsApp desactivado, línea desconectada…). Si un canal falla, el otro sale igual.
+
+**2. Informe**: primero revisa en **3. Estado de los acuerdos de la semana anterior** si cada acuerdo está
+**Pendiente**, **En curso** o **Hecho**. Después pulsa **Generar borrador desde las novedades**. Se rellenan:
+
+* **1. Resumen general**: unas cifras (cuántos han enviado, quién falta, cuántos bloqueos y decisiones). **Reescríbelo
+  en 3 o 4 líneas** con lo más importante.
+* **2. Por áreas, decisiones y seguimiento**: un apartado por área con lo enviado y las aclaraciones respondidas; la
+  lista de **decisiones para el jueves** con su propuesta; y el **seguimiento de los acuerdos** de la semana anterior
+  (qué, quién, para cuándo y estado), más los más antiguos que sigan abiertos.
+
+Todo el texto se puede editar. **Guardar** lo guarda, **Descargar PDF** te da el informe en PDF y **Enviar a los
+socios** lo manda por correo a todos los socios (con el informe dentro del correo) y un aviso por WhatsApp. Si vuelves
+a generar el borrador cuando ya hay texto, o al enviar, el navegador te pide confirmación: generar de nuevo sustituye
+lo que hayas escrito a mano.
+
+### Jueves: los acuerdos de la reunión
+
+En **3. Acuerdos del jueves**, durante o después de la reunión, pulsa **Añadir un punto** por cada acuerdo: **Qué se
+acordó**, **Quién** se encarga y **Para cuándo**. Pulsa **Guardar acuerdos**. La semana siguiente aparecen **solos** en
+el informe, en el seguimiento.
+
+### Ajustes del informe semanal
+
+Solo administradores: botón **Ajustes del informe semanal** en el panel común.
+
+* **Socios**: con **Añadir socio**, elige la **Persona**, su **Área** (Comercial, Alquileres, Gestoría…) y su
+  **WhatsApp** (con prefijo si no es de España; vacío, solo correo). Nadie es socio hasta que lo añades aquí.
+* **Coordinación (opcional)**: **Quién coordina**. Déjalo vacío: el panel lo usan todos los socios. Si algún día eliges
+  a alguien que no es socio, también entra y recibe el informe.
+* **Recordatorio del lunes**: **Día**, **Hora del recordatorio** (09:00) y **Hora límite de entrega** (14:00).
+* **Enviar el recordatorio automáticamente**: viene **apagado**. Mientras lo esté, no sale nada solo; cualquier socio
+  puede enviarlo a mano desde **1. Envíos**. El aviso automático sale una sola vez por semana.
+
+Pulsa **Guardar**. Los WhatsApp salen por la línea de la empresa (la de **Ajustes de la plataforma → WhatsApp**) y
+todos los avisos quedan registrados.
 
 ## Comunicaciones con clientes
 
