@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Valuations;
 
+use App\Support\Brand;
+
 /**
  * The CLARTO report of one run, in the format chosen in the module («Formato del informe»):
  *  - compacta: two A4 pages, text first (this class);
@@ -18,21 +20,21 @@ final class ValuationReport
 
     public const DEFAULT_FORMAT = 'portada';
 
-    private const PETROL = '173D38';
+    private const PETROL = Brand::EMERALD;   // v1 names kept; values from the v2.0 identity
 
-    private const TERRA = 'BD7968';
+    private const TERRA = Brand::ORANGE;   // accent only: short rules, bullets, small marks
 
-    private const TERRA_TEXT = '9E5847';
+    private const TERRA_TEXT = Brand::ORANGE_TEXT;
 
-    private const TERRA_LIGHT = 'D99B8C';
+    private const TERRA_LIGHT = Brand::ORANGE_LIGHT;
 
-    private const IVORY = 'F5F1E9';
+    private const IVORY = Brand::SAND;
 
-    private const INK = '132A27';
+    private const INK = Brand::NAVY;
 
-    private const MUTED = '526663';
+    private const MUTED = Brand::MUTED;
 
-    private const LINE = 'D8D0C2';
+    private const LINE = Brand::LINE;
 
     private const LEFT = 48.0;
 
@@ -92,7 +94,7 @@ final class ValuationReport
         [$min, $max, $central] = [(float) $r['intervalo']['min'], (float) $r['intervalo']['max'], (float) $r['precio_central']];
         $barX = self::LEFT + 20;
         $barW = self::RIGHT - self::LEFT - 40;
-        $this->pdf->rect($barX, $top + 80, $barW, 6, self::TERRA_LIGHT);
+        $this->pdf->rect($barX, $top + 80, $barW, 6, Brand::BLUE);
         $mark = $barX + ($max > $min ? ($central - $min) / ($max - $min) : 0.5) * $barW;
         $this->pdf->rect($mark - 1.5, $top + 75, 3, 16, self::PETROL);
         $this->pdf->text($barX, $top + 104, 'Intervalo orientativo: '.ReportData::eur($min).' – '.ReportData::eur($max), 'bold', 9, self::INK);
@@ -147,7 +149,7 @@ final class ValuationReport
         $y = $top + 46;
         foreach ($lead as $line) {
             $y += 11.5;
-            $this->pdf->text(self::LEFT + 20, $y - 2.5, $line, 'italic', 8.8, self::TERRA_LIGHT);
+            $this->pdf->text(self::LEFT + 20, $y - 2.5, $line, 'italic', 8.8, 'E7EDEB');
         }
         $y += 6;
         foreach ($pillars as $i => $lines) {
@@ -183,7 +185,7 @@ final class ValuationReport
         }
         $this->pdf->addPage();
         $this->pdf->rect(0, 0, BrandPdf::W, 74, self::PETROL);
-        $this->pdf->jpeg(resource_path('valoraciones/logo-negativo.jpg'), self::LEFT - 8, 20, 180);
+        $this->pdf->vector(Brand::LOGO_NEGATIVE, self::LEFT, 21, 32);
         $this->pdf->textRight(self::RIGHT, 32, 'Ref. '.$this->d->reference(), 'bold', 9, self::TERRA_LIGHT);
         $this->pdf->textRight(self::RIGHT, 46, 'Informe de estimación · página '.$number.' de 2', 'regular', 8.5, 'E7EDEB');
         $this->pdf->line(self::LEFT, 800, self::RIGHT, 800, self::TERRA, 1);

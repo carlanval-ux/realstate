@@ -60,9 +60,9 @@
     .clp-zoom img { max-width: 100%; max-height: 100%; }
     .clp-mm { max-width: 100%; height: auto; }
     .clp-mm-wrap { overflow-x: auto; border: 1px solid var(--clp-line); border-radius: .75rem; padding: .75rem; background: #fff; }
-    .clp-mm-wrap .cl-mm-node { fill: #f0f7f6; stroke: #173D38; stroke-width: 1.4; }
-    .clp-mm-wrap .cl-mm-decision { fill: #fbf1ec; stroke: #BD7968; }
-    .clp-mm-wrap .cl-mm-label { font: 13px system-ui, sans-serif; fill: #12302c; }
+    .clp-mm-wrap .cl-mm-node { fill: #E6F3F1; stroke: #108474; stroke-width: 1.4; }
+    .clp-mm-wrap .cl-mm-decision { fill: #FFF4EC; stroke: #EF6500; }
+    .clp-mm-wrap .cl-mm-label { font: 13px system-ui, sans-serif; fill: #0B3C4D; }
     .clp-mm-wrap .cl-mm-elabel { font: 12px system-ui, sans-serif; fill: #8a4b16; }
     .clp-mm-wrap .cl-mm-edge { fill: none; stroke: #4b5563; stroke-width: 1.3; }
     .clp-mm-wrap .cl-mm-arrowhead { fill: #4b5563; }

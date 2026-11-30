@@ -241,8 +241,11 @@ Por qué esta vía:
   panel (una versión enviada ya no cambia).
 * El panel comprueba antes de enviar que **cada firmante tiene su campo de firma** en el documento.
 
-Límite conocido: el PDF es **texto sencillo** (títulos en negrita y número de página), **sin la maquetación de marca**
-de la identidad v2.0. Si quieres el diseño de marca, la vía es `POST /submissions/docx` con el `.docx` del
+Límite conocido: el PDF es **texto** con la **cabecera de la identidad v2.0** en cada página (logotipo CLARTO
+SOLUTIONS en vectores, filete verde con arranque naranja, títulos en verde y texto en azul marino, ver
+[identidad-v2.md](identidad-v2.md)), pero **sin la maquetación completa** de la plantilla
+`CLARTO_Acuerdo_colaboracion_inmobiliaria_v1`. Sigue siendo determinista (mismo texto, mismos bytes y hash) y las
+etiquetas de DocuSeal quedan igual. Si quieres el diseño completo, la vía es `POST /submissions/docx` con el `.docx` del
 generador usando variables `[[…]]`; DocuSeal compondría el documento y el panel ya no podría enseñar una vista previa
 idéntica byte a byte. **Sin verificar con la cuenta real**: que DocuSeal detecta bien las etiquetas en este PDF
 (se cierra con el primer envío de pruebas, ver abajo).

@@ -4,6 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ config('app.name', 'Boilerplate Laravel') }}</title>
+    {!! \App\Support\Brand::headLinks() !!}
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
 
     @fonts
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
@@ -12,16 +14,16 @@
 
     <style>
         :root {
-            /* Real-estate brand green. */
-            --brand-primary: #37956e;
-            --brand-deep: #246349;
-            --brand-emphasis: #2e7d5c;
-            --brand-on-dark: #43b786;
-            --canvas: #fafcfc;
+            /* CLARTO identity v2.0 (App\Support\Brand). */
+            --brand-primary: #108474;
+            --brand-deep: #094D43;
+            --brand-emphasis: #108474;
+            --brand-on-dark: #6DC1B1;
+            --canvas: #FFFDF9;
             --surface: #ffffff;
             --surface-sunken: #f1f5f5;
             --border: #dce4e4;
-            --ink: #2a3338;
+            --ink: #0B3C4D;
             --ink-muted: #626e74;
             --danger: #d23a2c;
             --success: #1f9d57;
@@ -35,7 +37,7 @@
             :root {
                 --canvas: #171c1f; --surface: #1f262a; --surface-sunken: #232c30;
                 --border: #2d353a; --ink: #ecf0f0; --ink-muted: #a5afb3;
-                --brand-emphasis: #43b786; --brand-deep: #43b786;
+                --brand-emphasis: #6DC1B1; --brand-deep: #6DC1B1;
                 --shadow-md: 0 10px 30px -12px rgba(0,0,0,.5); --shadow-lg: 0 40px 80px -30px rgba(0,0,0,.6);
             }
         }
@@ -61,7 +63,9 @@
         .cs-auth > * { position: relative; z-index: 1; }
 
         .cs-logo { display: inline-flex; margin-bottom: 1.4rem; }
-        .cs-logo svg { width: 44px; height: 44px; }
+        .cs-logo img { display: block; height: 52px; width: auto; }
+        @media (prefers-color-scheme: dark) { .cs-logo .cs-logo-light { display: none; } }
+        @media (prefers-color-scheme: light) { .cs-logo .cs-logo-dark { display: none; } }
 
         .cs-card {
             width: 100%; max-width: 27rem;

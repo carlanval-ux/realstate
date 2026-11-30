@@ -80,10 +80,15 @@ Resumen es del módulo real-estate-application: se añade con un render hook des
   `<clarto-com-{id}@…>`. Queda registrada como comunicación de ese correo (se ve en «Ver», con autor, fecha y estado)
   y, si el remitente es un contacto de la empresa, en su cronología. Si el SMTP falla, se avisa y queda «error».
   El correo sale en HTML (el contenido del editor, saneado) y con su versión en texto plano.
-- **Pie de correo** (botón en la bandeja): uno por persona y empresa. Hasta que se guarda, se propone uno con el nombre
-  y los datos de empresa del panel (nombre de la empresa, teléfono si está puesto en los ajustes del sitio, la dirección
-  del Correo saliente y la web de ese dominio); el panel no guarda cargo ni teléfono personal, así que cada cual los
-  añade al editarlo. Los administradores pueden editar el de cualquier persona del equipo.
+- **Pie de correo** (botón en la bandeja): uno por persona y empresa. Hasta que se guarda, se propone el de la
+  **identidad v2.0**: el nombre de la persona y debajo el pie de empresa guardado el 30/11/2026 (CLARTO SOLUTIONS,
+  «Lo complejo, claro.», actividad, «T. · E. · web», oficinas y aviso de confidencialidad), ordenado como la firma del
+  manual de marca. Esos datos están en `config/clarto.php` (`pie_correo` y `empresa.telefono`/`correo`). El panel no
+  guarda cargo ni teléfono personal, así que cada cual los añade al editarlo. Los administradores pueden editar el de
+  cualquier persona del equipo. Sin logotipo ni colores: el editor y el saneado solo dejan texto, negrita y enlaces
+  (`https`, `http`, `mailto`; no `tel:`). Los pies **ya guardados no se tocan**; para pasarlos al nuevo,
+  `php artisan clarto:pie-correo-v2 [--equipo=1]` los lista y con `--aplicar` los sustituye (también los escritos a
+  mano). Ver [identidad-v2.md](identidad-v2.md).
 - Cuando el cliente contesta a esa respuesta, el hilo la reconoce: misma categoría y área, y vuelve a quien tenía el
   correo asignado (con aviso).
 - **Asignar / Reasignar**: a cualquier persona del **personal de esa empresa** (nunca colaboradores ni otra empresa),

@@ -12,7 +12,6 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
-use Filament\Support\Colors\Color;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -38,11 +37,9 @@ class AppPanelProvider extends PanelProvider
             ->viteTheme('resources/css/filament/theme.css')
             ->brandName(config('app.name'))
             ->favicon(asset('favicon.svg'))
-            ->brandLogo(asset('brand/clarto-logo-color.png'))
-            ->darkModeBrandLogo(asset('brand/clarto-logo-negativo.png'))
-            ->brandLogoHeight('2.25rem')
-            ->font('DM Sans')
-            ->colors([...app(ThemeColors::class)->forSite(), 'primary' => Color::hex('#173D38')])
+            ->colors(app(ThemeColors::class)->forSite())
+            // CLARTO identity v2.0: logos, favicon, icons, font and colours (app/Filament/ClartoBrand.php).
+            ->plugin(\App\Filament\ClartoBrand::make())
             ->renderHook(PanelsRenderHook::GLOBAL_SEARCH_AFTER, fn (): string => Blade::render('@livewire(\'language-switcher\')'))
             ->sidebarCollapsibleOnDesktop()
             ->discoverResources(in: __DIR__.'/../../Filament/App/Resources', for: 'Liberu\RealEstate\Application\Filament\App\Resources')

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Support\Brand;
 use App\Valuations\GhlValuationSync;
 use App\Valuations\ReportData;
 use App\Valuations\ReportLink;
@@ -98,6 +99,6 @@ final class InformeEnlaceController
     {
         static $logo = null;
 
-        return $logo ??= 'data:image/jpeg;base64,'.base64_encode((string) file_get_contents(resource_path('valoraciones/logo-negativo.jpg')));
+        return $logo ??= 'data:image/svg+xml;base64,'.base64_encode((string) file_get_contents(public_path(Brand::LOGO_NEGATIVE)));
     }
 }

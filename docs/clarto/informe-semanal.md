@@ -121,7 +121,8 @@ añadir un botón «Proponer resumen» que rellene solo el apartado 1.
 
 ## Límites conocidos
 
-- El PDF es de solo texto (`App\Signing\SimplePdf`, el mismo de las vistas previas de firma): sin logotipo ni tablas.
+- El PDF es de texto (`App\Signing\SimplePdf`, el mismo de las vistas previas de firma), con la cabecera de la
+  identidad v2.0 (logotipo y filete) pero sin tablas.
 - El correo lleva el informe en el texto, no como adjunto (`Communications::send` no adjunta archivos).
 - «Generar borrador» y «Enviar a los socios» piden confirmación con el diálogo del navegador: en esta página, las
   ventanas de Filament de los botones del pie del formulario no llegan a pintarse.
