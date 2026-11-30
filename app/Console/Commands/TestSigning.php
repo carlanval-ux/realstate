@@ -379,14 +379,24 @@ final class TestSigning extends Command
      */
     private function collaborationAgreement(Team $team, int $actor, array &$calls, array &$created): void
     {
-        $forms = FormTemplate::query()->where('key', 'like', 'acuerdo-colaboracion-inmobiliaria-persona-%')->orderBy('key')->get()->keyBy(fn (FormTemplate $t) => $t->collaboratorKind());
-        [$fisica, $juridica] = [$forms['persona'] ?? null, $forms['empresa'] ?? null];
-        $this->check('acuerdo sembrado en dos versiones (persona física y jurídica), en borrador, PDF del panel', $fisica !== null && $juridica !== null
-            && $forms->every(fn (FormTemplate $t) => $t->status === 'borrador' && $t->source === 'panel' && ! $t->fictitious
-                && collect((array) $t->roles)->pluck('docuseal_role')->all() === ['COLABORADOR', 'CLARTO']));
-        if ($fisica === null || $juridica === null) {
+        // The real forms (seeded, then activated, used or versioned in the live panel) are only the source of the content:
+        // the run works on fictitious draft copies of them, and keeps the real ones out of the way (status «retirado»)
+        // inside its transaction, which is rolled back. So the result never depends on the live forms' state.
+        $real = FormTemplate::query()->where('key', 'like', 'acuerdo-colaboracion-inmobiliaria-persona-%')->orderBy('version')->get()
+            ->keyBy(fn (FormTemplate $t) => $t->collaboratorKind());
+        $this->check('acuerdo sembrado en dos versiones (persona física y jurídica), con los roles COLABORADOR y CLARTO', isset($real['persona'], $real['empresa'])
+            && $real->every(fn (FormTemplate $t) => ! $t->fictitious && collect((array) $t->roles)->pluck('docuseal_role')->all() === ['COLABORADOR', 'CLARTO']));
+        if (! isset($real['persona'], $real['empresa'])) {
             return;
         }
+        FormTemplate::query()->where('key', 'like', 'acuerdo-colaboracion-inmobiliaria-%')->update(['status' => 'retirado']);
+        $copy = function (FormTemplate $t, string $suffix): FormTemplate {
+            $c = $t->replicate(['used_at', 'created_at', 'updated_at']);
+            $c->forceFill(['key' => 'acuerdo-colaboracion-inmobiliaria-prueba-'.$suffix, 'version' => 1, 'status' => 'borrador', 'fictitious' => true])->save();
+
+            return $c;
+        };
+        [$fisica, $juridica] = [$copy($real['persona'], 'fisica'), $copy($real['empresa'], 'juridica')];
         $parties = Party::query()->count();
 
         // ── Fictitious collaborators, one of each type ─────────────────────────────────────────────────────────
@@ -480,10 +490,10 @@ final class TestSigning extends Command
                 && array_column($created['submitters'], 'role') === ['COLABORADOR', 'CLARTO'] && ! isset($created['submitters'][0]['values']));
             $this->check('solicitud enlazada al colaborador y a su equipo, sin propietario', $request->status === 'enviada' && filled($request->provider_submission_id)
                 && (int) $request->collaborator_id === $company->getKey() && (int) $request->team_id === (int) $team->getKey() && $request->party_id === null
-                && $request->template_key === 'acuerdo-colaboracion-inmobiliaria-persona-juridica' && $request->signers[0]->sign_url === 'https://docuseal.com/s/colab0');
+                && $request->template_key === 'acuerdo-colaboracion-inmobiliaria-prueba-juridica' && $request->signers[0]->sign_url === 'https://docuseal.com/s/colab0');
             $personal = Signing::make()->send(['template_id' => $fisica->getKey(), 'title' => $fisica->name, 'collaborator_id' => $person->getKey(), 'values' => ['fecha' => $values['fecha']],
                 'signers' => [['role' => 'colaborador', 'name' => 'Agente Ficticia Prueba', 'email' => 'agente.ficticia@example.com'], $signers[1]]], $actor);
-            $this->check('persona física enviada con su versión y sin escribir a mano sus datos', $personal->template_key === 'acuerdo-colaboracion-inmobiliaria-persona-fisica'
+            $this->check('persona física enviada con su versión y sin escribir a mano sus datos', $personal->template_key === 'acuerdo-colaboracion-inmobiliaria-prueba-fisica'
                 && $personal->values['colaborador_nif'] === '11111111H' && $calls['create'] === $before + 2);
             $this->check('ni contactos nuevos ni GoHighLevel: el colaborador no se convierte en propietario', Party::query()->count() === $parties
                 && Http::recorded(fn (HttpRequest $r) => str_contains($r->url(), 'leadconnectorhq') || str_contains($r->url(), 'gohighlevel'))->isEmpty());
