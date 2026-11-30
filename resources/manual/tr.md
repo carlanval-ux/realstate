@@ -411,9 +411,10 @@ acuerdos** düğmesine basın. Sonraki hafta raporun takip bölümünde **kendil
 
 Yalnızca yöneticiler: ortak paneldeki **Ajustes del informe semanal** düğmesi.
 
-* **Socios** (ortaklar): **Añadir socio** ile **Persona** (kişi), **Área** (Satış, Kiralama, Danışmanlık…) ve
-  **WhatsApp** numarasını seçin (İspanya dışındaysa ülke koduyla; boşsa yalnızca e-posta). Burada eklemediğiniz sürece
-  kimse ortak değildir.
+* **Socios** (ortaklar): **Añadir socio** ile **Persona** (kişi), **Área** (Satış, Kiralama, Danışmanlık…),
+  **WhatsApp** numarasını (İspanya dışındaysa ülke koduyla; boşsa yalnızca e-posta) ve **Idioma** (dil: Castellano,
+  English ya da Türkçe; boşsa profilindeki dil) seçin. Bildirimler, WhatsApp mesajları ve e-postalar o dilde gider;
+  ortak rapor İspanyolcadır. Burada eklemediğiniz sürece kimse ortak değildir.
 * **Coordinación (opcional)**: **Quién coordina** (koordinatör). Boş bırakın: paneli tüm ortaklar kullanır. Bir gün ortak
   olmayan birini seçerseniz o kişi de panele girer ve raporu alır.
 * **Recordatorio del lunes**: **Día** (gün), **Hora del recordatorio** (hatırlatma saati, 09:00) ve **Hora límite de

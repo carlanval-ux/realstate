@@ -951,8 +951,10 @@ el informe, en el seguimiento.
 
 Solo administradores: botón **Ajustes del informe semanal** en el panel común.
 
-* **Socios**: con **Añadir socio**, elige la **Persona**, su **Área** (Comercial, Alquileres, Gestoría…) y su
-  **WhatsApp** (con prefijo si no es de España; vacío, solo correo). Nadie es socio hasta que lo añades aquí.
+* **Socios**: con **Añadir socio**, elige la **Persona**, su **Área** (Comercial, Alquileres, Gestoría…), su
+  **WhatsApp** (con prefijo si no es de España; vacío, solo correo) y su **Idioma** (castellano, English o Türkçe;
+  vacío, el de su perfil). Avisos, WhatsApp y correos le llegan en ese idioma; el informe común va en castellano.
+  Nadie es socio hasta que lo añades aquí.
 * **Coordinación (opcional)**: **Quién coordina**. Déjalo vacío: el panel lo usan todos los socios. Si algún día eliges
   a alguien que no es socio, también entra y recibe el informe.
 * **Recordatorio del lunes**: **Día**, **Hora del recordatorio** (09:00) y **Hora límite de entrega** (14:00).

@@ -71,16 +71,16 @@ final class WeeklyUpdate extends Model
      *
      * @param  array<string, mixed>  $content
      */
-    public static function text(array $content, bool $withEmpty = true): string
+    public static function text(array $content, bool $withEmpty = true, ?string $locale = null): string
     {
         $date = fn ($d): string => filled($d) ? rescue(fn () => Carbon::parse($d)->format('d/m/Y'), (string) $d, report: false) : '';
         $rows = [
             'pendientes' => fn (array $i): string => (string) ($i['texto'] ?? ''),
             'previstos' => fn (array $i): string => (string) ($i['texto'] ?? ''),
             'hecho' => fn (array $i): string => (string) ($i['texto'] ?? ''),
-            'en_curso' => fn (array $i): string => trim((string) ($i['texto'] ?? '').(filled($i['fecha'] ?? null) ? ' ('.__('informe.texto.prevista', ['fecha' => $date($i['fecha'])]).')' : '')),
-            'bloqueos' => fn (array $i): string => trim((string) ($i['que'] ?? '').(filled($i['de_quien'] ?? null) ? ' → '.__('informe.texto.de_quien', ['quien' => $i['de_quien']]) : '')),
-            'decisiones' => fn (array $i): string => trim((string) ($i['tema'] ?? '').(filled($i['propuesta'] ?? null) ? ' · '.__('informe.texto.propuesta', ['propuesta' => $i['propuesta']]) : '')),
+            'en_curso' => fn (array $i): string => trim((string) ($i['texto'] ?? '').(filled($i['fecha'] ?? null) ? ' ('.__('informe.texto.prevista', ['fecha' => $date($i['fecha'])], $locale).')' : '')),
+            'bloqueos' => fn (array $i): string => trim((string) ($i['que'] ?? '').(filled($i['de_quien'] ?? null) ? ' → '.__('informe.texto.de_quien', ['quien' => $i['de_quien']], $locale) : '')),
+            'decisiones' => fn (array $i): string => trim((string) ($i['tema'] ?? '').(filled($i['propuesta'] ?? null) ? ' · '.__('informe.texto.propuesta', ['propuesta' => $i['propuesta']], $locale) : '')),
         ];
         $out = [];
         foreach ($rows as $section => $row) {
@@ -88,11 +88,11 @@ final class WeeklyUpdate extends Model
             if ($items === [] && (! $withEmpty || $section === 'hecho')) {   // «hecho»: only old updates have it
                 continue;
             }
-            $out[] = __('informe.paso.'.$section.'.titulo').':';
-            $out = array_merge($out, $items === [] ? ['- '.__('informe.texto.nada')] : array_map(fn ($t) => '- '.$t, $items));
+            $out[] = __('informe.paso.'.$section.'.titulo', [], $locale).':';
+            $out = array_merge($out, $items === [] ? ['- '.__('informe.texto.nada', [], $locale)] : array_map(fn ($t) => '- '.$t, $items));
         }
         if (filled($content['datos'] ?? null)) {
-            $out[] = __('informe.paso.datos.titulo').':';
+            $out[] = __('informe.paso.datos.titulo', [], $locale).':';
             $out[] = trim((string) $content['datos']);
         }
 

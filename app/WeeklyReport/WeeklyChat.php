@@ -35,7 +35,39 @@ final class WeeklyChat
     /** Words that say nothing about which task it is (for matching step 0 with last week's open items). */
     private const STOPWORDS = ['para', 'esta', 'este', 'esto', 'semana', 'sigue', 'seguimos', 'hecho', 'hecha', 'terminado', 'terminada', 'pendiente',
         'todavia', 'falta', 'cuando', 'pero', 'porque', 'sobre', 'desde', 'hasta', 'entre', 'tengo', 'tiene', 'tenemos', 'queda', 'quedo', 'pasada', 'anterior',
-        'viernes', 'lunes', 'martes', 'miercoles', 'jueves', 'sabado', 'domingo', 'manana', 'fecha', 'nueva', 'nuevo', 'cae', 'cancelado', 'cancelada'];
+        'viernes', 'lunes', 'martes', 'miercoles', 'jueves', 'sabado', 'domingo', 'manana', 'fecha', 'nueva', 'nuevo', 'cae', 'cancelado', 'cancelada',
+        'still', 'done', 'week', 'next', 'will', 'until', 'with', 'from', 'that', 'this', 'bitti', 'devam', 'hafta', 'sonra', 'gelecek', 'ediyor', 'yapildi', 'icin'];
+
+    /**
+     * What partners may write in English or Turkish (after normal(): lower case, no accents) → the Spanish word the
+     * conversation understands. ponytail: a fixed list; add a word here when a partner uses one it misses.
+     */
+    private const ALIASES = [
+        'si' => ['yes', 'y', 'yeah', 'yep', 'sure', 'okay', 'evet', 'tamam', 'olur', 'tamamdir'],
+        'enviar' => ['send', 'send it', 'gonder', 'gonderebilirsin'],
+        'nada' => ['nothing', 'none', 'nothing new', 'no news', 'n/a', 'yok', 'hic', 'hicbir sey', 'yok bir sey', 'bir sey yok', 'hicbiri'],
+        'no' => ['nope', 'hayir'],
+        'parar' => ['stop', 'dur', 'durdur'],
+        'ayuda' => ['help', 'yardim'],
+        'atras' => ['back', 'geri'],
+        'cambiar' => ['change', 'edit', 'degistir'],
+        'empezar' => ['start', 'begin', 'basla', 'baslat', 'baslayalim'],
+        'seguir' => ['continue', 'devam', 'devam et'],
+        'borrador' => ['draft', 'taslak'],
+        'original' => ['orijinal'],
+        'sin ia' => ['no ai', 'without ai', 'yapay zeka yok', 'yapay zekasiz', 'ai yok'],
+        'informe' => ['report', 'rapor'],
+        'mis acuerdos' => ['my agreements', 'agreements', 'anlasmalarim', 'anlasmalar', 'kararlarim'],
+        'cancelar' => ['cancel', 'iptal', 'vazgec'],
+        'sin fecha' => ['no date', 'tarih yok', 'tarihsiz'],
+        'no se' => ['dont know', 'i dont know', 'not sure', 'bilmiyorum', 'emin degilim'],
+        'nadie' => ['nobody', 'no one', 'kimse'],
+        'esta semana' => ['this week', 'bu hafta'],
+        'en curso' => ['in progress', 'ongoing', 'devam ediyor', 'suruyor'],
+    ];
+
+    /** Spoken name of each language, for the AI's instructions. */
+    private const LANGUAGE_NAMES = ['es' => 'castellano', 'en' => 'inglés', 'tr' => 'turco'];
 
     /** Seconds the AI may take: the queue worker stops a job at 60 (queue:work default). */
     public const AI_TIMEOUT = 30;
@@ -43,10 +75,18 @@ final class WeeklyChat
     /** More messages than this from one partner in an hour are not answered (a loop or a misuse). */
     public const PER_HOUR = 30;
 
+    /** Month names in Spanish, English and Turkish (with and without Turkish letters, as written) → month. */
     private const MONTHS = ['enero' => 1, 'febrero' => 2, 'marzo' => 3, 'abril' => 4, 'mayo' => 5, 'junio' => 6, 'julio' => 7, 'agosto' => 8,
-        'septiembre' => 9, 'setiembre' => 9, 'octubre' => 10, 'noviembre' => 11, 'diciembre' => 12];
+        'septiembre' => 9, 'setiembre' => 9, 'octubre' => 10, 'noviembre' => 11, 'diciembre' => 12,
+        'january' => 1, 'february' => 2, 'march' => 3, 'april' => 4, 'may' => 5, 'june' => 6, 'july' => 7, 'august' => 8, 'september' => 9,
+        'october' => 10, 'november' => 11, 'december' => 12,
+        'ocak' => 1, 'şubat' => 2, 'subat' => 2, 'mart' => 3, 'nisan' => 4, 'mayıs' => 5, 'mayis' => 5, 'haziran' => 6, 'temmuz' => 7,
+        'ağustos' => 8, 'agustos' => 8, 'eylül' => 9, 'eylul' => 9, 'ekim' => 10, 'kasım' => 11, 'kasim' => 11, 'aralık' => 12, 'aralik' => 12];
 
-    private const DAYS = ['lunes' => 1, 'martes' => 2, 'miercoles' => 3, 'jueves' => 4, 'viernes' => 5, 'sabado' => 6, 'domingo' => 7];
+    /** Weekday names (Spanish, English, Turkish; without accents, as normal() leaves them) → ISO day. */
+    private const DAYS = ['lunes' => 1, 'martes' => 2, 'miercoles' => 3, 'jueves' => 4, 'viernes' => 5, 'sabado' => 6, 'domingo' => 7,
+        'monday' => 1, 'tuesday' => 2, 'wednesday' => 3, 'thursday' => 4, 'friday' => 5, 'saturday' => 6, 'sunday' => 7,
+        'pazartesi' => 1, 'sali' => 2, 'carsamba' => 3, 'persembe' => 4, 'cuma' => 5, 'cumartesi' => 6, 'pazar' => 7];
 
     private const AI_SYSTEM = <<<'TXT'
         Eres el ayudante de redacción del informe semanal interno de una inmobiliaria. Recibes lo que un socio ha contestado a seis preguntas. Devuelve SOLO un objeto JSON, sin texto alrededor, con esta forma:
@@ -55,17 +95,24 @@ final class WeeklyChat
         - Separa cada cosa distinta en un punto propio de su apartado.
         - «pendientes» es lo que quedó de la semana anterior: cada punto dice qué era y cómo va (hecho, sigue y para cuándo, o se cae), tal como lo cuenta el socio.
         - «previstos» es lo que el socio tiene previsto hacer esta semana (no lo que ya hizo).
-        - Mejora la redacción: ortografía, mayúsculas, tildes y frases claras y breves, en castellano. Respeta el sentido y todas las cifras, nombres y fechas.
+        - Mejora la redacción: ortografía, mayúsculas, tildes y frases claras y breves, en el idioma que se indica (el del socio; no lo traduzcas). Respeta el sentido y todas las cifras, nombres y fechas.
         - No añadas nada que no esté en el texto: ni tareas, ni fechas, ni personas, ni cifras.
         - «fecha»: solo si el socio dice cuándo; conviértela a AAAA-MM-DD con la fecha de hoy que se indica. Si no lo dice, null.
         - «de_quien» y «propuesta»: solo si el socio lo dice; si no, null.
         - Si un apartado está vacío o dice «nada», devuelve una lista vacía (o null en «datos»).
         TXT;
 
+    private const AI_TRANSLATE = <<<'TXT'
+        Traduce al castellano los textos de este JSON del informe semanal interno de una inmobiliaria. Devuelve SOLO el JSON, con la misma forma, los mismos apartados y el mismo número de puntos en cada uno. No cambies las fechas (AAAA-MM-DD) ni los nombres de personas, calles o barrios. No añadas ni quites nada.
+        TXT;
+
     /** @var array<string, mixed> */
     private array $chat;
 
     private int $said = 0;
+
+    /** The partner's language (WeeklySettings::language): every message of the conversation goes in it. */
+    private string $lang;
 
     /**
      * @param  array{user_id: int, area: ?string, whatsapp: ?string}  $partner
@@ -75,6 +122,7 @@ final class WeeklyChat
         array $chat, private readonly Communication $message)
     {
         $this->chat = $chat;
+        $this->lang = $settings->language((int) $update->user_id);
     }
 
     /** Communication::created: a partner's WhatsApp with the agent on → handled in the queue, once the webhook has committed. */
@@ -129,7 +177,7 @@ final class WeeklyChat
     private function reply(): array
     {
         $text = mb_substr(trim((string) $this->message->body), 0, 2000);
-        $word = self::normal($text);
+        $word = self::canon(self::normal($text));
         $state = $this->chat['state'] ?? null;
 
         if ($word === 'parar') {
@@ -161,7 +209,7 @@ final class WeeklyChat
         if (in_array($word, ['mis acuerdos', 'acuerdos'], true)) {
             return $this->myAgreements();
         }
-        if (preg_match('/^\s*acuerdo\s*:(.*)$/isu', $text, $m)) {
+        if (preg_match('/^\s*(?:acuerdo|agreement|anla[sş]ma)\s*:(.*)$/isu', $text, $m)) {
             return $this->newAgreement(trim($m[1]));
         }
         if (! in_array($state, ['paso', 'pregunta', 'resumen'], true) && ! in_array($word, ['cambiar', 'empezar', 'seguir'], true)
@@ -186,7 +234,7 @@ final class WeeklyChat
     {
         $deadline = WeeklyReports::deadline($this->settings, CarbonImmutable::parse($this->update->week));
         $this->chat = ['state' => 'paso', 'paso' => 0, 'raw' => [], 'asked' => [], 'started_at' => now()->toIso8601String(), 'sin_ia' => $this->chat['sin_ia'] ?? false];
-        $this->say('agente.inicio', ['dia' => WeeklyReports::day($deadline), 'hora' => $deadline->format('H:i')]);
+        $this->say('agente.inicio', ['dia' => WeeklyReports::day($deadline, $this->lang), 'hora' => $deadline->format('H:i')]);
         if ($this->usesAi()) {
             $this->say('agente.aviso_ia');
         }
@@ -338,7 +386,14 @@ final class WeeklyChat
 
             return $this->chat;
         }
-        $this->store((array) $this->chat['content'], 'enviado');
+        // The common report is in Spanish: with the AI on, what an English or Turkish partner confirmed is saved translated
+        // (their version stays in the chat). Without it, or if it fails, it is saved as written.
+        $content = (array) $this->chat['content'];
+        $this->chat['traducido'] = false;
+        if ($this->lang !== 'es' && $this->usesAi() && ($spanish = $this->translate($content)) !== null) {
+            [$this->chat['original_enviado'], $this->chat['traducido'], $content] = [$content, true, $spanish];
+        }
+        $this->store($content, 'enviado');
         $this->chat['state'] = 'hecho';
         $late = now()->gt(WeeklyReports::deadline($this->settings, CarbonImmutable::parse($this->update->week)));
         $this->say($late ? 'agente.enviado_fuera' : 'agente.enviado', ['hora' => now()->timezone(WeeklyReports::TZ)->format('H:i'), 'nombre' => $this->firstName()]);
@@ -369,7 +424,7 @@ final class WeeklyChat
         }
         $this->chat['state'] = 'resumen';
         $head = ! empty($this->chat['ai']) ? 'agente.resumen_ia' : (! empty($this->chat['ai_failed']) ? 'agente.resumen_sin_ia' : 'agente.resumen');
-        $this->sayText(self::t($head)."\n".WeeklyUpdate::text(WeeklyUpdateForm::clean((array) $this->chat['content']), withEmpty: false)."\n\n".self::t('agente.opciones'));
+        $this->sayText($this->tr($head)."\n".WeeklyUpdate::text(WeeklyUpdateForm::clean((array) $this->chat['content']), withEmpty: false, locale: $this->lang)."\n\n".$this->tr('agente.opciones'));
 
         return $this->chat;
     }
@@ -463,7 +518,7 @@ final class WeeklyChat
                 }
                 $args = ['hora' => $deadline->format('H:i'), 'paso' => (string) (int) ($u->chat['paso'] ?? 0)];
                 $key = match ($state) { 'paso' => 'agente.plazo_seguir', 'pregunta', 'resumen' => 'agente.plazo_resumen', default => 'agente.plazo' };
-                $c = rescue(fn () => Communications::send($s->team_id, null, 'whatsapp', (string) $p['whatsapp'], self::t($key, $args),
+                $c = rescue(fn () => Communications::send($s->team_id, null, 'whatsapp', (string) $p['whatsapp'], self::t($key, $args, $s->language($p['user_id'])),
                     ['key' => "informe-plazo:{$s->team_id}:{$week->toDateString()}:{$p['user_id']}", 'source' => WeeklyReports::SOURCE, 'related' => $u]), report: true);
                 $sent += $c?->wasRecentlyCreated ? 1 : 0;
             }
@@ -509,14 +564,14 @@ final class WeeklyChat
             $updates = WeeklyUpdate::query()->with('user:id,name')->where('team_id', $team)->where('week', $week)->get();
             $missing = $updates->where('status', '!=', 'enviado')->map(fn ($u) => $u->user?->name)->filter()->implode(', ');
             $this->say('agente.informe_aun_no', ['n' => (string) $updates->where('status', 'enviado')->count(), 'total' => (string) $updates->count(),
-                'faltan' => $missing !== '' ? ' '.self::t('agente.informe_faltan', ['nombres' => $missing]) : '']);
+                'faltan' => $missing !== '' ? ' '.$this->tr('agente.informe_faltan', ['nombres' => $missing]) : '']);
             $report = $sent()->where('week', '<', $week)->orderByDesc('week')->first();
             if ($report === null) {
                 return $this->chat;
             }
         }
-        $this->sayText(self::t('agente.informe', ['semana' => WeeklyReports::date($report->week)])."\n\n".trim((string) $report->summary)."\n\n"
-            .self::t('agente.informe_enlace', ['enlace' => WeeklyReports::reportUrl($team, $report->week)]));
+        $this->sayText($this->tr('agente.informe', ['semana' => WeeklyReports::date($report->week)])."\n\n".trim((string) $report->summary)."\n\n"
+            .$this->tr('agente.informe_enlace', ['enlace' => WeeklyReports::reportUrl($team, $report->week)]));
 
         return $this->chat;
     }
@@ -531,9 +586,9 @@ final class WeeklyChat
 
             return $this->chat;
         }
-        $this->sayText(self::t('agente.acuerdos')."\n".$open->map(fn (WeeklyAgreement $a): string => '- '.$a->what
-            .($a->due_on ? ' ('.self::t('agente.para', ['fecha' => WeeklyReports::date($a->due_on)]).')' : '')
-            .' · '.__('informe.acuerdo.estado.'.$a->status, [], 'es'))->implode("\n"));
+        $this->sayText($this->tr('agente.acuerdos')."\n".$open->map(fn (WeeklyAgreement $a): string => '- '.$a->what
+            .($a->due_on ? ' ('.$this->tr('agente.para', ['fecha' => WeeklyReports::date($a->due_on)]).')' : '')
+            .' · '.__('informe.acuerdo.estado.'.$a->status, [], $this->lang))->implode("\n"));
 
         return $this->chat;
     }
@@ -618,7 +673,7 @@ final class WeeklyChat
             $this->say('agente.acuerdo_fecha');
         } else {
             $this->say('agente.acuerdo_confirmar', ['que' => $a['que'], 'quien' => $members[(int) $a['quien']] ?? '—',
-                'fecha' => $a['fecha'] !== '' ? self::t('agente.para', ['fecha' => WeeklyReports::date($a['fecha'])]) : self::t('agente.sin_fecha')]);
+                'fecha' => $a['fecha'] !== '' ? $this->tr('agente.para', ['fecha' => WeeklyReports::date($a['fecha'])]) : $this->tr('agente.sin_fecha')]);
         }
 
         return $this->chat;
@@ -651,7 +706,7 @@ final class WeeklyChat
     private function askAi(array $raw): ?array
     {
         $today = $this->today();
-        $user = 'Hoy es '.WeeklyReports::day($today).' ('.$today->toDateString().").\n";
+        $user = 'Hoy es '.WeeklyReports::day($today, 'es').' ('.$today->toDateString().'). Idioma del socio: '.self::LANGUAGE_NAMES[$this->lang].".\n";
         foreach (self::STEPS as $n => $step) {
             $user .= "\n".$n.'. '.__('informe.paso.'.$step.'.titulo', [], 'es').":\n".(filled($raw[$step] ?? null) ? $raw[$step] : 'nada')."\n";
         }
@@ -664,6 +719,69 @@ final class WeeklyChat
 
             return null;
         }
+    }
+
+    /**
+     * What an English or Turkish partner confirmed, translated into Spanish for the common report by the same free model,
+     * one attempt with the time limit. Null when anything is off (go on and save it as written).
+     *
+     * @param  array<string, mixed>  $content
+     * @return array<string, mixed>|null
+     */
+    private function translate(array $content): ?array
+    {
+        $content = WeeklyUpdateForm::clean($content);
+        try {
+            $reply = AiClient::forReading()->complete('writing', self::AI_TRANSLATE, (string) json_encode($content, JSON_UNESCAPED_UNICODE), paidFallback: false, timeout: self::AI_TIMEOUT);
+
+            return self::validTranslation($reply['content'], $content);
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
+    }
+
+    /**
+     * The translation takes only the texts: same sections, same number of points, the dates of the original. Anything
+     * else (missing or extra points, empty texts, too long) and it is not used.
+     *
+     * @param  array<string, mixed>  $original  as WeeklyUpdate::content
+     * @return array<string, mixed>|null
+     */
+    public static function validTranslation(string $reply, array $original): ?array
+    {
+        if (! preg_match('/\{.*\}/s', $reply, $m) || ! is_array($data = json_decode($m[0], true))) {
+            return null;
+        }
+        $texts = ['pendientes' => ['texto'], 'previstos' => ['texto'], 'hecho' => ['texto'], 'en_curso' => ['texto'], 'bloqueos' => ['que', 'de_quien'], 'decisiones' => ['tema', 'propuesta']];
+        $out = $original;
+        foreach ($texts as $section => $keys) {
+            $items = $data[$section] ?? [];
+            if (! is_array($items) || count($items) !== count((array) ($original[$section] ?? []))) {
+                return null;
+            }
+            foreach (array_values($items) as $i => $item) {
+                foreach ($keys as $key) {
+                    $was = $original[$section][$i][$key] ?? null;
+                    $now = is_array($item) ? ($item[$key] ?? null) : null;
+                    if (filled($was) && (! is_string($now) || trim($now) === '' || mb_strlen($now) > 1000)) {
+                        return null;
+                    }
+                    if (filled($was)) {
+                        $out[$section][$i][$key] = trim($now);
+                    }
+                }
+            }
+        }
+        if (filled($original['datos'] ?? null)) {
+            if (! is_string($data['datos'] ?? null) || trim($data['datos']) === '' || mb_strlen($data['datos']) > 3000) {
+                return null;
+            }
+            $out['datos'] = trim($data['datos']);
+        }
+
+        return $out;
     }
 
     /**
@@ -732,7 +850,8 @@ final class WeeklyChat
             }, self::pieces($raw['en_curso'] ?? '')),
             'bloqueos' => array_map(fn ($p) => ['que' => $cut($p), 'de_quien' => null], self::pieces($raw['bloqueos'] ?? '')),
             'decisiones' => array_map(function ($p) use ($cut) {
-                $parts = preg_split('/[\s,.;:]*\b(?:propongo|mi propuesta(?: es)?|propuesta|yo dir[ií]a|sugiero)\b[\s:]*/iu', $p, 2) ?: [$p];
+                $parts = preg_split('/[\s,.;:]*(?<![\p{L}])(?:propongo|mi propuesta(?: es)?|propuesta|yo dir[ií]a|sugiero|i propose|my proposal(?: is)?|proposal|i suggest|i would say'
+                    .'|[öo]nerim|[öo]neriyorum|[öo]neri|teklifim|teklif)(?![\p{L}])[\s:]*/iu', $p, 2) ?: [$p];
 
                 return ['tema' => $cut($parts[0] !== '' ? $parts[0] : $p), 'propuesta' => isset($parts[1]) && trim($parts[1]) !== '' ? $cut($parts[1]) : null];
             }, self::pieces($raw['decisiones'] ?? '')),
@@ -745,22 +864,24 @@ final class WeeklyChat
     {
         $parts = array_map(fn (string $p): string => trim((string) preg_replace('/^\s*(?:[-*•·]|\d+[.)])\s*/u', '', $p)), preg_split('/\R|;|•/u', (string) $text) ?: []);
 
-        return array_values(array_filter($parts, fn (string $p): bool => $p !== '' && ! self::isNothing(self::normal($p))));
+        return array_values(array_filter($parts, fn (string $p): bool => $p !== '' && ! self::isNothing(self::canon(self::normal($p)))));
     }
 
-    /** How many separate things a text holds at most (lines, sentences, commas, «y»): the AI may not return more. */
+    /** How many separate things a text holds at most (lines, sentences, commas, «y» / «and» / «ve»): the AI may not return more. */
     public static function things(?string $text): int
     {
         if (self::pieces($text) === []) {
             return 0;
         }
 
-        return count(array_filter(preg_split('/\R|[;.•,]|\s+(?:y|e)\s+/u', (string) $text) ?: [], fn (string $p): bool => trim($p) !== ''));
+        return count(array_filter(preg_split('/\R|[;.•,]|\s+(?:y|e|and|ve)\s+/u', (string) $text) ?: [], fn (string $p): bool => trim($p) !== ''));
     }
 
     /**
-     * The first date in a Spanish text («12/12», «12 de diciembre», «el viernes», «el lunes que viene», «mañana», «fin
-     * de mes») and the text without it. Dates without a year that would fall before this week are next year's.
+     * The first date in a text in Spanish, English or Turkish («12/12», «12 de diciembre», «December 12», «12 Aralık»,
+     * «el viernes», «next Friday», «cumaya kadar», «el lunes que viene», «mañana» / «tomorrow» / «yarın», «fin de mes»
+     * / «end of the month» / «ay sonu») and the text without it. Day before month in «12/01». Dates without a year that
+     * would fall before this week are next year's.
      *
      * @return array{0: ?string, 1: string}
      */
@@ -768,31 +889,31 @@ final class WeeklyChat
     {
         $today = CarbonImmutable::parse($today)->startOfDay();
         $week = CarbonImmutable::parse($week)->startOfDay();
-        $pre = '(?:[\s,]*(?:para|antes\s+del?|hasta(?:\s+el)?|como\s+muy\s+tarde|el|la|del?)\b)*\s*';
+        $pre = '(?:[\s,]*(?:para|antes\s+del?|hasta(?:\s+el)?|como\s+muy\s+tarde|el|la|del?|by|on|for|until|before|due)\b)*\s*';
         $b = '(?<![\p{L}\d])';
         $e = '(?![\p{L}\d])';
-        $months = implode('|', array_keys(self::MONTHS));
+        $tr = '\p{L}{0,6}';   // Turkish suffixes: «cumaya», «yarına», «Aralık'a»
+        $months = implode('|', array_map(fn (string $m): string => preg_quote($m, '/'), array_keys(self::MONTHS)));
+        $month = fn (string $name): int => self::MONTHS[mb_strtolower($name)] ?? self::MONTHS[Str::lower(Str::ascii($name))] ?? 0;
         $year = function (int $m, int $d, ?string $y) use ($today): ?CarbonImmutable {
             $yy = $y === null ? $today->year : (strlen($y) === 2 ? 2000 + (int) $y : (int) $y);
 
-            return checkdate($m, $d, $yy) ? CarbonImmutable::create($yy, $m, $d) : null;
+            return $m > 0 && checkdate($m, $d, $yy) ? CarbonImmutable::create($yy, $m, $d) : null;
         };
+        $nextYear = fn (?CarbonImmutable $d, ?string $y): ?CarbonImmutable => $d !== null && $y === null && $d->lt($week) ? $d->addYear() : $d;
+        // «salı» only with the Turkish ı: «sali» would also catch the Spanish «salida» («precio de salida»).
+        $days = 'cumartesi|pazartesi|[çc]ar[şs]amba|per[şs]embe|salı|cuma|pazar|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo'
+            .'|monday|tuesday|wednesday|thursday|friday|saturday|sunday';
         $patterns = [
-            "{$b}(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?{$e}" => function (array $m) use ($year, $week): ?CarbonImmutable {
-                $d = $year((int) $m[2], (int) $m[1], $m[3] ?? null);
-
-                return $d !== null && ! isset($m[3]) && $d->lt($week) ? $d->addYear() : $d;
-            },
-            "{$b}(\d{1,2})\s+de\s+({$months})(?:\s+de\s+(\d{4}))?{$e}" => function (array $m) use ($year, $week): ?CarbonImmutable {
-                $d = $year(self::MONTHS[Str::lower($m[2])], (int) $m[1], $m[3] ?? null);
-
-                return $d !== null && ! isset($m[3]) && $d->lt($week) ? $d->addYear() : $d;
-            },
-            "{$b}pasado\s+ma[nñ]ana{$e}" => fn () => $today->addDays(2),
-            "{$b}ma[nñ]ana{$e}" => fn () => $today->addDay(),
-            "{$b}hoy{$e}" => fn () => $today,
-            "{$b}fin(?:al)?\s+de(?:l)?\s+mes{$e}" => fn () => $today->endOfMonth()->startOfDay(),
-            "{$b}(pr[oó]ximo\s+)?(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)(\s+que\s+viene|\s+de\s+la\s+semana\s+que\s+viene)?{$e}" => function (array $m) use ($today): CarbonImmutable {
+            "{$b}(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?{$e}" => fn (array $m) => $nextYear($year((int) $m[2], (int) $m[1], $m[3] ?? null), $m[3] ?? null),
+            "{$b}(\d{1,2})(?:st|nd|rd|th|\.)?\s+(?:de\s+|of\s+)?({$months}){$tr}(?:,?\s+(?:de\s+)?(\d{4}))?{$e}"
+                => fn (array $m) => $nextYear($year($month($m[2]), (int) $m[1], $m[3] ?? null), $m[3] ?? null),
+            "{$b}({$months})\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?{$e}" => fn (array $m) => $nextYear($year($month($m[1]), (int) $m[2], $m[3] ?? null), $m[3] ?? null),
+            "{$b}(?:pasado\s+ma[nñ]ana|day\s+after\s+tomorrow|yar[ıi]ndan\s+sonra|[öo]b[üu]r\s+g[üu]n{$tr}){$e}" => fn () => $today->addDays(2),
+            "{$b}(?:ma[nñ]ana|tomorrow|yar[ıi]n{$tr}){$e}" => fn () => $today->addDay(),
+            "{$b}(?:hoy|today|bug[üu]n{$tr}){$e}" => fn () => $today,
+            "{$b}(?:fin(?:al)?\s+de(?:l)?\s+mes|end\s+of\s+(?:the\s+)?month|ay\s+sonu{$tr}){$e}" => fn () => $today->endOfMonth()->startOfDay(),
+            "{$b}(pr[oó]ximo\s+|next\s+|gelecek\s+|haftaya\s+|[öo]n[üu]m[üu]zdeki\s+)?({$days}){$tr}(?:\s+kadar)?(\s+que\s+viene|\s+de\s+la\s+semana\s+que\s+viene|\s+next\s+week)?{$e}" => function (array $m) use ($today): CarbonImmutable {
                 $target = self::DAYS[Str::lower(Str::ascii($m[2]))];
                 $date = $today->addDays((($target - $today->dayOfWeekIso) + 7) % 7 ?: 7);
                 if (filled($m[1] ?? null) || filled($m[3] ?? null)) {
@@ -830,7 +951,22 @@ final class WeeklyChat
 
     private static function normal(string $text): string
     {
-        return trim((string) preg_replace('/\s+/', ' ', Str::lower(Str::ascii($text))), " \t.!?¡¿,;:'\"");
+        return trim((string) preg_replace(['/\s+/', "/['’]/"], [' ', ''], Str::lower(Str::ascii($text))), " \t.!?¡¿,;:\"");
+    }
+
+    /** English and Turkish words (ALIASES) → the Spanish word the conversation understands; «change 2» → «cambiar 2». */
+    private static function canon(string $normal): string
+    {
+        if (preg_match('/^(.+?)\s*([0-5])$/', $normal, $m) && in_array($m[1], ['cambiar', ...self::ALIASES['cambiar']], true)) {
+            return 'cambiar '.$m[2];
+        }
+        foreach (self::ALIASES as $word => $aliases) {
+            if (in_array($normal, $aliases, true)) {
+                return $word;
+            }
+        }
+
+        return $normal;
     }
 
     private static function isNothing(string $normal): bool
@@ -854,7 +990,7 @@ final class WeeklyChat
     /** @param array<string, string> $replace */
     private function say(string $key, array $replace = [], ?string $after = null): void
     {
-        $this->sayText(self::t($key, $replace).($after !== null ? ' '.self::t($after) : ''));
+        $this->sayText($this->tr($key, $replace).($after !== null ? ' '.$this->tr($after) : ''));
     }
 
     /** Through the shared log (Comunicaciones, origin informe-semanal), one key per incoming message and reply. Never throws. */
@@ -891,8 +1027,14 @@ final class WeeklyChat
     }
 
     /** @param array<string, string> $replace */
-    private static function t(string $key, array $replace = []): string
+    private static function t(string $key, array $replace = [], string $locale = 'es'): string
     {
-        return (string) __('informe.'.$key, $replace, 'es');
+        return (string) __('informe.'.$key, $replace, $locale);
+    }
+
+    /** @param array<string, string> $replace in the partner's language */
+    private function tr(string $key, array $replace = []): string
+    {
+        return self::t($key, $replace, $this->lang);
     }
 }

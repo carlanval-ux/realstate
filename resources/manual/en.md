@@ -414,8 +414,9 @@ following week they appear **by themselves** in the report's follow-up.
 Administrators only: **Ajustes del informe semanal** button in the shared panel.
 
 * **Socios** (partners): with **Añadir socio**, choose the **Persona**, their **Área** (Sales, Rentals, Administration…)
-  and their **WhatsApp** (with the country prefix if it is not Spanish; empty means e-mail only). Nobody is a partner
-  until you add them here.
+  their **WhatsApp** (with the country prefix if it is not Spanish; empty means e-mail only) and their **Idioma**
+  (language: Castellano, English or Türkçe; empty means their profile's). Notices, WhatsApps and e-mails reach them in
+  that language; the common report is in Spanish. Nobody is a partner until you add them here.
 * **Coordinación (opcional)**: **Quién coordina**. Leave it empty: the panel is used by all the partners. If you ever
   pick someone who is not a partner, they also get access and receive the report.
 * **Recordatorio del lunes**: **Día**, **Hora del recordatorio** (09:00) and **Hora límite de entrega** (deadline,

@@ -21,6 +21,6 @@ final class WeeklyReport extends Model
     /** What is sent and exported: summary first, then the body. */
     public function fullText(): string
     {
-        return trim(__('informe.texto.resumen')."\n".trim((string) $this->summary)."\n\n".trim((string) $this->body));
+        return trim(__('informe.texto.resumen', [], 'es')."\n".trim((string) $this->summary)."\n\n".trim((string) $this->body));
     }
 }
