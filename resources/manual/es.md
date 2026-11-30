@@ -591,7 +591,11 @@ El panel lee el buzón general de la empresa (info@clarto.es) y reparte cada cor
 responde, reenvía, marca como leído, mueve ni borra nada del buzón. Empieza por los correos que llegan desde que se
 activa; los anteriores no se importan.
 
-Menú **Venta y alquiler → Correo entrante**. Arriba hay cuatro bandejas:
+Menú **Venta y alquiler → Correo entrante**. El panel lee el buzón solo, cada pocos minutos. Si esperas un correo y no
+quieres esperar, pulsa **Actualizar ahora** (arriba): lee el buzón en ese momento y te dice cuántos correos nuevos han
+llegado.
+
+Arriba hay cuatro bandejas:
 
 * **Pendiente de revisar**: lo que el panel no ha sabido clasificar con seguridad, con una categoría **Sugerido**.
   **Confirmar** acepta la sugerencia. **Clasificar** le deja elegir **Categoría**, **Área** y **Contacto**. En

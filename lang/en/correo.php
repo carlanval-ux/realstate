@@ -43,7 +43,7 @@ return [
         'asignar' => 'Staff of this company. They will see the message in «Assigned to me» (text and attachments included), can reply or pass it on, and get a notice by e-mail and in the panel.',
     ],
     'accion' => ['ver' => 'View', 'confirmar' => 'Confirm', 'clasificar' => 'Classify', 'reclasificar' => 'Reclassify', 'atendido' => 'Handled',
-        'responder' => 'Reply', 'enviar' => 'Send reply', 'asignar' => 'Assign', 'reasignar' => 'Reassign', 'abrir' => 'Open the message'],
+        'responder' => 'Reply', 'actualizar' => 'Refresh now', 'enviar' => 'Send reply', 'asignar' => 'Assign', 'reasignar' => 'Reassign', 'abrir' => 'Open the message'],
     'aviso' => ['hecho' => 'Done', 'guardado' => 'Settings saved', 'enviado' => 'Reply sent', 'asignado' => 'Assigned and notified'],
     'error' => [
         'sin_sugerencia' => 'There is no suggestion to confirm.', 'categoria' => 'Invalid category or area.', 'contacto' => 'That contact belongs to another company.',
