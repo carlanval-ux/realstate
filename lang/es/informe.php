@@ -64,6 +64,7 @@ return [
         'enviado' => 'Enviado',
         'recordado' => 'Último recordatorio',
         'aclaraciones' => 'Aclaraciones',
+        'whatsapp_recibidos' => 'WhatsApp recibidos',
     ],
 
     'estado' => [
@@ -126,6 +127,7 @@ return [
         'recordar' => 'Recordar',
         'recordar_ayuda' => 'Se envía a :nombre por correo y por WhatsApp, con el enlace a su formulario.',
         'ver' => 'Ver',
+        'whatsapp_recibido' => 'Mensaje por WhatsApp (:fecha)',
         'pedir_aclaracion' => 'Pedir aclaración',
         'resumen' => '1. Resumen general',
         'resumen_ayuda' => 'Tres o cuatro líneas con lo más importante de la semana. El borrador trae cifras; reescríbelo con tus palabras.',

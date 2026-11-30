@@ -96,6 +96,8 @@ final class TestWeeklyReport extends Command
     private function scenarios(): void
     {
         $tag = Str::lower(Str::random(6));
+        // Only the fictitious company counts: real companies with the reminder on are switched off (rolled back with the rest).
+        WeeklySettings::query()->update(['enabled' => false]);
         $owner = $this->newUser('Titular Ficticia');
         $team = Team::withoutEvents(fn () => Team::query()->forceCreate(['user_id' => $owner->id, 'name' => 'Asesoría Ficticia '.$tag, 'personal_team' => false]));
         $this->role($owner, $team, 'admin');
@@ -309,6 +311,29 @@ final class TestWeeklyReport extends Command
         $this->wahaStatus = 'WORKING';
         WhatsAppLine::query()->where('team_id', $teamId)->update(['status' => WhatsAppLine::WORKING]);
 
+        // ── A partner answers on WhatsApp: internal, never the resolution queue, never GoHighLevel ────────────
+        config(['whatsapp.webhook_hmac_key' => 'hmac-prueba', 'whatsapp.connector_key' => 'conector-prueba']);
+        $session = (string) WhatsAppLine::query()->where('team_id', $teamId)->value('session');
+        config(['ghl.token' => 'token-prueba']);   // GHL «configured»: any call to it would show up as a stray request below
+        $sent = $this->partnerWhatsApp($session, '34600000102@c.us', 'Bruno ficticio: os cuento las mejoras por aquí');
+        config(['ghl.token' => null]);
+        $msg = Communication::query()->where('team_id', $teamId)->where('provider_id', $sent['payload']['id'])->first();
+        $own = WeeklyUpdate::query()->where(['team_id' => $teamId, 'week' => WeeklyReports::week()->toDateString(), 'user_id' => $bruno->id])->first();
+        $this->check('WhatsApp de un socio: se guarda como «informe-semanal», recibido, sin contacto y fuera de «por vincular»', $msg !== null
+            && $msg->source === WeeklyReports::SOURCE && $msg->status === 'recibido' && $msg->party_id === null && $msg->candidates === null
+            && $msg->phone === '+34600000102' && $msg->status !== Communication::UNLINKED, json_encode($msg?->only(['source', 'status', 'party_id', 'candidates', 'phone'])));
+        $this->check('WhatsApp de un socio: queda en sus novedades de la semana y el panel común lo enseña', $own !== null && $msg?->related_type === $own->getMorphClass()
+            && $msg->related_id === (string) $own->getKey() && $own->whatsappMessages()->pluck('body')->all() === ['Bruno ficticio: os cuento las mejoras por aquí']);
+        $stranger = $this->partnerWhatsApp($session, '34699000777@c.us', 'Hola, ¿tenéis pisos?');
+        $this->check('WhatsApp de un socio con GHL configurado: no se llama a GoHighLevel', collect(Http::recorded())->reject(fn (array $p) => str_starts_with($p[0]->url(), 'http://waha.prueba:3000/'))->isEmpty());
+        $this->check('WhatsApp de quien no es socio: sigue yendo a «por vincular», como siempre', Communication::query()->where('provider_id', $stranger['payload']['id'])
+            ->where('status', Communication::UNLINKED)->where('source', '!=', WeeklyReports::SOURCE)->exists());
+        Team::query()->whereKey($teamId)->update(['created_at' => '1970-01-02 00:00:00']);   // the connector asks about the oldest company
+        $excluded = fn (string $phone): mixed => json_decode((string) app(HttpKernel::class)->handle(Request::create('/api/v1/conector/excluido', 'POST', ['telefono' => $phone], [], [],
+            ['HTTP_X_CONECTOR_CLAVE' => 'conector-prueba', 'HTTP_ACCEPT' => 'application/json']))->getContent(), true)['excluido'] ?? null;
+        $this->check('conector GHL: los socios están excluidos (en cualquier formato) y los demás no', Team::query()->oldest()->value('id') == $teamId
+            && $excluded('600 000 101') === true && $excluded('+34600000102') === true && $excluded('+34699000777') === false);
+
         // ── Screens over HTTP and isolation between companies ─────────────────────────────────────────────────
         $other = Team::withoutEvents(fn () => Team::query()->forceCreate(['user_id' => $owner->id, 'name' => 'Otra Ficticia '.$tag, 'personal_team' => false]));
         $this->check('otra empresa: allí no es socia', ! WeeklyReports::isPartner($ana, $other->id) && WeeklyUpdate::query()->where('team_id', $other->id)->doesntExist());
@@ -386,6 +411,18 @@ final class TestWeeklyReport extends Command
         Auth::logout();
 
         return $status;
+    }
+
+    /** @return array<string, mixed> the WAHA «message» event, delivered signed through the real webhook route */
+    private function partnerWhatsApp(string $session, string $from, string $body): array
+    {
+        $event = ['id' => 'evt-'.Str::random(16), 'event' => 'message', 'session' => $session,
+            'payload' => ['id' => 'false_'.$from.'_'.Str::upper(Str::random(20)), 'timestamp' => now()->timestamp, 'from' => $from, 'fromMe' => false, 'body' => $body, 'hasMedia' => false]];
+        $json = (string) json_encode($event);
+        app(HttpKernel::class)->handle(Request::create('/api/v1/whatsapp/webhook', 'POST', [], [], [],
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_X_WEBHOOK_HMAC' => hash_hmac('sha512', $json, 'hmac-prueba')], $json));
+
+        return $event;
     }
 
     private function throws(callable $fn): bool

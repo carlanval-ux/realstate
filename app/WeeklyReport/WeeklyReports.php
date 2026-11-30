@@ -11,6 +11,7 @@ use App\Models\ImprovementRequest;
 use App\Models\User;
 use App\Modules\ClartoModules;
 use App\Signing\SimplePdf;
+use App\WhatsApp\Phone;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -85,6 +86,36 @@ final class WeeklyReports
     public static function isPartner(?User $user, int|string|null $teamId): bool
     {
         return $user !== null && WeeklySettings::forTeam($teamId)->partner((int) $user->getKey()) !== null;
+    }
+
+    /**
+     * The company's partner whose WhatsApp is $phone (any format), or null.
+     *
+     * @return array{user_id: int, area: ?string, whatsapp: ?string}|null
+     */
+    public static function partnerByPhone(int|string|null $teamId, ?string $phone): ?array
+    {
+        $phone = Phone::e164($phone);
+        if ($teamId === null || $phone === null) {
+            return null;
+        }
+
+        return collect(WeeklySettings::forTeam($teamId)->partnerList())->first(fn (array $p): bool => Phone::e164($p['whatsapp']) === $phone);
+    }
+
+    /**
+     * A WhatsApp from a partner is internal: it is not a client's message, so it never waits in the resolution queue
+     * (and never reaches GoHighLevel). It is kept on the partner's update of the week, where the shared panel shows it.
+     *
+     * @param  array{user_id: int, area: ?string, whatsapp: ?string}  $partner
+     * @return array<string, mixed> attributes of the received Communication
+     */
+    public static function inboundAttributes(int|string $teamId, array $partner): array
+    {
+        $update = WeeklyUpdate::query()->firstOrCreate(['team_id' => $teamId, 'week' => self::week()->toDateString(), 'user_id' => $partner['user_id']], ['area' => $partner['area']]);
+
+        return ['source' => self::SOURCE, 'party_id' => null, 'status' => 'recibido', 'candidates' => null,
+            'related_type' => $update->getMorphClass(), 'related_id' => (string) $update->getKey()];
     }
 
     /** @return array<int, string> the company's people (id => name), for the settings and the agreements */

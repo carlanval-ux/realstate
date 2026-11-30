@@ -210,6 +210,8 @@ final class WeeklyReportPage extends Page implements HasTable
                 TextColumn::make('clarifications')->label(__('informe.campo.aclaraciones'))
                     ->state(fn (WeeklyUpdate $record) => count((array) $record->clarifications) === 0 ? '—'
                         : __('informe.aclaracion.cuenta', ['n' => count((array) $record->clarifications), 'p' => $record->pendingClarifications()])),
+                TextColumn::make('whatsapp')->label(__('informe.campo.whatsapp_recibidos'))
+                    ->state(fn (WeeklyUpdate $record) => $record->whatsappMessages()->count() ?: '—'),
             ])
             ->headerActions([
                 Action::make('recordar_todos')->label(__('informe.coord.recordar_todos'))->icon('heroicon-m-bell-alert')
@@ -218,11 +220,13 @@ final class WeeklyReportPage extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('ver')->label(__('informe.coord.ver'))->icon('heroicon-m-eye')->color('gray')
-                    ->visible(fn (WeeklyUpdate $record) => $record->status !== 'pendiente')
+                    ->visible(fn (WeeklyUpdate $record) => $record->status !== 'pendiente' || $record->whatsappMessages()->isNotEmpty())
                     ->modalHeading(fn (WeeklyUpdate $record) => ($record->user?->name ?? '').' · '.($record->area ?? ''))
                     ->modalContent(fn (WeeklyUpdate $record) => new HtmlString('<div style="white-space:pre-wrap">'.e(WeeklyUpdate::text((array) $record->content)
                         .collect((array) $record->clarifications)->map(fn ($c) => "\n\n".__('informe.aclaracion.titulo').' — '.($c['point'] ?? '')."\n".($c['question'] ?? '')
-                            ."\n→ ".(filled($c['answer'] ?? null) ? $c['answer'] : __('informe.aclaracion.sin_respuesta')))->implode('')).'</div>'))
+                            ."\n→ ".(filled($c['answer'] ?? null) ? $c['answer'] : __('informe.aclaracion.sin_respuesta')))->implode('')
+                        .$record->whatsappMessages()->map(fn ($m) => "\n\n".__('informe.coord.whatsapp_recibido', ['fecha' => $m->sent_at?->timezone(WeeklyReports::TZ)->format('d/m/Y H:i')])
+                            ."\n".$m->body)->implode('')).'</div>'))
                     ->modalSubmitAction(false)->modalCancelActionLabel(__('Close')),
                 Action::make('recordar')->label(__('informe.coord.recordar'))->icon('heroicon-m-bell')->color('warning')
                     ->visible(fn (WeeklyUpdate $record) => $record->status !== 'enviado')

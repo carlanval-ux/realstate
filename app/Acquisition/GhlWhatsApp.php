@@ -159,8 +159,8 @@ final class GhlWhatsApp extends Model
         if ($c->channel !== 'whatsapp' || $c->direction !== Communication::IN || $c->phone === null) {
             return;
         }
-        // Colaboradores never reach GoHighLevel (owner's decision): their replies stay in the SaaS.
-        if (\App\Collaborators\Collaborator::ownsAddress($c->team_id, $c->phone)) {
+        // Colaboradores and partners (informe semanal) never reach GoHighLevel (owner's decision): their replies stay in the SaaS.
+        if (\App\Collaborators\Collaborator::ownsAddress($c->team_id, $c->phone) || \App\WeeklyReport\WeeklyReports::partnerByPhone($c->team_id, $c->phone) !== null) {
             return;
         }
         // L-20: any WhatsApp received stops the WhatsApp nurture of that number at once (GHL is told below).

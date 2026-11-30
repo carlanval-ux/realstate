@@ -8,6 +8,7 @@ use App\Acquisition\GhlHandoff;
 use App\Communications\Communications;
 use App\Models\Communication;
 use App\Models\WhatsAppLine;
+use App\WeeklyReport\WeeklyReports;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -117,8 +118,9 @@ final class WhatsApp
 
         [$partyId, $candidates] = self::match($line->team_id, $phone);
         $body = trim((string) ($payload['body'] ?? ''));
+        $partner = WeeklyReports::partnerByPhone($line->team_id, $phone);   // internal: never a contact, never the queue
 
-        return Communication::query()->create([
+        return Communication::query()->create(($partner ? WeeklyReports::inboundAttributes($line->team_id, $partner) : []) + [
             'team_id' => $line->team_id, 'channel' => 'whatsapp', 'direction' => Communication::IN, 'phone' => $phone, 'party_id' => $partyId,
             'body' => $body !== '' ? $body : (($payload['hasMedia'] ?? false) ? '['.__('Attachment').']' : '['.__('Message without text').']'),
             'status' => $partyId ? 'recibido' : Communication::UNLINKED,
