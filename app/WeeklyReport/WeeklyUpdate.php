@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\WeeklyReport;
 
+use App\Models\Communication;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -29,6 +31,13 @@ final class WeeklyUpdate extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return Collection<int, Communication> WhatsApps the partner sent to the company line this week (WeeklyReports::inboundAttributes), oldest first */
+    public function whatsappMessages(): Collection
+    {
+        return Communication::query()->where('team_id', $this->team_id)->where('related_type', $this->getMorphClass())
+            ->where('related_id', (string) $this->getKey())->where('direction', Communication::IN)->orderBy('id')->get();
     }
 
     public function pendingClarifications(): int

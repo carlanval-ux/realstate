@@ -31,6 +31,10 @@ semanal*:
 - El correo sale por el buzón del panel y el WhatsApp por la **línea de la empresa (WAHA)**, la misma de
   «Conversaciones». Los dos quedan en el registro de Comunicaciones con origen `informe-semanal` (sin contacto de
   cliente).
+- **Si un socio contesta por WhatsApp**, su mensaje no va a «WhatsApp por vincular» ni a GoHighLevel (el conector
+  pregunta a Liberu y los socios cuentan como excluidos, igual que los colaboradores). Se guarda en Comunicaciones con
+  origen `informe-semanal`, en sus novedades de esa semana, y el panel común lo enseña: columna «WhatsApp recibidos» y
+  botón *Ver*. De momento nadie le contesta automáticamente (ver `informe-semanal-whatsapp-agente.md`).
 - Si un canal falla, el otro sale igual y la pantalla dice qué pasó con cada uno (sin correo, sin número, módulo
   WhatsApp desactivado, línea desconectada…). Con el módulo WhatsApp desactivado solo sale el correo.
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Collaborators\Collaborator;
+use App\WeeklyReport\WeeklyReports;
 use App\WhatsApp\Phone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,6 +33,7 @@ final class ConnectorExclusionController
         }
         $teamId = Team::query()->oldest()->value('id');   // same team as the valuations API and GhlWhatsApp
 
-        return response()->json(['excluido' => Collaborator::ownsAddress($teamId, $phone)]);
+        // Partners (informe semanal) are internal too: their messages and the replies to them stay out of GHL.
+        return response()->json(['excluido' => Collaborator::ownsAddress($teamId, $phone) || WeeklyReports::partnerByPhone($teamId, $phone) !== null]);
     }
 }
