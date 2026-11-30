@@ -11,8 +11,10 @@ use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
@@ -49,7 +51,14 @@ final class CompanyDocumentFolderResource extends Resource
                     CompanyDocumentFolder::options(Filament::getTenant()?->getKey()),
                     array_flip($record?->withDescendantIds() ?? []),   // never inside itself
                 )),
+            self::asksExpiryField(),
         ]);
+    }
+
+    /** «Sus expedientes caducan»: the expediente form asks for «Caducidad» only in these folders. */
+    public static function asksExpiryField(): Toggle
+    {
+        return Toggle::make('asks_expiry')->label(__('documentacion.folders.asks_expiry'))->helperText(__('documentacion.folders.asks_expiry_help'))->default(true);
     }
 
     public static function table(Table $table): Table
@@ -59,6 +68,7 @@ final class CompanyDocumentFolderResource extends Resource
                 TextColumn::make('path')->label(__('documentacion.folders.path'))->weight('medium')
                     ->state(fn (CompanyDocumentFolder $record): string => CompanyDocumentFolder::options($record->team_id)[$record->getKey()] ?? $record->name),
                 TextColumn::make('documents_count')->label(__('documentacion.folders.documents'))->counts('documents')->alignCenter(),
+                IconColumn::make('asks_expiry')->label(__('documentacion.fields.expires_at'))->boolean()->alignCenter(),
             ])
             ->recordActions([
                 EditAction::make(),

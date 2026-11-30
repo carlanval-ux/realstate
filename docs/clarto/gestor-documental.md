@@ -2,8 +2,9 @@
 
 Archivo de la documentación oficial **propia** de CLARTO en **carpetas y subcarpetas** (contratos con proveedores,
 fiscal, escrituras, poderes, contratos de colaboración, identidad de socios…), solo para los **responsables** de la
-empresa, con **aprobación por votos** de los que lo necesiten. Cada ficha es un **expediente**: una **explicación**
-opcional, varios archivos (PDF, imagen, Word, Excel u OpenDocument) con descripción y un **hilo de anotaciones**. Menú **Organización → Documentación de la empresa**, solo en el panel `/admin`
+empresa, con **aprobación por votos** de los que lo necesiten. Cada ficha es un **expediente**: un **texto**, un
+**enlace** y/o varios archivos (PDF, imagen, Word, Excel u OpenDocument) con descripción —**al menos una de las tres
+cosas**— y un **hilo de anotaciones**. La **caducidad** solo existe en las carpetas que la piden. Menú **Organización → Documentación de la empresa**, solo en el panel `/admin`
 (rutas `…/documentacion-empresa` y `…/documentacion-carpetas`). No toca `modules/` ni `themes/`.
 
 En la interfaz se llama **expediente** (en: *case file*; tr: *dosya*, y sus archivos *belge*). En el código, las clases
@@ -19,6 +20,7 @@ y tablas siguen llamándose `CompanyDocument*`.
 | Columna `explanation` (texto, opcional) en `clarto_company_documents` | `database/migrations/2026_12_13_000001_*` |
 | Columna `approval_rule` (`numero` por defecto / `mayoria`) en `clarto_company_documents` | `database/migrations/2026_12_14_000001_*` |
 | Columna `decision` (`favor` / `condiciones` / `contra`) en `clarto_company_document_votes`, que sustituye a `approved` (verdadero → `favor`, falso → `contra`) | `database/migrations/2026_12_15_000001_*` |
+| Columnas `link` (enlace http/https, opcional) en `clarto_company_documents` y `asks_expiry` (verdadero por defecto) en `clarto_company_document_folders`; datos: las carpetas de marca dejan de pedir caducidad y los expedientes de carpetas sin caducidad pierden la fecha (idempotente, no borra nada) | `database/migrations/2026_12_22_000001_*` |
 | Reglas: acceso, alta/edición con comprobación de archivos y descripciones, límite de 20, caducidad, anotar, «Disponible» por defecto, aprobación decidida en el alta, pedir aprobación, votar (tres opciones), recuento, umbral, rechazo automático, cerrar como aprobado / aprobado con condiciones / firmado | `App\Documents\CompanyDocument` |
 | Anotaciones: borrar solo su autor y en 15 minutos; al borrarla se borra el adjunto | `App\Documents\CompanyDocumentAnnotation` |
 | Carpetas: iniciales, rutas, ruta de arriba abajo (`trail`), renombrar comprobando acceso (`rename`), subcarpetas, sin ciclos, sin borrar con contenido | `App\Documents\CompanyDocumentFolder` |
@@ -55,6 +57,26 @@ ve nada. Fuera de la búsqueda global.
   dentro de una carpeta de otra empresa. Una carpeta con subcarpetas o documentos **no se borra**: el borrado se
   bloquea en el modelo (`deleting` devuelve `false`) y no hay cascada.
 - Cada documento está en una carpeta; se mueve editándolo. El filtro de carpeta incluye sus subcarpetas.
+
+### Caducidad por carpeta (petición del propietario, 30/11/2026: «he subido en marca la identidad de marca y pone fecha de caducidad, lo cual tampoco procede»)
+
+- Antes, el campo «Caducidad» salía **siempre** (opcional) en el formulario, la ficha y la lista, fuera cual fuera la
+  carpeta. El propietario subió su identidad de marca (expediente «MARCA», carpeta «IDENTIDAD COORPORATIVA») con fecha
+  de caducidad = fecha del expediente, y quedó marcado «caduca hoy» y, al día siguiente, «Caducado».
+- Ahora cada carpeta tiene **«Sus expedientes caducan»** (`asks_expiry`, activado por defecto, como hasta ahora). Se
+  cambia en «Organizar carpetas» (formulario de carpeta, columna «Caducidad» en la lista de carpetas) y al crear una
+  con «Nueva carpeta». Una subcarpeta nueva toma el ajuste de su carpeta (`CompanyDocumentFolder::asksExpiryIn`); de
+  primer nivel, activado.
+- En una carpeta **sin caducidad**: el formulario no muestra «Caducidad» (aparece al elegir la carpeta,
+  `CompanyDocumentResource::folderAsksExpiry`), `saveFor` guarda la fecha vacía aunque llegue una, la ficha no muestra
+  el dato y, al navegar dentro de esa carpeta, la lista no tiene la columna. Sin fecha no hay marca ni aviso.
+- **Desactivar** el ajuste en una carpeta quita la fecha (y el aviso pendiente) a sus expedientes (`saved` del
+  modelo). No se borra ningún archivo ni dato del expediente. Las subcarpetas conservan su propio ajuste.
+- **Corrección de lo ya subido**: la migración `2026_12_22_000001` desactiva la caducidad en las carpetas de marca
+  (nombre con «Marca(s)», «Identidad corporativa» —también «coorporativa»— o «Imagen corporativa», sin importar
+  mayúsculas ni acentos) y deja sin fecha los expedientes de las carpetas sin caducidad. Se puede repetir sin efecto.
+  En la copia de staging del 30/11: carpeta 9 «IDENTIDAD COORPORATIVA» → sin caducidad; expediente 6 «MARCA» pierde
+  la fecha 30/11/2026; sus dos PDF, su texto y su estado siguen igual.
 
 ### Las dos pestañas de la lista (petición del propietario)
 
@@ -166,13 +188,21 @@ configurado en el panel). Nunca GHL ni WhatsApp. Los textos se generan en el idi
 | Expediente «Disponible» | nadie (no hay aviso) |
 | Ya tiene las aprobaciones (dice si alguna es con condiciones, sin copiar su texto) | el gestor |
 | Rechazado (votos en contra, votantes y aprobaciones necesarias), una vez por ronda | el gestor y todos los que votan |
-| Caduca pronto / caducado (tarea diaria `clarto-documentacion-caducidad`, 08:00, una vez por documento; vuelve a avisar si cambia la fecha) | todos los responsables |
+| Caduca pronto / caducado (tarea diaria `clarto-documentacion-caducidad`, 08:00, una vez por documento; vuelve a avisar si cambia la fecha; nunca en carpetas sin caducidad, que no guardan fecha) | todos los responsables |
 
 El correo lleva un botón a la ficha del panel, que exige iniciar sesión. Nunca lleva adjuntos ni el contenido del
 documento.
 
 ## Archivos
 
+- **Opcionales** (petición del propietario, 30/11/2026: «hay que subir documento obligatoriamente y no, a lo mejor
+  quiero enviar un texto o un link»): un expediente se guarda con **un archivo, un texto o un enlace**; al menos uno
+  de los tres (`CompanyDocument::saveFor`, también al editar: se puede quitar el último archivo si queda texto o
+  enlace). Sin ninguno: «Añade al menos un archivo, un texto o un enlace.» bajo «Archivos» (los errores de `saveFor`
+  se pegan a su campo del formulario con `CompanyDocumentResource::saveFromForm`).
+- Un expediente sin archivos no tiene nada que ver ni descargar (visor y descarga dan 404), no muestra el apartado
+  «Archivos» en la ficha y se aprueba, vota, cierra, anota, busca y avisa igual que los demás. «Firmado» sigue pidiendo
+  la copia firmada.
 - **Hasta 20 por expediente** (antes 10 por vez): se cuentan los que ya tiene más los nuevos, también al subir la
   copia firmada. Los adjuntos de las anotaciones no cuentan.
 - **Subida múltiple**: en el alta, un solo campo «Archivos» (`filesField()`: `FileUpload` `multiple()`, el mismo de
@@ -219,7 +249,7 @@ documento.
   imagen en un `<img>`.
 - El panel manda `X-Frame-Options: DENY` en todo (`SecurityHeaders`, que no pisa una cabecera ya puesta). Solo estas
   rutas mandan `X-Frame-Options: SAMEORIGIN` y `Content-Security-Policy: frame-ancestors 'self'`: el visor del propio
-  panel puede enmarcarlas y nadie más. Comprobado en Chromium. Debajo del marco hay un enlace «Ábralo en una pestaña
+  panel puede enmarcarlas y nadie más. Comprobado en Chromium. Debajo del marco hay un enlace «Ábrelo en una pestaña
   nueva», para los móviles que no muestran PDF dentro de un marco.
 - **Word, Excel y OpenDocument** se convierten a PDF **en este servidor** con LibreOffice headless
   (`CompanyDocumentPreview::pdfFor`). Nunca se usan visores de fuera, porque son escrituras, DNI y contratos.
@@ -251,10 +281,19 @@ documento.
 - Sin versiones: sustituir es añadir el nuevo y borrar la fila del antiguo, que se borra del disco. Al borrar el
   expediente se borran sus archivos, sus votos y sus anotaciones con sus adjuntos; el registro de accesos se conserva.
 
-## Explicación
+## Texto y enlace
 
-- Campo **Explicación** (texto largo, opcional, ≤ 10 000 caracteres, `CompanyDocument::MAX_EXPLANATION`) en los
-  formularios de alta y de edición: qué es el expediente y por qué se sube. Columna `explanation`.
+- Campo **Texto** (antes «Explicación»; texto largo, ≤ 10 000 caracteres, `CompanyDocument::MAX_EXPLANATION`) en los
+  formularios de alta y de edición: qué es el expediente y por qué se sube, o el propio contenido cuando no hay
+  archivo. Columna `explanation`.
+- Campo **Enlace** (columna `link`, ≤ 2048 caracteres, `CompanyDocument::MAX_LINK`): solo direcciones completas
+  `http://` o `https://`. Se comprueba en el formulario (`url:http,https`) y otra vez en el servidor
+  (`CompanyDocument::checkLink`: `FILTER_VALIDATE_URL` + esquema): `javascript:`, `ftp:`, sin esquema o demasiado
+  largo se rechazan con «El enlace tiene que ser una dirección web completa que empiece por http:// o https://.». En
+  la ficha se muestra completo, clicable, en pestaña nueva y con `rel="noopener noreferrer"` (el sitio no sabe de
+  dónde se viene). El panel nunca abre ni descarga el enlace por su cuenta. El buscador también busca en él.
+- En la **lista**, bajo el título de cada expediente, qué tiene: «2 archivos · Enlace (drive.google.com) · Texto»
+  (`CompanyDocumentResource::contentSummary`), para que un expediente de solo enlace o solo texto se distinga.
 - Se guarda sin los espacios del principio y del final. Más de 10 000 caracteres se rechaza también en el servidor.
 - En la ficha va **la primera**, con sus saltos de línea (texto escapado, `white-space: pre-line`). Si está vacía, no
   aparece.
@@ -315,7 +354,7 @@ volumen. La copia contiene documentos de identidad sin cifrar aparte, así que h
 php artisan clarto:gestor-documental-prueba
 ```
 
-219 comprobaciones con empresas, usuarios y archivos ficticios, en una transacción que se deshace, con el disco privado
+247 comprobaciones con empresas, usuarios y archivos ficticios, en una transacción que se deshace, con el disco privado
 simulado y los avisos simulados (`Notification::fake`: no se envía nada).
 
 - **Acceso**: administración, superadministración y titular sí; `staff`, otra empresa y sin sesión no; no existe permiso
@@ -323,7 +362,7 @@ simulado y los avisos simulados (`Notification::fake`: no se envía nada).
 - **Carpetas**: las 7 iniciales una sola vez; subcarpeta y renombrado con ruta; sin ciclos ni carpetas de otra empresa;
   mover un documento; filtro con subcarpetas; carpeta con contenido no se borra y la vacía sí.
 - **Archivos al subir**: PDF + PNG por contenido en el disco privado; rechazados el binario con extensión `.pdf`, el
-  archivo ajeno, la carpeta ajena y el alta sin archivo.
+  archivo ajeno, la carpeta ajena y el alta sin archivo, texto ni enlace.
 - **Caducidad**: marcas; aviso por campana y correo solo a responsables, sin repetir; tarea programada.
 - **Sustituir archivo.**
 - **Aprobación**:
@@ -356,7 +395,7 @@ simulado y los avisos simulados (`Notification::fake`: no se envía nada).
 - **Borrar**: se van archivos y votos; el registro se conserva.
 - **Expedientes**:
   - alta con 3 archivos de golpe (subida múltiple) con sus nombres originales y sin descripción, también con el
-    formulario real (Livewire, archivos subidos de verdad); el alta solo tiene ese campo, obligatorio, y la edición la
+    formulario real (Livewire, archivos subidos de verdad); el alta solo tiene ese campo, opcional, y la edición la
     lista de existentes más «Añadir archivos»;
   - al editar, quitar un archivo borrando su fila (también en el formulario real) y describir los que quedan;
   - la ficha muestra la descripción y no el nombre; sin descripción se ve el nombre;
@@ -457,6 +496,24 @@ simulado y los avisos simulados (`Notification::fake`: no se envía nada).
   - la copia convertida se borra al quitar el archivo y al borrar el expediente;
   - con LibreOffice instalado, un `.docx` ficticio se convierte de verdad. Sin él, la línea `SKIP` lo dice y se
     comprueba que no hay error.
+- **Texto, enlace y caducidad por carpeta** (empresa ficticia con titular y 2 administradores; carpetas
+  «Documentación ficticia» y «Marca» sin caducidad):
+  - solo texto y solo enlace (sin archivo) se guardan; enlaces `javascript:`, `ftp:`, sin `http(s)://`, `https://` a
+    secas y de más de 2048 caracteres se rechazan con su mensaje y sin guardar nada; sin nada de nada, «Añade al menos
+    un archivo, un texto o un enlace.»;
+  - al editar se puede quitar el único archivo si queda texto (se borra del disco), y no dejarlo vacío;
+  - ficha de un enlace (clicable, pestaña nueva, `noopener noreferrer`, sin apartado de archivos) y de un texto; lista
+    con «Enlace (drive.google.com)», «Texto» y «1 archivo · Enlace (…) · Texto»; el buscador lo encuentra por el enlace;
+  - sin archivos, visor y descarga 404; pedir aprobación, votar, aviso de umbral y cerrar como «Aprobado» funcionan;
+  - formulario real (Livewire): alta con solo enlace; vacío → error bajo «Archivos»; enlace no válido → error en
+    «Enlace»; «Caducidad» no sale sin carpeta ni en «Marca» y sí en una carpeta con caducidad;
+  - en «Marca» la fecha que llegue no se guarda (sin marca ni aviso); la ficha y la lista de esa carpeta no muestran
+    «Caducidad» y las de otra carpeta sí; una subcarpeta nueva de «Marca» tampoco caduca;
+  - desactivar la caducidad de una carpeta quita la fecha y el aviso pendiente sin tocar los archivos; el ajuste está
+    en el formulario de carpeta, activado por defecto;
+  - migración: reconoce Marca, Marcas, IDENTIDAD COORPORATIVA, Identidad Corporativa, Imagen corporativa (no
+    Escrituras, Marcadores…); un caso como el del propietario («MARCA» caducado en «IDENTIDAD COORPORATIVA») queda sin
+    fecha y con archivos, texto y estado intactos, ejecutándola dos veces; `down` + `up` (solo SQLite).
 
 ## Fuera de alcance
 

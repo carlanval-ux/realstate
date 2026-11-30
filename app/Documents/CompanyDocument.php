@@ -23,7 +23,8 @@ use Liberu\Foundation\Organizations\Models\Team;
 
 /**
  * «Documentación de la empresa» (docs/clarto/gestor-documental.md): the company's own official records («expedientes»:
- * several described files and a thread of annotations, CompanyDocumentAnnotation), in folders,
+ * a text, a link and / or described files — at least one of the three — and a thread of annotations,
+ * CompanyDocumentAnnotation), in folders (the expiry date only where the folder asks for it),
  * only for its responsables: super administrators, the company's administrators (Spatie role «admin» or «super_admin»
  * in that team) and the company's owner (Jetstream team owner). There is no assignable permission. A new document is
  * «Disponible» (available to the responsables, without approval or notices) unless whoever uploads it asks for approval
@@ -36,6 +37,7 @@ use Liberu\Foundation\Organizations\Models\Team;
  * download. Nothing else in the panel reads this model (assistant, Procesos, GHL, WhatsApp, website, API).
  *
  * @property array<int, array{path: string, name: string, mime: string, size: int, description?: string|null}>|null $files
+ * @property string|null $link
  * @property CarbonInterface|null $expires_at
  * @property CarbonInterface|null $document_date
  */
@@ -90,6 +92,9 @@ final class CompanyDocument extends Model
     ];
 
     public const MAX_EXPLANATION = 10000;
+
+    /** «Enlace»: an http / https address (a Drive folder, a web page…), never opened by the panel itself. */
+    public const MAX_LINK = 2048;
 
     public const MAX_BYTES = 20 * 1024 * 1024;
 
@@ -209,9 +214,28 @@ final class CompanyDocument extends Model
         };
     }
 
+    /** The link's host, for the lists: «Enlace (drive.google.com)». */
+    public function linkHost(): ?string
+    {
+        return filled($this->link) ? (string) (parse_url((string) $this->link, PHP_URL_HOST) ?: $this->link) : null;
+    }
+
+    /** null for an empty one; an http / https URL of ≤ MAX_LINK characters, or a ValidationException on «link». */
+    public static function checkLink(mixed $link): ?string
+    {
+        $link = filled($link) ? trim((string) $link) : null;
+        if ($link !== null && (mb_strlen($link) > self::MAX_LINK || filter_var($link, FILTER_VALIDATE_URL) === false
+            || ! in_array(strtolower((string) parse_url($link, PHP_URL_SCHEME)), ['http', 'https'], true))) {
+            throw ValidationException::withMessages(['link' => __('documentacion.errors.link')]);
+        }
+
+        return $link;
+    }
+
     /**
-     * Creates ($document null) or updates an expediente. $data: folder_id, title, subject, explanation (free text,
-     * ≤ MAX_EXPLANATION; the annotations stay the dated thread), document_date, expires_at,
+     * Creates ($document null) or updates an expediente: it needs at least a file, a text («explanation») or a link.
+     * $data: folder_id, title, subject, explanation (free text, ≤ MAX_EXPLANATION; the annotations stay the dated
+     * thread), link (checkLink), document_date, expires_at (ignored, and cleared, in a folder that does not ask for it),
      * new_files (paths in the user's upload directory), new_file_names (path => original name), new_file_descriptions
      * (path => description), remove_files (indexes), file_descriptions (index => description of a kept file) and, only
      * when creating, requires_approval + approval_rule (RULES, numero when missing) + approvals_required (for numero):
@@ -232,6 +256,7 @@ final class CompanyDocument extends Model
         if (mb_strlen((string) $explanation) > self::MAX_EXPLANATION) {
             throw ValidationException::withMessages(['explanation' => __('documentacion.errors.explanation', ['max' => self::MAX_EXPLANATION])]);
         }
+        $link = self::checkLink($data['link'] ?? null);
         $remove = array_map('intval', (array) ($data['remove_files'] ?? []));
         $descriptions = (array) ($data['file_descriptions'] ?? []);
         $kept = [];
@@ -241,7 +266,7 @@ final class CompanyDocument extends Model
             }
         }
         $uploads = self::checkUploads($by, array_values(array_filter((array) ($data['new_files'] ?? []))), count($kept));
-        if ($kept === [] && $uploads === []) {
+        if ($kept === [] && $uploads === [] && $explanation === null && $link === null) {
             throw ValidationException::withMessages(['new_files' => __('documentacion.errors.no_file')]);
         }
         $asks = $document === null && filter_var($data['requires_approval'] ?? false, FILTER_VALIDATE_BOOL);
@@ -258,8 +283,9 @@ final class CompanyDocument extends Model
             'title' => trim((string) $data['title']),
             'subject' => filled($data['subject'] ?? null) ? trim((string) $data['subject']) : null,
             'explanation' => $explanation,
+            'link' => $link,
             'document_date' => $data['document_date'],
-            'expires_at' => $data['expires_at'] ?? null,
+            'expires_at' => $folder->asks_expiry ? ($data['expires_at'] ?? null) : null,
             'updated_by' => $by->getKey(),
         ]);
         if ($document->isDirty('expires_at')) {

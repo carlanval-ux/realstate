@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Collaborators\Collaborator;
 use App\Signing\DocusealCheck;
+use App\Signing\DocxPdf;
 use App\Signing\DocusealProvider;
 use App\Signing\FormTemplate;
 use App\Signing\Signing;
@@ -379,14 +380,28 @@ final class TestSigning extends Command
      */
     private function collaborationAgreement(Team $team, int $actor, array &$calls, array &$created): void
     {
-        $forms = FormTemplate::query()->where('key', 'like', 'acuerdo-colaboracion-inmobiliaria-persona-%')->orderBy('key')->get()->keyBy(fn (FormTemplate $t) => $t->collaboratorKind());
-        [$fisica, $juridica] = [$forms['persona'] ?? null, $forms['empresa'] ?? null];
-        $this->check('acuerdo sembrado en dos versiones (persona física y jurídica), en borrador, PDF del panel', $fisica !== null && $juridica !== null
-            && $forms->every(fn (FormTemplate $t) => $t->status === 'borrador' && $t->source === 'panel' && ! $t->fictitious
+        // The latest real versions (the owner's Word document, source «docx») are only the source of the content: the run
+        // works on fictitious draft copies of them and keeps the real ones out of the way (status «retirado») inside its
+        // transaction, which is rolled back. So the result never depends on the live forms' state.
+        $real = FormTemplate::query()->where('key', 'like', 'acuerdo-colaboracion-inmobiliaria-persona-%')->orderBy('version')->get()
+            ->keyBy(fn (FormTemplate $t) => $t->collaboratorKind());
+        $this->check('acuerdo en dos versiones (persona física y jurídica) hechas con el Word del propietario', isset($real['persona'], $real['empresa'])
+            && $real->every(fn (FormTemplate $t) => $t->source === 'docx' && filled($t->pdf_path) && ! $t->fictitious
                 && collect((array) $t->roles)->pluck('docuseal_role')->all() === ['COLABORADOR', 'CLARTO']));
-        if ($fisica === null || $juridica === null) {
+        if (! isset($real['persona'], $real['empresa'])) {
             return;
         }
+        FormTemplate::query()->where('key', 'like', 'acuerdo-colaboracion-inmobiliaria-%')->update(['status' => 'retirado']);
+        $copy = function (FormTemplate $t, string $suffix): FormTemplate {   // its Word file goes to the throw-away disk
+            Storage::disk('firma-prueba')->put($path = "firma/plantillas/prueba-{$suffix}.docx", (string) file_get_contents(resource_path("firma/plantillas/{$t->key}.docx")));
+            $c = $t->replicate(['used_at', 'created_at', 'updated_at']);
+            $c->forceFill(['key' => 'acuerdo-colaboracion-inmobiliaria-prueba-'.$suffix, 'version' => 1, 'status' => 'borrador', 'fictitious' => true, 'pdf_path' => $path])->save();
+
+            return $c;
+        };
+        [$fisica, $juridica] = [$copy($real['persona'], 'fisica'), $copy($real['empresa'], 'juridica')];
+        $word = fn (FormTemplate $t, array $values): string => DocxPdf::text(DocxPdf::fill((string) Storage::disk('firma-prueba')->get($t->pdf_path), $values,
+            collect((array) $t->fields)->pluck('label', 'key')->all(), collect((array) $t->fields)->pluck('required', 'key')->map(fn ($v) => (bool) $v)->all()));
         $parties = Party::query()->count();
 
         // ── Fictitious collaborators, one of each type ─────────────────────────────────────────────────────────
@@ -429,23 +444,27 @@ final class TestSigning extends Command
             $this->check('firmantes por defecto: el representante de la empresa y quien envía por CLARTO', $defaults[0]['role'] === 'colaborador'
                 && $defaults[0]['name'] === 'Representante Ficticio' && $defaults[0]['email'] === 'colaborador.ficticio@example.com' && $defaults[1]['name'] === 'Personal Ficticio');
 
-            $pdf = Signing::documentPdf($juridica, $values, $juridica->name);
-            $text = self::pdfText($pdf);
-            $this->check('PDF persona jurídica: CLARTO SOLUTIONS SL, la empresa con su representante y las firmas de los dos roles', str_starts_with($pdf, '%PDF')
-                && str_contains($text, 'De una parte, CLARTO SOLUTIONS SL, con CIF B00000001, domicilio social en Calle Ficticia de CLARTO 1, 46520 Sagunto, y representada por Representante Ficticio de CLARTO')
-                && str_contains($text, 'INMOBILIARIA FICTICIA PRUEBA, S.L., con CIF B00000000, domicilio social en Calle Ficticia 1, 46000 Valencia, inscrita en el Registro Mercantil de Valencia')
-                && str_contains($text, 'y representada por Representante Ficticio, con NIF/NIE 00000000T, en su condición de administrador solidario (en adelante, el COLABORADOR)')
+            $text = $word($juridica, $values);
+            $this->check('Word persona jurídica: CLARTO SOLUTIONS SL, la empresa con su representante, sus datos registrales y las firmas de los dos roles',
+                str_contains($text, 'De una parte, CLARTO SOLUTIONS SL, con NIF B00000001, domicilio social en Calle Ficticia de CLARTO 1, 46520 Sagunto, y representada por Representante Ficticio de CLARTO, con NIF 22222222J, en su condición de administrador único (en adelante, CLARTO).')
+                && str_contains($text, 'De otra parte, INMOBILIARIA FICTICIA PRUEBA, S.L., con NIF B00000000, domicilio en Calle Ficticia 1, 46000 Valencia, inscrita en el Registro Mercantil de Valencia al tomo 1, folio 1, hoja V-000000, con número de inscripción CV-0000 en el registro de agentes inmobiliarios que corresponda, y representada por Representante Ficticio, con NIF/NIE 00000000T, en su condición de administrador solidario (en adelante, el COLABORADOR).')
+                && str_contains($text, 'CLARTO  ·  INMOBILIARIA FICTICIA PRUEBA, S.L.') && str_contains($text, 'Fdo.: Representante Ficticio')
+                && str_contains($text, 'NIF/NIE 00000000T · administrador solidario de INMOBILIARIA FICTICIA PRUEBA, S.L.')
                 && str_contains($text, '{{Firma COLABORADOR;type=signature;role=COLABORADOR') && str_contains($text, '{{Firma CLARTO;type=signature;role=CLARTO')
-                && str_contains($text, 'Tribunales de Sagunto') && ! str_contains($text, 'Carlos Landaeta') && ! str_contains($text, '{{colaborador_') && ! str_contains($text, '{{#')
-                && str_contains($text, 'Página 1 de'));
+                && str_contains($text, '{{FechaCLARTO;type=datenow;role=CLARTO') && str_contains($text, 'Tribunales de Sagunto.') && str_contains($text, 'Sagunto, a ')
+                && ! str_contains($text, 'Carlos Landaeta') && ! str_contains($text, '{{colaborador_') && ! str_contains($text, '{{#') && ! str_contains($text, '[NOMBRE O RAZÓN SOCIAL]')
+                && ! str_contains($text, '[CÓDIGO POSTAL') && str_contains($text, '[REFERENCIA]'));
+            $pdf = Signing::documentPdf($juridica, $values, $juridica->name);
+            $this->check('LibreOffice convierte el Word relleno en PDF con las tipografías de marca', str_starts_with($pdf, '%PDF') && strlen($pdf) > 20000
+                && str_contains($pdf, 'DMSans') && str_contains($pdf, 'Manrope'));
 
             // ── Persona física ────────────────────────────────────────────────────────────────────────────────────
             $own = Signing::prefill($fisica, Signing::context(null, null, null, $person));
-            $ownText = self::pdfText(Signing::documentPdf($fisica, $own['values'], $fisica->name));
+            $ownText = $word($fisica, $own['values']);
             $ownSigners = Signing::defaultSigners($fisica, Signing::context(null, null, null, $person), null);
-            $this->check('persona física: nombre, NIF/NIE y domicilio desde la ficha; firma en su propio nombre, sin representación', $own['missing'] === []
-                && str_contains($ownText, 'De otra parte, Agente Ficticia Prueba, con NIF/NIE 11111111H y domicilio en Calle Inventada 2, 46520 Sagunto, que actúa en su propio nombre')
-                && str_contains($ownText, 'Fdo.: Agente Ficticia Prueba · NIF/NIE 11111111H · En su propio nombre') && ! str_contains($ownText, 'registro de agentes')
+            $this->check('persona física: nombre, NIF y domicilio desde la ficha; firma en su propio nombre, sin representación', $own['missing'] === []
+                && str_contains($ownText, 'De otra parte, Agente Ficticia Prueba, con NIF 11111111H, domicilio en Calle Inventada 2, 46520 Sagunto (en adelante, el COLABORADOR).')
+                && str_contains($ownText, 'NIF 11111111H · En su propio nombre') && ! str_contains($ownText, 'registro de agentes')
                 && ! str_contains($ownText, 'Representante Ficticio,') && $ownSigners[0]['name'] === 'Agente Ficticia Prueba');
 
             // ── The version is chosen by the collaborator's type ─────────────────────────────────────────────────
@@ -473,17 +492,20 @@ final class TestSigning extends Command
             $request = Signing::make()->send(['values' => ['colaborador_razon_social' => 'OTRA RAZON SOCIAL', 'clarto_cif' => 'X'] + $values] + $input, $actor);
             $sent = base64_decode((string) ($created['documents'][0]['file'] ?? ''), true);
             $this->check('lo escrito a mano no cambia los datos de la ficha ni los de CLARTO', $request->values['colaborador_razon_social'] === 'INMOBILIARIA FICTICIA PRUEBA, S.L.'
-                && $request->values['clarto_cif'] === 'B00000001' && $sent === $pdf);
-            $this->check('enviado a /submissions/pdf: el PDF generado aquí, idéntico al guardado y con su hash', $calls['create'] === $before + 1
-                && Storage::disk('firma-prueba')->get($request->document_path) === $pdf && $request->document_sha256 === hash('sha256', $pdf) && ! isset($created['template_id']));
-            $this->check('firmantes en orden: COLABORADOR y después CLARTO, sin valores aparte', ($created['order'] ?? null) === 'preserved'
+                && $request->values['clarto_cif'] === 'B00000001');
+            $this->check('enviado a /submissions/pdf: el PDF del Word relleno, idéntico al guardado y con su hash', $calls['create'] === $before + 1
+                && str_starts_with((string) $sent, '%PDF') && Storage::disk('firma-prueba')->get($request->document_path) === $sent
+                && $request->document_sha256 === hash('sha256', (string) $sent) && ! isset($created['template_id']));
+
+            $this->check('firmantes en orden: COLABORADOR y después CLARTO, sin valores aparte; respuestas a info@clarto.es', ($created['order'] ?? null) === 'preserved'
+                && ($created['reply_to'] ?? null) === 'info@clarto.es'
                 && array_column($created['submitters'], 'role') === ['COLABORADOR', 'CLARTO'] && ! isset($created['submitters'][0]['values']));
             $this->check('solicitud enlazada al colaborador y a su equipo, sin propietario', $request->status === 'enviada' && filled($request->provider_submission_id)
                 && (int) $request->collaborator_id === $company->getKey() && (int) $request->team_id === (int) $team->getKey() && $request->party_id === null
-                && $request->template_key === 'acuerdo-colaboracion-inmobiliaria-persona-juridica' && $request->signers[0]->sign_url === 'https://docuseal.com/s/colab0');
+                && $request->template_key === 'acuerdo-colaboracion-inmobiliaria-prueba-juridica' && $request->signers[0]->sign_url === 'https://docuseal.com/s/colab0');
             $personal = Signing::make()->send(['template_id' => $fisica->getKey(), 'title' => $fisica->name, 'collaborator_id' => $person->getKey(), 'values' => ['fecha' => $values['fecha']],
                 'signers' => [['role' => 'colaborador', 'name' => 'Agente Ficticia Prueba', 'email' => 'agente.ficticia@example.com'], $signers[1]]], $actor);
-            $this->check('persona física enviada con su versión y sin escribir a mano sus datos', $personal->template_key === 'acuerdo-colaboracion-inmobiliaria-persona-fisica'
+            $this->check('persona física enviada con su versión y sin escribir a mano sus datos', $personal->template_key === 'acuerdo-colaboracion-inmobiliaria-prueba-fisica'
                 && $personal->values['colaborador_nif'] === '11111111H' && $calls['create'] === $before + 2);
             $this->check('ni contactos nuevos ni GoHighLevel: el colaborador no se convierte en propietario', Party::query()->count() === $parties
                 && Http::recorded(fn (HttpRequest $r) => str_contains($r->url(), 'leadconnectorhq') || str_contains($r->url(), 'gohighlevel'))->isEmpty());
@@ -502,14 +524,6 @@ final class TestSigning extends Command
         } catch (SigningFailed $e) {
             return $text === null || str_contains($e->getMessage(), $text);
         }
-    }
-
-    /** Text of a SimplePdf (its Tj strings, one per line, joined by spaces) back in UTF-8. */
-    private static function pdfText(string $pdf): string
-    {
-        preg_match_all('/\((?:[^()\\\\]|\\\\.)*\) Tj/s', $pdf, $m);
-
-        return (string) mb_convert_encoding(implode(' ', array_map(fn (string $t): string => stripcslashes(substr($t, 1, -4)), $m[0])), 'UTF-8', 'Windows-1252');
     }
 
     private function check(string $label, bool $ok): void
