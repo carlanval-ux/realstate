@@ -113,6 +113,13 @@ final class SignatureRequestResource extends Resource
                 TextEntry::make('collaborator_id')->label(__('Collaborator'))->formatStateUsing(fn ($state): string => \App\Collaborators\Collaborator::query()->find($state)?->name ?? '—')->placeholder('—'),
                 TextEntry::make('sent_at')->label(__('Sent'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->placeholder('—'),
                 TextEntry::make('completed_at')->label(__('Signed'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->placeholder('—'),
+                TextEntry::make('expires_at')->label(__('Expires'))->dateTime('d/m/Y', 'Europe/Madrid')->placeholder(__('Does not expire')),
+                TextEntry::make('reminders')->label(__('Automatic reminders (DocuSeal)'))
+                    ->state(fn (SignatureRequest $r): string => $r->sent_at === null || $r->isFinal() ? '—' : (collect((array) config('firma.docuseal.reminder_days', []))
+                        ->map(fn ($d): string => $r->sent_at->copy()->addDays((int) $d)->timezone('Europe/Madrid')->format('d/m').($r->sent_at->copy()->addDays((int) $d)->isPast() ? ' ✓' : ''))
+                        ->implode(' · ') ?: '—')),
+                TextEntry::make('replaces_id')->label(__('Corrects the send'))->placeholder('—')
+                    ->formatStateUsing(fn ($state): string => '#'.$state)->url(fn (SignatureRequest $r): ?string => $r->replaces_id ? self::getUrl('view', ['record' => $r->replaces_id]) : null),
                 TextEntry::make('reconciled_at')->label(__('Last checked with the provider'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->placeholder('—'),
                 TextEntry::make('document_sha256')->label(__('SHA-256 of the PDF sent'))->fontFamily('mono')->columnSpanFull(),
                 TextEntry::make('last_error')->label(__('Error'))->color('danger')->columnSpanFull()->visible(fn (SignatureRequest $r): bool => filled($r->last_error)),
@@ -129,6 +136,8 @@ final class SignatureRequestResource extends Resource
                             ->map(fn ($label, $col) => $label.' '.$s->{$col}->timezone('Europe/Madrid')->format('d/m H:i'))->implode(' · ')),
                     TextEntry::make('otp_verified_at')->label(__('Code by SMS (DocuSeal)'))->dateTime('d/m/Y H:i', 'Europe/Madrid')
                         ->placeholder(fn (SignatureSigner $s): string => $s->require_phone_2fa ? __('Requested, not confirmed yet') : __('Not requested')),
+                    TextEntry::make('decline_reason')->label(__('Reason for declining'))->color('danger')->columnSpanFull()
+                        ->visible(fn (SignatureSigner $s): bool => $s->status === 'rechazado')->placeholder(__('no reason given')),
                 ]),
             ]),
             Section::make(__('Data sent'))->collapsed()->schema([

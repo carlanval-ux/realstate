@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Signing;
 
+use App\Collaborators\Collaborations;
 use App\Collaborators\Collaborator;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -115,18 +117,28 @@ final class Signing
         return (bool) preg_match('/^(colaborador|clarto)\./', (string) ($field['source'] ?? ''));
     }
 
-    /** Default signers from the template roles: "owner" → the owner, "collaborator" → who signs for the collaborator, "staff" → the user sending. */
+    /**
+     * Default signers from the template roles: "owner" → the owner, "collaborator" → who signs for the collaborator
+     * (with the SMS code when there is a mobile), "staff" → the user sending, except the «CLARTO» role, which is always
+     * CLARTO's representative at the company address (config clarto.empresa).
+     */
     public static function defaultSigners(?FormTemplate $template, array $context, ?object $user): array
     {
         $party = $context['_models']['party'] ?? null;
         $c = $context['colaborador'] ?? [];
         $roles = $template?->roles ?: [['key' => 'propietario', 'label' => 'Propietario/a', 'from' => 'owner']];
 
-        return array_map(fn (array $role): array => ['role' => $role['key'], 'require_phone_2fa' => false] + match ($role['from'] ?? '') {
-            'owner' => ['name' => $party?->name, 'email' => $party?->email, 'phone' => $party?->phone],
-            'collaborator' => ['name' => ($c['kind'] ?? null) === 'empresa' ? ($c['representative_name'] ?? null) : ($c['name'] ?? null), 'email' => $c['email'] ?? null, 'phone' => $c['whatsapp'] ?? null],
-            'staff' => ['name' => $user?->name, 'email' => $user?->email, 'phone' => null],
-            default => ['name' => null, 'email' => null, 'phone' => null],
+        return array_map(function (array $role) use ($party, $c, $user): array {
+            $signer = match ($role['from'] ?? '') {
+                'owner' => ['name' => $party?->name, 'email' => $party?->email, 'phone' => $party?->phone],
+                'collaborator' => ['name' => ($c['kind'] ?? null) === 'empresa' ? ($c['representative_name'] ?? null) : ($c['name'] ?? null), 'email' => $c['email'] ?? null, 'phone' => $c['whatsapp'] ?? null],
+                'staff' => strtoupper((string) ($role['docuseal_role'] ?? $role['key'])) === AutoSign::ROLE
+                    ? ['name' => config('clarto.empresa.representante') ?: $user?->name, 'email' => config('clarto.empresa.correo') ?: $user?->email, 'phone' => null]
+                    : ['name' => $user?->name, 'email' => $user?->email, 'phone' => null],
+                default => ['name' => null, 'email' => null, 'phone' => null],
+            };
+
+            return ['role' => $role['key'], 'require_phone_2fa' => ($role['from'] ?? '') === 'collaborator' && self::phone($signer['phone']) !== null] + $signer;
         }, $roles);
     }
 
@@ -158,7 +170,7 @@ final class Signing
     // ── Send ────────────────────────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * @param  array{template_id?: ?int, attachment?: ?string, title: string, party_id?: ?int, property_id?: ?int, instruction_id?: ?int, collaborator_id?: ?int, values?: array<string, mixed>, signature_level?: ?string, signers: list<array{role: string, name: ?string, email?: ?string, phone?: ?string, require_phone_2fa?: bool}>}  $input
+     * @param  array{expires_at?: ?string, replaces_id?: ?int, template_id?: ?int, attachment?: ?string, title: string, party_id?: ?int, property_id?: ?int, instruction_id?: ?int, collaborator_id?: ?int, values?: array<string, mixed>, signature_level?: ?string, signers: list<array{role: string, name: ?string, email?: ?string, phone?: ?string, require_phone_2fa?: bool}>}  $input
      */
     public function send(array $input, ?int $actorId = null): SignatureRequest
     {
@@ -234,6 +246,8 @@ final class Signing
             'environment' => $this->provider->environment(),
             'status' => 'borrador',
             'created_by' => $actorId,
+            'expires_at' => filled($input['expires_at'] ?? null) ? Carbon::parse($input['expires_at'])->endOfDay() : null,
+            'replaces_id' => $input['replaces_id'] ?? null,
         ]);
         foreach ($signers as $i => $s) {
             $request->signers()->create($s + ['position' => $i, 'external_id' => 'clarto-'.Str::uuid()]);
@@ -279,6 +293,84 @@ final class Signing
         return $request;
     }
 
+    // ── From the panel, without entering DocuSeal ─────────────────────────────────────────────────────────────────
+
+    /**
+     * Corrects a signer's e-mail and/or mobile and sends them the request again (e-mail, and SMS with a new mobile).
+     * With nothing to correct it is the manual reminder: the signing e-mail again.
+     */
+    public function correctSigner(SignatureSigner $signer, ?string $email = null, ?string $phone = null): SignatureSigner
+    {
+        $request = $signer->request;
+        $provider = $this->docusealOf($request);
+        if (in_array($signer->status, ['firmado', 'rechazado'], true) || blank($signer->provider_submitter_id) || AutoSign::isFor($signer)) {
+            throw new SigningFailed(__('This signer has nothing left to sign.'));
+        }
+        $email = filled($email) ? mb_strtolower(trim($email)) : null;
+        if ($email !== null && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new SigningFailed(__('The e-mail is not valid.'));
+        }
+        $phone = filled($phone) ? (self::phone($phone) ?? throw new SigningFailed(__('The signer has no valid mobile number.'))) : null;
+        $changes = array_filter(['email' => $email !== $signer->email ? $email : null, 'phone' => $phone !== $signer->phone ? $phone : null]);
+        $provider->updateSigner((string) $signer->provider_submitter_id, $changes);
+        $signer->forceFill($changes)->save();
+
+        return $signer;
+    }
+
+    /** Sets, extends or removes (null) the date after which nobody can sign; DocuSeal then marks it expired. */
+    public function setExpiry(SignatureRequest $request, ?Carbon $at): SignatureRequest
+    {
+        if ($request->isFinal()) {
+            throw new SigningFailed(__('This request is already finished.'));
+        }
+        $at = $at?->copy()->endOfDay();
+        if ($at !== null && $at->isPast()) {
+            throw new SigningFailed(__('The date must be in the future.'));
+        }
+        if ($request->driver === 'docuseal' && filled($request->provider_submission_id)) {
+            $this->docusealOf($request)->setExpiry($request->provider_submission_id, $at);
+        }
+        $request->forceFill(['expires_at' => $at])->save();
+
+        return $request;
+    }
+
+    /**
+     * CLARTO signs now from the panel (with the uploaded signature image or the representative's name), whether or not
+     * the automatic signature is on. Only when everyone else has signed: DocuSeal keeps the order.
+     */
+    public function signAsClarto(SignatureRequest $request): SignatureRequest
+    {
+        $provider = $this->docusealOf($request);
+        $signers = $request->signers()->get();
+        $clarto = $signers->first(fn (SignatureSigner $s): bool => strtoupper((string) ($s->provider_role ?: $s->role)) === AutoSign::ROLE
+            && ! in_array($s->status, ['firmado', 'rechazado'], true) && filled($s->provider_submitter_id));
+        if ($clarto === null) {
+            throw new SigningFailed(__('There is no CLARTO signature pending in this request.'));
+        }
+        if ($signers->contains(fn (SignatureSigner $s): bool => ! $s->is($clarto) && $s->status !== 'firmado')) {
+            throw new SigningFailed(__('CLARTO signs last: the others have not all signed yet.'));
+        }
+        $provider->autoSign((string) $clarto->provider_submitter_id, AutoSign::fields());
+
+        return $this->reconcile($request);
+    }
+
+    /** The DocuSeal provider of a request that is open there (in the environment it was sent in). */
+    private function docusealOf(SignatureRequest $request): DocusealProvider
+    {
+        if ($request->isFinal() || blank($request->provider_submission_id)) {
+            throw new SigningFailed(__('This request is not open in DocuSeal.'));
+        }
+        $provider = $this->providerFor($request);
+        if (! $provider instanceof DocusealProvider) {
+            throw new SigningFailed(__('This request is not open in DocuSeal.'));
+        }
+
+        return $provider;
+    }
+
     /**
      * Safety net for what the webhook does not bring (a notice lost while the panel was down, an expiry): brings every
      * open request of the current provider and environment to DocuSeal's state, which also fires CLARTO's automatic
@@ -315,6 +407,7 @@ final class Signing
 
         return Cache::lock('firma-solicitud:'.$request->getKey(), 120)->block(30, function () use ($request, $provider): SignatureRequest {
             $request->refresh();
+            $before = ['status' => $request->status, 'last_error' => $request->last_error, 'signers' => $request->signers()->pluck('status', 'id')->all()];
             $state = $provider->fetch($request->provider_submission_id);
             $this->applySigners($request, $state);
             // Everyone else has signed: CLARTO signs by itself (AutoSign), then the state is read again.
@@ -333,7 +426,8 @@ final class Signing
             if (! $request->isFinal() && ($rank[$state['status']] ?? 3) >= ($rank[$request->status] ?? 0)) {
                 $request->status = $state['status'];
             }
-            if ($request->status === 'completada' && $request->completed_at === null) {
+            $justCompleted = $request->status === 'completada' && $request->completed_at === null;
+            if ($justCompleted) {
                 $request->completed_at = $state['completed_at'] ?? now();
             }
             $request->forceFill(['reconciled_at' => now()])->save();
@@ -341,8 +435,12 @@ final class Signing
             if ($request->status === 'completada') {
                 $this->storeDocuments($request, $provider);
             }
+            if ($justCompleted) {
+                self::welcomeCollaborator($request);
+            }
+            SignatureNotice::changes($request->refresh(), $before);
 
-            return $request->refresh();
+            return $request;
         });
     }
 
@@ -362,6 +460,9 @@ final class Signing
             $changes = ['provider_submitter_id' => $signer->provider_submitter_id ?? $s['id']];
             if ((SignatureSigner::RANK[$s['status']] ?? 0) > (SignatureSigner::RANK[$signer->status] ?? 0)) {
                 $changes['status'] = $s['status'];
+            }
+            if ($signer->decline_reason === null && filled($s['decline_reason'] ?? null)) {
+                $changes['decline_reason'] = mb_substr((string) $s['decline_reason'], 0, 1000);
             }
             foreach (['viewed_at', 'signed_at', 'declined_at'] as $col) {
                 if ($signer->{$col} === null && filled($s[$col] ?? null)) {
@@ -445,6 +546,32 @@ final class Signing
         return ['event_type' => $event['event_type'] ?? null, 'timestamp' => $event['timestamp'] ?? null, 'data' => array_filter($kept, fn ($v) => is_scalar($v) || $v === null)];
     }
 
+    /**
+     * The collaboration agreement is signed by everyone: a pending collaborator becomes active and, if never invited,
+     * gets the invitation to the collaborator panel (decided by the owner, 30/11/2026). Never blocks the reconciliation.
+     */
+    private static function welcomeCollaborator(SignatureRequest $request): void
+    {
+        $collaborator = $request->collaborator_id ? Collaborator::query()->find($request->collaborator_id) : null;
+        if ($collaborator === null || $request->template?->collaboratorKind() === null) {
+            return;
+        }
+        try {
+            if ($collaborator->status === Collaborator::PENDING) {
+                $collaborator->forceFill(['status' => Collaborator::ACTIVE])->save();
+                Collaborator::log($collaborator, 'activado', ['por' => 'firma', 'solicitud' => $request->getKey()]);
+            }
+            if ($collaborator->status === Collaborator::ACTIVE && $collaborator->invited_at === null) {
+                $result = Collaborations::invite($collaborator);
+                if (! $result['ok']) {
+                    $request->forceFill(['last_error' => mb_substr(__('Signed, but the invitation was not sent: :e', ['e' => $result['message']]), 0, 250)])->save();
+                }
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
     /** Idempotent: a document already stored (same request, kind and name) is never downloaded or stored again. */
     private function storeDocuments(SignatureRequest $request, SignatureProvider $provider): void
     {
@@ -516,6 +643,9 @@ final class Signing
             'phone' => '+'.$to, 'body' => $logged, 'status' => $result['status'] === 'aceptado' ? 'enviado' : 'error', 'error' => $sms->error,
             'provider_id' => $result['id'], 'purpose' => 'firma', 'source' => 'firma', 'user_id' => $actorId, 'related' => $request,
         ]);
+        if (in_array($result['status'], ['rechazado', 'error'], true)) {
+            SignatureNotice::problem($request, __('The SMS to :name was not sent: :e', ['name' => $signer->name, 'e' => (string) $sms->error]));
+        }
 
         return $sms;
     }

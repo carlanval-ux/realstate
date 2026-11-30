@@ -31,7 +31,7 @@ final class SignatureRequest extends Model
 
     protected function casts(): array
     {
-        return ['template_snapshot' => 'array', 'values' => 'array', 'sent_at' => 'datetime', 'completed_at' => 'datetime', 'reconciled_at' => 'datetime'];
+        return ['template_snapshot' => 'array', 'values' => 'array', 'sent_at' => 'datetime', 'completed_at' => 'datetime', 'reconciled_at' => 'datetime', 'expires_at' => 'datetime'];
     }
 
     public function template(): BelongsTo

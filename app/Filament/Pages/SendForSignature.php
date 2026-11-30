@@ -9,9 +9,11 @@ use App\Filament\Collaborators\CollaboratorUi;
 use App\Filament\Resources\FormTemplateResource;
 use App\Filament\Resources\SignatureRequestResource;
 use App\Signing\FormTemplate;
+use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Repeater;
@@ -53,6 +55,9 @@ final class SendForSignature extends Page
     /** Hash of the document last previewed: sending requires a preview of exactly what is sent. */
     public ?string $previewedHash = null;
 
+    /** The send this one corrects («Correct and send again»). */
+    public ?int $replacesId = null;
+
     public static function canAccess(): bool
     {
         return FormTemplateResource::staff();
@@ -72,6 +77,29 @@ final class SendForSignature extends Page
             'template_id' => $id('formulario'), 'values' => [], 'signers' => [],
         ]);
         $this->refill(true);
+        if (($copy = $id('copia')) !== null) {
+            $this->copyFrom($copy);
+        }
+    }
+
+    /** «Correct and send again»: the same file links, form, typed data and signers of a previous send, to correct. */
+    private function copyFrom(int $id): void
+    {
+        $old = SignatureRequest::query()->whereKey($id)->where(fn ($q) => $q->whereNull('team_id')->orWhere('team_id', CollaboratorUi::teamId()))->first();
+        if ($old === null) {
+            return;
+        }
+        $this->data = array_merge($this->data, [
+            'party_id' => $old->party_id, 'property_id' => $old->property_id, 'instruction_id' => $old->instruction_id, 'collaborator_id' => $old->collaborator_id,
+            'template_id' => FormTemplate::query()->where('key', $old->template_key)->where('status', 'activo')->value('id') ?? $old->form_template_id,
+            'mode' => 'plantilla', 'values' => (array) $old->values,
+        ]);
+        $this->replacesId = $old->getKey();
+        $this->refill(true);   // the version in force for the collaborator, and the data of the files as they are now
+        $this->data['title'] = $old->title;
+        $this->data['signers'] = $old->signers()->get()->mapWithKeys(fn ($s): array => [(string) Str::uuid() => [
+            'role' => $s->role, 'name' => $s->name, 'email' => $s->email, 'phone' => $s->phone, 'require_phone_2fa' => (bool) $s->require_phone_2fa,
+        ]])->all();
     }
 
     public function form(Schema $schema): Schema
@@ -116,6 +144,8 @@ final class SendForSignature extends Page
                         ->acceptedFileTypes(['application/pdf'])->maxSize(15 * 1024)
                         ->helperText(__('Signature fields as DocuSeal text tags in the PDF, e.g. {{Firma;role=Propietario;type=signature}}.'))
                         ->visible(fn (Get $get): bool => $get('mode') === 'pdf')->required(fn (Get $get): bool => $get('mode') === 'pdf'),
+                    DatePicker::make('expires_at')->label(__('Expires'))->native()->minDate(now()->addDay()->toDateString())
+                        ->helperText(__('Optional: nobody can sign after this day. It can be changed from the request.')),
                     Select::make('signature_level')->label(__('Signature level'))->options(fn () => array_map('__', FormTemplate::LEVELS))
                         ->visible(fn (Get $get): bool => $get('mode') === 'pdf'),
                 ]),
@@ -245,6 +275,8 @@ final class SendForSignature extends Page
             'title' => (string) ($s['title'] ?? ''),
             'party_id' => $s['party_id'] ?? null, 'property_id' => $s['property_id'] ?? null, 'instruction_id' => $s['instruction_id'] ?? null,
             'collaborator_id' => $s['collaborator_id'] ?? null,
+            'expires_at' => $s['expires_at'] ?? null,
+            'replaces_id' => $this->replacesId,
             'values' => $pdf ? [] : (array) ($s['values'] ?? []),
             'signers' => array_values((array) ($s['signers'] ?? [])),
         ];

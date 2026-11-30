@@ -166,7 +166,7 @@ final class CollaboratorResource extends Resource
 
     public static function getRelations(): array
     {
-        return [AssignmentsRelationManager::class, NoticesRelationManager::class];
+        return [AssignmentsRelationManager::class, NoticesRelationManager::class, CollaboratorResource\RelationManagers\SignaturesRelationManager::class];
     }
 
     public static function getPages(): array

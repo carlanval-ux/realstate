@@ -82,10 +82,10 @@ final class Collaborations
         return ['ok' => true, 'message' => __('colaboradores.messages.invited', ['email' => $collaborator->email])];
     }
 
-    /** The collaborator chose a password from the invitation: their account is active. */
+    /** The collaborator chose a password from the invitation: their account is active (it may already be, by signing the agreement). */
     public static function activated(object $user): void
     {
-        $collaborator = Collaborator::query()->where('user_id', $user->id ?? 0)->where('status', Collaborator::PENDING)->first();
+        $collaborator = Collaborator::query()->where('user_id', $user->id ?? 0)->whereNull('activated_at')->where('status', '!=', Collaborator::INACTIVE)->first();
         if ($collaborator !== null) {
             $collaborator->forceFill(['status' => Collaborator::ACTIVE, 'activated_at' => now()])->save();
             Collaborator::log($collaborator, 'activado');
