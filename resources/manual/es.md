@@ -756,8 +756,8 @@ La página tiene dos pestañas:
 * **Carpetas** (la que se abre al entrar), para encontrar los documentos de siempre (escrituras, poderes,
   contratos…) como en un explorador de archivos: arriba, la **ruta** (*Inicio › Contratos › Colaboración*), en la que
   cada tramo se puede pulsar para subir; debajo, las **subcarpetas** de la carpeta abierta, con cuántas carpetas y
-  expedientes tiene cada una, y después **sus expedientes**. Pulse una carpeta para entrar. La dirección de la página
-  cambia con la carpeta, así que puede **guardarla o enviarla como enlace**, abrirla en otra pestaña y volver con
+  expedientes tiene cada una, y después **sus expedientes**. Pulsa una carpeta para entrar. La dirección de la página
+  cambia con la carpeta, así que puedes **guardarla o enviarla como enlace**, abrirla en otra pestaña y volver con
   **atrás** del navegador. Con la carpeta abierta: **Nueva carpeta** la crea dentro, **Renombrar carpeta** le cambia el
   nombre y **Nuevo expediente** sale con esa carpeta ya elegida. El **buscador** (y los filtros) buscan en la carpeta
   abierta **y en todas sus subcarpetas**; desde Inicio, en todo el archivo. También encuentra carpetas por su nombre.
@@ -766,58 +766,75 @@ La página tiene dos pestañas:
 
 **Organizar carpetas** (botón de arriba): al entrar por primera vez se crean Contratos con proveedores,
 Documentación fiscal, Documentación de la empresa, Contratos de colaboración, Escrituras, Poderes y Documentos de
-identidad de socios. Ahí puede ver todas las carpetas con su ruta, **crear** carpetas y subcarpetas (campo «Dentro de»),
-**renombrarlas** y **moverlas**. Una carpeta con subcarpetas o expedientes **no se puede borrar**: mueva antes su
+identidad de socios. Ahí puedes ver todas las carpetas con su ruta, **crear** carpetas y subcarpetas (campo «Dentro
+de»), **renombrarlas** y **moverlas**. Una carpeta con subcarpetas o expedientes **no se puede borrar**: mueve antes su
 contenido.
 
-Cada ficha es un **expediente**: una explicación, varios archivos y un hilo de anotaciones.
+**Caducidad por carpeta**: cada carpeta tiene el ajuste **Sus expedientes caducan** (en **Organizar carpetas** y al
+crearla con **Nueva carpeta**). Déjalo activado donde los documentos caducan (DNI de socios, poderes, certificados,
+contratos…) y desactívalo en carpetas como **Marca** o **Escrituras**: ahí el formulario no pide la fecha de
+caducidad, la ficha y la lista no la muestran y no llegan avisos. Al desactivarlo se quitan las fechas que ya tuvieran
+sus expedientes (no se borra nada más). Una subcarpeta nueva toma el ajuste de la carpeta en la que la creas. Las
+carpetas de marca o identidad corporativa ya vienen sin caducidad.
+
+Cada ficha es un **expediente**: un texto, un enlace y/o varios archivos, y un hilo de anotaciones.
 
 **Nuevo expediente**: título, **carpeta**, persona o entidad a la que se refiere (opcional), **fecha del expediente**,
-**caducidad** (opcional), **Explicación** (opcional, hasta 10.000 caracteres: qué es y por qué lo sube; se ve arriba
-en la ficha y se cambia con **Editar**) y sus **archivos**: elija o **arrastre varios a la vez** al recuadro (**PDF**,
-**imagen** JPG, PNG o WebP, **Word** `.doc`/`.docx`, **Excel** `.xls`/`.xlsx` u **OpenDocument** `.odt`/`.ods`, de
-hasta 20 MB cada uno; **hasta 20 archivos por expediente**). Cada archivo se guarda y se ve con **su nombre
-original**. Los Word, Excel y OpenDocument no se admiten si llevan macros. Se guardan en almacenamiento privado.
+**caducidad** (opcional, solo en las carpetas que caducan) y **al menos una** de estas tres cosas:
 
-**Editar** muestra arriba los archivos que ya tiene, uno por fila con su nombre: para **quitar** uno, borre su fila. En
-cada fila puede escribir, si quiere, una **descripción** corta («Anexo I», «DNI anverso»…), que la ficha muestra en
-lugar del nombre. Debajo, **Añadir archivos** sube más, también varios a la vez. Para mover un expediente a otra
-carpeta, **Editar** y cambie la carpeta.
+* **Texto** (hasta 10.000 caracteres): qué es y por qué lo subes, o el propio contenido si no hay archivo (unas
+  instrucciones, un resumen…). Se ve arriba en la ficha, con sus saltos de línea.
+* **Enlace**: una dirección completa que empiece por `http://` o `https://` (una carpeta de Drive, una web…). En la
+  ficha se abre en una pestaña nueva. Si no empieza así, el formulario te avisa y no lo guarda.
+* **Archivos**: elige o **arrastra varios a la vez** al recuadro (**PDF**, **imagen** JPG, PNG o WebP, **Word**
+  `.doc`/`.docx`, **Excel** `.xls`/`.xlsx` u **OpenDocument** `.odt`/`.ods`, de hasta 20 MB cada uno; **hasta 20
+  archivos por expediente**). Cada archivo se guarda y se ve con **su nombre original**. Los Word, Excel y
+  OpenDocument no se admiten si llevan macros. Se guardan en almacenamiento privado.
+
+Si no pones ninguna de las tres, el formulario te lo dice: «Añade al menos un archivo, un texto o un enlace.». En la
+lista, bajo el título, se ve qué tiene cada expediente, por ejemplo «2 archivos · Enlace (drive.google.com) · Texto».
+
+**Editar** muestra arriba los archivos que ya tiene, uno por fila con su nombre: para **quitar** uno, borra su fila
+(puedes quitarlos todos si el expediente tiene texto o enlace). En cada fila puedes escribir, si quieres, una
+**descripción** corta («Anexo I», «DNI anverso»…), que la ficha muestra en lugar del nombre. Debajo, **Añadir
+archivos** sube más, también varios a la vez. Ahí también cambias el texto y el enlace. Para mover un expediente a otra
+carpeta, **Editar** y cambia la carpeta.
 
 Al dar de alta el expediente, **¿Requiere aprobación?** (por defecto, **No**):
 
 * **No**: el expediente queda **Disponible**, a disposición de los responsables, sin aprobación y sin avisos. Es lo
   normal para la documentación informativa.
-* **Sí**: elija la **regla** (ver **Aprobación** más abajo) y, si es por número, las **aprobaciones necesarias**. Al guardar, el
-  expediente queda **Pendiente de aprobación**, usted la gestiona y los demás responsables reciben el aviso, igual que
-  con **Pedir aprobación** (ver más abajo).
+* **Sí**: elige la **regla** (ver **Aprobación** más abajo) y, si es por número, las **aprobaciones necesarias**. Al
+  guardar, el expediente queda **Pendiente de aprobación**, tú la gestionas y los demás responsables reciben el aviso,
+  igual que con **Pedir aprobación** (ver más abajo).
 
-Si es usted el único responsable de la empresa, la opción aparece desactivada: no hay nadie más que pueda aprobarlo.
+Si eres el único responsable de la empresa, la opción aparece desactivada: no hay nadie más que pueda aprobarlo.
 
-**Anotaciones**: en la ficha, **Añadir anotación** escribe una nota con la fecha y su nombre; puede llevar **un**
-archivo adjunto (PDF, imagen, Word, Excel u OpenDocument, 20 MB), que se guarda y se registra igual que los archivos del expediente. Puede anotar
-cualquier responsable. Las anotaciones **no se editan**: quien la escribió puede **borrarla** durante los primeros **15
-minutos** (botón **Borrar** junto a la anotación); después queda fija. Anotar no envía avisos. Las notas que tenían
-los documentos antiguos aparecen como su primera anotación.
+**Anotaciones**: en la ficha, **Añadir anotación** escribe una nota con la fecha y tu nombre; puede llevar **un**
+archivo adjunto (PDF, imagen, Word, Excel u OpenDocument, 20 MB), que se guarda y se registra igual que los archivos
+del expediente. Puede anotar cualquier responsable. Las anotaciones **no se editan**: quien la escribió puede
+**borrarla** durante los primeros **15 minutos** (botón **Borrar** junto a la anotación); después queda fija. Anotar no
+envía avisos. Las notas que tenían los documentos antiguos aparecen como su primera anotación.
 
-**La lista** permite **buscar** (título, persona, explicación, texto de las anotaciones) y **filtrar** por carpeta (incluye sus subcarpetas), por
-estado o por «caducados o caducan en menos de 60 días». **Caducidad** se marca en **rojo** si ha caducado y en
-**naranja** si caduca en menos de 60 días; ese día llega un aviso (campana y correo) a los responsables.
+**La lista** permite **buscar** (título, persona, texto, enlace, texto de las anotaciones) y **filtrar** por carpeta
+(incluye sus subcarpetas), por estado o por «caducados o caducan en menos de 60 días». **Caducidad** se marca en
+**rojo** si ha caducado y en **naranja** si caduca en menos de 60 días; ese día llega un aviso (campana y correo) a los
+responsables. Dentro de una carpeta que no caduca, la columna no aparece.
 
 **Estados**: **Disponible** (gris), **Pendiente de aprobación** (ámbar), **Aprobado** (azul), **Aprobado con
-condiciones** (índigo), **Firmado** (verde) y **Rechazado** (rojo). La lista los muestra con su color y se puede filtrar por cada uno.
+condiciones** (índigo), **Firmado** (verde) y **Rechazado** (rojo). La lista los muestra con su color y se puede
+filtrar por cada uno.
 
 **Aprobación** (por ejemplo, contratos de colaboración): en el alta, o después en la ficha de un expediente
-**Disponible** con **Pedir aprobación**, elija la **regla**:
+**Disponible** con **Pedir aprobación**, elige la **regla**:
 
-* **Número de aprobaciones**: usted elige cuántas, entre 1 y el número de los demás responsables.
+* **Número de aprobaciones**: tú eliges cuántas, entre 1 y el número de los demás responsables.
 * **Mayoría absoluta**: más de la mitad de los demás responsables (con 5, hacen falta 3; con 4, también 3). El
   formulario muestra la cifra, por ejemplo «Mayoría absoluta: 3 de 5». Se calcula al pedir la aprobación: si luego
-  cambia el número de responsables, vuelva a pedirla para recalcularla.
+  cambia el número de responsables, vuelve a pedirla para recalcularla.
 
-Usted **gestiona** esa aprobación y no vota. Los demás
-responsables reciben un aviso en la **campana** y por **correo** (con un enlace a la ficha; el correo nunca lleva el
-archivo) y pulsan **Responder**:
+Tú **gestionas** esa aprobación y no votas. Los demás responsables reciben un aviso en la **campana** y por **correo**
+(con un enlace a la ficha; el correo nunca lleva el archivo) y pulsan **Responder**:
 
 * **A favor**, con un comentario si quieren;
 * **A favor con condiciones**: hay que escribir las condiciones (hasta 2.000 caracteres). Cuenta como aprobación;
@@ -830,21 +847,21 @@ Pueden cambiar su respuesta mientras siga pendiente. La lista y la ficha muestra
 Al alcanzar las aprobaciones necesarias, el gestor recibe un aviso (campana y correo) que dice si alguna es con
 condiciones. La aprobación es del **expediente entero** y **no avanza sola**: con **Cerrar aprobación** se marca como
 **Aprobado**, **Aprobado con condiciones** (solo aparece si alguien votó con condiciones) o **Firmado** (para
-«Firmado» hay que subir la copia firmada).
+«Firmado» hay que subir la copia firmada). Un expediente de solo texto o solo enlace se aprueba igual.
 
 **Rechazo**: si los votos en contra hacen imposible llegar a las aprobaciones necesarias, el expediente pasa **solo** a
 **Rechazado** (por ejemplo, con 5 que votan y 3 necesarias, al 3.er voto en contra) y se avisa al gestor y a todos los
 que votan. Para intentarlo de nuevo, **Pedir aprobación** abre una ronda nueva y borra las respuestas anteriores.
 
-**La ficha** muestra también los archivos con **Ver** y **Descargar**. **Ver** abre el **visor**, dentro del panel:
-el PDF y las imágenes se ven tal cual, y los Word, Excel y OpenDocument se ven convertidos a PDF en el propio servidor
-(nunca se envían a un servicio de fuera). Arriba tiene **Anterior** y **Siguiente** para pasar por todos los archivos
-del expediente y los adjuntos de sus anotaciones, **Descargar** (el original) y **Volver al expediente**. Lo que no se
-puede mostrar dice «Vista previa no disponible» y ofrece la descarga. Los adjuntos de las anotaciones también tienen
-**Ver**. La ficha también muestra el **Registro de accesos**: quién ha visto o
-descargado cada archivo (también los adjuntos de las anotaciones) y cuándo. No se puede modificar. Para **sustituir**
-un archivo, **Editar**, añada el nuevo y borre la fila del antiguo (no hay versiones); ahí también se cambian las
-descripciones. **Borrar** un expediente borra sus archivos y sus anotaciones; el registro de accesos se conserva.
+**La ficha** muestra también el enlace (si lo tiene) y los archivos con **Ver** y **Descargar**. **Ver** abre el
+**visor**, dentro del panel: el PDF y las imágenes se ven tal cual, y los Word, Excel y OpenDocument se ven convertidos
+a PDF en el propio servidor (nunca se envían a un servicio de fuera). Arriba tiene **Anterior** y **Siguiente** para
+pasar por todos los archivos del expediente y los adjuntos de sus anotaciones, **Descargar** (el original) y **Volver
+al expediente**. Lo que no se puede mostrar dice «Vista previa no disponible» y ofrece la descarga. Los adjuntos de las
+anotaciones también tienen **Ver**. La ficha también muestra el **Registro de accesos**: quién ha visto o descargado
+cada archivo (también los adjuntos de las anotaciones) y cuándo. No se puede modificar. Para **sustituir** un archivo,
+**Editar**, añade el nuevo y borra la fila del antiguo (no hay versiones); ahí también se cambian las descripciones.
+**Borrar** un expediente borra sus archivos y sus anotaciones; el registro de accesos se conserva.
 
 Estos expedientes no salen del panel: no los ve el asistente, ni Procesos, ni GHL, ni WhatsApp, ni la web, ni la API.
 

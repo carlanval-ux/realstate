@@ -36,6 +36,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
+use Illuminate\Validation\ValidationException;
 
 /**
  * «Documentación de la empresa» (menu Organización, /admin only): the company's official documents, in folders, for its
@@ -81,7 +82,7 @@ final class CompanyDocumentResource extends Resource
         return $schema->columns(2)->components([
             TextInput::make('title')->label(__('documentacion.fields.title'))->required()->maxLength(200)->columnSpanFull(),
             // «Nuevo expediente» from the folder browser starts in the open folder.
-            Select::make('folder_id')->label(__('documentacion.fields.folder'))->required()->searchable()
+            Select::make('folder_id')->label(__('documentacion.fields.folder'))->required()->searchable()->live()
                 ->options(fn (): array => CompanyDocumentFolder::options(Filament::getTenant()?->getKey()))
                 ->default(fn (mixed $livewire): ?int => $livewire instanceof ManageCompanyDocuments ? $livewire->folderForNewDocument() : null)
                 ->createOptionForm([
@@ -96,9 +97,15 @@ final class CompanyDocumentResource extends Resource
                 )->getKey()),
             TextInput::make('subject')->label(__('documentacion.fields.subject'))->maxLength(200)->helperText(__('documentacion.subject_help')),
             DatePicker::make('document_date')->label(__('documentacion.fields.document_date'))->required()->displayFormat('d/m/Y'),
-            DatePicker::make('expires_at')->label(__('documentacion.fields.expires_at'))->displayFormat('d/m/Y')->helperText(__('documentacion.expires_help')),
+            // Only in a folder that asks for it (CompanyDocumentFolder::asks_expiry): brand identity, deeds… never expire.
+            DatePicker::make('expires_at')->label(__('documentacion.fields.expires_at'))->displayFormat('d/m/Y')->helperText(__('documentacion.expires_help'))
+                ->visible(fn (Get $get): bool => self::folderAsksExpiry($get('folder_id'))),
+            // A file, a text or a link: at least one of the three (CompanyDocument::saveFor says so when none is given).
             Textarea::make('explanation')->label(__('documentacion.fields.explanation'))->helperText(__('documentacion.explanation_help'))
                 ->maxLength(CompanyDocument::MAX_EXPLANATION)->rows(5)->autosize()->columnSpanFull(),
+            TextInput::make('link')->label(__('documentacion.fields.link'))->helperText(__('documentacion.link_help'))
+                ->type('url')->rule('url:http,https')->validationMessages(['url' => __('documentacion.errors.link')])
+                ->maxLength(CompanyDocument::MAX_LINK)->placeholder('https://')->columnSpanFull(),
             // Editing: the files it already has, one row each under its original name (deleting the row removes the
             // file; the description stays optional). They are never put in a FileUpload, so no temporary URL skips the log.
             Repeater::make('items')->label(__('documentacion.fields.files'))->helperText(__('documentacion.files_existing_help'))
@@ -111,9 +118,8 @@ final class CompanyDocumentResource extends Resource
                 ->itemLabel(fn (array $state): ?string => $state['name'] ?? null)
                 ->addable(false)->reorderable(false)->minItems(0)->defaultItems(0)
                 ->visibleOn('edit')->columnSpanFull(),
-            // New files, several at once (drag and drop), kept under their original names. Required when creating.
-            self::filesField()->label(fn (string $operation): string => __($operation === 'create' ? 'documentacion.fields.files' : 'documentacion.fields.new_files'))
-                ->required(fn (string $operation): bool => $operation === 'create'),
+            // New files, several at once (drag and drop), kept under their original names. Optional with a text or a link.
+            self::filesField()->label(fn (string $operation): string => __($operation === 'create' ? 'documentacion.fields.files' : 'documentacion.fields.new_files')),
             // Only when creating: approval decided at upload (CompanyDocument::saveFor → requestApproval). Later, the
             // record's «Pedir aprobación». Without anyone else to vote, the switch is off and says why.
             Toggle::make('requires_approval')->label(__('documentacion.upload_approval.question'))->default(false)->live()
@@ -149,6 +155,24 @@ final class CompanyDocumentResource extends Resource
                 ->minValue(1)->maxValue(fn (): int => max(1, $voters()))->default(fn (): int => max(1, $voters()))
                 ->visible(fn (Component $component, Get $get): bool => $shown($component) && $get('approval_rule') !== CompanyDocument::RULE_MAJORITY),
         ];
+    }
+
+    /** The form shows «Caducidad» only once a folder is chosen, and only if that folder of the current company asks for it. */
+    public static function folderAsksExpiry(mixed $folderId): bool
+    {
+        return filled($folderId) && CompanyDocumentFolder::query()->where('team_id', Filament::getTenant()?->getKey())->find($folderId)?->asks_expiry === true;
+    }
+
+    /** Under the title in the lists: «2 archivos · Enlace (drive.google.com) · Texto», so a link or a text alone shows too. */
+    public static function contentSummary(CompanyDocument $record): string
+    {
+        $files = count((array) $record->files);
+
+        return implode(' · ', array_filter([
+            $files > 0 ? trans_choice('documentacion.content.files', $files, ['count' => $files]) : null,
+            $record->linkHost() !== null ? __('documentacion.content.link', ['host' => $record->linkHost()]) : null,
+            filled($record->explanation) ? __('documentacion.content.text') : null,
+        ]));
     }
 
     /** Responsables of the current company who would vote if the current user asked for approval. */
@@ -189,6 +213,21 @@ final class CompanyDocumentResource extends Resource
         ];
     }
 
+    /**
+     * Runs CompanyDocument::saveFor from the expediente form (a top-level action): its errors («Añade al menos un archivo,
+     * un texto o un enlace», a refused file…) are shown under their field of the modal, not lost.
+     *
+     * @param  Closure(): CompanyDocument  $save
+     */
+    public static function saveFromForm(Closure $save): CompanyDocument
+    {
+        try {
+            return $save();
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages(collect($e->errors())->mapWithKeys(fn (array $messages, string $key): array => ["mountedActions.0.data.{$key}" => $messages])->all());
+        }
+    }
+
     /** The upload field (an annotation's one attachment; multiple in filesField): checked again on the server by CompanyDocument. */
     public static function uploadField(string $name): FileUpload
     {
@@ -226,14 +265,21 @@ final class CompanyDocumentResource extends Resource
                 TextEntry::make('explanation')->label(__('documentacion.fields.explanation'))->columnSpanFull()
                     ->visible(fn (CompanyDocument $record): bool => filled($record->explanation))
                     ->state(fn (CompanyDocument $record): HtmlString => new HtmlString('<div style="white-space:pre-line">'.e((string) $record->explanation).'</div>')),
+                // Only http / https gets saved (CompanyDocument::checkLink); it opens in a new tab, without telling the site where from.
+                TextEntry::make('link')->label(__('documentacion.fields.link'))->columnSpanFull()
+                    ->visible(fn (CompanyDocument $record): bool => filled($record->link))
+                    ->state(fn (CompanyDocument $record): HtmlString => new HtmlString('<a href="'.e((string) $record->link).'" target="_blank" rel="noopener noreferrer" '
+                        .'style="text-decoration:underline;overflow-wrap:anywhere">'.e((string) $record->link).'</a>')),
                 TextEntry::make('folder')->label(__('documentacion.fields.folder'))->state(fn (CompanyDocument $record): string => (string) $record->folder?->path()),
                 TextEntry::make('subject')->label(__('documentacion.fields.subject'))->placeholder('—'),
                 TextEntry::make('document_date')->label(__('documentacion.fields.document_date'))->date('d/m/Y'),
                 TextEntry::make('expires_at')->label(__('documentacion.fields.expires_at'))->placeholder('—')->badge()
+                    ->visible(fn (CompanyDocument $record): bool => $record->folder?->asks_expiry !== false)
                     ->formatStateUsing(fn (CompanyDocument $record): string => self::expiryText($record))
                     ->color(fn (CompanyDocument $record): string => self::expiryColor($record)),
                 TextEntry::make('updated_at')->label(__('documentacion.fields.updated_at'))->dateTime('d/m/Y H:i'),
                 TextEntry::make('files')->label(__('documentacion.fields.files'))->columnSpanFull()->html()
+                    ->visible(fn (CompanyDocument $record): bool => (array) $record->files !== [])
                     ->state(fn (CompanyDocument $record): string => self::fileLinks($record)),
             ]),
             Section::make(__('documentacion.annotations'))->description(__('documentacion.annotations_help', ['minutes' => CompanyDocumentAnnotation::DELETE_MINUTES]))->schema([
@@ -278,8 +324,10 @@ final class CompanyDocumentResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('title')->label(__('documentacion.fields.title'))->wrap()->weight('medium')
+                    ->description(fn (CompanyDocument $record): string => self::contentSummary($record))
                     ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(fn (Builder $q): Builder => $q
                         ->where('title', 'like', "%{$search}%")->orWhere('subject', 'like', "%{$search}%")->orWhere('explanation', 'like', "%{$search}%")
+                        ->orWhere('link', 'like', "%{$search}%")
                         ->orWhereHas('annotations', fn (Builder $a): Builder => $a->where('body', 'like', "%{$search}%")))),
                 // ponytail: one folder query per row; fine for a company's archive, cache the options if the list grows.
                 TextColumn::make('folder_id')->label(__('documentacion.fields.folder'))->wrap()
@@ -291,6 +339,7 @@ final class CompanyDocumentResource extends Resource
                     ->color(fn (?string $state): string|array => self::statusColor($state)),
                 TextColumn::make('document_date')->label(__('documentacion.fields.document_date'))->date('d/m/Y')->sortable(),
                 TextColumn::make('expires_at')->label(__('documentacion.fields.expires_at'))->placeholder('—')->sortable()->badge()
+                    ->hidden(fn (mixed $livewire): bool => $livewire instanceof ManageCompanyDocuments && $livewire->hidesExpiry())
                     ->formatStateUsing(fn (CompanyDocument $record): string => self::expiryText($record))
                     ->color(fn (CompanyDocument $record): string => self::expiryColor($record)),
             ])

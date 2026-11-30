@@ -60,7 +60,10 @@ use Throwable;
  * path, folder contents, ?carpeta=, recursive search, new / rename folder, new expediente in the open folder;
  * «Aprobaciones»: only what asked for approval; no access for staff, another company or no session) and the web viewer
  * (PDF / image frames served inline and framable by the panel only, Word / Excel converted by a simulated LibreOffice and
- * cached, «Vista previa no disponible», previous / next, the same refusals).
+ * cached, «Vista previa no disponible», previous / next, the same refusals) and the expediente without a file (only a
+ * text or only a link, the link checked, nothing at all refused, shown on the record and the lists, searched, approved)
+ * and the expiry per folder («Marca» neither shows nor keeps it, turning a folder off clears its dates, the migration
+ * that corrects the owner's brand identity).
  * Database in a rolled-back transaction, private disk faked, notifications faked: nothing is kept or sent.
  *
  *   php artisan clarto:gestor-documental-prueba
@@ -326,6 +329,170 @@ final class TestCompanyDocuments extends Command
         $this->votesConditionsAndRejection($disk);
         $this->folderNavigation($disk);
         $this->webViewer($disk);
+        $this->textLinkAndExpiry($disk);
+    }
+
+    /**
+     * 20. Petición del propietario (30/11/2026): a file is no longer required — an expediente with only a text or only a
+     * link is saved (at least one of the three; the link http / https only), shown on the record and in the lists, found
+     * by the search, sent for approval like any other; nothing to view or download. And the expiry date only where the
+     * folder asks for it: a brand folder neither shows nor keeps it (form, record, list), turning a folder off clears
+     * its dates without deleting anything, subfolders take the setting, and the migration corrects the owner's brand
+     * identity (folder «IDENTIDAD COORPORATIVA», marked «Caducado») idempotently. A company of its own: owner + 2 admins.
+     */
+    private function textLinkAndExpiry(Filesystem $disk): void
+    {
+        $team = $this->team('Inmobiliaria Ficticia Enlaces');
+        $owner = User::query()->findOrFail($team->getAttribute('user_id'));
+        $this->role($owner, $team, 'staff');
+        $admin = $this->user('Nuria Admin Ficticia', $team, 'admin');
+        $admin2 = $this->user('Pablo Admin Ficticio', $team, 'admin');
+        Filament::setTenant($team, isQuiet: true);
+        $docs = CompanyDocumentFolder::createFor($admin, $team->id, 'Documentación ficticia');
+        $brand = CompanyDocumentFolder::createFor($admin, $team->id, 'Marca', null, false);
+        $errors = function (callable $fn): array {
+            try {
+                $fn();
+            } catch (ValidationException $e) {
+                return $e->errors();
+            }
+
+            return [];
+        };
+        $save = fn (CompanyDocumentFolder $folder, array $extra, array $paths = []): CompanyDocument => CompanyDocument::saveFor($admin, $team->id, $this->data($folder, $paths, $extra));
+
+        // A text alone, a link alone.
+        $text = $save($docs, ['title' => 'Nota ficticia sin archivo', 'explanation' => "Claves del local ficticio: en la caja fuerte.\nPreguntar a gerencia."]);
+        $this->check('solo texto, sin archivo: se guarda (sin archivos, con su texto)',
+            $text->exists && (array) $text->files === [] && $text->explanation === "Claves del local ficticio: en la caja fuerte.\nPreguntar a gerencia." && $text->link === null);
+        $url = 'https://drive.google.com/drive/folders/carpeta-ficticia-123';
+        $link = $save($docs, ['title' => 'Carpeta compartida ficticia', 'link' => "  {$url}  "]);
+        $this->check('solo enlace, sin archivo ni texto: se guarda (sin espacios sobrantes)', $link->exists && (array) $link->files === [] && $link->link === $url && $link->explanation === null);
+        $count = CompanyDocument::query()->count();
+        $bad = ['javascript:alert(1)', 'ftp://ficticio.example.com/a.pdf', 'drive.google.com/sin-esquema', 'https://', 'https://ficticio.example.com/'.str_repeat('a', CompanyDocument::MAX_LINK)];
+        $refused = collect($bad)->filter(fn (string $value): bool => ($errors(fn () => $save($docs, ['title' => 'Enlace no válido ficticio', 'link' => $value]))['link'] ?? null)
+            === [__('documentacion.errors.link')]);
+        $this->check('enlace no válido (javascript:, ftp:, sin http(s)://, vacío, demasiado largo): rechazado con su mensaje y no se guarda nada',
+            $refused->count() === count($bad) && CompanyDocument::query()->count() === $count, json_encode(array_values(array_diff($bad, $refused->all()))));
+        $none = $errors(fn () => $save($docs, ['title' => 'Expediente vacío ficticio', 'explanation' => '   ', 'link' => '']));
+        $this->check('ni archivo, ni texto, ni enlace: rechazado («Añade al menos un archivo, un texto o un enlace.») y no se guarda nada',
+            ($none['new_files'] ?? null) === ['Añade al menos un archivo, un texto o un enlace.'] && CompanyDocument::query()->count() === $count, json_encode($none));
+        $pdfDoc = $save($docs, ['title' => 'Contrato ficticio con texto', 'explanation' => 'Resumen ficticio.'], [$this->pdf($disk, $admin, 'contrato.pdf')]);
+        $onlyFile = $pdfDoc->files[0]['path'] ?? '';
+        $kept = CompanyDocument::saveFor($admin, $team->id, $this->data($docs, [], ['title' => 'Contrato ficticio con texto', 'explanation' => 'Resumen ficticio.', 'remove_files' => [0]]), $pdfDoc);
+        $this->check('editar: quitar el único archivo de un expediente con texto se permite (el archivo se borra del disco)',
+            (array) $kept->files === [] && $kept->explanation === 'Resumen ficticio.' && ! $disk->exists($onlyFile));
+        $this->check('editar: dejarlo sin archivo, sin texto y sin enlace se rechaza',
+            ($errors(fn () => CompanyDocument::saveFor($admin, $team->id, $this->data($docs, [], ['title' => 'Contrato ficticio con texto']), $kept))['new_files'] ?? null) !== null
+            && $kept->fresh()?->explanation === 'Resumen ficticio.');
+
+        // The record, the list and the search: a link or a text alone shows well.
+        $record = (string) $this->get(CompanyDocumentResource::getUrl('view', ['record' => $link], panel: 'admin', tenant: $team), $admin)->getContent();
+        $this->check('ficha de un enlace: «Enlace» clicable, en pestaña nueva y sin decir de dónde viene (noopener noreferrer); sin apartado de archivos',
+            str_contains($record, 'href="'.$url.'" target="_blank" rel="noopener noreferrer"') && str_contains($record, 'Enlace')
+            && ! str_contains($record, '/visor/archivo-') && ! str_contains($record, '?descargar'));
+        $record = (string) $this->get(CompanyDocumentResource::getUrl('view', ['record' => $text], panel: 'admin', tenant: $team), $admin)->getContent();
+        $this->check('ficha de un texto: el texto arriba, con sus saltos de línea', str_contains($record, '<div style="white-space:pre-line">'.e((string) $text->explanation).'</div>'));
+        $withAll = $save($docs, ['title' => 'Expediente ficticio completo', 'explanation' => 'Con todo.', 'link' => 'https://ficticio.example.com/acta'], [$this->pdf($disk, $admin, 'acta.pdf')]);
+        $this->page('lista: bajo el título, qué tiene cada expediente («Enlace (drive.google.com)», «Texto», «1 archivo · Enlace (ficticio.example.com) · Texto»)',
+            CompanyDocumentResource::getUrl('index', panel: 'admin', tenant: $team).'?tab=carpetas&carpeta='.$docs->id, $admin,
+            ['Carpeta compartida ficticia', 'Enlace (drive.google.com)', 'Nota ficticia sin archivo', '1 archivo · Enlace (ficticio.example.com) · Texto']);
+        $this->check('resumen de contenido: solo enlace, solo texto, archivo + enlace + texto',
+            CompanyDocumentResource::contentSummary($link) === 'Enlace (drive.google.com)' && CompanyDocumentResource::contentSummary($text) === 'Texto'
+            && CompanyDocumentResource::contentSummary($withAll) === '1 archivo · Enlace (ficticio.example.com) · Texto');
+        Filament::setCurrentPanel('admin');
+        $this->as($admin, $team);
+        Filament::setTenant($team, isQuiet: true);
+        $found = fn (string $search): array => ($page = Livewire::test(ManageCompanyDocuments::class)->set('tableSearch', $search)->instance()) instanceof ManageCompanyDocuments
+            ? $page->getFilteredTableQuery()?->pluck('id')->map(fn ($id): int => (int) $id)->all() ?? [] : [];
+        $this->check('buscador: encuentra un expediente por su enlace', $found('carpeta-ficticia-123') === [$link->id], json_encode($found('carpeta-ficticia-123')));
+
+        // Nothing to view or download; approval and its notices work the same.
+        $this->check('sin archivos: el visor y la descarga dan 404 (no hay nada que servir)',
+            $this->get(route('clarto.documentacion.archivo', ['companyDocument' => $link->id, 'index' => 0], false), $admin)->getStatusCode() === 404
+            && $this->get(CompanyDocumentResource::viewerUrl($link, 'archivo-0'), $admin)->getStatusCode() === 404);
+        $link->requestApproval($admin, 1);
+        $link->vote($admin2, CompanyDocumentVote::FAVOR);
+        $this->check('aprobación de un enlace sin archivo: aviso al otro responsable, voto y aviso de umbral a quien la gestiona; se cierra como aprobado',
+            $this->notices($admin2, ['pending'])->isNotEmpty() && $this->notices($admin, ['threshold'])->isNotEmpty()
+            && in_array(CompanyDocument::APPROVED, $link->fresh()?->closingStatuses() ?? [], true));
+        $link->fresh()?->changeStatus($admin, CompanyDocument::APPROVED);
+        $this->check('cerrar la aprobación sin archivos: «Aprobado» (la copia firmada sigue siendo obligatoria solo para «Firmado»)',
+            $link->fresh()?->status === CompanyDocument::APPROVED);
+
+        // The real form: a link alone, nothing at all, an invalid link.
+        $fields = fn ($test): array => $test->instance()->getSchema((string) $test->instance()->getMountedActionSchemaName())?->getFlatFields() ?? [];
+        $form = fn (array $data) => collect($data)->reduce(fn ($test, $value, string $key) => $test->set("mountedActions.0.data.{$key}", $value),
+            Livewire::test(ManageCompanyDocuments::class)->call('mountAction', 'create'))->call('callMountedAction');
+        $base = ['folder_id' => $docs->id, 'document_date' => today()->toDateString()];
+        $form($base + ['title' => 'Web ficticia de la notaría', 'link' => 'https://notaria-ficticia.example.com']);
+        $viaForm = CompanyDocument::query()->where('title', 'Web ficticia de la notaría')->first();
+        $this->check('formulario real: alta con solo un enlace (sin archivo)', $viaForm !== null && $viaForm->link === 'https://notaria-ficticia.example.com' && (array) $viaForm->files === []);
+        $empty = $form($base + ['title' => 'Formulario vacío ficticio']);
+        $this->check('formulario real: sin archivo, texto ni enlace, no se guarda y lo dice bajo «Archivos»',
+            CompanyDocument::query()->where('title', 'Formulario vacío ficticio')->doesntExist()
+            && ($empty->errors()->toArray()['mountedActions.0.data.new_files'] ?? null) === ['Añade al menos un archivo, un texto o un enlace.'], json_encode($empty->errors()->toArray(), JSON_UNESCAPED_UNICODE));
+        $invalid = $form($base + ['title' => 'Enlace raro ficticio', 'link' => 'javascript:alert(1)']);
+        $this->check('formulario real: enlace no válido, error en el campo «Enlace»',
+            CompanyDocument::query()->where('title', 'Enlace raro ficticio')->doesntExist() && isset($invalid->errors()->toArray()['mountedActions.0.data.link']),
+            json_encode($invalid->errors()->toArray(), JSON_UNESCAPED_UNICODE));
+        $create = Livewire::test(ManageCompanyDocuments::class)->call('mountAction', 'create');
+        $this->check('formulario: campo «Enlace» y campo «Texto»; «Caducidad» no sale hasta elegir carpeta',
+            isset($fields($create)['link'], $fields($create)['explanation']) && $fields($create)['link']->getLabel() === 'Enlace' && ! isset($fields($create)['expires_at']));
+        $inDocs = $fields($create->set('mountedActions.0.data.folder_id', $docs->id));
+        $inBrand = $fields($create->set('mountedActions.0.data.folder_id', $brand->id));
+        $this->check('formulario: «Caducidad» sale en una carpeta con caducidad y no en «Marca»', isset($inDocs['expires_at']) && ! isset($inBrand['expires_at']), json_encode(array_keys($inBrand)));
+
+        // Expiry only where the folder asks for it.
+        $identity = $save($brand, ['title' => 'Manual de identidad ficticio', 'expires_at' => today()->toDateString()], [$this->pdf($disk, $admin, 'manual.pdf')]);
+        $this->check('«Marca»: aunque llegue una fecha de caducidad, no se guarda (ni marca, ni aviso)',
+            $identity->expires_at === null && $identity->expiryStatus() === null && CompanyDocument::notifyExpiring() === 0);
+        $record = (string) $this->get(CompanyDocumentResource::getUrl('view', ['record' => $identity], panel: 'admin', tenant: $team), $admin)->getContent();
+        $withExpiry = $save($docs, ['title' => 'Certificado ficticio con caducidad', 'expires_at' => today()->addYear()->toDateString()], [$this->pdf($disk, $admin, 'cert.pdf')]);
+        $normal = (string) $this->get(CompanyDocumentResource::getUrl('view', ['record' => $withExpiry], panel: 'admin', tenant: $team), $admin)->getContent();
+        $this->check('ficha: «Caducidad» no aparece en «Marca» y sí en una carpeta con caducidad', ! str_contains($record, 'Caducidad') && str_contains($normal, 'Caducidad'));
+        $list = CompanyDocumentResource::getUrl('index', panel: 'admin', tenant: $team).'?tab=carpetas&carpeta=';
+        $inBrandList = (string) $this->get($list.$brand->id, $admin)->getContent();
+        $inDocsList = (string) $this->get($list.$docs->id, $admin)->getContent();
+        $this->check('lista: dentro de «Marca» no hay columna «Caducidad»; en otra carpeta, sí',
+            // The header as drawn (the Livewire snapshot still names the hidden column, with isHidden: true).
+            preg_match('/>\s*Caducidad\s*</', $inBrandList) === 0 && preg_match('/>\s*Caducidad\s*</', $inDocsList) === 1);
+        $sub = CompanyDocumentFolder::createFor($admin, $team->id, 'Logotipos', $brand->id);
+        $this->check('subcarpeta nueva de «Marca»: tampoco caduca (toma el ajuste); de primer nivel, sí por defecto',
+            $sub->asks_expiry === false && $docs->asks_expiry === true && CompanyDocumentFolder::asksExpiryIn($brand->id) === false && CompanyDocumentFolder::asksExpiryIn(null));
+        $withExpiry->forceFill(['expiry_notified_at' => now()])->saveQuietly();
+        $docs->update(['asks_expiry' => false]);
+        $cleared = $withExpiry->fresh();
+        $this->check('desactivar la caducidad de una carpeta: sus expedientes pierden la fecha (y el aviso pendiente) sin borrar nada',
+            $cleared !== null && $cleared->expires_at === null && $cleared->expiry_notified_at === null && count((array) $cleared->files) === 1
+            && $disk->exists($cleared->files[0]['path'] ?? ''));
+        $docs->update(['asks_expiry' => true]);
+        $this->check('organizar carpetas: el ajuste «Sus expedientes caducan» está en el formulario de carpeta, activado por defecto',
+            CompanyDocumentFolderResource::asksExpiryField()->getLabel() === 'Sus expedientes caducan' && CompanyDocumentFolderResource::asksExpiryField()->getDefaultState() === true);
+
+        // The migration: brand folders recognised, the owner's case corrected, idempotent, nothing deleted.
+        $migration = require database_path('migrations/2026_12_22_000001_add_link_and_folder_expiry_to_clarto_company_documents.php');
+        $this->check('migración: reconoce las carpetas de marca (Marca, Marcas, IDENTIDAD COORPORATIVA, Identidad corporativa, Imagen corporativa) y no otras',
+            collect(['Marca', 'Marcas', 'IDENTIDAD COORPORATIVA', 'Identidad Corporativa', 'Imagen corporativa', 'marca y logos'])->every(fn (string $n): bool => $migration::isBrandFolder($n))
+            && collect(['Escrituras', 'Marcadores', 'Poderes', 'Documentación fiscal'])->every(fn (string $n): bool => ! $migration::isBrandFolder($n)));
+        $real = CompanyDocumentFolder::createFor($admin, $team->id, 'IDENTIDAD COORPORATIVA', null, true);
+        $case = $save($real, ['title' => 'MARCA ficticia', 'expires_at' => today()->subDay()->toDateString(), 'explanation' => 'Identidad de marca ficticia.'], [$this->pdf($disk, $admin, 'marca.pdf'), $this->pdf($disk, $admin, 'guia.pdf')]);
+        $case->forceFill(['expiry_notified_at' => now()])->saveQuietly();
+        $before = $case->fresh();
+        $migration->up();
+        $migration->up();   // twice: idempotent
+        $after = $case->fresh();
+        $this->check('migración: la carpeta de identidad corporativa deja de pedir caducidad y su expediente pierde la fecha «Caducado»; archivos, texto y estado intactos (dos veces, igual)',
+            $before?->expiryStatus() === 'caducado' && $real->fresh()?->asks_expiry === false && $after !== null && $after->expires_at === null && $after->expiry_notified_at === null
+            && $after->files === $before->files && $after->explanation === $before->explanation && $after->status === $before->status
+            && collect((array) $after->files)->every(fn (array $f): bool => $disk->exists($f['path'])) && $docs->fresh()?->asks_expiry === true);
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            $migration->down();
+            $gone = ! Schema::hasColumn('clarto_company_documents', 'link') && ! Schema::hasColumn('clarto_company_document_folders', 'asks_expiry');
+            $migration->up();
+            $this->check('migración: «link» y «asks_expiry» se quitan y se vuelven a poner (por defecto, con caducidad)',
+                $gone && in_array('link', Schema::getColumnListing('clarto_company_documents'), true) && $docs->fresh()?->asks_expiry === true && $real->fresh()?->asks_expiry === false);
+        }
     }
 
     /**
@@ -550,7 +717,7 @@ final class TestCompanyDocuments extends Command
         $root = (string) $this->get($list, $admin)->getContent();
         $this->check('sin carpeta en el enlace: «Carpetas» por defecto, en Inicio, con las carpetas de primer nivel y sin expedientes; nada de otra empresa',
             str_contains($root, $link($contracts)) && str_contains($root, $link($deeds)) && ! str_contains($root, $link($collab))
-            && str_contains($root, 'Abra una carpeta para ver sus expedientes') && ! str_contains($root, e($frame->title)) && ! str_contains($root, 'Carpeta ajena ficticia'));
+            && str_contains($root, 'Abre una carpeta para ver sus expedientes') && ! str_contains($root, e($frame->title)) && ! str_contains($root, 'Carpeta ajena ficticia'));
         $foreignPage = (string) $this->get($list.'?carpeta='.$foreign->id, $admin)->getContent();
         $this->check('carpeta de otra empresa en el enlace: se queda en Inicio y no la muestra',
             ! str_contains($foreignPage, 'Carpeta ajena ficticia') && str_contains($foreignPage, $link($contracts)));
@@ -1001,16 +1168,16 @@ final class TestCompanyDocuments extends Command
         $html = (string) $this->get(CompanyDocumentResource::getUrl('view', ['record' => $doc], panel: 'admin', tenant: $teamA), $adminA)->getContent();
         $box = '<div style="white-space:pre-line">'.e((string) $doc->fresh()?->explanation).'</div>';
         $at = fn (string $s): int => strpos($html, $s) === false ? PHP_INT_MAX : (int) strpos($html, $s);
-        $this->check('ficha: «Explicación» arriba (antes de los archivos y de las anotaciones), con los saltos de línea',
-            str_contains($html, $box) && str_contains($html, 'Explicación') && $at($box) < $at($url(3)) && $at($box) < $at('Anotaciones'));
+        $this->check('ficha: «Texto» arriba (antes de los archivos y de las anotaciones), con los saltos de línea',
+            str_contains($html, $box) && str_contains($html, 'Texto') && $at($box) < $at($url(3)) && $at($box) < $at('Anotaciones'));
         $viewer = fn (int $i): string => (string) parse_url(CompanyDocumentResource::viewerUrl($doc, "archivo-{$i}"), PHP_URL_PATH);
         $this->check('ficha: el Word y el PDF tienen «Ver» (el visor) y «Descargar»; el Word nunca se enlaza para abrirse tal cual',
             str_contains($html, $url(0).'?descargar') && ! str_contains($html, $url(0).'"')   // the sanitiser writes «=» as «&#61;»
             && str_contains($html, $viewer(0).'"') && str_contains($html, $viewer(3).'"') && str_contains($html, $url(3).'?descargar'),
             preg_match_all('/href="[^"]*documentacion[^"]*"/', $html, $m) ? implode(' ', $m[0]) : 'sin enlaces');
         $plain = CompanyDocument::saveFor($adminA, $teamA->id, $this->data($folder, [$this->pdf($disk, $adminA, 'sin.pdf')], ['title' => 'Expediente ficticio sin explicación']));
-        $this->check('sin explicación: la ficha no muestra el apartado',
-            $plain->explanation === null && ! str_contains((string) $this->get(CompanyDocumentResource::getUrl('view', ['record' => $plain], panel: 'admin', tenant: $teamA), $adminA)->getContent(), 'Explicación'));
+        $this->check('sin texto: la ficha no muestra el apartado',
+            $plain->explanation === null && ! str_contains((string) $this->get(CompanyDocumentResource::getUrl('view', ['record' => $plain], panel: 'admin', tenant: $teamA), $adminA)->getContent(), '<div style="white-space:pre-line">'));
         Filament::setCurrentPanel('admin');
         $this->as($adminA, $teamA);
         Filament::setTenant($teamA, isQuiet: true);
@@ -1026,8 +1193,8 @@ final class TestCompanyDocuments extends Command
         $fields = fn ($test): array => $test->instance()->getSchema((string) $test->instance()->getMountedActionSchemaName())?->getFlatFields() ?? [];
         $create = $fields(Livewire::test(ManageCompanyDocuments::class)->call('mountAction', 'create'));
         $edit = Livewire::test(ViewCompanyDocument::class, ['record' => $doc->id])->call('mountAction', 'edit');
-        $this->check('formularios de alta y edición: campo «Explicación» (hasta 10.000 caracteres); en edición, con el texto guardado',
-            isset($create['explanation'], $fields($edit)['explanation']) && $create['explanation']->getLabel() === 'Explicación'
+        $this->check('formularios de alta y edición: campo «Texto» (hasta 10.000 caracteres); en edición, con el texto guardado',
+            isset($create['explanation'], $fields($edit)['explanation']) && $create['explanation']->getLabel() === 'Texto'
             && $create['explanation']->getMaxLength() === CompanyDocument::MAX_EXPLANATION && $edit->get('mountedActions.0.data.explanation') === $doc->fresh()?->explanation,
             json_encode(array_keys($create)));
         $edit->set('mountedActions.0.data.explanation', "Renovado por un año.\nSin cambios de precio.")->call('callMountedAction');
@@ -1036,8 +1203,8 @@ final class TestCompanyDocuments extends Command
             $edited?->explanation === "Renovado por un año.\nSin cambios de precio." && count((array) $edited->files) === 4, json_encode($edit->errors()->toArray()));
 
         // The real form (Livewire): one multiple upload when creating; existing files as rows + the upload when editing.
-        $this->check('formulario de alta: un solo campo de subida múltiple «Archivos» (obligatorio), sin filas ni descripción al subir',
-            isset($create['new_files']) && $create['new_files']->isMultiple() && $create['new_files']->isRequired() && $create['new_files']->getLabel() === 'Archivos'
+        $this->check('formulario de alta: un solo campo de subida múltiple «Archivos» (opcional: vale un texto o un enlace), sin filas ni descripción al subir',
+            isset($create['new_files']) && $create['new_files']->isMultiple() && ! $create['new_files']->isRequired() && $create['new_files']->getLabel() === 'Archivos'
             && ! isset($create['items']) && ! isset($create['description']), json_encode(array_keys($create)));
         $editFields = $fields(Livewire::test(ViewCompanyDocument::class, ['record' => $doc->id])->call('mountAction', 'edit'));
         $this->check('formulario de edición: la lista de archivos existentes (descripción opcional) y debajo «Añadir archivos» múltiple, no obligatorio',

@@ -12,7 +12,10 @@ use Liberu\Foundation\Organizations\Models\Team;
 
 /**
  * A folder of «Documentación de la empresa»: a tree per company (parent_id), names editable. A folder with
- * subfolders or documents is never deleted (no cascade).
+ * subfolders or documents is never deleted (no cascade). asks_expiry: its expedientes have an expiry date (the form asks
+ * for it); turned off, the dates its expedientes had are cleared (brand identity, deeds… never expire).
+ *
+ * @property bool $asks_expiry
  */
 final class CompanyDocumentFolder extends Model
 {
@@ -25,6 +28,10 @@ final class CompanyDocumentFolder extends Model
     protected $table = 'clarto_company_document_folders';
 
     protected $guarded = ['id'];
+
+    protected $attributes = ['asks_expiry' => true];
+
+    protected $casts = ['asks_expiry' => 'boolean'];
 
     /** @return BelongsTo<Team, $this> */
     public function team(): BelongsTo
@@ -60,14 +67,25 @@ final class CompanyDocumentFolder extends Model
         }
     }
 
-    /** «Nueva carpeta» from the expediente form: only a responsable of $teamId; name/parent checked by saving(). */
-    public static function createFor(?object $user, int|string|null $teamId, string $name, int|string|null $parentId = null): self
+    /**
+     * «Nueva carpeta» (expediente form, folder browser): only a responsable of $teamId; name/parent checked by saving().
+     * Without $asksExpiry, a subfolder takes its parent's and a top-level folder asks for it.
+     */
+    public static function createFor(?object $user, int|string|null $teamId, string $name, int|string|null $parentId = null, ?bool $asksExpiry = null): self
     {
         if (! CompanyDocument::canAccess($user, $teamId)) {
             throw ValidationException::withMessages(['name' => __('documentacion.errors.access')]);
         }
+        $parentId = filled($parentId) ? $parentId : null;
 
-        return self::query()->create(['team_id' => $teamId, 'name' => $name, 'parent_id' => filled($parentId) ? $parentId : null]);
+        return self::query()->create(['team_id' => $teamId, 'name' => $name, 'parent_id' => $parentId,
+            'asks_expiry' => $asksExpiry ?? self::asksExpiryIn($parentId)]);   // another company's parent: refused by saving()
+    }
+
+    /** What «Nueva carpeta» proposes inside $parentId: the parent's setting (true at the top level). */
+    public static function asksExpiryIn(int|string|null $parentId): bool
+    {
+        return $parentId === null || self::query()->find($parentId)?->asks_expiry !== false;
     }
 
     /** «Renombrar carpeta» from the folder browser: only a responsable of the folder's company; the name is checked by saving(). */
@@ -153,5 +171,11 @@ final class CompanyDocumentFolder extends Model
             }
         });
         self::deleting(fn (self $folder): bool => $folder->isEmpty());
+        // No expiry here any more: its expedientes keep no date (nor a pending notice). Subfolders keep their own setting.
+        self::saved(function (self $folder): void {
+            if (! $folder->asks_expiry) {
+                $folder->documents()->whereNotNull('expires_at')->update(['expires_at' => null, 'expiry_notified_at' => null]);
+            }
+        });
     }
 }
