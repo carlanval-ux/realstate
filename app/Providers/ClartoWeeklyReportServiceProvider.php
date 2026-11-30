@@ -43,6 +43,8 @@ final class ClartoWeeklyReportServiceProvider extends ServiceProvider
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             // Every five minutes; each company's reminder goes out once, on its day and from its time (off by default).
             $schedule->call(fn () => WeeklyReports::runScheduled())->name('clarto-informe-semanal')->everyFiveMinutes()->onOneServer()->withoutOverlapping(10);
+            // Two hours before the deadline, a WhatsApp to the partners with the agent who have not sent (once each).
+            $schedule->call(fn () => WeeklyChat::remindBeforeDeadline())->name('clarto-informe-semanal-plazo')->everyFiveMinutes()->onOneServer()->withoutOverlapping(10);
         });
 
         // A partner's WhatsApp, with «Rellenar por WhatsApp» on → the conversation goes on in the queue. Never breaks the webhook.
