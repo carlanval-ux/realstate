@@ -73,6 +73,18 @@ final class ViewSignatureRequest extends ViewRecord
                         ->body((string) $request->signers()->findOrFail($data['signer'])->sign_url)->persistent()->send()),
             ])->label(__('Signers'))->icon('heroicon-m-user-group')->button()->color('gray')
                 ->visible(fn (): bool => ! $request->isFinal() && $request->driver === 'docuseal' && filled($request->provider_submission_id)),
+            Action::make('cancel')->label(__('Cancel the send'))->icon('heroicon-m-x-circle')->color('danger')
+                ->visible(fn (): bool => ! $request->isFinal() && filled($request->provider_submission_id))
+                ->requiresConfirmation()->modalDescription(__('The signing links stop working and nobody else can sign this document. It cannot be undone: to sign it later, send it again.'))
+                ->action(function () use ($request): void {
+                    try {
+                        Signing::make()->cancel($request);
+                        Notification::make()->title(__('Send cancelled'))->success()->send();
+                    } catch (SigningFailed $e) {
+                        Notification::make()->title(__('Not cancelled'))->body($e->getMessage())->danger()->send();
+                    }
+                    $this->redirect(SignatureRequestResource::getUrl('view', ['record' => $request]));
+                }),
             ActionGroup::make([
                 $this->smsAction('enlace', __('Send signing link by SMS'), $pendingSigners),
                 $this->smsAction('recordatorio', __('Send SMS reminder'), $pendingSigners),

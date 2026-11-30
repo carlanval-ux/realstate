@@ -263,6 +263,46 @@ final class Signing
         return $request->refresh();
     }
 
+    // ── Cancel ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+    /** Cancels an open request at the provider (its links stop working) and marks it «anulada». */
+    public function cancel(SignatureRequest $request): SignatureRequest
+    {
+        if ($request->isFinal()) {
+            throw new SigningFailed(__('This request is already finished: it cannot be cancelled.'));
+        }
+        if (filled($request->provider_submission_id)) {
+            $this->providerFor($request)->cancel($request->provider_submission_id);
+        }
+        $request->forceFill(['status' => 'anulada', 'last_error' => null])->save();
+
+        return $request;
+    }
+
+    /**
+     * Safety net for what the webhook does not bring (a notice lost while the panel was down, an expiry): brings every
+     * open request of the current provider and environment to DocuSeal's state, which also fires CLARTO's automatic
+     * signature. Run by the scheduler (clarto:firma-conciliar). Returns how many were checked and how many failed.
+     *
+     * @return array{checked: int, failed: int}
+     */
+    public function reconcileOpen(): array
+    {
+        $checked = $failed = 0;
+        SignatureRequest::query()->open()->where('driver', 'docuseal')->where('driver', $this->provider->name())
+            ->where('environment', (string) $this->provider->environment())->whereNotNull('provider_submission_id')->orderBy('id')->each(function (SignatureRequest $request) use (&$checked, &$failed): void {
+                try {
+                    $this->reconcile($request);
+                    $checked++;
+                } catch (Throwable $e) {
+                    report($e);
+                    $failed++;
+                }
+            });
+
+        return ['checked' => $checked, 'failed' => $failed];
+    }
+
     // ── Reconciliation and webhooks ─────────────────────────────────────────────────────────────────────────────
 
     /** Brings the request to the provider's authoritative state; on completion stores the signed PDF and the audit log. */

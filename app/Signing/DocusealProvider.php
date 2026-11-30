@@ -156,6 +156,12 @@ final class DocusealProvider implements SignatureProvider
         $this->send('put', '/submitters/'.$this->id($submitterId), ['completed' => true, 'fields' => $fields]);
     }
 
+    /** DocuSeal archives the submission: its links stop working (the panel keeps the request as «anulada»). */
+    public function cancel(string $submissionId): void
+    {
+        $this->send('delete', '/submissions/'.$this->id($submissionId), []);
+    }
+
     /** Sends the signing e-mail again to one signer, optionally without the code by SMS (when it does not arrive). */
     public function resend(string $submitterId, bool $withoutCode = false): void
     {

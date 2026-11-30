@@ -45,6 +45,9 @@ interface SignatureProvider
 
     public function download(string $url): string;
 
+    /** Cancels a submission that is still open (its signing links stop working). */
+    public function cancel(string $submissionId): void;
+
     /** Checks the webhook signature over the raw body. */
     public function verifyWebhook(string $rawBody, ?string $signature): bool;
 }

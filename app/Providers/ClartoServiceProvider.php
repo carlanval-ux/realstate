@@ -229,6 +229,14 @@ final class ClartoServiceProvider extends ServiceProvider
         // Signing and SMS drivers (config/firma.php): simulated unless the server's .env turns the real ones on.
         $this->app->bind(\App\Signing\SignatureProvider::class, fn () => config('firma.driver') === 'docuseal' ? new \App\Signing\DocusealProvider : new \App\Signing\SimulatedSignatureProvider);
         $this->app->bind(\App\Signing\SmsGateway::class, fn () => config('firma.sms.driver') === 'redtelecom' ? new \App\Signing\RedTelecomSms : new \App\Signing\SimulatedSms);
+        // Firmas: safety net of the webhook every 15 minutes, and «Firmas pendientes» on «Resumen» (fixed widget list).
+        $this->callAfterResolving(\Illuminate\Console\Scheduling\Schedule::class, fn (\Illuminate\Console\Scheduling\Schedule $schedule) => $schedule
+            ->command('clarto:firma-conciliar')->name('clarto-firma-conciliar')->everyFifteenMinutes()->onOneServer()->withoutOverlapping(10));
+        \Livewire\Livewire::component('clarto-firmas-pendientes', \App\Filament\Widgets\SignaturesPending::class);
+        \Filament\Support\Facades\FilamentView::registerRenderHook(\Filament\View\PanelsRenderHook::PAGE_FOOTER_WIDGETS_BEFORE,
+            fn (): string => \App\Filament\Widgets\SignaturesPending::canView()
+                ? \Illuminate\Support\Facades\Blade::render("@livewire('clarto-firmas-pendientes', [], key('clarto-firmas-pendientes'))") : '',
+            scopes: 'Liberu\\RealEstate\\Application\\Filament\\Pages\\Dashboard');
 
         // Owner 360 page (Propietarios): "Signatures" tab, once that feature is merged.
         if (class_exists(\App\Owners\OwnerProfileSections::class)) {
@@ -238,6 +246,7 @@ final class ClartoServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([CheckPropertyTextLanguages::class, CompareAiModels::class, TestPisosConnector::class, TestGoogleSignIn::class, UserAccess::class, \App\Console\Commands\TestGhlHandoff::class, \App\Console\Commands\TestOwnerProfiles::class, \App\Console\Commands\TestAlbaranes::class, \App\Console\Commands\TestTarmioTasks::class, \App\Console\Commands\TestWhatsApp::class, \App\Console\Commands\TestSigning::class, \App\Console\Commands\CheckDocuseal::class, \App\Console\Commands\TestCommunications::class, \App\Console\Commands\TestProviderSettings::class]);
             $this->commands([\App\Console\Commands\TestImprovementRequests::class]); // Solicitud de mejoras
+            $this->commands([\App\Console\Commands\ReconcileSignatures::class]); // Firmas: seguimiento
         }
     }
 }
