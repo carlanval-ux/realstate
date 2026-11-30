@@ -408,6 +408,15 @@ final class TestInboundMail extends Command
         $this->check('el administrador edita el pie de otra persona desde el panel (guardado sin scripts)', str_contains($saved, 'Área de Extranjería') && ! str_contains($saved, 'script'),
             json_encode([$saved, $admin->instance()->getErrorBag()->all()]));
         $this->check('quien no administra solo puede editar su propio pie', ! InboundMailAccess::canEditSignatures($lawyer, $teamId) && InboundMailAccess::canEditSignatures($staff, $teamId));
+        // «Actualizar ahora»: reads the mailbox on demand; with a read already running it says so (lock held here, no IMAP contacted).
+        $lock = \Illuminate\Support\Facades\Cache::lock('clarto:correo-sondeo', 30);
+        $lock->get();
+        $refresh = $admin->instance()->getAction('refresh');
+        $admin->mountAction('refresh');
+        $busy = InboundMails::poll(force: true);
+        $lock->release();
+        $this->check('botón «Actualizar ahora» en la bandeja: lee el buzón al momento, sin esperar al intervalo', $refresh?->isVisible() === true
+            && $admin->instance()->getErrorBag()->isEmpty() && in_array($busy['estado'], ['en_curso', 'sin_buzon', 'sin_sondeo'], true), json_encode($busy));
         Auth::logout();
 
         // The assignee's screen: only «Asignados a mí» (whatever tray is asked for); replies from it.

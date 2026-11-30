@@ -59,6 +59,8 @@ idempotencia, así que un correo que llegue por los dos se registra una vez.
 - **Entrada**: consultas y avisos por área; «Atendido» al terminar; «Reclasificar».
 - **Enrutados** y **Archivo**: historial; desde el archivo se puede reclasificar.
 - **Asignados a mí**: los correos que alguien te ha asignado, en cualquier estado.
+- **Actualizar ahora** (cabecera, cualquiera con acceso a la bandeja): `InboundMails::poll(force: true)` en el momento,
+  sin esperar al intervalo; si ya hay una lectura en curso (bloqueo `clarto:correo-sondeo`), lo dice y no lee dos veces.
 - **Ajustes** (administradores): leer el buzón sí/no (solo una empresa), intervalo, IA sí/no, responsable de cada área
   (usuario de TARMIO), días de conservación, «Probar conexión», «Leer ahora».
 

@@ -43,7 +43,7 @@ return [
         'asignar' => 'Personal de esta empresa. Verá el correo en «Asignados a mí» (también el texto y los adjuntos), podrá responderlo o pasarlo a otra persona, y recibirá un aviso por correo y en el panel.',
     ],
     'accion' => ['ver' => 'Ver', 'confirmar' => 'Confirmar', 'clasificar' => 'Clasificar', 'reclasificar' => 'Reclasificar', 'atendido' => 'Atendido',
-        'responder' => 'Responder', 'enviar' => 'Enviar respuesta', 'asignar' => 'Asignar', 'reasignar' => 'Reasignar', 'abrir' => 'Abrir el correo'],
+        'responder' => 'Responder', 'actualizar' => 'Actualizar ahora', 'enviar' => 'Enviar respuesta', 'asignar' => 'Asignar', 'reasignar' => 'Reasignar', 'abrir' => 'Abrir el correo'],
     'aviso' => ['hecho' => 'Hecho', 'guardado' => 'Ajustes guardados', 'enviado' => 'Respuesta enviada', 'asignado' => 'Asignado y avisado'],
     'error' => [
         'sin_sugerencia' => 'No hay sugerencia que confirmar.', 'categoria' => 'Categoría o área no válida.', 'contacto' => 'Ese contacto no es de esta empresa.',

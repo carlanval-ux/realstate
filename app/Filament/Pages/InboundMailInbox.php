@@ -94,6 +94,12 @@ final class InboundMailInbox extends Page implements HasTable
             $actions[] = Action::make('tray_'.$tray)->label(__('correo.bandeja.'.$tray).(in_array($tray, ['revisar', 'entrada', 'mios'], true) ? " ({$n})" : ''))
                 ->color($this->tray() === $tray ? 'primary' : 'gray')->url(self::getUrl(['bandeja' => $tray]));
         }
+        $actions[] = Action::make('refresh')->label(__('correo.accion.actualizar'))->icon('heroicon-m-arrow-path')->color('gray')
+            ->action(function (): void {
+                $r = InboundMails::poll(force: true);
+                Notification::make()->title(__('correo.sondeo.'.$r['estado'], ['n' => $r['nuevos'] ?? 0, 'e' => $r['error'] ?? '']))
+                    ->status(in_array($r['estado'], ['ok', 'en_curso'], true) ? 'success' : 'warning')->send();
+            });
         $actions[] = self::signatureAction($teamId);
         if ($all) {
             $actions[] = Action::make('settings')->label(__('correo.ajustes.titulo'))->icon('heroicon-m-cog-6-tooth')->color('gray')->url(InboundMailSettingsPage::getUrl());
