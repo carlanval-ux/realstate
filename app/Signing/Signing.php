@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Signing;
 
+use App\Collaborators\Collaborator;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,10 @@ use Throwable;
  */
 final class Signing
 {
+    /** What a document may read of a collaborator (colaborador.*): never its internal note or its panel access. */
+    private const COLLABORATOR_DATA = ['kind', 'name', 'legal_name', 'tax_id', 'email', 'whatsapp', 'contacts', 'address', 'mercantile_registry',
+        'agent_registry', 'representative_name', 'representative_tax_id', 'representative_capacity'];
+
     public function __construct(private SignatureProvider $provider, private SmsGateway $sms) {}
 
     public static function make(): self
@@ -31,12 +36,13 @@ final class Signing
     // ── Data map ────────────────────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * Owner (propietario.*), property (inmueble.*), mandate (encargo.*) and today (hoy) as one array the template
-     * fields read with dot paths. The owner falls back to the mandate's party.
+     * Owner (propietario.*), property (inmueble.*), mandate (encargo.*), collaborator (colaborador.*), CLARTO's fixed
+     * data (clarto.*, config/clarto.php) and today (hoy) as one array the template fields read with dot paths. The
+     * owner falls back to the mandate's party.
      *
      * @return array<string, mixed>
      */
-    public static function context(?Party $party, ?Property $property, ?Instruction $instruction): array
+    public static function context(?Party $party, ?Property $property, ?Instruction $instruction, ?Collaborator $collaborator = null): array
     {
         $instruction ??= $property ? Instruction::query()->where('property_id', $property->getKey())->latest('id')->first() : null;
         $party ??= $instruction?->party_id ? Party::query()->find($instruction->party_id) : null;
@@ -57,8 +63,10 @@ final class Signing
             'propietario' => ($party?->attributesToArray() ?? []) + ($profile ? ['perfil' => array_diff_key($profile, ['iban' => 1])] : []),
             'inmueble' => $inmueble,
             'encargo' => $instruction?->attributesToArray() ?? [],
+            'colaborador' => $collaborator?->only(self::COLLABORATOR_DATA) ?? [],
+            'clarto' => (array) config('clarto.empresa'),
             'hoy' => now('Europe/Madrid')->format('d/m/Y'),
-            '_models' => ['party' => $party, 'property' => $property, 'instruction' => $instruction],
+            '_models' => ['party' => $party, 'property' => $property, 'instruction' => $instruction, 'collaborator' => $collaborator],
         ];
     }
 
@@ -96,19 +104,30 @@ final class Signing
         ));
     }
 
-    /** Default signers from the template roles: "owner" → the owner, "staff" → the user sending. */
+    /**
+     * A field filled from the collaborator's file or from CLARTO's fixed data: never typed in when sending (send()
+     * takes it again from the source), so a gap is completed in the file or in config/clarto.php.
+     *
+     * @param  array<string, mixed>  $field
+     */
+    public static function fromFile(array $field): bool
+    {
+        return (bool) preg_match('/^(colaborador|clarto)\./', (string) ($field['source'] ?? ''));
+    }
+
+    /** Default signers from the template roles: "owner" → the owner, "collaborator" → who signs for the collaborator, "staff" → the user sending. */
     public static function defaultSigners(?FormTemplate $template, array $context, ?object $user): array
     {
         $party = $context['_models']['party'] ?? null;
+        $c = $context['colaborador'] ?? [];
         $roles = $template?->roles ?: [['key' => 'propietario', 'label' => 'Propietario/a', 'from' => 'owner']];
 
-        return array_map(fn (array $role): array => [
-            'role' => $role['key'],
-            'name' => ($role['from'] ?? '') === 'owner' ? $party?->name : (($role['from'] ?? '') === 'staff' ? $user?->name : null),
-            'email' => ($role['from'] ?? '') === 'owner' ? $party?->email : (($role['from'] ?? '') === 'staff' ? $user?->email : null),
-            'phone' => ($role['from'] ?? '') === 'owner' ? $party?->phone : null,
-            'require_phone_2fa' => false,
-        ], $roles);
+        return array_map(fn (array $role): array => ['role' => $role['key'], 'require_phone_2fa' => false] + match ($role['from'] ?? '') {
+            'owner' => ['name' => $party?->name, 'email' => $party?->email, 'phone' => $party?->phone],
+            'collaborator' => ['name' => ($c['kind'] ?? null) === 'empresa' ? ($c['representative_name'] ?? null) : ($c['name'] ?? null), 'email' => $c['email'] ?? null, 'phone' => $c['whatsapp'] ?? null],
+            'staff' => ['name' => $user?->name, 'email' => $user?->email, 'phone' => null],
+            default => ['name' => null, 'email' => null, 'phone' => null],
+        }, $roles);
     }
 
     /** The document as it will be sent: the uploaded PDF, the template's PDF, or the template text with the values. */
@@ -123,8 +142,10 @@ final class Signing
         }
 
         $labels = collect((array) $template?->fields)->pluck('label', 'key');
+        // {{#key}}…{{/key}}: that text only when the field has a value (optional parts of a clause).
+        $text = preg_replace_callback('/\{\{#([a-zA-Z0-9_]+)\}\}(.*?)\{\{\/\1\}\}/s', fn (array $m): string => filled($values[$m[1]] ?? null) ? $m[2] : '', (string) $template?->body);
         $body = filled($template?->body)
-            ? preg_replace_callback('/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/', fn (array $m): string => filled($values[$m[1]] ?? null) ? (string) $values[$m[1]] : '['.__('missing').': '.($labels[$m[1]] ?? $m[1]).']', (string) $template->body)
+            ? preg_replace_callback('/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/', fn (array $m): string => filled($values[$m[1]] ?? null) ? (string) $values[$m[1]] : '['.__('missing').': '.($labels[$m[1]] ?? $m[1]).']', $text)
             : $labels->map(fn ($label, $key) => $label.': '.($values[$key] ?? ''))->implode("\n");
 
         return SimplePdf::make($title, (string) $body);
@@ -133,7 +154,7 @@ final class Signing
     // ── Send ────────────────────────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * @param  array{template_id?: ?int, attachment?: ?string, title: string, party_id?: ?int, property_id?: ?int, instruction_id?: ?int, values?: array<string, mixed>, signature_level?: ?string, signers: list<array{role: string, name: ?string, email?: ?string, phone?: ?string, require_phone_2fa?: bool}>}  $input
+     * @param  array{template_id?: ?int, attachment?: ?string, title: string, party_id?: ?int, property_id?: ?int, instruction_id?: ?int, collaborator_id?: ?int, values?: array<string, mixed>, signature_level?: ?string, signers: list<array{role: string, name: ?string, email?: ?string, phone?: ?string, require_phone_2fa?: bool}>}  $input
      */
     public function send(array $input, ?int $actorId = null): SignatureRequest
     {
@@ -145,7 +166,26 @@ final class Signing
         if ($template !== null && $template->status !== 'activo') {
             throw new SigningFailed(__('Only active templates can be sent for signature.'));
         }
+        $ctx = self::context(
+            filled($input['party_id'] ?? null) ? Party::query()->find($input['party_id']) : null,
+            filled($input['property_id'] ?? null) ? Property::query()->find($input['property_id']) : null,
+            filled($input['instruction_id'] ?? null) ? Instruction::query()->find($input['instruction_id']) : null,
+            filled($input['collaborator_id'] ?? null) ? Collaborator::query()->find($input['collaborator_id']) : null,
+        );
+        $models = $ctx['_models'];
+        $kind = $template?->collaboratorKind();
+        if ($kind !== null && $models['collaborator']?->kind !== $kind) {
+            throw new SigningFailed($models['collaborator'] === null
+                ? __('This document is for a collaborator: choose one.')
+                : __('This version is for another type of collaborator: use the one for :kind.', ['kind' => __('colaboradores.kinds.'.$models['collaborator']->kind)]));
+        }
         $values = array_map(fn ($v): ?string => blank($v) ? null : trim((string) $v), (array) ($input['values'] ?? []));
+        if ($template !== null) {   // data from the collaborator's file and CLARTO's fixed data: always from the source, never as typed
+            $prefilled = self::prefill($template, $ctx)['values'];
+            foreach (array_filter((array) $template->fields, [self::class, 'fromFile']) as $field) {
+                $values[$field['key']] = $prefilled[$field['key']];
+            }
+        }
         if ($template !== null && ($missing = self::missing($template, $values)) !== []) {
             throw new SigningFailed(__('Missing data: :fields', ['fields' => implode(', ', $missing)]));
         }
@@ -154,6 +194,9 @@ final class Signing
             throw new SigningFailed(__('The signature provider cannot deliver an advanced signature in this environment (only DocuSeal EU, production).'));
         }
         $signers = $this->signers($input['signers'] ?? [], $template);
+        if ($template?->source === 'panel') {
+            self::ensureSignatureTags((string) $template->body, $signers);
+        }
         if ($this->provider->name() === 'docuseal' && $this->provider->environment() === 'sandbox') {
             self::ensureFictitious($signers);
         }
@@ -166,15 +209,8 @@ final class Signing
         $path = 'firma/enviados/'.Str::uuid().'.pdf';
         Storage::disk(config('firma.disk'))->put($path, $pdf);
 
-        $ctx = self::context(
-            filled($input['party_id'] ?? null) ? Party::query()->find($input['party_id']) : null,
-            filled($input['property_id'] ?? null) ? Property::query()->find($input['property_id']) : null,
-            filled($input['instruction_id'] ?? null) ? Instruction::query()->find($input['instruction_id']) : null,
-        );
-        $models = $ctx['_models'];
-
         $request = SignatureRequest::query()->create([
-            'team_id' => $models['property']?->team_id ?? $models['party']?->team_id ?? $models['instruction']?->team_id,
+            'team_id' => $models['property']?->team_id ?? $models['party']?->team_id ?? $models['instruction']?->team_id ?? $models['collaborator']?->team_id,
             'form_template_id' => $template?->getKey(),
             'template_key' => $template?->key,
             'template_version' => $template?->version,
@@ -183,6 +219,7 @@ final class Signing
             'party_id' => $models['party']?->getKey(),
             'property_id' => $models['property']?->getKey(),
             'instruction_id' => $models['instruction']?->getKey(),
+            'collaborator_id' => $models['collaborator']?->getKey(),
             'values' => $values,
             'document_path' => $path,
             'document_sha256' => hash('sha256', $pdf),
@@ -199,8 +236,8 @@ final class Signing
             $template->forceFill(['used_at' => now()])->save();   // from now on this version is immutable
         }
 
-        // A provider template is filled by the provider; an uploaded/attached PDF is sent as is.
-        $sendPdf = ($template === null || $template->source === 'pdf') ? $pdf : null;
+        // A provider template is filled by the provider; an uploaded/attached PDF or one generated here is sent as is.
+        $sendPdf = ($template === null || $template->source !== 'docuseal') ? $pdf : null;
         try {
             $created = $this->provider->create($request->load('template'), $sendPdf);
         } catch (Throwable $e) {
@@ -452,6 +489,23 @@ final class Signing
             }
             if (filled($s['phone'] ?? null) && ! in_array($s['phone'], (array) config('firma.sms.test_destinations'), true)) {
                 throw new SigningFailed(__('DocuSeal test environment: only the SMS test numbers, not :p.', ['p' => $s['phone']]));
+            }
+        }
+    }
+
+    /**
+     * A document generated here only has the signature fields its DocuSeal text tags define
+     * ({{Firma X;type=signature;role=X}}): every signer needs one, or DocuSeal would get a signer with nothing to sign.
+     *
+     * @param  list<array<string, mixed>>  $signers
+     */
+    private static function ensureSignatureTags(string $body, array $signers): void
+    {
+        preg_match_all('/\{\{([^{}]*type=signature[^{}]*)\}\}/', $body, $tags);
+        $roles = array_map(fn (string $tag): string => preg_match('/(?:^|;)role=([^;]+)/', $tag, $m) ? trim($m[1]) : '', $tags[1]);
+        foreach ($signers as $s) {
+            if (! in_array($s['provider_role'] ?: $s['role'], $roles, true)) {
+                throw new SigningFailed(__('The document has no signature field for the role :role.', ['role' => $s['provider_role'] ?: $s['role']]));
             }
         }
     }

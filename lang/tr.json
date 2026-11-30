@@ -773,7 +773,6 @@
     "Simulation: there is nothing to download.": "Simülasyon: indirilecek bir şey yok.",
     "Source": "Kaynak",
     "Template": "Şablon",
-    "Text of the preview with {{field_key}} where each value goes.": "Her değerin geleceği yerde {{alan_anahtari}} bulunan önizleme metni.",
     "The SMS provider did not answer.": "SMS sağlayıcısı yanıt vermedi.",
     "The document changed since the preview: preview it again before sending.": "Belge önizlemeden sonra değişti: göndermeden önce yeniden önizleyin.",
     "The document is not a PDF.": "Belge bir PDF değil.",
@@ -842,5 +841,13 @@
     "Marketing (needs consent)": "Ticari (onay gerekir)",
     "Send SMS": "SMS gönder",
     "Send e-mail": "E-posta gönder",
-    "Contact client": "İletişime geç"
+    "Contact client": "İletişime geç",
+    "Collaborator": "İş ortağı",
+    "Document generated in the panel": "Panelde oluşturulan belge",
+    "Text with {{field_key}} where each value goes; {{#field_key}}…{{/field_key}} only when that field has a value. In a document generated in the panel, \"# \" starts a heading and the signature fields are DocuSeal tags, e.g. {{Firma CLARTO;type=signature;role=CLARTO}}.": "Her değerin geleceği yerde {{alan_anahtari}} bulunan metin; {{#alan_anahtari}}…{{/alan_anahtari}} yalnızca o alanın değeri varsa çıkar. Panelde oluşturulan belgede «# » bir başlık başlatır ve imza alanları DocuSeal etiketleridir, örn. {{Firma CLARTO;type=signature;role=CLARTO}}.",
+    "The document has no signature field for the role :role.": "Belgede :role rolü için imza alanı yok.",
+    "This document is for a collaborator: choose one.": "Bu belge bir iş ortağı içindir: birini seçin.",
+    "This version is for another type of collaborator: use the one for :kind.": "Bu sürüm başka bir iş ortağı türü içindir: :kind sürümünü kullanın.",
+    "Missing in the collaborator's file (complete it there): :fields": "İş ortağı kartında eksik (orada tamamlayın): :fields",
+    "Pending in CLARTO's fixed data (config/clarto.php): :fields": "CLARTO sabit bilgilerinde bekleyen (config/clarto.php): :fields"
 }

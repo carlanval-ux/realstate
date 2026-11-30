@@ -122,6 +122,14 @@ final class CollaboratorResource extends Resource
                     TextInput::make('phone')->label($f('contact_phone'))->tel()->maxLength(32),
                 ]),
             ]),
+            Section::make(__('colaboradores.sections.contract'))->description(__('colaboradores.sections.contract_help'))->columns(2)->collapsible()->schema([
+                TextInput::make('address')->label(fn (Get $get): string => $company($get) ? $f('address_company') : $f('address'))->maxLength(255)->columnSpanFull(),
+                TextInput::make('mercantile_registry')->label($f('mercantile_registry'))->helperText($f('mercantile_registry_help'))->maxLength(255)->visible($company),
+                TextInput::make('agent_registry')->label($f('agent_registry'))->maxLength(80),
+                TextInput::make('representative_name')->label($f('representative_name'))->maxLength(190)->visible($company),
+                TextInput::make('representative_tax_id')->label($f('representative_tax_id'))->maxLength(32)->visible($company),
+                TextInput::make('representative_capacity')->label($f('representative_capacity'))->helperText($f('representative_capacity_help'))->maxLength(190)->visible($company)->columnSpanFull(),
+            ]),
             Section::make(__('colaboradores.sections.access'))->columns(2)->schema([
                 Select::make('owner_id')->label($f('owner'))->native(false)->searchable()
                     ->options(fn (): array => User::query()->whereHas('teams', fn (Builder $q) => $q->whereKey(CollaboratorUi::teamId()))

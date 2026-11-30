@@ -1,8 +1,8 @@
 # Formularios y firma electrónica
 
 El equipo prepara un documento desde el **propietario** (pestaña **Firmas** de la ficha 360, cuando esté fusionada
-la rama de Propietarios), el **inmueble** (pestaña **Firmas** de la ficha) o el **encargo** (botón **Preparar
-documento para firma**): elige un **Formulario** (o adjunta un PDF), ve los campos rellenados con los datos del
+la rama de Propietarios), el **inmueble** (pestaña **Firmas** de la ficha), el **encargo** (botón **Preparar
+documento para firma**) o el **colaborador** (botón **Preparar contrato para firma** en su ficha): elige un **Formulario** (o adjunta un PDF), ve los campos rellenados con los datos del
 expediente y los que faltan, abre la **vista previa** y solo entonces lo **envía a firma** a uno o varios firmantes.
 Desde la solicitud (menú **Firmas**) consulta el estado, envía el enlace o un recordatorio por SMS y descarga el PDF
 enviado, el PDF firmado y el registro de auditoría.
@@ -16,7 +16,14 @@ siga activo. La única plantilla sembrada es **ficticia** (`prueba-hoja-de-encar
 ficticia»); los documentos definitivos en castellano se añadirán cuando estén aprobados.
 
 Prueba de extremo a extremo: `php artisan clarto:firma-prueba` (DocuSeal y SMS simulados con `Http::fake`, webhooks
-por la ruta HTTP real, transacción deshecha, ficheros en un disco temporal). 39 comprobaciones.
+por la ruta HTTP real, transacción deshecha, ficheros en un disco temporal). 59 comprobaciones, 20 de ellas del
+acuerdo de colaboración con un colaborador ficticio de cada tipo (persona física y jurídica).
+
+**Primer documento real: «Acuerdo de colaboración inmobiliaria» v1**, en dos versiones (**persona física** y
+**persona jurídica**) que se eligen por el tipo de la ficha del colaborador, sembradas en **borrador**: nadie puede
+enviarlas hasta que las actives en *Formularios*. Texto de `CLARTO_Acuerdo_colaboracion_inmobiliaria_v1`
+(identidad v2.0); datos del colaborador desde su ficha y de CLARTO desde `config/clarto.php`; firma de
+**COLABORADOR** y **CLARTO**. Ver [Acuerdo de colaboración](#acuerdo-de-colaboración-inmobiliaria).
 
 Comprobación del servidor, solo lectura: `php artisan clarto:firma-comprobar` (la lanza `scripts/set-docuseal.sh` de
 pwb). Dice si DocuSeal acepta la clave, si está el secreto del webhook y si cada formulario activo apunta a una
@@ -79,7 +86,8 @@ PDF desde otro dominio. Por qué es la vía más simple y segura:
 ### Versiones y lo que queda guardado
 
 * Un formulario tiene clave, **versión**, estado (borrador / activo / retirado), roles de firmante, **nivel de firma**
-  (simple / avanzada), origen (**plantilla de DocuSeal** con id por entorno, o **PDF subido**), texto de vista previa
+  (simple / avanzada), origen (**plantilla de DocuSeal** con id por entorno, **PDF subido** o **documento generado en el panel** con
+  etiquetas de firma de DocuSeal), texto
   y campos con su **dato de origen**.
 * Al primer envío la versión queda **bloqueada** (`used_at`): solo cambia su estado; cualquier cambio de contenido es
   una **nueva versión** (botón *Nueva versión*). El modelo lo impide también fuera de la pantalla.
@@ -147,11 +155,119 @@ Se rellenan solos al elegir el formulario; desde el inmueble se deducen su últi
 encargo. Los números se formatean en español (185.000). El personal puede corregir cualquier valor antes de la vista
 previa; si cambia algo después, hay que volver a verla para poder enviar.
 
-Firmantes por defecto según el rol del formulario: `owner` → propietario, `staff` → usuario que envía, `other` → a mano.
+| `colaborador.legal_name` · `.name` · `.tax_id` · `.email` · `.whatsapp` · `.address` · `.mercantile_registry` · `.agent_registry` · `.representative_name` · `.contacts.0.name` · `.contacts.0.email` · `.contacts.0.phone` | Colaborador (`/colaboradores`, sección «Datos para el contrato de colaboración»); nunca su nota interna ni su acceso al panel |
+| `colaborador.representative_name` · `.representative_tax_id` · `.representative_capacity` | Representante que firma por una empresa |
+| `clarto.razon_social` · `.cif` · `.domicilio` · `.registro_mercantil` · `.representante` · `.representante_nif` · `.representante_cargo` · `.correo` · `.telefono` · `.localidad` | Datos fijos de CLARTO (`config/clarto.php`) |
+
+Los campos que leen `colaborador.*` o `clarto.*` no se escriben al enviar: son de solo lectura y el envío los vuelve a
+tomar de la ficha o de la configuración.
+
+En el texto, `{{#campo}}…{{/campo}}` solo sale si ese campo tiene valor (partes opcionales de una cláusula, como el
+Registro Mercantil o la representación).
+
+Firmantes por defecto según el rol del formulario: `owner` → propietario, `collaborator` → quien firma por el
+colaborador: su representante si es empresa, o la propia persona (con el correo y el WhatsApp de la ficha), `staff` → usuario que envía, `other` → a mano.
+
+**Los colaboradores nunca van a GoHighLevel**: preparar o enviar su contrato no crea contactos (Party) ni llama a GHL
+(lo comprueba la prueba).
 
 Plantilla ficticia sembrada: roles `propietario` (DocuSeal «Propietario») y `agencia` («Agencia»); campos nombre,
 DNI/NIE (`propietario.perfil.tax_id|propietario.metadata.documento`), dirección, referencia, superficie, municipio,
 operación, precio, encargo y fecha, con los nombres de campo de DocuSeal de la tabla de la plantilla.
+
+## Acuerdo de colaboración inmobiliaria
+
+Es lo primero que CLARTO firma de verdad. Origen de los textos: `D:\dev\clarto-contratos\` (fuera del repo).
+
+| Documento | Qué es | En el panel |
+|---|---|---|
+| `CLARTO_Acuerdo_colaboracion_inmobiliaria_v1` | Plantilla del acuerdo inmobiliario (identidad v2.0) | **Sí**, en dos versiones: `acuerdo-colaboracion-inmobiliaria-persona-fisica` y `…-persona-juridica` (v1) |
+| `CLARTO_Acuerdo_inmobiliario_Proyectos_Inmobiliarios_Sagunt` | Un caso ya rellenado de esa plantilla | Sirve de ejemplo de datos; no se carga |
+| `CLARTO_Acuerdo_colaboracion_gestoria_2027` / `CLARTO_Contrato_colaboracion_gestoria_tarifas_2027_v3` | Acuerdos de gestoría (breve y completo, con anexos de datos y tarifas) | Todavía no: siguiente paso, con el mismo mecanismo |
+| `CLARTO_Nota_revision_juridica_acuerdo_v3` | Nota interna | No se firma |
+
+### Dos versiones, elegidas por la ficha
+
+El **tipo** del colaborador en su ficha (`Persona` / `Empresa`) decide la versión: el botón **Preparar contrato para
+firma** de la ficha y la pantalla de envío (al elegir o cambiar de colaborador) ponen sola la versión activa de su
+tipo, y el envío **rechaza** una versión que no sea la de su tipo. Cada versión se activa y se versiona por separado.
+
+Todos los datos se rellenan **solos**: los del colaborador, desde su ficha en `/colaboradores`; los de CLARTO, desde
+`config/clarto.php`. En la pantalla de envío esos campos son de **solo lectura** y, al enviar, el panel los vuelve a
+leer de la ficha y de la configuración (lo que se escriba a mano no cuenta). Si falta algo, la pantalla lo dice y
+**no deja enviar**: «Falta en la ficha del colaborador (complétalo allí): …» o «Pendiente en los datos fijos de
+CLARTO (config/clarto.php): …».
+
+| Hueco del contrato | Persona física (ficha) | Persona jurídica (ficha) |
+|---|---|---|
+| Nombre / razón social | Nombre y apellidos (`name`) | Razón social (`legal_name`) |
+| NIF / CIF | NIF / CIF (`tax_id`), como NIF/NIE | NIF / CIF (`tax_id`), como CIF |
+| Domicilio | Domicilio (`address`) | Domicilio social (`address`) |
+| Registro Mercantil | — | Datos del Registro Mercantil (`mercantile_registry`, opcional) |
+| `[Nº]` del registro de agentes | Nº en el registro de agentes (`agent_registry`, opcional) | Igual |
+| Representación | «que actúa en su propio nombre» | Representante que firma, su NIF/NIE y la condición en que firma (`representative_*`) |
+| `Fdo.: …` del colaborador | Nombre · NIF/NIE · «En su propio nombre» | Representante · NIF/NIE · cargo «de» la razón social |
+| Contacto | Nombre, correo (`email`) y WhatsApp | Primera persona de contacto (o el representante), su correo y teléfono |
+
+Los campos nuevos de la ficha están en la sección **«Datos para el contrato de colaboración»**; los del representante
+y el Registro Mercantil solo se ven en las fichas de empresa. Ninguno es obligatorio para guardar la ficha: lo son
+para enviar el contrato.
+
+**Datos fijos de CLARTO: `config/clarto.php`**, el único sitio. Las dos versiones leen de ahí la razón social
+(**CLARTO SOLUTIONS, S.L.**), el CIF, el domicilio social, el Registro Mercantil (opcional), el representante con su NIF y
+cargo, el correo, el teléfono y la **localidad** (lugar de firma y juzgados). Cambiar un dato es un commit en ese
+fichero, sin tocar las plantillas. Mientras un dato obligatorio esté en `null`, ningún contrato se puede enviar.
+
+Otros datos: la fecha del documento (`hoy`) y la de cada firma (campo `datenow` de DocuSeal). Los anexos I y II van
+en blanco: se rellenan después, activo a activo.
+
+**Quién firma**: primero el **COLABORADOR** (el representante, si es empresa, o la propia persona) y después
+**CLARTO** (por defecto, quien envía; se puede cambiar antes de enviar). El orden se respeta: CLARTO recibe su enlace
+cuando ha firmado el colaborador.
+
+### Vía elegida: el PDF lo genera el panel y DocuSeal solo pone las firmas
+
+El formulario tiene origen **«Documento generado en el panel»**: el panel escribe el contrato con los datos (el mismo
+PDF que ves en la vista previa, con su SHA-256) y lo manda a `POST /submissions/pdf`. Los campos de firma son
+**etiquetas de texto de DocuSeal** dentro del propio PDF (`{{Firma COLABORADOR;type=signature;role=COLABORADOR;…}}`,
+`{{Fecha CLARTO;type=datenow;…}}`), que DocuSeal convierte en campos y borra del documento.
+
+Por qué esta vía:
+* **La permite la cuenta**: crear envíos desde PDF, DOCX o HTML es función **Pro** en DocuSeal, y la cuenta UE es
+  Pro. El panel ya usaba `/submissions/pdf` para los PDF adjuntos: no hay código nuevo de API.
+* **No hay que crear nada en la cuenta de DocuSeal**: ni plantillas ni carpetas. Cada contrato es un envío único con
+  su PDF, y no hay ids de plantilla que mantener por entorno.
+* **Lo firmado es exactamente lo que se ve**: el hash guardado es el del PDF enviado, y el texto está versionado en el
+  panel (una versión enviada ya no cambia).
+* El panel comprueba antes de enviar que **cada firmante tiene su campo de firma** en el documento.
+
+Límite conocido: el PDF es **texto sencillo** (títulos en negrita y número de página), **sin la maquetación de marca**
+de la identidad v2.0. Si quieres el diseño de marca, la vía es `POST /submissions/docx` con el `.docx` del
+generador usando variables `[[…]]`; DocuSeal compondría el documento y el panel ya no podría enseñar una vista previa
+idéntica byte a byte. **Sin verificar con la cuenta real**: que DocuSeal detecta bien las etiquetas en este PDF
+(se cierra con el primer envío de pruebas, ver abajo).
+
+### Antes de la primera firma real (decisiones tuyas)
+
+1. **Datos de CLARTO SOLUTIONS, S.L. en `config/clarto.php`.** Ya puestos, del modelo 036 del 27/11/2026:
+   NIF **B32512428** (provisional), domicilio fiscal y social **Calle Garrigues, 15, piso 5, puerta 9, 46001
+   Valencia** y representante **Carlos Miguel Landaeta Valdivia** (NIF 78851252F), **administrador único**. Firmado
+   en **Valencia** (la misma localidad fija los juzgados competentes). Queda el **Registro Mercantil**, opcional, cuando
+   la sociedad esté inscrita.
+
+   El texto pasa de «D. Carlos Landaeta Valdivia, profesional autónomo» a la sociedad, como pediste. Cuando Hacienda
+   dé el NIF definitivo, se cambia en ese fichero.
+2. ~~Registro de agentes y Registro Mercantil del colaborador~~: **decidido**, se quedan opcionales (si no hay dato,
+   la frase desaparece).
+3. **Quién firma por CLARTO y con qué correo** (por defecto, quien envía), y **orden**: colaborador primero.
+4. **Presentación**: ¿te vale el PDF de texto sencillo o quieres el diseño de marca (vía DOCX)?
+5. **Revisión del texto** de las dos versiones y su activación en *Formularios* (están en borrador).
+6. Las tres de DocuSeal que siguen abiertas: **DPA** que cubra a CLARTO SOLUTIONS SL, **remitente y marca** en la
+   consola UE, y **caducidad y conservación** de los documentos (y si el firmante recibe copia al completar).
+
+Primer envío de prueba recomendado, en el entorno de **pruebas** de DocuSeal y con datos ficticios (correos
+`…@example.com`): un colaborador inventado de cada tipo, envío, firma de los dos roles y comprobación de que la
+solicitud pasa a «Completada» con el PDF firmado guardado. Nada de esto se ha hecho aún contra la cuenta real.
 
 ## Variables del servidor
 
@@ -196,7 +312,9 @@ entorno:
 
    Te pide la clave y el secreto sin mostrarlos, elige ese entorno y comprueba la conexión. Las firmas reales siguen
    **desactivadas**.
-4. **Plantillas.** Crea en DocuSeal (carpeta «CLARTO Inmobiliaria») la plantilla de cada documento, con los roles
+4. **Plantillas.** El acuerdo de colaboración (origen «Documento generado en el panel») **no necesita plantilla en
+   DocuSeal**: basta con activarlo en *Formularios*. Para un formulario con origen «Plantilla de DocuSeal», crea en
+   DocuSeal (carpeta «CLARTO Inmobiliaria») la plantilla de cada documento, con los roles
    «Propietario» y «Agencia» y los nombres de campo del formulario. Después, en el panel, ve a **Formularios →
    Nueva versión** y pon el id de la plantilla en el campo del entorno. Vuelve a comprobar:
 
@@ -232,5 +350,7 @@ producción.
    `FIRMA_SMS_ONLY_TEST_DESTINATIONS=false`.
 5. Opcional: URL de acuse (DLR, `dlr-url` con `%i`/`%d`/`%s`) — no implementada; hoy se guarda «aceptado» y el id.
 
-**Despliegue (orquestador)**: migración `2026_11_21_000008`, los tres ficheros de módulos tocados (parche) y las
-variables anteriores. Nada de lo anterior cambia el código.
+**Despliegue (orquestador)**: migraciones `2026_11_21_000008` y `2026_12_21_000001` (datos de contrato del
+colaborador, `collaborator_id` en las solicitudes y las dos versiones del acuerdo de colaboración en borrador; sin
+módulos tocados), el fichero nuevo `config/clarto.php`, los
+tres ficheros de módulos tocados por la primera (parche) y las variables anteriores. Nada de lo anterior cambia el código.

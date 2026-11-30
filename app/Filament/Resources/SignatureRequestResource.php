@@ -97,6 +97,7 @@ final class SignatureRequestResource extends Resource
                 TextEntry::make('party_id')->label(__('Owner'))->formatStateUsing(fn ($state): string => Party::query()->find($state)?->name ?? '—')->placeholder('—'),
                 TextEntry::make('property_id')->label(__('Property'))->formatStateUsing(fn ($state): string => Property::query()->find($state)?->reference() ?? '—')->placeholder('—'),
                 TextEntry::make('instruction_id')->label(__('Mandate'))->formatStateUsing(fn ($state): string => '#'.$state)->placeholder('—'),
+                TextEntry::make('collaborator_id')->label(__('Collaborator'))->formatStateUsing(fn ($state): string => \App\Collaborators\Collaborator::query()->find($state)?->name ?? '—')->placeholder('—'),
                 TextEntry::make('sent_at')->label(__('Sent'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->placeholder('—'),
                 TextEntry::make('completed_at')->label(__('Signed'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->placeholder('—'),
                 TextEntry::make('reconciled_at')->label(__('Last checked with the provider'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->placeholder('—'),

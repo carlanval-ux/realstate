@@ -775,7 +775,6 @@
     "Simulation: there is nothing to download.": "Simulación: no hay nada que descargar.",
     "Source": "Origen",
     "Template": "Plantilla",
-    "Text of the preview with {{field_key}} where each value goes.": "Texto de la vista previa con {{clave_del_campo}} donde va cada valor.",
     "The SMS provider did not answer.": "El proveedor de SMS no responde.",
     "The document changed since the preview: preview it again before sending.": "El documento ha cambiado desde la vista previa: vuelva a verla antes de enviar.",
     "The document is not a PDF.": "El documento no es un PDF.",
@@ -844,5 +843,13 @@
     "Marketing (needs consent)": "Comercial (requiere consentimiento)",
     "Send SMS": "Enviar SMS",
     "Send e-mail": "Enviar correo",
-    "Contact client": "Contactar"
+    "Contact client": "Contactar",
+    "Collaborator": "Colaborador",
+    "Document generated in the panel": "Documento generado en el panel",
+    "Text with {{field_key}} where each value goes; {{#field_key}}…{{/field_key}} only when that field has a value. In a document generated in the panel, \"# \" starts a heading and the signature fields are DocuSeal tags, e.g. {{Firma CLARTO;type=signature;role=CLARTO}}.": "Texto con {{clave_del_campo}} donde va cada valor; {{#clave_del_campo}}…{{/clave_del_campo}} solo sale si ese campo tiene valor. En un documento generado en el panel, «# » empieza un título y los campos de firma son etiquetas de DocuSeal, por ejemplo {{Firma CLARTO;type=signature;role=CLARTO}}.",
+    "The document has no signature field for the role :role.": "El documento no tiene campo de firma para el rol :role.",
+    "This document is for a collaborator: choose one.": "Este documento es para un colaborador: elige uno.",
+    "This version is for another type of collaborator: use the one for :kind.": "Esta versión es para otro tipo de colaborador: usa la de :kind.",
+    "Missing in the collaborator's file (complete it there): :fields": "Falta en la ficha del colaborador (complétalo allí): :fields",
+    "Pending in CLARTO's fixed data (config/clarto.php): :fields": "Pendiente en los datos fijos de CLARTO (config/clarto.php): :fields"
 }

@@ -9,7 +9,9 @@ use App\Collaborators\Collaborations;
 use App\Collaborators\Collaborator;
 use App\Filament\Collaborators\CollaboratorImportUi;
 use App\Filament\Collaborators\CollaboratorUi;
+use App\Filament\Pages\SendForSignature;
 use App\Filament\Resources\CollaboratorResource;
+use App\Signing\FormTemplate;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -25,6 +27,12 @@ final class EditCollaborator extends EditRecord
 
         return [
             CollaboratorImportUi::action($c),
+            Action::make('contract')->label(__('colaboradores.actions.contract'))->icon('heroicon-m-paper-airplane')->color('gray')
+                ->visible(fn (): bool => $c->status !== Collaborator::INACTIVE && SendForSignature::canAccess())
+                ->url(fn (): string => SendForSignature::getUrl(array_filter([
+                    'colaborador' => $c->getKey(),
+                    'formulario' => FormTemplate::forCollaborator($c->kind)?->getKey(),   // persona física / jurídica, by its type
+                ]))),
             Action::make('invite')->icon('heroicon-o-envelope')
                 ->label(fn (): string => $c->invited_at ? __('colaboradores.actions.reinvite') : __('colaboradores.actions.invite'))
                 ->visible(fn (): bool => $c->status !== Collaborator::INACTIVE && Collaborations::enabled())

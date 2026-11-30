@@ -11,7 +11,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * A «Formulario»: a document template with its signer roles, signature level, source (a DocuSeal template per
- * environment or an uploaded PDF) and fillable fields mapped to owner/property/mandate data.
+ * environment, an uploaded PDF, or a PDF the panel generates from the text with DocuSeal text tags) and fillable
+ * fields mapped to owner/property/mandate/collaborator data.
  *
  * Once a version has been sent (used_at), its content is immutable: only its status can change; a change is a
  * new version (newVersion()).
@@ -22,7 +23,7 @@ final class FormTemplate extends Model
 
     public const LEVELS = ['simple' => 'Simple electronic signature', 'avanzada' => 'Advanced electronic signature'];
 
-    public const SOURCES = ['docuseal' => 'DocuSeal template', 'pdf' => 'Uploaded PDF'];
+    public const SOURCES = ['docuseal' => 'DocuSeal template', 'pdf' => 'Uploaded PDF', 'panel' => 'Document generated in the panel'];
 
     /** What a used version can no longer change. */
     public const CONTENT = ['key', 'version', 'name', 'signature_level', 'source', 'docuseal_template_ids', 'pdf_path', 'pdf_sha256', 'body', 'roles', 'fields'];
@@ -73,6 +74,18 @@ final class FormTemplate extends Model
         $copy->forceFill(['version' => (int) self::query()->where('key', $this->key)->max('version') + 1, 'status' => 'borrador'])->save();
 
         return $copy;
+    }
+
+    /** persona | empresa when the document is for one type of collaborator (its "collaborator" role says which). */
+    public function collaboratorKind(): ?string
+    {
+        return collect((array) $this->roles)->firstWhere('from', 'collaborator')['collaborator_kind'] ?? null;
+    }
+
+    /** The active version of the collaboration agreement for that type of collaborator (persona | empresa), if any. */
+    public static function forCollaborator(string $kind): ?self
+    {
+        return self::query()->where('key', 'like', 'acuerdo-colaboracion-inmobiliaria-%')->where('status', 'activo')->orderByDesc('version')->get()->first(fn (self $t): bool => $t->collaboratorKind() === $kind);
     }
 
     /** DocuSeal template id for an environment (sandbox | production). */

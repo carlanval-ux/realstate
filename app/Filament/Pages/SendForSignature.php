@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Collaborators\Collaborator;
+use App\Filament\Collaborators\CollaboratorUi;
 use App\Filament\Resources\FormTemplateResource;
 use App\Filament\Resources\SignatureRequestResource;
 use App\Signing\FormTemplate;
@@ -25,14 +27,16 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Liberu\RealEstate\Instructions\Models\Instruction;
 use Liberu\RealEstate\Parties\Models\Party;
 use Liberu\RealEstate\Properties\Models\Property;
 
 /**
- * Prepare a document for signature from the owner, the property or the mandate (?propietario=, ?inmueble=,
- * ?encargo=): choose a «Formulario» (or attach a PDF), fields prefilled from the 360 data, missing fields shown,
+ * Prepare a document for signature from the owner, the property, the mandate or the collaborator (?propietario=,
+ * ?inmueble=, ?encargo=, ?colaborador=): choose a «Formulario» (or attach a PDF), fields prefilled from that data,
+ * missing fields shown,
  * preview, and only then send to one or several signers.
  */
 final class SendForSignature extends Page
@@ -64,7 +68,7 @@ final class SendForSignature extends Page
         $id = fn (string $key): ?int => is_numeric(request()->query($key)) ? (int) request()->query($key) : null;
         $this->form->fill([
             'mode' => 'plantilla', 'signature_level' => 'simple',
-            'party_id' => $id('propietario'), 'property_id' => $id('inmueble'), 'instruction_id' => $id('encargo'),
+            'party_id' => $id('propietario'), 'property_id' => $id('inmueble'), 'instruction_id' => $id('encargo'), 'collaborator_id' => $id('colaborador'),
             'template_id' => $id('formulario'), 'values' => [], 'signers' => [],
         ]);
         $this->refill(true);
@@ -75,7 +79,7 @@ final class SendForSignature extends Page
         $template = fn (Get $get): ?FormTemplate => filled($get('template_id')) ? FormTemplate::query()->find($get('template_id')) : null;
 
         return $schema->statePath('data')->components([
-            Section::make(__('File'))->columns(3)
+            Section::make(__('File'))->columns(4)
                 ->description(__('Link the document to the owner, the property and the mandate it belongs to; their data fill the form.'))
                 ->schema([
                     Select::make('party_id')->label(__('Owner'))->searchable()->live()
@@ -90,6 +94,10 @@ final class SendForSignature extends Page
                     Select::make('instruction_id')->label(__('Mandate'))->searchable()->live()
                         ->getSearchResultsUsing(fn (string $search): array => Instruction::query()->where('subject', 'like', '%'.$search.'%')->latest('id')->limit(25)->pluck('subject', 'id')->all())
                         ->getOptionLabelUsing(fn ($value): ?string => Instruction::query()->find($value)?->subject)
+                        ->afterStateUpdated(fn () => $this->refill()),
+                    Select::make('collaborator_id')->label(__('Collaborator'))->searchable()->live()
+                        ->getSearchResultsUsing(fn (string $search): array => self::collaborators()->where(fn ($q) => $q->where('name', 'like', '%'.$search.'%')->orWhere('legal_name', 'like', '%'.$search.'%'))->orderBy('name')->limit(25)->pluck('name', 'id')->all())
+                        ->getOptionLabelUsing(fn ($value): ?string => self::collaborators()->find($value)?->name)
                         ->afterStateUpdated(fn () => $this->refill()),
                 ]),
             Section::make(__('Document'))->columns(2)
@@ -114,12 +122,11 @@ final class SendForSignature extends Page
             Section::make(__('Data of the document'))->columns(2)
                 ->visible(fn (Get $get): bool => $get('mode') === 'plantilla' && $template($get) !== null)
                 ->schema(fn (Get $get): array => [
-                    Text::make(fn (Get $get): string => ($m = $template($get) ? Signing::missing($template($get), (array) $get('values')) : []) === []
-                        ? __('All required data is filled in.') : __('Missing: :fields', ['fields' => implode(' · ', $m)]))
+                    Text::make(fn (Get $get): string => $template($get) ? self::missingText($template($get), (array) $get('values')) : '')
                         ->color(fn (Get $get): string => $template($get) && Signing::missing($template($get), (array) $get('values')) !== [] ? 'danger' : 'success')
                         ->columnSpanFull(),
                     ...array_map(fn (array $f) => TextInput::make('values.'.$f['key'])->label($f['label'] ?? $f['key'])
-                        ->live(onBlur: true)->markAsRequired((bool) ($f['required'] ?? false))
+                        ->live(onBlur: true)->markAsRequired((bool) ($f['required'] ?? false))->readOnly(Signing::fromFile($f))
                         ->helperText(filled($f['source'] ?? null) ? __('From: :source', ['source' => $f['source']]) : __('Typed in')),
                         (array) $template($get)?->fields),
                 ]),
@@ -192,12 +199,20 @@ final class SendForSignature extends Page
             $id('party_id') ? Party::query()->find($id('party_id')) : null,
             $id('property_id') ? Property::query()->find($id('property_id')) : null,
             $id('instruction_id') ? Instruction::query()->find($id('instruction_id')) : null,
+            $id('collaborator_id') ? self::collaborators()->find($id('collaborator_id')) : null,
         );
-        foreach (['party_id' => 'party', 'property_id' => 'property', 'instruction_id' => 'instruction'] as $field => $model) {
+        foreach (['party_id' => 'party', 'property_id' => 'property', 'instruction_id' => 'instruction', 'collaborator_id' => 'collaborator'] as $field => $model) {
             $this->data[$field] ??= $ctx['_models'][$model]?->getKey();
         }
 
         $template = $id('template_id') ? FormTemplate::query()->find($id('template_id')) : null;
+        // A collaborator gets the agreement version of its type (persona física / jurídica), chosen from its file.
+        $kind = $ctx['_models']['collaborator']?->kind;
+        if ($kind !== null && ($template === null || ($template->collaboratorKind() ?? $kind) !== $kind) && ($match = FormTemplate::forCollaborator($kind)) !== null) {
+            [$template, $templateChanged] = [$match, true];
+            $this->data['template_id'] = $match->getKey();
+            $this->data['mode'] = 'plantilla';
+        }
         if ($template !== null) {
             $prefilled = Signing::prefill($template, $ctx)['values'];
             $typed = array_filter((array) ($this->data['values'] ?? []), 'filled');
@@ -229,9 +244,37 @@ final class SendForSignature extends Page
             'signature_level' => $pdf ? ($s['signature_level'] ?? 'simple') : null,
             'title' => (string) ($s['title'] ?? ''),
             'party_id' => $s['party_id'] ?? null, 'property_id' => $s['property_id'] ?? null, 'instruction_id' => $s['instruction_id'] ?? null,
+            'collaborator_id' => $s['collaborator_id'] ?? null,
             'values' => $pdf ? [] : (array) ($s['values'] ?? []),
             'signers' => array_values((array) ($s['signers'] ?? [])),
         ];
+    }
+
+    /**
+     * What is missing, said where to complete it: the collaborator's file, CLARTO's fixed data, or here.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private static function missingText(FormTemplate $template, array $values): string
+    {
+        $missing = collect((array) $template->fields)->filter(fn (array $f): bool => ($f['required'] ?? false) && blank($values[$f['key']] ?? null))
+            ->groupBy(fn (array $f): string => explode('.', (string) ($f['source'] ?? ''))[0])
+            ->map(fn ($fields): string => $fields->pluck('label')->unique()->implode(' · '));
+        if ($missing->isEmpty()) {
+            return __('All required data is filled in.');
+        }
+
+        return $missing->map(fn (string $labels, string $where): string => match ($where) {
+            'colaborador' => __('Missing in the collaborator\'s file (complete it there): :fields', ['fields' => $labels]),
+            'clarto' => __('Pending in CLARTO\'s fixed data (config/clarto.php): :fields', ['fields' => $labels]),
+            default => __('Missing: :fields', ['fields' => $labels]),
+        })->implode(' — ');
+    }
+
+    /** Collaborators of the current team (never another team's). */
+    private static function collaborators(): Builder
+    {
+        return Collaborator::query()->where('team_id', CollaboratorUi::teamId());
     }
 
     /** Identity of the document content (not of the signers). @param array<string, mixed> $input */
