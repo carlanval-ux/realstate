@@ -16,7 +16,7 @@ siga activo. La única plantilla sembrada es **ficticia** (`prueba-hoja-de-encar
 ficticia»); los documentos definitivos en castellano se añadirán cuando estén aprobados.
 
 Prueba de extremo a extremo: `php artisan clarto:firma-prueba` (DocuSeal y SMS simulados con `Http::fake`, webhooks
-por la ruta HTTP real, transacción deshecha, ficheros en un disco temporal). 59 comprobaciones, 20 de ellas del
+por la ruta HTTP real, transacción deshecha, ficheros en un disco temporal). 60 comprobaciones, 21 de ellas del
 acuerdo de colaboración con un colaborador ficticio de cada tipo (persona física y jurídica).
 
 **Primer documento real: «Acuerdo de colaboración inmobiliaria» v1**, en dos versiones (**persona física** y
@@ -225,27 +225,62 @@ en blanco: se rellenan después, activo a activo.
 **CLARTO** (por defecto, quien envía; se puede cambiar antes de enviar). El orden se respeta: CLARTO recibe su enlace
 cuando ha firmado el colaborador.
 
-### Vía elegida: el PDF lo genera el panel y DocuSeal solo pone las firmas
+### El documento: tu Word, relleno en el panel (versión 2)
 
-El formulario tiene origen **«Documento generado en el panel»**: el panel escribe el contrato con los datos (el mismo
-PDF que ves en la vista previa, con su SHA-256) y lo manda a `POST /submissions/pdf`. Los campos de firma son
-**etiquetas de texto de DocuSeal** dentro del propio PDF (`{{Firma COLABORADOR;type=signature;role=COLABORADOR;…}}`,
-`{{Fecha CLARTO;type=datenow;…}}`), que DocuSeal convierte en campos y borra del documento.
+Desde la **versión 2**, el formulario tiene origen **«Documento de Word rellenado en el panel»** (`docx`): es **tu
+propio documento**, `CLARTO_Acuerdo_colaboracion_inmobiliaria_v1.docx` (identidad v2.0), con el mismo diseño, la
+portada, los colores y las tipografías. La versión 1 (texto plano generado por el panel) queda **retirada**.
 
-Por qué esta vía:
-* **La permite la cuenta**: crear envíos desde PDF, DOCX o HTML es función **Pro** en DocuSeal, y la cuenta UE es
-  Pro. El panel ya usaba `/submissions/pdf` para los PDF adjuntos: no hay código nuevo de API.
-* **No hay que crear nada en la cuenta de DocuSeal**: ni plantillas ni carpetas. Cada contrato es un envío único con
-  su PDF, y no hay ids de plantilla que mantener por entorno.
-* **Lo firmado es exactamente lo que se ve**: el hash guardado es el del PDF enviado, y el texto está versionado en el
-  panel (una versión enviada ya no cambia).
-* El panel comprueba antes de enviar que **cada firmante tiene su campo de firma** en el documento.
+* `resources/firma/plantillas/generar.php` saca de tu Word las dos plantillas (persona física y jurídica). Solo cambia
+  esto:
+  - cada `[CAMPO]` pasa a ser `{{campo}}`, con el estilo de texto normal en vez del de «campo pendiente»;
+  - la parte CLARTO dice CLARTO SOLUTIONS, S.L. (de `config/clarto.php`) donde el Word decía «Carlos, autónomo»;
+  - el párrafo del colaborador y su firma, según sea persona física o jurídica (con la redacción del caso Sagunt);
+  - las **etiquetas de firma y fecha de DocuSeal** en el hueco de cada firma (en blanco y a 4 pt: no se ven en papel,
+    DocuSeal las convierte en casillas y las borra).
 
-Límite conocido: el PDF es **texto sencillo** (títulos en negrita y número de página), **sin la maquetación de marca**
-de la identidad v2.0. Si quieres el diseño de marca, la vía es `POST /submissions/docx` con el `.docx` del
-generador usando variables `[[…]]`; DocuSeal compondría el documento y el panel ya no podría enseñar una vista previa
-idéntica byte a byte. **Sin verificar con la cuenta real**: que DocuSeal detecta bien las etiquetas en este PDF
-(se cierra con el primer envío de pruebas, ver abajo).
+  Los anexos I y II quedan como en tu Word (fichas en blanco). Si cambias el Word, se vuelve a ejecutar
+  `php resources/firma/plantillas/generar.php <tu.docx> resources/firma/plantillas` y se crea una versión nueva.
+* Al preparar el envío, el panel rellena el Word con la ficha y `config/clarto.php` (`App\Signing\DocxPdf`) y lo
+  convierte a PDF con **LibreOffice** (ya está en la imagen) y las tipografías de marca de `resources/fonts/clarto`
+  (DM Sans, Manrope y Source Serif 4, licencia libre OFL). Tarda unos 3 s. Ese PDF es el de la vista previa y el que
+  se envía a `POST /submissions/pdf`; el panel guarda el enviado con su SHA-256.
+* El panel comprueba antes de enviar que **cada firmante tiene su casilla de firma** en el documento.
+
+Por qué no se usa la plantilla de DocuSeal ni su `POST /submissions/docx`: así no hay que mantener nada dentro de
+DocuSeal, la vista previa es exactamente lo que se firma, y el diseño es el de tu Word.
+
+**Respuestas de los firmantes**: el panel pide a DocuSeal que el «responder a» de sus correos sea `info@clarto.es`
+(`config/clarto.php`). Los correos salen desde DocuSeal: el correo de clarto.es está en Hostinger y la nube de DocuSeal
+solo deja enviar desde cuentas de Gmail o Microsoft.
+
+### DocuSeal: cuenta de equipo CLARTO
+
+En la cuenta de DocuSeal UE del grupo (la de Teleco) hay ahora una **cuenta de equipo «CLARTO»** (*Configuración →
+Equipos*, plan ampliado a 2), con su usuario `info@clarto.es`. Cada equipo tiene sus usuarios, documentos, textos,
+clave de API y webhook; la cuenta principal se queda como estaba para Teleco. Configurado en la cuenta CLARTO
+(30/11/2026):
+
+* nombre «CLARTO», hora de Madrid y español;
+* correo de invitación, recordatorios, SMS del enlace y del código, aviso de firmado y copia firmada, con textos de
+  CLARTO de tú;
+* sin el pie «Enviado con DocuSeal Pro»;
+* al terminar de firmar: «¡Listo, ya está firmado!» y botón «Ir a clarto.es»;
+* recordatorios automáticos a los 2 y a los 5 días;
+* nombre del PDF descargado «Nombre del documento - Firmado».
+
+**Pendiente:**
+
+1. **Logo**: súbelo en *Equipos → CLARTO → Logotipo* (`clarto-v2-horizontal-color.png` del generador).
+2. **Que el panel firme con la cuenta CLARTO**: en *Equipos → CLARTO → Clave API* copia la clave; en la cuenta CLARTO
+   (*Suplantar → Webhooks*) crea el webhook `https://panel.clarto.es/api/v1/firma/docuseal` y copia su secreto. Después,
+   en el servidor, `sudo bash scripts/set-docuseal.sh produccion` con esa clave y ese secreto, y `--activar`. Hasta
+   entonces el panel sigue usando la cuenta principal y sus textos.
+3. **Dominio propio** (firmar en, por ejemplo, firmas.clarto.es): DocuSeal solo lo permite con el **plan anual**. Con él,
+   se añade el dominio en la consola y un registro CNAME en el DNS de clarto.es (Hostinger).
+4. **Certificado propio** (opcional): en *Firma electrónica → Certificados de firma* se puede subir el certificado de la
+   sociedad para que los PDF los selle CLARTO y no DocuSeal.
+5. **Marca blanca total** (sin DocuSeal en la página de firma): solo con DocuSeal instalado en vuestro servidor.
 
 ### Antes de la primera firma real (decisiones tuyas)
 
@@ -253,21 +288,15 @@ idéntica byte a byte. **Sin verificar con la cuenta real**: que DocuSeal detect
    NIF **B32512428** (provisional), domicilio fiscal y social **Calle Garrigues, 15, piso 5, puerta 9, 46001
    Valencia** y representante **Carlos Miguel Landaeta Valdivia** (NIF 78851252F), **administrador único**. Firmado
    en **Valencia** (la misma localidad fija los juzgados competentes). Queda el **Registro Mercantil**, opcional, cuando
-   la sociedad esté inscrita.
+   la sociedad esté inscrita. Cuando Hacienda dé el NIF definitivo, se cambia en ese fichero.
+2. ~~Registro de agentes y Registro Mercantil del colaborador~~: **decidido**, se quedan opcionales.
+3. ~~Presentación~~: **decidido**, tu Word con el diseño de marca (versión 2).
+4. **Quién firma por CLARTO y con qué correo** (por defecto, quien envía), y **orden**: colaborador primero.
+5. **Activar** la versión 2 de persona física cuando haga falta (la jurídica ya está activa).
+6. DocuSeal: lo pendiente de la cuenta CLARTO (arriba) y el **DPA** que cubra a CLARTO SOLUTIONS, S.L.
 
-   El texto pasa de «D. Carlos Landaeta Valdivia, profesional autónomo» a la sociedad, como pediste. Cuando Hacienda
-   dé el NIF definitivo, se cambia en ese fichero.
-2. ~~Registro de agentes y Registro Mercantil del colaborador~~: **decidido**, se quedan opcionales (si no hay dato,
-   la frase desaparece).
-3. **Quién firma por CLARTO y con qué correo** (por defecto, quien envía), y **orden**: colaborador primero.
-4. **Presentación**: ¿te vale el PDF de texto sencillo o quieres el diseño de marca (vía DOCX)?
-5. **Revisión del texto** de las dos versiones y su activación en *Formularios* (están en borrador).
-6. Las tres de DocuSeal que siguen abiertas: **DPA** que cubra a CLARTO SOLUTIONS SL, **remitente y marca** en la
-   consola UE, y **caducidad y conservación** de los documentos (y si el firmante recibe copia al completar).
-
-Primer envío de prueba recomendado, en el entorno de **pruebas** de DocuSeal y con datos ficticios (correos
-`…@example.com`): un colaborador inventado de cada tipo, envío, firma de los dos roles y comprobación de que la
-solicitud pasa a «Completada» con el PDF firmado guardado. Nada de esto se ha hecho aún contra la cuenta real.
+**Prueba real del 30/11/2026** (v1, colaborador ficticio, Carlos en las dos firmas, DocuSeal UE producción): correo,
+SMS con el código y su verificación, y firma del colaborador, bien y registrados por el panel por el webhook.
 
 ## Variables del servidor
 

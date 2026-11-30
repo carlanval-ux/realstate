@@ -127,10 +127,14 @@ final class FormTemplateResource extends Resource
                     ->visible(fn (Get $get): bool => $get('source') === 'docuseal'),
                 TextInput::make('docuseal_template_ids.production')->label(__('DocuSeal template id (production)'))->numeric()
                     ->visible(fn (Get $get): bool => $get('source') === 'docuseal'),
-                FileUpload::make('pdf_path')->label(__('PDF'))->disk(fn () => config('firma.disk'))->directory('firma/plantillas')->visibility('private')
-                    ->acceptedFileTypes(['application/pdf'])->maxSize(15 * 1024)
-                    ->helperText(__('Signature fields as DocuSeal text tags in the PDF, e.g. {{Firma;role=Propietario;type=signature}}.'))
-                    ->visible(fn (Get $get): bool => $get('source') === 'pdf')->required(fn (Get $get): bool => $get('source') === 'pdf'),
+                FileUpload::make('pdf_path')->label(fn (Get $get): string => $get('source') === 'docx' ? __('Word document') : __('PDF'))
+                    ->disk(fn () => config('firma.disk'))->directory('firma/plantillas')->visibility('private')
+                    ->acceptedFileTypes(fn (Get $get): array => $get('source') === 'docx'
+                        ? ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'] : ['application/pdf'])->maxSize(15 * 1024)
+                    ->helperText(fn (Get $get): string => $get('source') === 'docx'
+                        ? __('Your Word document with {{field_key}} where each value goes and the DocuSeal signature tags, e.g. {{Firma CLARTO;type=signature;role=CLARTO}}.')
+                        : __('Signature fields as DocuSeal text tags in the PDF, e.g. {{Firma;role=Propietario;type=signature}}.'))
+                    ->visible(fn (Get $get): bool => in_array($get('source'), ['pdf', 'docx'], true))->required(fn (Get $get): bool => in_array($get('source'), ['pdf', 'docx'], true)),
                 Textarea::make('body')->label(__('Preview text'))->rows(8)->columnSpanFull()
                     ->helperText(__('Text with {{field_key}} where each value goes; {{#field_key}}…{{/field_key}} only when that field has a value. In a document generated in the panel, "# " starts a heading and the signature fields are DocuSeal tags, e.g. {{Firma CLARTO;type=signature;role=CLARTO}}.')),
             ]),

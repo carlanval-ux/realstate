@@ -23,7 +23,7 @@ final class FormTemplate extends Model
 
     public const LEVELS = ['simple' => 'Simple electronic signature', 'avanzada' => 'Advanced electronic signature'];
 
-    public const SOURCES = ['docuseal' => 'DocuSeal template', 'pdf' => 'Uploaded PDF', 'panel' => 'Document generated in the panel'];
+    public const SOURCES = ['docuseal' => 'DocuSeal template', 'pdf' => 'Uploaded PDF', 'panel' => 'Document generated in the panel', 'docx' => 'Word document filled in the panel'];
 
     /** What a used version can no longer change. */
     public const CONTENT = ['key', 'version', 'name', 'signature_level', 'source', 'docuseal_template_ids', 'pdf_path', 'pdf_sha256', 'body', 'roles', 'fields'];
