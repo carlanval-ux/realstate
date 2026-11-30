@@ -226,6 +226,23 @@ final class WeeklyReports
             self::t('mensaje.aclaracion.whatsapp', $args), 'informe:aclaracion:'.Str::uuid(), $update, $by);
     }
 
+    /**
+     * What the partner had open before this week: the «en curso» of their last update sent before it and the Thursday
+     * agreements assigned to them that are not done. Step 0 («Pendientes de la semana anterior») is checked against it.
+     *
+     * @return list<string>
+     */
+    public static function previousPending(int|string $teamId, int $userId, CarbonInterface|string $week): array
+    {
+        $week = self::week($week)->toDateString();
+        $last = WeeklyUpdate::query()->where(['team_id' => $teamId, 'user_id' => $userId, 'status' => 'enviado'])->where('week', '<', $week)->orderByDesc('week')->first();
+        $tasks = array_map(fn ($i) => trim((string) ($i['texto'] ?? '')), (array) ($last?->content['en_curso'] ?? []));
+        $agreements = WeeklyAgreement::query()->where(['team_id' => $teamId, 'user_id' => $userId])->where('week', '<', $week)
+            ->where('status', '!=', 'hecho')->orderBy('week')->pluck('what')->map(fn ($w) => trim((string) $w))->all();
+
+        return array_values(array_unique(array_filter([...$tasks, ...$agreements])));
+    }
+
     /** @return Collection<int, WeeklyAgreement> last week's agreements and older ones not done yet */
     public static function agreementsToFollow(int|string $teamId, CarbonInterface|string $week): Collection
     {

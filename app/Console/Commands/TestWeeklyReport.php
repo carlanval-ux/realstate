@@ -187,7 +187,7 @@ final class TestWeeklyReport extends Command
         $this->panel($ana, $team);
         $form = Livewire::withQueryParams(['semana' => $week])->test(WeeklyUpdateForm::class);
         $html = $form->html();
-        $this->check('formulario: los cinco pasos con su ayuda y su ejemplo, y la vista previa', collect(['Hecho esta semana', 'En curso', 'Bloqueos o necesidades', 'Decisiones para el jueves', 'Datos clave', 'Vista previa',
+        $this->check('formulario: los seis pasos con su ayuda y su ejemplo, y la vista previa', collect(['Pendientes de la semana anterior', 'Trabajos de esta semana', 'En curso', 'Bloqueos o necesidades', 'Decisiones para el jueves', 'Datos clave', 'Vista previa',
             e(__('informe.paso.bloqueos.ayuda')), e(__('informe.paso.decisiones.ejemplo')), 'Guardar borrador', 'Enviar mis novedades'])->every(fn ($s) => str_contains($html, $s)));
         $form->set('data.hecho', [['texto' => 'Firmada la reserva ficticia del piso de prueba']])
             ->set('data.en_curso', [['texto' => 'Tasación ficticia del local', 'fecha' => '2026-12-12']])
@@ -408,7 +408,15 @@ final class TestWeeklyReport extends Command
 
         // ── Without AI: rules, questions for what is missing, summary, «sí» ─────────────────────────────────────
         $r = $talk('34600000101', 'sí');
-        $this->check('sin IA: empieza con la primera pregunta y sin aviso de IA', str_contains($r, '1/5') && ! str_contains($r, 'IA externo'), $r);
+        $this->check('sin IA: empieza con la pregunta 0 (pendientes de la semana anterior) y sin aviso de IA', str_contains($r, '0/5 · ¿Qué te quedó pendiente de la semana anterior')
+            && ! str_contains($r, 'IA externo'), $r);
+        $previous = WeeklyReports::previousPending($teamId, $ana->id, $week);
+        $this->check('pendientes: lo que había son sus tareas en curso del último envío y sus acuerdos abiertos', $previous === ['Tasación ficticia del local', 'Actualizar la web ficticia', 'Bajar el precio del ático ficticio a 279.000 €'], json_encode($previous, JSON_UNESCAPED_UNICODE));
+        $this->check('pendientes: cotejo por palabras', WeeklyChat::matchesAny('La tasación del local ya está hecha', $previous)
+            && WeeklyChat::matchesAny('bajar precio del ático: hecho', $previous) && ! WeeklyChat::matchesAny('Revisar la web con el informático', $previous)
+            && WeeklyChat::matchesAny('arras de ruzafa sigue', ['Contrato de arras de Ruzafa']) && ! WeeklyChat::matchesAny('Contrato nuevo de alquiler', ['Contrato de arras de Ruzafa']));
+        $r = $talk('34600000101', "La tasación del local ya está hecha\nRevisar la web con el informático");
+        $this->check('pendientes: apunta y pasa a los trabajos de esta semana', str_contains($r, 'Apuntado') && str_contains($r, '1/5 · ¿Qué trabajos has hecho esta semana?'), $r);
         $r = $talk('34600000101', "Visita con los clientes de la calle Mayor\nFirmada la exclusiva de Ruzafa");
         $this->check('sin IA: apunta y pasa al paso 2', str_contains($r, 'Apuntado') && str_contains($r, '2/5'), $r);
         $talk('34600000101', 'Tasación de Benimaclet para el viernes; Contrato de arras de Ruzafa');
@@ -418,6 +426,10 @@ final class TestWeeklyReport extends Command
         $talk('34600000101', 'nada');
         $talk('34600000101', 'Subir la comisión mínima, propongo un 3 %');
         $r = $talk('34600000101', 'Seis captaciones este mes');
+        $this->check('pendientes: lo que no cuadra con nada de lo que tenía se repregunta como algo nuevo', str_contains($r, '«Revisar la web con el informático» no estaba entre tus pendientes')
+            && ! str_contains($r, 'La tasación del local'), $r);
+        $this->check('pendientes: una respuesta que no entiende se repregunta', str_contains($talk('34600000101', 'pues no sé'), 'Contesta «hecho», «en curso» o «no»'));
+        $r = $talk('34600000101', 'hecho');
         $this->check('sin IA: al acabar pregunta lo que falta (la fecha que no dijo)', str_contains($r, '¿Para cuándo «Contrato de arras de Ruzafa»?'), $r);
         $r = $talk('34600000101', 'pues no sé, cuando pueda');
         $this->check('sin IA: una fecha que no entiende se repregunta', str_contains($r, 'No entiendo esa fecha'), $r);
@@ -427,7 +439,8 @@ final class TestWeeklyReport extends Command
         $r = $talk('34600000101', 'Sí');
         $u = $update($ana);
         $this->check('sin IA: con su «sí» se guarda como enviado', $u?->status === 'enviado' && $u->submitted_at !== null && str_contains($r, 'Enviado a las 10:00')
-            && $u->content === ['hecho' => [['texto' => 'Visita con los clientes de la calle Mayor'], ['texto' => 'Firmada la exclusiva de Ruzafa']],
+            && $u->content === ['pendientes' => [['texto' => 'La tasación del local ya está hecha']],
+                'hecho' => [['texto' => 'Visita con los clientes de la calle Mayor'], ['texto' => 'Firmada la exclusiva de Ruzafa'], ['texto' => 'Revisar la web con el informático']],
                 'en_curso' => [['texto' => 'Tasación de Benimaclet', 'fecha' => '2026-12-25'], ['texto' => 'Contrato de arras de Ruzafa', 'fecha' => '2027-01-12']],
                 'bloqueos' => [], 'decisiones' => [['tema' => 'Subir la comisión mínima', 'propuesta' => 'un 3 %']], 'datos' => 'Seis captaciones este mes'], $r.' '.json_encode($u?->content));
         $out = Communication::query()->where('team_id', $teamId)->where('phone', '+34600000101')->where('direction', Communication::OUT)
@@ -446,7 +459,8 @@ final class TestWeeklyReport extends Command
             'paid_fallback_model' => 'prueba/modelo-de-pago', 'paid_fallback_authorized' => true])->save();
         $this->check('con IA: se enciende aparte', WeeklySettings::forTeam($teamId)->whatsapp_ai);
         $r = $talk('34600000102', 'vale');
-        $this->check('con IA: avisa de que usa un servicio externo y de «sin ia»', str_contains($r, 'IA externo gratuito') && str_contains($r, '«sin ia»') && str_contains($r, '1/5'), $r);
+        $this->check('con IA: avisa de que usa un servicio externo y de «sin ia»', str_contains($r, 'IA externo gratuito') && str_contains($r, '«sin ia»') && str_contains($r, '0/5'), $r);
+        $talk('34600000102', 'nada');
         $talk('34600000102', 'visité con los de calle mayor y firmamos la exclusiva de ruzafa');
         $talk('34600000102', 'la tasacion de benimaclet para el viernes y las arras de ruzafa');
         $talk('34600000102', 'nada');
@@ -516,7 +530,7 @@ final class TestWeeklyReport extends Command
         $r = $talk('34600000102', 'parar');
         $this->check('«parar»: lo deja y da el formulario', str_contains($r, 'Vale, lo dejo') && str_contains($r, 'mis-novedades'), $r);
         $this->check('«parar»: después no contesta', $talk('34600000102', 'hola') === '');
-        $this->check('«empezar»: vuelve a la primera pregunta', str_contains($talk('34600000102', 'empezar'), '1/5'));
+        $this->check('«empezar»: vuelve a la primera pregunta', str_contains($talk('34600000102', 'empezar'), '0/5'));
         $n = count($this->whatsapp);
         $write('34699000888', 'sí');
         $this->check('agente: a quien no es socio no le contesta', count($this->whatsapp) === $n);

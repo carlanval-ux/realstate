@@ -11,9 +11,16 @@ return [
     'anadir' => 'Añadir un punto',
 
     'paso' => [
+        'pendientes' => [
+            'titulo' => 'Pendientes de la semana anterior',
+            'corto' => 'Lo que quedó abierto y cómo va',
+            'ayuda' => 'Lo que te quedó pendiente la semana pasada (tus tareas en curso y los acuerdos del jueves) y cómo va cada cosa: terminado, sigue (con nueva fecha) o se cae. Una cosa por línea.',
+            'ejemplo' => 'Tasación del local de Ruzafa: hecha. Nota simple del registro: sigue, la espero el viernes.',
+            'tenias' => 'Tenías pendiente:',
+        ],
         'hecho' => [
-            'titulo' => 'Hecho esta semana',
-            'corto' => 'Lo que has terminado',
+            'titulo' => 'Trabajos de esta semana',
+            'corto' => 'Lo que has hecho esta semana',
             'ayuda' => 'Apunta lo que has cerrado o entregado esta semana, una cosa por línea. Basta con una frase: qué y, si ayuda, para quién.',
             'ejemplo' => 'Firmada la compraventa del piso de la calle Colón con la familia García.',
         ],
@@ -183,7 +190,7 @@ return [
     'mensaje' => [
         'recordatorio' => [
             'asunto' => 'Tus novedades de la semana del :semana (hasta el :dia a las :hora)',
-            'correo' => "Hola, :nombre:\n\nToca enviar tus novedades de esta semana para el informe de socios (área: :area). Tienes hasta el :dia a las :hora.\n\nRellénalas aquí:\n:enlace\n\nSon cinco pasos cortos: lo hecho, lo que está en curso, bloqueos, decisiones para el jueves y, si quieres, datos clave. Puedes guardar un borrador y terminar después.\n\nGracias.",
+            'correo' => "Hola, :nombre:\n\nToca enviar tus novedades de esta semana para el informe de socios (área: :area). Tienes hasta el :dia a las :hora.\n\nRellénalas aquí:\n:enlace\n\nSon seis pasos cortos: lo pendiente de la semana anterior, los trabajos de esta semana, lo que está en curso, bloqueos, decisiones para el jueves y, si quieres, datos clave. Puedes guardar un borrador y terminar después.\n\nGracias.",
             'whatsapp' => 'Hola, :nombre. Toca enviar tus novedades de la semana para el informe de socios (hasta el :dia a las :hora). Tu formulario: :enlace',
             'whatsapp_agente' => "Hola, :nombre. Toca enviar tus novedades de la semana para el informe de socios (hasta el :dia a las :hora).\n¿Lo hacemos por aquí? Contesta «sí» y te lo pregunto paso a paso.\nSi prefieres el formulario: :enlace",
         ],
@@ -234,7 +241,7 @@ return [
         'automatico' => 'Enviar el recordatorio automáticamente',
         'automatico_ayuda' => 'Apagado, no sale nada solo: cualquier socio puede enviarlo a mano desde «1. Envíos».',
         'whatsapp_seccion' => 'Rellenar por WhatsApp',
-        'whatsapp_seccion_ayuda' => 'Los socios contestan por WhatsApp a la línea de la empresa y el panel les pregunta los cinco pasos, les enseña el resumen y solo guarda con su «sí».',
+        'whatsapp_seccion_ayuda' => 'Los socios contestan por WhatsApp a la línea de la empresa y el panel les pregunta los seis pasos, les enseña el resumen y solo guarda con su «sí».',
         'agente' => 'Rellenar las novedades por WhatsApp',
         'agente_ayuda' => 'Encendido, el recordatorio invita a contestar por WhatsApp y el panel responde a los socios (solo a sus números). Necesita el módulo WhatsApp y la línea conectada.',
         'ia' => 'Pulir y ordenar con la IA gratuita',
@@ -248,7 +255,8 @@ return [
         'inicio' => "Vamos con tus novedades de la semana (hasta el :dia a las :hora). Contesta como quieras; «atrás» vuelve al paso anterior y «parar» lo deja para el formulario.",
         'aviso_ia' => 'Para ordenar tu texto uso un servicio de IA externo gratuito que puede guardar lo que le mando (sin tu nombre). Escribe «sin ia» si prefieres que no.',
         'pregunta' => [
-            'hecho' => '1/5 · ¿Qué has hecho esta semana? «nada» si no hay.',
+            'pendientes' => '0/5 · ¿Qué te quedó pendiente de la semana anterior y cómo va? «nada» si no hay.',
+            'hecho' => '1/5 · ¿Qué trabajos has hecho esta semana? «nada» si no hay.',
             'en_curso' => '2/5 · ¿Qué tienes en curso y para cuándo?',
             'bloqueos' => '3/5 · ¿Algún bloqueo o algo que necesites? Dime qué y de quién.',
             'decisiones' => '4/5 · ¿Alguna decisión para el jueves? Tema y tu propuesta.',
@@ -260,8 +268,10 @@ return [
             'fecha' => '¿Para cuándo «:texto»? (una fecha o «sin fecha»)',
             'de_quien' => '¿De quién depende «:texto»? («no sé» para dejarlo así)',
             'propuesta' => '¿Qué propones sobre «:texto»? («no sé» para dejarlo así)',
+            'nuevo' => '«:texto» no estaba entre tus pendientes de la semana pasada. ¿Es algo nuevo de esta semana? «hecho» lo paso a Trabajos de esta semana, «en curso» a En curso y «no» lo deja en pendientes.',
         ],
         'fecha_no_entiendo' => 'No entiendo esa fecha. Prueba con «12/12», «el viernes» o «sin fecha».',
+        'nuevo_no_entiendo' => 'Contesta «hecho», «en curso» o «no».',
         'resumen' => 'Así queda:',
         'resumen_ia' => 'Así queda (redacción mejorada; escribe «original» si prefieres tu texto tal cual):',
         'resumen_sin_ia' => 'Te lo enseño tal cual lo escribiste:',

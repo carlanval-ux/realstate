@@ -12,12 +12,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One partner's update for one week. content = {hecho: [{texto}], en_curso: [{texto, fecha}], bloqueos: [{que, de_quien}],
+ * One partner's update for one week. content = {pendientes: [{texto}] (last week's open items and how they go),
+ * hecho: [{texto}], en_curso: [{texto, fecha}], bloqueos: [{que, de_quien}],
  * decisiones: [{tema, propuesta}], datos: string}. Status: pendiente (reminded, not started) → borrador → enviado.
  */
 final class WeeklyUpdate extends Model
 {
-    public const SECTIONS = ['hecho', 'en_curso', 'bloqueos', 'decisiones'];
+    public const SECTIONS = ['pendientes', 'hecho', 'en_curso', 'bloqueos', 'decisiones'];
 
     protected $table = 'clarto_weekly_updates';
 
@@ -73,6 +74,7 @@ final class WeeklyUpdate extends Model
     {
         $date = fn ($d): string => filled($d) ? rescue(fn () => Carbon::parse($d)->format('d/m/Y'), (string) $d, report: false) : '';
         $rows = [
+            'pendientes' => fn (array $i): string => (string) ($i['texto'] ?? ''),
             'hecho' => fn (array $i): string => (string) ($i['texto'] ?? ''),
             'en_curso' => fn (array $i): string => trim((string) ($i['texto'] ?? '').(filled($i['fecha'] ?? null) ? ' ('.__('informe.texto.prevista', ['fecha' => $date($i['fecha'])]).')' : '')),
             'bloqueos' => fn (array $i): string => trim((string) ($i['que'] ?? '').(filled($i['de_quien'] ?? null) ? ' → '.__('informe.texto.de_quien', ['quien' => $i['de_quien']]) : '')),

@@ -17,19 +17,25 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * «Informe semanal» by WhatsApp (docs/clarto/informe-semanal-whatsapp-agente.md, phase 1). A partner answers the five
+ * «Informe semanal» by WhatsApp (docs/clarto/informe-semanal-whatsapp-agente.md, phase 1). A partner answers the six
  * steps in a conversation with the company line; this state machine owns the flow (what is asked, what is saved, what
  * is sent). The panel's free AI, when switched on, only proposes: it polishes the partner's own text and splits it
  * into lists, once per round, with a short time limit. Nothing is sent without the partner's «sí»; without the AI
  * (off, failing, slow, no quota) the same flow goes on with simple rules.
  *
- * State (WeeklyUpdate::chat): state = paso | pregunta | resumen | hecho | parado; paso (0–4); raw (the five answers as
+ * State (WeeklyUpdate::chat): state = paso | pregunta | resumen | hecho | parado; paso (0–5); raw (the six answers as
  * written); content (proposed, as WeeklyUpdate::content); original (the same by rules); asked (fields already asked
  * for); ai (true when content came from the AI); sin_ia; started_at; last_id (last message handled).
  */
 final class WeeklyChat
 {
-    public const STEPS = ['hecho', 'en_curso', 'bloqueos', 'decisiones', 'datos'];
+    /** Numbered from 0 in the conversation («0/5 · Pendientes…»), so «cambiar N» is the step's index. */
+    public const STEPS = ['pendientes', 'hecho', 'en_curso', 'bloqueos', 'decisiones', 'datos'];
+
+    /** Words that say nothing about which task it is (for matching step 0 with last week's open items). */
+    private const STOPWORDS = ['para', 'esta', 'este', 'esto', 'semana', 'sigue', 'seguimos', 'hecho', 'hecha', 'terminado', 'terminada', 'pendiente',
+        'todavia', 'falta', 'cuando', 'pero', 'porque', 'sobre', 'desde', 'hasta', 'entre', 'tengo', 'tiene', 'tenemos', 'queda', 'quedo', 'pasada', 'anterior',
+        'viernes', 'lunes', 'martes', 'miercoles', 'jueves', 'sabado', 'domingo', 'manana', 'fecha', 'nueva', 'nuevo', 'cae', 'cancelado', 'cancelada'];
 
     /** Seconds the AI may take: the queue worker stops a job at 60 (queue:work default). */
     public const AI_TIMEOUT = 30;
@@ -43,10 +49,11 @@ final class WeeklyChat
     private const DAYS = ['lunes' => 1, 'martes' => 2, 'miercoles' => 3, 'jueves' => 4, 'viernes' => 5, 'sabado' => 6, 'domingo' => 7];
 
     private const AI_SYSTEM = <<<'TXT'
-        Eres el ayudante de redacción del informe semanal interno de una inmobiliaria. Recibes lo que un socio ha contestado a cinco preguntas. Devuelve SOLO un objeto JSON, sin texto alrededor, con esta forma:
-        {"hecho":[{"texto":"…"}],"en_curso":[{"texto":"…","fecha":"AAAA-MM-DD o null"}],"bloqueos":[{"que":"…","de_quien":"… o null"}],"decisiones":[{"tema":"…","propuesta":"… o null"}],"datos":"… o null"}
+        Eres el ayudante de redacción del informe semanal interno de una inmobiliaria. Recibes lo que un socio ha contestado a seis preguntas. Devuelve SOLO un objeto JSON, sin texto alrededor, con esta forma:
+        {"pendientes":[{"texto":"…"}],"hecho":[{"texto":"…"}],"en_curso":[{"texto":"…","fecha":"AAAA-MM-DD o null"}],"bloqueos":[{"que":"…","de_quien":"… o null"}],"decisiones":[{"tema":"…","propuesta":"… o null"}],"datos":"… o null"}
         Reglas:
         - Separa cada cosa distinta en un punto propio de su apartado.
+        - «pendientes» es lo que quedó de la semana anterior: cada punto dice qué era y cómo va (hecho, sigue y para cuándo, o se cae), tal como lo cuenta el socio.
         - Mejora la redacción: ortografía, mayúsculas, tildes y frases claras y breves, en castellano. Respeta el sentido y todas las cifras, nombres y fechas.
         - No añadas nada que no esté en el texto: ni tareas, ni fechas, ni personas, ni cifras.
         - «fecha»: solo si el socio dice cuándo; conviértela a AAAA-MM-DD con la fecha de hoy que se indica. Si no lo dice, null.
@@ -193,12 +200,13 @@ final class WeeklyChat
         return $this->organize();
     }
 
-    /** All five answers are in: the AI's proposal (or the rules'), then the missing details, then the summary. @return array<string, mixed> */
+    /** All six answers are in: the AI's proposal (or the rules'), then the missing details, then the summary. @return array<string, mixed> */
     private function organize(): array
     {
         $raw = (array) $this->chat['raw'];
         $this->chat['original'] = self::rules($raw, $this->week());
         $this->chat['asked'] = [];
+        $this->chat['previos'] = WeeklyReports::previousPending($this->update->team_id, (int) $this->update->user_id, $this->update->week);
         $ai = null;
         if ($this->usesAi()) {
             $this->say('agente.ordenando');
@@ -218,7 +226,10 @@ final class WeeklyChat
         if ($section === null) {
             return $this->nextQuestionOrSummary();
         }
-        $this->chat['asked'][] = "{$section}.{$i}.{$field}";
+        if ($field === 'nuevo') {
+            return $this->answerNew($i, $word);
+        }
+        $this->chat['asked'][] = $this->askedKey($section, $i, $field);
         $skip = self::isNothing($word) || in_array($word, ['sin fecha', 'no se', 'no lo se', 'ni idea', 'nadie'], true);
         if (! $skip && $field === 'fecha') {
             $date = self::findDate($text, $this->today(), $this->week())[0];
@@ -236,12 +247,41 @@ final class WeeklyChat
         return $this->nextQuestionOrSummary();
     }
 
+    /**
+     * Step 0 named something that matches nothing the partner had open: new this week → moved to «Trabajos de esta
+     * semana» (hecho) or «En curso» (then its date is asked), or left as a pending item.
+     *
+     * @return array<string, mixed>
+     */
+    private function answerNew(int $i, string $word): array
+    {
+        $to = match (true) {
+            in_array($word, ['hecho', 'hecha', 'terminado', 'terminada', 'trabajos', 'trabajo'], true) => 'hecho',
+            in_array($word, ['en curso', 'curso', 'sigue', 'en marcha', 'abierto'], true) => 'en_curso',
+            self::isNothing($word) || $word === 'pendiente' => 'pendientes',
+            default => null,
+        };
+        if ($to === null) {
+            $this->say('agente.nuevo_no_entiendo');
+
+            return $this->chat;
+        }
+        $item = (array) $this->chat['content']['pendientes'][$i];
+        $this->chat['asked'][] = $this->askedKey('pendientes', $i, 'nuevo');
+        if ($to !== 'pendientes') {
+            array_splice($this->chat['content']['pendientes'], $i, 1);
+            $this->chat['content'][$to][] = $to === 'en_curso' ? ['texto' => $item['texto'], 'fecha' => null] : ['texto' => $item['texto']];
+        }
+
+        return $this->nextQuestionOrSummary();
+    }
+
     /** @return array<string, mixed> */
     private function answerSummary(string $word): array
     {
-        if (preg_match('/^cambiar\s*([1-5])$/', $word, $m)) {
-            $this->chat = ['state' => 'paso', 'paso' => (int) $m[1] - 1, 'cambiando' => true] + $this->chat;
-            $this->say('agente.pregunta.'.self::STEPS[(int) $m[1] - 1]);
+        if (preg_match('/^cambiar\s*([0-5])$/', $word, $m)) {
+            $this->chat = ['state' => 'paso', 'paso' => (int) $m[1], 'cambiando' => true] + $this->chat;
+            $this->say('agente.pregunta.'.self::STEPS[(int) $m[1]]);
 
             return $this->chat;
         }
@@ -312,19 +352,64 @@ final class WeeklyChat
         return $this->chat;
     }
 
-    /** @return list<array{0: string, 1: int, 2: string}> fields still empty and not asked for yet */
+    /**
+     * What is still to be asked, in order: step-0 items that match nothing the partner had open (only when there was
+     * something to compare with), then empty dates, «de quién» and proposals.
+     *
+     * @return list<array{0: string, 1: int, 2: string}>
+     */
     private function missing(): array
     {
+        $asked = (array) ($this->chat['asked'] ?? []);
+        $previous = (array) ($this->chat['previos'] ?? []);
         $out = [];
+        if ($previous !== []) {
+            foreach ((array) ($this->chat['content']['pendientes'] ?? []) as $i => $item) {
+                if (! self::matchesAny((string) ($item['texto'] ?? ''), $previous) && ! in_array($this->askedKey('pendientes', (int) $i, 'nuevo'), $asked, true)) {
+                    $out[] = ['pendientes', (int) $i, 'nuevo'];
+                }
+            }
+        }
         foreach (['en_curso' => 'fecha', 'bloqueos' => 'de_quien', 'decisiones' => 'propuesta'] as $section => $field) {
             foreach ((array) ($this->chat['content'][$section] ?? []) as $i => $item) {
-                if (blank($item[$field] ?? null) && ! in_array("{$section}.{$i}.{$field}", (array) ($this->chat['asked'] ?? []), true)) {
+                if (blank($item[$field] ?? null) && ! in_array($this->askedKey($section, (int) $i, $field), $asked, true)) {
                     $out[] = [$section, (int) $i, $field];
                 }
             }
         }
 
         return $out;
+    }
+
+    /** Step-0 items move to other sections when they turn out to be new, so they are remembered by their text. */
+    private function askedKey(string $section, int $i, string $field): string
+    {
+        return $field === 'nuevo' ? 'pendientes.'.md5((string) ($this->chat['content']['pendientes'][$i]['texto'] ?? '')).'.nuevo' : "{$section}.{$i}.{$field}";
+    }
+
+    /**
+     * Whether a step-0 item talks about one of last week's open items: two shared meaningful words («Tasación de
+     * Benimaclet» ↔ «la tasación de benimaclet ya está hecha»), or one when either side has only that one
+     * («Benimaclet: hecha»). One shared word between longer texts is not enough («Contrato nuevo de alquiler» is not
+     * «Contrato de arras de Ruzafa»).
+     * ponytail: word overlap, no synonyms; a mismatch only costs one extra question to the partner.
+     *
+     * @param  list<string>  $previous
+     */
+    public static function matchesAny(string $item, array $previous): bool
+    {
+        $words = fn (string $t): array => array_values(array_unique(array_filter(preg_split('/[^a-z0-9]+/', Str::lower(Str::ascii($t))) ?: [],
+            fn (string $w): bool => mb_strlen($w) >= 4 && ! in_array($w, self::STOPWORDS, true))));
+        $mine = $words($item);
+        foreach ($previous as $p) {
+            $theirs = $words($p);
+            $shared = count(array_intersect($mine, $theirs));
+            if ($shared >= 2 || ($shared === 1 && min(count($mine), count($theirs)) === 1)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // ── AI ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -346,7 +431,7 @@ final class WeeklyChat
         $today = $this->today();
         $user = 'Hoy es '.WeeklyReports::day($today).' ('.$today->toDateString().").\n";
         foreach (self::STEPS as $n => $step) {
-            $user .= "\n".($n + 1).'. '.__('informe.paso.'.$step.'.titulo', [], 'es').":\n".(filled($raw[$step] ?? null) ? $raw[$step] : 'nada')."\n";
+            $user .= "\n".$n.'. '.__('informe.paso.'.$step.'.titulo', [], 'es').":\n".(filled($raw[$step] ?? null) ? $raw[$step] : 'nada')."\n";
         }
         try {
             $reply = AiClient::forReading()->complete('writing', self::AI_SYSTEM, $user, paidFallback: false, timeout: self::AI_TIMEOUT);
@@ -371,7 +456,7 @@ final class WeeklyChat
         if (! preg_match('/\{.*\}/s', $reply, $m) || ! is_array($data = json_decode($m[0], true))) {
             return null;
         }
-        $fields = ['hecho' => ['texto'], 'en_curso' => ['texto', 'fecha'], 'bloqueos' => ['que', 'de_quien'], 'decisiones' => ['tema', 'propuesta']];
+        $fields = ['pendientes' => ['texto'], 'hecho' => ['texto'], 'en_curso' => ['texto', 'fecha'], 'bloqueos' => ['que', 'de_quien'], 'decisiones' => ['tema', 'propuesta']];
         foreach ($fields as $section => $keys) {
             $items = $data[$section] ?? [];
             if (! is_array($items) || ! array_is_list($items) || count($items) > self::things($raw[$section] ?? '')) {
@@ -414,6 +499,7 @@ final class WeeklyChat
         $cut = fn (string $s): string => mb_strimwidth(trim($s, " \t,.;:-"), 0, 500, '…');
 
         return WeeklyUpdateForm::clean([
+            'pendientes' => array_map(fn ($p) => ['texto' => $cut($p)], self::pieces($raw['pendientes'] ?? '')),
             'hecho' => array_map(fn ($p) => ['texto' => $cut($p)], self::pieces($raw['hecho'] ?? '')),
             'en_curso' => array_map(function ($p) use ($cut, $today, $week) {
                 [$date, $rest] = self::findDate($p, $today, $week);
