@@ -26,7 +26,8 @@ use Throwable;
  * - Monday: remind() e-mails and WhatsApps every partner a direct link to their form of the week (runScheduled(),
  *   from the scheduler, at the day and time of the settings, once a week).
  * - The partner fills WeeklyUpdateForm (draft, preview, send).
- * - Tuesday: the coordinator sees who sent, reminds the rest, asks for clarifications, generates draft() and sends
+ * - Tuesday: on the shared panel (any partner; no fixed coordinator needed) whoever prepares it sees who sent,
+ *   reminds the rest, asks for clarifications, generates draft() and sends
  *   the report (sendReport(): e-mail with the report, WhatsApp notice).
  * - Thursday: the meeting's agreements (WeeklyAgreement) show up by themselves in next week's draft().
  *
@@ -74,10 +75,11 @@ final class WeeklyReports
             && ((method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) || ImprovementRequest::isTeamAdmin($user, $teamId));
     }
 
+    /** The shared panel (who sent, reminders, clarifications, report, agreements): every partner, the coordinator if any, administrators. */
     public static function canCoordinate(?User $user, int|string|null $teamId): bool
     {
         return $user !== null && $teamId !== null
-            && (WeeklySettings::forTeam($teamId)->coordinator_id === (int) $user->getKey() || self::canConfigure($user, $teamId));
+            && (self::isPartner($user, $teamId) || WeeklySettings::forTeam($teamId)->coordinator_id === (int) $user->getKey() || self::canConfigure($user, $teamId));
     }
 
     public static function isPartner(?User $user, int|string|null $teamId): bool

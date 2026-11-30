@@ -103,7 +103,7 @@ final class TestWeeklyReport extends Command
         $ana = $this->user('Ana Ficticia', $team);
         $bruno = $this->user('Bruno Ficticio', $team);
         $celia = $this->user('Celia Ficticia', $team);
-        $dario = $this->user('Darío Ficticio', $team);   // coordinates, is not a partner
+        $dario = $this->user('Darío Ficticio', $team);   // staff; optional coordinator later on, never a partner
         $eva = $this->user('Eva Ficticia', $team);       // staff, neither partner nor coordinator
         WhatsAppLine::query()->forceCreate(['team_id' => $teamId, 'session' => 'prueba-'.$tag, 'status' => WhatsAppLine::WORKING, 'templates' => WhatsAppLine::DEFAULT_TEMPLATES]);
         $mails = fn () => app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()->map(fn ($m) => $m->getOriginalMessage())->values();
@@ -122,16 +122,17 @@ final class TestWeeklyReport extends Command
             ['user_id' => $ana->id, 'area' => 'Comercial', 'whatsapp' => '600 000 101'],
             ['user_id' => $bruno->id, 'area' => 'Alquileres', 'whatsapp' => '+34 600-000-102'],
             ['user_id' => $celia->id, 'area' => 'Gestoría', 'whatsapp' => ''],
-        ])->set('data.coordinator_id', $dario->id)->set('data.enabled', true)->set('data.reminder_day', 1)
+        ])->set('data.coordinator_id', null)->set('data.enabled', true)->set('data.reminder_day', 1)
             ->set('data.reminder_time', '09:00')->set('data.deadline_time', '14:00')->call('save');
         $s = WeeklySettings::forTeam($teamId);
-        $this->check('ajustes: socios con área y WhatsApp normalizado, coordinador y recordatorio activo', $s->exists && $s->enabled && $s->coordinator_id === $dario->id
+        $this->check('ajustes: socios con área y WhatsApp normalizado, sin coordinador fijo y recordatorio activo', $s->exists && $s->enabled && $s->coordinator_id === null
             && $s->partner($ana->id) === ['user_id' => $ana->id, 'area' => 'Comercial', 'whatsapp' => '+34600000101'] && $s->partner($bruno->id)['whatsapp'] === '+34600000102'
             && $s->partner($celia->id)['whatsapp'] === null && $s->reminder_time === '09:00' && $s->deadline_time === '14:00', json_encode($s->toArray()));
         Livewire::test(WeeklyReportSettingsPage::class)->set('data.partners', [['user_id' => $ana->id, 'area' => 'Comercial', 'whatsapp' => 'no es un número']])->call('save');
         $this->check('ajustes: un WhatsApp no válido no se guarda', count(WeeklySettings::forTeam($teamId)->partnerList()) === 3);
-        $this->check('quién es quién: socios, coordinador y resto', WeeklyReports::isPartner($ana, $teamId) && ! WeeklyReports::isPartner($dario, $teamId)
-            && WeeklyReports::canCoordinate($dario, $teamId) && ! WeeklyReports::canCoordinate($ana, $teamId) && ! WeeklyReports::isPartner($eva, $teamId));
+        $this->check('sin coordinador fijo: el panel común es de todos los socios (y del administrador), no del resto', WeeklyReports::isPartner($ana, $teamId)
+            && WeeklyReports::canCoordinate($ana, $teamId) && WeeklyReports::canCoordinate($bruno, $teamId) && WeeklyReports::canCoordinate($owner, $teamId)
+            && ! WeeklyReports::canCoordinate($dario, $teamId) && ! WeeklyReports::canCoordinate($eva, $teamId) && ! WeeklyReports::isPartner($eva, $teamId));
         $this->check('el recordatorio está en el programador de Laravel', collect(app(Schedule::class)->events())->contains(fn ($e) => $e->description === 'clarto-informe-semanal'));
 
         // ── Monday: reminder by e-mail and WhatsApp at the same time ──────────────────────────────────────────
@@ -141,7 +142,7 @@ final class TestWeeklyReport extends Command
         $this->check('lunes 09:05: sale para la empresa', WeeklyReports::runScheduled() === [$teamId]);
         $reminders = $mails();
         $formPath = '/informe-semanal/mis-novedades?semana='.$week;
-        $this->check('correo a cada socio (no al coordinador) con el enlace a su formulario de la semana', $reminders->count() === 3
+        $this->check('correo a cada socio (y a nadie más) con el enlace a su formulario de la semana', $reminders->count() === 3
             && $reminders->map($to)->sort()->values()->all() === collect([$ana, $bruno, $celia])->pluck('email')->sort()->values()->all()
             && $reminders->every(fn (Email $m) => str_contains((string) $m->getTextBody(), $formPath) && str_contains((string) $m->getTextBody(), '14:00')),
             json_encode($reminders->map(fn (Email $m) => [$to($m), $m->getSubject()])->all()));
@@ -196,8 +197,8 @@ final class TestWeeklyReport extends Command
 
         // ── Tuesday: coordination ─────────────────────────────────────────────────────────────────────────────
         $this->travel('2026-12-08 10:00');
-        $this->check('coordinación: el socio no coordinador no entra', $this->as($ana, $team, fn () => ! WeeklyReportPage::canAccess()));
-        $this->panel($dario, $team);
+        $this->check('panel común: cualquier socio entra; quien no es socio, no', $this->as($ana, $team, fn () => WeeklyReportPage::canAccess()) && $this->as($eva, $team, fn () => ! WeeklyReportPage::canAccess()));
+        $this->panel($bruno, $team);   // this week Bruno prepares it
         $coord = Livewire::withQueryParams(['semana' => $week])->test(WeeklyReportPage::class);
         $html = $coord->html();
         $this->check('envíos: quién ha enviado y quién no (y fuera de plazo)', str_contains($html, 'Ana Ficticia') && str_contains($html, 'Celia Ficticia') && str_contains($html, 'Sin empezar')
@@ -217,7 +218,7 @@ final class TestWeeklyReport extends Command
         $this->check('aclaración sobre un punto concreto: guardada y enviada por correo y WhatsApp con el enlace',
             count((array) $ana_u->clarifications) === 1 && str_contains($ana_u->clarifications[0]['point'], 'Nota simple ficticia') && $mails()->count() === $n + 1 && $to($last) === $ana->email
             && str_contains((string) $last->getTextBody(), '¿Para qué día necesitas') && str_contains((string) $last->getTextBody(), $formPath)
-            && str_contains((string) end($this->whatsapp)['text'], 'Darío Ficticio te pide una aclaración'), json_encode($ana_u->clarifications));
+            && str_contains((string) end($this->whatsapp)['text'], 'Bruno Ficticio te pide una aclaración'), json_encode($ana_u->clarifications));
         $this->panel($ana, $team);
         $form = Livewire::withQueryParams(['semana' => $week])->test(WeeklyUpdateForm::class);
         $this->check('la socia ve la pregunta encima del formulario', str_contains($form->html(), e('¿Para qué día necesitas la nota simple ficticia?')));
@@ -230,7 +231,7 @@ final class TestWeeklyReport extends Command
 
         // ── Thursday of the previous week: agreements ─────────────────────────────────────────────────────────
         $previous = '2026-11-30';
-        $this->panel($dario, $team);
+        $this->panel($celia, $team);   // any partner records the agreements
         $agreements = Livewire::withQueryParams(['semana' => $previous, 'vista' => 'acuerdos'])->test(WeeklyReportPage::class);
         $this->check('acuerdos: pantalla del jueves', str_contains($agreements->html(), 'Acuerdos de la reunión del jueves'));
         $agreements->set('data.acuerdos', [
@@ -270,7 +271,7 @@ final class TestWeeklyReport extends Command
         $this->check('borrador: seguimiento de acuerdos (qué, quién, estado)', str_contains($body, 'SEGUIMIENTO DE LOS ACUERDOS DE LA SEMANA ANTERIOR')
             && str_contains($body, 'Pedir tres presupuestos ficticios de reforma — Bruno Ficticio — para el 05/12/2026 — Hecho')
             && str_contains($body, 'Actualizar la web ficticia — Ana Ficticia — Pendiente') && str_contains($body, 'Acuerdo antiguo abierto ficticio — — — En curso'), $body);
-        $report->set('data.summary', 'Semana ficticia tranquila: dos áreas al día y una decisión de precio.')->set('data.body', $body."\n\nNota añadida a mano por el coordinador.")->call('save');
+        $report->set('data.summary', 'Semana ficticia tranquila: dos áreas al día y una decisión de precio.')->set('data.body', $body."\n\nNota añadida a mano por quien prepara el informe.")->call('save');
         $saved = WeeklyReport::query()->where(['team_id' => $teamId, 'week' => $week])->first();
         $this->check('informe editable y guardado', $saved?->summary === 'Semana ficticia tranquila: dos áreas al día y una decisión de precio.' && str_contains((string) $saved->body, 'Nota añadida a mano'));
         $pdf = WeeklyReports::pdf($saved);
@@ -280,13 +281,13 @@ final class TestWeeklyReport extends Command
         $w = count($this->whatsapp);
         $report->call('sendToPartners');
         $sent = $mails()->slice($n)->values();
-        $this->check('enviado por correo a los socios y al coordinador, con el informe en el texto', $sent->count() === 4
-            && $sent->map($to)->sort()->values()->all() === collect([$ana, $bruno, $celia, $dario])->pluck('email')->sort()->values()->all()
+        $this->check('enviado por correo a los socios (sin coordinador fijo, nadie más), con el informe en el texto', $sent->count() === 3
+            && $sent->map($to)->sort()->values()->all() === collect([$ana, $bruno, $celia])->pluck('email')->sort()->values()->all()
             && $sent->every(fn (Email $m) => $m->getSubject() === 'Informe semanal de socios · semana del 07/12/2026' && str_contains((string) $m->getTextBody(), 'Semana ficticia tranquila')),
             json_encode($sent->map(fn (Email $m) => [$to($m), $m->getSubject()])->all()));
         $this->check('aviso por WhatsApp a los socios con número', count($this->whatsapp) === $w + 2 && str_contains((string) end($this->whatsapp)['text'], 'Ya tienes en tu correo el informe'));
         $this->check('informe marcado como enviado', WeeklyReport::query()->whereKey($saved->id)->value('status') === 'enviado');
-        $this->check('un informe vacío no se envía', $this->throws(fn () => WeeklyReports::sendReport(new WeeklyReport(['team_id' => $teamId, 'week' => '2026-12-14']), $dario)));
+        $this->check('un informe vacío no se envía', $this->throws(fn () => WeeklyReports::sendReport(new WeeklyReport(['team_id' => $teamId, 'week' => '2026-12-14']), $bruno)));
 
         // ── Thursday: this week's agreements reach next week's report by themselves ───────────────────────────
         WeeklyAgreement::query()->create(['team_id' => $teamId, 'week' => $week, 'what' => 'Bajar el precio del ático ficticio a 279.000 €', 'user_id' => $ana->id, 'due_on' => '2026-12-11']);
@@ -297,13 +298,13 @@ final class TestWeeklyReport extends Command
         // ── Channels failing on their own ─────────────────────────────────────────────────────────────────────
         $n = $mails()->count();
         $this->whatsappModule(false);
-        $r = WeeklyReports::remind($teamId, '2026-12-14', [$ana->id], $dario);
+        $r = WeeklyReports::remind($teamId, '2026-12-14', [$ana->id], $bruno);
         $this->check('módulo WhatsApp desactivado: sale el correo y se dice por qué no el WhatsApp', $mails()->count() === $n + 1 && ($r[$ana->id]['email'] ?? '') === 'enviado'
             && str_contains($r[$ana->id]['whatsapp'] ?? '', 'desactivado'), json_encode($r));
         $this->whatsappModule(true);
         WhatsAppLine::query()->where('team_id', $teamId)->update(['status' => 'STOPPED']);
         $this->wahaStatus = 'STOPPED';
-        $r = WeeklyReports::remind($teamId, '2026-12-14', [$ana->id], $dario);
+        $r = WeeklyReports::remind($teamId, '2026-12-14', [$ana->id], $bruno);
         $this->check('línea de WhatsApp desconectada: el correo sale igual y se avisa', ($r[$ana->id]['email'] ?? '') === 'enviado' && str_contains($r[$ana->id]['whatsapp'] ?? '', 'no ha salido'), json_encode($r));
         $this->wahaStatus = 'WORKING';
         WhatsAppLine::query()->where('team_id', $teamId)->update(['status' => WhatsAppLine::WORKING]);
@@ -312,10 +313,13 @@ final class TestWeeklyReport extends Command
         $other = Team::withoutEvents(fn () => Team::query()->forceCreate(['user_id' => $owner->id, 'name' => 'Otra Ficticia '.$tag, 'personal_team' => false]));
         $this->check('otra empresa: allí no es socia', ! WeeklyReports::isPartner($ana, $other->id) && WeeklyUpdate::query()->where('team_id', $other->id)->doesntExist());
         $path = fn (string $url): string => (string) parse_url($url, PHP_URL_PATH).'?'.parse_url($url, PHP_URL_QUERY);
-        $this->check('pantallas: el coordinador abre «Informe semanal» y los ajustes no', $this->get($path(WeeklyReportPage::getUrl(['semana' => $week], panel: 'admin', tenant: $team)), $dario) === 200
-            && $this->get($path(WeeklyReportSettingsPage::getUrl(panel: 'admin', tenant: $team)), $dario) === 403);
-        $this->check('pantallas: la socia abre su formulario y no la coordinación', $this->get($path(WeeklyUpdateForm::getUrl(['semana' => $week], panel: 'admin', tenant: $team)), $ana) === 200
-            && $this->get($path(WeeklyReportPage::getUrl(['semana' => $week], panel: 'admin', tenant: $team)), $ana) === 403);
+        $this->check('pantallas: la socia abre su formulario y el panel común, pero no los ajustes', $this->get($path(WeeklyUpdateForm::getUrl(['semana' => $week], panel: 'admin', tenant: $team)), $ana) === 200
+            && $this->get($path(WeeklyReportPage::getUrl(['semana' => $week], panel: 'admin', tenant: $team)), $ana) === 200
+            && $this->get($path(WeeklyReportSettingsPage::getUrl(panel: 'admin', tenant: $team)), $ana) === 403);
+        $this->check('pantallas: quien no es socio no abre el panel común', $this->get($path(WeeklyReportPage::getUrl(['semana' => $week], panel: 'admin', tenant: $team)), $eva) === 403);
+        WeeklySettings::forTeam($teamId)->forceFill(['coordinator_id' => $dario->id])->save();
+        $this->check('coordinador opcional: si se elige a alguien que no es socio, entra al panel', WeeklyReports::canCoordinate($dario, $teamId)
+            && $this->get($path(WeeklyReportPage::getUrl(['semana' => $week], panel: 'admin', tenant: $team)), $dario) === 200);
         $this->check('pantallas: quien no es socio no abre el formulario', $this->get($path(WeeklyUpdateForm::getUrl(['semana' => $week], panel: 'admin', tenant: $team)), $eva) === 403);
         $this->check('pantallas: el administrador abre los ajustes', $this->get($path(WeeklyReportSettingsPage::getUrl(panel: 'admin', tenant: $team)), $owner) === 200);
     }

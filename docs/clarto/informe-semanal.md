@@ -6,7 +6,7 @@ Circuito semanal entre socios (rama `feat/informe-semanal`):
 |---|---|---|
 | Lunes | Sale el recordatorio a cada socio, **por correo y por WhatsApp a la vez**, con el enlace directo a su formulario de esa semana. Límite de entrega: 14:00. | Automático (programador de Laravel) |
 | Lunes | Cada socio rellena «Mis novedades de la semana»: cinco pasos guiados y vista previa. | Organización → Mis novedades de la semana |
-| Martes | El coordinador ve quién ha enviado y quién no, reenvía el recordatorio, pide aclaraciones, genera el informe, lo edita, lo descarga en PDF y lo envía a los socios. | Organización → Informe semanal de socios |
+| Martes | En un panel común que ven todos los socios: quién ha enviado y quién no, reenviar el recordatorio, pedir aclaraciones, generar el informe, editarlo, descargarlo en PDF y enviarlo a los socios. Lo prepara cualquier socio (no hay coordinador fijo). | Organización → Informe semanal de socios |
 | Jueves | Se apuntan los acuerdos de la reunión (qué, quién, para cuándo). Aparecen solos en el informe de la semana siguiente. | Informe semanal de socios → 3. Acuerdos del jueves |
 
 ## Antes de usarlo: ajustes
@@ -16,11 +16,12 @@ semanal*:
 
 1. **Socios**: elige cada persona, su área (Comercial, Alquileres, Gestoría…) y su WhatsApp. Sin WhatsApp, solo le
    llega el correo.
-2. **Quién coordina**: revisa los envíos el martes, prepara el informe y apunta los acuerdos. Los administradores
-   también pueden hacerlo.
+2. **Quién coordina** (opcional): de momento no hay coordinador fijo, así que se deja vacío y el panel del
+   informe lo ven y lo usan todos los socios (y los administradores). Si algún día se elige a alguien que no es
+   socio, también tendrá acceso y recibirá el informe.
 3. **Recordatorio del lunes**: día (lunes por defecto), hora (09:00) y hora límite (14:00).
 4. **Enviar el recordatorio automáticamente**: viene **apagado**. Mientras esté apagado no sale nada solo; el
-   coordinador puede enviarlo a mano desde «1. Envíos».
+   cualquier socio puede enviarlo a mano desde «1. Envíos».
 
 ## Lunes: el recordatorio
 
@@ -45,12 +46,13 @@ Pasos, cada uno con una ayuda breve y un ejemplo:
 6. **Vista previa** y «Enviar mis novedades».
 
 Se puede **guardar como borrador** en cualquier momento. Lo enviado después de la hora límite sale marcado «fuera de
-plazo». Después de enviar se puede corregir y volver a enviar. Si el coordinador pide una aclaración, aparece encima
+plazo». Después de enviar se puede corregir y volver a enviar. Si otro socio pide una aclaración, aparece encima
 del formulario para responderla.
 
 ## Martes: consolidación
 
-Pantalla *Informe semanal de socios*, con tres vistas y botones para cambiar de semana:
+Pantalla *Informe semanal de socios*: un panel común que ven todos los socios (no hay coordinador fijo; quien
+lo prepare esa semana usa estas acciones y su nombre figura en las aclaraciones que pide). Tres vistas y botones para cambiar de semana:
 
 - **1. Envíos**: socio, área, estado (sin empezar, borrador, enviado, fuera de plazo), fecha de envío, último
   recordatorio y aclaraciones. Acciones: *Ver*, *Recordar* (a una persona), *Reenviar el recordatorio a quien
@@ -64,13 +66,13 @@ Pantalla *Informe semanal de socios*, con tres vistas y botones para cambiar de 
     antiguos que sigan abiertos.
 
   Antes de generarlo, actualiza el estado de esos acuerdos en el apartado 3. Todo el texto se puede editar.
-  *Descargar PDF* y *Enviar a los socios* (por correo, con el informe en el propio correo, a todos los socios y a
-  quien coordina; aviso por WhatsApp). Generar de nuevo y enviar piden confirmación.
+  *Descargar PDF* y *Enviar a los socios* (por correo, con el informe en el propio correo, a todos los socios y,
+  si se ha elegido, a quien coordina; aviso por WhatsApp). Generar de nuevo y enviar piden confirmación.
 - **3. Acuerdos del jueves**: qué, quién y para cuándo.
 
 ## IA
 
-No se usa. El borrador se arma con las propias novedades y el coordinador reescribe el resumen. La IA local
+No se usa. El borrador se arma con las propias novedades y quien prepara el informe reescribe el resumen. La IA local
 medida en este VPS (ver la medición de «Preguntar a CLARTO») tarda entre 24 y 94 segundos por respuesta y se inventa
 cosas; un resumen de socios mal hecho es peor que ninguno. Si más adelante hay un modelo local más rápido, se puede
 añadir un botón «Proponer resumen» que rellene solo el apartado 1.

@@ -39,7 +39,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * «Informe semanal de socios» for the coordinator, one week at a time, in three views:
+ * «Informe semanal de socios», the panel every partner sees (no fixed coordinator), one week at a time, in three views:
  * «Envíos» (Tuesday: who sent, remind, ask for clarifications), «Informe» (generate, edit, PDF, send; follow-up of
  * last week's agreements) and «Acuerdos del jueves» (what, who, by when: they show up in next week's report).
  */

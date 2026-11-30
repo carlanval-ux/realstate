@@ -31,7 +31,7 @@ use Livewire\Attributes\Url;
 
 /**
  * «Mis novedades de la semana»: the partner's guided form (five steps with help and an example, then a preview).
- * Saved as a draft at any time; «Enviar» from the preview. The coordinator's clarifications are answered on top.
+ * Saved as a draft at any time; «Enviar» from the preview. Clarifications asked from the shared panel are answered on top.
  */
 final class WeeklyUpdateForm extends Page
 {
