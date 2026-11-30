@@ -69,6 +69,7 @@ final class DocusealProvider implements SignatureProvider
                 'external_id' => $signer->external_id,
                 'values' => $own ?: null,
                 'require_phone_2fa' => $signer->require_phone_2fa ?: null,
+                'send_email' => AutoSign::isFor($signer) ? false : null,   // CLARTO signs by itself: no invitation e-mail
             ], fn ($v) => $v !== null);
         })->values()->all();
 
@@ -147,6 +148,18 @@ final class DocusealProvider implements SignatureProvider
         }
 
         return $out;
+    }
+
+    /** Completes a signer's part through the API with the given field values (CLARTO's automatic signature). */
+    public function autoSign(string $submitterId, array $fields): void
+    {
+        $this->send('put', '/submitters/'.$this->id($submitterId), ['completed' => true, 'fields' => $fields]);
+    }
+
+    /** Sends the signing e-mail again to one signer, optionally without the code by SMS (when it does not arrive). */
+    public function resend(string $submitterId, bool $withoutCode = false): void
+    {
+        $this->send('put', '/submitters/'.$this->id($submitterId), ['send_email' => true] + ($withoutCode ? ['require_phone_2fa' => false] : []));
     }
 
     /** Downloads without the API token, only from DocuSeal hosts over https (manual redirects, each one checked). */

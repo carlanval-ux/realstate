@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Collaborators\Collaborator;
+use App\Signing\AutoSign;
 use App\Signing\DocusealCheck;
 use App\Signing\DocxPdf;
 use App\Signing\DocusealProvider;
@@ -54,7 +55,7 @@ final class TestSigning extends Command
             'firma.docuseal.environment' => 'sandbox', 'firma.docuseal.api_key' => 'ds-prueba', 'firma.docuseal.webhook_secret' => self::SECRET,
             'firma.sms.driver' => 'redtelecom', 'firma.sms.username' => 'usuario-prueba', 'firma.sms.password' => 'clave-prueba', 'firma.sms.sender' => 'CLARTO',
             'firma.sms.only_test_destinations' => true, 'firma.sms.test_destinations' => ['34600000001', '34611111111'],
-            'firma.docuseal.send_email' => true, 'firma.docuseal.download_hosts' => ['docuseal.com', 'docuseal.eu', 'archivos.example.net'],
+            'firma.docuseal.send_email' => true, 'clarto.firma_automatica' => true, 'firma.docuseal.download_hosts' => ['docuseal.com', 'docuseal.eu', 'archivos.example.net'],
         ]);
         Storage::fake('firma-prueba');
 
@@ -126,10 +127,35 @@ final class TestSigning extends Command
                 $created = $r->data();
 
                 $id = 9100 + $calls['create'];
+                foreach ($created['submitters'] as $i => $s) {   // each signer of a PDF submission: completed or not (PUT /submitters)
+                    $state['pdf'][$id][$id * 10 + $i] = ['external_id' => $s['external_id'], 'role' => $s['role'], 'completed' => false];
+                }
 
                 return Http::response(['id' => $id, 'submitters' => array_map(fn (array $s, int $i) => [
-                    'id' => 601 + $i, 'submission_id' => $id, 'external_id' => $s['external_id'], 'role' => $s['role'], 'slug' => 'colab'.$i, 'status' => 'sent',
+                    'id' => $id * 10 + $i, 'submission_id' => $id, 'external_id' => $s['external_id'], 'role' => $s['role'], 'slug' => 'colab'.$i, 'status' => 'sent',
                 ], $created['submitters'], array_keys($created['submitters']))]);
+            }
+            if ($r->method() === 'PUT' && preg_match('#^/submitters/(\d+)$#', (string) $path, $m)) {
+                $state['put'][] = ['id' => (int) $m[1], 'data' => $r->data()];
+                foreach ($state['pdf'] ?? [] as $sid => $subs) {
+                    if (isset($subs[(int) $m[1]]) && ($r->data()['completed'] ?? false)) {
+                        $state['pdf'][$sid][(int) $m[1]]['completed'] = true;
+                    }
+                }
+
+                return Http::response(['id' => (int) $m[1], 'status' => ($r->data()['completed'] ?? false) ? 'completed' : 'sent']);
+            }
+            if ($r->method() === 'GET' && preg_match('#^/submissions/(\d+)(/documents)?$#', (string) $path, $m) && isset($state['pdf'][(int) $m[1]])) {
+                $subs = $state['pdf'][(int) $m[1]];
+                $done = collect($subs)->every(fn ($s) => $s['completed']);
+                if (($m[2] ?? '') === '/documents') {
+                    return Http::response(['id' => (int) $m[1], 'documents' => [['name' => 'Acuerdo', 'url' => 'https://docuseal.com/file/signed.pdf']]]);
+                }
+
+                return Http::response(['id' => (int) $m[1], 'status' => $done ? 'completed' : 'pending', 'completed_at' => $done ? '2026-11-30T19:30:00Z' : null,
+                    'audit_log_url' => $done ? 'https://docuseal.com/file/audit.pdf' : null, 'submission_events' => [],
+                    'submitters' => collect($subs)->map(fn ($s, $sid) => ['id' => $sid, 'external_id' => $s['external_id'], 'status' => $s['completed'] ? 'completed' : 'sent',
+                        'sent_at' => '2026-11-30T19:00:00Z', 'opened_at' => null, 'completed_at' => $s['completed'] ? '2026-11-30T19:30:00Z' : null, 'declined_at' => null])->values()->all()]);
             }
             if ($r->method() === 'POST' && $path === '/submissions') {
                 $calls['create']++;
@@ -367,7 +393,7 @@ final class TestSigning extends Command
 
         $this->check('solicitud consultable por inmueble y propietario', SignatureRequest::query()->where('property_id', $property->getKey())->where('party_id', $party->getKey())->count() === 1);
 
-        $this->collaborationAgreement($team, $actor, $calls, $created);
+        $this->collaborationAgreement($team, $actor, $calls, $created, $state);
     }
 
     /**
@@ -378,7 +404,7 @@ final class TestSigning extends Command
      * @param  array<string, int>  $calls
      * @param  array<string, mixed>  $created
      */
-    private function collaborationAgreement(Team $team, int $actor, array &$calls, array &$created): void
+    private function collaborationAgreement(Team $team, int $actor, array &$calls, array &$created, array &$state): void
     {
         // The latest real versions (the owner's Word document, source «docx») are only the source of the content: the run
         // works on fictitious draft copies of them and keeps the real ones out of the way (status «retirado») inside its
@@ -503,10 +529,34 @@ final class TestSigning extends Command
             $this->check('solicitud enlazada al colaborador y a su equipo, sin propietario', $request->status === 'enviada' && filled($request->provider_submission_id)
                 && (int) $request->collaborator_id === $company->getKey() && (int) $request->team_id === (int) $team->getKey() && $request->party_id === null
                 && $request->template_key === 'acuerdo-colaboracion-inmobiliaria-prueba-juridica' && $request->signers[0]->sign_url === 'https://docuseal.com/s/colab0');
+
+            // ── CLARTO's automatic signature: no e-mail for CLARTO; once the collaborator signs, the panel signs for it ──
+            $clartoSigner = $request->signers->firstWhere('role', 'clarto');
+            $this->check('firma automática: CLARTO no recibe el correo de invitación; el colaborador sí', ($created['submitters'][1]['send_email'] ?? null) === false
+                && ! array_key_exists('send_email', $created['submitters'][0]));
+            $puts = count($state['put'] ?? []);
+            Signing::make()->reconcile($request);
+            $this->check('firma automática: mientras el colaborador no firma, CLARTO tampoco', count($state['put'] ?? []) === $puts && $request->refresh()->status !== 'completada');
+            $state['pdf'][(int) $request->provider_submission_id][(int) $request->signers->firstWhere('role', 'colaborador')->provider_submitter_id]['completed'] = true;
+            $downloads = $calls['download'];
+            Signing::make()->reconcile($request);
+            $put = collect($state['put'] ?? [])->last();
+            $this->check('firma automática: al firmar el colaborador, el panel firma por CLARTO (sin imagen, con el nombre del representante)', $put !== null
+                && $put['id'] === (int) $clartoSigner->provider_submitter_id && ($put['data']['completed'] ?? false) === true
+                && ($put['data']['fields'][0]['name'] ?? null) === 'Firma CLARTO' && ($put['data']['fields'][0]['default_value'] ?? null) === 'Representante Ficticio de CLARTO');
+            $request->refresh();
+            $this->check('firma automática: la solicitud se completa sola y guarda el PDF firmado y el registro de auditoría', $request->status === 'completada'
+                && $request->signers()->pluck('status')->unique()->all() === ['firmado'] && $request->documents()->count() === 2 && $calls['download'] === $downloads + 2);
+            Storage::disk('firma-prueba')->put(AutoSign::IMAGE, 'PNG ficticio');
+            $this->check('firma automática con imagen subida: va la imagen', AutoSign::fields()[0]['default_value'] === base64_encode('PNG ficticio'));
+            Storage::disk('firma-prueba')->delete(AutoSign::IMAGE);
+            config(['clarto.firma_automatica' => false]);   // the next send: CLARTO signs from its link, as before
+
             $personal = Signing::make()->send(['template_id' => $fisica->getKey(), 'title' => $fisica->name, 'collaborator_id' => $person->getKey(), 'values' => ['fecha' => $values['fecha']],
                 'signers' => [['role' => 'colaborador', 'name' => 'Agente Ficticia Prueba', 'email' => 'agente.ficticia@example.com'], $signers[1]]], $actor);
             $this->check('persona física enviada con su versión y sin escribir a mano sus datos', $personal->template_key === 'acuerdo-colaboracion-inmobiliaria-prueba-fisica'
-                && $personal->values['colaborador_nif'] === '11111111H' && $calls['create'] === $before + 2);
+                && $personal->values['colaborador_nif'] === '11111111H' && $calls['create'] === $before + 2
+                && ! array_key_exists('send_email', $created['submitters'][1]));
             $this->check('ni contactos nuevos ni GoHighLevel: el colaborador no se convierte en propietario', Party::query()->count() === $parties
                 && Http::recorded(fn (HttpRequest $r) => str_contains($r->url(), 'leadconnectorhq') || str_contains($r->url(), 'gohighlevel'))->isEmpty());
         } finally {
