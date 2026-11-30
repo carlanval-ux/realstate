@@ -25,7 +25,7 @@ final class WeeklyUpdate extends Model
 
     protected function casts(): array
     {
-        return ['content' => 'array', 'clarifications' => 'array', 'submitted_at' => 'datetime', 'reminded_at' => 'datetime'];
+        return ['content' => 'array', 'clarifications' => 'array', 'chat' => 'array', 'submitted_at' => 'datetime', 'reminded_at' => 'datetime'];
     }
 
     public function user(): BelongsTo

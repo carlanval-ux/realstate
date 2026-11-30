@@ -43,7 +43,7 @@ final class AiClient implements TextCompleter
      * @param  'writing'|'translation'  $task
      * @return array{content: string, model: string}
      */
-    public function complete(string $task, string $system, string $user, ?string $model = null, bool $paidFallback = true): array
+    public function complete(string $task, string $system, string $user, ?string $model = null, bool $paidFallback = true, ?int $timeout = null): array
     {
         $model ??= $task === 'writing' ? $this->settings->writing_model : $this->settings->translation_model;
         if (blank($model)) {
@@ -51,11 +51,11 @@ final class AiClient implements TextCompleter
         }
 
         try {
-            return $this->request($model, $system, $user, $task === 'writing' ? 0.5 : 0.2);
+            return $this->request($model, $system, $user, $task === 'writing' ? 0.5 : 0.2, $timeout);
         } catch (AiQuotaExceeded $quota) {
             $fallback = $this->settings->paid_fallback_model;
             if ($paidFallback && $this->settings->paid_fallback_authorized && filled($fallback) && $fallback !== $model) {
-                return $this->request($fallback, $system, $user, $task === 'writing' ? 0.5 : 0.2);
+                return $this->request($fallback, $system, $user, $task === 'writing' ? 0.5 : 0.2, $timeout);
             }
             throw $quota;
         }
@@ -103,8 +103,11 @@ final class AiClient implements TextCompleter
         });
     }
 
-    /** @return array{content: string, model: string} */
-    private function request(string $model, string $system, string $user, float $temperature): array
+    /**
+     * @param  int|null  $timeout  seconds; when given, one attempt only (a caller in a hurry, e.g. a queued job, prefers no answer to a late one)
+     * @return array{content: string, model: string}
+     */
+    private function request(string $model, string $system, string $user, float $temperature, ?int $timeout = null): array
     {
         $url = $this->settings->provider === 'openai'
             ? (string) config('services.openai.endpoint', 'https://api.openai.com/v1/chat/completions')
@@ -122,16 +125,17 @@ final class AiClient implements TextCompleter
         }
 
         // Free models are rate-limited per minute: wait and retry twice before reporting the quota as used up.
-        foreach ([0, 10, 25] as $attempt => $wait) {
+        $waits = $timeout === null ? [0, 10, 25] : [0];
+        foreach ($waits as $attempt => $wait) {
             if ($wait > 0) {
                 sleep($wait);
             }
             try {
-                $response = $this->http()->timeout(180)->post($url, $body);
+                $response = $this->http()->connectTimeout(min(10, $timeout ?? 10))->timeout($timeout ?? 180)->post($url, $body);
             } catch (ConnectionException $e) {
                 throw new AiUnavailable(__('The AI provider did not answer: :m', ['m' => $e->getMessage()]));
             }
-            if ($response->status() !== 429 || $attempt === 2) {
+            if ($response->status() !== 429 || $attempt === count($waits) - 1) {
                 break;
             }
         }

@@ -1,0 +1,588 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\WeeklyReport;
+
+use App\Ai\AiClient;
+use App\Communications\Communications;
+use App\Filament\Pages\WeeklyUpdateForm;
+use App\Models\Communication;
+use App\Modules\ClartoModules;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * «Informe semanal» by WhatsApp (docs/clarto/informe-semanal-whatsapp-agente.md, phase 1). A partner answers the five
+ * steps in a conversation with the company line; this state machine owns the flow (what is asked, what is saved, what
+ * is sent). The panel's free AI, when switched on, only proposes: it polishes the partner's own text and splits it
+ * into lists, once per round, with a short time limit. Nothing is sent without the partner's «sí»; without the AI
+ * (off, failing, slow, no quota) the same flow goes on with simple rules.
+ *
+ * State (WeeklyUpdate::chat): state = paso | pregunta | resumen | hecho | parado; paso (0–4); raw (the five answers as
+ * written); content (proposed, as WeeklyUpdate::content); original (the same by rules); asked (fields already asked
+ * for); ai (true when content came from the AI); sin_ia; started_at; last_id (last message handled).
+ */
+final class WeeklyChat
+{
+    public const STEPS = ['hecho', 'en_curso', 'bloqueos', 'decisiones', 'datos'];
+
+    /** Seconds the AI may take: the queue worker stops a job at 60 (queue:work default). */
+    public const AI_TIMEOUT = 30;
+
+    /** More messages than this from one partner in an hour are not answered (a loop or a misuse). */
+    public const PER_HOUR = 30;
+
+    private const MONTHS = ['enero' => 1, 'febrero' => 2, 'marzo' => 3, 'abril' => 4, 'mayo' => 5, 'junio' => 6, 'julio' => 7, 'agosto' => 8,
+        'septiembre' => 9, 'setiembre' => 9, 'octubre' => 10, 'noviembre' => 11, 'diciembre' => 12];
+
+    private const DAYS = ['lunes' => 1, 'martes' => 2, 'miercoles' => 3, 'jueves' => 4, 'viernes' => 5, 'sabado' => 6, 'domingo' => 7];
+
+    private const AI_SYSTEM = <<<'TXT'
+        Eres el ayudante de redacción del informe semanal interno de una inmobiliaria. Recibes lo que un socio ha contestado a cinco preguntas. Devuelve SOLO un objeto JSON, sin texto alrededor, con esta forma:
+        {"hecho":[{"texto":"…"}],"en_curso":[{"texto":"…","fecha":"AAAA-MM-DD o null"}],"bloqueos":[{"que":"…","de_quien":"… o null"}],"decisiones":[{"tema":"…","propuesta":"… o null"}],"datos":"… o null"}
+        Reglas:
+        - Separa cada cosa distinta en un punto propio de su apartado.
+        - Mejora la redacción: ortografía, mayúsculas, tildes y frases claras y breves, en castellano. Respeta el sentido y todas las cifras, nombres y fechas.
+        - No añadas nada que no esté en el texto: ni tareas, ni fechas, ni personas, ni cifras.
+        - «fecha»: solo si el socio dice cuándo; conviértela a AAAA-MM-DD con la fecha de hoy que se indica. Si no lo dice, null.
+        - «de_quien» y «propuesta»: solo si el socio lo dice; si no, null.
+        - Si un apartado está vacío o dice «nada», devuelve una lista vacía (o null en «datos»).
+        TXT;
+
+    /** @var array<string, mixed> */
+    private array $chat;
+
+    private int $said = 0;
+
+    /**
+     * @param  array{user_id: int, area: ?string, whatsapp: ?string}  $partner
+     * @param  array<string, mixed>  $chat
+     */
+    private function __construct(private readonly WeeklyUpdate $update, private readonly array $partner, private readonly WeeklySettings $settings,
+        array $chat, private readonly Communication $message)
+    {
+        $this->chat = $chat;
+    }
+
+    /** Communication::created: a partner's WhatsApp with the agent on → handled in the queue, once the webhook has committed. */
+    public static function received(Communication $c): void
+    {
+        if (! self::handles($c)) {
+            return;
+        }
+        $job = new WeeklyChatJob((int) $c->related_id, (int) $c->getKey());
+        DB::afterCommit(fn () => dispatch($job));
+    }
+
+    public static function handles(Communication $c): bool
+    {
+        return $c->channel === 'whatsapp' && $c->direction === Communication::IN && $c->source === WeeklyReports::SOURCE
+            && $c->related_type === (new WeeklyUpdate)->getMorphClass() && filled($c->related_id)
+            && WeeklySettings::forTeam($c->team_id)->whatsapp_agent && ClartoModules::enabled(ClartoModules::WHATSAPP);
+    }
+
+    /**
+     * Answers every message of this update not handled yet, in order (from $fromId on when the conversation is new:
+     * what the partner wrote before the agent was switched on is not taken as answers). Idempotent: replies carry
+     * one key per incoming message, so a retried job never sends twice.
+     */
+    public static function process(int $updateId, int $fromId): void
+    {
+        Cache::lock('informe-chat:'.$updateId, 90)->block(20, function () use ($updateId, $fromId): void {
+            $update = WeeklyUpdate::query()->find($updateId);
+            $settings = $update ? WeeklySettings::forTeam($update->team_id) : null;
+            $partner = $settings?->partner((int) $update->user_id);
+            if ($update === null || ! $settings->whatsapp_agent || blank($partner['whatsapp'] ?? null) || ! ClartoModules::enabled(ClartoModules::WHATSAPP)) {
+                return;
+            }
+            while (true) {
+                $chat = (array) $update->chat;
+                $after = isset($chat['last_id']) ? (int) $chat['last_id'] : $fromId - 1;
+                $message = $update->whatsappMessages()->first(fn (Communication $m): bool => (int) $m->getKey() > $after);
+                if ($message === null) {
+                    return;
+                }
+                $recent = $update->whatsappMessages()->filter(fn (Communication $m): bool => $m->created_at?->gt(now()->subHour()) ?? false)->count();
+                if ($recent <= self::PER_HOUR) {
+                    $chat = (new self($update, $partner, $settings, $chat, $message))->reply();
+                }
+                $update->forceFill(['chat' => ['last_id' => (int) $message->getKey()] + $chat])->save();
+                $update->refresh();
+            }
+        });
+    }
+
+    /** @return array<string, mixed> the new state */
+    private function reply(): array
+    {
+        $text = mb_substr(trim((string) $this->message->body), 0, 2000);
+        $word = self::normal($text);
+        $state = $this->chat['state'] ?? null;
+
+        if ($word === 'parar') {
+            $this->chat['state'] = 'parado';
+            $this->say('agente.parado', ['enlace' => $this->formUrl()]);
+
+            return $this->chat;
+        }
+        if ($word === 'ayuda') {
+            $this->say('agente.ayuda', ['enlace' => $this->formUrl()]);
+
+            return $this->chat;
+        }
+        if ($word === 'sin ia') {
+            $this->chat['sin_ia'] = true;
+            $this->say('agente.sin_ia');
+
+            return $this->chat;
+        }
+
+        return match ($state) {
+            'paso' => $this->answerStep($text, $word),
+            'pregunta' => $this->answerQuestion($text, $word),
+            'resumen' => $this->answerSummary($word),
+            'parado' => in_array($word, ['empezar', 'seguir'], true) ? $this->start() : $this->chat,
+            'hecho' => in_array($word, ['cambiar', 'empezar'], true) ? $this->start() : $this->alreadySent(),
+            default => $this->update->status === 'enviado' ? $this->alreadySent() : $this->start(),
+        };
+    }
+
+    // ── States ───────────────────────────────────────────────────────────────────────────────────────────────
+
+    /** @return array<string, mixed> */
+    private function start(): array
+    {
+        $deadline = WeeklyReports::deadline($this->settings, CarbonImmutable::parse($this->update->week));
+        $this->chat = ['state' => 'paso', 'paso' => 0, 'raw' => [], 'asked' => [], 'started_at' => now()->toIso8601String(), 'sin_ia' => $this->chat['sin_ia'] ?? false];
+        $this->say('agente.inicio', ['dia' => WeeklyReports::day($deadline), 'hora' => $deadline->format('H:i')]);
+        if ($this->usesAi()) {
+            $this->say('agente.aviso_ia');
+        }
+        $this->say('agente.pregunta.'.self::STEPS[0]);
+
+        return $this->chat;
+    }
+
+    /** @return array<string, mixed> */
+    private function answerStep(string $text, string $word): array
+    {
+        $step = (int) ($this->chat['paso'] ?? 0);
+        if ($word === 'atras') {
+            $this->chat['paso'] = max(0, $step - 1);
+            $this->say('agente.pregunta.'.self::STEPS[$this->chat['paso']]);
+
+            return $this->chat;
+        }
+        $this->chat['raw'][self::STEPS[$step]] = self::isNothing($word) ? '' : $text;
+        if ($this->update->status !== 'enviado') {
+            $this->store(self::rules((array) $this->chat['raw'], $this->week()), 'borrador');
+        }
+        if (empty($this->chat['cambiando']) && $step < count(self::STEPS) - 1) {
+            $this->chat['paso'] = $step + 1;
+            $this->say('agente.apuntado', after: 'agente.pregunta.'.self::STEPS[$step + 1]);
+
+            return $this->chat;
+        }
+        unset($this->chat['cambiando']);
+
+        return $this->organize();
+    }
+
+    /** All five answers are in: the AI's proposal (or the rules'), then the missing details, then the summary. @return array<string, mixed> */
+    private function organize(): array
+    {
+        $raw = (array) $this->chat['raw'];
+        $this->chat['original'] = self::rules($raw, $this->week());
+        $this->chat['asked'] = [];
+        $ai = null;
+        if ($this->usesAi()) {
+            $this->say('agente.ordenando');
+            $ai = $this->askAi($raw);
+        }
+        $this->chat['ai'] = $ai !== null;
+        $this->chat['ai_failed'] = $ai === null && $this->usesAi();
+        $this->chat['content'] = $ai ?? $this->chat['original'];
+
+        return $this->nextQuestionOrSummary();
+    }
+
+    /** @return array<string, mixed> */
+    private function answerQuestion(string $text, string $word): array
+    {
+        [$section, $i, $field] = $this->missing()[0] ?? [null, null, null];
+        if ($section === null) {
+            return $this->nextQuestionOrSummary();
+        }
+        $this->chat['asked'][] = "{$section}.{$i}.{$field}";
+        $skip = self::isNothing($word) || in_array($word, ['sin fecha', 'no se', 'no lo se', 'ni idea', 'nadie'], true);
+        if (! $skip && $field === 'fecha') {
+            $date = self::findDate($text, $this->today(), $this->week())[0];
+            if ($date === null) {
+                array_pop($this->chat['asked']);
+                $this->say('agente.fecha_no_entiendo');
+
+                return $this->chat;
+            }
+            $this->chat['content'][$section][$i][$field] = $date;
+        } elseif (! $skip) {
+            $this->chat['content'][$section][$i][$field] = mb_substr($text, 0, $field === 'propuesta' ? 1000 : 120);
+        }
+
+        return $this->nextQuestionOrSummary();
+    }
+
+    /** @return array<string, mixed> */
+    private function answerSummary(string $word): array
+    {
+        if (preg_match('/^cambiar\s*([1-5])$/', $word, $m)) {
+            $this->chat = ['state' => 'paso', 'paso' => (int) $m[1] - 1, 'cambiando' => true] + $this->chat;
+            $this->say('agente.pregunta.'.self::STEPS[(int) $m[1] - 1]);
+
+            return $this->chat;
+        }
+        if ($word === 'original') {
+            $this->chat['content'] = $this->chat['original'];
+            $this->chat['ai'] = false;
+            $this->chat['ai_failed'] = false;
+            $this->chat['asked'] = [];
+
+            return $this->nextQuestionOrSummary();
+        }
+        if ($word === 'borrador') {
+            $this->store((array) $this->chat['content'], 'borrador');
+            $this->say('agente.borrador', ['enlace' => $this->formUrl()]);
+
+            return $this->chat;
+        }
+        if (! in_array($word, ['si', 'vale', 'ok', 'enviar', 'envialo', 'adelante', 'si envialo', 'de acuerdo', 'perfecto'], true)) {
+            $this->say('agente.opciones');
+
+            return $this->chat;
+        }
+        if (WeeklyUpdate::isEmpty((array) $this->chat['content'])) {
+            $this->say('agente.vacio');
+
+            return $this->chat;
+        }
+        $this->update->refresh();
+        if ($this->update->status === 'enviado' && $this->update->submitted_at?->gt(CarbonImmutable::parse((string) ($this->chat['started_at'] ?? 'now')))) {
+            $this->chat['state'] = 'hecho';
+            $this->say('agente.enviado_en_panel');
+
+            return $this->chat;
+        }
+        $this->store((array) $this->chat['content'], 'enviado');
+        $this->chat['state'] = 'hecho';
+        $late = now()->gt(WeeklyReports::deadline($this->settings, CarbonImmutable::parse($this->update->week)));
+        $this->say($late ? 'agente.enviado_fuera' : 'agente.enviado', ['hora' => now()->timezone(WeeklyReports::TZ)->format('H:i'), 'nombre' => $this->firstName()]);
+
+        return $this->chat;
+    }
+
+    /** @return array<string, mixed> */
+    private function alreadySent(): array
+    {
+        $this->chat['state'] = 'hecho';
+        $this->say('agente.ya_enviado', ['enlace' => $this->formUrl()]);
+
+        return $this->chat;
+    }
+
+    /** @return array<string, mixed> */
+    private function nextQuestionOrSummary(): array
+    {
+        $next = $this->missing()[0] ?? null;
+        if ($next !== null) {
+            [$section, $i, $field] = $next;
+            $item = (array) $this->chat['content'][$section][$i];
+            $this->chat['state'] = 'pregunta';
+            $this->say('agente.falta.'.$field, ['texto' => mb_strimwidth((string) ($item['texto'] ?? $item['que'] ?? $item['tema'] ?? ''), 0, 120, '…')]);
+
+            return $this->chat;
+        }
+        $this->chat['state'] = 'resumen';
+        $head = ! empty($this->chat['ai']) ? 'agente.resumen_ia' : (! empty($this->chat['ai_failed']) ? 'agente.resumen_sin_ia' : 'agente.resumen');
+        $this->sayText(self::t($head)."\n".WeeklyUpdate::text(WeeklyUpdateForm::clean((array) $this->chat['content']), withEmpty: false)."\n\n".self::t('agente.opciones'));
+
+        return $this->chat;
+    }
+
+    /** @return list<array{0: string, 1: int, 2: string}> fields still empty and not asked for yet */
+    private function missing(): array
+    {
+        $out = [];
+        foreach (['en_curso' => 'fecha', 'bloqueos' => 'de_quien', 'decisiones' => 'propuesta'] as $section => $field) {
+            foreach ((array) ($this->chat['content'][$section] ?? []) as $i => $item) {
+                if (blank($item[$field] ?? null) && ! in_array("{$section}.{$i}.{$field}", (array) ($this->chat['asked'] ?? []), true)) {
+                    $out[] = [$section, (int) $i, $field];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    // ── AI ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+    private function usesAi(): bool
+    {
+        return $this->settings->whatsapp_ai && empty($this->chat['sin_ia']);
+    }
+
+    /**
+     * The free writing model of «Ajustes de IA», never a paid one, one attempt with a time limit. Only this partner's
+     * answers go (no names). Anything off — error, quota, timeout, invalid or inventive JSON — is null: go on without.
+     *
+     * @param  array<string, string>  $raw
+     * @return array<string, mixed>|null
+     */
+    private function askAi(array $raw): ?array
+    {
+        $today = $this->today();
+        $user = 'Hoy es '.WeeklyReports::day($today).' ('.$today->toDateString().").\n";
+        foreach (self::STEPS as $n => $step) {
+            $user .= "\n".($n + 1).'. '.__('informe.paso.'.$step.'.titulo', [], 'es').":\n".(filled($raw[$step] ?? null) ? $raw[$step] : 'nada')."\n";
+        }
+        try {
+            $reply = AiClient::forReading()->complete('writing', self::AI_SYSTEM, $user, paidFallback: false, timeout: self::AI_TIMEOUT);
+
+            return self::validAi($reply['content'], $raw, $this->week());
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
+    }
+
+    /**
+     * The AI's JSON, accepted only when it has the expected shape, sensible lengths, real dates from this week on, and
+     * no more points than separate things the partner wrote (nothing added).
+     *
+     * @param  array<string, string>  $raw
+     * @return array<string, mixed>|null
+     */
+    public static function validAi(string $reply, array $raw, CarbonInterface $week): ?array
+    {
+        if (! preg_match('/\{.*\}/s', $reply, $m) || ! is_array($data = json_decode($m[0], true))) {
+            return null;
+        }
+        $fields = ['hecho' => ['texto'], 'en_curso' => ['texto', 'fecha'], 'bloqueos' => ['que', 'de_quien'], 'decisiones' => ['tema', 'propuesta']];
+        foreach ($fields as $section => $keys) {
+            $items = $data[$section] ?? [];
+            if (! is_array($items) || ! array_is_list($items) || count($items) > self::things($raw[$section] ?? '')) {
+                return null;
+            }
+            foreach ($items as $item) {
+                if (! is_array($item)) {
+                    return null;
+                }
+                foreach ($keys as $key) {
+                    $value = $item[$key] ?? null;
+                    if ($value !== null && (! is_string($value) || mb_strlen($value) > 500)) {
+                        return null;
+                    }
+                }
+                if ($section === 'en_curso' && filled($item['fecha'] ?? null) && ! self::validDate((string) $item['fecha'], $week)) {
+                    return null;
+                }
+            }
+        }
+        $datos = $data['datos'] ?? null;
+        if ($datos !== null && (! is_string($datos) || mb_strlen($datos) > 3000 || (filled($datos) && self::things($raw['datos'] ?? '') === 0))) {
+            return null;
+        }
+
+        return WeeklyUpdateForm::clean($data);
+    }
+
+    // ── Without AI: simple rules ─────────────────────────────────────────────────────────────────────────────
+
+    /**
+     * The answers as lists by rules: one point per line, «;» or bullet; dates in Spanish; «propongo …» as the proposal.
+     *
+     * @param  array<string, string>  $raw
+     * @return array<string, mixed>
+     */
+    public static function rules(array $raw, CarbonInterface $week, ?CarbonInterface $today = null): array
+    {
+        $today ??= CarbonImmutable::now(WeeklyReports::TZ);
+        $cut = fn (string $s): string => mb_strimwidth(trim($s, " \t,.;:-"), 0, 500, '…');
+
+        return WeeklyUpdateForm::clean([
+            'hecho' => array_map(fn ($p) => ['texto' => $cut($p)], self::pieces($raw['hecho'] ?? '')),
+            'en_curso' => array_map(function ($p) use ($cut, $today, $week) {
+                [$date, $rest] = self::findDate($p, $today, $week);
+
+                return ['texto' => $cut($rest !== '' ? $rest : $p), 'fecha' => $date];
+            }, self::pieces($raw['en_curso'] ?? '')),
+            'bloqueos' => array_map(fn ($p) => ['que' => $cut($p), 'de_quien' => null], self::pieces($raw['bloqueos'] ?? '')),
+            'decisiones' => array_map(function ($p) use ($cut) {
+                $parts = preg_split('/[\s,.;:]*\b(?:propongo|mi propuesta(?: es)?|propuesta|yo dir[ií]a|sugiero)\b[\s:]*/iu', $p, 2) ?: [$p];
+
+                return ['tema' => $cut($parts[0] !== '' ? $parts[0] : $p), 'propuesta' => isset($parts[1]) && trim($parts[1]) !== '' ? $cut($parts[1]) : null];
+            }, self::pieces($raw['decisiones'] ?? '')),
+            'datos' => self::pieces($raw['datos'] ?? '') === [] ? null : mb_substr(trim((string) $raw['datos']), 0, 3000),
+        ]);
+    }
+
+    /** @return list<string> */
+    public static function pieces(?string $text): array
+    {
+        $parts = array_map(fn (string $p): string => trim((string) preg_replace('/^\s*(?:[-*•·]|\d+[.)])\s*/u', '', $p)), preg_split('/\R|;|•/u', (string) $text) ?: []);
+
+        return array_values(array_filter($parts, fn (string $p): bool => $p !== '' && ! self::isNothing(self::normal($p))));
+    }
+
+    /** How many separate things a text holds at most (lines, sentences, commas, «y»): the AI may not return more. */
+    public static function things(?string $text): int
+    {
+        if (self::pieces($text) === []) {
+            return 0;
+        }
+
+        return count(array_filter(preg_split('/\R|[;.•,]|\s+(?:y|e)\s+/u', (string) $text) ?: [], fn (string $p): bool => trim($p) !== ''));
+    }
+
+    /**
+     * The first date in a Spanish text («12/12», «12 de diciembre», «el viernes», «el lunes que viene», «mañana», «fin
+     * de mes») and the text without it. Dates without a year that would fall before this week are next year's.
+     *
+     * @return array{0: ?string, 1: string}
+     */
+    public static function findDate(string $text, CarbonInterface $today, CarbonInterface $week): array
+    {
+        $today = CarbonImmutable::parse($today)->startOfDay();
+        $week = CarbonImmutable::parse($week)->startOfDay();
+        $pre = '(?:[\s,]*(?:para|antes\s+del?|hasta(?:\s+el)?|como\s+muy\s+tarde|el|la|del?)\b)*\s*';
+        $b = '(?<![\p{L}\d])';
+        $e = '(?![\p{L}\d])';
+        $months = implode('|', array_keys(self::MONTHS));
+        $year = function (int $m, int $d, ?string $y) use ($today): ?CarbonImmutable {
+            $yy = $y === null ? $today->year : (strlen($y) === 2 ? 2000 + (int) $y : (int) $y);
+
+            return checkdate($m, $d, $yy) ? CarbonImmutable::create($yy, $m, $d) : null;
+        };
+        $patterns = [
+            "{$b}(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?{$e}" => function (array $m) use ($year, $week): ?CarbonImmutable {
+                $d = $year((int) $m[2], (int) $m[1], $m[3] ?? null);
+
+                return $d !== null && ! isset($m[3]) && $d->lt($week) ? $d->addYear() : $d;
+            },
+            "{$b}(\d{1,2})\s+de\s+({$months})(?:\s+de\s+(\d{4}))?{$e}" => function (array $m) use ($year, $week): ?CarbonImmutable {
+                $d = $year(self::MONTHS[Str::lower($m[2])], (int) $m[1], $m[3] ?? null);
+
+                return $d !== null && ! isset($m[3]) && $d->lt($week) ? $d->addYear() : $d;
+            },
+            "{$b}pasado\s+ma[nñ]ana{$e}" => fn () => $today->addDays(2),
+            "{$b}ma[nñ]ana{$e}" => fn () => $today->addDay(),
+            "{$b}hoy{$e}" => fn () => $today,
+            "{$b}fin(?:al)?\s+de(?:l)?\s+mes{$e}" => fn () => $today->endOfMonth()->startOfDay(),
+            "{$b}(pr[oó]ximo\s+)?(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)(\s+que\s+viene|\s+de\s+la\s+semana\s+que\s+viene)?{$e}" => function (array $m) use ($today): CarbonImmutable {
+                $target = self::DAYS[Str::lower(Str::ascii($m[2]))];
+                $date = $today->addDays((($target - $today->dayOfWeekIso) + 7) % 7 ?: 7);
+                if (filled($m[1] ?? null) || filled($m[3] ?? null)) {
+                    $date = $today->startOfWeek(CarbonInterface::MONDAY)->addWeek()->addDays($target - 1);
+                }
+
+                return $date;
+            },
+        ];
+        foreach ($patterns as $regex => $resolve) {
+            if (preg_match('/'.$pre.'('.$regex.')/iu', $text, $m, PREG_OFFSET_CAPTURE)) {
+                $groups = [];
+                preg_match('/'.$regex.'/iu', $m[1][0], $groups);
+                $date = $resolve(array_map(fn ($g) => $g === '' ? null : $g, $groups) + [3 => null]);
+                if ($date !== null) {
+                    $rest = trim(substr($text, 0, $m[0][1]).substr($text, $m[0][1] + strlen($m[0][0])), " \t,.;:-");
+
+                    return [$date->toDateString(), (string) preg_replace('/\s{2,}/', ' ', $rest)];
+                }
+            }
+        }
+
+        return [null, $text];
+    }
+
+    private static function validDate(string $date, CarbonInterface $week): bool
+    {
+        if (! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) || ! checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return false;
+        }
+        $week = CarbonImmutable::parse($week)->toDateString();
+
+        return $date >= $week && $date <= CarbonImmutable::parse($week)->addDays(400)->toDateString();
+    }
+
+    private static function normal(string $text): string
+    {
+        return trim((string) preg_replace('/\s+/', ' ', Str::lower(Str::ascii($text))), " \t.!?¡¿,;:'\"");
+    }
+
+    private static function isNothing(string $normal): bool
+    {
+        return in_array($normal, ['', 'nada', 'no', 'ninguno', 'ninguna', 'nada nuevo', 'sin novedades', 'no hay', 'nada que destacar', 'ninguna decision', 'ningun bloqueo', 'no tengo', '-'], true);
+    }
+
+    // ── Saving and sending ───────────────────────────────────────────────────────────────────────────────────
+
+    /** @param array<string, mixed> $content */
+    private function store(array $content, string $status): void
+    {
+        $u = $this->update;
+        $u->fill(['content' => WeeklyUpdateForm::clean($content), 'status' => $u->status === 'enviado' ? 'enviado' : $status, 'area' => $this->partner['area'] ?? $u->area]);
+        if ($status === 'enviado') {
+            $u->submitted_at = now();
+        }
+        $u->save();
+    }
+
+    /** @param array<string, string> $replace */
+    private function say(string $key, array $replace = [], ?string $after = null): void
+    {
+        $this->sayText(self::t($key, $replace).($after !== null ? ' '.self::t($after) : ''));
+    }
+
+    /** Through the shared log (Comunicaciones, origin informe-semanal), one key per incoming message and reply. Never throws. */
+    private function sayText(string $body): void
+    {
+        try {
+            Communications::send($this->update->team_id, null, 'whatsapp', (string) $this->partner['whatsapp'], strtr($body, ['{' => '(', '}' => ')']),
+                ['key' => 'informe-agente:'.$this->message->getKey().':'.(++$this->said), 'source' => WeeklyReports::SOURCE, 'related' => $this->update]);
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    private function formUrl(): string
+    {
+        return WeeklyReports::formUrl($this->update->team_id, $this->update->week);
+    }
+
+    private function firstName(): string
+    {
+        $name = (string) $this->update->user?->name;
+
+        return trim((string) Str::of($name)->before(' ')) ?: $name;
+    }
+
+    private function week(): CarbonImmutable
+    {
+        return CarbonImmutable::parse($this->update->week, WeeklyReports::TZ);
+    }
+
+    private function today(): CarbonImmutable
+    {
+        return CarbonImmutable::now(WeeklyReports::TZ)->startOfDay();
+    }
+
+    /** @param array<string, string> $replace */
+    private static function t(string $key, array $replace = []): string
+    {
+        return (string) __('informe.'.$key, $replace, 'es');
+    }
+}

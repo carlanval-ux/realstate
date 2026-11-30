@@ -1,8 +1,8 @@
 # Informe semanal de socios por WhatsApp, como si hablaras con un agente — análisis
 
 Estado: **análisis** (30/11/2026, actualizado el mismo día con tu decisión sobre la IA de la fase 1). La **fase 0 está
-hecha** en la misma rama: los socios quedan fuera de GHL y de «por vincular», y sus mensajes se ven en el panel común.
-El resto está sin implementar. Parte del módulo desplegado hoy (`informe-semanal.md`, PR #68) y de la integración de
+desplegada** (PR #70): los socios quedan fuera de GHL y de «por vincular», y sus mensajes se ven en el panel común.
+La **fase 1 está implementada** (rama `feat/informe-semanal-whatsapp-agente`; resumen para usarla en `informe-semanal.md` § Por WhatsApp). El resto está sin implementar. Parte del módulo desplegado hoy (`informe-semanal.md`, PR #68) y de la integración de
 WhatsApp (`whatsapp.md`).
 
 ## Resumen y recomendación
@@ -50,7 +50,7 @@ CLARTO  5/5 · ¿Algún dato clave? (opcional, «nada» para saltar)
 Marta   🎤 nota de voz de 20 s
 CLARTO  He entendido: «Este mes llevamos seis captaciones y dos ventas.»
         Dame un momento, lo ordeno…
-          (en segundo plano: el modelo gratuito pule y convierte en listas; como mucho ~60 s)
+          (en segundo plano: el modelo gratuito pule y convierte en listas; como mucho 30 s)
 CLARTO  ¿Para cuándo «Contrato de arras de Ruzafa»? (una fecha o «sin fecha»)
 Marta   12/12
 CLARTO  Así queda (redacción mejorada; escribe «original» si prefieres tu texto tal cual):
@@ -58,10 +58,10 @@ CLARTO  Así queda (redacción mejorada; escribe «original» si prefieres tu te
         - Visita con los clientes de la calle Mayor
         - Firmada la exclusiva de Ruzafa
         En curso:
-        - Tasación de Benimaclet (prevista 04/12/2026)
-        - Contrato de arras de Ruzafa (prevista 12/12/2026)
+        - Tasación de Benimaclet (prevista: 04/12/2026)
+        - Contrato de arras de Ruzafa (prevista: 12/12/2026)
         Decisiones para el jueves:
-        - Subir la comisión mínima · Propuesta: 3 %
+        - Subir la comisión mínima · propuesta: 3 %
         Datos clave:
         Este mes llevamos seis captaciones y dos ventas.
         ¿Lo envío? «sí» para enviar · «cambiar 2» para rehacer un paso · «borrador» para dejarlo guardado
@@ -81,12 +81,12 @@ Reglas del flujo:
 - **Un paso de IA por ronda, no uno por mensaje.** Al acabar el paso 5 va **una sola petición** con las cinco
   respuestas. Pide un JSON con la misma forma que `WeeklyUpdate::content`: cada punto separado y con la redacción
   pulida, en curso con fecha, bloqueos con de quién y decisiones con propuesta. Así se gasta poca cuota (§ 3.4). Si
-  el socio usa «cambiar N», se vuelve a pedir solo ese apartado.
+  el socio usa «cambiar N», se vuelve a pedir la ronda entera (una petición más).
 - **Comprobación de la respuesta de la IA:** JSON válido con los cinco apartados, textos de 500 caracteres como
   mucho, fechas reales y no anteriores a la semana, y no más puntos que frases escribió el socio. Si no cumple, se
   descarta y se sigue sin IA.
-- **Si la IA falla, tarda más de ~60 s o no hay cuota**, el agente sigue sin ella y avisa: «Te lo enseño tal cual
-  lo escribiste». Separa por líneas, «y» o «;», y reconoce las fechas con reglas fijas. Nunca bloquea ni deja al
+- **Si la IA falla, tarda más de 30 s o no hay cuota**, el agente sigue sin ella y avisa: «Te lo enseño tal cual
+  lo escribiste». Separa por líneas, «;» o viñetas, y reconoce las fechas con reglas fijas. Nunca bloquea ni deja al
   socio esperando.
 - **Repregunta lo que siga faltando** después de ordenar, una vez por punto. «En curso» sin fecha → «¿para
   cuándo?». «Bloqueo» sin «de quién» → «¿de quién depende?». «Decisión» sin propuesta → «¿qué propones?». Si
@@ -208,7 +208,7 @@ en traducciones y en la clasificación del correo, con un papel acotado:
   Nunca usa un modelo de pago, aunque algún día se configure uno de reserva. Va en el trabajo en cola, nunca en el
   webhook.
 - **Un retoque en `AiClient`:** hoy espera hasta 180 s por petición y reintenta los 429 a los 10 y 25 s, lo que puede
-  sumar varios minutos. Hace falta un tiempo máximo por llamada (por ejemplo, 60 s y sin reintentos para este uso).
+  sumar varios minutos. Hace falta un tiempo máximo por llamada (hecho: `timeout:` de 30 s y un solo intento; el worker corta cada trabajo a los 60 s, y el trabajo del agente tiene 80 s).
   Sin él, un socio esperaría demasiado y el único worker de la cola se quedaría ocupado con los demás trabajos
   (correos, avisos) parados. Si una petición se pasa de tiempo, se sigue sin IA.
 - **Qué no hace:** no conversa, no decide qué preguntar y no envía nada. Si falla, el flujo sigue igual sin ella.
@@ -261,7 +261,7 @@ sensible que traducir una ficha de inmueble.
   clave. Con una petición por socio y ronda, el lunes serían unas 6–15 peticiones, pero si el correo ya gasta mucho,
   el informe puede quedarse sin cuota. Entonces sigue sin IA, sin bloquear. Si pasa a menudo: comprar 10 $ de créditos
   (sube el límite diario sin pagar por petición) o cambiar de modelo.
-- **Lentitud.** Un modelo de 550B gratuito puede tardar o hacer cola. El límite de ~60 s por petición y el seguir
+- **Lentitud.** Un modelo de 550B gratuito puede tardar o hacer cola. El límite de 30 s por petición y el seguir
   sin IA lo cubren. Hay que medirlo en la fase 1 con respuestas ficticias, como se midió el modelo local.
 
 **Si algún día no encaja (lo que era la fase 4):** cambiar a un modelo de pago sin registro.

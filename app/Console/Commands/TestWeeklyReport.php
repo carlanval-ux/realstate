@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\WhatsAppLine;
 use App\Modules\ClartoModules;
 use App\WeeklyReport\WeeklyAgreement;
+use App\WeeklyReport\WeeklyChat;
 use App\WeeklyReport\WeeklyReport;
 use App\WeeklyReport\WeeklyReports;
 use App\WeeklyReport\WeeklySettings;
@@ -57,11 +58,23 @@ final class TestWeeklyReport extends Command
 
     private string $wahaStatus = 'WORKING';
 
+    /** @var list<array<string, mixed>> every request the fake OpenRouter received */
+    private array $ai = [];
+
+    /** What the fake OpenRouter answers: the model's text, or an HTTP status. */
+    private string|int $aiReply = 500;
+
     public function handle(): int
     {
         config(['mail.default' => 'array', 'queue.default' => 'sync', 'app.staff_only' => false,
             'whatsapp.url' => 'http://waha.prueba:3000', 'whatsapp.api_key' => 'clave-prueba', 'whatsapp.session' => 'default']);
         Http::fake(function (ClientRequest $r) {
+            if (str_starts_with($r->url(), 'https://openrouter.ai/api/v1/chat/completions')) {
+                $this->ai[] = $r->data();
+
+                return is_int($this->aiReply) ? Http::response(['error' => ['message' => 'Rate limit exceeded (prueba)']], $this->aiReply)
+                    : Http::response(['model' => $r->data()['model'] ?? '', 'choices' => [['message' => ['content' => $this->aiReply]]]]);
+            }
             if (str_starts_with($r->url(), 'http://waha.prueba:3000/api/sendText')) {
                 $this->whatsapp[] = $r->data();
 
@@ -86,7 +99,8 @@ final class TestWeeklyReport extends Command
             CarbonImmutable::setTestNow();
             Auth::logout();
         }
-        $stray = collect(Http::recorded())->reject(fn (array $pair) => str_starts_with($pair[0]->url(), 'http://waha.prueba:3000/'))->count();
+        $stray = collect(Http::recorded())->reject(fn (array $pair) => str_starts_with($pair[0]->url(), 'http://waha.prueba:3000/')
+            || str_starts_with($pair[0]->url(), 'https://openrouter.ai/api/v1/chat/completions'))->count();
         $this->check('ninguna llamada fuera del WAHA simulado', $stray === 0, (string) $stray);
         $this->line(sprintf('RESULT: %d passed, %d failed (mail and WhatsApp simulated; database rolled back)', $this->pass, $this->fail));
 
@@ -347,6 +361,151 @@ final class TestWeeklyReport extends Command
             && $this->get($path(WeeklyReportPage::getUrl(['semana' => $week], panel: 'admin', tenant: $team)), $dario) === 200);
         $this->check('pantallas: quien no es socio no abre el formulario', $this->get($path(WeeklyUpdateForm::getUrl(['semana' => $week], panel: 'admin', tenant: $team)), $eva) === 403);
         $this->check('pantallas: el administrador abre los ajustes', $this->get($path(WeeklyReportSettingsPage::getUrl(panel: 'admin', tenant: $team)), $owner) === 200);
+
+        $this->agent($team, $owner, $ana, $bruno, $session);
+    }
+
+    /** Phase 1: the partners fill the five steps by WhatsApp, with and without the (fake) free AI. */
+    private function agent(Team $team, User $owner, User $ana, User $bruno, string $session): void
+    {
+        $teamId = (int) $team->id;
+        $week = '2026-12-21';
+        $this->travel("{$week} 10:00");
+        // A partner writes; the queued job is run here by hand (inside the test transaction, afterCommit never fires).
+        $write = function (string $from, string $body) use ($session, $teamId): ?Communication {
+            $event = $this->partnerWhatsApp($session, $from.'@c.us', $body);
+            $c = Communication::query()->where('team_id', $teamId)->where('provider_id', $event['payload']['id'])->first();
+            if ($c !== null && filled($c->related_id)) {
+                WeeklyChat::process((int) $c->related_id, (int) $c->getKey());
+            }
+
+            return $c;
+        };
+        $to = fn (string $phone, int $since): array => array_values(array_map(fn ($m) => (string) $m['text'],
+            array_filter(array_slice($this->whatsapp, $since), fn ($m) => ($m['chatId'] ?? '') === $phone.'@c.us')));
+        $talk = function (string $from, string $body) use ($write, $to): string {
+            $n = count($this->whatsapp);
+            $write($from, $body);
+
+            return implode("\n", $to($from, $n));
+        };
+        $update = fn (User $u): ?WeeklyUpdate => WeeklyUpdate::query()->where(['team_id' => $teamId, 'week' => $week, 'user_id' => $u->id])->first();
+
+        // ── Off by default ───────────────────────────────────────────────────────────────────────────────────
+        $s = WeeklySettings::forTeam($teamId);
+        $n = count($this->whatsapp);
+        $first = $write('34600000101', 'Hola');
+        $this->check('agente: apagado por defecto (agente e IA) y no contesta a nadie', ! $s->whatsapp_agent && ! $s->whatsapp_ai && $first !== null
+            && ! WeeklyChat::handles($first) && count($this->whatsapp) === $n);
+
+        $this->panel($owner, $team);
+        Livewire::test(WeeklyReportSettingsPage::class)->set('data.whatsapp_agent', true)->call('save');
+        $s = WeeklySettings::forTeam($teamId);
+        $this->check('agente: el administrador lo enciende en Ajustes; la IA sigue apagada', $s->whatsapp_agent && ! $s->whatsapp_ai && count($s->partnerList()) === 3);
+        $n = count($this->whatsapp);
+        WeeklyReports::remind($teamId, $week, [$ana->id], $bruno);
+        $this->check('agente: el recordatorio invita a contestar por WhatsApp', str_contains(implode('', $to('34600000101', $n)), 'Contesta «sí» y te lo pregunto paso a paso'), implode(' | ', $to('34600000101', $n)));
+
+        // ── Without AI: rules, questions for what is missing, summary, «sí» ─────────────────────────────────────
+        $r = $talk('34600000101', 'sí');
+        $this->check('sin IA: empieza con la primera pregunta y sin aviso de IA', str_contains($r, '1/5') && ! str_contains($r, 'IA externo'), $r);
+        $r = $talk('34600000101', "Visita con los clientes de la calle Mayor\nFirmada la exclusiva de Ruzafa");
+        $this->check('sin IA: apunta y pasa al paso 2', str_contains($r, 'Apuntado') && str_contains($r, '2/5'), $r);
+        $talk('34600000101', 'Tasación de Benimaclet para el viernes; Contrato de arras de Ruzafa');
+        $u = $update($ana);
+        $this->check('sin IA: cada respuesta queda como borrador del formulario, con la fecha entendida', $u?->status === 'borrador'
+            && ($u->content['en_curso'][0] ?? null) === ['texto' => 'Tasación de Benimaclet', 'fecha' => '2026-12-25'], json_encode($u?->content));
+        $talk('34600000101', 'nada');
+        $talk('34600000101', 'Subir la comisión mínima, propongo un 3 %');
+        $r = $talk('34600000101', 'Seis captaciones este mes');
+        $this->check('sin IA: al acabar pregunta lo que falta (la fecha que no dijo)', str_contains($r, '¿Para cuándo «Contrato de arras de Ruzafa»?'), $r);
+        $r = $talk('34600000101', 'pues no sé, cuando pueda');
+        $this->check('sin IA: una fecha que no entiende se repregunta', str_contains($r, 'No entiendo esa fecha'), $r);
+        $r = $talk('34600000101', '12/01');
+        $this->check('sin IA: resumen con el mismo texto del panel y las opciones', str_contains($r, 'Así queda:') && str_contains($r, 'Contrato de arras de Ruzafa (prevista: 12/01/2027)')
+            && str_contains($r, 'Subir la comisión mínima · propuesta: un 3 %') && str_contains($r, '«sí» para enviar'), $r);
+        $r = $talk('34600000101', 'Sí');
+        $u = $update($ana);
+        $this->check('sin IA: con su «sí» se guarda como enviado', $u?->status === 'enviado' && $u->submitted_at !== null && str_contains($r, 'Enviado a las 10:00')
+            && $u->content === ['hecho' => [['texto' => 'Visita con los clientes de la calle Mayor'], ['texto' => 'Firmada la exclusiva de Ruzafa']],
+                'en_curso' => [['texto' => 'Tasación de Benimaclet', 'fecha' => '2026-12-25'], ['texto' => 'Contrato de arras de Ruzafa', 'fecha' => '2027-01-12']],
+                'bloqueos' => [], 'decisiones' => [['tema' => 'Subir la comisión mínima', 'propuesta' => 'un 3 %']], 'datos' => 'Seis captaciones este mes'], $r.' '.json_encode($u?->content));
+        $out = Communication::query()->where('team_id', $teamId)->where('phone', '+34600000101')->where('direction', Communication::OUT)
+            ->where('idempotency_key', 'like', 'informe-agente:%')->get();
+        $this->check('sin IA: cada respuesta queda en Comunicaciones (origen informe-semanal, en sus novedades)', $out->count() >= 10
+            && $out->every(fn ($c) => $c->source === WeeklyReports::SOURCE && $c->related_id === (string) $u->getKey() && $c->party_id === null));
+        $n = count($this->whatsapp);
+        WeeklyChat::process((int) $u->getKey(), (int) $first->getKey());
+        $this->check('agente: repetir el trabajo de la cola no reenvía nada', count($this->whatsapp) === $n);
+        $r = $talk('34600000101', 'hola otra vez');
+        $this->check('agente: ya enviado, lo dice y ofrece corregir', str_contains($r, 'Ya enviaste tus novedades') && str_contains($r, '«cambiar»'), $r);
+
+        // ── With the free AI ──────────────────────────────────────────────────────────────────────────────────
+        Livewire::test(WeeklyReportSettingsPage::class)->set('data.whatsapp_agent', true)->set('data.whatsapp_ai', true)->call('save');
+        \App\Models\AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'sk-or-prueba-ficticia', 'writing_model' => 'prueba/modelo-ficticio:free',
+            'paid_fallback_model' => 'prueba/modelo-de-pago', 'paid_fallback_authorized' => true])->save();
+        $this->check('con IA: se enciende aparte', WeeklySettings::forTeam($teamId)->whatsapp_ai);
+        $r = $talk('34600000102', 'vale');
+        $this->check('con IA: avisa de que usa un servicio externo y de «sin ia»', str_contains($r, 'IA externo gratuito') && str_contains($r, '«sin ia»') && str_contains($r, '1/5'), $r);
+        $talk('34600000102', 'visité con los de calle mayor y firmamos la exclusiva de ruzafa');
+        $talk('34600000102', 'la tasacion de benimaclet para el viernes y las arras de ruzafa');
+        $talk('34600000102', 'nada');
+        $talk('34600000102', 'subir la comision minima, yo diria un 3');
+        $this->aiReply = "```json\n".json_encode(['hecho' => [['texto' => 'Visita con los clientes de la calle Mayor'], ['texto' => 'Firmada la exclusiva de Ruzafa']],
+            'en_curso' => [['texto' => 'Tasación de Benimaclet', 'fecha' => '2026-12-25'], ['texto' => 'Contrato de arras de Ruzafa', 'fecha' => null]],
+            'bloqueos' => [], 'decisiones' => [['tema' => 'Subir la comisión mínima', 'propuesta' => '3 %']], 'datos' => null], JSON_UNESCAPED_UNICODE)."\n```";
+        $calls = count($this->ai);
+        $r = $talk('34600000102', 'nada');
+        $req = $this->ai[$calls] ?? [];
+        $prompt = json_encode($req['messages'] ?? [], JSON_UNESCAPED_UNICODE);
+        $this->check('con IA: una sola petición, al modelo gratuito, con el texto del socio y sin su nombre', count($this->ai) === $calls + 1
+            && ($req['model'] ?? '') === 'prueba/modelo-ficticio:free' && str_contains($prompt, 'visité con los de calle mayor') && ! str_contains($prompt, 'Bruno'), $prompt);
+        $this->check('con IA: «lo ordeno» y pregunta lo que falta en lo que propone la IA', str_contains($r, 'Dame un momento') && str_contains($r, '¿Para cuándo «Contrato de arras de Ruzafa»?'), $r);
+        $r = $talk('34600000102', 'sin fecha');
+        $this->check('con IA: resumen con la redacción mejorada y la opción «original»', str_contains($r, 'redacción mejorada') && str_contains($r, 'Visita con los clientes de la calle Mayor')
+            && str_contains($r, 'propuesta: 3 %') && str_contains($r, '«original»'), $r);
+        $this->check('con IA: nada se guarda como enviado sin el «sí»', $update($bruno)?->status === 'borrador');
+        $r = $talk('34600000102', 'original');
+        $this->check('con IA: «original» vuelve al texto del socio', str_contains($r, 'Así queda:') && str_contains($r, 'visité con los de calle mayor y firmamos la exclusiva de ruzafa'), $r);
+        $this->aiReply = 429;
+        $calls = count($this->ai);
+        $talk('34600000102', 'cambiar 4');
+        $r = $talk('34600000102', 'subir la comisión mínima, propongo un 3 %');
+        $this->check('IA sin cuota: un solo intento, nunca el modelo de pago, y sigue sin IA', count($this->ai) === $calls + 1 && ($this->ai[$calls]['model'] ?? '') === 'prueba/modelo-ficticio:free'
+            && str_contains($r, 'tal cual lo escribiste') && str_contains($r, 'propuesta: un 3 %'), $r.' '.json_encode(array_column(array_slice($this->ai, $calls), 'model')));
+        $this->aiReply = '{"hecho": "esto no es una lista"}';
+        $talk('34600000102', 'cambiar 5');
+        $r = $talk('34600000102', 'nada');
+        $this->check('IA con respuesta no válida: se descarta y sigue sin IA', str_contains($r, 'tal cual lo escribiste'), $r);
+        $r = $talk('34600000102', 'enviar');
+        $this->check('con IA: «enviar» guarda como enviado', $update($bruno)?->status === 'enviado' && str_contains($r, 'Enviado'), $r);
+
+        $raw = ['hecho' => 'una cosa', 'en_curso' => 'algo para el viernes', 'bloqueos' => '', 'decisiones' => '', 'datos' => ''];
+        $monday = CarbonImmutable::parse($week);
+        $this->check('validar IA: no acepta puntos de más, fechas pasadas, datos inventados ni JSON roto',
+            WeeklyChat::validAi('{"hecho":[{"texto":"Una cosa"},{"texto":"Otra inventada"}]}', $raw, $monday) === null
+            && WeeklyChat::validAi('{"en_curso":[{"texto":"Algo","fecha":"2026-11-02"}]}', $raw, $monday) === null
+            && WeeklyChat::validAi('{"hecho":[{"texto":"Una cosa"}],"datos":"Diez ventas"}', $raw, $monday) === null
+            && WeeklyChat::validAi('no sé', $raw, $monday) === null
+            && WeeklyChat::validAi('{"hecho":[{"texto":"Una cosa"}],"en_curso":[{"texto":"Algo","fecha":"2026-12-25"}]}', $raw, $monday) !== null);
+        $d = fn (string $t): ?string => WeeklyChat::findDate($t, CarbonImmutable::parse('2026-12-23'), $monday)[0];
+        $this->check('fechas en español', $d('para el 12/12') === '2027-12-12' && $d('el 28-12') === '2026-12-28' && $d('3 de enero') === '2027-01-03'
+            && $d('el viernes') === '2026-12-25' && $d('el lunes que viene') === '2026-12-28' && $d('mañana') === '2026-12-24' && $d('fin de mes') === '2026-12-31'
+            && $d('el 31/02') === null && $d('sin fecha') === null && WeeklyChat::findDate('Tasación para el viernes', CarbonImmutable::parse('2026-12-23'), $monday)[1] === 'Tasación');
+
+        // ── «parar», strangers, module off ────────────────────────────────────────────────────────────────────
+        $talk('34600000102', 'cambiar');
+        $r = $talk('34600000102', 'parar');
+        $this->check('«parar»: lo deja y da el formulario', str_contains($r, 'Vale, lo dejo') && str_contains($r, 'mis-novedades'), $r);
+        $this->check('«parar»: después no contesta', $talk('34600000102', 'hola') === '');
+        $this->check('«empezar»: vuelve a la primera pregunta', str_contains($talk('34600000102', 'empezar'), '1/5'));
+        $n = count($this->whatsapp);
+        $write('34699000888', 'sí');
+        $this->check('agente: a quien no es socio no le contesta', count($this->whatsapp) === $n);
+        $this->whatsappModule(false);
+        $off = $write('34600000101', 'hola');
+        $this->check('agente: con el módulo WhatsApp desactivado no actúa', $off !== null && ! WeeklyChat::handles($off) && count($this->whatsapp) === $n);
+        $this->whatsappModule(true);
     }
 
     private function travel(string $madrid): void

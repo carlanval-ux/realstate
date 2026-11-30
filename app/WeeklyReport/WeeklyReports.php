@@ -174,7 +174,8 @@ final class WeeklyReports
                 'dia' => self::day($deadline), 'hora' => $deadline->format('H:i'), 'enlace' => self::formUrl($teamId, $week)];
             $key = "informe:{$teamId}:{$week->toDateString()}:{$p['user_id']}:recordatorio".($by ? ':'.Str::uuid() : '');
             $results[$p['user_id']] = self::notify($teamId, $p, $user,
-                self::t('mensaje.recordatorio.asunto', $args), self::t('mensaje.recordatorio.correo', $args), self::t('mensaje.recordatorio.whatsapp', $args), $key, $update, $by);
+                self::t('mensaje.recordatorio.asunto', $args), self::t('mensaje.recordatorio.correo', $args),
+                self::t($s->whatsapp_agent ? 'mensaje.recordatorio.whatsapp_agente' : 'mensaje.recordatorio.whatsapp', $args), $key, $update, $by);
             $update->update(['reminded_at' => now()]);
         }
 

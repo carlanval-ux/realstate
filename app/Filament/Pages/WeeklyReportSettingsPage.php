@@ -20,6 +20,7 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 
 /**
@@ -53,6 +54,7 @@ final class WeeklyReportSettingsPage extends Page
         $this->form->fill([
             'enabled' => $s->enabled, 'reminder_day' => $s->reminder_day, 'reminder_time' => $s->reminder_time, 'deadline_time' => $s->deadline_time,
             'coordinator_id' => $s->coordinator_id, 'partners' => array_values($s->partnerList()),
+            'whatsapp_agent' => $s->whatsapp_agent, 'whatsapp_ai' => $s->whatsapp_ai,
         ]);
     }
 
@@ -84,6 +86,10 @@ final class WeeklyReportSettingsPage extends Page
                 TimePicker::make('deadline_time')->label($x('limite'))->seconds(false)->required()->helperText($x('limite_ayuda')),
                 Toggle::make('enabled')->label($x('automatico'))->helperText($x('automatico_ayuda'))->columnSpanFull(),
             ]),
+            Section::make($x('whatsapp_seccion'))->description($x('whatsapp_seccion_ayuda'))->schema([
+                Toggle::make('whatsapp_agent')->label($x('agente'))->helperText($x('agente_ayuda'))->live(),
+                Toggle::make('whatsapp_ai')->label($x('ia'))->helperText($x('ia_ayuda'))->visible(fn (Get $get): bool => (bool) $get('whatsapp_agent')),
+            ]),
         ]);
     }
 
@@ -114,6 +120,7 @@ final class WeeklyReportSettingsPage extends Page
             'reminder_time' => substr((string) $data['reminder_time'], 0, 5), 'deadline_time' => substr((string) $data['deadline_time'], 0, 5),
             'coordinator_id' => isset($members[(int) ($data['coordinator_id'] ?? 0)]) ? (int) $data['coordinator_id'] : null,
             'partners' => $partners,
+            'whatsapp_agent' => (bool) ($data['whatsapp_agent'] ?? false), 'whatsapp_ai' => (bool) ($data['whatsapp_agent'] ?? false) && (bool) ($data['whatsapp_ai'] ?? false),
         ]);
         Notification::make()->title(__('informe.ajustes.guardado'))->success()->send();
     }

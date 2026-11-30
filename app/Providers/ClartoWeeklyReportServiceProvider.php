@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Filament\Pages\WeeklyReportPage;
 use App\Filament\Pages\WeeklyReportSettingsPage;
 use App\Filament\Pages\WeeklyUpdateForm;
+use App\WeeklyReport\WeeklyChat;
 use App\WeeklyReport\WeeklyReports;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
@@ -43,6 +44,9 @@ final class ClartoWeeklyReportServiceProvider extends ServiceProvider
             // Every five minutes; each company's reminder goes out once, on its day and from its time (off by default).
             $schedule->call(fn () => WeeklyReports::runScheduled())->name('clarto-informe-semanal')->everyFiveMinutes()->onOneServer()->withoutOverlapping(10);
         });
+
+        // A partner's WhatsApp, with «Rellenar por WhatsApp» on → the conversation goes on in the queue. Never breaks the webhook.
+        \App\Models\Communication::created(fn (\App\Models\Communication $c) => rescue(fn () => WeeklyChat::received($c), report: true));
 
         if ($this->app->runningInConsole()) {
             $this->commands([\App\Console\Commands\TestWeeklyReport::class]);
