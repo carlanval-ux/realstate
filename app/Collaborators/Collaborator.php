@@ -92,6 +92,12 @@ final class Collaborator extends Model
         return $this->hasMany(CollaboratorProperty::class);
     }
 
+    /** Documents sent to this collaborator for signature (the collaboration agreement…). */
+    public function signatureRequests(): HasMany
+    {
+        return $this->hasMany(\App\Signing\SignatureRequest::class);
+    }
+
     public function activeAssignments(): HasMany
     {
         return $this->assignments()->whereNull('revoked_at');

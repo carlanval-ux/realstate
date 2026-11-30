@@ -166,7 +166,8 @@ En el texto, `{{#campo}}…{{/campo}}` solo sale si ese campo tiene valor (parte
 Registro Mercantil o la representación).
 
 Firmantes por defecto según el rol del formulario: `owner` → propietario, `collaborator` → quien firma por el
-colaborador: su representante si es empresa, o la propia persona (con el correo y el WhatsApp de la ficha), `staff` → usuario que envía, `other` → a mano.
+colaborador: su representante si es empresa, o la propia persona (con el correo y el WhatsApp de la ficha, y código por SMS si hay móvil), `staff` → usuario que envía (el rol
+**CLARTO**: su representante en `info@clarto.es`, de `config/clarto.php`), `other` → a mano.
 
 **Los colaboradores nunca van a GoHighLevel**: preparar o enviar su contrato no crea contactos (Party) ni llama a GHL
 (lo comprueba la prueba).
@@ -221,9 +222,14 @@ fichero, sin tocar las plantillas. Mientras un dato obligatorio esté en `null`,
 Otros datos: la fecha del documento (`hoy`) y la de cada firma (campo `datenow` de DocuSeal). Los anexos I y II van
 en blanco: se rellenan después, activo a activo.
 
-**Quién firma**: primero el **COLABORADOR** (el representante, si es empresa, o la propia persona) y después
-**CLARTO** (por defecto, quien envía; se puede cambiar antes de enviar). El orden se respeta: CLARTO recibe su enlace
-cuando ha firmado el colaborador.
+**Quién firma**: primero el **COLABORADOR** (el representante, si es empresa, o la propia persona), **con código por
+SMS** al móvil de la ficha si lo tiene, y después **CLARTO**: su representante (`clarto.empresa.representante`) en
+`info@clarto.es` (`clarto.empresa.correo`), no quien envía. Todo se puede cambiar antes de enviar. El orden se
+respeta: CLARTO firma cuando ha firmado el colaborador.
+
+**Al completarse** (decidido por el propietario, 30/11/2026): el colaborador «pendiente» pasa a **«activo»** y, si no
+se le había invitado, recibe por correo la **invitación a la plataforma** (la misma que el botón «Invitar» de su
+ficha). Si la invitación falla, la solicitud lo dice en «Error»; la firma no se pierde.
 
 ### El documento: tu Word, relleno en el panel (versión 2)
 
@@ -301,13 +307,31 @@ parte** en orden de firma con su estado y hora de firma, **quién falta y desde 
 fechas de envío y de firma, y el **PDF firmado** para descargar. Filtros: **solo pendientes**, estado, **formulario**
 y **colaborador**.
 
-**Detalle de un envío**: estado y fechas de cada firmante (enviado, visto, firmado o rechazado), código por SMS,
-datos enviados, documentos (PDF enviado, PDF firmado y registro de auditoría), SMS y estos botones:
+**Detalle de un envío**: estado y fechas de cada firmante (enviado, visto, firmado o rechazado, con el **motivo del
+rechazo**), código por SMS, **caducidad**, **recordatorios automáticos** de DocuSeal (a los 2 y 5 días del envío,
+`firma.docuseal.reminder_days`; solo se muestran), a qué envío **corrige**, datos enviados, documentos (PDF enviado,
+PDF firmado y registro de auditoría), SMS y estos botones. Todo se hace desde aquí, **sin entrar en DocuSeal**:
 * **«Comprobar estado»**: lo trae de DocuSeal en el momento;
-* **«Firmantes»**, mientras falte alguien: **reenviar el correo de firma** (con la opción **«Sin el código por
-  SMS»** si no le llega) y **ver el enlace de firma** (es personal: quien lo abre firma en su nombre);
+* **«Firmantes»**, mientras falte alguien:
+  - **mandar un recordatorio** (otra vez el correo de firma, con la opción **«Sin el código por SMS»** si no le llega);
+  - **corregir el correo o el móvil** y reenviárselo (con móvil nuevo, DocuSeal también le manda el enlace por SMS);
+  - **ver el enlace de firma** para copiarlo y mandarlo por WhatsApp (es personal: quien lo abre firma en su nombre);
+* **«SMS»**: el enlace o un recordatorio por nuestro SMS;
+* **«Firmar ahora por CLARTO»**, cuando solo falta CLARTO: firma desde el panel aunque la firma automática esté apagada
+  (con la imagen subida o el nombre del representante);
+* **«Fecha de caducidad»**: fijarla, ampliarla o quitarla (DocuSeal la aplica; al pasar, queda «Caducada»);
+* **«Corregir y volver a enviar»**: anula este envío y abre uno nuevo con los mismos datos y firmantes para corregir;
+  hay que verlo en **vista previa** antes de enviarlo, y el nuevo dice a cuál corrige;
 * **«Cancelar el envío»**: DocuSeal archiva la solicitud, los enlaces dejan de funcionar y queda «Anulada»;
 * **«Descargar»**: PDF enviado, PDF firmado y registro de auditoría.
+
+**Ficha del colaborador**: pestaña **«Firmas»** con sus envíos, quién falta y el PDF firmado y el registro de
+auditoría para descargar (quedan guardados con la solicitud, en el disco privado).
+
+**Avisos al equipo** (campana y correo a los administradores de la empresa, `App\Signing\SignatureNotice`): cuando
+firma alguien, rechaza (con el motivo), se completa, caduca, o falla algo (un SMS nuestro, la firma automática de
+CLARTO, la invitación al colaborador). Los avisos salen de la conciliación (webhook, «Comprobar estado» o la
+comprobación cada 15 minutos), así que no se repiten.
 
 **Inicio («Resumen»)**: tarjeta **«Firmas pendientes»** con cada documento abierto, quién falta y desde cuándo, y el
 enlace al seguimiento (solo administradores, como el resto de la firma).
@@ -319,8 +343,8 @@ cada 15 minutos** las solicitudes abiertas con DocuSeal: recupera lo perdido, re
 firma automática de CLARTO si se perdió el aviso del colaborador. Para el correo o el SMS que no llega, el remedio es
 «Reenviar el correo de firma» (sin código si hace falta).
 
-**Caducidad:** hoy los envíos no caducan (el panel no pone `expire_at`). Si se decide un plazo, DocuSeal los marca
-caducados y el panel lo recoge.
+**Caducidad:** por defecto los envíos no caducan. Se puede poner una fecha al enviar (campo «Caduca») o después desde
+el detalle; DocuSeal los marca caducados y el panel lo recoge y avisa.
 
 ### Antes de la primera firma real (decisiones tuyas)
 
@@ -331,7 +355,8 @@ caducados y el panel lo recoge.
 3. ~~Presentación~~: **decidido**, tu Word con el diseño de marca (versión 2).
 4. ~~Quién firma por CLARTO~~: **decidido**, Carlos, automáticamente cuando firma el colaborador.
 5. **Activar** la versión 2 de persona física cuando haga falta (la jurídica ya está activa).
-6. El **DPA** de DocuSeal que cubra a CLARTO SOLUTIONS, S.L.
+6. ~~DPA de DocuSeal~~: **decidido** (30/11/2026), se aplica la política de protección de datos de DocuSeal tal cual,
+   sin contrato aparte.
 
 **Pruebas reales del 30/11/2026** (DocuSeal UE producción, colaborador ficticio, Carlos como firmante):
 1. v1 desde la cuenta principal: correo, SMS con el código y su verificación, y firma del colaborador; CLARTO no llegó
@@ -404,7 +429,7 @@ registro de auditoría. Así se cierra lo que sigue **sin verificar** con la cue
 con `DOCUSEAL_DOWNLOAD_HOSTS` en `.env`.
 
 Antes de **producción** (decisiones tuyas):
-- que el contrato de tratamiento (DPA) de la cuenta de DocuSeal del grupo cubra a CLARTO SOLUTIONS SL;
+- protección de datos: se aplica la política de DocuSeal tal cual (decidido el 30/11/2026);
 - marca y remitente del correo en la consola UE;
 - plazo de caducidad de cada documento, copia al firmante al completar y retención en DocuSeal;
 - los textos **definitivos y aprobados** de cada documento. Las plantillas de firma **avanzada** llevan «Verify ID» en

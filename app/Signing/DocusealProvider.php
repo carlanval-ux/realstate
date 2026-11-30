@@ -76,7 +76,8 @@ final class DocusealProvider implements SignatureProvider
         $body = array_filter([
             'send_email' => (bool) config('firma.docuseal.send_email'), 'order' => 'preserved', 'submitters' => $submitters,
             'reply_to' => config('clarto.empresa.correo'),   // signers' replies go to CLARTO (DocuSeal sends from its own address)
-        ], fn ($v) => $v !== null);
+            'expire_at' => $request->expires_at?->utc()->format('Y-m-d H:i:s').($request->expires_at ? ' UTC' : ''),
+        ], fn ($v) => $v !== null && $v !== '');
         if ($pdf !== null) {
             $path = '/submissions/pdf';
             $body += ['name' => $request->title, 'documents' => [['name' => $request->title, 'file' => base64_encode($pdf)]]];
@@ -118,6 +119,7 @@ final class DocusealProvider implements SignatureProvider
             'viewed_at' => $x['opened_at'] ?? null,
             'signed_at' => $x['completed_at'] ?? null,
             'declined_at' => $x['declined_at'] ?? null,
+            'decline_reason' => $x['decline_reason'] ?? null,   // [NOT VERIFIED with the real account] present in form.declined
             'otp_verified_at' => isset($x['id']) ? ($verified[(string) $x['id']] ?? null) : null,
         ], (array) ($s['submitters'] ?? []));
 
@@ -169,6 +171,24 @@ final class DocusealProvider implements SignatureProvider
     }
 
     /** Downloads without the API token, only from DocuSeal hosts over https (manual redirects, each one checked). */
+    /**
+     * Corrects a signer's e-mail and/or mobile at DocuSeal and sends the signing request again to them (e-mail, and SMS
+     * when a mobile is given). Also the manual reminder: with no changes it only sends again.
+     *
+     * @param  array{email?: ?string, phone?: ?string}  $changes
+     */
+    public function updateSigner(string $submitterId, array $changes): void
+    {
+        $body = array_filter(['email' => $changes['email'] ?? null, 'phone' => isset($changes['phone']) ? '+'.ltrim((string) $changes['phone'], '+') : null], 'filled');
+        $this->send('put', '/submitters/'.$this->id($submitterId), $body + ['send_email' => true] + (isset($body['phone']) ? ['send_sms' => true] : []));
+    }
+
+    /** Sets, extends or removes (null) the date after which the links stop working. */
+    public function setExpiry(string $submissionId, ?\DateTimeInterface $at): void
+    {
+        $this->send('put', '/submissions/'.$this->id($submissionId), ['expire_at' => $at ? \Carbon\Carbon::instance($at)->utc()->format('Y-m-d H:i:s').' UTC' : null]);
+    }
+
     public function download(string $url): string
     {
         for ($hop = 0; $hop < 4; $hop++) {

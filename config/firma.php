@@ -34,6 +34,8 @@ return [
         )))),
         // DocuSeal e-mails the link itself? Off: CLARTO sends it (e-mail from DocuSeal can be turned on later).
         'send_email' => (bool) env('DOCUSEAL_SEND_EMAIL', false),
+        // Automatic reminders set in the CLARTO DocuSeal account (Settings → Reminders): days after the send. Only shown.
+        'reminder_days' => [2, 5],
     ],
 
     'sms' => [

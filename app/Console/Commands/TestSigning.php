@@ -22,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Liberu\Foundation\Organizations\Models\Team;
@@ -58,6 +59,7 @@ final class TestSigning extends Command
             'firma.docuseal.send_email' => true, 'clarto.firma_automatica' => true, 'firma.docuseal.download_hosts' => ['docuseal.com', 'docuseal.eu', 'archivos.example.net'],
         ]);
         Storage::fake('firma-prueba');
+        Notification::fake();
 
         DB::beginTransaction();
         try {
@@ -145,6 +147,11 @@ final class TestSigning extends Command
 
                 return Http::response(['id' => (int) $m[1], 'status' => ($r->data()['completed'] ?? false) ? 'completed' : 'sent']);
             }
+            if ($r->method() === 'PUT' && preg_match('#^/submissions/(\d+)$#', (string) $path, $m) && isset($state['pdf'][(int) $m[1]])) {
+                $state['expiry'][(int) $m[1]] = $r->data()['expire_at'] ?? null;
+
+                return Http::response(['id' => (int) $m[1], 'expire_at' => $r->data()['expire_at'] ?? null]);
+            }
             if ($r->method() === 'DELETE' && preg_match('#^/submissions/(\d+)$#', (string) $path, $m) && isset($state['pdf'][(int) $m[1]])) {
                 $state['archived'][(int) $m[1]] = true;
 
@@ -159,8 +166,9 @@ final class TestSigning extends Command
 
                 return Http::response(['id' => (int) $m[1], 'status' => $done ? 'completed' : 'pending', 'completed_at' => $done ? '2026-11-30T19:30:00Z' : null,
                     'audit_log_url' => $done ? 'https://docuseal.com/file/audit.pdf' : null, 'submission_events' => [], 'archived_at' => isset($state['archived'][(int) $m[1]]) ? '2026-11-30T20:00:00Z' : null,
-                    'submitters' => collect($subs)->map(fn ($s, $sid) => ['id' => $sid, 'external_id' => $s['external_id'], 'status' => $s['completed'] ? 'completed' : 'sent',
-                        'sent_at' => '2026-11-30T19:00:00Z', 'opened_at' => null, 'completed_at' => $s['completed'] ? '2026-11-30T19:30:00Z' : null, 'declined_at' => null])->values()->all()]);
+                    'submitters' => collect($subs)->map(fn ($s, $sid) => ['id' => $sid, 'external_id' => $s['external_id'], 'status' => $s['completed'] ? 'completed' : (isset($s['declined']) ? 'declined' : 'sent'),
+                        'sent_at' => '2026-11-30T19:00:00Z', 'opened_at' => null, 'completed_at' => $s['completed'] ? '2026-11-30T19:30:00Z' : null,
+                        'declined_at' => isset($s['declined']) ? '2026-11-30T19:20:00Z' : null, 'decline_reason' => $s['declined'] ?? null])->values()->all()]);
             }
             if ($r->method() === 'POST' && $path === '/submissions') {
                 $calls['create']++;
@@ -472,8 +480,9 @@ final class TestSigning extends Command
             $gap = Signing::prefill($juridica, Signing::context(null, null, null, (clone $company)->forceFill(['representative_tax_id' => null, 'address' => null])));
             $this->check('a la ficha le faltan datos: se dice cuáles (domicilio social, NIF del representante)', $gap['missing'] === ['Domicilio social', 'NIF/NIE del representante']);
             $defaults = Signing::defaultSigners($juridica, $ctx, (object) ['name' => 'Personal Ficticio', 'email' => 'personal@example.com']);
-            $this->check('firmantes por defecto: el representante de la empresa y quien envía por CLARTO', $defaults[0]['role'] === 'colaborador'
-                && $defaults[0]['name'] === 'Representante Ficticio' && $defaults[0]['email'] === 'colaborador.ficticio@example.com' && $defaults[1]['name'] === 'Personal Ficticio');
+            $this->check('firmantes por defecto: el representante de la empresa con código por SMS, y por CLARTO su representante en info@clarto.es (no quien envía)', $defaults[0]['role'] === 'colaborador'
+                && $defaults[0]['name'] === 'Representante Ficticio' && $defaults[0]['email'] === 'colaborador.ficticio@example.com' && $defaults[0]['require_phone_2fa'] === true
+                && $defaults[1]['name'] === 'Representante Ficticio de CLARTO' && $defaults[1]['email'] === 'info@clarto.es' && $defaults[1]['require_phone_2fa'] === false);
 
             $text = $word($juridica, $values);
             $this->check('Word persona jurídica: CLARTO SOLUTIONS SL, la empresa con su representante, sus datos registrales y las firmas de los dos roles',
@@ -496,7 +505,7 @@ final class TestSigning extends Command
             $this->check('persona física: nombre, NIF y domicilio desde la ficha; firma en su propio nombre, sin representación', $own['missing'] === []
                 && str_contains($ownText, 'De otra parte, Agente Ficticia Prueba, con NIF 11111111H, domicilio en Calle Inventada 2, 46520 Sagunto (en adelante, el COLABORADOR).')
                 && str_contains($ownText, 'NIF 11111111H · En su propio nombre') && ! str_contains($ownText, 'registro de agentes')
-                && ! str_contains($ownText, 'Representante Ficticio,') && $ownSigners[0]['name'] === 'Agente Ficticia Prueba');
+                && ! str_contains($ownText, 'Representante Ficticio,') && $ownSigners[0]['name'] === 'Agente Ficticia Prueba' && $ownSigners[0]['require_phone_2fa'] === false);
 
             // ── The version is chosen by the collaborator's type ─────────────────────────────────────────────────
             $this->check('sin versiones activas no se elige ninguna', FormTemplate::forCollaborator('persona') === null);
@@ -545,6 +554,12 @@ final class TestSigning extends Command
             $state['pdf'][(int) $request->provider_submission_id][(int) $request->signers->firstWhere('role', 'colaborador')->provider_submitter_id]['completed'] = true;
             $downloads = $calls['download'];
             Signing::make()->reconcile($request);
+            $company->refresh();
+            $this->check('firmado por todos: el colaborador pasa a «activo» y recibe la invitación a la plataforma', $company->status === Collaborator::ACTIVE
+                && $company->invited_at !== null && $company->user_id !== null
+                && Notification::sent($company->user, \App\Collaborators\CollaboratorInvitation::class)->count() === 1);
+            Signing::make()->reconcile($request);
+            $this->check('una comprobación repetida no vuelve a invitar', Notification::sent($company->user, \App\Collaborators\CollaboratorInvitation::class)->count() === 1);
             $put = collect($state['put'] ?? [])->last();
             $this->check('firma automática: al firmar el colaborador, el panel firma por CLARTO (sin imagen, con el nombre del representante)', $put !== null
                 && $put['id'] === (int) $clartoSigner->provider_submitter_id && ($put['data']['completed'] ?? false) === true
@@ -581,6 +596,48 @@ final class TestSigning extends Command
             $this->check('cancelar: DocuSeal archiva el envío, el panel lo deja «anulada» y no se puede cancelar dos veces', $personal->refresh()->status === 'anulada'
                 && isset($state['archived'][(int) $personal->provider_submission_id]) && $this->refused(fn () => Signing::make()->cancel($personal))
                 && $personal->waitingSigner() === null && ! \App\Filament\Widgets\SignaturesPending::query()->whereKey($personal->getKey())->exists());
+
+            // ── From the panel, without entering DocuSeal ───────────────────────────────────────────────────────────
+            $admins = collect($team->allUsers())->filter(fn ($u): bool => $u->isAdmin())->values();
+            $noticed = fn (string $kind): bool => $admins->isNotEmpty() && $admins->every(fn ($u): bool => Notification::sent($u, \App\Signing\SignatureNotice::class, fn ($n) => $n->kind === $kind)->count() >= 1);
+            $third = Signing::make()->send(['template_id' => $fisica->getKey(), 'title' => $fisica->name, 'collaborator_id' => $person->getKey(), 'values' => ['fecha' => $values['fecha']],
+                'expires_at' => now()->addDays(20)->toDateString(), 'replaces_id' => $personal->getKey(),
+                'signers' => [['role' => 'colaborador', 'name' => 'Agente Ficticia Prueba', 'email' => 'agente.ficticia@example.com'], $signers[1]]], $actor);
+            $this->check('envío con caducidad y corrigiendo otro: DocuSeal recibe expire_at y la solicitud dice a cuál corrige', str_ends_with((string) ($created['expire_at'] ?? ''), ' UTC')
+                && $third->expires_at?->isSameDay(now()->addDays(20)) && (int) $third->replaces_id === $personal->getKey());
+            $colab = $third->signers->firstWhere('role', 'colaborador');
+            Signing::make()->correctSigner($colab, 'Agente.Corregida@example.com', '611 111 111');
+            $put = collect($state['put'] ?? [])->last();
+            $this->check('corregir correo y móvil: DocuSeal los cambia y le reenvía correo y SMS; el panel los guarda', $put['id'] === (int) $colab->provider_submitter_id
+                && $put['data'] === ['email' => 'agente.corregida@example.com', 'phone' => '+34611111111', 'send_email' => true, 'send_sms' => true]
+                && $colab->refresh()->email === 'agente.corregida@example.com' && $colab->phone === '34611111111');
+            Signing::make()->correctSigner($colab);
+            $this->check('recordatorio a mano: solo el correo de firma otra vez', collect($state['put'])->last()['data'] === ['send_email' => true]
+                && $this->refused(fn () => Signing::make()->correctSigner($colab, 'no-es-un-correo')));
+            Signing::make()->setExpiry($third, now()->addDays(40));
+            $this->check('ampliar la caducidad: DocuSeal y el panel; una fecha pasada no', str_ends_with((string) $state['expiry'][(int) $third->provider_submission_id], ' UTC')
+                && $third->refresh()->expires_at->isSameDay(now()->addDays(40)) && $this->refused(fn () => Signing::make()->setExpiry($third, now()->subDay())));
+            Signing::make()->setExpiry($third, null);
+            $this->check('quitar la caducidad', array_key_exists((int) $third->provider_submission_id, $state['expiry']) && $state['expiry'][(int) $third->provider_submission_id] === null && $third->refresh()->expires_at === null);
+            $this->check('firmar por CLARTO desde el panel: no antes que el colaborador', $this->refused(fn () => Signing::make()->signAsClarto($third), 'CLARTO'));
+            $state['pdf'][(int) $third->provider_submission_id][(int) $colab->provider_submitter_id]['completed'] = true;
+            Signing::make()->reconcile($third);
+            $this->check('aviso al equipo: el colaborador ha firmado (campana y correo a los administradores)', $noticed('signed'));
+            Signing::make()->signAsClarto($third);
+            $third->refresh();
+            $this->check('firmar por CLARTO desde el panel (con la firma automática apagada): completada, aviso al equipo y colaborador activo e invitado', $third->status === 'completada'
+                && ($put = collect($state['put'])->last())['data']['completed'] === true && $put['data']['fields'][0]['name'] === 'Firma CLARTO'
+                && $noticed('completed') && $person->refresh()->status === Collaborator::ACTIVE && $person->invited_at !== null
+                && $person->signatureRequests()->whereKey($third->getKey())->exists());
+
+            $fourth = Signing::make()->send(['template_id' => $fisica->getKey(), 'title' => $fisica->name, 'collaborator_id' => $person->getKey(), 'values' => ['fecha' => $values['fecha']],
+                'signers' => [['role' => 'colaborador', 'name' => 'Agente Ficticia Prueba', 'email' => 'agente.ficticia@example.com'], $signers[1]]], $actor);
+            $state['pdf'][(int) $fourth->provider_submission_id][(int) $fourth->signers->firstWhere('role', 'colaborador')->provider_submitter_id]['declined'] = 'La comisión no es la acordada';
+            Signing::make()->reconcile($fourth);
+            $this->check('rechazo: el panel guarda el motivo y avisa al equipo con él', $fourth->refresh()->status === 'rechazada'
+                && $fourth->signers->firstWhere('role', 'colaborador')->decline_reason === 'La comisión no es la acordada'
+                && $noticed('declined') && $admins->every(fn ($u): bool => Notification::sent($u, \App\Signing\SignatureNotice::class, fn ($n) => str_contains($n->params['reason'] ?? '', 'comisión'))->count() >= 1)
+                && $this->refused(fn () => Signing::make()->setExpiry($fourth, now()->addDays(3))));
 
             $this->check('ni contactos nuevos ni GoHighLevel: el colaborador no se convierte en propietario', Party::query()->count() === $parties
                 && Http::recorded(fn (HttpRequest $r) => str_contains($r->url(), 'leadconnectorhq') || str_contains($r->url(), 'gohighlevel'))->isEmpty());
