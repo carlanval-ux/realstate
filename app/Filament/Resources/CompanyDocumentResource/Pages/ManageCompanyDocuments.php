@@ -120,6 +120,12 @@ final class ManageCompanyDocuments extends ManageRecords
         return $folder === null ? $query->whereNull('folder_id') : $query->where('folder_id', $folder->getKey());
     }
 
+    /** Browsing a folder whose expedientes do not expire (Marca…): the list has no «Caducidad» column. */
+    public function hidesExpiry(): bool
+    {
+        return $this->inFolders() && ! $this->looksDeep() && $this->currentFolder()?->asks_expiry === false;
+    }
+
     /** A search or any filter is on: the browser looks in every subfolder. */
     public function looksDeep(): bool
     {
@@ -135,15 +141,18 @@ final class ManageCompanyDocuments extends ManageRecords
                     $user = auth()->user();
                     abort_unless($user instanceof User, 403);
 
-                    return CompanyDocument::saveFor($user, $this->teamId() ?? $user->current_team_id, CompanyDocumentResource::fromForm($data));
+                    return CompanyDocumentResource::saveFromForm(fn (): CompanyDocument => CompanyDocument::saveFor($user, $this->teamId() ?? $user->current_team_id, CompanyDocumentResource::fromForm($data)));
                 }),
             Action::make('newFolder')->label(__('documentacion.browser.new_folder'))->icon('heroicon-o-folder-plus')->color('gray')
                 ->visible(fn (): bool => $this->inFolders())
                 ->modalHeading(fn (): string => ($folder = $this->currentFolder()) === null ? __('documentacion.browser.new_folder')
                     : __('documentacion.browser.new_folder_in', ['folder' => $folder->name]))
-                ->schema([TextInput::make('name')->label(__('documentacion.folders.name'))->required()->maxLength(120)])
+                ->schema([
+                    TextInput::make('name')->label(__('documentacion.folders.name'))->required()->maxLength(120),
+                    CompanyDocumentFolderResource::asksExpiryField()->default(fn (): bool => CompanyDocumentFolder::asksExpiryIn($this->currentFolder()?->getKey())),
+                ])
                 ->action(function (array $data): void {
-                    CompanyDocumentFolder::createFor(auth()->user(), $this->teamId(), (string) $data['name'], $this->currentFolder()?->getKey());
+                    CompanyDocumentFolder::createFor(auth()->user(), $this->teamId(), (string) $data['name'], $this->currentFolder()?->getKey(), (bool) ($data['asks_expiry'] ?? true));
                     Notification::make()->success()->title(__('documentacion.browser.folder_created'))->send();
                 }),
             Action::make('renameFolder')->label(__('documentacion.browser.rename_folder'))->icon('heroicon-o-pencil-square')->color('gray')

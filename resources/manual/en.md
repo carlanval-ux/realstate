@@ -230,19 +230,34 @@ Documentación de la empresa, Contratos de colaboración, Escrituras, Poderes an
 created. There you see every folder with its path and can **create** folders and subfolders («Inside» field),
 **rename** and **move** them. A folder with subfolders or case files **cannot be deleted**: move its content first.
 
-Each record is a **case file**: an explanation, several files and a thread of annotations.
+**Expiry per folder**: each folder has the setting **Its case files expire** (in **Organise folders** and when creating
+one with **New folder**). Leave it on where documents expire (partners' ID cards, powers of attorney, certificates,
+contracts…) and turn it off for folders such as **Brand** or **Deeds**: there the form does not ask for an expiry date,
+the record and the list do not show it and no notices are sent. Turning it off removes the dates its case files already
+had (nothing else is deleted). A new subfolder takes the setting of the folder it is created in. Brand or corporate
+identity folders already come without expiry.
+
+Each record is a **case file**: a text, a link and/or several files, and a thread of annotations.
 
 **New case file**: title, **folder**, the person or entity it refers to (optional), **case file date**, **expiry**
-(optional), **Explanation** (optional, up to 10,000 characters: what it is and why you upload it; shown at the top of
-the record and changed with **Edit**) and its **files**: pick or **drag several at once** into the box (**PDF**,
-**image** JPG, PNG or WebP, **Word** `.doc`/`.docx`, **Excel** `.xls`/`.xlsx` or **OpenDocument** `.odt`/`.ods`, up
-to 20 MB each; **up to 20 files per case file**). Each file is kept and shown under **its original name**. Word,
-Excel and OpenDocument files are not accepted with macros. Stored privately.
+(optional, only in folders that expire) and **at least one** of these three:
 
-**Edit** lists the files it already has, one per row under its name: to **remove** one, delete its row. Each row can
-take an optional short **description** («Annex I», «ID card front»…), which the record shows instead of the name.
-Below, **Add files** uploads more, several at once too. To move a case file to another folder, **Edit** it and change
-the folder.
+* **Text** (up to 10,000 characters): what it is and why you upload it, or the content itself when there is no file.
+  Shown at the top of the record, with its line breaks.
+* **Link**: a full address starting with `http://` or `https://` (a Drive folder, a web page…). On the record it opens
+  in a new tab. If it does not start that way, the form says so and does not save it.
+* **Files**: pick or **drag several at once** into the box (**PDF**, **image** JPG, PNG or WebP, **Word**
+  `.doc`/`.docx`, **Excel** `.xls`/`.xlsx` or **OpenDocument** `.odt`/`.ods`, up to 20 MB each; **up to 20 files per
+  case file**). Each file is kept and shown under **its original name**. Word, Excel and OpenDocument files are not
+  accepted with macros. Stored privately.
+
+With none of the three, the form says «Add at least a file, a text or a link.». In the list, under the title, you see
+what each case file has, for example «2 files · Link (drive.google.com) · Text».
+
+**Edit** lists the files it already has, one per row under its name: to **remove** one, delete its row (you can remove
+them all if the case file has a text or a link). Each row can take an optional short **description** («Annex I», «ID
+card front»…), which the record shows instead of the name. Below, **Add files** uploads more, several at once too. The
+text and the link are changed there too. To move a case file to another folder, **Edit** it and change the folder.
 
 When creating the case file, **Does it need approval?** (**No** by default):
 

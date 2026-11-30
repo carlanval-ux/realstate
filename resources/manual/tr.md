@@ -232,20 +232,35 @@ Documentación de la empresa, Contratos de colaboración, Escrituras, Poderes ve
 oluşturulur. Orada tüm klasörleri yollarıyla görür, klasör ve alt klasör **oluşturabilir** («İçinde» alanı), **yeniden
 adlandırabilir** ve **taşıyabilirsiniz**. Alt klasörü veya dosyası olan bir klasör **silinemez**: önce içeriğini taşıyın.
 
-Her kayıt bir **dosyadır**: dosya hakkında bilgi, birkaç belge ve bir not dizisi.
+**Klasöre göre geçerlilik süresi**: her klasörün **Dosyalarının geçerlilik süresi var** ayarı vardır (**Klasörleri
+düzenle** bölümünde ve **Yeni klasör** ile oluştururken). Belgelerin süresi dolan klasörlerde (ortakların kimlikleri,
+vekâletnameler, sertifikalar, sözleşmeler…) açık bırakın; **Marka** veya **Tapular** gibi klasörlerde kapatın: orada
+form geçerlilik sonu tarihini sormaz, kayıt sayfası ve liste göstermez ve bildirim gönderilmez. Kapatınca dosyalarının
+mevcut tarihleri kaldırılır (başka hiçbir şey silinmez). Yeni bir alt klasör, içinde oluşturulduğu klasörün ayarını
+alır. Marka veya kurumsal kimlik klasörleri zaten geçerlilik süresi olmadan gelir.
+
+Her kayıt bir **dosyadır**: bir metin, bir bağlantı ve/veya birkaç belge ile bir not dizisi.
 
 **Yeni dosya**: başlık, **klasör**, ilgili kişi veya kuruluş (isteğe bağlı), **dosya tarihi**, **geçerlilik sonu**
-(isteğe bağlı), **Dosya hakkında bilgi** (isteğe bağlı, en fazla 10.000 karakter: ne olduğu ve neden yüklendiği; kayıt
-sayfasının en üstünde görünür ve **Düzenle** ile değiştirilir) ve **belgeleri**: kutuya **birden fazlasını aynı anda**
-seçin veya sürükleyin (**PDF**, **görsel** JPG, PNG ya da WebP, **Word** `.doc`/`.docx`, **Excel** `.xls`/`.xlsx`
-veya **OpenDocument** `.odt`/`.ods`, her biri en fazla 20 MB; **dosya başına en fazla 20 belge**). Her belge **özgün
-adıyla** saklanır ve gösterilir. Makro içeren Word, Excel ve OpenDocument belgeleri kabul edilmez. Özel depolamada
-saklanır.
+(isteğe bağlı, yalnızca süresi olan klasörlerde) ve şu üçünden **en az biri**:
 
-**Düzenle**, dosyada zaten bulunan belgeleri adlarıyla satır satır gösterir: birini **kaldırmak** için satırını silin.
-Her satıra isteğe bağlı kısa bir **açıklama** («Ek I», «Kimlik ön yüz»…) yazılabilir; kayıt sayfası adın yerine onu
-gösterir. Altta **Belge ekle** ile, yine birden fazla olmak üzere, yeni belgeler yüklenir. Bir dosyayı başka klasöre
-taşımak için **Düzenle** ile klasörü değiştirin.
+* **Metin** (en fazla 10.000 karakter): ne olduğu ve neden yüklendiği ya da belge yoksa içeriğin kendisi. Kayıt
+  sayfasının en üstünde, satır sonlarıyla görünür.
+* **Bağlantı**: `http://` veya `https://` ile başlayan tam bir adres (bir Drive klasörü, bir web sayfası…). Kayıt
+  sayfasında yeni sekmede açılır. Böyle başlamıyorsa form uyarır ve kaydetmez.
+* **Belgeler**: kutuya **birden fazlasını aynı anda** seçin veya sürükleyin (**PDF**, **görsel** JPG, PNG ya da WebP,
+  **Word** `.doc`/`.docx`, **Excel** `.xls`/`.xlsx` veya **OpenDocument** `.odt`/`.ods`, her biri en fazla 20 MB;
+  **dosya başına en fazla 20 belge**). Her belge **özgün adıyla** saklanır ve gösterilir. Makro içeren Word, Excel ve
+  OpenDocument belgeleri kabul edilmez. Özel depolamada saklanır.
+
+Üçü de yoksa form «En az bir belge, bir metin veya bir bağlantı ekleyin.» der. Listede, başlığın altında her dosyada ne
+olduğu görünür, örneğin «2 belge · Bağlantı (drive.google.com) · Metin».
+
+**Düzenle**, dosyada zaten bulunan belgeleri adlarıyla satır satır gösterir: birini **kaldırmak** için satırını silin
+(dosyada metin veya bağlantı varsa hepsini kaldırabilirsiniz). Her satıra isteğe bağlı kısa bir **açıklama** («Ek I»,
+«Kimlik ön yüz»…) yazılabilir; kayıt sayfası adın yerine onu gösterir. Altta **Belge ekle** ile, yine birden fazla
+olmak üzere, yeni belgeler yüklenir. Metin ve bağlantı da orada değiştirilir. Bir dosyayı başka klasöre taşımak için
+**Düzenle** ile klasörü değiştirin.
 
 Dosyayı oluştururken **Onay gerekiyor mu?** (varsayılan **Hayır**):
 

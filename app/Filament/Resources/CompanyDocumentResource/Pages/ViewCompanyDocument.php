@@ -82,7 +82,8 @@ final class ViewCompanyDocument extends ViewRecord
                 }),
             EditAction::make()->modalWidth('3xl')
                 ->mutateRecordDataUsing(fn (array $data, CompanyDocument $record): array => ['items' => CompanyDocumentResource::fileItems($record)] + $data)
-                ->using(fn (CompanyDocument $record, array $data): CompanyDocument => CompanyDocument::saveFor($this->user(), $record->team_id, CompanyDocumentResource::fromForm($data, $record), $record))
+                ->using(fn (CompanyDocument $record, array $data): CompanyDocument => CompanyDocumentResource::saveFromForm(
+                    fn (): CompanyDocument => CompanyDocument::saveFor($this->user(), $record->team_id, CompanyDocumentResource::fromForm($data, $record), $record)))
                 ->after(fn () => $this->getRecord()->refresh()),
             DeleteAction::make()->modalDescription(__('documentacion.delete_warning')),
         ];
