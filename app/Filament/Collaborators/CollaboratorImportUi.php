@@ -79,6 +79,7 @@ final class CollaboratorImportUi
                     ->disk('local')->directory(fn (): string => 'colaboradores/autorizaciones/'.CollaboratorUi::teamId())->visibility('private')
                     ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png'])->maxSize(10240)->downloadable()->columnSpanFull(),
                 Toggle::make('watermark_removal_allowed')->label($f('watermark_removal_allowed'))->helperText($f('watermark_removal_allowed_help'))->default(false)->columnSpanFull(),
+                Toggle::make('auto_publish')->label($f('auto_publish'))->helperText($f('auto_publish_help'))->default(false)->columnSpanFull(),
 
                 Text::make(fn (?CollaboratorImport $record): string => self::lastRun($record))->columnSpanFull(),
             ]);

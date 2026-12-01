@@ -31,7 +31,9 @@ return [
         'tipos' => 'Tipos de inmueble',
         'precio_min' => 'Precio mínimo (€)',
         'precio_max' => 'Precio máximo (€)',
-        'watermark_removal_allowed_help' => 'Solo con su consentimiento por escrito (la marca de agua es información para la gestión de derechos, art. 162 LPI). Sin esto, sus fotos solo quedan marcadas «revisar fotos». La IA trabaja en nuestro servidor; el original se conserva y cada foto limpia la aprueba el equipo.',
+        'watermark_removal_allowed_help' => 'Solo con su consentimiento por escrito (la marca de agua es información para la gestión de derechos, art. 162 LPI). Sin esto, sus fotos solo quedan marcadas «revisar fotos». Se aprende la marca de sus propias fotos y se resta exacta; lo opaco lo rellena la IA en nuestro servidor. El original se conserva.',
+        'auto_publish' => 'Publicar automáticamente',
+        'auto_publish_help' => 'Sin revisión del equipo: las fotos limpias se aprueban solas (con las marcas de CLARTO), la IA redacta título, descripción y SEO propios a partir de los datos (nunca el texto del colaborador) en castellano, inglés y turco, y el inmueble pasa a disponible. Una foto que no se pueda limpiar no se publica. Las bajas ya eran automáticas.',
     ],
 
     'sources' => ['ninguno' => 'Ninguno', 'feed' => 'Feed', 'web' => 'Su página web'],
@@ -94,7 +96,6 @@ return [
         'request' => 'Quitar la marca de agua (IA)',
         'request_confirm' => 'Se procesarán en segundo plano las fotos importadas de este colaborador, de una en una. Después tendrá que aprobar cada una.',
         'queued' => ':n fotos en cola para quitar la marca de agua.',
-        'no_mask' => 'No se ha localizado una marca de agua repetida en las fotos: no hay nada que quitar automáticamente.',
         'photo' => 'Foto :n',
         'original' => 'Original (con la marca, privado)',
         'cleaned' => 'Sin marca de agua (pendiente de aprobar)',
@@ -115,6 +116,7 @@ return [
             'no_photo' => 'No se puede leer la foto.',
             'bad_answer' => 'El servicio de limpieza devolvió una imagen no válida.',
             'not_ready' => 'Esta foto no está lista para aprobar.',
+            'no_template' => 'Aún no hay fotos suficientes de este colaborador en :size para aprender su marca; la foto no se publica hasta poder limpiarla.',
         ],
     ],
 

@@ -31,7 +31,9 @@ return [
         'tipos' => 'Property types',
         'precio_min' => 'Minimum price (€)',
         'precio_max' => 'Maximum price (€)',
-        'watermark_removal_allowed_help' => 'Only with their written consent (a watermark is rights-management information, art. 162 LPI). Without it their photos are only flagged «review photos». The AI runs on our server; the original is kept and staff approve each cleaned photo.',
+        'watermark_removal_allowed_help' => 'Only with their written consent (a watermark is rights-management information, art. 162 LPI). Without it their photos are only flagged «review photos». The mark is learned from their own photos and subtracted exactly; the AI fills what is opaque, on our server. The original is kept.',
+        'auto_publish' => 'Publish automatically',
+        'auto_publish_help' => 'No staff review: cleaned photos are approved by themselves (with CLARTO\'s marks), the AI writes our own title, description and SEO from the data (never the collaborator\'s text) in Spanish, English and Turkish, and the property becomes available. A photo that cannot be cleaned is not published. Withdrawals were automatic already.',
     ],
 
     'sources' => ['ninguno' => 'None', 'feed' => 'Feed', 'web' => 'Their website'],
@@ -94,7 +96,6 @@ return [
         'request' => 'Remove the watermark (AI)',
         'request_confirm' => 'The photos imported from this collaborator will be processed in the background, one at a time. You will then approve each one.',
         'queued' => ':n photos queued for watermark removal.',
-        'no_mask' => 'No repeated watermark was located on the photos: nothing to remove automatically.',
         'photo' => 'Photo :n',
         'original' => 'Original (with the mark, private)',
         'cleaned' => 'Without watermark (pending approval)',
@@ -115,6 +116,7 @@ return [
             'no_photo' => 'The photo cannot be read.',
             'bad_answer' => 'The cleaning service returned an invalid image.',
             'not_ready' => 'This photo is not ready to approve.',
+            'no_template' => 'Not enough photos of this collaborator at :size yet to learn their mark; the photo is not published until it can be cleaned.',
         ],
     ],
 

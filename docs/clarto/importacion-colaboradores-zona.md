@@ -14,14 +14,16 @@ importador básico: autorización por escrito, borradores, marca blanca, fotos y
 - **Marcas de agua.** Pediste quitar las de Grocasa y poner las de CLARTO:
   - **Poner la de CLARTO** ya está hecho. Se estampa siempre, en las fotos propias y en las importadas, en la copia que
     sirve el catálogo (clarto.es y los demás canales); el archivo guardado no cambia.
-  - **Quitar la de Grocasa** ya funciona con IOPaint. Solo se enciende con la casilla «Autoriza a retirar sus marcas de
-    agua» y con la cláusula correspondiente en el acuerdo (ver «Preguntas»).
+  - **Quitar la de Grocasa**: se aprende su marca de sus propias fotos y se resta exacta; IOPaint solo rellena el logotipo
+    opaco. Solo se enciende con la casilla «Autoriza a retirar sus marcas de agua» y con la cláusula del acuerdo.
+  - **Sin supervisión** con la casilla «Publicar automáticamente»: fotos limpias, textos SEO propios y publicación solos
+    (ver «Proceso automático»).
 - **Todo está apagado.** Sin la fecha de la autorización por escrito no se hace ni una petición. Encender la importación
   real le toca a la sesión orquestadora, con tu sí.
 
 **Cómo queda (decidido el 01/12/2026):**
-- **Un feed de Grocasa no es viable.** Se importa leyendo su web con el adaptador y se quita la marca con IOPaint,
-  revisando cada foto.
+- **Un feed de Grocasa no es viable.** Se importa leyendo su web con el adaptador y se quita la marca restándola
+  (ver «Proceso automático»).
 - **El acuerdo tiene que recoger por escrito** el permiso para quitar su marca y poner la de CLARTO.
 - **Se publica en clarto.es y en otros canales de captación, nunca en portales.**
 
@@ -120,19 +122,55 @@ fotos (unas 20 por inmueble, desde el almacenamiento de su CRM). Las pasadas sig
   «Grocasa autoriza a CLARTO a retirar sus marcas de agua de las fotografías de los inmuebles de Sagunto y a sustituirlas
   por la de CLARTO, para su publicación en clarto.es y en los canales de captación de CLARTO, excluidos los portales
   inmobiliarios».
-- **Calidad.** El logotipo de la esquina se quita bien. La **«G» grande del centro** obliga a la IA a rellenar una zona
-  amplia en mitad de la habitación, y ahí puede inventar muebles o texturas. Por eso cada foto se compara lado a lado y se
-  aprueba a mano.
-- **No hay fotos sin marca.** Un feed no es viable, así que se trabaja con las fotos de su web.
-  - Las que queden mal en la zona de la «G» se descartan en la revisión: se queda el original y no se publica.
-  - Si alguna sale mal, que el equipo deje el inmueble sin esa foto o con menos fotos.
-- **Diseño de la marca de CLARTO** (identidad v2.0; lo dejaste a mi criterio).
-  - Logotipo horizontal **monocromo blanco puro sobre transparente** (aguja + «CLARTO»). Sin «SOLUTIONS», que en pequeño
-    no se lee. Archivo: `public/brand/clarto-marca-agua.png`, sacado del paquete de identidad.
-  - Va al **70 % de opacidad**, con una **sombra suave** para que se lea también sobre paredes o sofás claros.
-  - Abajo a la derecha, con un ancho del **20 % de la foto** (mínimo 110 px, máximo 420 px) y un margen del 3 %. Es
-    donde un comprador espera la marca de la agencia y no tapa nada de la habitación.
-  - Los ajustes están en `App\Support\ClartoWatermark` (opacidad, sombra, ancho y margen).
+- **Cómo se quita (resta exacta, 01/12/2026).** La primera versión pedía a la IA que rellenara la «G» y dejaba un borrón.
+  Ahora la marca se **aprende de sus propias fotos** y se **resta**: la habitación que hay debajo vuelve tal cual, sin
+  inventar nada. Detalle en «Proceso automático».
+- **No hay fotos sin marca.** Un feed no es viable, así que se trabaja con las fotos de su web. Una foto que no se pueda
+  limpiar **no se publica** (se oculta del catálogo y de los portales) y se reintenta en la siguiente importación.
+- **Diseño de las marcas de CLARTO** (identidad v2.0, aprobado el 01/12/2026 sobre las pruebas de Grocasa). Ocupan el
+  lugar de las del colaborador:
+  - **en el centro, el isotipo (la aguja) en blanco al 30 %**, con el alto de la «G» y sobre ella
+    (`public/brand/clarto-marca-agua-centro.png`);
+  - **en la esquina, el logotipo blanco con la punta de la aguja en naranja** `#EF6500`, al 85 % con sombra suave, con
+    el ancho y la posición del logotipo de Grocasa (`public/brand/clarto-marca-agua.png`).
+  - En las fotos propias y en las de colaboradores sin marca: isotipo centrado al 30 % del alto y logotipo abajo a la
+    derecha con el 16,5 % del ancho (lo que mide el de Grocasa) y un margen del 3 %.
+  - Los ajustes están en `App\Support\ClartoWatermark` (opacidades, tamaños y margen).
+
+## Proceso automático: marcas de agua y publicación (01/12/2026)
+
+Pediste «un proceso 100 % automatizado sin supervisión, tanto el alta como la baja» y una descripción nueva «con potencia
+SEO y que no evoque a la del colaborador». Se enciende con la casilla **«Publicar automáticamente»** de la importación del
+colaborador (desmarcada por defecto). Sin ella todo sigue como antes: el equipo aprueba fotos y textos.
+
+1. **Plantilla de la marca** (`WatermarkTemplate`). Con las fotos del colaborador de un mismo tamaño (mínimo 15; se usan
+   ~30 de anuncios distintos) se mira, píxel a píxel:
+   - lo que es igual en todas las fotos: es el **logotipo opaco** de la esquina;
+   - la foto **más oscura** en cada punto: una marca blanca translúcida nunca baja de 255·α, y la habitación casi siempre
+     es oscura en alguna foto. Ahí la **«G»** aparece nítida, se mide su transparencia exacta (≈0,48–0,50 en Grocasa, en
+     todos los tamaños) y se rellena su forma (la letra es plana). Lo claro que no forma parte de la letra (una ventana,
+     un techo) se descarta.
+
+   Se aprende una vez por tamaño (unos 10 segundos) y se guarda en privado (`marcas-agua/plantillas/{colaborador}/`).
+   Un tamaño con pocas fotos usa la plantilla de las mismas proporciones, escalada; si no hay ninguna, esa foto no se
+   publica (en el ensayo con CL2-2600018, 3 de 20 fotos de tamaños sueltos). Si un colaborador cambia su marca,
+   se borra su carpeta y se aprende otra vez.
+2. **Limpieza de cada foto.** Se resta la «G» (`I = (J − 255·α)/(1 − α)`). Lo que no tiene nada debajo (el logotipo
+   opaco, el borde suave de la «G» y los píxeles quemados a blanco) lo rellena IOPaint en nuestro servidor, y solo se
+   pegan esos píxeles. El original se guarda en privado.
+3. **Aprobación sola.** Con la casilla, cada foto limpia pasa a ser la pública en el momento, con las marcas de CLARTO en
+   el lugar de las del colaborador. La que falla se oculta.
+4. **Textos propios de CLARTO.** Antes de publicar, el redactor SEO de los anuncios (#93) reescribe el castellano del
+   colaborador con sus propias palabras (palabra clave: tipo + operación + zona, título y descripción SEO) y lo traduce
+   al inglés, turco y valenciano. Sus borradores importados se descartan: su texto nunca llega a la web.
+5. **Publicación.** Cuando las fotos están listas (al menos una pública) y el castellano reescrito, el inmueble pasa a
+   **disponible** y queda en el registro («publicado_automaticamente»).
+6. **Reintentos.** Lo que no esté listo (cuota de la IA, una foto que falló) se reintenta tras cada importación diaria.
+   Las **bajas** ya eran automáticas.
+
+**Ojo con la IA de textos:** hoy es un modelo gratuito de OpenRouter con límite de cuota. Con 20 inmuebles de golpe puede
+quedarse corta y algunos tardarán un día más en publicarse. Si quieres que salgan todos el mismo día, hace falta un
+modelo de pago (céntimos por inmueble).
 
 ## Preguntas que tienes que contestar tú
 
@@ -181,6 +219,8 @@ fotos (unas 20 por inmueble, desde el almacenamiento de su CRM). Las pasadas sig
 2. Con el acuerdo firmado, rellenar la sección del colaborador con la configuración de arriba y la fecha de la autorización.
 3. Pulsar «Importar ahora» una vez y revisar el resultado: leídos, fuera del ámbito, avisos de duplicado y fotos.
 4. Si el acuerdo lo permite: marcar «Autoriza a retirar sus marcas de agua» y aprobar las fotos limpias.
+5. Para el proceso sin supervisión: marcar también «Publicar automáticamente» (ver «Proceso automático»). Necesita la
+   migración `2026_12_28_000001`.
 
 ## Archivos
 
@@ -199,6 +239,14 @@ fotos (unas 20 por inmueble, desde el almacenamiento de su CRM). Las pasadas sig
   - `CatalogoController` y `config/catalogo.php`: marca de CLARTO;
   - `lang/{es,en}/importacion.php`;
   - la suite.
+- Proceso automático (marcas de agua y publicación):
+  - nuevos `WatermarkTemplate` (plantilla y resta exacta) y `AutoPublish` (textos con IA y publicación);
+  - `WatermarkRemoval`, `CleanWatermarkJob` y `PhotoCleanup` (limpieza con la plantilla, aprobación sola, fotos ocultas);
+  - `ClartoWatermark` y `public/brand/clarto-marca-agua{,-centro}.png` (marcas nuevas);
+  - `CatalogoController` y `PisosPayload` (marcas en su sitio; nunca una foto con marca del colaborador);
+  - `CollaboratorImports` (reintentos tras cada pasada),
+    `CollaboratorImportUi` (casilla), `config/importacion.php` (`min_fotos`);
+  - migración `2026_12_28_000001_automatic_watermarks_and_publication`.
 - Referencias:
   - `app/Support/PropertyReferences.php` y la migración `2026_12_25_000001_add_clarto_property_references`;
   - `Collaborator` (código `CLn`), `CollaboratorImports` y `SearchRequests` (referencia `CLn` al crear);
@@ -220,7 +268,7 @@ fotos (unas 20 por inmueble, desde el almacenamiento de su CRM). Las pasadas sig
 
 ## Prueba
 
-`php artisan clarto:importacion-prueba` pasa de 74 a 89 comprobaciones. Las nuevas usan **datos ficticios con la forma
+`php artisan clarto:importacion-prueba` pasa de 74 a 89 comprobaciones (94 con el proceso automático). Las nuevas usan **datos ficticios con la forma
 grabada de la web real**, sin llamar nunca a grocasa.com:
 - ámbito: municipios con barra y paréntesis, código postal por prefijo, provincia con y sin tilde, operación, tipo y precio;
 - sitemap con etiquetas partidas;
@@ -233,6 +281,10 @@ grabada de la web real**, sin llamar nunca a grocasa.com:
 - ni teléfono ni oficina, y la marca fuera de los textos públicos;
 - posible duplicado con un inmueble propio;
 - marca de CLARTO solo en la copia servida;
+- proceso automático, con fotos ficticias que llevan una marca translúcida central (α 0,4) y un logotipo opaco: la
+  plantilla los encuentra, la resta deja la habitación a 5 niveles de media de la foto sin marca (60 con marca) y fuera
+  no cambia ni un píxel; las marcas de CLARTO van en su sitio; una foto sin limpiar no se sirve; con la casilla, textos
+  propios en los tres idiomas y el inmueble disponible, sin usar el texto del colaborador;
 - baja confirmada: la que sigue publicada se mantiene y la que da 404 se retira sin borrar;
 - alarma por cambio de estructura con aviso al responsable;
 - ámbito reducido que retira lo que queda fuera sin volver a pedirlo;

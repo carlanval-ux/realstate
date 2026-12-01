@@ -1,0 +1,153 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Collaborators\Import;
+
+use App\Ai\AiUnavailable;
+use App\Ai\PropertyTextWriter;
+use App\Collaborators\Collaborator;
+use App\Models\PropertyText;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Liberu\RealEstate\MediaAndDocuments\Models\MediaDocument;
+use Liberu\RealEstate\Properties\Domain\PropertyStatus;
+use Liberu\RealEstate\Properties\Models\Property;
+
+/**
+ * «Publicar automáticamente» on a collaborator (owner, 01/12/2026: «un proceso 100 % automatizado sin supervisión,
+ * tanto el alta como la baja»; «que se nos genere una [descripción] nueva con potencia SEO y que no evoque a la del
+ * colaborador»). An imported draft goes public by itself once:
+ *
+ * 1. its photos are ready: every photo that carried the collaborator's mark is cleaned (WatermarkRemoval, approved at
+ *    once) or hidden from the catalog, and at least one photo is public;
+ * 2. CLARTO's own texts are public: the SEO writer of the listings (PropertyTextWriter::autoTranslate) rewrites the
+ *    collaborator's Castilian in its own words and translates it into en, tr and va BEFORE the property goes public, so
+ *    the collaborator's wording is never shown (its imported drafts are discarded too).
+ *
+ * Retirements were automatic already (CollaboratorImports::retireUnseen). Whatever is not ready yet (AI quota, a photo
+ * that failed) is tried again after every import run (sweep), so nothing waits for a person.
+ */
+final class AutoPublish implements ShouldQueue
+{
+    use Dispatchable;
+    use Queueable;
+
+    /** Three AI answers in a row (es, en, tr). ponytail: above retry_after (90 s), safe with staging's single worker. */
+    public int $timeout = 240;
+
+    public int $tries = 1;
+
+    public function __construct(public readonly int $propertyId) {}
+
+    public function handle(): void
+    {
+        if (($property = Property::query()->find($this->propertyId)) !== null) {
+            self::attempt($property);
+        }
+    }
+
+    public static function enabled(Property $property): bool
+    {
+        $row = ImportedProperty::query()->where('property_id', $property->getKey())->where('team_id', $property->team_id)->first();
+
+        return $row !== null && (bool) CollaboratorImport::query()->where('collaborator_id', $row->collaborator_id)->value('auto_publish');
+    }
+
+    public static function dispatchIfDraft(Property $property): void
+    {
+        if ($property->status === PropertyStatus::Draft && self::enabled($property)) {
+            self::dispatch($property->getKey());
+        }
+    }
+
+    /** After every import run: retry what failed and publish what is ready, for this collaborator's drafts. */
+    public static function sweep(CollaboratorImport $import): void
+    {
+        if (! $import->auto_publish) {
+            return;
+        }
+        ImportedProperty::query()->where('collaborator_id', $import->collaborator_id)->where('status', ImportedProperty::ACTIVE)->with('property')->get()
+            ->each(function (ImportedProperty $row): void {
+                $property = $row->property;
+                if ($property === null || $property->status !== PropertyStatus::Draft) {
+                    return;
+                }
+                if (isset($row->review['fotos']) && WatermarkRemoval::refusal($property) === null) {
+                    rescue(fn () => WatermarkRemoval::request($property), report: false);   // photos that failed or arrived since
+                }
+                self::dispatchIfDraft($property);
+            });
+    }
+
+    /** @return string what happened: publicado | fotos | textos | no */
+    public static function attempt(Property $property): string
+    {
+        if ($property->status !== PropertyStatus::Draft || ! self::enabled($property)) {
+            return 'no';
+        }
+        if (! self::photosReady($property)) {
+            return 'fotos';
+        }
+        if (! self::textsReady($property)) {
+            return 'textos';
+        }
+        // Already translated into every language: the «saved» hook must not queue the same translation again.
+        PropertyTextWriter::$publishing = collect(PropertyText::TRANSLATIONS)->every(fn (string $locale): bool => PropertyText::query()
+            ->where('property_id', $property->getKey())->where('locale', $locale)->where('status', PropertyText::APPROVED)->exists());
+        try {
+            $property->forceFill(['status' => PropertyStatus::Available])->save();
+        } finally {
+            PropertyTextWriter::$publishing = false;
+        }
+        Collaborator::log($property, 'publicado_automaticamente', ['referencia' => $property->reference()]);
+
+        return 'publicado';
+    }
+
+    private static function photosReady(Property $property): bool
+    {
+        if (PhotoCleanup::query()->where('property_id', $property->getKey())->whereIn('status', [PhotoCleanup::PENDING, PhotoCleanup::PROCESSING])->exists()) {
+            return false;
+        }
+        $row = ImportedProperty::query()->where('property_id', $property->getKey())->first();
+        $marked = isset($row?->review['fotos']);
+        $public = 0;
+        foreach (WatermarkRemoval::importedPhotos($property) as $doc) {
+            if (data_get($doc->metadata, 'marca_agua_sin_retirar')) {
+                continue;   // hidden from the catalog
+            }
+            if ($marked && ! data_get($doc->metadata, 'marca_agua_retirada')) {
+                return false;   // still carries the collaborator's mark and is not hidden: wait for its cleanup
+            }
+            $public++;
+        }
+
+        return $public > 0 || MediaDocument::query()->where('property_id', $property->getKey())->where('kind', 'photo')->get()
+            ->contains(fn (MediaDocument $d): bool => blank(data_get($d->metadata, 'origen')));   // or a photo of the team
+    }
+
+    private static function textsReady(Property $property): bool
+    {
+        // The collaborator's own wording never goes public: its imported texts go (drafts, or one approved as it came),
+        // and its Castilian is rewritten; the writer then fills every language.
+        PropertyText::query()->where('property_id', $property->getKey())->where('source', 'importado')->delete();
+        if (PropertyTextWriter::importedOriginal($property) !== null) {
+            try {
+                PropertyTextWriter::make()->autoTranslate($property);
+            } catch (AiUnavailable $e) {
+                // Castilian may be rewritten already; missing translations follow once it is public (TranslatePropertyTexts).
+                Collaborator::log($property, 'publicacion_automatica_pendiente', ['motivo' => $e->getMessage()]);
+            }
+            $property->refresh();
+        }
+        if (PropertyTextWriter::importedOriginal($property) !== null || blank($property->title) || blank($property->description)) {
+            Collaborator::log($property, 'publicacion_automatica_pendiente', ['motivo' => 'texto del colaborador sin reescribir']);
+
+            return false;
+        }
+
+        return true;
+    }
+}

@@ -57,7 +57,7 @@ final class CollaboratorImport extends Model
 
     protected function casts(): array
     {
-        return ['feed_mapping' => 'array', 'scope' => 'array', 'last_counts' => 'array', 'authorized_at' => 'date', 'last_run_at' => 'datetime', 'requested_at' => 'datetime', 'watermark_removal_allowed' => 'boolean'];
+        return ['feed_mapping' => 'array', 'scope' => 'array', 'last_counts' => 'array', 'authorized_at' => 'date', 'last_run_at' => 'datetime', 'requested_at' => 'datetime', 'watermark_removal_allowed' => 'boolean', 'auto_publish' => 'boolean'];
     }
 
     /** Settings changes (not run bookkeeping) go to the collaborators' audit log; the authorization date shown in full. */

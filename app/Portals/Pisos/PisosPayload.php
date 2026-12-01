@@ -96,7 +96,7 @@ final class PisosPayload
         $width = max((array) config('catalogo.anchos_foto', [1600]));
 
         return MediaDocument::query()->where('property_id', $p->getKey())->where('team_id', $p->team_id)
-            ->where('kind', 'photo')->orderBy('sort_order')->orderBy('id')->get()
+            ->where('kind', 'photo')->whereNull('metadata->marca_agua_sin_retirar')->orderBy('sort_order')->orderBy('id')->get()
             ->values()->map(fn (MediaDocument $d, int $i): array => ['url' => CatalogoController::photoUrl($d, $width), 'orden' => $i + 1])->all();
     }
 

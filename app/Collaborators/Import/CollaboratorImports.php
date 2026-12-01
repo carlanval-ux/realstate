@@ -139,6 +139,8 @@ final class CollaboratorImports
                 self::alert($import, $collaborator, $alarm);
             }
 
+            rescue(fn () => AutoPublish::sweep($import), report: true);   // «Publicar automáticamente»: retry and publish what is ready
+
             return self::finish($import, $status, implode("\n", array_unique($notes)), $counts);
         } catch (Throwable $e) {
             report($e);

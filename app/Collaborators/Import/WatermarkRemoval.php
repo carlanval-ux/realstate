@@ -20,11 +20,14 @@ use Throwable;
  * says «Autoriza a retirar sus marcas de agua de las fotos» (+ the written authorization date), only on the photos
  * imported from that collaborator, never on CLARTO's own photos or anything else.
  *
- * Engine: IOPaint/LaMa in its own container on the internal network (config importacion.marcas_agua.url), CPU, one
- * image at a time on the low-priority queue «marcas-agua»; no photo leaves the server, no paid API. The mask comes from
- * WatermarkCheck (the mark repeated in the same place). The model's output is pasted back ONLY inside the mask: every
- * pixel outside it is the original's. The original is kept on the private disk; the cleaned photo becomes the public
- * one only when staff approve it in the property's photo review (side by side). Every step is logged.
+ * Engine (owner, 01/12/2026: «debe ser automático»): WatermarkTemplate learns the collaborator's mark from its own
+ * photos and subtracts it exactly; only what has nothing under it (the opaque logo, the mark's soft edge, pixels clipped
+ * to white) goes to IOPaint/LaMa in its own container on the internal network (config importacion.marcas_agua.url),
+ * one image at a time on the low-priority queue «marcas-agua»; no photo leaves the server, no paid API. The model's
+ * output is pasted back ONLY inside its mask. The original is kept on the private disk. With «Publicar
+ * automáticamente» on the collaborator, the cleaned photo becomes the public one at once (AutoPublish); otherwise
+ * staff approve it in the property's photo review (side by side). A photo that could not be cleaned is hidden from
+ * the public catalog until it is. Every step is logged.
  */
 final class WatermarkRemoval
 {
@@ -60,27 +63,25 @@ final class WatermarkRemoval
             throw new RuntimeException($refusal);
         }
         $row = ImportedProperty::query()->where('property_id', $property->getKey())->firstOrFail();
-        $docs = self::importedPhotos($property);
-        $mask = WatermarkCheck::mask($docs->pluck('path')->all());
-        if ($mask === null) {
-            throw new RuntimeException(__('importacion.cleanup.no_mask'));
-        }
+        $docs = self::importedPhotos($property)->reject(fn (MediaDocument $d): bool => (bool) data_get($d->metadata, 'marca_agua_retirada'));
         $queued = 0;
         foreach ($docs as $doc) {
             if (PhotoCleanup::query()->where('media_document_id', $doc->getKey())->whereIn('status', PhotoCleanup::OPEN)->exists()) {
                 continue;
             }
             $cleanup = PhotoCleanup::query()->create(['team_id' => $property->team_id, 'property_id' => $property->getKey(), 'media_document_id' => $doc->getKey(),
-                'collaborator_id' => $row->collaborator_id, 'status' => PhotoCleanup::PENDING, 'mask' => $mask, 'requested_by' => auth()->id()]);
+                'collaborator_id' => $row->collaborator_id, 'status' => PhotoCleanup::PENDING, 'requested_by' => auth()->id()]);
             CleanWatermarkJob::dispatch($cleanup->id)->onQueue(self::QUEUE);
             $queued++;
         }
-        Collaborator::log($property, 'marca_agua_solicitada', ['colaborador' => $row->collaborator_id, 'fotos' => $queued, 'mascara' => $mask]);
+        if ($queued > 0) {
+            Collaborator::log($property, 'marca_agua_solicitada', ['colaborador' => $row->collaborator_id, 'fotos' => $queued]);
+        }
 
         return $queued;
     }
 
-    /** The queued work: original to the private disk, inpainting, paste-back inside the mask only. */
+    /** The queued work: original to the private disk, exact subtraction, inpainting of what is left, paste-back inside its mask only. */
     public static function process(PhotoCleanup $cleanup): void
     {
         $property = $cleanup->property;
@@ -90,6 +91,7 @@ final class WatermarkRemoval
         }
         if (($refusal = self::refusal($property)) !== null || blank(data_get($doc->metadata, 'origen'))) {
             $cleanup->forceFill(['status' => PhotoCleanup::ERROR, 'error' => $refusal ?? __('importacion.cleanup.refusals.not_imported')])->save();
+            self::hide($doc);
 
             return;
         }
@@ -107,28 +109,49 @@ final class WatermarkRemoval
             $bytes = (string) $private->get((string) $cleanup->original_path);
             $image = @imagecreatefromstring($bytes) ?: throw new RuntimeException(__('importacion.cleanup.errors.no_photo'));
             [$width, $height] = [imagesx($image), imagesy($image)];
-            $boxes = self::pixelBoxes($cleanup->mask ?? [], $width, $height);
+            $template = WatermarkTemplate::for($cleanup->collaborator_id, $width, $height)
+                ?? throw new RuntimeException(__('importacion.cleanup.errors.no_template', ['size' => "{$width}×{$height}"]));
+            ['image' => $image, 'inpaint' => $mask] = WatermarkTemplate::subtract($image, $template);
 
-            $response = Http::timeout((int) config('importacion.marcas_agua.timeout', 75))->acceptJson()
-                ->post(rtrim((string) config('importacion.marcas_agua.url'), '/').'/api/v1/inpaint', [
-                    'image' => base64_encode($bytes),
-                    'mask' => base64_encode(self::png(self::maskImage($boxes, $width, $height))),
-                    'hd_strategy' => 'Crop', 'hd_strategy_crop_margin' => 128, 'hd_strategy_crop_trigger_size' => 800,
-                ])->throw();
-            $result = @imagecreatefromstring($response->body()) ?: throw new RuntimeException(__('importacion.cleanup.errors.bad_answer'));
-            throw_if(imagesx($result) !== $width || imagesy($result) !== $height, new RuntimeException(__('importacion.cleanup.errors.bad_answer')));
-
-            // Only the masked boxes come from the model; everything else stays the original's, pixel for pixel.
-            foreach ($boxes as [$x0, $y0, $x1, $y1]) {
-                imagecopy($image, $result, $x0, $y0, $x0, $y0, $x1 - $x0, $y1 - $y0);
+            if ($mask !== null) {
+                $response = Http::timeout((int) config('importacion.marcas_agua.timeout', 75))->acceptJson()
+                    ->post(rtrim((string) config('importacion.marcas_agua.url'), '/').'/api/v1/inpaint', [
+                        'image' => base64_encode(self::png($image)),
+                        'mask' => base64_encode(self::png($mask)),
+                        'hd_strategy' => 'Crop', 'hd_strategy_crop_margin' => 128, 'hd_strategy_crop_trigger_size' => 800,
+                    ])->throw();
+                $result = @imagecreatefromstring($response->body()) ?: throw new RuntimeException(__('importacion.cleanup.errors.bad_answer'));
+                throw_if(imagesx($result) !== $width || imagesy($result) !== $height, new RuntimeException(__('importacion.cleanup.errors.bad_answer')));
+                // Only the masked pixels come from the model; everything else is the subtraction's (outside the mark: the original's).
+                [$x0, $y0, $x1, $y1] = $template['meta']['area'];
+                for ($y = max(0, $y0 - 3); $y <= min($height - 1, $y1 + 3); $y++) {
+                    for ($x = max(0, $x0 - 3); $x <= min($width - 1, $x1 + 3); $x++) {
+                        if ((imagecolorat($mask, $x, $y) & 255) > 0) {
+                            imagesetpixel($image, $x, $y, imagecolorat($result, $x, $y));
+                        }
+                    }
+                }
             }
             $cleaned = $dir.'/'.$doc->getKey().'-limpia.png';   // lossless: the untouched area keeps the original pixels
             $private->put($cleaned, self::png($image));
-            $cleanup->forceFill(['status' => PhotoCleanup::READY, 'cleaned_path' => $cleaned])->save();
+            $cleanup->forceFill(['status' => PhotoCleanup::READY, 'cleaned_path' => $cleaned, 'placement' => WatermarkTemplate::placement($template['meta'])])->save();
             Collaborator::log($property, 'marca_agua_procesada', ['foto' => $doc->getKey(), 'limpieza' => $cleanup->id]);
+            if (AutoPublish::enabled($property)) {
+                self::approve($cleanup);
+            }
         } catch (Throwable $e) {
             $cleanup->forceFill(['status' => PhotoCleanup::ERROR, 'error' => Str::limit($e->getMessage(), 500)])->save();
+            self::hide($doc);
             Collaborator::log($property, 'marca_agua_error', ['foto' => $doc->getKey(), 'limpieza' => $cleanup->id, 'error' => Str::limit($e->getMessage(), 200)]);
+        }
+        AutoPublish::dispatchIfDraft($property);   // the last photo of the listing done: it may go public now
+    }
+
+    /** A photo still carrying the collaborator's mark never reaches the public catalog (CatalogoController). */
+    private static function hide(MediaDocument $doc): void
+    {
+        if (! data_get($doc->metadata, 'marca_agua_retirada')) {
+            $doc->forceFill(['metadata' => array_merge((array) $doc->metadata, ['marca_agua_sin_retirar' => true])])->save();
         }
     }
 
@@ -142,7 +165,9 @@ final class WatermarkRemoval
         $path = 'inmuebles/importados/'.$cleanup->collaborator_id.'/'.$doc->getKey().'-'.now()->format('YmdHis').'-limpia.png';
         $public->put($path, (string) Storage::disk('local')->get((string) $cleanup->cleaned_path));
         $old = (string) $doc->path;
-        $doc->forceFill(['path' => $path, 'metadata' => array_merge((array) $doc->metadata, ['marca_agua_retirada' => true, 'original_privado' => $cleanup->original_path])])->save();
+        $metadata = array_merge((array) $doc->metadata, ['marca_agua_retirada' => true, 'original_privado' => $cleanup->original_path, 'marca_clarto' => $cleanup->placement]);
+        unset($metadata['marca_agua_sin_retirar']);
+        $doc->forceFill(['path' => $path, 'metadata' => $metadata])->save();
         if ($old !== $path && str_starts_with($old, 'inmuebles/importados/')) {
             $public->delete($old);   // the watermarked copy leaves the public disk; the original is on the private one
         }
@@ -164,30 +189,6 @@ final class WatermarkRemoval
     {
         return MediaDocument::query()->where('property_id', $property->getKey())->where('kind', 'photo')->orderBy('sort_order')->get()
             ->filter(fn (MediaDocument $d): bool => filled(data_get($d->metadata, 'origen')))->values();
-    }
-
-    /**
-     * @param  list<array{0: float, 1: float, 2: float, 3: float}>  $mask
-     * @return list<array{0: int, 1: int, 2: int, 3: int}>
-     */
-    public static function pixelBoxes(array $mask, int $width, int $height): array
-    {
-        return array_values(array_filter(array_map(fn (array $b): array => [
-            max(0, (int) floor($b[0] * $width)), max(0, (int) floor($b[1] * $height)),
-            min($width, (int) ceil($b[2] * $width)), min($height, (int) ceil($b[3] * $height)),
-        ], $mask), fn (array $b): bool => $b[2] > $b[0] && $b[3] > $b[1]));
-    }
-
-    /** @param list<array{0: int, 1: int, 2: int, 3: int}> $boxes white = inpaint (IOPaint convention) */
-    private static function maskImage(array $boxes, int $width, int $height): GdImage
-    {
-        $mask = imagecreatetruecolor($width, $height);
-        $white = imagecolorallocate($mask, 255, 255, 255);
-        foreach ($boxes as [$x0, $y0, $x1, $y1]) {
-            imagefilledrectangle($mask, $x0, $y0, $x1 - 1, $y1 - 1, $white);
-        }
-
-        return $mask;
     }
 
     private static function png(GdImage $image): string

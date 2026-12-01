@@ -25,7 +25,9 @@ return [
     // the internal network. Empty URL = feature off (photos keep the «revisar fotos» flag).
     'marcas_agua' => [
         'url' => env('IOPAINT_URL'),
-        'timeout' => (int) env('IOPAINT_TIMEOUT', 75),   // seconds per photo; the job gives up at 85 s
+        'timeout' => (int) env('IOPAINT_TIMEOUT', 75),   // seconds per IOPaint answer
+        // Photos of one size needed to learn a collaborator's mark (WatermarkTemplate); fewer → the template of the same proportions.
+        'min_fotos' => (int) env('MARCAS_AGUA_MIN_FOTOS', 15),
     ],
 
     // Who reads pages without JSON-LD / OpenGraph data (App\Collaborators\Import\ListingAi) and its free model

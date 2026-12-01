@@ -14,8 +14,10 @@ use App\Collaborators\Import\ImportHttp;
 use App\Collaborators\Import\ImportScope;
 use App\Collaborators\Import\ListingAi;
 use App\Collaborators\Import\PhotoCleanup;
-use App\Collaborators\Import\WatermarkCheck;
+use App\Ai\Contracts\TextCompleter;
+use App\Collaborators\Import\AutoPublish;
 use App\Collaborators\Import\WatermarkRemoval;
+use App\Collaborators\Import\WatermarkTemplate;
 use App\Filament\Collaborators\PropertyPhotoCleanups;
 use App\Filament\Resources\CollaboratorResource\Pages\EditCollaborator;
 use App\Filament\PropertyPortals;
@@ -125,6 +127,12 @@ final class TestCollaboratorImport extends Command
                 }
             }
             $private = Storage::disk('local');
+            foreach ($this->collaborators as $id) {
+                $private->deleteDirectory('marcas-agua/plantillas/'.$id);   // fictitious collaborators only
+            }
+            if ($private->exists('marcas-agua/plantillas') && $private->allFiles('marcas-agua/plantillas') === []) {
+                $private->deleteDirectory('marcas-agua/plantillas');
+            }
             foreach ($this->cleanedProperties as [$teamId, $propertyId]) {
                 $private->deleteDirectory("marcas-agua/{$teamId}/{$propertyId}");
                 foreach (["marcas-agua/{$teamId}", 'marcas-agua'] as $dir) {
@@ -561,19 +569,29 @@ final class TestCollaboratorImport extends Command
             && WatermarkRemoval::refusal($manual) === __('importacion.cleanup.refusals.not_imported') && $refused($manual) && $calls() === 0);
 
         $settings->forceFill(['watermark_removal_allowed' => true])->save();
-        $mask = WatermarkCheck::mask(WatermarkRemoval::importedPhotos($a)->pluck('path')->all()) ?? [];
-        $this->check('máscara: la marca detectada está en la esquina inferior derecha', count($mask) >= 1 && $mask[0][0] > 0.6 && $mask[0][1] > 0.6, json_encode($mask));
+        config(['importacion.marcas_agua.min_fotos' => 10]);   // the fictitious listing has 12 photos of one size
         $publicBefore = WatermarkRemoval::importedPhotos($a)->pluck('path', 'id')->all();
         $queued = WatermarkRemoval::request($a);
         $cleanups = PhotoCleanup::query()->where('property_id', $a->id)->get();
         $this->check('autorizado: las fotos importadas (no la del equipo) van a la cola «marcas-agua» y quedan listas para revisar',
             $queued === count($publicBefore) && $queued === 12 && $cleanups->every(fn (PhotoCleanup $c): bool => $c->status === PhotoCleanup::READY) && $calls() === 12,
             json_encode($cleanups->pluck('error', 'status')));
+        $template = WatermarkTemplate::for($inmo->id, 320, 240);
+        $meta = $template['meta'] ?? [];
+        $this->check('plantilla aprendida de sus propias fotos: la marca translúcida del centro (α≈0,4) y el logotipo opaco de la esquina',
+            ($meta['ok'] ?? false) && abs((float) ($meta['core'] ?? 0) - 0.4) < 0.05 && ($meta['logo'][0] ?? 0) >= 265 && ($meta['logo'][1] ?? 0) >= 210
+            && abs(($meta['g'][0] + $meta['g'][2]) / 2 - 160) < 12 && abs(($meta['g'][1] + $meta['g'][3]) / 2 - 120) < 12,
+            json_encode(array_intersect_key($meta, array_flip(['ok', 'fotos', 'core', 'g', 'logo', 'area']))));
         $first = $cleanups->first();
         $private = Storage::disk('local');
-        [$inside, $outsideSame, $outside] = $this->compare((string) $private->get((string) $first?->original_path), (string) $private->get((string) $first?->cleaned_path), $first?->mask ?? []);
-        $this->check('resultado: cambia dentro de la máscara y fuera queda idéntico al original (pixel a pixel)', $inside > 0.5 && $outside > 0 && $outsideSame === $outside,
-            "dentro distinto {$inside}, fuera iguales {$outsideSame}/{$outside}");
+        $firstDoc = MediaDocument::query()->find($first?->media_document_id);
+        [$marked, $cleaned, $outsideSame, $outside] = $this->compare((string) $private->get((string) $first?->original_path), (string) $private->get((string) $first?->cleaned_path),
+            $this->photo((string) data_get($firstDoc?->metadata, 'origen'), false), $meta['area'] ?? [0, 0, 0, 0]);
+        $this->check('resta exacta: bajo la marca vuelve la habitación (diferencia media con la foto sin marca '.round($cleaned, 1).' frente a '.round($marked, 1).' con marca); fuera, idéntica al original',
+            $marked > 30 && $cleaned < 8 && $outside > 0 && $outsideSame === $outside, "fuera iguales {$outsideSame}/{$outside}");
+        $this->check('dónde van las marcas de CLARTO: el isotipo sobre la marca central, con su alto; el logotipo en el recuadro del logotipo del colaborador',
+            abs(($first?->placement['centro'][0] ?? 0) - 0.5) < 0.04 && abs(($first?->placement['centro'][1] ?? 0) - 0.5) < 0.05 && ($first?->placement['centro'][2] ?? 0) > 0.4
+            && ($first?->placement['logo'][0] ?? 0) > 0.8 && ($first?->placement['logo'][3] ?? 0) > 0.9, json_encode($first?->placement));
         $this->check('el original se guarda en el disco privado; la foto pública no cambia hasta aprobarla',
             $private->exists((string) $first?->original_path) && ! str_starts_with((string) $first?->original_path, 'inmuebles/')
             && WatermarkRemoval::importedPhotos($a)->pluck('path', 'id')->all() === $publicBefore);
@@ -603,35 +621,98 @@ final class TestCollaboratorImport extends Command
             && DB::table('activity_log')->where('event', 'marca_agua_aprobada')->where('subject_id', $a->id)->count() === 12
             && DB::table('activity_log')->where('event', 'marca_agua_solicitada')->where('subject_id', $a->id)->exists());
         $file = app(\App\Http\Controllers\CatalogoController::class)->foto((int) $doc?->id, (int) config('catalogo.anchos_foto')[0]);
-        $this->check('el catálogo sirve la foto limpia (WebP)', $file->headers->get('Content-Type') === 'image/webp');
+        $this->check('el catálogo sirve la foto limpia (WebP) con las marcas de CLARTO en el lugar de las del colaborador',
+            $file->headers->get('Content-Type') === 'image/webp' && (MediaDocument::query()->find($doc?->id)?->metadata['marca_clarto']['centro'] ?? null) !== null);
         foreach (glob(storage_path('app/catalogo-cache').'/'.$doc?->id.'-*') ?: [] as $cached) {
             @unlink($cached);
         }
         $this->cleanedProperties[] = [$a->team_id, $a->id];
+
+        // A photo that could not be cleaned never reaches the public catalog.
+        $last = WatermarkRemoval::importedPhotos($a)->last();
+        $last?->forceFill(['metadata' => array_merge((array) $last->metadata, ['marca_agua_sin_retirar' => true])])->save();
+        try {
+            app(\App\Http\Controllers\CatalogoController::class)->foto((int) $last?->id, (int) config('catalogo.anchos_foto')[0]);
+            $hidden = false;
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            $hidden = $e->getStatusCode() === 404;
+        }
+        $this->check('una foto que no se pudo limpiar no se sirve en el catálogo', $hidden);
+
+        // «Publicar automáticamente»: CLARTO's own texts from the data, approved, and the property goes public by itself.
+        $written = [];
+        app()->bind(TextCompleter::class, function () use (&$written): TextCompleter {
+            return new class($written) implements TextCompleter
+        {
+            /** @param list<string> $written */
+            public function __construct(private array &$written) {}
+
+            public function complete(string $task, string $system, string $user): array
+            {
+                $this->written[] = $user;
+
+                return ['model' => 'prueba/simulado', 'content' => (string) json_encode($task === 'writing'
+                    ? ['title' => 'Piso en venta en Pueblo Ficticio', 'summary' => 'Vivienda en venta en Pueblo Ficticio.', 'description' => 'Texto propio de CLARTO escrito a partir de los datos.',
+                        'seo_title' => 'Piso en venta en Pueblo Ficticio', 'seo_description' => 'Descubre este piso en venta en Pueblo Ficticio.']
+                    : ['title' => 'Flat for sale in Pueblo Ficticio', 'summary' => 'Home for sale.', 'description' => 'CLARTO text.', 'seo_title' => 'Flat for sale', 'seo_description' => 'See it.'])];
+            }
+
+            public function missingConfiguration(): ?string
+            {
+                return null;
+            }
+            };
+        });
+        $a->forceFill(['status' => PropertyStatus::Draft])->save();   // an earlier scenario published it by hand
+        $collaboratorText = (string) $a->refresh()->description;
+        $before = AutoPublish::attempt($a);
+        $settings->forceFill(['auto_publish' => true])->save();
+        AutoPublish::dispatchIfDraft($a->refresh());   // through the queue, as the photo cleanup does
+        $published = $a->refresh()->status === PropertyStatus::Available ? 'publicado' : AutoPublish::attempt($a);
+        $es = PropertyText::query()->where('property_id', $a->id)->where('locale', 'es')->where('status', PropertyText::APPROVED)->first();
+        $this->check('publicar automáticamente: solo con la casilla; textos propios de CLARTO (castellano reescrito, inglés, turco y valenciano) publicados y el inmueble disponible',
+            $before === 'no' && $published === 'publicado' && $a->refresh()->status === PropertyStatus::Available && $es?->seo_title === 'Piso en venta en Pueblo Ficticio'
+            && PropertyText::query()->where('property_id', $a->id)->where('status', PropertyText::APPROVED)->whereIn('locale', PropertyText::TRANSLATIONS)->count() === count(PropertyText::TRANSLATIONS)
+            && PropertyText::query()->where('property_id', $a->id)->where('source', 'importado')->doesntExist(),
+            json_encode(['antes' => $before, 'ahora' => $published, 'estado' => $a->status?->value, 'es' => $es?->seo_title,
+                'textos' => PropertyText::query()->where('property_id', $a->id)->get()->map(fn (PropertyText $t): string => "{$t->locale}:{$t->status}:{$t->source}")->all()], JSON_UNESCAPED_UNICODE));
+        $this->check('la descripción publicada es la reescrita, nunca el texto del colaborador',
+            $a->description !== $collaboratorText && ($written[0] ?? '') !== '' && ($collaboratorText === '' || ! str_contains((string) $a->description, Str::limit($collaboratorText, 60, ''))));
+        app()->forgetInstance(TextCompleter::class);
     }
 
     /**
-     * @param  list<array{0: float, 1: float, 2: float, 3: float}>  $mask
-     * @return array{0: float, 1: int, 2: int} share of changed pixels inside, identical pixels outside, pixels outside (sampled)
+     * Under the fictitious ring (its inner band, away from the inpainted edges): mean luminance difference of the marked
+     * and of the cleaned photo against the same room without marks; outside the template's area: pixels identical to the
+     * original (sampled every 2 px).
+     *
+     * @param  array{0: int, 1: int, 2: int, 3: int}  $area
+     * @return array{0: float, 1: float, 2: int, 3: int}
      */
-    private function compare(string $original, string $cleaned, array $mask): array
+    private function compare(string $original, string $cleaned, string $unmarked, array $area): array
     {
-        $o = imagecreatefromstring($original);
-        $c = imagecreatefromstring($cleaned);
-        if (! $o || ! $c) {
-            return [0.0, 0, 1];
+        [$o, $c, $u] = [imagecreatefromstring($original), imagecreatefromstring($cleaned), imagecreatefromstring($unmarked)];
+        if (! $o || ! $c || ! $u) {
+            return [0.0, 99.0, 0, 1];
         }
-        $boxes = WatermarkRemoval::pixelBoxes($mask, imagesx($o), imagesy($o));
-        [$inChanged, $in, $outSame, $out] = [0, 0, 0, 0];
-        for ($y = 0; $y < imagesy($o); $y += 2) {
-            for ($x = 0; $x < imagesx($o); $x += 2) {
-                $inside = collect($boxes)->contains(fn (array $b): bool => $x >= $b[0] && $x < $b[2] && $y >= $b[1] && $y < $b[3]);
-                $same = (imagecolorat($o, $x, $y) & 0xFFFFFF) === (imagecolorat($c, $x, $y) & 0xFFFFFF);
-                $inside ? [$in++, $inChanged += $same ? 0 : 1] : [$out++, $outSame += $same ? 1 : 0];
+        $lum = fn ($im, int $x, int $y): float => ((imagecolorat($im, $x, $y) >> 16 & 255) * 299 + (imagecolorat($im, $x, $y) >> 8 & 255) * 587 + (imagecolorat($im, $x, $y) & 255) * 114) / 1000;
+        [$dm, $dc, $n, $outSame, $out] = [0.0, 0.0, 0, 0, 0];
+        for ($y = 0; $y < imagesy($o); $y++) {
+            for ($x = 0; $x < imagesx($o); $x++) {
+                $r = hypot($x - 160, $y - 120);
+                if ($r >= 46 && $r <= 48) {
+                    $dm += abs($lum($o, $x, $y) - $lum($u, $x, $y));
+                    $dc += abs($lum($c, $x, $y) - $lum($u, $x, $y));
+                    $n++;
+                }
+                if ($x % 2 === 0 && $y % 2 === 0 && ($x < $area[0] - 4 || $x > $area[2] + 4 || $y < $area[1] - 4 || $y > $area[3] + 4)) {
+                    $out++;
+                    $outSame += (imagecolorat($o, $x, $y) & 0xFFFFFF) === (imagecolorat($c, $x, $y) & 0xFFFFFF) ? 1 : 0;
+                }
             }
         }
 
-        return [$in > 0 ? $inChanged / $in : 0.0, $outSame, $out];
+        return [$n > 0 ? $dm / $n : 0.0, $n > 0 ? $dc / $n : 99.0, $outSame, $out];
     }
 
     /**
@@ -818,27 +899,51 @@ final class TestCollaboratorImport extends Command
     }
 
     /**
-     * A fictitious JPEG per URL (same bytes every time): random shapes; the Kyero listing A photos carry the same
-     * «logo» box in the bottom-right corner (simulated watermark); the web OG photo names the brand in a JPEG comment.
+     * A fictitious JPEG per URL (same bytes every time): random shapes; the Kyero listing A photos are a smooth room
+     * with a few objects carrying the collaborator's marks — a translucent white ring in the centre (α 0.4, like
+     * Grocasa's «G») and an opaque logo in the bottom-right corner — ($marked false: the same room without them);
+     * the web OG photo names the brand in a JPEG comment.
      */
-    private function photo(string $url): string
+    private function photo(string $url, bool $marked = true): string
     {
         static $cache = [];
-        if (isset($cache[$url])) {
-            return $cache[$url];
+        if (isset($cache[$url.$marked])) {
+            return $cache[$url.$marked];
         }
         mt_srand(crc32($url));
         $img = imagecreatetruecolor(320, 240);
-        imagefill($img, 0, 0, imagecolorallocate($img, mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255)));
-        for ($i = 0; $i < 14; $i++) {
-            $x = mt_rand(0, 300);
-            $y = mt_rand(0, 220);
-            imagefilledrectangle($img, $x, $y, $x + mt_rand(20, 140), $y + mt_rand(20, 100), imagecolorallocate($img, mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255)));
-        }
         if (str_contains($url, '/fic-a1-')) {
-            imagefilledrectangle($img, 248, 188, 316, 236, imagecolorallocate($img, 255, 255, 255));
-            imagestring($img, 3, 252, 195, 'INMO', imagecolorallocate($img, 0, 0, 0));
-            imagestring($img, 3, 252, 212, 'FICT.', imagecolorallocate($img, 0, 0, 0));
+            $base = mt_rand(40, 140);
+            for ($y = 0; $y < 240; $y++) {
+                $v = $base + intdiv($y, 3);
+                imageline($img, 0, $y, 319, $y, imagecolorallocate($img, $v, (int) ($v * 0.9), (int) ($v * 0.8)));
+            }
+            for ($i = 0; $i < 3; $i++) {
+                $x = mt_rand(0, 290);
+                $y = mt_rand(0, 210);
+                imagefilledrectangle($img, $x, $y, $x + mt_rand(8, 28), $y + mt_rand(8, 28), imagecolorallocate($img, mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255)));
+            }
+            if ($marked) {
+                for ($y = 60; $y <= 180; $y++) {
+                    for ($x = 100; $x <= 220; $x++) {
+                        $r = hypot($x - 160, $y - 120);
+                        if ($r >= 40 && $r <= 54) {
+                            $c = imagecolorat($img, $x, $y);
+                            [$cr, $cg, $cb] = array_map(fn (int $v): int => (int) round(0.4 * 255 + 0.6 * $v), [($c >> 16) & 255, ($c >> 8) & 255, $c & 255]);
+                            imagesetpixel($img, $x, $y, imagecolorallocate($img, $cr, $cg, $cb));
+                        }
+                    }
+                }
+                imagefilledrectangle($img, 270, 214, 309, 229, imagecolorallocate($img, 255, 255, 255));
+                imagestring($img, 2, 280, 215, 'IF', imagecolorallocate($img, 0, 0, 0));
+            }
+        } else {
+            imagefill($img, 0, 0, imagecolorallocate($img, mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255)));
+            for ($i = 0; $i < 14; $i++) {
+                $x = mt_rand(0, 300);
+                $y = mt_rand(0, 220);
+                imagefilledrectangle($img, $x, $y, $x + mt_rand(20, 140), $y + mt_rand(20, 100), imagecolorallocate($img, mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255)));
+            }
         }
         ob_start();
         imagejpeg($img, null, 90);
@@ -850,7 +955,7 @@ final class TestCollaboratorImport extends Command
             $bytes = substr($bytes, 0, 2)."\xFF\xFE".pack('n', strlen($comment) + 2).$comment.substr($bytes, 2);
         }
 
-        return $cache[$url] = $bytes;
+        return $cache[$url.$marked] = $bytes;
     }
 
     private function collaborator(int $teamId, User $staff, string $name): Collaborator

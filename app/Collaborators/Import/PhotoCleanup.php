@@ -23,6 +23,7 @@ use Liberu\RealEstate\Properties\Models\Property;
  * @property ?string $original_path
  * @property ?string $cleaned_path
  * @property ?string $error
+ * @property ?array<string, list<float>> $placement where CLARTO's marks go (WatermarkTemplate::placement)
  */
 final class PhotoCleanup extends Model
 {
@@ -47,7 +48,7 @@ final class PhotoCleanup extends Model
 
     protected function casts(): array
     {
-        return ['mask' => 'array', 'decided_at' => 'datetime'];
+        return ['mask' => 'array', 'placement' => 'array', 'decided_at' => 'datetime'];
     }
 
     public function document(): BelongsTo
