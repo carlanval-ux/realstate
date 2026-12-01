@@ -16,7 +16,10 @@ use Liberu\RealEstate\Properties\Models\Property;
 final class PropertyText extends Model
 {
     /** Languages offered to the website. es is the source and the fallback. */
-    public const LOCALES = ['es' => 'Español', 'en' => 'English', 'tr' => 'Türkçe'];
+    public const LOCALES = ['es' => 'Español', 'en' => 'English', 'tr' => 'Türkçe', 'va' => 'Valencià'];
+
+    /** Languages the Castilian is translated into (by hand from the panel, and automatically when it changes). */
+    public const TRANSLATIONS = ['en', 'tr', 'va'];
 
     /** Public text fields, in display order. */
     public const FIELDS = ['title', 'summary', 'description', 'seo_title', 'seo_description'];
@@ -32,6 +35,9 @@ final class PropertyText extends Model
 
     /** Typed or corrected by a person (an approved text is always reviewed by a person). */
     public const SOURCE_MANUAL = 'manual';
+
+    /** Published automatically by the AI when the Castilian changed, not reviewed by anyone: a new translation replaces it. */
+    public const SOURCE_AUTO = 'ia-auto';
 
     protected $table = 'clarto_property_texts';
 
@@ -51,7 +57,9 @@ final class PropertyText extends Model
     {
         // A person editing an AI draft (in the «Public texts» tab) turns it into their own text: a new AI proposal never replaces it.
         static::saving(function (self $text): void {
-            if ($text->exists && ! $text->machineWrite && $text->status === self::DRAFT && $text->source === self::SOURCE_AI && $text->isDirty(self::FIELDS)) {
+            // The same for an automatic translation already published: once a person touches it, it is theirs.
+            if ($text->exists && ! $text->machineWrite && $text->isDirty(self::FIELDS)
+                && (($text->status === self::DRAFT && $text->source === self::SOURCE_AI) || ($text->status === self::APPROVED && $text->source === self::SOURCE_AUTO))) {
                 $text->source = self::SOURCE_MANUAL;
             }
         });
@@ -80,8 +88,21 @@ final class PropertyText extends Model
     public static function reviewedTranslation(Property $property, string $locale): bool
     {
         return $locale !== 'es' && self::query()->where('property_id', $property->getKey())->where('locale', $locale)->where('status', self::APPROVED)
+            ->where(fn ($q) => $q->whereNull('source')->orWhere('source', '!=', self::SOURCE_AUTO))
             ->whereNull('review_required_at')->whereNotNull('title')->where('title', '!=', '')
             ->whereNotNull('description')->where('description', '!=', '')->exists();
+    }
+
+    /**
+     * Whether the automatic translation may write this language: nothing published yet, a previous automatic
+     * translation, or one made stale by a change in the Castilian. A current text by a person is kept.
+     */
+    public static function autoUpdatable(Property $property, string $locale): bool
+    {
+        $row = self::query()->where('property_id', $property->getKey())->where('locale', $locale)->where('status', self::APPROVED)->first();
+
+        return $row === null || $row->source === self::SOURCE_AUTO || $row->review_required_at !== null
+            || blank($row->title) || blank($row->description);
     }
 
     public static function flagTranslationsForReview(int $propertyId): void

@@ -48,6 +48,7 @@ final class ProviderSettings
             'translation_model' => ['type' => 'text', 'model' => AiSetting::class, 'attr' => 'translation_model', 'ai_models' => true],
             'paid_fallback_model' => ['type' => 'text', 'model' => AiSetting::class, 'attr' => 'paid_fallback_model'],
             'paid_fallback_authorized' => ['type' => 'toggle', 'model' => AiSetting::class, 'attr' => 'paid_fallback_authorized', 'switch' => true],
+            'auto_publish_texts' => ['type' => 'toggle', 'model' => AiSetting::class, 'attr' => 'auto_publish_texts', 'switch' => true],
         ],
         'whatsapp' => [
             'url' => ['type' => 'url', 'config' => 'whatsapp.url', 'env' => 'WAHA_URL', 'required' => true],

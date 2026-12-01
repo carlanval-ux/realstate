@@ -19,10 +19,14 @@ use Liberu\RealEstate\Properties\Models\Property;
  * What a person wrote is never replaced: approved texts are separate rows the AI never writes, a draft a
  * person corrected (source manual) or imported is skipped, and «Translate approved Spanish» leaves out a
  * language whose approved translation is already reviewed (unless the Castilian changed since).
+ *
+ * The automatic translation (autoTranslate, run by TranslatePropertyTexts when the approved Castilian of a public
+ * property changes) is the exception: it publishes en, tr and va directly (source ia-auto), never over a current
+ * text by a person.
  */
 final class PropertyTextWriter
 {
-    private const LANGUAGE_NAMES = ['en' => 'inglés (británico)', 'tr' => 'turco (Turquía)'];
+    private const LANGUAGE_NAMES = ['en' => 'inglés (británico)', 'tr' => 'turco (Turquía)', 'va' => 'valenciano (normativa de la Acadèmia Valenciana de la Llengua)'];
 
     public function __construct(private readonly TextCompleter $client) {}
 
@@ -60,16 +64,33 @@ final class PropertyTextWriter
         ], fn ($v): bool => filled($v));
     }
 
-    /** @return array{fields: array<string, ?string>, model: string, notes: list<string>} */
-    public function writeSpanish(Property $property): array
+    /**
+     * SEO rules for every text the writer produces, whatever the language (owner's rule: «todo enfocado siempre al SEO»).
+     * Keyword = what a buyer or tenant types: type + operation + place (zone or municipality).
+     */
+    private const SEO_RULES = 'Escribe para posicionar en buscadores (SEO) sin perder naturalidad: '
+        .'la palabra clave principal es lo que teclearía un comprador o inquilino (tipo de inmueble + operación + zona o municipio, por ejemplo «piso en venta en Puerto de Sagunto»). '
+        .'Ponla al principio de title y de seo_title, una vez en el primer párrafo de description y en seo_description; usa también variantes y sinónimos naturales (vivienda, apartamento, 3 habitaciones…) sin repetirlas en exceso. '
+        .'seo_title de 50 a 60 caracteres; seo_description de 140 a 155 caracteres, con una llamada a la acción (por ejemplo «pide información» o «solicita una visita»); title de máximo 80; summary de máximo 300; description de dos a cuatro párrafos breves, máximo 1500, con lo más importante primero. ';
+
+    /**
+     * Castilian from the confirmed data. With $original (the collaborator's text of an imported listing) the writer
+     * rewrites it in its own words: the website must not copy another site's text (duplicate content hurts SEO).
+     *
+     * @return array{fields: array<string, ?string>, model: string, notes: list<string>}
+     */
+    public function writeSpanish(Property $property, ?string $original = null): array
     {
         $facts = self::facts($property);
-        $system = 'Eres redactor inmobiliario de CLARTO, una firma de Valencia. Escribe en castellano de España, con tono profesional, claro y cercano, sin exageraciones ni superlativos vacíos. '
+        $system = 'Eres redactor inmobiliario especializado en SEO de CLARTO, una firma de Valencia. Escribe en castellano de España, con tono profesional, claro y cercano, sin exageraciones ni superlativos vacíos. '
+            .self::SEO_RULES
             .'Usa EXCLUSIVAMENTE los datos facilitados: no inventes cifras, distancias, orientación, materiales, vistas, servicios ni estado de conservación. '
             .'Tampoco afirmes nada que no esté en los datos sobre luminosidad, tamaño de las estancias («amplio»), tranquilidad, vecindario, comercios o transporte: describe solo lo que se sabe. '
-            .'Respeta exactamente las cifras, la superficie, el precio y los nombres de lugar. No incluyas dirección exacta, teléfonos ni correos. '
-            .'Responde solo con un objeto JSON con estas claves: title (máximo 80 caracteres), summary (máximo 300), description (dos a cuatro párrafos, máximo 1500), seo_title (máximo 60), seo_description (máximo 155).';
-        $user = "Datos confirmados del inmueble:\n".collect($facts)->map(fn ($v, $k) => "- {$k}: {$v}")->implode("\n");
+            .'Respeta exactamente las cifras, la superficie, el precio y los nombres de lugar. No incluyas dirección exacta, teléfonos, correos ni el nombre de otra inmobiliaria. '
+            .($original !== null ? 'Recibes también el texto original del anunciante: úsalo solo como fuente de información y reescríbelo por completo con tus palabras, sin copiar frases. ' : '')
+            .'Responde solo con un objeto JSON con estas claves: title, summary, description, seo_title, seo_description.';
+        $user = "Datos confirmados del inmueble:\n".collect($facts)->map(fn ($v, $k) => "- {$k}: {$v}")->implode("\n")
+            .($original !== null ? "\n\nTexto original del anunciante (no lo copies):\n".\Illuminate\Support\Str::limit($original, 3000) : '');
 
         $answer = $this->client->complete('writing', $system, $user);
         $fields = self::parse($answer['content']);
@@ -84,10 +105,13 @@ final class PropertyTextWriter
     public function translate(Property $property, string $locale, array $spanish): array
     {
         $language = self::LANGUAGE_NAMES[$locale] ?? throw new AiUnavailable("Unsupported language {$locale}");
-        $system = "Traduce del castellano al {$language} el anuncio inmobiliario que recibes en JSON. "
+        $system = "Eres redactor inmobiliario especializado en SEO internacional. Adapta del castellano al {$language} el anuncio inmobiliario que recibes en JSON: no es una traducción literal, "
+            .'sino el anuncio que escribiría un nativo para posicionar en los buscadores de ese idioma, con las palabras clave que de verdad usan allí los compradores e inquilinos. '
+            .self::SEO_RULES
             .'Mantén exactamente cifras, superficies, precios, moneda y número de dormitorios y baños. No traduzcas los nombres de lugar (por ejemplo Puerto de Sagunto, Ruzafa, Valencia, Sagunto). '
-            .'No añadas ni quites información. Usa un registro profesional y natural para un comprador o inquilino nativo'
+            .'No añadas ni quites información sobre el inmueble. Usa un registro profesional y natural para un comprador o inquilino nativo'
             .($locale === 'tr' ? ', con ortografía turca correcta (ı, İ, ş, ğ, ç, ö, ü) y tratamiento formal' : '')
+            .($locale === 'va' ? ', con las formas valencianas (per exemple «este», «eixir», «vosté», «habitacions») y no las del catalán central' : '')
             .'. Responde solo con un objeto JSON con las mismas claves (title, summary, description, seo_title, seo_description); deja null las que lleguen vacías.';
 
         $answer = $this->client->complete('translation', $system, json_encode(array_intersect_key($spanish, array_flip(PropertyText::FIELDS)), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
@@ -114,7 +138,7 @@ final class PropertyTextWriter
                 $es = $this->saveDraft($property, 'es', $this->writeSpanish($property));
                 $saved[] = 'es';
             }
-            foreach (['en', 'tr'] as $locale) {
+            foreach (PropertyText::TRANSLATIONS as $locale) {
                 if (($kept = PropertyText::protectedDraft($property, $locale)) !== null) {
                     $skipped[$locale] = $kept;
 
@@ -134,7 +158,7 @@ final class PropertyTextWriter
      * @param  list<string>  $locales
      * @return array{saved: list<string>, skipped: array<string, string>, error: ?string}
      */
-    public function translateApproved(Property $property, array $locales = ['en', 'tr']): array
+    public function translateApproved(Property $property, array $locales = PropertyText::TRANSLATIONS): array
     {
         $spanish = PropertyText::resolve($property, 'es')['values'];
         if (blank($spanish['title']) || blank($spanish['description'])) {
@@ -157,6 +181,88 @@ final class PropertyTextWriter
                 $saved[] = $locale;
             }
         });
+    }
+
+    /**
+     * Automatic translation: the approved Castilian into every other language, published at once (source ia-auto).
+     * A language with a current text by a person is skipped. Quota errors are thrown (the job retries later);
+     * what was already translated stays published.
+     *
+     * @return list<string> languages published
+     *
+     * @throws AiUnavailable
+     */
+    public function autoTranslate(Property $property): array
+    {
+        if (ClartoModules::refusal(ClartoModules::IDIOMAS) !== null || $this->pendingConfiguration() !== null) {
+            return [];
+        }
+        $published = [];
+        // An imported listing still showing the collaborator's own text: rewritten for SEO first (no duplicate content).
+        if (($original = self::importedOriginal($property)) !== null) {
+            $this->publish($property, 'es', $this->writeSpanish($property, $original));
+            $published[] = 'es';
+            $property->refresh();
+        }
+        $spanish = PropertyText::resolve($property, 'es')['values'];
+        if (blank($spanish['title']) || blank($spanish['description'])) {
+            return $published;
+        }
+
+        foreach (PropertyText::TRANSLATIONS as $locale) {
+            if (! PropertyText::autoUpdatable($property, $locale)) {
+                continue;
+            }
+            $this->publish($property, $locale, $this->translate($property, $locale, $spanish));
+            $published[] = $locale;
+        }
+
+        return $published;
+    }
+
+    /** The collaborator's description while the property still shows it word for word (nobody rewrote it), or null. */
+    public static function importedOriginal(Property $property): ?string
+    {
+        $data = \App\Collaborators\Import\ImportedProperty::query()->where('property_id', $property->getKey())->value('data');
+        $original = is_array($data) ? ($data['description'] ?? null) : null;
+
+        return is_string($original) && filled($original) && trim($original) === trim((string) $property->description) ? $original : null;
+    }
+
+    /** True while the writer publishes Castilian itself: the property's «saved» hook must not queue another translation. */
+    public static bool $publishing = false;
+
+    /**
+     * Publish an AI result at once (source ia-auto). Castilian goes to the property's title and description (and the
+     * rest to its es row); other languages to their approved row. A current text by a person is never passed here.
+     *
+     * @param  array{fields: array<string, ?string>, model: string, notes: list<string>}  $result
+     */
+    private function publish(Property $property, string $locale, array $result): void
+    {
+        $fields = $result['fields'];
+        if ($locale === 'es') {
+            self::$publishing = true;
+            try {
+                $property->forceFill(array_filter(['title' => $fields['title'] ?? null, 'description' => $fields['description'] ?? null], 'filled'))->save();
+            } finally {
+                self::$publishing = false;
+            }
+        }
+        $row = PropertyText::query()->firstOrNew(['property_id' => $property->getKey(), 'locale' => $locale, 'status' => PropertyText::APPROVED]);
+        $row->fill($fields + ['source' => PropertyText::SOURCE_AUTO, 'model' => $result['model'], 'review_required_at' => null,
+            'notes' => $result['notes'] === [] ? null : implode("\n", $result['notes'])]);
+        $row->machineWrite = true;
+        $row->save();
+        // A draft of the same language is superseded by what was just published.
+        PropertyText::query()->where('property_id', $property->getKey())->where('locale', $locale)->where('status', PropertyText::DRAFT)
+            ->whereIn('source', [PropertyText::SOURCE_AI, 'importado'])->delete();
+    }
+
+    /** «Publish AI texts without review» (Providers → AI), on unless an administrator switched it off. */
+    public static function autoPublishes(): bool
+    {
+        return (bool) (\App\Models\AiSetting::query()->value('auto_publish_texts') ?? true);
     }
 
     /** @return array{saved: list<string>, skipped: array<string, string>, error: ?string} */
@@ -215,6 +321,11 @@ final class PropertyTextWriter
     /** @param  array{fields: array<string, ?string>, model: string, notes: list<string>}  $result */
     private function saveDraft(Property $property, string $locale, array $result): array
     {
+        if (self::autoPublishes()) {
+            $this->publish($property, $locale, $result);
+
+            return $result['fields'];
+        }
         $draft = PropertyText::query()->firstOrNew(['property_id' => $property->getKey(), 'locale' => $locale, 'status' => PropertyText::DRAFT]);
         $draft->fill($result['fields'] + ['source' => PropertyText::SOURCE_AI, 'model' => $result['model'], 'notes' => $result['notes'] === [] ? null : implode("\n", $result['notes'])]);
         $draft->machineWrite = true;

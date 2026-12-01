@@ -195,10 +195,12 @@ final class TestClartoModules extends Command
         $answers = [
             'en' => ['title' => 'Fictitious flat for sale in Valencia', 'summary' => 'Fictitious 70 m² flat.', 'description' => 'Fictitious flat of 70 m² for sale in Valencia for 120.000 EUR.', 'seo_title' => 'Fictitious flat in Valencia', 'seo_description' => 'Fictitious flat of 70 m² in Valencia.'],
             'tr' => ['title' => 'Valencia\'da satılık hayali daire', 'summary' => '70 m² hayali daire.', 'description' => 'Valencia\'da 120.000 EUR fiyatla satılık 70 m² hayali daire.', 'seo_title' => 'Valencia\'da hayali daire', 'seo_description' => 'Valencia\'da 70 m² hayali daire.'],
+            'es' => ['title' => 'Piso en venta en Valencia de 70 m² (ficticio)', 'summary' => 'Piso ficticio de 70 m² en venta.', 'description' => 'Piso en venta en Valencia, ficticio, de 70 m² por 120.000 EUR. Reescrito para SEO.', 'seo_title' => 'Piso en venta en Valencia · 70 m² · ficticio', 'seo_description' => 'Piso ficticio en venta en Valencia de 70 m² por 120.000 EUR. Pide información.'],
+            'va' => ['title' => 'Pis fictici en venda a València', 'summary' => 'Pis fictici de 70 m².', 'description' => 'Pis fictici de 70 m² en venda a València per 120.000 EUR.', 'seo_title' => 'Pis fictici a València', 'seo_description' => 'Pis fictici de 70 m² a València.'],
         ];
         Http::fake(['openrouter.ai/api/v1/chat/completions' => function ($request) use (&$calls, $answers) {
             $system = (string) data_get($request->data(), 'messages.0.content');
-            $locale = str_contains($system, 'turco') ? 'tr' : 'en';
+            $locale = str_contains($system, 'Escribe en castellano de España') ? 'es' : (str_contains($system, 'turco') ? 'tr' : (str_contains($system, 'valenciano') ? 'va' : 'en'));
             $calls[] = $locale;
 
             return Http::response(['model' => 'proveedor/modelo-ficticio:free', 'choices' => [['message' => ['content' => json_encode($answers[$locale], JSON_UNESCAPED_UNICODE)]]]]);
@@ -210,7 +212,8 @@ final class TestClartoModules extends Command
         $text = fn (string $locale, string $status): ?PropertyText => PropertyText::query()->where('property_id', $property->getKey())->where('locale', $locale)->where('status', $status)->first();
 
         // No key: «Pendiente de configurar», the button explains it and nobody is called.
-        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => null, 'translation_model' => 'proveedor/modelo-ficticio:free'])->save();
+        // Drafts first (the review flow); «publish without review» is checked further down.
+        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => null, 'translation_model' => 'proveedor/modelo-ficticio:free', 'auto_publish_texts' => false])->save();
         $result = PropertyTextWriter::make()->translateApproved($property);
         $this->check('sin clave de IA: idiomas «Pendiente de configurar»', ClartoModules::status(ClartoModules::IDIOMAS) === ModuleStatus::PendingConfiguration);
         $this->check('sin clave de IA: el botón explica que falta la clave y dónde se pone, sin llamar a nadie ni crear borradores',
@@ -223,8 +226,9 @@ final class TestClartoModules extends Command
         $result = PropertyTextWriter::make()->translateApproved($property);
         $en = $text('en', PropertyText::DRAFT);
         $tr = $text('tr', PropertyText::DRAFT);
-        $this->check('traduce el castellano aprobado: borradores EN y TR (source ia, modelo anotado)',
-            $result['saved'] === ['en', 'tr'] && $result['error'] === null && $calls === ['en', 'tr']
+        $this->check('traduce el castellano aprobado: borradores EN, TR y VA (source ia, modelo anotado)',
+            $result['saved'] === ['en', 'tr', 'va'] && $result['error'] === null && $calls === ['en', 'tr', 'va']
+            && $text('va', PropertyText::DRAFT)?->title === $answers['va']['title']
             && $en?->source === PropertyText::SOURCE_AI && $tr?->source === PropertyText::SOURCE_AI
             && $en->title === $answers['en']['title'] && $tr->title === $answers['tr']['title'] && $tr->model === 'proveedor/modelo-ficticio:free');
         $sent = collect(Http::recorded())->map(fn (array $pair): string => json_encode($pair[0]->data(), JSON_UNESCAPED_UNICODE))->implode("\n");
@@ -253,8 +257,8 @@ final class TestClartoModules extends Command
         // Translating again: the reviewed English and the corrected Turkish draft are left alone.
         $before = count($calls);
         $result = PropertyTextWriter::make()->translateApproved($property);
-        $this->check('volver a traducir no toca la traducción EN revisada ni el borrador TR corregido (sin llamar a la IA)',
-            $result['saved'] === [] && array_keys($result['skipped']) === ['en', 'tr'] && count($calls) === $before
+        $this->check('volver a traducir no toca la traducción EN revisada ni el borrador TR corregido (solo rehace el borrador VA de la IA)',
+            $result['saved'] === ['va'] && array_keys($result['skipped']) === ['en', 'tr'] && count($calls) === $before + 1
             && $text('en', PropertyText::APPROVED)?->title === $answers['en']['title'] && $text('en', PropertyText::DRAFT) === null);
 
         // The Castilian changes: the English is flagged, a new proposal is a draft and the approved English stays published.
@@ -264,9 +268,45 @@ final class TestClartoModules extends Command
             $result['saved'] === ['en'] && $text('en', PropertyText::DRAFT)?->source === PropertyText::SOURCE_AI
             && $text('en', PropertyText::APPROVED)?->title === $answers['en']['title'] && $text('en', PropertyText::APPROVED)?->review_required_at !== null);
 
+        // Automatic translation (TranslatePropertyTexts): only public properties; publishes en, tr, va at once.
+        $job = new \App\Ai\TranslatePropertyTexts($property->getKey());
+        $property->forceFill(['status' => 'draft'])->saveQuietly();
+        $before = count($calls);
+        $job->handle();
+        $this->check('traducción automática: un inmueble no publicado no gasta IA', count($calls) === $before && $text('va', PropertyText::APPROVED) === null);
+        $property->forceFill(['status' => array_key_first((array) config('catalogo.estados_publicos'))])->saveQuietly();
+        $job->handle();
+        $auto = fn (string $l): bool => $text($l, PropertyText::APPROVED)?->source === PropertyText::SOURCE_AUTO && $text($l, PropertyText::APPROVED)?->review_required_at === null;
+        $this->check('traducción automática: publica EN (desfasada por el cambio de castellano), TR y VA sin revisión (source ia-auto)',
+            $auto('en') && $auto('tr') && $auto('va') && $text('va', PropertyText::APPROVED)?->title === $answers['va']['title']
+            && PropertyText::resolve($property->refresh(), 'va')['languages']['description'] === 'va');
+        $text('tr', PropertyText::APPROVED)?->update(['title' => 'Valencia\'da satılık daire (elle)']);
+        $before = count($calls);
+        $job->handle();
+        $this->check('traducción automática: una traducción corregida por una persona no se sustituye; las automáticas se rehacen',
+            $text('tr', PropertyText::APPROVED)?->source === PropertyText::SOURCE_MANUAL && $text('tr', PropertyText::APPROVED)?->title === 'Valencia\'da satılık daire (elle)'
+            && count($calls) === $before + 2);
+        // An imported listing still showing the collaborator's text: rewritten for SEO and translated, all published.
+        \App\Collaborators\Import\ImportedProperty::query()->forceCreate(['team_id' => $property->team_id, 'collaborator_id' => 999999, 'property_id' => $property->getKey(),
+            'source' => 'web', 'external_ref' => 'prueba-idiomas', 'data' => ['description' => $property->description]]);
+        $calls = [];
+        $job->handle();
+        $sent = collect(Http::recorded())->map(fn (array $pair): string => (string) data_get($pair[0]->data(), 'messages.0.content'))->implode("\n");
+        $this->check('importado con el texto del colaborador: el redactor SEO lo reescribe (sin copiarlo) y se publica con sus traducciones',
+            $calls[0] === 'es' && $property->refresh()->description === $answers['es']['description'] && $text('es', PropertyText::APPROVED)?->source === PropertyText::SOURCE_AUTO
+            && $text('es', PropertyText::APPROVED)?->seo_title === $answers['es']['seo_title'] && in_array('va', $calls, true)
+            && str_contains($sent, 'SEO') && str_contains($sent, 'reescríbelo') && PropertyTextWriter::importedOriginal($property) === null);
+        AiSetting::current()->forceFill(['auto_publish_texts' => true])->save();
+        $result = PropertyTextWriter::make()->regenerate($property->refresh(), 'va');
+        $this->check('«publicar sin revisión» activado: los botones de IA publican directamente, sin borradores que aprobar uno a uno',
+            $result['saved'] === ['va'] && $text('va', PropertyText::DRAFT) === null && $text('va', PropertyText::APPROVED)?->source === PropertyText::SOURCE_AUTO);
+        $this->check('etiquetas del catálogo en los cuatro idiomas (tipo, operación, características y extras)',
+            trans('catalogo.tipo.piso', [], 'va') === 'Pis' && trans('catalogo.operacion.venta', [], 'tr') === 'Satılık' && trans('catalogo.extra.piscina', [], 'en') === 'Swimming pool'
+            && collect(['en', 'tr', 'va'])->every(fn (string $l): bool => array_keys(\Illuminate\Support\Arr::dot(trans('catalogo', [], $l))) === array_keys(\Illuminate\Support\Arr::dot(trans('catalogo', [], 'es')))));
+
         // Extension point: another TextCompleter (for example a self-hosted model) is used without the provider key.
         $binding = app()->getBindings()[TextCompleter::class]['concrete'] ?? null;
-        AiSetting::current()->forceFill(['openrouter_api_key' => null])->save();
+        AiSetting::current()->forceFill(['openrouter_api_key' => null, 'auto_publish_texts' => false])->save();
         app()->bind(TextCompleter::class, fn (): TextCompleter => new class implements TextCompleter
         {
             public function complete(string $task, string $system, string $user): array

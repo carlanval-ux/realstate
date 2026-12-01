@@ -931,5 +931,6 @@
     "A new send opens with the same data, to correct it; you must preview it before sending.": "Düzeltmek için aynı verilerle yeni bir gönderim açılır; göndermeden önce önizleme yapmalısınız.",
     "This send is cancelled now (its links stop working) and a new one opens with the same data, to correct it; you must preview it before sending.": "Bu gönderim şimdi iptal edilir (bağlantıları çalışmaz) ve düzeltmek için aynı verilerle yenisi açılır; göndermeden önce önizleme yapmalısınız.",
     "Optional: nobody can sign after this day. It can be changed from the request.": "İsteğe bağlı: bu günden sonra kimse imzalayamaz. Talepten değiştirilebilir.",
-    "Audit log": "Denetim kaydı"
+    "Audit log": "Denetim kaydı",
+    "Automatic translation, published without review. If you correct it, it becomes yours and is no longer replaced.": "Otomatik çeviri, kontrol edilmeden yayımlandı. Düzeltirseniz sizin olur ve artık değiştirilmez."
 }

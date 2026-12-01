@@ -106,12 +106,25 @@ debajo del formulario):
 La antigua lista general **Documentos y fotos** ya no está en el menú. Los superadministradores la conservan como
 **Operación y diagnóstico → Archivo general**, para auditorías.
 
-## 4. Textos públicos y traducciones (ES · EN · TR)
+## 4. Textos públicos y traducciones (ES · EN · TR · VA)
 
-En la ficha, pestaña **Textos públicos**, hay una pestaña por idioma. Cada una tiene **Título**, **Descripción corta**,
-**Descripción larga**, **Título SEO** y **Descripción SEO**.
+En la ficha, pestaña **Textos públicos**, hay una pestaña por idioma: **Español**, **English**, **Türkçe** y
+**Valencià**. Cada una tiene **Título**, **Descripción corta**, **Descripción larga**, **Título SEO** y **Descripción SEO**.
 
-* El **castellano** es el original. Lo que falta en inglés o turco se muestra en castellano.
+* El **castellano** es el original. Lo que falta en inglés, turco o valenciano se muestra en castellano.
+
+### Traducción automática
+
+Cuando un inmueble **publicado** tiene título y descripción en castellano, el panel lo traduce **solo** al inglés, al
+turco y al valenciano, y lo publica sin esperar a nadie. Pasa también cada vez que cambias el castellano o cuando
+publicas un inmueble que antes estaba en borrador. Tarda un par de minutos.
+
+* En la pestaña del idioma verás **«Traducción automática, publicada sin revisar»**. Si corriges algo, la traducción
+  pasa a ser tuya y la automática ya no la sustituye.
+* Las etiquetas de la web (tipo, operación, superficie, habitaciones, extras como piscina o garaje) salen siempre en el
+  idioma de la página.
+* La IA gratuita tiene un límite de peticiones al día. Si se agota, las traducciones que falten se hacen solas al cabo
+  de un rato. Mientras tanto, la web muestra el castellano.
 * El contador naranja (**«2 pendientes»**) indica cuántos campos faltan en ese idioma.
 * Cada idioma se guarda con **Guardar cambios**, sin depender de los demás.
 * Publicar en castellano **no** requiere tener inglés ni turco.

@@ -179,15 +179,23 @@ final class ClartoServiceProvider extends ServiceProvider
             );
         }
 
-        // When the approved Castilian text changes, approved translations are flagged for review.
+        // When the approved Castilian text changes, approved translations are flagged for review, and a public
+        // property is translated automatically into en, tr and va (also when it becomes public).
         Property::saved(function (Property $property): void {
             if ($property->wasChanged(['title', 'description'])) {
                 PropertyText::flagTranslationsForReview($property->getKey());
+            }
+            if (! \App\Ai\PropertyTextWriter::$publishing && ($property->wasRecentlyCreated || $property->wasChanged(['title', 'description', 'status']))
+                && \App\Ai\TranslatePropertyTexts::wanted($property)) {
+                \App\Ai\TranslatePropertyTexts::dispatch($property->getKey())->delay(now()->addMinute());
             }
         });
         PropertyText::saved(function (PropertyText $text): void {
             if ($text->locale === 'es' && $text->status === PropertyText::APPROVED && $text->wasChanged(['summary', 'seo_title', 'seo_description'])) {
                 PropertyText::flagTranslationsForReview($text->property_id);
+                if (($property = $text->property) !== null && \App\Ai\TranslatePropertyTexts::wanted($property)) {
+                    \App\Ai\TranslatePropertyTexts::dispatch($property->getKey())->delay(now()->addMinute());
+                }
             }
         });
 
@@ -253,6 +261,7 @@ final class ClartoServiceProvider extends ServiceProvider
             $this->commands([CheckPropertyTextLanguages::class, CompareAiModels::class, TestPisosConnector::class, TestGoogleSignIn::class, UserAccess::class, \App\Console\Commands\TestGhlHandoff::class, \App\Console\Commands\TestOwnerProfiles::class, \App\Console\Commands\TestAlbaranes::class, \App\Console\Commands\TestTarmioTasks::class, \App\Console\Commands\TestWhatsApp::class, \App\Console\Commands\TestSigning::class, \App\Console\Commands\CheckDocuseal::class, \App\Console\Commands\TestCommunications::class, \App\Console\Commands\TestProviderSettings::class]);
             $this->commands([\App\Console\Commands\TestImprovementRequests::class]); // Solicitud de mejoras
             $this->commands([\App\Console\Commands\ReconcileSignatures::class]); // Firmas: seguimiento
+            $this->commands([\App\Console\Commands\TranslateListings::class]); // Anuncios en es · en · tr · va
         }
     }
 }
