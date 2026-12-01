@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\WeeklyReport\VoiceNotes;
 use App\WeeklyReport\WeeklyReports;
 use App\WeeklyReport\WeeklySettings;
 use App\WhatsApp\Phone;
@@ -54,7 +55,7 @@ final class WeeklyReportSettingsPage extends Page
         $this->form->fill([
             'enabled' => $s->enabled, 'reminder_day' => $s->reminder_day, 'reminder_time' => $s->reminder_time, 'deadline_time' => $s->deadline_time,
             'coordinator_id' => $s->coordinator_id, 'partners' => array_values($s->partnerList()),
-            'whatsapp_agent' => $s->whatsapp_agent, 'whatsapp_ai' => $s->whatsapp_ai, 'whatsapp_only' => array_map('intval', (array) $s->whatsapp_only),
+            'whatsapp_agent' => $s->whatsapp_agent, 'whatsapp_ai' => $s->whatsapp_ai, 'whatsapp_voice' => $s->whatsapp_voice, 'whatsapp_only' => array_map('intval', (array) $s->whatsapp_only),
         ]);
     }
 
@@ -90,6 +91,8 @@ final class WeeklyReportSettingsPage extends Page
             Section::make($x('whatsapp_seccion'))->description($x('whatsapp_seccion_ayuda'))->schema([
                 Toggle::make('whatsapp_agent')->label($x('agente'))->helperText($x('agente_ayuda'))->live(),
                 Toggle::make('whatsapp_ai')->label($x('ia'))->helperText($x('ia_ayuda'))->visible(fn (Get $get): bool => (bool) $get('whatsapp_agent')),
+                Toggle::make('whatsapp_voice')->label($x('voz'))->helperText($x(VoiceNotes::available() ? 'voz_ayuda' : 'voz_sin_servicio'))
+                    ->visible(fn (Get $get): bool => (bool) $get('whatsapp_agent')),
                 Select::make('whatsapp_only')->label($x('solo'))->helperText($x('solo_ayuda'))->multiple()
                     ->options(fn (Get $get): array => collect((array) $get('partners'))->pluck('user_id')->filter()
                         ->mapWithKeys(fn ($id): array => [(int) $id => $members()[(int) $id] ?? '#'.$id])->all())
@@ -127,6 +130,7 @@ final class WeeklyReportSettingsPage extends Page
             'coordinator_id' => isset($members[(int) ($data['coordinator_id'] ?? 0)]) ? (int) $data['coordinator_id'] : null,
             'partners' => $partners,
             'whatsapp_agent' => (bool) ($data['whatsapp_agent'] ?? false), 'whatsapp_ai' => (bool) ($data['whatsapp_agent'] ?? false) && (bool) ($data['whatsapp_ai'] ?? false),
+            'whatsapp_voice' => (bool) ($data['whatsapp_agent'] ?? false) && (bool) ($data['whatsapp_voice'] ?? false),
             'whatsapp_only' => array_values(array_intersect(array_map('intval', (array) ($data['whatsapp_only'] ?? [])), array_column($partners, 'user_id'))),
         ]);
         Notification::make()->title(__('informe.ajustes.guardado'))->success()->send();

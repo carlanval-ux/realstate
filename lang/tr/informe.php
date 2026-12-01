@@ -261,6 +261,9 @@ return [
         'ia_ayuda' => 'Yapay zekâ ayarlarındaki yazım modelini kullanır (asla ücretli olanı değil): ifadeyi düzeltir, yazılanları listelere dönüştürür ve İngilizce ya da Türkçe yazılanları ortak rapor için İspanyolcaya çevirir. Ücretsiz modeller kendilerine gönderileni saklayabilir: yalnızca o ortağın metni, adı olmadan gönderilir ve kendisine bildirilir. Her ortak «yapay zeka yok» yazabilir.',
         'solo' => 'Yalnızca şunlarla dene',
         'solo_ayuda' => 'İsteğe bağlı. Ortak seçersen WhatsApp (ve yapay zekâ) yalnızca onlar için çalışır; diğerleri her zamanki hatırlatmayı alır ve formu kullanmaya devam eder. Boş: tüm ortaklar.',
+        'voz' => 'Sesli mesajları anla',
+        'voz_ayuda' => 'Ortakların sesli mesajları bu sunucuda yazıya çevrilir (dışarı hiçbir şey çıkmaz) ve ses, yazıya çevrilir çevrilmez silinir. Metin kullanılmadan önce ortak her zaman rakamlar ve tarihler kalın yazılmış «Şunu anladım: …» mesajını görür ve «evet» ile onaylar. Yine de yazıya çevirme rakamlarda ve isimlerde hata yapar: önce birkaç kayıtla dene.',
+        'voz_sin_servicio' => 'Ses hizmeti bu sunucuda kurulu değil (VOZ_URL): bu arada sesli mesaj gönderene yazması söylenir.',
         'guardado' => 'Ayarlar kaydedildi.',
     ],
 
@@ -297,6 +300,13 @@ return [
         'enviado_en_panel' => 'Bu arada panelden gönderdin, o yüzden üzerine yazmıyorum. Buradan düzeltmek istersen «değiştir» yaz.',
         'parado' => 'Tamam, bırakıyorum. Formdan doldurabilirsin: :enlace (ya da buradan devam etmek için «başla» yaz).',
         'sin_ia' => 'Tamam: metinlerinde yapay zekâ kullanmayacağım.',
+        'voz' => [
+            'entendido' => '🎤 «:texto»',
+            'apagada' => 'Henüz sesli mesajları dinleyemiyorum. Lütfen yazarak gönder.',
+            'larga' => 'Bu ses kaydı benim için çok uzun (en fazla :max saniye). İkiye bölerek gönder ya da yaz.',
+            'no_entiendo' => 'Ses kaydını dinleyemedim. Yazar mısın ya da tekrar kaydeder misin?',
+            'vocabulario' => "Valencia'daki bir emlak ofisinin haftalık raporu:",
+        ],
         'ayuda' => "Her soruya istediğin gibi cevap ver. İşe yarayan kelimeler: «geri», «değiştir N», «taslak», «orijinal», «yapay zeka yok», «dur».\nHer zaman: «rapor» (haftanın raporu), «anlaşmalarım» ve «anlaşma: ne, kim, ne zamana kadar».\nForm: :enlace",
         'plazo' => 'Bu haftanın gelişmelerini göndermek için 2 saatten az kaldı (son saat: :hora). «evet» yaz, buradan yapalım.',
         'plazo_seguir' => 'Gelişmelerini göndermek için 2 saatten az kaldı (son saat: :hora). :paso/5. adımdaydın: cevap ver, devam edelim.',

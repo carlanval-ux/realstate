@@ -261,6 +261,9 @@ return [
         'ia_ayuda' => 'It uses the writing model of the AI settings (never a paid one) to improve the wording and turn what they write into lists, and to translate English and Turkish into Spanish for the common report. Free models may keep what is sent to them: only that partner\'s text is sent, without their name, and they are told. Each partner can write «no ai».',
         'solo' => 'Try only with',
         'solo_ayuda' => 'Optional. If you choose partners, the WhatsApp (and the AI) only work for them; the others get the usual reminder and keep using the form. Empty: all partners.',
+        'voz' => 'Understand voice notes',
+        'voz_ayuda' => 'The partners\' voice notes are turned into text on this server (nothing leaves it) and the audio is deleted as soon as it is transcribed. Before the text is used, the partner always sees «I understood: …» with figures and dates in bold and confirms it with «yes». Even so, transcription gets figures and names wrong: try it first with a couple of notes.',
+        'voz_sin_servicio' => 'The voice service is not installed on this server (VOZ_URL): meanwhile, whoever sends a voice note is asked to write it.',
         'guardado' => 'Settings saved.',
     ],
 
@@ -297,6 +300,13 @@ return [
         'enviado_en_panel' => 'In the meantime you sent it from the panel, so I will not overwrite it. Write «change» if you want to correct it here.',
         'parado' => 'OK, I will leave it. You can fill it in on the form: :enlace (or write «start» to carry on here).',
         'sin_ia' => 'Done: I will not use the AI with your texts.',
+        'voz' => [
+            'entendido' => '🎤 «:texto»',
+            'apagada' => 'I cannot listen to voice notes yet. Please write it to me.',
+            'larga' => 'The note is too long for me (:max seconds at most). Send it in two or write it to me.',
+            'no_entiendo' => 'I could not listen to your note. Can you write it or record it again?',
+            'vocabulario' => 'Weekly report of a real estate agency in Valencia:',
+        ],
         'ayuda' => "Answer each question however you like. Useful words: «back», «change N», «draft», «original», «no ai», «stop».\nAt any time: «report» (this week's report), «my agreements» and «agreement: what, who, by when».\nForm: :enlace",
         'plazo' => 'You have less than 2 hours to send your update for the week (until :hora). Reply «yes» and we will do it here.',
         'plazo_seguir' => 'You have less than 2 hours to send your update (until :hora). You were on step :paso/5: reply and we will carry on.',
