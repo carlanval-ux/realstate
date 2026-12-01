@@ -25,8 +25,9 @@ return [
     'campos' => [
         'ia' => [
             'provider' => 'Proveedor', 'openrouter_api_key' => 'Clave de API de OpenRouter', 'openai_api_key' => 'Clave de API de OpenAI',
-            'writing_model' => 'Modelo de redacción (castellano)', 'translation_model' => 'Modelo de traducción (inglés, turco)',
+            'writing_model' => 'Modelo de redacción (castellano)', 'translation_model' => 'Modelo de traducción (inglés, turco, valenciano)',
             'paid_fallback_model' => 'Modelo de pago de respaldo', 'paid_fallback_authorized' => 'Autorizo usar el modelo de pago',
+            'auto_publish_texts' => 'Publicar los textos de la IA sin revisión (castellano reescrito para SEO y traducciones a EN, TR y VA)',
         ],
         'whatsapp' => ['url' => 'Dirección de WAHA', 'api_key' => 'Clave de API de WAHA', 'webhook_hmac_key' => 'Secreto HMAC del webhook', 'session' => 'Sesión'],
         'firma' => [

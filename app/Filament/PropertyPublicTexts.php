@@ -60,6 +60,7 @@ final class PropertyPublicTexts
                     ]),
                     self::languageTab('en'),
                     self::languageTab('tr'),
+                    self::languageTab('va'),
                 ]),
             ]);
     }
@@ -83,7 +84,12 @@ final class PropertyPublicTexts
             ->badge(fn (?Property $record): ?string => ($n = count($record ? PropertyText::missing($record, $locale) : PropertyText::FIELDS)) > 0 ? __(':count pending', ['count' => $n]) : null)
             ->badgeColor('warning')
             ->schema([
-                ...($locale === 'es' ? [] : [Text::make(__('Empty fields are shown in Spanish on the website until they are translated.'))->color('gray')]),
+                ...($locale === 'es' ? [] : [
+                    Text::make(__('Empty fields are shown in Spanish on the website until they are translated.'))->color('gray'),
+                    Text::make(__('Automatic translation, published without review. If you correct it, it becomes yours and is no longer replaced.'))
+                        ->color('info')
+                        ->visible(fn (?Property $record): bool => (bool) $record?->{'clartoText'.ucfirst($locale)}()->where('source', PropertyText::SOURCE_AUTO)->exists()),
+                ]),
                 Section::make(__('The Spanish text changed after this translation was approved: review it.'))
                     ->icon('heroicon-o-exclamation-triangle')->iconColor('warning')->compact()
                     ->visible(fn (?Property $record): bool => $locale !== 'es' && (bool) $record?->{'clartoText'.$suffix}()->whereNotNull('review_required_at')->exists())

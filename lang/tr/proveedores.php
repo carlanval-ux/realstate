@@ -27,6 +27,7 @@ return [
             'provider' => 'Sağlayıcı', 'openrouter_api_key' => 'OpenRouter API anahtarı', 'openai_api_key' => 'OpenAI API anahtarı',
             'writing_model' => 'Yazım modeli (İspanyolca)', 'translation_model' => 'Çeviri modeli (İngilizce, Türkçe)',
             'paid_fallback_model' => 'Ücretli yedek model', 'paid_fallback_authorized' => 'Ücretli modelin kullanılmasına izin veriyorum',
+            'auto_publish_texts' => 'Yapay zekâ metinlerini kontrolsüz yayımla (SEO için yeniden yazılmış İspanyolca ve EN, TR, VA çevirileri)',
         ],
         'whatsapp' => ['url' => 'WAHA adresi', 'api_key' => 'WAHA API anahtarı', 'webhook_hmac_key' => 'Webhook HMAC gizli değeri', 'session' => 'Oturum'],
         'firma' => [

@@ -62,6 +62,24 @@ extras y etiquetas de características siguen en castellano: la web debe traduci
 - **Pruebas:** `clarto:modulos-prueba`, apartado «4b. Traducción asistida por IA», con el proveedor simulado
   (`Http::fake`) y datos ficticios.
 
+### Anuncios en es · en · tr · va con traducción automática (2026-12-01)
+
+- **Valenciano (`va`)** es el cuarto idioma de los textos públicos (`PropertyText::LOCALES`). La traducción pide la
+  normativa de la AVL y formas valencianas. La API del catálogo acepta `idioma=va`.
+- **Automática y publicada:** el propietario pide agilidad. Cuando cambia el castellano aprobado de un inmueble
+  **público** (estados de `catalogo.estados_publicos`), o al publicarse o crearse, se encola `App\Ai\TranslatePropertyTexts`:
+  un trabajo por inmueble, después del commit y con un minuto de espera. Ese trabajo llama a
+  `PropertyTextWriter::autoTranslate()`, que publica en, tr y va directamente como `aprobado` con `source = 'ia-auto'`.
+- **Lo de una persona manda:** se sobrescribe solo lo que no existe, lo automático o lo desfasado (`review_required_at`,
+  porque cambió el castellano). Una traducción automática que alguien corrige pasa a `manual` y ya no se toca.
+- **Cuota del modelo gratuito:** cada inmueble son 3 peticiones. Si se agota la cuota (`AiQuotaExceeded`), el trabajo se
+  reintenta en una hora (hasta 6 intentos) y la web muestra el castellano mientras tanto.
+- **Inmuebles ya publicados:** `php artisan clarto:traducir-anuncios` (con `--dry-run` primero) encola los que les falte
+  algún idioma.
+- **Etiquetas fijas de la web:** tipo, operación, características, extras, «Plano» y el título por defecto («Piso en…»)
+  salen de `lang/{es,en,tr,va}/catalogo.php`, en el idioma pedido y con el castellano como respaldo. La API, en
+  `idioma=…`, ya da todo traducido: textos y etiquetas.
+
 ### Otros
 
 - Los nombres de tipo, operación, extras y etiquetas de la ficha que devuelve la API están en castellano.

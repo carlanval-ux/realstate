@@ -83,7 +83,7 @@ final class CatalogoController
             'orden' => ['nullable', 'string', 'in:recientes,precio_asc,precio_desc,superficie_desc'],
             'pagina' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'por_pagina' => ['nullable', 'integer', 'min:1', 'max:48'],
-            'idioma' => ['nullable', 'string', 'in:es,en,tr'],
+            'idioma' => ['nullable', 'string', 'in:'.implode(',', array_keys(PropertyText::LOCALES))],
         ]);
         $locale = $filters['idioma'] ?? 'es';
 
@@ -106,13 +106,13 @@ final class CatalogoController
         return response()->json([
             'data' => $list->forPage($page, $perPage)->map(fn (array $c): array => $this->withoutInternal($c))->values(),
             'meta' => ['idioma' => $locale, 'total' => $list->count(), 'pagina' => $page, 'paginas' => $pages, 'por_pagina' => $perPage, 'total_publicados' => $all->count()],
-            'facetas' => $this->facets($all),
+            'facetas' => $this->facets($all, $locale),
         ]);
     }
 
     public function show(Request $request, string $referencia): JsonResponse
     {
-        $locale = $request->validate(['idioma' => ['nullable', 'string', 'in:es,en,tr']])['idioma'] ?? 'es';
+        $locale = $request->validate(['idioma' => ['nullable', 'string', 'in:'.implode(',', array_keys(PropertyText::LOCALES))]])['idioma'] ?? 'es';
         $property = $this->findPublic($referencia);
         abort_if($property === null, 404, 'Inmueble no disponible.');
 
@@ -123,12 +123,12 @@ final class CatalogoController
         $plans = array_values(array_filter($media, fn (MediaDocument $d): bool => $d->kind !== 'photo'));
 
         $characteristics = array_values(array_filter([
-            ['etiqueta' => 'Superficie construida', 'valor' => $card['superficie_m2'] !== null ? number_format($card['superficie_m2'], 0, ',', '.').' m²' : null],
-            ['etiqueta' => 'Habitaciones', 'valor' => $card['habitaciones']],
-            ['etiqueta' => 'Baños', 'valor' => $card['banos']],
-            ['etiqueta' => 'Salones', 'valor' => $property->reception_rooms ?: null],
-            ['etiqueta' => 'Año de construcción', 'valor' => $property->year_built ?: null],
-            ['etiqueta' => 'Certificado energético', 'valor' => $property->energy_rating ?: null],
+            ['etiqueta' => self::label('caracteristica.superficie', $locale), 'valor' => $card['superficie_m2'] !== null ? number_format($card['superficie_m2'], 0, ',', '.').' m²' : null],
+            ['etiqueta' => self::label('caracteristica.habitaciones', $locale), 'valor' => $card['habitaciones']],
+            ['etiqueta' => self::label('caracteristica.banos', $locale), 'valor' => $card['banos']],
+            ['etiqueta' => self::label('caracteristica.salones', $locale), 'valor' => $property->reception_rooms ?: null],
+            ['etiqueta' => self::label('caracteristica.anio', $locale), 'valor' => $property->year_built ?: null],
+            ['etiqueta' => self::label('caracteristica.energia', $locale), 'valor' => $property->energy_rating ?: null],
         ], fn (array $row): bool => $row['valor'] !== null && $row['valor'] !== ''));
 
         $tour = $property->getVirtualTourEmbed();
@@ -140,10 +140,10 @@ final class CatalogoController
             'traduccion_completa' => $this->complete($texts['languages'], $locale),
             'idiomas_completos' => array_values(array_filter(array_keys(PropertyText::LOCALES), fn (string $l): bool => $this->complete(PropertyText::resolve($property, $l)['languages'], $l))),
             'caracteristicas' => $characteristics,
-            'extras' => array_map(fn (string $k): array => ['clave' => $k, 'nombre' => self::EXTRAS[$k][0]], $card['_extras']),
+            'extras' => array_map(fn (string $k): array => ['clave' => $k, 'nombre' => self::label('extra.'.$k, $locale, self::EXTRAS[$k][0])], $card['_extras']),
             'certificado_energetico' => $property->energy_rating ? ['calificacion' => strtoupper((string) $property->energy_rating)] : null,
             'galeria' => array_map(fn (MediaDocument $d): array => $this->image($d, $card['titulo']), $photos),
-            'planos' => array_map(fn (MediaDocument $d): array => $this->image($d, 'Plano · '.$card['titulo']), $plans),
+            'planos' => array_map(fn (MediaDocument $d): array => $this->image($d, self::label('plano', $locale).' · '.$card['titulo']), $plans),
             'visita_virtual' => $tour !== null ? ['url' => $tour] : null,
             'coordenadas' => $this->coordinates($property),
         ]]);
@@ -258,7 +258,8 @@ final class CatalogoController
         $photos = array_values(array_filter($media, fn (MediaDocument $d): bool => $d->kind === 'photo'));
         $status = $p->status instanceof \BackedEnum ? $p->status->value : (string) $p->status;
         $title = trim((string) $texts['values']['title']) !== '' ? trim((string) $texts['values']['title'])
-            : self::TIPO_NOMBRES[$type].($zone ? ' en '.$zone : '');
+            : ($zone ? self::label('titulo_tipo_zona', $locale, '', ['tipo' => self::label('tipo.'.$type, $locale, self::TIPO_NOMBRES[$type]), 'zona' => $zone])
+                : self::label('tipo.'.$type, $locale, self::TIPO_NOMBRES[$type]));
 
         return [
             'referencia' => $p->reference(),
@@ -270,9 +271,9 @@ final class CatalogoController
             'idiomas_textos' => self::languageMap(array_intersect_key($texts['languages'], array_flip(['title', 'summary']))),
             'traduccion_completa' => $this->complete($texts['languages'], $locale),
             'operacion' => $operation,
-            'operacion_nombre' => self::OPERACION_NOMBRES[$operation],
+            'operacion_nombre' => self::label('operacion.'.$operation, $locale, self::OPERACION_NOMBRES[$operation]),
             'tipo' => $type,
-            'tipo_nombre' => self::TIPO_NOMBRES[$type],
+            'tipo_nombre' => self::label('tipo.'.$type, $locale, self::TIPO_NOMBRES[$type]),
             'estado' => config('catalogo.estados_publicos')[$status] ?? 'disponible',
             'es_prueba' => (bool) config('catalogo.modo_pruebas'),
             'precio' => [
@@ -305,6 +306,25 @@ final class CatalogoController
      * @param  array<string, ?string>  $languages  field => language of the returned text
      * @return array<string, ?string>
      */
+    /**
+     * A fixed label of the listing in the website language (lang/{es,en,tr,va}/catalogo.php), with the Castilian
+     * as fallback: a missing key never shows the key itself.
+     *
+     * @param  array<string, string>  $replace
+     */
+    private static function label(string $key, string $locale, string $fallback = '', array $replace = []): string
+    {
+        $full = 'catalogo.'.$key;
+        foreach ([$locale, 'es'] as $lang) {
+            $text = trans($full, $replace, $lang);
+            if (is_string($text) && $text !== $full) {
+                return $text;
+            }
+        }
+
+        return $fallback;
+    }
+
     private static function languageMap(array $languages): array
     {
         $names = ['title' => 'titulo', 'summary' => 'resumen', 'description' => 'descripcion', 'seo_title' => 'seo_titulo', 'seo_description' => 'seo_descripcion'];
@@ -404,7 +424,7 @@ final class CatalogoController
         return true;
     }
 
-    private function facets(\Illuminate\Support\Collection $all): array
+    private function facets(\Illuminate\Support\Collection $all, string $locale = 'es'): array
     {
         $count = fn (string $field, ?string $slugField = null) => $all
             ->filter(fn (array $c) => ($slugField ? data_get($c, $slugField) : $c[$field]) !== null)
@@ -418,9 +438,9 @@ final class CatalogoController
         return [
             'municipios' => $count('municipio', 'ubicacion.municipio_slug'),
             'zonas' => $count('zona', 'ubicacion.zona_slug'),
-            'operaciones' => $count('operacion')->map(fn ($r) => $r + ['nombre' => self::OPERACION_NOMBRES[$r['valor']] ?? $r['valor']])->values(),
-            'tipos' => $count('tipo')->map(fn ($r) => array_merge($r, ['nombre' => self::TIPO_NOMBRES[$r['valor']] ?? $r['valor']]))->values(),
-            'extras' => collect(self::EXTRAS)->map(fn ($e, $k) => ['valor' => $k, 'nombre' => $e[0], 'total' => $all->filter(fn ($c) => in_array($k, $c['_extras'], true))->count()])
+            'operaciones' => $count('operacion')->map(fn ($r) => array_merge($r, ['nombre' => self::label('operacion.'.$r['valor'], $locale, self::OPERACION_NOMBRES[$r['valor']] ?? $r['valor'])]))->values(),
+            'tipos' => $count('tipo')->map(fn ($r) => array_merge($r, ['nombre' => self::label('tipo.'.$r['valor'], $locale, self::TIPO_NOMBRES[$r['valor']] ?? $r['valor'])]))->values(),
+            'extras' => collect(self::EXTRAS)->map(fn ($e, $k) => ['valor' => $k, 'nombre' => self::label('extra.'.$k, $locale, $e[0]), 'total' => $all->filter(fn ($c) => in_array($k, $c['_extras'], true))->count()])
                 ->filter(fn ($r) => $r['total'] > 0)->values(),
             'precio' => ['min' => $prices->min(), 'max' => $prices->max()],
             'superficie' => ['min' => $areas->min(), 'max' => $areas->max()],

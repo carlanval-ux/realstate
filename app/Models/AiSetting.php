@@ -31,6 +31,7 @@ final class AiSetting extends Model
             'openrouter_api_key' => 'encrypted',
             'openai_api_key' => 'encrypted',
             'paid_fallback_authorized' => 'boolean',
+            'auto_publish_texts' => 'boolean',
             'paid_fallback_authorized_at' => 'datetime',
         ];
     }
@@ -47,6 +48,7 @@ final class AiSetting extends Model
             'provider' => 'openrouter',
             'writing_model' => self::DEFAULT_WRITING_MODEL,
             'translation_model' => self::DEFAULT_TRANSLATION_MODEL,
+            'auto_publish_texts' => true,
         ]);
     }
 
