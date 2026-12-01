@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Filament\Pages\WeeklyReportPage;
 use App\Filament\Pages\WeeklyReportSettingsPage;
 use App\Filament\Pages\WeeklyUpdateForm;
+use App\Models\AiSetting;
 use App\Models\Communication;
 use App\Models\User;
 use App\Models\WhatsAppLine;
@@ -27,6 +28,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -487,7 +489,7 @@ final class TestWeeklyReport extends Command
 
         // ── With the free AI ──────────────────────────────────────────────────────────────────────────────────
         Livewire::test(WeeklyReportSettingsPage::class)->set('data.whatsapp_agent', true)->set('data.whatsapp_ai', true)->call('save');
-        \App\Models\AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'sk-or-prueba-ficticia', 'writing_model' => 'prueba/modelo-ficticio:free',
+        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'sk-or-prueba-ficticia', 'writing_model' => 'prueba/modelo-ficticio:free',
             'paid_fallback_model' => 'prueba/modelo-de-pago', 'paid_fallback_authorized' => true])->save();
         $this->check('con IA: se enciende aparte', WeeklySettings::forTeam($teamId)->whatsapp_ai);
         $r = $talk('34600000102', 'vale');
@@ -651,7 +653,7 @@ final class TestWeeklyReport extends Command
         $teamId = (int) $team->id;
         $week = '2026-12-21';
         $keys = function (string $lang): array {
-            $k = array_keys(\Illuminate\Support\Arr::dot(require lang_path("{$lang}/informe.php")));
+            $k = array_keys(Arr::dot(require lang_path("{$lang}/informe.php")));
             sort($k);
 
             return $k;

@@ -147,7 +147,7 @@ final class WeeklyChat
     public static function handles(Communication $c): bool
     {
         return $c->channel === 'whatsapp' && $c->direction === Communication::IN && $c->source === WeeklyReports::SOURCE
-            && $c->related_type === (new WeeklyUpdate)->getMorphClass() && filled($c->related_id) && ClartoModules::enabled(ClartoModules::WHATSAPP)
+            && $c->related_type === (new WeeklyUpdate())->getMorphClass() && filled($c->related_id) && ClartoModules::enabled(ClartoModules::WHATSAPP)
             && WeeklySettings::forTeam($c->team_id)->usesAgent(WeeklyUpdate::query()->whereKey($c->related_id)->value('user_id'));
     }
 
@@ -572,7 +572,9 @@ final class WeeklyChat
                     continue;
                 }
                 $args = ['hora' => $deadline->format('H:i'), 'paso' => (string) (int) ($u->chat['paso'] ?? 0)];
-                $key = match ($state) { 'paso' => 'agente.plazo_seguir', 'pregunta', 'resumen' => 'agente.plazo_resumen', default => 'agente.plazo' };
+                $key = match ($state) {
+                    'paso' => 'agente.plazo_seguir', 'pregunta', 'resumen' => 'agente.plazo_resumen', default => 'agente.plazo'
+                };
                 $c = rescue(fn () => Communications::send($s->team_id, null, 'whatsapp', (string) $p['whatsapp'], self::t($key, $args, $s->language($p['user_id'])),
                     ['key' => "informe-plazo:{$s->team_id}:{$week->toDateString()}:{$p['user_id']}", 'source' => WeeklyReports::SOURCE, 'related' => $u]), report: true);
                 $sent += $c?->wasRecentlyCreated ? 1 : 0;
@@ -961,8 +963,7 @@ final class WeeklyChat
             .'|monday|tuesday|wednesday|thursday|friday|saturday|sunday';
         $patterns = [
             "{$b}(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?{$e}" => fn (array $m) => $nextYear($year((int) $m[2], (int) $m[1], $m[3] ?? null), $m[3] ?? null),
-            "{$b}(\d{1,2})(?:st|nd|rd|th|\.)?\s+(?:de\s+|of\s+)?({$months}){$tr}(?:,?\s+(?:de\s+)?(\d{4}))?{$e}"
-                => fn (array $m) => $nextYear($year($month($m[2]), (int) $m[1], $m[3] ?? null), $m[3] ?? null),
+            "{$b}(\d{1,2})(?:st|nd|rd|th|\.)?\s+(?:de\s+|of\s+)?({$months}){$tr}(?:,?\s+(?:de\s+)?(\d{4}))?{$e}" => fn (array $m) => $nextYear($year($month($m[2]), (int) $m[1], $m[3] ?? null), $m[3] ?? null),
             "{$b}({$months})\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?{$e}" => fn (array $m) => $nextYear($year($month($m[1]), (int) $m[2], $m[3] ?? null), $m[3] ?? null),
             "{$b}(?:pasado\s+ma[nñ]ana|day\s+after\s+tomorrow|yar[ıi]ndan\s+sonra|[öo]b[üu]r\s+g[üu]n{$tr}){$e}" => fn () => $today->addDays(2),
             "{$b}(?:ma[nñ]ana|tomorrow|yar[ıi]n{$tr}){$e}" => fn () => $today->addDay(),

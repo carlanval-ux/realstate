@@ -204,7 +204,9 @@ final class WeeklyReportPage extends Page implements HasTable
                 TextColumn::make('status')->label(__('informe.campo.estado'))->badge()
                     ->state(fn (WeeklyUpdate $record) => __('informe.estado.'.$record->status)
                         .($record->status === 'enviado' && $record->submitted_at?->gt($deadline) ? ' · '.__('informe.estado.fuera_plazo') : ''))
-                    ->color(fn (WeeklyUpdate $record) => match ($record->status) { 'enviado' => 'success', 'borrador' => 'warning', default => 'gray' }),
+                    ->color(fn (WeeklyUpdate $record) => match ($record->status) {
+                        'enviado' => 'success', 'borrador' => 'warning', default => 'gray'
+                    }),
                 TextColumn::make('submitted_at')->label(__('informe.campo.enviado'))->dateTime('d/m/Y H:i', WeeklyReports::TZ)->placeholder('—'),
                 TextColumn::make('reminded_at')->label(__('informe.campo.recordado'))->dateTime('d/m/Y H:i', WeeklyReports::TZ)->placeholder('—'),
                 TextColumn::make('clarifications')->label(__('informe.campo.aclaraciones'))
