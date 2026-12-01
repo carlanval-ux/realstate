@@ -15,12 +15,17 @@
             this.scroll();
             try {
                 const reply = await $wire.ask(question);
-                this.messages.push({ role: 'bot', entries: reply.entries, records: reply.records || [] });
+                this.messages.push({ role: 'bot', entries: reply.entries, records: reply.records || [], screens: reply.screens || [] });
             } catch (e) {
                 this.messages.push({ role: 'bot', error: true });
             }
             this.busy = false;
-            this.scroll();
+            // From the top of the answer: «Pantallas» comes first and a long answer would push it out of view.
+            this.$nextTick(() => {
+                const log = this.$refs.log;
+                const answer = [...log.querySelectorAll('.cl-chat__msg:not(.cl-chat__busy)')].at(-1);
+                if (answer) log.scrollTop = answer.offsetTop - log.offsetTop - 8;
+            });
         },
         show() {
             this.open = true;
@@ -63,6 +68,8 @@
         .cl-chat__entry:hover { border-color: var(--primary-500); }
         .cl-chat__entry b { display: block; color: var(--primary-600); }
         .cl-chat__entry small { display: block; color: var(--gray-500); }
+        .cl-chat__screen a { display: block; text-decoration: none; }
+        .cl-chat__screen .cl-chat__manual { margin-top: .25rem; font-size: .8rem; color: var(--primary-600); text-decoration: underline; }
         .cl-chat__group + .cl-chat__group { margin-top: .75rem; }
         .cl-chat__label { font-weight: 600; }
         .cl-chat__form { display: flex; gap: .5rem; padding: .75rem; border-top: 1px solid var(--gray-200); }
@@ -84,15 +91,29 @@
             <button type="button" x-on:click="open = false" aria-label="{{ __('Close') }}">✕</button>
         </header>
 
-        <div class="cl-chat__log" x-ref="log" aria-live="polite">
+        {{-- On a phone the chat covers the page: following one of its links closes it, so the screen opened is seen. --}}
+        <div class="cl-chat__log" x-ref="log" aria-live="polite" x-on:click="if ($event.target.closest('a') && window.matchMedia('(max-width: 640px)').matches) open = false">
             <div class="cl-chat__msg">{{ $forCollaborators ? __('Ask me how to do something in your panel or look for one of your properties or requests, and I will show you where your manual explains it and which of your records match.') : __('Ask how to do something in the panel or look for a property, owner, request or valuation, and I will show you where the user manual explains it and which of your records match.') }}</div>
 
             <template x-for="(message, index) in messages" :key="index">
                 <div class="cl-chat__msg" :class="message.role === 'user' && 'cl-chat__msg--user'">
                     <template x-if="message.role === 'user'"><span x-text="message.text"></span></template>
                     <template x-if="message.role === 'bot' && message.error"><span>{{ $forCollaborators ? __('Something went wrong. Try again.') : __('Something went wrong. Please try again.') }}</span></template>
-                    <template x-if="message.role === 'bot' && ! message.error && message.entries.length === 0 && (message.records || []).length === 0">
+                    <template x-if="message.role === 'bot' && ! message.error && message.entries.length === 0 && (message.records || []).length === 0 && (message.screens || []).length === 0">
                         <span>{{ $forCollaborators ? __('I found nothing about that in your manual or your records. Try other words or') : __('I found nothing about that in the manual or your records. Try other words or') }} <a href="{{ $manualUrl }}" class="underline">{{ $forCollaborators ? __('open your user manual') : __('open the user manual') }}</a>.</span>
+                    </template>
+                    {{-- Screens of the panel the question is about, from its menu (App\Filament\PanelScreens): only those this person can open. --}}
+                    <template x-if="message.role === 'bot' && ! message.error && (message.screens || []).length">
+                        <div class="cl-chat__group">
+                            <span class="cl-chat__label">{{ __('Screens:') }}</span>
+                            <template x-for="screen in message.screens" :key="screen.url">
+                                <div class="cl-chat__entry cl-chat__screen">
+                                    <a :href="screen.url"><b x-text="@js(__('Open :screen')).replace(':screen', screen.label)"></b></a>
+                                    <small x-show="screen.group" x-text="screen.group"></small>
+                                    <a x-show="screen.manual" :href="screen.manual" class="cl-chat__manual">{{ __('See it in the manual') }}</a>
+                                </div>
+                            </template>
+                        </div>
                     </template>
                     {{-- «En tus datos»: records of this panel the person asking may open (App\Filament\PanelDataSearch). --}}
                     <template x-if="message.role === 'bot' && ! message.error && (message.records || []).length">
@@ -122,7 +143,7 @@
                 </div>
             </template>
 
-            <div class="cl-chat__msg" x-show="busy">{{ __('Searching…') }}</div>
+            <div class="cl-chat__msg cl-chat__busy" x-show="busy">{{ __('Searching…') }}</div>
         </div>
 
         <form class="cl-chat__form" x-on:submit.prevent="send()">

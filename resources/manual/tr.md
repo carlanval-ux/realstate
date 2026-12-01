@@ -21,6 +21,13 @@ yöneticiden size yeni bir bağlantı göndermesini isteyin.
 Üstteki **Ara**, gayrimenkulleri, kişileri ve diğer kayıtları ada veya referansa göre bulur. Sol üstteki simge
 menüyü daraltır.
 
+**Menüde ara.** Yan menünün üstündeki **Menüde ara** alanı, bir grubun içindekiler dahil her ekranı bulur: adının bir
+kısmını yazın (büyük harf ve aksan fark etmez) ve tıklayın ya da işaretli olanı açmak için **Enter** tuşuna basın
+(↑ ↓ ile değiştirebilirsiniz). Yalnızca açabileceğiniz ekranlar görünür. Menü daraltılmışsa büyüteç simgesine
+tıklayın; telefonda önce sol üstteki düğmeyle menüyü açın. **Esc** yazılanı siler. Sağ alttaki **CLARTO’ya sor**
+sohbeti de bir ekranla ilgili sorulara doğrudan bağlantı (**… ekranını aç**) ve ilgili bölümü açan **Kılavuzda gör**
+ile yanıt verir.
+
 ## 2. Gayrimenkul kaydı oluşturma
 
 1. **Satış ve kiralama → Gayrimenkuller → Yeni gayrimenkul** menüsü.

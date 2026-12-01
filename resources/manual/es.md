@@ -27,12 +27,21 @@ solicitudes, correo entrante…), **Contactos** (Propietarios, Colaboradores, Co
 **Organización** (usuarios y roles) y **Ajustes de la plataforma** (solo administradores). Cada persona ve solo lo que
 su rol y las funciones activadas permiten. El icono de la parte superior izquierda pliega el menú.
 
+**Buscar en el menú.** Arriba del menú lateral, el campo **Buscar en el menú** encuentra cualquier pantalla, también
+las que están dentro de un grupo: escriba parte del nombre («colab», «firmas», «inquilinos»), da igual con mayúsculas o
+sin acentos, y pulse la que quiera, o **Intro** para abrir la marcada (las flechas ↑ ↓ cambian cuál). Entiende sinónimos
+sencillos: «factura» encuentra **Albaranes**; «piso», **Inmuebles**; «inquilinos», **Contratos y reservas**. Solo salen
+las pantallas que usted puede abrir. Con el menú plegado, pulse la lupa; en el móvil, abra antes el menú con el botón
+de arriba a la izquierda. **Esc** borra lo escrito.
+
 **Buscar.** El buscador de arriba encuentra inmuebles, contactos y más por nombre o referencia y, al final, los
 apartados de este **Manual de uso** que hablan de lo que ha escrito. Pulse uno para abrir el manual en ese punto.
 
 **Preguntar a CLARTO (botón de chat).** Abajo a la derecha, en todas las pantallas, el botón **Preguntar a CLARTO**
 abre un chat: escriba su duda como se la diría a un compañero y le muestra al momento los apartados del manual que lo
-explican, con su enlace. Si en la pregunta nombra un inmueble, propietario, solicitud, valoración, albarán o
+explican, con su enlace. Si la pregunta trata de una pantalla del panel («¿cómo localizo a los colaboradores?»), le da
+primero, bajo **Pantallas**, el enlace directo (**Abrir Colaboradores**) y **Verlo en el manual**, que lleva a su
+apartado; solo enlaza pantallas que usted puede abrir, las mismas que encuentra **Buscar en el menú**. Si en la pregunta nombra un inmueble, propietario, solicitud, valoración, albarán o
 colaborador (por su nombre, título, dirección, código postal o referencia: «¿dónde está el piso de la calle Mayor?»,
 «CL-2026-00013»), el chat también le enseña, bajo **En sus datos**, las fichas que coinciden, con su enlace. Solo
 aparecen las de su empresa y las que su rol le deja abrir: es la misma búsqueda del buscador de arriba y de cada

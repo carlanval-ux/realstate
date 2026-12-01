@@ -16,6 +16,7 @@ use App\Filament\Colaboradores\Resources\MyPropertyResource;
 use App\Filament\ManualChat;
 use App\Filament\ManualGlobalSearchProvider;
 use App\Filament\PanelDataSearch;
+use App\Filament\PanelScreens;
 use App\SearchRequests\SearchRequest;
 use App\SearchRequests\SearchRequests;
 use App\Filament\Pages\UserManual;
@@ -544,6 +545,84 @@ final class TestCollaborators extends Command
         Filament::setCurrentPanel(Filament::getPanel(CollaboratorAccess::PANEL));
         $terms = PanelDataSearch::terms('¿Dónde está el inmueble de la calle Mayor, 12?');
         $this->check('chat · solo busca las palabras que identifican la ficha (no «dónde», «el», «inmueble»…)', $terms === ['calle', 'mayor', '12'], implode(',', $terms));
+
+        $this->screenChecks($teamA, $adminA, $teamB, $adminNoStockB, $memberA, $ana->user()->firstOrFail());
+    }
+
+    /**
+     * «Buscar en el menú» and the chat's «Abrir …» links share one list, the panel's own menu (PanelScreens): only
+     * screens the person may open, never the technical ones of a super administrator, never another panel's.
+     */
+    private function screenChecks(Team $teamA, User $adminA, Team $teamB, User $adminNoStockB, User $memberA, User $collaborator): void
+    {
+        // The sidebar field is rendered in the staff panel only (the collaborators' menu has a few entries).
+        $this->actAs($adminA, $teamA);
+        $page = $this->get('/admin/'.$teamA->id.'/manual', language: 'es-ES');
+        $html = (string) $page->getContent();
+        $this->check('menú · «Buscar en el menú» arriba del menú lateral de /admin, con sus pantallas', $page->getStatusCode() === 200 && str_contains($html, 'cl-navsearch')
+            && str_contains($html, e(__('Search the menu', [], 'es'))) && str_contains($html, 'colaboradores'), $this->describe($page));
+        $this->actAs($collaborator);
+        $this->check('menú · panel de colaboradores: sin buscador (menú corto)', ! str_contains((string) $this->get('/colaboradores/manual')->getContent(), 'cl-navsearch'));
+
+        $chat = function (User $user, string $panelId, ?Team $tenant): ManualChat {
+            $this->actAs($user, $tenant);
+            $panel = Filament::getPanel($panelId);
+            Filament::setCurrentPanel($panel);
+            app()->forgetScopedInstances();   // Filament's menu (NavigationManager) is built once per request: here, a new one
+            if ($panel->hasTenancy()) {
+                $panel->bootTenancy();
+                Filament::setTenant($tenant, isQuiet: true);
+            }
+            $chat = new ManualChat;
+            $chat->mount();
+
+            return $chat;
+        };
+        $urls = fn (array $screens): string => collect($screens)->pluck('url')->implode(' ');
+
+        $a = $chat($adminA, 'admin', $teamA);
+        $answer = $a->ask('¿Cómo localizo a los colaboradores?');
+        $first = $answer['screens'][0] ?? [];
+        $this->check('chat · «¿Cómo localizo a los colaboradores?»: enlace directo a la pantalla Colaboradores de su equipo', ($first['label'] ?? '') === 'Colaboradores'
+            && str_ends_with($first['url'] ?? '', '/admin/'.$teamA->id.'/colaboradores'), json_encode($answer['screens'], JSON_UNESCAPED_UNICODE));
+        $this->check('chat · y a su apartado del manual («Colaboradores»)', str_ends_with($first['manual'] ?? '', '/manual#colaboradores'), (string) ($first['manual'] ?? ''));
+        $this->check('chat · las pantallas son las de su menú (no hay pantalla que no tenga en el menú)', $a->screens !== []
+            && collect($answer['screens'])->every(fn (array $s): bool => collect($a->screens)->contains('url', $s['url'])));
+        $this->check('chat · lista bloqueada: el navegador no puede añadir pantallas', (new \ReflectionProperty(ManualChat::class, 'screens'))->getAttributes(\Livewire\Attributes\Locked::class) !== []);
+        $this->check('menú · sin pantallas técnicas para quien no es superadministrador (/overview-, /modulos)', ! $adminA->isSuperAdmin()
+            && ! str_contains($urls($a->screens), '/overview-') && ! str_contains($urls($a->screens), '/modulos') && ! str_contains($urls($a->screens), '/modules'), $urls($a->screens));
+        $this->check('chat · pregunta sin pantalla: ninguna', $a->ask('¿Qué tiempo hace hoy?')['screens'] === []);
+
+        $properties = fn (ManualChat $c): bool => str_contains($urls($c->screens), '/properties');
+        $this->check('chat · control: con permiso de inventario, «inmuebles» abre Inmuebles', $properties($a) && str_contains($urls($a->ask('¿Dónde doy de alta un piso?')['screens']), '/properties'));
+        $noStock = $chat($adminNoStockB, 'admin', $teamB);
+        $this->check('chat · rol sin permiso de inventario: ni en su lista ni en la respuesta', ! $properties($noStock) && ! str_contains($urls($noStock->ask('¿Dónde doy de alta un piso?')['screens']), '/properties'));
+        $this->check('chat · otro equipo: enlaces solo a su equipo', $noStock->screens !== [] && collect($noStock->screens)->every(fn (array $s): bool => str_contains($s['url'].'/', '/admin/'.$teamB->id.'/')), $urls($noStock->screens));
+
+        $member = $chat($memberA, 'app', null);
+        $this->check('chat · persona sin /admin: ninguna pantalla de /admin', ! str_contains($urls($member->screens), '/admin/') && ! str_contains($urls($member->ask('colaboradores')['screens']), '/admin/'));
+        $ana = $chat($collaborator, CollaboratorAccess::PANEL, null);
+        $this->check('chat · colaborador: solo pantallas de su panel', $ana->screens !== []
+            && collect($ana->screens)->every(fn (array $s): bool => str_contains($s['url'], '/'.CollaboratorAccess::PANEL.'/')), $urls($ana->screens));
+        $own = $ana->ask('¿Dónde veo las solicitudes?')['screens'];
+        $this->check('chat · colaborador: sus pantallas, con su manual (nunca el interno)', $own !== [] && collect($own)
+            ->every(fn (array $s): bool => $s['manual'] === '' || str_starts_with($s['manual'], CollaboratorManual::getUrl().'#')), json_encode($own, JSON_UNESCAPED_UNICODE));
+        $this->check('chat · pantallas de otro panel: nunca (pregunta hecha desde otro panel)', (function () use ($a): bool {
+            Filament::setCurrentPanel(Filament::getPanel(CollaboratorAccess::PANEL));
+
+            return $a->ask('colaboradores')['screens'] === [];
+        })());
+
+        $screens = [PanelScreens::entry('Firma electrónica', 'Encargos y documentos', '/f'), PanelScreens::entry('Valoraciones automáticas', 'Contactos', '/v'),
+            PanelScreens::entry('Contratos y reservas', 'Venta y alquiler', '/c'), PanelScreens::entry('Colaboradores', 'Contactos', '/col')];
+        $found = function (string $q) use (&$screens): string {
+            return collect(PanelScreens::search($q, $screens))->pluck('url')->implode(' ');
+        };
+        $this->check('búsqueda de pantallas: «firmas» encuentra «Firma electrónica» (sinónimos)', $found('firmas') === '/f', $found('firmas'));
+        $this->check('búsqueda de pantallas: sin mayúsculas ni acentos («VALORACION AUTOMÁTICA»)', $found('VALORACION AUTOMÁTICA') === '/v', $found('VALORACION AUTOMÁTICA'));
+        $this->check('búsqueda de pantallas: «inquilinos» encuentra «Contratos y reservas»', $found('¿dónde veo los inquilinos?') === '/c', $found('¿dónde veo los inquilinos?'));
+        $screens[] = PanelScreens::entry('Valoraciones', 'Herramientas', '/v2');
+        $this->check('búsqueda de pantallas: la pantalla nombrada entera va primero, las lejanas no salen', $found('valoraciones') === '/v2', $found('valoraciones'));
     }
 
     /**
