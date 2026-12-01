@@ -52,7 +52,7 @@ final class AiClient implements TextCompleter
 
         try {
             return $this->request($model, $system, $user, $task === 'writing' ? 0.5 : 0.2, $timeout);
-        } catch (AiQuotaExceeded $quota) {
+        } catch (AiQuotaExceeded|AiEmptyAnswer $quota) {
             $fallback = $this->settings->paid_fallback_model;
             if ($paidFallback && $this->settings->paid_fallback_authorized && filled($fallback) && $fallback !== $model) {
                 return $this->request($fallback, $system, $user, $task === 'writing' ? 0.5 : 0.2, $timeout);
@@ -143,7 +143,7 @@ final class AiClient implements TextCompleter
         $this->guard($response, $model);
         $content = $response->json('choices.0.message.content');
         if (! is_string($content) || trim($content) === '') {
-            throw new AiUnavailable(__('The model :model returned an empty answer.', ['model' => $model]));
+            throw new AiEmptyAnswer(__('The model :model returned an empty answer.', ['model' => $model]));
         }
 
         return ['content' => $content, 'model' => (string) ($response->json('model') ?: $model)];

@@ -225,7 +225,7 @@ final class PropertyTextWriter
                 $pending[$locale] ??= $this->translate($property, $locale, $spanish);
                 Cache::put($key, $pending, now()->addDays(7));
             }
-        } catch (AiQuotaExceeded $e) {
+        } catch (AiUnavailable $e) {   // quota, empty answer…: keep what was already answered for the retry
             Cache::put($key, $pending, now()->addDays(7));
 
             throw $e;

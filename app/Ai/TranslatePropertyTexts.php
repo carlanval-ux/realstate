@@ -60,7 +60,9 @@ class TranslatePropertyTexts implements ShouldBeUnique, ShouldQueue
         } catch (AiQuotaExceeded) {
             $this->release($this->attempts() <= 1 ? 900 : self::RETRY_AFTER);
         } catch (AiUnavailable $e) {
+            // Empty answer, provider down…: nothing published either; it tries again in 12 hours like a used-up quota.
             report($e);
+            $this->release(self::RETRY_AFTER);
         }
     }
 }
