@@ -667,6 +667,61 @@ final class TestCollaboratorImport extends Command
         $collaboratorText = (string) $a->refresh()->description;
         $before = AutoPublish::attempt($a);
         $settings->forceFill(['auto_publish' => true])->save();
+        // A photo the cheap check never flagged (no «fotos» in the review, as in 12 Grocasa listings on 01/12/2026) still
+        // counts as marked while the collaborator authorizes removing its watermark: nothing goes public before it is clean.
+        $row = ImportedProperty::query()->where('property_id', $a->id)->firstOrFail();
+        $review = $row->review;
+        $row->forceFill(['review' => array_diff_key((array) $review, ['fotos' => true])])->save();
+        $unflagged = MediaDocument::query()->create(['team_id' => $a->team_id, 'property_id' => $a->id, 'kind' => 'photo', 'path' => 'inmuebles/importados/sin-aviso.jpg',
+            'sort_order' => 98, 'metadata' => ['origen' => 'https://img.colaborador-ficticio.test/fic-a1-sin-aviso.jpg']]);
+        $waits = AutoPublish::attempt($a->refresh());
+        $this->check('publicar automáticamente: una foto del colaborador sin limpiar no se publica aunque la revisión no avisara de la marca',
+            $waits === 'fotos' && $a->refresh()->status === PropertyStatus::Draft, $waits);
+        $unflagged->delete();
+        $row->forceFill(['review' => $review])->save();
+
+        // AI quota used up: one refusal pauses the AI for every listing (the queue is not held minutes per listing).
+        $normal = app()->getBindings()[TextCompleter::class]['concrete'];
+        $refusals = 0;
+        app()->bind(TextCompleter::class, function () use (&$refusals): TextCompleter {
+            return new class($refusals) implements TextCompleter
+            {
+                public function __construct(private int &$refusals) {}
+
+                public function complete(string $task, string $system, string $user): array
+                {
+                    $this->refusals++;
+
+                    throw new \App\Ai\AiQuotaExceeded('cuota agotada (simulada)');
+                }
+
+                public function missingConfiguration(): ?string
+                {
+                    return null;
+                }
+            };
+        });
+        \Illuminate\Support\Facades\Cache::forget(AutoPublish::AI_PAUSED);
+        $first = AutoPublish::attempt($a->refresh());
+        $second = AutoPublish::attempt($a->refresh());
+        $this->check('publicar automáticamente: sin cuota de IA queda en borrador y no vuelve a llamar a la IA en una hora (no bloquea la cola)',
+            $first === 'textos' && $second === 'textos' && $refusals === 1 && \Illuminate\Support\Facades\Cache::has(AutoPublish::AI_PAUSED)
+            && $a->refresh()->status === PropertyStatus::Draft, "{$first}/{$second}, llamadas {$refusals}");
+        \Illuminate\Support\Facades\Cache::forget(AutoPublish::AI_PAUSED);
+        app()->bind(TextCompleter::class, $normal);
+
+        // A cleanup left «pending» without its job (the queue was cleared on 01/12/2026): the sweep after the next import
+        // queues it again, and it ends cleaned and approved.
+        $orphanPath = 'inmuebles/importados/'.$inmo->id.'/huerfana.jpg';
+        Storage::disk('public')->put($orphanPath, $this->photo('https://img.colaborador-ficticio.test/fic-a1-huerfana.jpg'));
+        $orphanDoc = MediaDocument::query()->create(['team_id' => $a->team_id, 'property_id' => $a->id, 'kind' => 'photo', 'path' => $orphanPath,
+            'sort_order' => 97, 'metadata' => ['origen' => 'https://img.colaborador-ficticio.test/fic-a1-huerfana.jpg']]);
+        $orphan = PhotoCleanup::query()->create(['team_id' => $a->team_id, 'property_id' => $a->id, 'media_document_id' => $orphanDoc->id,
+            'collaborator_id' => $inmo->id, 'status' => PhotoCleanup::PENDING]);
+        PhotoCleanup::query()->whereKey($orphan->id)->update(['updated_at' => now()->subHours(2)]);
+        AutoPublish::sweep($settings->refresh());
+        $this->check('publicar automáticamente: una limpieza que se quedó «pendiente» sin su trabajo se vuelve a encolar tras la importación y termina',
+            $orphan->refresh()->status === PhotoCleanup::APPROVED, (string) $orphan->status.' '.$orphan->error);
         AutoPublish::dispatchIfDraft($a->refresh());   // through the queue, as the photo cleanup does
         $published = $a->refresh()->status === PropertyStatus::Available ? 'publicado' : AutoPublish::attempt($a);
         $es = PropertyText::query()->where('property_id', $a->id)->where('locale', 'es')->where('status', PropertyText::APPROVED)->first();

@@ -312,15 +312,17 @@ final class CollaboratorImports
             'fotos' => $newPhotos ? WatermarkCheck::suspect(MediaDocument::query()->where('property_id', $property->getKey())->where('kind', 'photo')
                 ->orderBy('sort_order')->get()->filter(fn (MediaDocument $d) => filled(data_get($d->metadata, 'origen')))->pluck('path')->all(), $cleaner->brands()) : null,
         ]);
+        // The collaborator authorized removing its watermark: every new photo is cleaned, whether or not the cheap check
+        // above noticed the mark (it misses some listings; Grocasa, 01/12/2026). A photo without a mark comes out as it
+        // was; one that cannot be cleaned is not published.
+        if ($newPhotos && WatermarkRemoval::refusal($property) === null) {
+            rescue(fn () => WatermarkRemoval::request($property), report: false);
+        }
         if ($flags === []) {
             return;
         }
         $row->forceFill(['review' => array_merge($row->review ?? [], $flags, ['desde' => now()->toIso8601String()])])->save();
         Collaborator::log($property, 'importacion_revisar', ['colaborador' => $row->collaborator_id, 'motivos' => array_keys($flags)]);
-        // Watermark found and the collaborator authorized removing it: queue the cleanup (staff still approve each photo).
-        if (isset($flags['fotos']) && WatermarkRemoval::refusal($property) === null) {
-            rescue(fn () => WatermarkRemoval::request($property), report: false);
-        }
     }
 
     /**
