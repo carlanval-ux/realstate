@@ -198,10 +198,14 @@ final class TestClartoModules extends Command
             'es' => ['title' => 'Piso en venta en Valencia de 70 m² (ficticio)', 'summary' => 'Piso ficticio de 70 m² en venta.', 'description' => 'Piso en venta en Valencia, ficticio, de 70 m² por 120.000 EUR. Reescrito para SEO.', 'seo_title' => 'Piso en venta en Valencia · 70 m² · ficticio', 'seo_description' => 'Piso ficticio en venta en Valencia de 70 m² por 120.000 EUR. Pide información.'],
             'va' => ['title' => 'Pis fictici en venda a València', 'summary' => 'Pis fictici de 70 m².', 'description' => 'Pis fictici de 70 m² en venda a València per 120.000 EUR.', 'seo_title' => 'Pis fictici a València', 'seo_description' => 'Pis fictici de 70 m² a València.'],
         ];
-        Http::fake(['openrouter.ai/api/v1/chat/completions' => function ($request) use (&$calls, $answers) {
+        $quotaOn = null;   // a language whose request answers «credits used up» (HTTP 402), to test the complete-or-nothing rule
+        Http::fake(['openrouter.ai/api/v1/chat/completions' => function ($request) use (&$calls, $answers, &$quotaOn) {
             $system = (string) data_get($request->data(), 'messages.0.content');
             $locale = str_contains($system, 'Escribe en castellano de España') ? 'es' : (str_contains($system, 'turco') ? 'tr' : (str_contains($system, 'valenciano') ? 'va' : 'en'));
             $calls[] = $locale;
+            if ($locale === $quotaOn) {
+                return Http::response(['error' => ['message' => 'Insufficient credits (prueba)']], 402);
+            }
 
             return Http::response(['model' => 'proveedor/modelo-ficticio:free', 'choices' => [['message' => ['content' => json_encode($answers[$locale], JSON_UNESCAPED_UNICODE)]]]]);
         }]);
@@ -296,6 +300,37 @@ final class TestClartoModules extends Command
             $calls[0] === 'es' && $property->refresh()->description === $answers['es']['description'] && $text('es', PropertyText::APPROVED)?->source === PropertyText::SOURCE_AUTO
             && $text('es', PropertyText::APPROVED)?->seo_title === $answers['es']['seo_title'] && in_array('va', $calls, true)
             && str_contains($sent, 'SEO') && str_contains($sent, 'reescríbelo') && PropertyTextWriter::importedOriginal($property) === null);
+        // Complete or nothing: the credits run out at the Valencian; nothing is published and the job comes back in 12 h
+        // (15 min the first time); the next try only asks for what was missing and publishes the whole listing.
+        $property->forceFill(['description' => $property->description.' Cambio para la prueba de anuncio completo.'])->saveQuietly();
+        PropertyText::flagTranslationsForReview($property->getKey());
+        $before = $text('en', PropertyText::APPROVED)?->title;
+        $calls = [];
+        $quotaOn = 'va';
+        $retry = new class($property->getKey()) extends \App\Ai\TranslatePropertyTexts
+        {
+            public ?int $releasedFor = null;
+
+            public function release($delay = 0)
+            {
+                $this->releasedFor = (int) $delay;
+            }
+
+            public function attempts()
+            {
+                return 2;
+            }
+        };
+        $retry->handle();
+        $this->check('anuncio completo o nada: si se acaban los créditos a medias no se publica nada y vuelve a intentarlo en 12 horas',
+            $calls === ['en', 'tr', 'va'] && $retry->releasedFor === \App\Ai\TranslatePropertyTexts::RETRY_AFTER
+            && $text('en', PropertyText::APPROVED)?->review_required_at !== null && $text('en', PropertyText::APPROVED)?->title === $before, json_encode([$calls, $retry->releasedFor]));
+        $calls = [];
+        $quotaOn = null;
+        $job->handle();
+        $this->check('al volver a intentarlo solo pide lo que faltaba y publica el anuncio entero (EN, TR y VA a la vez)',
+            $calls === ['va'] && $auto('en') && $auto('tr') && $auto('va'), json_encode($calls));
+
         AiSetting::current()->forceFill(['auto_publish_texts' => true])->save();
         $result = PropertyTextWriter::make()->regenerate($property->refresh(), 'va');
         $this->check('«publicar sin revisión» activado: los botones de IA publican directamente, sin borradores que aprobar uno a uno',

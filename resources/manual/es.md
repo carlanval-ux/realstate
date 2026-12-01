@@ -123,8 +123,10 @@ publicas un inmueble que antes estaba en borrador. Tarda un par de minutos.
   pasa a ser tuya y la automática ya no la sustituye.
 * Las etiquetas de la web (tipo, operación, superficie, habitaciones, extras como piscina o garaje) salen siempre en el
   idioma de la página.
-* La IA gratuita tiene un límite de peticiones al día. Si se agota, las traducciones que falten se hacen solas al cabo
-  de un rato. Mientras tanto, la web muestra el castellano.
+* Cada anuncio se publica **completo** (castellano y sus tres traducciones) o no se toca. La IA gratuita tiene un
+  límite de peticiones al día: si se agota a mitad de un anuncio, no se publica nada de ese anuncio y el panel vuelve
+  a intentarlo solo cada 12 horas hasta terminarlo, sin repetir lo que ya tenía. Mientras tanto, la web muestra el
+  castellano.
 * El contador naranja (**«2 pendientes»**) indica cuántos campos faltan en ese idioma.
 * Cada idioma se guarda con **Guardar cambios**, sin depender de los demás.
 * Publicar en castellano **no** requiere tener inglés ni turco.

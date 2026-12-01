@@ -8,6 +8,8 @@ use App\Ai\Contracts\TextCompleter;
 use App\Http\Controllers\CatalogoController;
 use App\Models\PropertyText;
 use App\Modules\ClartoModules;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Liberu\RealEstate\Properties\Models\Property;
 
 /**
@@ -197,25 +199,48 @@ final class PropertyTextWriter
         if (ClartoModules::refusal(ClartoModules::IDIOMAS) !== null || $this->pendingConfiguration() !== null) {
             return [];
         }
-        $published = [];
-        // An imported listing still showing the collaborator's own text: rewritten for SEO first (no duplicate content).
-        if (($original = self::importedOriginal($property)) !== null) {
-            $this->publish($property, 'es', $this->writeSpanish($property, $original));
-            $published[] = 'es';
-            $property->refresh();
-        }
-        $spanish = PropertyText::resolve($property, 'es')['values'];
-        if (blank($spanish['title']) || blank($spanish['description'])) {
-            return $published;
+        // A listing is published complete or not at all (owner's rule): every answer is collected first and kept in
+        // the cache, so a quota that runs out halfway loses nothing and the retry only asks for what is missing.
+        $original = self::importedOriginal($property);
+        $source = PropertyText::resolve($property, 'es')['values'];
+        $key = 'clarto:traduccion:'.$property->getKey();
+        $fingerprint = sha1((string) json_encode([$source, $original]));
+        $pending = Cache::get($key);
+        $pending = is_array($pending) && ($pending['_huella'] ?? null) === $fingerprint ? $pending : ['_huella' => $fingerprint];
+        $locales = array_values(array_filter(PropertyText::TRANSLATIONS, fn (string $l): bool => PropertyText::autoUpdatable($property, $l)));
+
+        try {
+            // An imported listing still showing the collaborator's own text: rewritten for SEO first (no duplicate content).
+            if ($original !== null) {
+                $pending['es'] ??= $this->writeSpanish($property, $original);
+                Cache::put($key, $pending, now()->addDays(7));
+            }
+            $spanish = isset($pending['es']) ? array_merge($source, array_filter($pending['es']['fields'], 'filled')) : $source;
+            if (blank($spanish['title']) || blank($spanish['description'])) {
+                Cache::forget($key);
+
+                return [];
+            }
+            foreach ($locales as $locale) {
+                $pending[$locale] ??= $this->translate($property, $locale, $spanish);
+                Cache::put($key, $pending, now()->addDays(7));
+            }
+        } catch (AiQuotaExceeded $e) {
+            Cache::put($key, $pending, now()->addDays(7));
+
+            throw $e;
         }
 
-        foreach (PropertyText::TRANSLATIONS as $locale) {
-            if (! PropertyText::autoUpdatable($property, $locale)) {
-                continue;
+        $published = [];
+        DB::transaction(function () use ($property, $pending, $locales, &$published): void {
+            foreach (['es', ...$locales] as $locale) {
+                if (isset($pending[$locale])) {
+                    $this->publish($property, $locale, $pending[$locale]);
+                    $published[] = $locale;
+                }
             }
-            $this->publish($property, $locale, $this->translate($property, $locale, $spanish));
-            $published[] = $locale;
-        }
+        });
+        Cache::forget($key);
 
         return $published;
     }

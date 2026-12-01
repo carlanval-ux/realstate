@@ -13,16 +13,22 @@ use Liberu\RealEstate\Properties\Models\Property;
 
 /**
  * Automatic translation of one public property into en, tr and va (PropertyTextWriter::autoTranslate), queued
- * when its approved Castilian changes. One pending job per property (a burst of edits becomes one translation);
- * a used-up AI quota retries an hour later instead of failing.
+ * when its approved Castilian changes. One pending job per property (a burst of edits becomes one translation).
+ * The listing is published complete or not at all; when the AI credits run out the job comes back 12 hours later
+ * (15 minutes the first time, in case it was only the per-minute limit), again and again until it is done.
  */
-final class TranslatePropertyTexts implements ShouldBeUnique, ShouldQueue
+class TranslatePropertyTexts implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable;
 
-    public int $tries = 6;
+    /** Seconds until the next try when the AI credits are used up (owner's rule: every 12 hours until done). */
+    public const RETRY_AFTER = 12 * 3600;
 
-    public int $uniqueFor = 900;
+    /** 0 = no limit: it keeps coming back every 12 hours until the listing is complete. */
+    public int $tries = 0;
+
+    /** Longer than a 12-hour wait, so a new edit meanwhile does not queue a second job for the same listing. */
+    public int $uniqueFor = 13 * 3600;
 
     public function __construct(public readonly int $propertyId)
     {
@@ -52,7 +58,7 @@ final class TranslatePropertyTexts implements ShouldBeUnique, ShouldQueue
         try {
             PropertyTextWriter::make()->autoTranslate($property);
         } catch (AiQuotaExceeded) {
-            $this->release(3600);   // ponytail: fixed one-hour wait; the free model's daily cap resets at midnight UTC
+            $this->release($this->attempts() <= 1 ? 900 : self::RETRY_AFTER);
         } catch (AiUnavailable $e) {
             report($e);
         }
