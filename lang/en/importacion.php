@@ -21,12 +21,25 @@ return [
         'portals_allowed' => 'Can be published on external portals',
         'portals_allowed_help' => 'Lets staff send their properties to pisos.com and other portals (always as CLARTO properties, without their data) when selected. Off by default; the written authorization date is also required and must cover it.',
         'watermark_removal_allowed' => 'Authorizes removing their watermarks from photos',
+        'scope' => 'Authorized scope',
+        'scope_help' => 'What the collaborator lets us work on. Empty = everything they publish. Every listing is checked one by one even if the URL already filters: what falls outside is not imported, and is withdrawn if it was already imported.',
+        'municipios' => 'Towns',
+        'municipios_help' => 'Type each name and press Enter. Compared without accents or case and with each part of «Sagunto/Sagunt». Also add the names their website uses for the same area (e.g. «Puerto de Sagunto»).',
+        'codigos_postales' => 'Postal codes',
+        'codigos_postales_help' => 'Full (46500) or the beginning (465 = every 465xx). They count like towns: either one is enough.',
+        'provincias' => 'Provinces',
+        'provincias_help' => 'Alone = the whole province. With towns or postal codes they only narrow them down (a town with the same name in another province).',
+        'operaciones' => 'Operations',
+        'tipos' => 'Property types',
+        'precio_min' => 'Minimum price (€)',
+        'precio_max' => 'Maximum price (€)',
         'watermark_removal_allowed_help' => 'Only with their written consent (a watermark is rights-management information, art. 162 LPI). Without it their photos are only flagged «review photos». The AI runs on our server; the original is kept and staff approve each cleaned photo.',
     ],
 
     'sources' => ['ninguno' => 'None', 'feed' => 'Feed', 'web' => 'Their website'],
     'statuses' => ['activo' => 'active at the source', 'retirado' => 'withdrawn from the source'],
     'formats' => ['kyero' => 'Kyero XML', 'xml' => 'Generic XML (mapped)', 'json' => 'Generic JSON (mapped)'],
+    'operations' => ['sale' => 'Sale', 'rent' => 'Rent', 'daily' => 'Holiday rental'],
     'schedules' => ['diario' => 'Daily (05:30)', 'manual' => 'Manual only'],
 
     'mapping' => [
@@ -60,6 +73,7 @@ return [
         'review_texts' => 'Review texts: collaborator traces were removed (:items). The original is under «Data imported from the collaborator».',
         'review_tour' => 'Review the virtual tour: it is the collaborator\'s and is not published until staff put it on the record.',
         'review_photos' => 'Review photos (possible collaborator watermark)',
+        'review_duplicate' => 'Possible duplicate of :refs (same operation and bedrooms, similar area and price, same area). Check whether it is the same property.',
         'reviewed' => 'Mark as reviewed',
         'reviewed_help' => 'Confirm you reviewed texts, virtual tour and photos. The notices come back if an import brings something new.',
         'reviewed_done' => 'Review notices cleared.',
@@ -129,12 +143,14 @@ return [
         'parcial' => 'Partial',
         'error' => 'Error',
         'sin_autorizacion' => 'Not run: written authorization missing',
+        'alarma' => 'Alarm: check the collaborator\'s website',
         'no_retire' => 'Incomplete read: no property was withdrawn in this run.',
     ],
 
     'counts' => [
         'leidos' => 'Read', 'nuevos' => 'New', 'actualizados' => 'Updated', 'sin_cambios' => 'Unchanged', 'retirados' => 'Withdrawn',
         'fotos' => 'New photos', 'fotos_quitadas' => 'Photos removed', 'errores' => 'Errors', 'paginas' => 'Requests', 'ia' => 'Read with AI',
+        'fuera_ambito' => 'Outside the scope', 'vendidos' => 'Sold or let at the source',
     ],
 
     'errors' => [
@@ -147,6 +163,18 @@ return [
         'too_big' => 'Page too large: :url',
         'inactive' => 'The collaborator is deactivated.',
         'not_configured' => 'The import is not configured (source and URL).',
+    ],
+
+    'scope' => [
+        'outside' => ':n outside the authorized scope, not imported (:detail).',
+        'reasons' => ['sin_ubicacion' => 'no location', 'zona' => 'another area', 'operacion' => 'another operation', 'tipo' => 'another type', 'precio' => 'outside the price range'],
+    ],
+
+    'alarm' => [
+        'title' => 'Import from :name: check it',
+        'nothing' => 'No property could be read (:n candidate pages). Their website may have changed: nothing was withdrawn.',
+        'drop' => ':now properties read against :before last time. Their website may have changed or be failing: nothing was withdrawn. If the drop is real, the next import applies it.',
+        'no_location' => ':n of :total listings without a readable location. Their website may have changed: nothing was withdrawn.',
     ],
 
     'note' => 'Imported from :name (:source) on :date. Collaborator reference: :ref. Original listing: :url. Review before publishing.',

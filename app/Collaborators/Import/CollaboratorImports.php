@@ -8,6 +8,7 @@ use App\Collaborators\Collaborations;
 use App\Collaborators\Collaborator;
 use App\Collaborators\CollaboratorProperty;
 use App\Models\PropertyText;
+use App\Support\PropertyReferences;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
@@ -60,27 +61,45 @@ final class CollaboratorImports
         if (! $lock->get()) {
             return ['ok' => false, 'status' => 'en_curso', 'message' => __('importacion.status.en_curso'), 'counts' => []];
         }
-        $counts = ['leidos' => 0, 'nuevos' => 0, 'actualizados' => 0, 'sin_cambios' => 0, 'retirados' => 0, 'fotos' => 0, 'fotos_quitadas' => 0, 'errores' => 0, 'paginas' => 0, 'ia' => 0];
+        $counts = ['leidos' => 0, 'nuevos' => 0, 'actualizados' => 0, 'sin_cambios' => 0, 'retirados' => 0, 'fuera_ambito' => 0, 'vendidos' => 0, 'fotos' => 0, 'fotos_quitadas' => 0, 'errores' => 0, 'paginas' => 0, 'ia' => 0];
+        $previousRead = (int) ($import->last_counts['leidos'] ?? 0);
         $import->forceFill(['last_status' => 'en_curso', 'last_run_at' => now()])->save();
         try {
+            $crawler = null;
             if ($import->source === CollaboratorImport::FEED) {
                 $listings = FeedParser::parse(ImportHttp::get((string) $import->feed_url, 60)->throw()->body(), (string) $import->feed_format, $import->feed_mapping ?? []);
                 $complete = true;
                 $notes = [];
+                $candidates = 0;
                 $counts['paginas'] = 1;
             } else {
-                $crawl = app(WebCrawler::class)->crawl((string) $import->web_url, $import->web_pattern);
-                ['listings' => $listings, 'complete' => $complete, 'notes' => $notes] = $crawl;
-                $counts['paginas'] = $crawl['pages'];
+                $crawler = app(WebCrawler::class);
+                $crawl = $crawler->crawl((string) $import->web_url, $import->web_pattern);
+                ['listings' => $listings, 'complete' => $complete, 'notes' => $notes, 'candidates' => $candidates] = $crawl;
                 $counts['ia'] = $crawl['ai'];
             }
             $counts['leidos'] = count($listings);
 
             $seen = [];
+            $read = [];   // every listing read in this pass, in scope or not
+            $outside = [];
             foreach ($listings as $listing) {
                 try {
                     $ref = self::key($import->source, $listing);
-                    if ($ref === null || isset($seen[$ref])) {
+                    if ($ref === null || isset($seen[$ref]) || isset($read[$ref])) {
+                        continue;
+                    }
+                    $read[$ref] = true;
+                    if (($listing['_vendido'] ?? false) === true) {   // sold / let at the source: not seen, so it is retired
+                        $counts['vendidos']++;
+
+                        continue;
+                    }
+                    // Second zone filter: every listing is checked against the authorized scope (the website's filter can fail).
+                    if (($why = ImportScope::reason($import->scope, $listing)) !== null) {
+                        $outside[$why] = ($outside[$why] ?? 0) + 1;
+                        $counts['fuera_ambito']++;
+
                         continue;
                     }
                     $seen[$ref] = true;
@@ -93,13 +112,32 @@ final class CollaboratorImports
                 }
             }
 
-            // Retire only after a complete read that found something (an empty or truncated read retires nothing).
-            if ($complete && $seen !== []) {
-                $counts['retirados'] = self::retireUnseen($import, array_keys($seen));
-            } elseif (! $complete) {
+            if ($outside !== []) {
+                $notes[] = __('importacion.scope.outside', ['n' => $counts['fuera_ambito'], 'detail' => collect($outside)->map(fn (int $n, string $k): string => __('importacion.scope.reasons.'.$k).' '.$n)->implode(', ')]);
+            }
+
+            // Structure alarm: the source changed shape (nothing readable, a sudden drop, listings without location).
+            // Nothing is retired and staff are told; what was read and is inside the scope is still kept up to date.
+            $alarm = match (true) {
+                $counts['leidos'] === 0 && ($candidates > 0 || $previousRead > 0) => __('importacion.alarm.nothing', ['n' => $candidates]),
+                $previousRead >= 5 && $counts['leidos'] * 2 < $previousRead => __('importacion.alarm.drop', ['before' => $previousRead, 'now' => $counts['leidos']]),
+                $counts['leidos'] >= 4 && ($outside['sin_ubicacion'] ?? 0) * 2 > $counts['leidos'] => __('importacion.alarm.no_location', ['n' => $outside['sin_ubicacion'], 'total' => $counts['leidos']]),
+                default => null,
+            };
+
+            // Retire only after a complete read that found something (an empty or truncated read retires nothing). What
+            // was read but is outside the scope counts as found: narrowing the scope retires what fell outside.
+            if ($alarm === null && $complete && $read !== []) {
+                $counts['retirados'] = self::retireUnseen($import, array_keys($seen), array_keys($read), $crawler);
+            } elseif (! $complete || $alarm !== null) {
                 $notes[] = __('importacion.status.no_retire');
             }
-            $status = $complete && $counts['errores'] === 0 ? 'ok' : 'parcial';
+            $counts['paginas'] = $crawler?->requests() ?? $counts['paginas'];
+            $status = $alarm !== null ? 'alarma' : ($complete && $counts['errores'] === 0 ? 'ok' : 'parcial');
+            if ($alarm !== null) {
+                array_unshift($notes, $alarm);
+                self::alert($import, $collaborator, $alarm);
+            }
 
             return self::finish($import, $status, implode("\n", array_unique($notes)), $counts);
         } catch (Throwable $e) {
@@ -124,9 +162,15 @@ final class CollaboratorImports
         return $due->count();
     }
 
-    /** Stable key: the feed's reference; for web pages the page URL (references read by the AI are not stable). */
+    /**
+     * Stable key: the feed's reference; for web pages the page URL (references read by the AI are not stable), unless a
+     * site adapter read the reference from the page's own data (the same listing is linked with several URLs).
+     */
     private static function key(string $source, array $listing): ?string
     {
+        if ($source === CollaboratorImport::WEB && ($listing['_ref_estable'] ?? false) === true && filled($listing['referencia'] ?? null)) {
+            return 'ref-'.Str::limit(trim((string) $listing['referencia']), 176, '');
+        }
         if ($source === CollaboratorImport::WEB) {
             $url = (string) ($listing['url'] ?? '');
 
@@ -152,6 +196,7 @@ final class CollaboratorImports
         if ($row === null || $property === null) {
             $property = Property::query()->create($values + [
                 'team_id' => $import->team_id,
+                'clarto_reference' => PropertyReferences::forCollaborator($collaborator),   // «CL1-2600001»
                 'created_by' => $collaborator->owner_id ?? Team::query()->find($import->team_id)?->user_id,
                 'status' => PropertyStatus::Draft,
                 'currency' => 'EUR',
@@ -168,6 +213,7 @@ final class CollaboratorImports
             self::texts($property, $listing);
             self::media($row, $property, $listing, $polite, $counts);
             self::review($row, $property, $cleaner, $removed, $tours, $counts['fotos'] > $photosBefore);
+            self::duplicates($row, $property);
 
             return 'nuevos';
         }
@@ -275,11 +321,64 @@ final class CollaboratorImports
         }
     }
 
-    /** @param list<string> $seen */
-    private static function retireUnseen(CollaboratorImport $import, array $seen): int
+    /**
+     * Possibly the same home already in the panel (CLARTO's own portfolio or another collaborator's): same operation and
+     * bedrooms, area ±5 %, price ±15 % and the same postal code, town or ~200 m. Only a review flag with their CLARTO
+     * references: staff decide (nothing is merged or hidden automatically).
+     */
+    private static function duplicates(ImportedProperty $row, Property $property): void
+    {
+        $area = (float) $property->area_sqft;
+        $price = (float) $property->price;
+        if ($area <= 0 || $price <= 0) {
+            return;
+        }
+        $lat = $property->latitude !== null ? (float) $property->latitude : null;
+        $lon = $property->longitude !== null ? (float) $property->longitude : null;
+        $same = Property::query()->where('team_id', $property->team_id)->whereKeyNot($property->getKey())
+            ->where('deal_type', $property->getRawOriginal('deal_type'))
+            ->when($property->bedrooms !== null, fn ($q) => $q->where('bedrooms', $property->bedrooms))
+            ->whereBetween('area_sqft', [$area * 0.95, $area * 1.05])->whereBetween('price', [$price * 0.85, $price * 1.15])
+            ->where(fn ($q) => $q->when($property->postal_code, fn ($q) => $q->orWhere('postal_code', $property->postal_code))
+                ->when($property->city_id, fn ($q) => $q->orWhere('city_id', $property->city_id))
+                ->when($lat !== null && $lon !== null, fn ($q) => $q->orWhere(fn ($q) => $q->whereBetween('latitude', [$lat - 0.002, $lat + 0.002])->whereBetween('longitude', [$lon - 0.0025, $lon + 0.0025])))
+                ->when(! $property->postal_code && ! $property->city_id && ($lat === null || $lon === null), fn ($q) => $q->whereRaw('1 = 0')))
+            ->limit(5)->get();
+        if ($same->isEmpty()) {
+            return;
+        }
+        $refs = $same->map(fn (Property $p): string => $p->reference())->all();
+        $row->forceFill(['review' => array_merge($row->review ?? [], ['duplicado' => $refs, 'desde' => now()->toIso8601String()])])->save();
+        Collaborator::log($property, 'importacion_posible_duplicado', ['colaborador' => $row->collaborator_id, 'inmuebles' => $same->modelKeys()]);
+    }
+
+    /**
+     * Listings not seen in this read are retired. On a website the index (sitemap, listing pages) may be incomplete, so
+     * each one is first opened again: only a page that is gone, sold, no longer a listing or outside the scope retires
+     * it; a live page in scope keeps it, and a page that cannot be checked (error, page cap) retires nothing.
+     *
+     * @param  list<string>  $seen  in scope, imported in this pass
+     * @param  list<string>  $read  everything read in this pass (sold or outside the scope too: those need no recheck)
+     */
+    private static function retireUnseen(CollaboratorImport $import, array $seen, array $read, ?WebCrawler $crawler): int
     {
         $gone = ImportedProperty::query()->where('collaborator_id', $import->collaborator_id)->where('status', ImportedProperty::ACTIVE)
             ->whereNotIn('external_ref', $seen)->get();
+        if ($crawler !== null) {
+            $gone = $gone->filter(function (ImportedProperty $row) use ($crawler, $import, $read): bool {
+                if (in_array($row->external_ref, $read, true)) {
+                    return true;
+                }
+                $page = filled($row->source_url) ? $crawler->recheck((string) $row->source_url) : false;
+                if (is_array($page) && ($page['_vendido'] ?? false) !== true && ImportScope::reason($import->scope, $page) === null) {
+                    $row->forceFill(['last_seen_at' => now()])->save();   // still listed (the index left it out)
+
+                    return false;
+                }
+
+                return $page !== null;   // null = could not check: keep it for the next run
+            });
+        }
         foreach ($gone as $row) {
             $row->forceFill(['status' => ImportedProperty::WITHDRAWN, 'withdrawn_at' => now()])->save();
             $property = $row->property;
@@ -527,14 +626,24 @@ final class CollaboratorImports
         return ['ok' => in_array($status, ['ok', 'parcial'], true), 'status' => $status, 'message' => $message, 'counts' => $counts];
     }
 
-    private static function type(string $raw): string
+    /** Staff responsible for the collaborator: panel notice (the ficha shows the status too). */
+    private static function alert(CollaboratorImport $import, Collaborator $collaborator, string $alarm): void
+    {
+        $owner = $collaborator->owner;
+        if ($owner !== null) {
+            rescue(fn () => \Filament\Notifications\Notification::make()->danger()->title(__('importacion.alarm.title', ['name' => $collaborator->name]))
+                ->body($alarm)->sendToDatabase($owner), report: true);
+        }
+    }
+
+    public static function type(string $raw): string
     {
         $t = Str::lower(Str::ascii($raw));
 
         return match (true) {
             (bool) preg_match('/chalet|villa|detached-villa/', $t) => 'villa',
             (bool) preg_match('/adosad|pareado|townhouse|town house|semi/', $t) => 'townhouse',
-            (bool) preg_match('/piso|apartament|apartment|flat|atico|penthouse|duplex|estudio|studio|loft/', $t) => 'apartment',
+            (bool) preg_match('/piso|apartament|apartment|flat|atico|penthouse|duplex|estudio|studio|loft|planta baja|\bbajo\b/', $t) => 'apartment',
             (bool) preg_match('/casa|house|finca|cortijo|bungalow|masia|country/', $t) => 'house',
             (bool) preg_match('/local|oficina|office|commercial|comercial|nave|warehouse|garaje|garage|parking/', $t) => 'commercial',
             (bool) preg_match('/terreno|solar|parcela|land|plot/', $t) => 'land',
@@ -543,7 +652,7 @@ final class CollaboratorImports
         };
     }
 
-    private static function operation(string $raw): ?string
+    public static function operation(string $raw): ?string
     {
         $o = Str::lower(Str::ascii($raw));
 

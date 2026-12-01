@@ -11,6 +11,7 @@ use App\Collaborators\Import\CollaboratorImport;
 use App\Collaborators\Import\CollaboratorImports;
 use App\Collaborators\Import\ImportedProperty;
 use App\Collaborators\Import\ImportHttp;
+use App\Collaborators\Import\ImportScope;
 use App\Collaborators\Import\ListingAi;
 use App\Collaborators\Import\PhotoCleanup;
 use App\Collaborators\Import\WatermarkCheck;
@@ -39,6 +40,7 @@ use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\MediaAndDocuments\Models\MediaDocument;
+use Liberu\RealEstate\Properties\Domain\PropertyStatus;
 use Liberu\RealEstate\Properties\Models\Property;
 use RuntimeException;
 use Throwable;
@@ -65,6 +67,16 @@ final class TestCollaboratorImport extends Command
     private const WEB = 'https://web.colaborador-ficticio.test';
 
     private const IOPAINT = 'http://iopaint.prueba.test:8080';
+
+    /** Fictitious national network with the shape of the real one studied (sitemap, robots.txt, listing state). */
+    private const RED = 'https://red-nacional-ficticia.test';
+
+    /** @var array<string, array<string, mixed>> simulated listings of the national network, by reference */
+    private array $red = [];
+
+    private string $redSitemap = '';
+
+    private bool $redesign = false;
 
     private int $pass = 0;
 
@@ -361,7 +373,10 @@ final class TestCollaboratorImport extends Command
         $this->check('reimportar no deshace la limpieza aprobada ni vuelve a descargar las fotos', $r['counts']['fotos'] === 0 && $aPhotosNow->count() === 12
             && $aPhotosNow->every(fn (MediaDocument $d): bool => str_ends_with((string) $d->path, '-limpia.png')), json_encode($r['counts']));
 
-        // 11. Guards and wiring.
+        // 11. National network that only authorizes one zone (Grocasa: Sagunto), CLARTO's mark on the public photos.
+        $this->zone($teamId, $staff, $tag);
+
+        // 12. Guards and wiring.
         $blocked = collect(['http://127.0.0.1/feed.xml', 'http://localhost/x', 'file:///etc/passwd', 'http://10.0.0.5/x', 'gopher://x.test/'])
             ->every(function (string $url): bool {
                 try {
@@ -424,9 +439,9 @@ final class TestCollaboratorImport extends Command
         CollaboratorProperty::query()->create(['team_id' => $teamId, 'collaborator_id' => $gen->id, 'property_id' => $manual->id, 'relation' => 'aportado', 'assigned_at' => now()]);
         $own = Property::query()->create(['team_id' => $teamId, 'created_by' => $staff->id, 'title' => 'Piso ficticio propio de CLARTO', 'address' => 'Zona Ficticia',
             'property_type' => 'apartment', 'status' => 'draft', 'deal_type' => 'sale', 'price' => 120000]);
-        $this->check('aportado a mano por un colaborador: también lleva el aviso (origen «manual»); uno propio no', PropertyOrigin::of($manual)['origin'] === 'manual'
+        $this->check('aportado a mano por un colaborador: también lleva el aviso (origen «manual»); uno propio no; la referencia «PR-…» bajo el título de la ficha', PropertyOrigin::of($manual)['origin'] === 'manual'
             && PropertyOrigin::of($manual)['collaborator']->is($gen) && PropertyOrigin::of($own) === null
-            && $this->propertyPage($manual, $team, [__('importacion.origin.heading', ['name' => $gen->name]), 'origen: manual']));
+            && $this->propertyPage($manual, $team, [__('importacion.origin.heading', ['name' => $gen->name]), 'origen: manual', $manual->reference()]));
 
         // Property list: column and the three filters.
         Filament::setCurrentPanel('admin');
@@ -606,6 +621,172 @@ final class TestCollaboratorImport extends Command
         return [$in > 0 ? $inChanged / $in : 0.0, $outSame, $out];
     }
 
+    /**
+     * A national network that only lets us work one zone (first real case: Grocasa, Sagunto), against a FICTITIOUS site
+     * with the recorded shape of the real one: sitemap index with <loc> tags broken over lines and listings missing,
+     * its robots.txt, listing pages carrying the whole listing as JSON state. Double zone filter, sold listings,
+     * discovery through links, recheck before retiring, scope narrowed, structure alarm, possible duplicate, CLARTO's mark.
+     */
+    private function zone(int $teamId, User $staff, string $tag): void
+    {
+        $s = ['municipios' => ['Sagunto'], 'provincias' => ['Valencia']];
+        $this->check('ámbito: «Sagunto/Sagunt» y «Sagunto (Valencia)» dentro; Mataró, Sagunto de otra provincia y sin ubicación, fuera; sin ámbito, todo',
+            ImportScope::reason($s, ['municipio' => 'Sagunto/Sagunt', 'provincia' => 'Valencia']) === null && ImportScope::reason($s, ['municipio' => 'Sagunto (Valencia)']) === null
+            && ImportScope::reason($s, ['municipio' => 'Mataró', 'provincia' => 'Barcelona']) === 'zona' && ImportScope::reason($s, ['municipio' => 'Sagunto', 'provincia' => 'Barcelona']) === 'zona'
+            && ImportScope::reason($s, ['titulo' => 'x']) === 'sin_ubicacion' && ImportScope::reason(null, ['titulo' => 'x']) === null);
+        $this->check('ámbito: CP completo o por prefijo, provincia sola (con o sin tilde), operación, tipo y rango de precio',
+            ImportScope::reason(['codigos_postales' => ['465']], ['cp' => '46520']) === null && ImportScope::reason(['codigos_postales' => ['46500']], ['cp' => '46520']) === 'zona'
+            && ImportScope::reason(['provincias' => ['València']], ['provincia' => 'Valencia/València']) === null
+            && ImportScope::reason(['operaciones' => ['sale']], ['operacion' => 'alquiler']) === 'operacion' && ImportScope::reason(['tipos' => ['apartment']], ['tipo' => 'Chalet']) === 'tipo'
+            && ImportScope::reason(['precio_max' => 200000], ['precio' => '250.000 €']) === 'precio' && ImportScope::reason(['precio_min' => 100000, 'precio_max' => 200000], ['precio' => '139.900 €']) === null);
+
+        $sagunto = fn (array $o = []): array => $o + ['municipio' => 'Sagunto/Sagunt', 'provincia' => 'Valencia', 'op' => 'buy', 'precio' => '139.900 €', 'tipo' => 'Planta baja', 'lat' => '39.66244500', 'lng' => '-0.23146850'];
+        $this->red = [
+            'RN1_1001' => $sagunto(['enlaces' => ['RN1_1004/inmueble-en-sagunto-sagunt-valencia', 'RN1_1001/inmueble-en-sagunto-sagunt-valencia', 'RN2_2002/piso-en-mataro-barcelona']]),
+            'RN1_1002' => $sagunto(['municipio' => 'Mataró', 'provincia' => 'Barcelona', 'precio' => '99.000 €']),   // the website's own filter failed
+            'RN1_1003' => $sagunto(['op' => 'rent', 'precio' => '750 €', 'tipo' => 'Casa']),
+            'RN1_1004' => $sagunto(['precio' => '182.000 €', 'tipo' => 'Piso', 'lat' => '39.68000000', 'lng' => '-0.27000000']),   // only linked from another listing
+            'RN1_1005' => $sagunto(['vendido' => true, 'precio' => '120.000 €', 'tipo' => 'Piso']),
+            'RN2_2001' => $sagunto(['municipio' => 'Mataró', 'provincia' => 'Barcelona']),
+            'RN3_3001' => $sagunto(['municipio' => 'Lleida', 'provincia' => 'Lleida']),
+        ];
+        $this->redSitemap = $this->fixture('red-nacional-properties.xml');
+        $own = Property::query()->create(['team_id' => $teamId, 'created_by' => $staff->id, 'title' => "Planta baja ficticia propia {$tag}", 'address' => 'Zona Ficticia',
+            'property_type' => 'apartment', 'status' => 'available', 'deal_type' => 'sale', 'price' => 135000, 'area_sqft' => 60, 'bedrooms' => 3, 'latitude' => 39.6626, 'longitude' => -0.2316]);
+        $red = $this->collaborator($teamId, $staff, "Red Nacional Ficticia {$tag}");
+        $import = CollaboratorImport::query()->create(['team_id' => $teamId, 'collaborator_id' => $red->id, 'source' => 'web', 'web_url' => self::RED.'/sitemap.xml',
+            'web_pattern' => '/inmueble/*-sagunto-sagunt-valencia', 'authorized_at' => now()->subDay(), 'schedule' => 'manual',
+            'scope' => ['municipios' => ['Sagunto'], 'provincias' => ['Valencia'], 'operaciones' => ['sale']]]);
+
+        // Run 1.
+        $this->aiCalls = 0;
+        $before = Http::recorded()->count();
+        $r = CollaboratorImports::run($import);
+        $urls = Http::recorded()->slice($before)->map(fn (array $pair): string => $pair[0]->url())->values();
+        $rows = ImportedProperty::query()->where('collaborator_id', $red->id)->get()->keyBy('external_ref');
+        $p1 = Property::query()->find($rows['ref-RN1_1001']->property_id ?? 0);
+        $this->check('red nacional: sitemap con etiquetas partidas leído; 2 de Sagunto importadas (una solo enlazada desde otra ficha), la de Mataró que colaba el filtro de la web y el alquiler fuera del ámbito, la vendida no',
+            $r['status'] === 'ok' && $r['counts']['nuevos'] === 2 && $r['counts']['fuera_ambito'] === 2 && $r['counts']['vendidos'] === 1
+            && $rows->keys()->sort()->values()->all() === ['ref-RN1_1001', 'ref-RN1_1004'] && str_contains($r['message'], __('importacion.scope.reasons.zona').' 1'), json_encode($r, JSON_UNESCAPED_UNICODE));
+        $this->check('red nacional: solo se piden fichas de la zona; nunca otra ciudad, la misma ficha con otra URL ni /legal (robots.txt)',
+            $urls->contains(self::RED.'/sitemaps/properties.xml') && ! $urls->contains(fn (string $u): bool => str_contains($u, 'mataro') || str_contains($u, 'lleida')
+                || str_contains($u, '/legal/') || str_contains($u, 'RN1_1001/inmueble-en')), $urls->implode(' '));
+        $this->check('red nacional: datos de la propia ficha, sin IA (precio, tipo, m², habitaciones, baños, año, certificado sin la cifra «999», características)',
+            $this->aiCalls === 0 && (float) $p1?->price === 139900.0 && $p1?->property_type === 'apartment' && (float) $p1?->area_sqft === 61.0 && $p1?->bedrooms === 3
+            && $p1?->bathrooms === 1 && (int) $p1?->year_built === 1966 && $p1?->energy_rating === 'G' && ! isset($p1?->epc['consumo_kwh_m2_ano'])
+            && array_diff(['Terraza', 'Armarios empotrados', 'Cocina equipada'], (array) $p1?->features) === [] && $p1?->status === PropertyStatus::Draft,
+            json_encode($p1?->only(['price', 'property_type', 'area_sqft', 'bedrooms', 'year_built', 'energy_rating', 'epc', 'features']), JSON_UNESCAPED_UNICODE));
+        $extra = $rows['ref-RN1_1001']->extra ?? [];
+        $base = 'https://cdn.red-nacional-ficticia.test/prod/properties/RN1_1001/';
+        $this->check('red nacional: portada primero y el resto en el orden de la web; plano aparte; «otros datos» (cocina, patio, estado comercial, vídeo)',
+            $this->origins($p1, 'photo') === [$base.'images/portals/RN1_1001_portada.jpg', $base.'images/portals/RN1_1001_cocina.jpg', $base.'images/portals/RN1_1001_salon.jpg']
+            && $this->origins($p1, 'floorplan') === [$base.'images/portals/RN1_1001_plano.jpg'] && ($extra['Cocina'] ?? '') === 'Office' && ($extra['Patio'] ?? '') === 'Sí'
+            && ($extra['Estado comercial'] ?? '') === 'Disponible venta' && ($extra[__('importacion.extra.videos')] ?? []) === [$base.'videos/optimized/RN1_1001_video.mp4'],
+            json_encode([$this->origins($p1, 'photo'), $extra], JSON_UNESCAPED_UNICODE));
+        $all = json_encode([$p1?->toArray(), $extra, $rows['ref-RN1_1001']->data], JSON_UNESCAPED_UNICODE);
+        $this->check('red nacional: ni teléfono ni oficina de la web; la marca, fuera de los textos públicos',
+            ! str_contains($all, '960000000') && ! str_contains($all, '960 000 000') && ! str_contains($all, 'Oficina')
+            && ! str_contains((string) $p1?->description, 'Red Nacional') && str_contains((string) $p1?->description, 'patio'), Str::limit($all, 500));
+        $this->check('posible duplicado con un inmueble propio de CLARTO (misma zona, habitaciones, m² y precio parecidos): aviso con su referencia',
+            in_array($own->reference(), (array) ($rows['ref-RN1_1001']->review['duplicado'] ?? []), true) && ! isset($rows['ref-RN1_1004']->review['duplicado']),
+            json_encode($rows->map->review, JSON_UNESCAPED_UNICODE));
+
+        // References (owner, 01/12/2026): «PR-2600001» for CLARTO's own, «CL1-2600001» per collaborator (year + 5 digits); the original apart.
+        $code = (string) $red->refresh()->reference_code;
+        $p4 = Property::query()->find($rows['ref-RN1_1004']->property_id ?? 0);
+        $yy = now('Europe/Madrid')->format('y');
+        $this->check('referencias: el colaborador tiene su código («CLn», distinto de los demás) y sus inmuebles «CLn-AA00001», «CLn-AA00002» (año delante) en orden; su referencia original aparte',
+            preg_match('/^CL\d+$/', $code) === 1 && $code !== (string) Collaborator::query()->whereKeyNot($red->id)->where('team_id', $teamId)->latest('id')->value('reference_code')
+            && $p1?->reference() === $code.'-'.$yy.'00001' && $p4?->reference() === $code.'-'.$yy.'00002' && $p1?->clarto_reference === $code.'-'.$yy.'00001'
+            && ($extra[__('importacion.extra.reference')] ?? null) === 'RN1_1001', json_encode([$code, $p1?->reference(), $p4?->reference()]));
+        $own2 = Property::query()->create(['team_id' => $teamId, 'created_by' => $staff->id, 'title' => "Otro inmueble ficticio propio {$tag}", 'address' => 'Zona Ficticia',
+            'property_type' => 'apartment', 'status' => 'draft', 'deal_type' => 'sale', 'price' => 99000]);
+        $number = fn (?Property $p): int => (int) Str::afterLast((string) $p?->reference(), '-');
+        $batch = collect(range(1, 25))->map(fn (int $i): string => Property::query()->create(['team_id' => $teamId, 'created_by' => $staff->id, 'title' => "Lote ficticio {$i}",
+            'address' => 'Zona Ficticia', 'property_type' => 'apartment', 'status' => 'draft', 'deal_type' => 'sale', 'price' => 1000 + $i])->reference());
+        $this->check('referencias: los propios «PR-AA00001» (año y 5 cifras: no parece el primero), correlativos sin repetir ni saltar, también 25 seguidos',
+            preg_match('/^PR-'.$yy.'\d{5}$/', $own->reference()) === 1 && $number($own2) === $number($own) + 1 && $batch->unique()->count() === 25
+            && $batch->map(fn (string $r): int => (int) Str::afterLast($r, '-'))->values()->all() === range($number($own2) + 1, $number($own2) + 25), $own->reference().' '.$own2->reference().' '.$batch->first().'…'.$batch->last());
+        $p1?->forceFill(['status' => 'available'])->save();
+        $catalog = app(\App\Http\Controllers\CatalogoController::class);
+        $shown = fn (string $ref): ?string => rescue(fn () => json_decode((string) $catalog->show(\Illuminate\Http\Request::create('/api/v1/catalogo/inmuebles/'.$ref, 'GET'), $ref)->getContent(), true)['data']['referencia'] ?? null, null, false);
+        $route = fn (string $ref): ?string => rescue(fn () => app('router')->getRoutes()->match(\Illuminate\Http\Request::create('/api/v1/catalogo/inmuebles/'.$ref, 'GET'))->getName(), null, false);
+        $this->check('referencias en el catálogo público: se publica «CLn-AA00001» y se encuentra por ella; un enlace antiguo «RE-AAAA-NNNNN» sigue abriendo el mismo inmueble',
+            $shown((string) $p1?->reference()) === $p1?->reference() && $shown(\App\Support\PropertyReferences::legacy($p1)) === $p1?->reference()
+            && $shown('PR-9999999') === null && $route('CL12-2600001') === 'catalogo.show' && $route('PR-2600001') === 'catalogo.show' && $route('RE-2026-00042') === 'catalogo.show',
+            json_encode([$shown((string) $p1?->reference()), $route('CL12-2600001')]));
+
+        // CLARTO's mark on the public photo (only the served copy).
+        $doc = MediaDocument::query()->where('property_id', $p1?->id ?? 0)->where('kind', 'photo')->orderBy('sort_order')->first();
+        $stored = sha1((string) Storage::disk('public')->get((string) $doc?->path));
+        $serve = function (string $mode) use ($doc): string {
+            config(['catalogo.marca_clarto' => $mode]);
+            $file = app(\App\Http\Controllers\CatalogoController::class)->foto((int) $doc?->id, (int) config('catalogo.anchos_foto')[0]);
+            $bytes = (string) file_get_contents($file->getFile()->getPathname());
+            foreach (glob(storage_path('app/catalogo-cache').'/'.$doc?->id.'-*') ?: [] as $cached) {
+                @unlink($cached);
+            }
+
+            return $bytes;
+        };
+        $plain = $serve('ninguna');
+        $stamped = $serve('importadas');
+        config(['catalogo.marca_clarto' => 'importadas']);
+        $this->check('marca de CLARTO en la foto pública de un inmueble importado (WebP distinta), nunca en el archivo guardado ni en las fotos del equipo',
+            $doc !== null && str_starts_with($stamped, 'RIFF') && $plain !== $stamped && sha1((string) Storage::disk('public')->get((string) $doc->path)) === $stored
+            && \App\Http\Controllers\CatalogoController::stamped($doc) && ! \App\Http\Controllers\CatalogoController::stamped(new MediaDocument(['kind' => 'photo', 'metadata' => []])));
+        $p1?->forceFill(['status' => 'draft'])->save();
+
+        // Run 2: the sitemap leaves out RN1_1001 (and with it the only link to RN1_1004, now gone) and lists a new one.
+        $this->red['RN1_1004']['gone'] = true;
+        $this->red['RN1_1006'] = $sagunto(['precio' => '210.000 €', 'tipo' => 'Piso', 'lat' => '39.70000000', 'lng' => '-0.30000000']);
+        $this->redSitemap = str_replace('</urlset>', "  <url>\n    <loc\n      >".self::RED."/inmueble/RN1_1006/piso-en-sagunto-sagunt-valencia</loc\n    >\n  </url>\n</urlset>",
+            (string) preg_replace('~\s*<url>\s*<loc\s*>[^<]*RN1_1001[^<]*</loc\s*>.*?</url>~s', '', $this->fixture('red-nacional-properties.xml')));
+        $r = CollaboratorImports::run($import->refresh());
+        $rows = ImportedProperty::query()->where('collaborator_id', $red->id)->get()->keyBy('external_ref');
+        $p4 = Property::query()->find($rows['ref-RN1_1004']->property_id ?? 0);
+        $this->check('baja confirmada: antes de retirar se vuelve a abrir la ficha; la que sigue publicada (fuera del sitemap) se mantiene, la que ya no existe se retira sin borrarla',
+            $r['status'] === 'ok' && $r['counts']['nuevos'] === 1 && $r['counts']['retirados'] === 1 && $rows['ref-RN1_1001']->status === ImportedProperty::ACTIVE
+            && $p1?->refresh()->status === PropertyStatus::Draft && $rows['ref-RN1_1004']->status === ImportedProperty::WITHDRAWN && $p4?->status === PropertyStatus::Withdrawn,
+            json_encode($r, JSON_UNESCAPED_UNICODE));
+
+        // Run 3: the website changes shape → alarm, nothing retired, the staff member in charge is told.
+        $this->redesign = true;
+        $active = ImportedProperty::query()->where('collaborator_id', $red->id)->where('status', ImportedProperty::ACTIVE)->count();
+        $r = CollaboratorImports::run($import->refresh());
+        $this->redesign = false;
+        $this->check('la web cambia de estructura: alarma, no se importa basura, no se retira nada y se avisa al responsable en el panel',
+            $r['status'] === 'alarma' && $r['counts']['nuevos'] === 0 && $r['counts']['retirados'] === 0 && $import->refresh()->last_status === 'alarma'
+            && ImportedProperty::query()->where('collaborator_id', $red->id)->where('status', ImportedProperty::ACTIVE)->count() === $active
+            && DB::table('notifications')->where('notifiable_id', $staff->id)->where('data', 'like', '%'.$red->name.'%')->exists(), json_encode($r, JSON_UNESCAPED_UNICODE));
+
+        // Run 4: the authorized scope is narrowed to another town → what is now outside is retired (never deleted).
+        $import->forceFill(['scope' => ['municipios' => ["Canet d'En Berenguer"], 'provincias' => ['Valencia']]])->save();
+        $before = Http::recorded()->count();
+        $r = CollaboratorImports::run($import->refresh());
+        $rechecks = Http::recorded()->slice($before)->filter(fn (array $pair): bool => str_contains($pair[0]->url(), 'RN1_1006'))->count();
+        $this->check('ámbito reducido: lo que queda fuera se retira (sin borrar) y lo ya leído en la pasada no se vuelve a pedir',
+            $r['counts']['retirados'] === 2 && $r['counts']['nuevos'] === 0 && $rechecks === 1 && Property::query()->find($p1?->id)?->status === PropertyStatus::Withdrawn
+            && ImportedProperty::query()->where('collaborator_id', $red->id)->where('status', ImportedProperty::ACTIVE)->doesntExist(), json_encode($r, JSON_UNESCAPED_UNICODE).' '.$rechecks);
+    }
+
+    /** A listing page of the fictitious national network (404 when gone; a page without data after a «redesign»). */
+    private function redPage(string $ref): \GuzzleHttp\Promise\PromiseInterface
+    {
+        $p = $this->red[$ref] ?? null;
+        if ($p === null || ($p['gone'] ?? false)) {
+            return Http::response('no encontrado', 404);
+        }
+        if ($this->redesign) {
+            return Http::response('<html lang="es"><body><h1>Nuestra nueva web</h1><p>Cargando inmueble…</p></body></html>', 200, ['Content-Type' => 'text/html']);
+        }
+        $links = implode(' ', array_map(fn (string $l): string => '<a href="/inmueble/'.$l.'">Ver inmueble</a>', $p['enlaces'] ?? []));
+
+        return Http::response(strtr($this->fixture('red-nacional-ficha.html'), ['{{REF}}' => $ref, '{{UUID}}' => md5($ref), '{{TITLE}}' => 'PLANTA BAJA FICTICIA CON TERRAZA',
+            '{{LOCATION}}' => $p['municipio'], '{{PROVINCE}}' => $p['provincia'], '{{OP}}' => $p['op'], '{{PRICE}}' => $p['precio'], '{{TYPE}}' => $p['tipo'],
+            '{{SOLD}}' => ($p['vendido'] ?? false) ? 'true' : 'false', '{{LAT}}' => $p['lat'], '{{LNG}}' => $p['lng'], '{{RELATED}}' => $links]), 200, ['Content-Type' => 'text/html; charset=utf-8']);
+    }
+
     private function http(string $uri): \Symfony\Component\HttpFoundation\Response
     {
         $kernel = app(\Illuminate\Contracts\Http\Kernel::class);
@@ -687,6 +868,12 @@ final class TestCollaboratorImport extends Command
                 $url === self::WEB.'/sitemap.xml' => Http::response($this->fixture('sitemap.xml'), 200, ['Content-Type' => 'application/xml']),
                 $path === '/inmueble/fic-web-1' => Http::response($this->fixture('ficha-jsonld.html'), 200, ['Content-Type' => 'text/html']),
                 $path === '/inmueble/fic-web-2' => Http::response($this->fixture('ficha-og.html'), 200, ['Content-Type' => 'text/html']),
+                $url === self::RED.'/robots.txt' => Http::response($this->fixture('red-nacional-robots.txt'), 200, ['Content-Type' => 'text/plain']),
+                $url === self::RED.'/sitemap.xml' => Http::response($this->fixture('red-nacional-sitemap.xml'), 200, ['Content-Type' => 'text/xml']),
+                $url === self::RED.'/sitemaps/properties.xml' => Http::response($this->redSitemap, 200, ['Content-Type' => 'text/xml']),
+                $url === self::RED.'/sitemaps/blog.xml' => Http::response('<urlset><url><loc>'.self::RED.'/blog/consejos-ficticios</loc></url></urlset>', 200, ['Content-Type' => 'text/xml']),
+                str_starts_with($url, 'https://cdn.red-nacional-ficticia.test/') => Http::response($jpeg($url), 200, ['Content-Type' => 'image/jpeg']),
+                str_starts_with($url, self::RED.'/inmueble/') => $this->redPage((string) Str::of($path)->after('/inmueble/')->before('/')),
                 default => Http::response('no encontrado', 404),
             };
         });

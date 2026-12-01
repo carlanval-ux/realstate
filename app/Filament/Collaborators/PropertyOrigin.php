@@ -185,6 +185,7 @@ final class PropertyOrigin
             isset($review['textos']) ? $o('review_texts', ['items' => implode(', ', array_slice((array) $review['textos'], 0, 6))]) : null,
             isset($review['visita']) ? $o('review_tour') : null,
             isset($review['fotos']) ? $o('review_photos').' ('.$review['fotos'].')' : null,
+            isset($review['duplicado']) ? $o('review_duplicate', ['refs' => implode(', ', (array) $review['duplicado'])]) : null,
         ]);
         if ($flags !== []) {
             $html .= '<ul class="mt-2 list-disc ps-5 font-medium">'.implode('', array_map(fn (string $f): string => '<li>'.e($f).'</li>', $flags)).'</ul>';

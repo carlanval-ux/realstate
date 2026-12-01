@@ -50,6 +50,9 @@ final class Property extends Model
 
     protected $guarded = ['id'];
 
+    /** @var (\Closure(self): string)|null set once at boot by a composition that stores its own references */
+    public static ?\Closure $referenceUsing = null;
+
     protected function casts(): array
     {
         return [
@@ -290,6 +293,10 @@ final class Property extends Model
      */
     public function reference(): string
     {
+        if (static::$referenceUsing !== null) {   // a composition may store its own references (CLARTO: «PR-2600001»)
+            return (static::$referenceUsing)($this);
+        }
+
         return sprintf('%s-%d-%05d', config('app.property_reference_prefix', 'RE'), $this->created_at?->year ?? now()->year, $this->getKey());
     }
 

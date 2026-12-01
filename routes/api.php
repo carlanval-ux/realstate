@@ -16,7 +16,7 @@ Route::prefix('v1/catalogo')->withoutMiddleware(ThrottleRequests::class)->group(
     Route::middleware([RequireCatalogoKey::class, 'throttle:1200,1'])->group(function (): void {
         Route::get('inmuebles', [CatalogoController::class, 'index'])->name('catalogo.index');
         Route::get('inmuebles/{referencia}', [CatalogoController::class, 'show'])
-            ->where('referencia', '[A-Za-z]+-\d{4}-\d+')->name('catalogo.show');
+            ->where('referencia', '[A-Za-z]{2,3}\d{0,4}-\d{6,}|[A-Za-z]+-\d{4}-\d+')->name('catalogo.show');   // PR-2600001, CL1-2600001 (and RE-2026-00042)
         Route::get('sitemap', [CatalogoController::class, 'sitemap'])->name('catalogo.sitemap');
     });
 

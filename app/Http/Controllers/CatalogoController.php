@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\PropertyText;
+use App\Support\PropertyReferences;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -175,12 +176,13 @@ final class CatalogoController
         $source = $disk->path($relative);
 
         $cacheDir = storage_path('app/catalogo-cache');
-        $target = sprintf('%s/%d-%d-%d.webp', $cacheDir, $doc->getKey(), $ancho, (int) filemtime($source));
+        $stamp = self::stamped($doc);
+        $target = sprintf('%s/%d-%d-%d%s.webp', $cacheDir, $doc->getKey(), $ancho, (int) filemtime($source), $stamp ? '-m' : '');
         if (! is_file($target)) {
             if (! is_dir($cacheDir)) {
                 mkdir($cacheDir, 0775, true);
             }
-            $this->renderWebp($source, $target, $ancho);
+            $this->renderWebp($source, $target, $ancho, $stamp);
         }
 
         return response()->file($target, [
@@ -214,12 +216,13 @@ final class CatalogoController
 
     private function findPublic(string $reference): ?Property
     {
-        if (! preg_match('/^[A-Za-z]+-\d{4}-(\d+)$/', $reference, $m)) {
+        if (! PropertyReferences::looksLike($reference)) {
             return null;
         }
-        $property = $this->publicQuery()->with(['region', 'city', 'district', 'clartoTexts'])->whereKey((int) $m[1])->first();
+        $property = PropertyReferences::whereReference($this->publicQuery()->with(['region', 'city', 'district', 'clartoTexts']), $reference)->first();
 
-        return $property !== null && strcasecmp($property->reference(), $reference) === 0 ? $property : null;
+        // «PR-2600001»; a link with the previous «RE-2026-00042» still opens the same property.
+        return $property !== null && (strcasecmp($property->reference(), $reference) === 0 || strcasecmp(PropertyReferences::legacy($property), $reference) === 0) ? $property : null;
     }
 
     /** @return array<int, list<MediaDocument>> property id => ordered media */
@@ -473,7 +476,21 @@ final class CatalogoController
         return trim(strip_tags($text));
     }
 
-    private function renderWebp(string $source, string $target, int $width): void
+    /**
+     * CLARTO's mark on the public photo (owner, 01/12/2026: «quitar las marcas de agua de Grocasa y poner las de
+     * CLARTO»). catalogo.marca_clarto: «importadas» (photos imported from a collaborator, default), «todas» or
+     * «ninguna». Only the served copy is stamped: the stored photo and the collaborator's original never change.
+     */
+    public static function stamped(MediaDocument $doc): bool
+    {
+        return $doc->kind === 'photo' && match (config('catalogo.marca_clarto', 'importadas')) {
+            'todas' => true,
+            'importadas' => filled(data_get($doc->metadata, 'origen')),
+            default => false,
+        };
+    }
+
+    private function renderWebp(string $source, string $target, int $width, bool $stamp = false): void
     {
         $image = imagecreatefromstring((string) file_get_contents($source));
         abort_if($image === false, 404);
@@ -490,6 +507,14 @@ final class CatalogoController
 
         if (imagesx($image) > $width) {
             $image = imagescale($image, $width, -1, IMG_BICUBIC);
+        }
+        if ($stamp && is_file($logoPath = public_path('brand/clarto-solutions-negativo-correo.png')) && ($logo = imagecreatefrompng($logoPath)) !== false) {
+            // Bottom-right corner, 22 % of the photo's width (like the networks' own marks), alpha kept.
+            $w = max(60, (int) round(imagesx($image) * 0.22));
+            $h = (int) round($w * imagesy($logo) / imagesx($logo));
+            $margin = (int) round(imagesx($image) * 0.025);
+            imagealphablending($image, true);
+            imagecopyresampled($image, $logo, imagesx($image) - $w - $margin, imagesy($image) - $h - $margin, 0, 0, $w, $h, imagesx($logo), imagesy($logo));
         }
         imagewebp($image, $target.'.tmp', 80);
         rename($target.'.tmp', $target);

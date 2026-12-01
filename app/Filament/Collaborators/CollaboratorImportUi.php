@@ -6,10 +6,13 @@ namespace App\Filament\Collaborators;
 
 use App\Collaborators\Collaborator;
 use App\Collaborators\Import\CollaboratorImport;
+use App\Collaborators\Import\ImportScope;
 use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
@@ -56,6 +59,17 @@ final class CollaboratorImportUi
                     ->required(fn (Get $get): bool => $source($get) === CollaboratorImport::WEB)->visible(fn (Get $get): bool => $source($get) === CollaboratorImport::WEB),
                 TextInput::make('web_pattern')->label($f('web_pattern'))->helperText($f('web_pattern_help'))->maxLength(500)->placeholder('/inmueble/*')
                     ->visible(fn (Get $get): bool => $source($get) === CollaboratorImport::WEB),
+
+                Fieldset::make($f('scope'))->columns(2)->columnSpanFull()->visible(fn (Get $get): bool => $source($get) !== CollaboratorImport::NONE)->schema([
+                    Text::make($f('scope_help'))->columnSpanFull(),
+                    TagsInput::make('scope.municipios')->label($f('municipios'))->helperText($f('municipios_help'))->placeholder('Sagunto')->columnSpanFull(),
+                    TagsInput::make('scope.codigos_postales')->label($f('codigos_postales'))->helperText($f('codigos_postales_help'))->placeholder('46500'),
+                    TagsInput::make('scope.provincias')->label($f('provincias'))->helperText($f('provincias_help'))->placeholder('Valencia'),
+                    CheckboxList::make('scope.operaciones')->label($f('operaciones'))->options($options('operations', ImportScope::OPERATIONS))->columns(3),
+                    CheckboxList::make('scope.tipos')->label($f('tipos'))->options($options('types', ImportScope::TYPES))->columns(2),
+                    TextInput::make('scope.precio_min')->label($f('precio_min'))->numeric()->minValue(0),
+                    TextInput::make('scope.precio_max')->label($f('precio_max'))->numeric()->minValue(0),
+                ]),
 
                 ToggleButtons::make('schedule')->label($f('schedule'))->options($options('schedules', CollaboratorImport::SCHEDULES))->default('diario')->inline()
                     ->visible(fn (Get $get): bool => $source($get) !== CollaboratorImport::NONE),

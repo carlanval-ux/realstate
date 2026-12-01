@@ -448,7 +448,7 @@ final class SearchRequests
                     'address' => $response->location ?: ($request->address ?: (trim(($request->zones ? $request->zones.', ' : '').$request->municipality) ?: 'Pendiente de completar')),
                     'price' => $response->price, 'area_sqft' => $request->surface_min, 'bedrooms' => $request->bedrooms_min,
                     'country' => 'ES', 'currency' => 'EUR',
-                ]);
+                ] + ($collaborator !== null ? ['clarto_reference' => \App\Support\PropertyReferences::forCollaborator($collaborator)] : []));
             }
             $property->forceFill(['internal_notes' => trim(((string) $property->internal_notes)."\n".$note)])->save();
 

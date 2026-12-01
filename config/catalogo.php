@@ -26,4 +26,8 @@ return [
 
     // Photo variant widths (px) the website may request.
     'anchos_foto' => [480, 960, 1600],
+
+    // CLARTO's mark on the public photos: "importadas" (from collaborators), "todas" or "ninguna".
+    // Only the served copy is stamped; stored photos and originals never change.
+    'marca_clarto' => env('CATALOGO_MARCA_CLARTO', 'importadas'),
 ];

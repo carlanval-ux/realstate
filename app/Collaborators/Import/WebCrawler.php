@@ -30,20 +30,29 @@ final class WebCrawler
 
     public function __construct(private readonly ListingAi $ai) {}
 
+    private string $host = '';
+
+    private ?string $pattern = null;
+
+    private int $aiCalls = 0;
+
+    /** @var list<string> */
+    private array $notes = [];
+
     /**
-     * @return array{listings: list<array<string, mixed>>, pages: int, complete: bool, ai: int, notes: list<string>}
+     * @return array{listings: list<array<string, mixed>>, pages: int, complete: bool, ai: int, notes: list<string>, candidates: int}
      */
     public function crawl(string $start, ?string $pattern): array
     {
         $max = (int) config('importacion.web.max_paginas', 150);
-        $host = Str::lower((string) parse_url($start, PHP_URL_HOST));
-        $notes = [];
+        $host = $this->host = Str::lower((string) parse_url($start, PHP_URL_HOST));
+        $this->pattern = filled($pattern) ? $pattern : null;
+        $this->notes = [];
         $complete = true;
-        $ai = 0;
         $this->pause = (float) config('importacion.web.pausa', 5);
         $this->loadRobots($start);
         if (! $this->allowed($start)) {
-            return ['listings' => [], 'pages' => $this->requests, 'complete' => false, 'ai' => 0, 'notes' => [__('importacion.errors.robots', ['url' => $start])]];
+            return ['listings' => [], 'pages' => $this->requests, 'complete' => false, 'ai' => 0, 'notes' => [__('importacion.errors.robots', ['url' => $start])], 'candidates' => 0];
         }
 
         // 1. Candidate listing pages, from the sitemap(s) or the links of the listing page.
@@ -67,31 +76,50 @@ final class WebCrawler
         } else {
             $candidates = PageExtractor::links($body, $start);
         }
-        $candidates = array_values(array_unique(array_filter($candidates, fn (string $url): bool => $url !== $start
-            && $this->sameHost($url, $host) && ($pattern === null || $pattern === '' || self::matches($url, $pattern)))));
+        $candidates = array_values(array_unique(array_filter($candidates, fn (string $url): bool => $url !== $start && $this->isCandidate($url))));
+        $found = count($candidates);
 
-        // 2. Each listing page (robots.txt and the page cap first).
+        // 2. Each listing page (robots.txt and the page cap first). With a pattern, listing pages linked from a listing
+        // page join the queue too: some sitemaps leave listings out (Grocasa, 01/12/2026).
         $listings = [];
-        foreach ($candidates as $url) {
+        $queued = array_fill_keys($candidates, true);
+        $refs = [];
+        while (($url = array_shift($candidates)) !== null) {
             if ($this->requests >= $max) {
                 $complete = false;
-                $notes[] = __('importacion.errors.page_cap', ['n' => $max]);
+                $this->notes[] = __('importacion.errors.page_cap', ['n' => $max]);
                 break;
             }
-            if (! $this->allowed($url)) {
+            // The same listing under another URL (another slug): skip it once its reference has been read.
+            if (! $this->allowed($url) || array_intersect(explode('/', (string) parse_url($url, PHP_URL_PATH)), $refs) !== []) {
                 continue;
             }
             try {
                 $html = $this->fetch($url);
             } catch (Throwable $e) {
                 $complete = false;
-                $notes[] = Str::limit($url.': '.$e->getMessage(), 200);
+                $this->notes[] = Str::limit($url.': '.$e->getMessage(), 200);
 
                 continue;
             }
-            $listing = PageExtractor::extract($html, $url);
+            if ($this->pattern !== null) {
+                foreach (PageExtractor::links($html, $url) as $link) {
+                    if (! isset($queued[$link]) && $this->isCandidate($link)) {
+                        $queued[$link] = true;
+                        $candidates[] = $link;
+                        $found++;
+                    }
+                }
+            }
+            $listing = $this->read($html, $url);
+            if ($listing === null) {
+                continue;   // not a listing page (or nothing usable on it)
+            }
+            if (($listing['_ref_estable'] ?? false) === true) {
+                $refs[] = (string) $listing['referencia'];
+            }
             // The same listing in other languages (hreflang): every description, same politeness and cap.
-            foreach ($listing['_alternates'] as $lang => $alternate) {
+            foreach ($listing['_alternates'] ?? [] as $lang => $alternate) {
                 if ($this->requests >= $max || isset($listing['descripciones'][$lang]) || ! $this->sameHost($alternate, $host) || ! $this->allowed($alternate)) {
                     continue;
                 }
@@ -100,43 +128,83 @@ final class WebCrawler
                     $listing['descripciones'][$lang] = $other['descripciones'][$other['_lang']] ?? null;
                     $listing['titulos'][$lang] = $other['titulos'][$other['_lang']] ?? null;
                 } catch (Throwable $e) {
-                    $notes[] = Str::limit($alternate.': '.$e->getMessage(), 200);
+                    $this->notes[] = Str::limit($alternate.': '.$e->getMessage(), 200);
                 }
-            }
-            $listing = self::guess($listing);
-            $missing = array_filter(['precio', 'operacion', 'tipo', 'municipio', 'm2', 'habitaciones'], fn (string $k): bool => blank($listing[$k]));
-            // Without a pattern every link is a candidate: only pages showing a price go to the AI.
-            $looksLikeListing = filled($pattern) || filled($listing['precio']) || preg_match('/\d[\d.]{2,}\s?(€|eur)/iu', PageExtractor::text($html, 20000));
-            if ($missing !== [] && $this->aiEnabled && $looksLikeListing) {
-                try {
-                    $ai++;
-                    $read = $this->ai->extract($url, PageExtractor::text($html));
-                    if (($read['es_inmueble'] ?? true) === false) {
-                        continue;
-                    }
-                    foreach (ListingFields::KEYS as $key) {   // the AI only fills what the markup left empty
-                        if (blank($listing[$key] ?? null) && ! in_array($key, ['url', 'titulo', 'descripcion'], true) && filled($read[$key] ?? null) && is_scalar($read[$key])) {
-                            $listing[$key] = $read[$key];
-                        }
-                    }
-                    foreach ((array) ($read['caracteristicas'] ?? []) as $feature) {
-                        $listing['caracteristicas'][] = is_string($feature) ? (ListingFields::feature($feature) ?? Str::ucfirst($feature)) : null;
-                    }
-                    $listing = FeedParser::finish($listing);
-                } catch (AiQuotaExceeded) {
-                    $this->aiEnabled = false;
-                    $notes[] = __('importacion.errors.ai_quota');
-                } catch (AiUnavailable) {
-                    // keeps what the markup gave
-                }
-            }
-            if (blank($listing['precio'])) {
-                continue;   // not a listing page (or nothing usable on it)
             }
             $listings[] = $listing;
         }
 
-        return ['listings' => $listings, 'pages' => $this->requests, 'complete' => $complete, 'ai' => $ai, 'notes' => $notes];
+        return ['listings' => $listings, 'pages' => $this->requests, 'complete' => $complete, 'ai' => $this->aiCalls, 'notes' => $this->notes, 'candidates' => $found];
+    }
+
+    /**
+     * Opens again a listing that the last read did not find (before retiring it): the listing if the page still shows
+     * one, false if it is gone (404/410, redirected away, not a listing any more), null if it cannot be checked now.
+     *
+     * @return array<string, mixed>|false|null
+     */
+    public function recheck(string $url): array|false|null
+    {
+        if ($this->requests >= (int) config('importacion.web.max_paginas', 150) || ! $this->sameHost($url, $this->host) || ! $this->allowed($url)) {
+            return null;
+        }
+        try {
+            $response = $this->request($url);
+        } catch (Throwable) {
+            return null;
+        }
+        if (in_array($response->status(), [404, 410], true)) {
+            return false;
+        }
+        if (! $response->successful()) {
+            return null;
+        }
+
+        return $this->read($response->body(), $url) ?? false;
+    }
+
+    public function requests(): int
+    {
+        return $this->requests;
+    }
+
+    /** Listing data of a page (markup, then the AI for what is missing); null when the page is not a listing. */
+    private function read(string $html, string $url): ?array
+    {
+        $listing = self::guess(PageExtractor::extract($html, $url));
+        $missing = array_filter(['precio', 'operacion', 'tipo', 'municipio', 'm2', 'habitaciones'], fn (string $k): bool => blank($listing[$k] ?? null));
+        // Without a pattern every link is a candidate: only pages showing a price go to the AI.
+        $looksLikeListing = $this->pattern !== null || filled($listing['precio']) || preg_match('/\d[\d.]{2,}\s?(€|eur)/iu', PageExtractor::text($html, 20000));
+        if ($missing !== [] && $this->aiEnabled && $looksLikeListing) {
+            try {
+                $this->aiCalls++;
+                $read = $this->ai->extract($url, PageExtractor::text($html));
+                if (($read['es_inmueble'] ?? true) === false) {
+                    return null;
+                }
+                foreach (ListingFields::KEYS as $key) {   // the AI only fills what the markup left empty
+                    if (blank($listing[$key] ?? null) && ! in_array($key, ['url', 'titulo', 'descripcion'], true) && filled($read[$key] ?? null) && is_scalar($read[$key])) {
+                        $listing[$key] = $read[$key];
+                    }
+                }
+                foreach ((array) ($read['caracteristicas'] ?? []) as $feature) {
+                    $listing['caracteristicas'][] = is_string($feature) ? (ListingFields::feature($feature) ?? Str::ucfirst($feature)) : null;
+                }
+                $listing = FeedParser::finish($listing);
+            } catch (AiQuotaExceeded) {
+                $this->aiEnabled = false;
+                $this->notes[] = __('importacion.errors.ai_quota');
+            } catch (AiUnavailable) {
+                // keeps what the markup gave
+            }
+        }
+
+        return blank($listing['precio'] ?? null) ? null : $listing;
+    }
+
+    private function isCandidate(string $url): bool
+    {
+        return $this->sameHost($url, $this->host) && ($this->pattern === null || self::matches($url, $this->pattern));
     }
 
     /** Operation and type from the page title / URL when the markup does not say (saves AI calls). */
@@ -167,21 +235,26 @@ final class WebCrawler
 
     private function fetch(string $url): string
     {
+        return $this->request($url)->throw()->body();
+    }
+
+    /** One polite request: the pause first, counted against the page cap, size-capped. */
+    private function request(string $url): \Illuminate\Http\Client\Response
+    {
         if ($this->requests > 0 && $this->pause > 0) {
             Sleep::for($this->pause)->seconds();
         }
         $this->requests++;
-        $response = ImportHttp::get($url, 20)->throw();
-        $body = $response->body();
-        throw_if(strlen($body) > 5_000_000, new \RuntimeException(__('importacion.errors.too_big', ['url' => $url])));
+        $response = ImportHttp::get($url, 20);
+        throw_if(strlen($response->body()) > 5_000_000, new \RuntimeException(__('importacion.errors.too_big', ['url' => $url])));
 
-        return $body;
+        return $response;
     }
 
-    /** @return list<string> */
+    /** @return list<string> also «<loc\n >…</loc\n>» (Grocasa's sitemaps break the tags over lines) */
     private function locs(string $xml): array
     {
-        preg_match_all('~<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]]+?)\s*(?:\]\]>)?\s*</loc>~i', $xml, $m);
+        preg_match_all('~<loc\s*>\s*(?:<!\[CDATA\[)?\s*([^<\]]+?)\s*(?:\]\]>)?\s*</loc\s*>~i', $xml, $m);
 
         return array_map(fn (string $u) => html_entity_decode($u, ENT_QUOTES | ENT_XML1), $m[1]);
     }
