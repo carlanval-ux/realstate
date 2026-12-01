@@ -72,8 +72,11 @@ extras y etiquetas de características siguen en castellano: la web debe traduci
   `PropertyTextWriter::autoTranslate()`, que publica en, tr y va directamente como `aprobado` con `source = 'ia-auto'`.
 - **Lo de una persona manda:** se sobrescribe solo lo que no existe, lo automático o lo desfasado (`review_required_at`,
   porque cambió el castellano). Una traducción automática que alguien corrige pasa a `manual` y ya no se toca.
-- **Cuota del modelo gratuito:** cada inmueble son 3 peticiones. Si se agota la cuota (`AiQuotaExceeded`), el trabajo se
-  reintenta en una hora (hasta 6 intentos) y la web muestra el castellano mientras tanto.
+- **Anuncio completo o nada:** cada inmueble son 3 o 4 peticiones (reescritura SEO si es importado + en, tr, va). Las
+  respuestas se guardan en la caché (`clarto:traduccion:{id}`, 7 días, invalidada si cambia el castellano) y solo al
+  tenerlas todas se publican juntas en una transacción. Si se agotan los créditos (`AiQuotaExceeded`) no se publica
+  nada de ese anuncio: el trabajo vuelve en 15 minutos la primera vez (por si era el límite por minuto) y después cada
+  12 horas, sin límite de intentos, y solo pide lo que faltaba. La web muestra el castellano mientras tanto.
 - **Inmuebles ya publicados:** `php artisan clarto:traducir-anuncios` (con `--dry-run` primero) encola los que les falte
   algún idioma.
 - **Etiquetas fijas de la web:** tipo, operación, características, extras, «Plano» y el título por defecto («Piso en…»)
