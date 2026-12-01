@@ -198,13 +198,17 @@ final class TestClartoModules extends Command
             'es' => ['title' => 'Piso en venta en Valencia de 70 m² (ficticio)', 'summary' => 'Piso ficticio de 70 m² en venta.', 'description' => 'Piso en venta en Valencia, ficticio, de 70 m² por 120.000 EUR. Reescrito para SEO.', 'seo_title' => 'Piso en venta en Valencia · 70 m² · ficticio', 'seo_description' => 'Piso ficticio en venta en Valencia de 70 m² por 120.000 EUR. Pide información.'],
             'va' => ['title' => 'Pis fictici en venda a València', 'summary' => 'Pis fictici de 70 m².', 'description' => 'Pis fictici de 70 m² en venda a València per 120.000 EUR.', 'seo_title' => 'Pis fictici a València', 'seo_description' => 'Pis fictici de 70 m² a València.'],
         ];
+        $emptyOn = null;   // a language the free model answers with nothing (the paid fallback must step in)
         $quotaOn = null;   // a language whose request answers «credits used up» (HTTP 402), to test the complete-or-nothing rule
-        Http::fake(['openrouter.ai/api/v1/chat/completions' => function ($request) use (&$calls, $answers, &$quotaOn) {
+        Http::fake(['openrouter.ai/api/v1/chat/completions' => function ($request) use (&$calls, $answers, &$quotaOn, &$emptyOn) {
             $system = (string) data_get($request->data(), 'messages.0.content');
             $locale = str_contains($system, 'Escribe en castellano de España') ? 'es' : (str_contains($system, 'turco') ? 'tr' : (str_contains($system, 'valenciano') ? 'va' : 'en'));
             $calls[] = $locale;
             if ($locale === $quotaOn) {
                 return Http::response(['error' => ['message' => 'Insufficient credits (prueba)']], 402);
+            }
+            if ($locale === $emptyOn && data_get($request->data(), 'model') !== 'proveedor/pago-ficticio') {
+                return Http::response(['model' => 'proveedor/modelo-ficticio:free', 'choices' => [['message' => ['content' => '']]]]);
             }
 
             return Http::response(['model' => 'proveedor/modelo-ficticio:free', 'choices' => [['message' => ['content' => json_encode($answers[$locale], JSON_UNESCAPED_UNICODE)]]]]);
@@ -217,7 +221,7 @@ final class TestClartoModules extends Command
 
         // No key: «Pendiente de configurar», the button explains it and nobody is called.
         // Drafts first (the review flow); «publish without review» is checked further down.
-        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => null, 'translation_model' => 'proveedor/modelo-ficticio:free', 'auto_publish_texts' => false])->save();
+        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => null, 'translation_model' => 'proveedor/modelo-ficticio:free', 'auto_publish_texts' => false, 'paid_fallback_model' => null])->save();   // independent of the live settings (no paid fallback in the counts)
         $result = PropertyTextWriter::make()->translateApproved($property);
         $this->check('sin clave de IA: idiomas «Pendiente de configurar»', ClartoModules::status(ClartoModules::IDIOMAS) === ModuleStatus::PendingConfiguration);
         $this->check('sin clave de IA: el botón explica que falta la clave y dónde se pone, sin llamar a nadie ni crear borradores',
@@ -330,6 +334,18 @@ final class TestClartoModules extends Command
         $job->handle();
         $this->check('al volver a intentarlo solo pide lo que faltaba y publica el anuncio entero (EN, TR y VA a la vez)',
             $calls === ['va'] && $auto('en') && $auto('tr') && $auto('va'), json_encode($calls));
+
+        // The free model answers with nothing (seen with free reasoning models): the paid fallback steps in.
+        AiSetting::current()->forceFill(['paid_fallback_model' => 'proveedor/pago-ficticio', 'paid_fallback_authorized' => true])->save();
+        $property->forceFill(['description' => $property->description.' Otro cambio.'])->saveQuietly();
+        $calls = [];
+        $emptyOn = 'tr';
+        $job->handle();
+        $models = collect(Http::recorded())->map(fn (array $pair): ?string => data_get($pair[0]->data(), 'model'))->filter()->values()->all();
+        $emptyOn = null;
+        AiSetting::current()->forceFill(['paid_fallback_model' => null])->save();
+        $this->check('respuesta vacía del modelo gratuito: entra el modelo de pago de respaldo y el anuncio se publica entero',
+            $calls === ['en', 'tr', 'tr', 'va'] && in_array('proveedor/pago-ficticio', $models, true) && $auto('en') && $auto('tr') && $auto('va'), json_encode($calls));
 
         AiSetting::current()->forceFill(['auto_publish_texts' => true])->save();
         $result = PropertyTextWriter::make()->regenerate($property->refresh(), 'va');
