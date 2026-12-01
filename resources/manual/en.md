@@ -21,6 +21,13 @@ ask the administrator to send you another.
 At the top, **Search** finds properties, contacts and more by name or reference. The icon at the top left
 collapses the menu.
 
+**Search the menu.** At the top of the side menu, **Search the menu** finds any screen, including those inside a
+group: type part of its name («collab», «valuations»), capitals and accents do not matter, and click it, or press
+**Enter** to open the highlighted one (↑ ↓ change it). Only the screens you can open appear. With the menu collapsed,
+click the magnifier; on a phone, open the menu first with the button at the top left. **Esc** clears the field.
+The **Ask CLARTO** chat (bottom right) also answers questions about a screen («how do I find the collaborators?») with
+a direct link (**Open Collaborators**) and **See it in the manual**, which opens its section.
+
 ## 2. Adding a property
 
 1. Menu **Sales & lettings → Properties → New property**.

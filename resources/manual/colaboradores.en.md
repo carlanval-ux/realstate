@@ -6,7 +6,8 @@ something quickly, type one or more words in **Search the manual**; on a phone, 
 its title. And on any screen, the **Ask CLARTO** button at the bottom right opens a chat: write your question as you
 would ask someone and it shows you the sections of this manual that explain it. If you type the title, address or
 postcode of one of your properties, or the title of a search we sent you, it also shows you those records under **In
-your records**, with their link. Only what CLARTO has assigned or sent to you appears, never anything else.
+your records**, with their link. If you ask about a screen of your panel («where do I see the requests?»), it gives you
+its direct link under **Screens**. Only what CLARTO has assigned or sent to you appears, never anything else.
 
 ## Signing in to your panel
 

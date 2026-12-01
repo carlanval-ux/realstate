@@ -83,6 +83,20 @@ final class ClartoNavigation
             ."\n</style>";
     }
 
+    /** Same rule as technicalNavigationCss(), for code that lists menu entries itself (menu search, chat). */
+    public static function hiddenFromMenu(string $url): bool
+    {
+        $path = rtrim((string) parse_url($url, PHP_URL_PATH), '/');
+        $ends = fn (array $paths): bool => collect($paths)->contains(fn (string $p): bool => str_ends_with($path, $p));
+        if ($ends(self::REPLACED_PATHS)) {
+            return true;
+        }
+        $user = auth()->user();
+        $super = $user === null || (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin());
+
+        return ! $super && ($ends(self::TECHNICAL_PATHS) || str_contains($path, '/overview-'));
+    }
+
     /** Sets a static property only on a class that declares it itself (never on a shared parent). */
     private static function set(string $class, string $property, mixed $value): void
     {

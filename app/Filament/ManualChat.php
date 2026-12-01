@@ -37,12 +37,22 @@ final class ManualChat extends Component
     #[Locked]
     public string $panelId = '';
 
+    /**
+     * The panel's menu as the person asking sees it (PanelScreens), taken on the page itself: a Livewire update runs
+     * without the middleware that translates the menu. Locked: no screen they may not open can be slipped in.
+     *
+     * @var list<array{label: string, group: string, url: string, terms: string, group_terms: string}>
+     */
+    #[Locked]
+    public array $screens = [];
+
     public function mount(): void
     {
         $page = ManualGlobalSearchProvider::manualPage() ?? UserManual::class;
         $this->forCollaborators = $page::MANUAL === CollaboratorManual::MANUAL;
         $this->manualUrl = $page::getUrl();
         $this->panelId = (string) Filament::getCurrentPanel()?->getId();
+        $this->screens = PanelScreens::forCurrentUser();
     }
 
     /** Shown only to signed-in users, on the panels whose menu has a manual. */
@@ -55,10 +65,11 @@ final class ManualChat extends Component
     }
 
     /**
-     * The manual's sections that explain the question and, under «En tus datos», the records of this panel it names
+     * The screens of the panel the question is about («Abrir Colaboradores», each with its section of the manual), the
+     * manual's sections that explain it and, under «En tus datos», the records of this panel it names
      * (PanelDataSearch: the screens' own queries and policies, so only what the person asking may open).
      *
-     * @return array{entries: list<array{title: string, section: string, excerpt: string, url: string}>, records: list<array{title: string, category: string, details: string, url: string}>}
+     * @return array{screens: list<array{label: string, group: string, url: string, manual: string}>, entries: list<array{title: string, section: string, excerpt: string, url: string}>, records: list<array{title: string, category: string, details: string, url: string}>}
      */
     public function ask(string $question): array
     {
@@ -66,8 +77,13 @@ final class ManualChat extends Component
         $question = mb_substr(trim($question), 0, self::MAX_QUESTION);
         // Decided by who asks, not by the page: a collaborator never searches the staff manual.
         $manual = $this->forCollaborators || CollaboratorAccess::isCollaborator(auth()->user()) ? CollaboratorManual::class : UserManual::class;
+        $screens = $question === '' || Filament::getCurrentPanel()?->getId() !== $this->panelId ? [] : PanelScreens::search($question, $this->screens);
 
-        return ['records' => $question === '' ? [] : PanelDataSearch::search($question, $this->panelId), 'entries' => array_map(fn (array $entry): array => [
+        return ['screens' => array_map(function (array $screen) use ($manual): array {
+            $anchor = PanelScreens::manualAnchor($screen['label'], $manual, $this->screens);
+
+            return ['label' => $screen['label'], 'group' => $screen['group'], 'url' => $screen['url'], 'manual' => $anchor === null ? '' : $this->manualUrl.'#'.$anchor];
+        }, $screens), 'records' => $question === '' ? [] : PanelDataSearch::search($question, $this->panelId), 'entries' => array_map(fn (array $entry): array => [
             'title' => $entry['title'],
             'section' => $entry['section'] !== $entry['title'] ? $entry['section'] : '',
             'excerpt' => $entry['excerpt'],
