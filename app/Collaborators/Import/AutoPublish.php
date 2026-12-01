@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Collaborators\Import;
 
+use App\Ai\AiQuotaExceeded;
 use App\Ai\AiUnavailable;
 use App\Ai\PropertyTextWriter;
 use App\Collaborators\Collaborator;
@@ -11,6 +12,7 @@ use App\Models\PropertyText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Support\Facades\Cache;
 use Liberu\RealEstate\MediaAndDocuments\Models\MediaDocument;
 use Liberu\RealEstate\Properties\Domain\PropertyStatus;
 use Liberu\RealEstate\Properties\Models\Property;
@@ -38,6 +40,13 @@ final class AutoPublish implements ShouldQueue
     public int $timeout = 240;
 
     public int $tries = 1;
+
+    /**
+     * Set when the AI answered «quota used up»: no listing asks it again for an hour, so the queue is not held for
+     * minutes per listing (each refused call waits and retries before giving up). The next import retries.
+     * ponytail: fixed hour; the free models' daily cap resets at midnight UTC, credits can come back any time.
+     */
+    public const AI_PAUSED = 'clarto:publicacion-automatica:ia-agotada';
 
     public function __construct(public readonly int $propertyId) {}
 
@@ -68,14 +77,22 @@ final class AutoPublish implements ShouldQueue
         if (! $import->auto_publish) {
             return;
         }
+        // A cleanup still «pending» an hour later lost its job (a cleared queue, a restart): queued again. A second run of
+        // one that did go through finds it done and does nothing.
+        PhotoCleanup::query()->where('collaborator_id', $import->collaborator_id)->where('status', PhotoCleanup::PENDING)
+            ->where('updated_at', '<', now()->subHour())->get()
+            ->each(function (PhotoCleanup $cleanup): void {
+                $cleanup->touch();
+                CleanWatermarkJob::dispatch($cleanup->id)->onQueue(WatermarkRemoval::QUEUE);
+            });
         ImportedProperty::query()->where('collaborator_id', $import->collaborator_id)->where('status', ImportedProperty::ACTIVE)->with('property')->get()
             ->each(function (ImportedProperty $row): void {
                 $property = $row->property;
                 if ($property === null || $property->status !== PropertyStatus::Draft) {
                     return;
                 }
-                if (isset($row->review['fotos']) && WatermarkRemoval::refusal($property) === null) {
-                    rescue(fn () => WatermarkRemoval::request($property), report: false);   // photos that failed or arrived since
+                if (WatermarkRemoval::refusal($property) === null) {
+                    rescue(fn () => WatermarkRemoval::request($property), report: false);   // photos not cleaned yet, or that failed
                 }
                 self::dispatchIfDraft($property);
             });
@@ -112,7 +129,10 @@ final class AutoPublish implements ShouldQueue
             return false;
         }
         $row = ImportedProperty::query()->where('property_id', $property->getKey())->first();
-        $marked = isset($row?->review['fotos']);
+        // With «Autoriza a retirar sus marcas de agua» every imported photo counts as marked (the review flag is a cheap
+        // check that misses listings); without it, only the photos the check flagged.
+        $marked = (bool) CollaboratorImport::query()->where('collaborator_id', $row?->collaborator_id)->value('watermark_removal_allowed')
+            || isset($row?->review['fotos']);
         $public = 0;
         foreach (WatermarkRemoval::importedPhotos($property) as $doc) {
             if (data_get($doc->metadata, 'marca_agua_sin_retirar')) {
@@ -134,8 +154,14 @@ final class AutoPublish implements ShouldQueue
         // and its Castilian is rewritten; the writer then fills every language.
         PropertyText::query()->where('property_id', $property->getKey())->where('source', 'importado')->delete();
         if (PropertyTextWriter::importedOriginal($property) !== null) {
+            if (Cache::has(self::AI_PAUSED)) {
+                return false;   // quota used up a moment ago: not asked again yet
+            }
             try {
                 PropertyTextWriter::make()->autoTranslate($property);
+            } catch (AiQuotaExceeded $e) {
+                Cache::put(self::AI_PAUSED, true, now()->addHour());
+                Collaborator::log($property, 'publicacion_automatica_pendiente', ['motivo' => $e->getMessage()]);
             } catch (AiUnavailable $e) {
                 // Castilian may be rewritten already; missing translations follow once it is public (TranslatePropertyTexts).
                 Collaborator::log($property, 'publicacion_automatica_pendiente', ['motivo' => $e->getMessage()]);
