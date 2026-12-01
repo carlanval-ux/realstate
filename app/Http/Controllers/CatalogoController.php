@@ -166,6 +166,7 @@ final class CatalogoController
 
         $doc = MediaDocument::query()->find($documento);
         abort_if($doc === null || ! in_array($doc->kind, ['photo', 'floorplan', 'siteplan'], true) || str_ends_with(strtolower((string) $doc->path), '.pdf'), 404);
+        abort_if((bool) data_get($doc->metadata, 'marca_agua_sin_retirar'), 404);   // still carries a collaborator's mark
 
         $property = $this->publicQuery()->whereKey($doc->property_id)->where('team_id', $doc->team_id)->first();
         abort_if($property === null, 404);
@@ -177,12 +178,12 @@ final class CatalogoController
 
         $cacheDir = storage_path('app/catalogo-cache');
         $stamp = self::stamped($doc);
-        $target = sprintf('%s/%d-%d-%d%s.webp', $cacheDir, $doc->getKey(), $ancho, (int) filemtime($source), $stamp ? '-m' : '');
+        $target = sprintf('%s/%d-%d-%d%s.webp', $cacheDir, $doc->getKey(), $ancho, (int) filemtime($source), $stamp ? '-m2' : '');   // m2: v2.0 marks
         if (! is_file($target)) {
             if (! is_dir($cacheDir)) {
                 mkdir($cacheDir, 0775, true);
             }
-            $this->renderWebp($source, $target, $ancho, $stamp);
+            $this->renderWebp($source, $target, $ancho, $stamp, data_get($doc->metadata, 'marca_clarto'));
         }
 
         return response()->file($target, [
@@ -237,6 +238,7 @@ final class CatalogoController
             ->whereIn('team_id', $properties->pluck('team_id')->unique()->all())
             ->whereIn('kind', $onlyFirst ? ['photo'] : ['photo', 'floorplan', 'siteplan'])
             ->where('path', 'not like', '%.pdf')   // a PDF plan (e.g. imported) cannot be served as a WebP variant
+            ->whereNull('metadata->marca_agua_sin_retirar')   // a photo still carrying a collaborator's mark is never public
             ->orderBy('sort_order')->orderBy('id')
             ->get();
 
@@ -511,7 +513,8 @@ final class CatalogoController
         };
     }
 
-    private function renderWebp(string $source, string $target, int $width, bool $stamp = false): void
+    /** @param  ?array<string, list<float>>  $placement  where CLARTO's marks go (in place of the collaborator's) */
+    private function renderWebp(string $source, string $target, int $width, bool $stamp = false, ?array $placement = null): void
     {
         $image = imagecreatefromstring((string) file_get_contents($source));
         abort_if($image === false, 404);
@@ -530,7 +533,7 @@ final class CatalogoController
             $image = imagescale($image, $width, -1, IMG_BICUBIC);
         }
         if ($stamp) {
-            \App\Support\ClartoWatermark::apply($image);   // v2.0 identity, white and translucent, bottom-right
+            \App\Support\ClartoWatermark::apply($image, $placement ?: null);   // v2.0 identity: isotype in the centre, logo in the corner
         }
         imagewebp($image, $target.'.tmp', 80);
         rename($target.'.tmp', $target);
