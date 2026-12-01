@@ -301,11 +301,10 @@ return [
         'parado' => 'Tamam, bırakıyorum. Formdan doldurabilirsin: :enlace (ya da buradan devam etmek için «başla» yaz).',
         'sin_ia' => 'Tamam: metinlerinde yapay zekâ kullanmayacağım.',
         'voz' => [
-            'entendido' => "🎤 Şunu anladım:\n«:texto»\n\nÖzellikle kalın yazılan rakamları ve tarihleri kontrol et. Doğruysa «evet», atmak için «hayır» yaz ya da düzeltilmiş halini yaz.",
+            'entendido' => '🎤 «:texto»',
             'apagada' => 'Henüz sesli mesajları dinleyemiyorum. Lütfen yazarak gönder.',
             'larga' => 'Bu ses kaydı benim için çok uzun (en fazla :max saniye). İkiye bölerek gönder ya da yaz.',
             'no_entiendo' => 'Ses kaydını dinleyemedim. Yazar mısın ya da tekrar kaydeder misin?',
-            'descartada' => 'Tamam, kullanmıyorum. Yazarak ya da yeni bir ses kaydıyla gönder.',
             'vocabulario' => "Valencia'daki bir emlak ofisinin haftalık raporu:",
         ],
         'ayuda' => "Her soruya istediğin gibi cevap ver. İşe yarayan kelimeler: «geri», «değiştir N», «taslak», «orijinal», «yapay zeka yok», «dur».\nHer zaman: «rapor» (haftanın raporu), «anlaşmalarım» ve «anlaşma: ne, kim, ne zamana kadar».\nForm: :enlace",

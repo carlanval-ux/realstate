@@ -301,11 +301,10 @@ return [
         'parado' => 'OK, I will leave it. You can fill it in on the form: :enlace (or write «start» to carry on here).',
         'sin_ia' => 'Done: I will not use the AI with your texts.',
         'voz' => [
-            'entendido' => "🎤 I understood:\n«:texto»\n\nCheck the figures and dates in bold above all. «yes» if it is right, «no» to drop it, or write it to me corrected.",
+            'entendido' => '🎤 «:texto»',
             'apagada' => 'I cannot listen to voice notes yet. Please write it to me.',
             'larga' => 'The note is too long for me (:max seconds at most). Send it in two or write it to me.',
             'no_entiendo' => 'I could not listen to your note. Can you write it or record it again?',
-            'descartada' => 'OK, I will not use it. Write it to me or send another note.',
             'vocabulario' => 'Weekly report of a real estate agency in Valencia:',
         ],
         'ayuda' => "Answer each question however you like. Useful words: «back», «change N», «draft», «original», «no ai», «stop».\nAt any time: «report» (this week's report), «my agreements» and «agreement: what, who, by when».\nForm: :enlace",

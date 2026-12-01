@@ -302,11 +302,10 @@ return [
         'parado' => 'Vale, lo dejo. Puedes rellenarlo en el formulario: :enlace (o escribe «empezar» para seguir por aquí).',
         'sin_ia' => 'Hecho: no usaré la IA con tus textos.',
         'voz' => [
-            'entendido' => "🎤 He entendido:\n«:texto»\n\nRevisa sobre todo las cifras y fechas (en negrita). «sí» si está bien, «no» para descartarlo, o escríbemelo corregido.",
+            'entendido' => '🎤 «:texto»',
             'apagada' => 'Todavía no puedo escuchar notas de voz. Escríbemelo, por favor.',
             'larga' => 'La nota es demasiado larga para mí (máximo :max segundos). Mándamela en dos o escríbemelo.',
             'no_entiendo' => 'No he podido escuchar tu nota. ¿Me lo escribes o la repites?',
-            'descartada' => 'Vale, no la uso. Escríbemelo o manda otra nota.',
             'vocabulario' => 'Informe semanal de una inmobiliaria de Valencia:',
         ],
         'ayuda' => "Contesta a cada pregunta como quieras. Palabras útiles: «atrás», «cambiar N», «borrador», «original», «sin ia», «parar».\nEn cualquier momento: «informe» (el informe de la semana), «mis acuerdos» y «acuerdo: qué, quién, para cuándo».\nFormulario: :enlace",
