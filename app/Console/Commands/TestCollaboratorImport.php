@@ -106,6 +106,7 @@ final class TestCollaboratorImport extends Command
             $this->slept[] = $duration->totalSeconds;
         });
         $this->fakeAi();
+        Http::preventStrayRequests();   // belt and braces: fakeSites() answers every URL, nothing ever reaches the network
 
         DB::beginTransaction();
         try {
@@ -160,6 +161,9 @@ final class TestCollaboratorImport extends Command
         $r = CollaboratorImports::run($import);
         $this->check('sin autorización por escrito: no se ejecuta (estado «sin_autorizacion»)', ! $r['ok'] && $r['status'] === 'sin_autorizacion' && $import->refresh()->last_status === 'sin_autorizacion', json_encode($r));
         $import->forceFill(['requested_at' => now()])->save();
+        // Only this test's import may be due: real collaborators' imports in the copied database (Grocasa since
+        // 01/12/2026) are parked inside the rolled-back transaction, so runDue() never picks them up here.
+        CollaboratorImport::query()->whereKeyNot($import->getKey())->update(['schedule' => 'manual', 'requested_at' => null]);
         CollaboratorImports::runDue(daily: false);
         CollaboratorImports::runDue(daily: true);
         $this->check('ni manual («Importar ahora») ni programada: cero peticiones HTTP y ningún inmueble creado', $this->requests() === $requests
