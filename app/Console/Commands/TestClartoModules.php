@@ -347,6 +347,23 @@ final class TestClartoModules extends Command
         $this->check('respuesta vacía del modelo gratuito: entra el modelo de pago de respaldo y el anuncio se publica entero',
             $calls === ['en', 'tr', 'tr', 'va'] && in_array('proveedor/pago-ficticio', $models, true) && $auto('en') && $auto('tr') && $auto('va'), json_encode($calls));
 
+        // OpenCode as alternative: OpenRouter out of credits → OpenCode answers, before the paid model.
+        $openCode = [];
+        Http::fake(['opencode.ai/inference/*' => function ($request) use (&$openCode, $answers) {
+            $openCode[] = [$request->header('Authorization')[0] ?? null, data_get($request->data(), 'model')];
+
+            return Http::response(['model' => 'opencode/modelo-ficticio', 'choices' => [['message' => ['content' => json_encode($answers['va'], JSON_UNESCAPED_UNICODE)]]]]);
+        }]);
+        AiSetting::current()->forceFill(['opencode_api_key' => 'oc-clave-ficticia', 'opencode_model' => 'modelo-ficticio', 'paid_fallback_model' => 'proveedor/pago-ficticio'])->save();
+        $quotaOn = 'va';
+        $calls = [];
+        $answer = \App\Ai\AiClient::make()->complete('translation', 'Traduce al valenciano', '{}');
+        $quotaOn = null;
+        AiSetting::current()->forceFill(['opencode_api_key' => null, 'opencode_model' => null, 'paid_fallback_model' => null])->save();
+        $this->check('OpenCode como alternativa: si OpenRouter se queda sin cupo responde OpenCode, con su clave, antes que el modelo de pago',
+            $answer['model'] === 'opencode/modelo-ficticio' && $openCode === [['Bearer oc-clave-ficticia', 'modelo-ficticio']] && $calls === ['va']
+            && \App\Models\AiSetting::query()->first()?->getRawOriginal('opencode_api_key') !== 'oc-clave-ficticia', json_encode([$answer['model'], $openCode, $calls]));
+
         AiSetting::current()->forceFill(['auto_publish_texts' => true])->save();
         $result = PropertyTextWriter::make()->regenerate($property->refresh(), 'va');
         $this->check('«publicar sin revisión» activado: los botones de IA publican directamente, sin borradores que aprobar uno a uno',

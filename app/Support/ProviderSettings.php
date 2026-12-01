@@ -46,6 +46,8 @@ final class ProviderSettings
             'openai_api_key' => ['type' => 'secret', 'model' => AiSetting::class, 'attr' => 'openai_api_key', 'env' => 'OPENAI_API_KEY', 'fallback' => 'services.openai.api_key', 'visible' => ['provider', 'openai']],
             'writing_model' => ['type' => 'text', 'model' => AiSetting::class, 'attr' => 'writing_model', 'ai_models' => true],
             'translation_model' => ['type' => 'text', 'model' => AiSetting::class, 'attr' => 'translation_model', 'ai_models' => true],
+            'opencode_api_key' => ['type' => 'secret', 'model' => AiSetting::class, 'attr' => 'opencode_api_key'],
+            'opencode_model' => ['type' => 'text', 'model' => AiSetting::class, 'attr' => 'opencode_model'],
             'paid_fallback_model' => ['type' => 'text', 'model' => AiSetting::class, 'attr' => 'paid_fallback_model'],
             'paid_fallback_authorized' => ['type' => 'toggle', 'model' => AiSetting::class, 'attr' => 'paid_fallback_authorized', 'switch' => true],
             'auto_publish_texts' => ['type' => 'toggle', 'model' => AiSetting::class, 'attr' => 'auto_publish_texts', 'switch' => true],

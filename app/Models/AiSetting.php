@@ -23,13 +23,14 @@ final class AiSetting extends Model
 
     protected $guarded = ['id'];
 
-    protected $hidden = ['openrouter_api_key', 'openai_api_key'];
+    protected $hidden = ['openrouter_api_key', 'openai_api_key', 'opencode_api_key'];
 
     protected function casts(): array
     {
         return [
             'openrouter_api_key' => 'encrypted',
             'openai_api_key' => 'encrypted',
+            'opencode_api_key' => 'encrypted',
             'paid_fallback_authorized' => 'boolean',
             'auto_publish_texts' => 'boolean',
             'paid_fallback_authorized_at' => 'datetime',

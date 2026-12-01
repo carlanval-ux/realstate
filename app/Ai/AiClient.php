@@ -19,6 +19,9 @@ final class AiClient implements TextCompleter
 {
     public const OPENROUTER_URL = 'https://openrouter.ai/api/v1';
 
+    /** OpenCode Console, OpenAI-compatible chat endpoint (Bearer key from the OpenCode Console). */
+    public const OPENCODE_URL = 'https://opencode.ai/inference/openai/v1/chat/completions';
+
     public function __construct(private readonly AiSetting $settings) {}
 
     public static function make(): self
@@ -50,15 +53,31 @@ final class AiClient implements TextCompleter
             throw new AiUnavailable(__('No AI model is configured for this task.'));
         }
 
+        $temperature = $task === 'writing' ? 0.5 : 0.2;
         try {
-            return $this->request($model, $system, $user, $task === 'writing' ? 0.5 : 0.2, $timeout);
+            return $this->request($model, $system, $user, $temperature, $timeout);
         } catch (AiQuotaExceeded|AiEmptyAnswer $quota) {
+            // 1st alternative: OpenCode (its API models; free ones only work inside the OpenCode client).
+            if ($this->openCodeConfigured()) {
+                try {
+                    return $this->request((string) $this->settings->opencode_model, $system, $user, $temperature, $timeout, self::OPENCODE_URL, (string) $this->settings->opencode_api_key);
+                } catch (AiQuotaExceeded|AiEmptyAnswer) {
+                    // falls through to the paid model
+                }
+            }
+            // 2nd alternative: the authorized paid OpenRouter model.
             $fallback = $this->settings->paid_fallback_model;
             if ($paidFallback && $this->settings->paid_fallback_authorized && filled($fallback) && $fallback !== $model) {
-                return $this->request($fallback, $system, $user, $task === 'writing' ? 0.5 : 0.2, $timeout);
+                return $this->request($fallback, $system, $user, $temperature, $timeout);
             }
             throw $quota;
         }
+    }
+
+    /** OpenCode as alternative: its API key and a model id entered in Providers → AI. */
+    public function openCodeConfigured(): bool
+    {
+        return filled($this->settings->opencode_api_key) && filled($this->settings->opencode_model);
     }
 
     /** @return list<string> human-readable lines */
@@ -81,6 +100,14 @@ final class AiClient implements TextCompleter
         foreach (['writing', 'translation'] as $task) {
             $reply = $this->complete($task, 'Reply with the single word OK.', 'OK?');
             $lines[] = __(':task: :model → :reply', ['task' => __($task === 'writing' ? 'Writing' : 'Translation'), 'model' => $reply['model'], 'reply' => mb_strimwidth(trim($reply['content']), 0, 40, '…')]);
+        }
+        if ($this->openCodeConfigured()) {
+            try {
+                $reply = $this->request((string) $this->settings->opencode_model, 'Reply with the single word OK.', 'OK?', 0.2, 30, self::OPENCODE_URL, (string) $this->settings->opencode_api_key);
+                $lines[] = 'OpenCode: '.$reply['model'].' → '.mb_strimwidth(trim($reply['content']), 0, 40, '…');
+            } catch (AiUnavailable $e) {
+                $lines[] = 'OpenCode: '.$e->getMessage();
+            }
         }
 
         return $lines;
@@ -107,11 +134,11 @@ final class AiClient implements TextCompleter
      * @param  int|null  $timeout  seconds; when given, one attempt only (a caller in a hurry, e.g. a queued job, prefers no answer to a late one)
      * @return array{content: string, model: string}
      */
-    private function request(string $model, string $system, string $user, float $temperature, ?int $timeout = null): array
+    private function request(string $model, string $system, string $user, float $temperature, ?int $timeout = null, ?string $endpoint = null, ?string $key = null): array
     {
-        $url = $this->settings->provider === 'openai'
+        $url = $endpoint ?? ($this->settings->provider === 'openai'
             ? (string) config('services.openai.endpoint', 'https://api.openai.com/v1/chat/completions')
-            : self::OPENROUTER_URL.'/chat/completions';
+            : self::OPENROUTER_URL.'/chat/completions');
 
         $body = [
             'model' => $model,
@@ -119,7 +146,7 @@ final class AiClient implements TextCompleter
             'temperature' => $temperature,
             'max_tokens' => 4000,
         ];
-        if ($this->settings->provider === 'openrouter') {
+        if ($endpoint === null && $this->settings->provider === 'openrouter') {
             // Reasoning models would otherwise spend the answer thinking (empty content); ignored by the others.
             $body['reasoning'] = ['effort' => 'low', 'exclude' => true];
         }
@@ -131,7 +158,7 @@ final class AiClient implements TextCompleter
                 sleep($wait);
             }
             try {
-                $response = $this->http()->connectTimeout(min(10, $timeout ?? 10))->timeout($timeout ?? 180)->post($url, $body);
+                $response = $this->http($key)->connectTimeout(min(10, $timeout ?? 10))->timeout($timeout ?? 180)->post($url, $body);
             } catch (ConnectionException $e) {
                 throw new AiUnavailable(__('The AI provider did not answer: :m', ['m' => $e->getMessage()]));
             }
@@ -149,9 +176,9 @@ final class AiClient implements TextCompleter
         return ['content' => $content, 'model' => (string) ($response->json('model') ?: $model)];
     }
 
-    private function http()
+    private function http(?string $key = null)
     {
-        $key = $this->settings->apiKey();
+        $key ??= $this->settings->apiKey();
         if (blank($key)) {
             throw new AiUnavailable(__('The API key for :p is not configured (Platform settings → Artificial intelligence).', ['p' => AiSetting::PROVIDERS[$this->settings->provider] ?? $this->settings->provider]));
         }
