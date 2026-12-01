@@ -478,12 +478,13 @@ final class CatalogoController
 
     /**
      * CLARTO's mark on the public photo (owner, 01/12/2026: «quitar las marcas de agua de Grocasa y poner las de
-     * CLARTO»). catalogo.marca_clarto: «importadas» (photos imported from a collaborator, default), «todas» or
-     * «ninguna». Only the served copy is stamped: the stored photo and the collaborator's original never change.
+     * CLARTO»; «tenemos que poner nuestra marca de agua siempre»). catalogo.marca_clarto: «todas» (default), «importadas»
+     * (only photos imported from a collaborator) or «ninguna». Only the served copy is stamped: the stored photo and the
+     * collaborator's original never change.
      */
     public static function stamped(MediaDocument $doc): bool
     {
-        return $doc->kind === 'photo' && match (config('catalogo.marca_clarto', 'importadas')) {
+        return $doc->kind === 'photo' && match (config('catalogo.marca_clarto', 'todas')) {
             'todas' => true,
             'importadas' => filled(data_get($doc->metadata, 'origen')),
             default => false,

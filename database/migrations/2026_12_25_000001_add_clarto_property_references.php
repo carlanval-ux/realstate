@@ -43,11 +43,11 @@ return new class() extends Migration
         $codes = DB::table('clarto_collaborators')->pluck('reference_code', 'id');
         $brought = DB::table('clarto_imported_properties')->orderBy('id')->pluck('collaborator_id', 'property_id')->all()
             + DB::table('clarto_collaborator_properties')->where('relation', 'aportado')->orderBy('id')->pluck('collaborator_id', 'property_id')->all();
-        // «PR-2600001»: year of creation (2 digits) + correlative of 5 per prefix and year.
+        // «PR-2600001»: year of creation (2 digits) + correlative of 5 per prefix that never restarts.
         foreach (DB::table('real_estate_properties')->whereNull('clarto_reference')->orderBy('id')->get(['id', 'created_at']) as $p) {
             $prefix = isset($brought[$p->id]) ? ($codes[$brought[$p->id]] ?? 'PR') : 'PR';
             $year = substr((string) ($p->created_at ?? now()), 2, 2);
-            DB::table('real_estate_properties')->where('id', $p->id)->update(['clarto_reference' => sprintf('%s-%s%05d', $prefix, $year, $next($prefix.'-'.$year))]);
+            DB::table('real_estate_properties')->where('id', $p->id)->update(['clarto_reference' => sprintf('%s-%s%05d', $prefix, $year, $next($prefix))]);
         }
     }
 

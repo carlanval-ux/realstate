@@ -53,14 +53,13 @@ final class PropertyReferences
     }
 
     /**
-     * «PR-2600001»: the year (26) and a correlative of 5 digits that starts again every year (owner, 01/12/2026: the
-     * year in front, so a buyer does not read «000001» as our first property).
+     * «PR-2600001»: the current year (26) and a correlative of 5 digits per prefix that never restarts (owner,
+     * 01/12/2026: the year in front so «000001» does not read as our first property; in 2027 only the year changes,
+     * «PR-2600153» → «PR-2700154»).
      */
     public static function next(string $prefix): string
     {
-        $year = now('Europe/Madrid')->format('y');
-
-        return sprintf('%s-%s%05d', $prefix, $year, self::counter($prefix.'-'.$year));
+        return sprintf('%s-%s%05d', $prefix, now('Europe/Madrid')->format('y'), self::counter($prefix));
     }
 
     /** The previous, computed format («RE-2026-00042»): old links and messages keep finding the property. */

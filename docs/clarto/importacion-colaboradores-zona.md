@@ -12,19 +12,18 @@ importador básico: autorización por escrito, borradores, marca blanca, fotos y
   3. **bajas confirmadas** y **alarma** si la web cambia. El sitemap de Grocasa está incompleto, así que antes de retirar
      un inmueble se vuelve a abrir su ficha.
 - **Marcas de agua.** Pediste quitar las de Grocasa y poner las de CLARTO:
-  - **Poner la de CLARTO** ya está hecho. Se estampa en la foto que sirve el catálogo (clarto.es y portales); el archivo
-    guardado no cambia.
+  - **Poner la de CLARTO** ya está hecho. Se estampa siempre, en las fotos propias y en las importadas, en la copia que
+    sirve el catálogo (clarto.es y los demás canales); el archivo guardado no cambia.
   - **Quitar la de Grocasa** ya funciona con IOPaint. Solo se enciende con la casilla «Autoriza a retirar sus marcas de
     agua» y con la cláusula correspondiente en el acuerdo (ver «Preguntas»).
 - **Todo está apagado.** Sin la fecha de la autorización por escrito no se hace ni una petición. Encender la importación
   real le toca a la sesión orquestadora, con tu sí.
 
-**Recomendación:** pídele a Grocasa, en el mismo acuerdo:
-1. **un feed** (XML de su CRM, que es Metodic) **solo de Sagunto y con las fotos sin marca de agua**;
-2. **permiso por escrito** para quitar su marca y poner la de CLARTO, y para publicar en clarto.es y en portales.
-
-Con el feed no hay que rastrear su web ni borrar marcas con IA. Mientras no llegue, la importación por web que se
-describe aquí funciona.
+**Cómo queda (decidido el 01/12/2026):**
+- **Un feed de Grocasa no es viable.** Se importa leyendo su web con el adaptador y se quita la marca con IOPaint,
+  revisando cada foto.
+- **El acuerdo tiene que recoger por escrito** el permiso para quitar su marca y poner la de CLARTO.
+- **Se publica en clarto.es y en otros canales de captación, nunca en portales.**
 
 ## Qué vi en grocasa.com (01/12/2026, solo lectura, 7 peticiones y 1 foto)
 
@@ -32,7 +31,7 @@ describe aquí funciona.
 |---|---|
 | `robots.txt` | Deja entrar a cualquier robot salvo en `/legal/*`, `/landing/*` y los PDF. Algunas líneas están mal formadas (varias reglas en una sola), pero el lector de CLARTO las tolera. No pide pausa entre peticiones. |
 | Búsqueda `…/inmuebles/busqueda?operation_type=buy&municipality=7204&full_address=Sagunto/Sagunt` | **Error 500 y página en blanco**, con nuestro robot y con un navegador normal. No sirve como origen. `7204` es un número interno de Grocasa, no el código INE de Sagunto (46220), y no se ha podido comprobar si filtra bien. |
-| API de la búsqueda | La web carga los resultados de `back.grocasa.com/api/properties/search/list`, una API interna. **No la he usado**: no es pública ni está documentada. Si Grocasa la autoriza por escrito, sería un buen origen. |
+| API de la búsqueda | La web carga los resultados de `back.grocasa.com/api/properties/search/list`, una API interna. **No la he usado**: no es pública ni está documentada. Pedir permiso para usarla: no viable (propietario, 01/12/2026). |
 | Sitemap | `sitemap.xml` es un índice que apunta, entre otros, a `sitemaps/properties.xml`: **363 inmuebles de toda España, 17 de Sagunto** (todos con URL `…-en-sagunto-sagunt-valencia`). **Está incompleto**: una ficha de Sagunto enlazaba a otra (GV1_1004816) que no figura en el sitemap. Además, escribe las etiquetas `<loc>` partidas en varias líneas, y el importador antiguo no las leía (ya está corregido). |
 | Ficha de inmueble | Es una página React que lleva **todo el anuncio en JSON** (`window.__PRELOADED_STATE__`): referencia (`GV1_…`), precio, operación, tipo, m² construidos y útiles, habitaciones, baños, año, estado, certificado energético (letra y cifras; «999» = en trámite), unas 40 características sí/no, municipio («Sagunto/Sagunt»), provincia, coordenadas, descripción, todas las fotos con su orden, plano y vídeo. **No trae calle ni código postal.** También lleva el teléfono y los datos de la oficina, contadores de visitas y contactos, y una simulación de hipoteca: **nada de eso se importa**. |
 | Fotos | Están en un almacenamiento de Metodic (`metodic.s3…/images/portals/…`), a 1672×941. **Llevan dos marcas**: una «G» grande y semitransparente en el centro y el logotipo «Grocasa» abajo a la derecha. La «G» central es lo difícil de quitar (ver «Marcas de agua»). |
@@ -59,7 +58,7 @@ borradas.
 | Límites de peticiones y User-Agent | Una petición cada 5 s, o la que pida su `robots.txt` si es mayor; 1 s entre fotos; máximo 150 peticiones por ejecución; User-Agent `ClartoBot/1.0 (+https://clarto.es; …)`; `robots.txt` respetado. Con Grocasa son unas 25–45 páginas al día y las fotos solo la primera vez. | Ya existía |
 | **Cambia la estructura de la web** | **Alarma y parada**: no se retira nada, la ejecución queda en «Alarma: revisa la web del colaborador» y el responsable del colaborador recibe un aviso en el panel. Salta cuando:<br>• no se lee ningún inmueble habiendo páginas candidatas;<br>• se leen menos de la mitad que la vez anterior;<br>• más de la mitad de las fichas no traen ubicación.<br>Si la bajada es real, la siguiente importación la aplica. El adaptador de Grocasa, si deja de encontrar sus datos, cede al lector genérico, y el doble filtro de zona impide meter basura. | Hecho |
 | Marca de agua del colaborador | Se quita con IOPaint **solo** si está marcada «Autoriza a retirar sus marcas de agua» (casilla que ya existía en la ficha). El **original se conserva siempre** en privado y cada foto limpia la aprueba el equipo. | Ya existía |
-| **Marca de CLARTO** | Se estampa el logotipo de CLARTO (versión en negativo, abajo a la derecha, 22 % del ancho) **al servir** las fotos importadas en el catálogo, que es lo que ven clarto.es y los portales. El archivo guardado y el original no cambian. `CATALOGO_MARCA_CLARTO` = `importadas` (por defecto), `todas` o `ninguna`. | Hecho |
+| **Marca de CLARTO** | Se estampa el logotipo de CLARTO (versión en negativo, abajo a la derecha, 22 % del ancho) **al servir** las fotos del catálogo, que es lo que ven clarto.es y los demás canales. **Siempre: en las propias y en las importadas** («tenemos que poner nuestra marca de agua siempre»); en los planos, no. El archivo guardado y el original no cambian. `CATALOGO_MARCA_CLARTO` = `todas` (por defecto), `importadas` o `ninguna`. | Hecho |
 | Atribución y referencia del colaborador | Su referencia y la URL del anuncio quedan en la ficha interna («Datos importados del colaborador»). En clarto.es se publica en **marca blanca**, con la referencia de CLARTO. | Ya existía |
 | Quién publica dónde | clarto.es: lo decide el equipo en cada ficha (entra como borrador). Portales: solo con «Puede difundirse en portales externos». | Ya existía |
 | Datos personales | Ni teléfono, ni oficina, ni agentes, ni contadores de la web. Nada va a GoHighLevel. | Ya existía + adaptador |
@@ -71,9 +70,9 @@ cada colaborador, tipo CL1 para colaboradores y PR para los propios».
 
 | Qué | Cómo queda |
 |---|---|
-| Formato | **`PR-2600001`** para la cartera propia y **`CL1-2600001`**, **`CL2-2600001`**… para lo que trae cada colaborador: prefijo, guion, **el año en dos cifras (26)** y un correlativo de 5 cifras que vuelve a empezar cada año (`PR-2700001` en 2027). Lo pediste así para que un comprador no lea «000001» y piense que es nuestro primer inmueble. Admite 99.999 por prefijo y año; si se superasen, pasa a 6 cifras sin romper nada. Las valoraciones siguen con `VAL-000001`: si quieres, se les pone también el año. |
+| Formato | **`PR-2600001`** para la cartera propia y **`CL1-2600001`**, **`CL2-2600001`**… para lo que trae cada colaborador: prefijo, guion, **el año en dos cifras (26)** y un correlativo de 5 cifras que **sigue sin reiniciarse**: en 2027 solo cambia el año (si el último de 2026 es `PR-2600153`, el siguiente es `PR-2700154`). Lo pediste así para que un comprador no lea «000001» y piense que es nuestro primer inmueble. Admite 99.999 por prefijo; si se superasen, pasa a 6 cifras sin romper nada. Las valoraciones siguen con `VAL-000001`: si quieres, se les pone también el año. |
 | Código del colaborador | `CL1`, `CL2`… por orden de alta. **Se asigna una vez y no cambia**, aunque cambie su nombre o se dé de baja. Recomiendo `CL1` y no `CL01`: es lo que propusiste, no tiene techo (con `CL01` el 100 rompe el formato) y se dicta igual por teléfono. |
-| Correlativo | Uno por prefijo y año: `PR` lleva su cuenta y cada `CLn` la suya. Son **únicas en todo el panel**, así que una referencia identifica siempre un solo inmueble. Lo reparte un contador que se incrementa dentro de una transacción, así que dos importaciones a la vez nunca repiten número; además hay un índice único como última defensa. **Un número no se reutiliza nunca**: si se borra un inmueble, su número queda sin usar, y es la única forma de que haya un hueco. |
+| Correlativo | Uno por prefijo, que nunca se reinicia: `PR` lleva su cuenta y cada `CLn` la suya. Son **únicas en todo el panel**, así que una referencia identifica siempre un solo inmueble. Lo reparte un contador que se incrementa dentro de una transacción, así que dos importaciones a la vez nunca repiten número; además hay un índice único como última defensa. **Un número no se reutiliza nunca**: si se borra un inmueble, su número queda sin usar, y es la única forma de que haya un hueco. |
 | Cuándo se pone | **Al crear el inmueble, y ya no cambia**: está en portales, documentos firmados y enlaces. Lo crea el equipo → `PR`. Lo importa un colaborador o sale de la propuesta de un colaborador en «Solicitudes» → su `CLn`. |
 | Referencia original del colaborador | Aparte, como hasta ahora: en la ficha interna, «Datos importados del colaborador → Referencia del colaborador» (p. ej. `GV1_1006144` de Grocasa), junto con el enlace a su anuncio. Sirve para encontrarlo en su web y para detectar duplicados. Nunca sale en clarto.es. |
 | Dónde se ve | Debajo del título de la ficha del panel, en la columna «Referencia» del listado, en «Buscar» (también con trozos: `CL1` encuentra todos los de ese colaborador), en el catálogo público y su API (`/api/v1/catalogo/inmuebles/PR-2600001`), en portales y en documentos, avisos, firmas y valoraciones: todo lo que antes mostraba `RE-2026-00042` muestra ahora la nueva. |
@@ -86,16 +85,15 @@ en el módulo `real-estate-properties`** (`Property::$referenceUsing`) y una lí
 (subtítulo de la ficha). **Esto toca `modules/`, así que hay que regenerar el parche de pwb.**
 
 Dudas de las referencias, para ti:
-- **¿Te vale que cada año empiece en `…00001` (`PR-2600001`)**, o prefieres que arranque más alto (`PR-2600150`) para
-  que ni el primero del año lo parezca? Es una línea.
+- **Contestada (01/12/2026): la numeración continúa y no se reinicia cada año; solo cambian las dos cifras del año**
+  (`PR-2600153` → `PR-2700154`).
 - **¿Un inmueble propio que luego aporta un colaborador** (o al revés) debe cambiar de `PR` a `CLn`? Propongo que no:
   la referencia ya puede estar en portales o en un documento firmado. El origen se ve igualmente en el aviso «Inmueble de
   colaborador».
 - **¿Prefieres un código con nombre** (`GRO` para Grocasa, `PIS` para Proyectos Inmobiliarios Sagunt) en lugar de
   `CL1`/`CL2`? Se lee mejor, pero hay que inventarlo para cada uno y evitar choques. Con `CLn` no hay que pensar nada.
-- **¿Los inmuebles de clarto.es deben enseñar la referencia `CLn`?** Hoy sí, porque el catálogo publica la referencia.
-  Un cliente que se fije verá que no es `PR`, aunque no sepa de quién es. Si prefieres que en la web todas parezcan
-  propias, se puede publicar solo el número o una referencia web aparte.
+- **Contestada (01/12/2026): la referencia `CLn-…` se publica tal cual en clarto.es.** En tus palabras: «son referencias
+  internas, este colaborador es CL1, que puede significar CL de CLARTO». No hace falta una referencia web aparte.
 
 ## Configuración recomendada para Grocasa (cuando firme)
 
@@ -104,12 +102,13 @@ Dudas de las referencias, para ti:
 | Origen | Su página web |
 | Web del colaborador | `https://grocasa.com/sitemaps/properties.xml` |
 | Patrón de las fichas | `/inmueble/*-sagunto-sagunt-valencia` |
-| Municipios | `Sagunto` (y `Puerto de Sagunto` por si algún día lo escriben así) |
+| Municipios | `Sagunto` y `Puerto de Sagunto` (el Puerto cuenta, por si algún día lo escriben así) |
 | Provincias | `Valencia` |
-| Operaciones | Venta (y Alquiler si el acuerdo lo incluye) |
+| Operaciones | **Solo Venta** (decidido: compraventa, sin alquileres) |
 | Programación | Diaria (05:30) |
 | Autorización | Fecha del acuerdo firmado y el PDF |
-| Portales / marcas de agua | Según lo que diga el acuerdo (ver «Preguntas») |
+| Puede difundirse en portales externos | **No** (desmarcada): Grocasa ya los publica en portales |
+| Autoriza a retirar sus marcas de agua | **Sí**, en cuanto el acuerdo firmado lo diga por escrito |
 
 Con esa configuración, la primera pasada pide unas 4 páginas de índice y sitemaps, las ~17–25 fichas de Sagunto y sus
 fotos (unas 20 por inmueble, desde el almacenamiento de su CRM). Las pasadas siguientes solo piden las fichas y las fotos nuevas.
@@ -119,30 +118,50 @@ fotos (unas 20 por inmueble, desde el almacenamiento de su CRM). Las pasadas sig
 - **Base legal.** La marca de agua es información para la gestión de derechos (art. 162 LPI): quitarla sin permiso del
   titular es ilícito. Por eso la casilla está apagada por defecto y el acuerdo debe decirlo por escrito, por ejemplo:
   «Grocasa autoriza a CLARTO a retirar sus marcas de agua de las fotografías de los inmuebles de Sagunto y a sustituirlas
-  por la de CLARTO, para su publicación en clarto.es y en portales».
+  por la de CLARTO, para su publicación en clarto.es y en los canales de captación de CLARTO, excluidos los portales
+  inmobiliarios».
 - **Calidad.** El logotipo de la esquina se quita bien. La **«G» grande del centro** obliga a la IA a rellenar una zona
   amplia en mitad de la habitación, y ahí puede inventar muebles o texturas. Por eso cada foto se compara lado a lado y se
   aprueba a mano.
-- **Lo mejor es pedirles las fotos sin marca.** Su CRM guarda la versión para portales (con marca) aparte del original. Si
-  nos dan el feed con los originales, no hace falta IA y la calidad es la del original.
+- **No hay fotos sin marca.** Un feed no es viable, así que se trabaja con las fotos de su web.
+  - Las que queden mal en la zona de la «G» se descartan en la revisión: se queda el original y no se publica.
+  - Si alguna sale mal, que el equipo deje el inmueble sin esa foto o con menos fotos.
 - **Contraste.** El logotipo de CLARTO es blanco con la aguja naranja, como el de Grocasa. En fotos muy claras se lee poco;
   si molesta, se le puede añadir una sombra suave.
 
 ## Preguntas que tienes que contestar tú
 
-1. **¿El acuerdo con Grocasa nos autoriza por escrito a quitar su marca de agua y poner la de CLARTO?** Sin eso, la
-   casilla no se puede marcar. ¿Les pedimos además las fotos originales sin marca?
-2. **¿Podemos publicar sus inmuebles en clarto.es como si fueran de CLARTO (marca blanca)? ¿Y en portales**
-   (pisos.com…)? Grocasa ya los anuncia en portales, así que saldrían duplicados.
-3. **¿Qué zona exacta?** ¿Solo el municipio de Sagunto, incluido el Port de Sagunt, o también Canet, Puçol u otros
-   alrededores? ¿Solo venta o también alquiler?
-4. **¿Les pedimos un feed solo de Sagunto, o permiso para usar su API de búsqueda?** Es más fiable que leer la web, cuya
-   búsqueda falla hoy.
-5. **¿Exigen alguna atribución** («inmueble de Grocasa», su referencia) **o condiciones de precio** (mismo precio, comisión
-   compartida)?
-6. **Duplicados con Proyectos Inmobiliarios Sagunt u otros:** cuando el mismo piso llegue por dos colaboradores, ¿cuál
-   publicamos? Hoy el panel solo avisa.
-7. **¿La marca de CLARTO también en las fotos propias**, no solo en las importadas? Es cambiar `CATALOGO_MARCA_CLARTO` a `todas`.
+**Contestadas (propietario, 01/12/2026):**
+- **Marca de agua:** sí, se puede quitar la de Grocasa y poner la de CLARTO. Que conste por escrito en el acuerdo (la
+  cláusula de ejemplo está en «Marcas de agua») y se marca «Autoriza a retirar sus marcas de agua».
+- **Dónde se publica:** en clarto.es y en otros canales de captación, **no en portales**. En tus palabras: «ellos ya
+  publican en portales […] duplicar no tiene sentido». «Puede difundirse en portales externos» se queda **desmarcada**,
+  como viene por defecto, y el panel ya impide enviarlos a pisos.com u otro portal.
+- **Feed de Grocasa:** no es viable. Se lee su web: sitemap, fichas y el adaptador.
+- **Zona y operación:** de momento, **solo Sagunto** (con el Puerto) y **solo compraventa**, sin alquileres. Un alquiler
+  de Sagunto se descarta como «otra operación». Ampliar a otros pueblos o al alquiler es cambiar la sección «Ámbito
+  autorizado» de la ficha.
+- **API de búsqueda de Grocasa:** no es viable. El sitemap incompleto se compensa así:
+  - se siguen los enlaces entre fichas;
+  - antes de retirar un inmueble, se vuelve a abrir su ficha;
+  - si algún inmueble de Sagunto no aparece por ninguno de los dos caminos, no se importa. Es la limitación que se acepta.
+- **Otros canales de captación:** redes sociales, la red de contactos internacionales y otras webs internacionales de
+  inmuebles.
+  - **Ojo con las webs internacionales.** Para el panel son portales, igual que pisos.com, y la casilla «Puede difundirse
+    en portales externos» los bloquea todos a la vez. Hoy solo hay conector con pisos.com, así que no afecta todavía.
+  - Cuando se conecte la primera web internacional, habrá que separar «portales nacionales» de «webs internacionales»
+    en esa casilla, para poder enviar ahí los inmuebles de Grocasa sin mandarlos a los portales españoles.
+  - Las redes sociales y el material para contactos salen del catálogo, que ya pone la marca de CLARTO y la marca blanca.
+- **Atribución y precio:** los regula el contrato propio ya firmado con Grocasa; el panel no tiene que hacer nada
+  especial. Se publica en marca blanca con la referencia de CLARTO.
+- **Mismo piso por dos colaboradores:** se resuelve internamente. Cuando haya un interesado, se avisa de inmediato al
+  colaborador que corresponda y se le pasan los datos del interesado. El panel solo marca «Posible duplicado».
+  - Ese aviso al colaborador no forma parte de esta rama.
+  - Pasarle los datos del interesado exige que este lo sepa y lo acepte (protección de datos): hay que decírselo en el
+    primer contacto o en el formulario.
+- **Marca de CLARTO:** siempre, también en las fotos propias. Ya es el valor por defecto.
+
+**Pendientes:** ninguna.
 
 ## Qué falta para encenderlo (lo hace la sesión orquestadora con tu sí)
 

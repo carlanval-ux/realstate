@@ -729,12 +729,19 @@ final class TestCollaboratorImport extends Command
 
             return $bytes;
         };
+        $default = config('catalogo.marca_clarto');
         $plain = $serve('ninguna');
-        $stamped = $serve('importadas');
+        $stamped = $serve('todas');
+        $ownPhoto = new MediaDocument(['kind' => 'photo', 'metadata' => []]);
+        config(['catalogo.marca_clarto' => 'todas']);
+        $always = \App\Http\Controllers\CatalogoController::stamped($doc) && \App\Http\Controllers\CatalogoController::stamped($ownPhoto)
+            && ! \App\Http\Controllers\CatalogoController::stamped(new MediaDocument(['kind' => 'floorplan', 'metadata' => []]));
         config(['catalogo.marca_clarto' => 'importadas']);
-        $this->check('marca de CLARTO en la foto pública de un inmueble importado (WebP distinta), nunca en el archivo guardado ni en las fotos del equipo',
-            $doc !== null && str_starts_with($stamped, 'RIFF') && $plain !== $stamped && sha1((string) Storage::disk('public')->get((string) $doc->path)) === $stored
-            && \App\Http\Controllers\CatalogoController::stamped($doc) && ! \App\Http\Controllers\CatalogoController::stamped(new MediaDocument(['kind' => 'photo', 'metadata' => []])));
+        $onlyImported = \App\Http\Controllers\CatalogoController::stamped($doc) && ! \App\Http\Controllers\CatalogoController::stamped($ownPhoto);
+        config(['catalogo.marca_clarto' => $default]);
+        $this->check('marca de CLARTO siempre (por defecto «todas»: propias e importadas, no en planos) en la foto pública (WebP distinta), nunca en el archivo guardado; «importadas» la limita',
+            $default === 'todas' && $doc !== null && str_starts_with($stamped, 'RIFF') && $plain !== $stamped
+            && sha1((string) Storage::disk('public')->get((string) $doc->path)) === $stored && $always && $onlyImported);
         $p1?->forceFill(['status' => 'draft'])->save();
 
         // Run 2: the sitemap leaves out RN1_1001 (and with it the only link to RN1_1004, now gone) and lists a new one.
