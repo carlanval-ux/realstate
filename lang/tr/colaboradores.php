@@ -241,4 +241,20 @@ return [
         'contract' => 'İş birliği sözleşmesi bilgileri',
         'contract_help' => 'İş birliği sözleşmesini kendiliğinden doldurur (türüne göre gerçek veya tüzel kişi sürümü). Eksik bir şey varsa imza ekranı size söyler.',
     ],
+
+    'ficha' => [
+        'datos' => 'Bilgiler',
+        'firmas' => 'Sözleşme ve imzalar',
+        'inmuebles' => 'Mülkler ve içe aktarma',
+        'portales' => 'Portallar',
+        'avisos' => 'Bildirimler',
+        'notas' => 'Sorumlu ve notlar',
+        'code' => 'Referans kodu: :code. Mülkleri :code-YY00001 referanslarını alır (YY = yıl); kendi referansları ayrıca, «İş ortağından içe aktarılan veriler» altında tutulur.',
+        'code_pending' => 'Referans kodu (CL…) kaydederken atanır.',
+        'assignments' => 'Atanan mülkler',
+        'assignments_help' => 'Her mülkte: «İlgilenen kişiyi bildir» ve atamayı kaldır.',
+        'signatures' => 'Sözleşme imzaları',
+        'notices' => 'Gönderilen bildirimler',
+        'notices_help' => 'Bu iş ortağına gönderilen e-postalar ve WhatsApp mesajları: güncellemeler, ilgilenen kişiler ve talepler, kanal bazında durumlarıyla.',
+    ],
 ];

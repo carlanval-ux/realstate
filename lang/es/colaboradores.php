@@ -248,4 +248,20 @@ return [
         'contract' => 'Datos para el contrato de colaboración',
         'contract_help' => 'Rellenan solos el acuerdo de colaboración (versión de persona física o jurídica, según el tipo). Si falta algo, el envío a firma te dice qué.',
     ],
+
+    'ficha' => [
+        'datos' => 'Datos',
+        'firmas' => 'Acuerdo y firmas',
+        'inmuebles' => 'Inmuebles e importación',
+        'portales' => 'Portales',
+        'avisos' => 'Avisos',
+        'notas' => 'Responsable y notas',
+        'code' => 'Código de referencias: :code. Sus inmuebles llevan referencias :code-AA00001 (AA = año); su referencia original queda aparte, en «Datos importados del colaborador».',
+        'code_pending' => 'El código de referencias (CL…) se asigna al guardar.',
+        'assignments' => 'Inmuebles asignados',
+        'assignments_help' => 'En cada inmueble: «Avisar de un interesado» y retirar la asignación.',
+        'signatures' => 'Firmas del acuerdo',
+        'notices' => 'Avisos enviados',
+        'notices_help' => 'Correo y WhatsApp enviados a este colaborador: novedades, interesados y solicitudes, con su estado por canal.',
+    ],
 ];

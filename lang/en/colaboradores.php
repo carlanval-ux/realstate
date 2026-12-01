@@ -241,4 +241,20 @@ return [
         'contract' => 'Data for the collaboration agreement',
         'contract_help' => 'They fill in the collaboration agreement by themselves (individual or company version, by type). If something is missing, the signature screen tells you what.',
     ],
+
+    'ficha' => [
+        'datos' => 'Details',
+        'firmas' => 'Agreement and signatures',
+        'inmuebles' => 'Properties and import',
+        'portales' => 'Portals',
+        'avisos' => 'Notices',
+        'notas' => 'Owner and notes',
+        'code' => 'Reference code: :code. Their properties get references :code-YY00001 (YY = year); their own reference is kept apart, under «Data imported from the collaborator».',
+        'code_pending' => 'The reference code (CL…) is assigned when saving.',
+        'assignments' => 'Assigned properties',
+        'assignments_help' => 'On each property: «Notify an interested person» and revoke the assignment.',
+        'signatures' => 'Agreement signatures',
+        'notices' => 'Notices sent',
+        'notices_help' => 'E-mails and WhatsApp messages sent to this collaborator: updates, interested people and requests, with their status per channel.',
+    ],
 ];
