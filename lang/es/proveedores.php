@@ -26,6 +26,7 @@ return [
         'ia' => [
             'provider' => 'Proveedor', 'openrouter_api_key' => 'Clave de API de OpenRouter', 'openai_api_key' => 'Clave de API de OpenAI',
             'writing_model' => 'Modelo de redacción (castellano)', 'translation_model' => 'Modelo de traducción (inglés, turco, valenciano)',
+            'opencode_api_key' => 'Clave de API de OpenCode (alternativa)', 'opencode_model' => 'Modelo de OpenCode (alternativa)',
             'paid_fallback_model' => 'Modelo de pago de respaldo', 'paid_fallback_authorized' => 'Autorizo usar el modelo de pago',
             'auto_publish_texts' => 'Publicar los textos de la IA sin revisión (castellano reescrito para SEO y traducciones a EN, TR y VA)',
         ],
@@ -70,6 +71,8 @@ return [
         'ia' => [
             'openai_api_key' => 'Opcional: si la dejas vacía se usa la clave OpenAI del equipo del servidor.',
             'writing_model' => 'Los modelos gratuitos de OpenRouter acaban en «:free».',
+            'opencode_api_key' => 'De la consola de OpenCode. Se usa cuando OpenRouter se queda sin cupo o responde vacío, antes que el modelo de pago.',
+            'opencode_model' => 'Identificador del modelo de OpenCode (por ejemplo deepseek-v4-pro). Ojo: OpenCode solo deja usar sus modelos gratuitos desde su propio programa; aquí funcionan los de pago o los de tu plan.',
             'paid_fallback_model' => 'Solo se usa cuando el gratuito se queda sin cupo y lo autorizas. Tiene coste.',
         ],
         'firma' => ['send_email' => 'Apagado: el enlace lo envía CLARTO. Si tampoco hay SMS reales, el firmante no recibe nada.'],

@@ -26,6 +26,7 @@ return [
         'ia' => [
             'provider' => 'Provider', 'openrouter_api_key' => 'OpenRouter API key', 'openai_api_key' => 'OpenAI API key',
             'writing_model' => 'Writing model (Spanish)', 'translation_model' => 'Translation model (English, Turkish)',
+            'opencode_api_key' => 'OpenCode API key (alternative)', 'opencode_model' => 'OpenCode model (alternative)',
             'paid_fallback_model' => 'Paid fallback model', 'paid_fallback_authorized' => 'I authorise using the paid model',
             'auto_publish_texts' => 'Publish AI texts without review (Spanish rewritten for SEO and translations into EN, TR and VA)',
         ],
@@ -70,6 +71,8 @@ return [
         'ia' => [
             'openai_api_key' => 'Optional: if empty, the team OpenAI key on the server is used.',
             'writing_model' => 'OpenRouter free models end in «:free».',
+            'opencode_api_key' => 'From the OpenCode console. Used when OpenRouter runs out of quota or answers empty, before the paid model.',
+            'opencode_model' => 'OpenCode model id (e.g. deepseek-v4-pro). Note: OpenCode only allows its free models inside its own client; here its paid or plan models work.',
             'paid_fallback_model' => 'Only used when the free one runs out of quota and you authorise it. It has a cost.',
         ],
         'firma' => ['send_email' => 'Off: CLARTO sends the link. If there are no real SMS either, the signer receives nothing.'],

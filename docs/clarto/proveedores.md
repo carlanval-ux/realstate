@@ -5,7 +5,7 @@ con una pestaña por cada servicio externo que usa el panel. Solo entran adminis
 
 | Pestaña | Qué configura | Variables del `.env` que sustituye | Probar conexión |
 |---|---|---|---|
-| IA | proveedor (OpenRouter / OpenAI), claves, modelos, respaldo de pago | — (tabla `clarto_ai_settings`; `OPENAI_API_KEY` de respaldo) | sí: clave y una respuesta por modelo |
+| IA | proveedor (OpenRouter / OpenAI), claves, modelos, OpenCode como alternativa (clave + modelo; antes que el de pago), respaldo de pago | — (tabla `clarto_ai_settings`; `OPENAI_API_KEY` de respaldo) | sí: clave y una respuesta por modelo |
 | WhatsApp | WAHA: dirección, clave, secreto HMAC, sesión | `WAHA_URL`, `WAHA_API_KEY`, `WAHA_WEBHOOK_HMAC_KEY`, `WAHA_SESSION` | sí: estado de la sesión |
 | Firma (DocuSeal) | modo real/simulado, entorno, clave y secreto de cada entorno, correo de DocuSeal | `FIRMA_DRIVER`, `DOCUSEAL_ENVIRONMENT`, `DOCUSEAL_API_KEY_SANDBOX/PROD`, `DOCUSEAL_WEBHOOK_SECRET_SANDBOX/PROD`, `DOCUSEAL_SEND_EMAIL` | sí: lo mismo que `clarto:firma-comprobar` |
 | SMS | Red Telecom: modo, usuario, contraseña, remitente, solo números de prueba | `FIRMA_SMS_DRIVER`, `REDTELECOM_SMS_*`, `FIRMA_SMS_ONLY_TEST_DESTINATIONS`, `FIRMA_SMS_TEST_DESTINATIONS` | no (sería enviar un SMS) |
