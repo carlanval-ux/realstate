@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 final class WeeklySettings extends Model
 {
     public const DEFAULTS = ['enabled' => false, 'reminder_day' => 1, 'reminder_time' => '09:00', 'deadline_time' => '14:00', 'coordinator_id' => null, 'partners' => [],
-        'whatsapp_agent' => false, 'whatsapp_ai' => false, 'whatsapp_only' => []];
+        'whatsapp_agent' => false, 'whatsapp_ai' => false, 'whatsapp_voice' => false, 'whatsapp_only' => []];
 
     protected $table = 'clarto_weekly_settings';
 
@@ -26,7 +26,7 @@ final class WeeklySettings extends Model
 
     protected function casts(): array
     {
-        return ['enabled' => 'boolean', 'whatsapp_agent' => 'boolean', 'whatsapp_ai' => 'boolean', 'whatsapp_only' => 'array', 'reminder_day' => 'integer', 'coordinator_id' => 'integer', 'partners' => 'array', 'last_reminder_week' => 'date'];
+        return ['enabled' => 'boolean', 'whatsapp_agent' => 'boolean', 'whatsapp_ai' => 'boolean', 'whatsapp_voice' => 'boolean', 'whatsapp_only' => 'array', 'reminder_day' => 'integer', 'coordinator_id' => 'integer', 'partners' => 'array', 'last_reminder_week' => 'date'];
     }
 
     public static function forTeam(int|string|null $teamId): self

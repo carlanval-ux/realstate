@@ -607,6 +607,8 @@
     "The WhatsApp line is not connected (:status). An administrator can link it in Platform settings → WhatsApp.": "WhatsApp hattı bağlı değil (:status). Bir yönetici Platform ayarları → WhatsApp bölümünden bağlayabilir.",
     "WhatsApp did not accept the message: :m": "WhatsApp mesajı kabul etmedi: :m",
     "Attachment": "Ek dosya",
+    "Voice note": "Sesli mesaj",
+    "Voice note transcribed": "Yazıya çevrilmiş sesli mesaj",
     "Message without text": "Metinsiz mesaj",
     "Owner from an opportunity won in GoHighLevel": "GoHighLevel'da kazanılan bir fırsattan gelen mülk sahibi",
     "Client managed by the team": "Ekip tarafından yönetilen müşteri",

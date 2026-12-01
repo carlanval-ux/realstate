@@ -220,20 +220,36 @@ configuración y de una llamada, no un desarrollo aparte.
 
 ### 3.3 Notas de voz en local
 
-- **Motor:** whisper.cpp (C++, sin dependencias, usa AVX2, que este VPS tiene) en un contenedor aparte en la red
-  interna, como WAHA, o como binario en el worker. Modelo `small` multilingüe (~470 MB) o `base` (~140 MB) si
-  `small` va lento. Alternativa equivalente: faster-whisper (int8).
-- **Velocidad esperada, sin medir:** con 4 vCPU, `base` debería transcribir 1 min de audio en unos 10–20 s y `small`
-  en unos 30–60 s. Las notas de un socio duran 15–60 s, así que serían unos segundos más el tiempo de cola. **Hay que
-  medirlo** igual que el modelo de texto: con audios ficticios grabados para la prueba, límite de CPU y la latencia del
-  panel mientras trabaja.
-- **De dónde sale el audio:** la línea de CLARTO tiene la descarga de medios **apagada** (decisión tuya). Hay dos caminos:
-  1. pedir a WAHA ese mensaje con su audio **solo cuando es de un socio** (API de mensajes con `downloadMedia`). Hay
-     que comprobar que WAHA Core/GOWS 2026.10 lo permite sin activar la descarga global;
-  2. activar la descarga de medios en WAHA. Esto recrea el contenedor (10–30 s sin línea) y hace que el conector
-     empiece a pasar también los adjuntos a GHL. Es una decisión tuya, con ventana de despliegue.
-- **Privacidad:** el audio se borra en cuanto se transcribe. En Comunicaciones queda el texto con la marca «nota de voz
-  transcrita», y el socio siempre ve «He entendido: …» antes de que se guarde.
+**Hecho (fase 2).** Medido en el VPS el 30/11 y el 01/12/2026, con audios ficticios (piper) y `--cpus=3`:
+
+| Idioma | Modelo | Nota de 60 s | Peor caso | Datos clave fallados, limpio / con ruido |
+|---|---|---|---|---|
+| castellano | faster-whisper `small` int8 + vocabulario | ~20–26 s | 32,5 s | 4 de 78 / 11 de 78 |
+| inglés | ídem | ~18 s | 18,7 s | 0 de 80 / 3 de 80 |
+| turco | ídem | ~18 s | 18,7 s | 4 de 38 / 13 de 38 (con ruido, WER 40 %) |
+
+whisper.cpp `small` acertaba parecido, pero era irregular (hasta 72 s), y `base` inventaba frases con ruido. El panel
+no se resiente (mediana 158–177 ms frente a 156 ms en reposo). Ninguna variante escribió bien «185.000 euros» en
+castellano («180 y 5000»), y con ruido fallan días y cifras: por eso el «He entendido: …» es obligatorio.
+
+- **Servicio `voz`** (paquete de despliegue, `deploy/clarto-staging/voz`): faster-whisper 1.2.1, modelo `small` dentro
+  de la imagen, red interna sin salida a internet, 3 CPU a prioridad baja y 1,5 GB. Atiende de una en una. El modelo se
+  carga en la primera nota (~2 s) y se suelta tras 5 min sin uso. Se activa con `VOZ_URL` y `VOZ_CLAVE` en `.env`.
+- **El audio:** WAHA de CLARTO **ya descarga los medios de los eventos** (`WAHA_EVENTS_DOWNLOAD_MEDIA=true` desde el
+  21/11, por el conector de GHL) y guarda el archivo 180 s. `WhatsApp::receive` marca como «[🎤 Nota de voz]» el
+  audio sin texto **de un socio** y guarda el enlace en la caché. El trabajo de la cola lo descarga; si ya no está,
+  pide a WAHA ese mensaje con `?downloadMedia=true` (comprobado en el código de GOWS 2026.10: el parámetro manda
+  sobre `WAHA_API_DOWNLOAD_MEDIA=false`). No se ha cambiado WAHA.
+- **Flujo (`VoiceNotes`, `WeeklyChat::voiceNote`):** audio → servicio con el idioma del socio (es/en/tr), máximo 90 s y
+  un vocabulario (barrios de Valencia y calles de los inmuebles) → «🎤 He entendido: «…»» con cifras, horas y fechas
+  en *negrita*. «sí» lo usa como si lo hubiera escrito (pasos, preguntas, IA, órdenes); «no» lo descarta; cualquier
+  otra cosa escrita lo sustituye. Nota larga, servicio caído o apagado → se le pide que lo escriba.
+- **Tiempos:** 55 s como máximo de espera al servicio, dentro de los 80 s del trabajo. Lo que llega detrás de una nota
+  va en un trabajo propio.
+- **Privacidad:** el audio no se guarda en ningún sitio (memoria del trabajo → servicio → se descarta). En Comunicaciones
+  queda «[🎤 Nota de voz transcrita] texto». Interruptor propio en Ajustes («Entender notas de voz»), apagado.
+- **Antes de activarlo para todos:** probar con 2 o 3 notas grabadas por el propietario (voz real, acento y ruido de
+  verdad), sobre todo en turco, que con ruido sale bastante peor.
 
 ### 3.4 IA fuera del VPS: cuota, lentitud, privacidad y RGPD
 

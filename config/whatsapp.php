@@ -16,5 +16,8 @@ return [
     'connector_key' => env('CONECTOR_GHL_CLAVE'),
     // WAHA session per team. WAHA Core only runs "default" (one line); with WAHA Plus use e.g. "team-{team}".
     'session' => env('WAHA_SESSION', 'default'),
+    // Voice notes of the weekly report → text: the internal «voz» service of the deploy bundle (faster-whisper). Empty = off.
+    'voice_url' => env('VOZ_URL'),
+    'voice_key' => env('VOZ_CLAVE'),
     'default_country_code' => env('WHATSAPP_DEFAULT_COUNTRY_CODE', '34'),
 ];
