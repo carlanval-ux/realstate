@@ -44,14 +44,19 @@ final class WeeklyChat
      * conversation understands. ponytail: a fixed list; add a word here when a partner uses one it misses.
      */
     private const ALIASES = [
-        'si' => ['yes', 'y', 'yeah', 'yep', 'sure', 'okay', 'evet', 'tamam', 'olur', 'tamamdir'],
+        'si' => ['yes', 'y', 'yeah', 'yep', 'sure', 'okay', 'evet', 'tamam', 'olur', 'tamamdir',
+            // said naturally (often by voice)
+            'si es correcto', 'es correcto', 'correcto', 'si correcto', 'esta bien', 'si esta bien', 'todo bien', 'si todo bien', 'vale envialo',
+            'si envialo', 'envialo ya', 'si perfecto', 'yes thats right', 'thats right', 'correct', 'yes correct', 'its fine', 'looks good', 'yes send it',
+            'dogru', 'evet dogru', 'evet gonder', 'tamam gonder', 'evet tamam'],
         'enviar' => ['send', 'send it', 'gonder', 'gonderebilirsin'],
-        'nada' => ['nothing', 'none', 'nothing new', 'no news', 'n/a', 'yok', 'hic', 'hicbir sey', 'yok bir sey', 'bir sey yok', 'hicbiri'],
+        'nada' => ['nothing', 'none', 'nothing new', 'no news', 'n a', 'yok', 'hic', 'hicbir sey', 'yok bir sey', 'bir sey yok', 'hicbiri'],
         'no' => ['nope', 'hayir'],
         'parar' => ['stop', 'dur', 'durdur'],
         'ayuda' => ['help', 'yardim'],
         'atras' => ['back', 'geri'],
-        'cambiar' => ['change', 'edit', 'degistir'],
+        'cambiar' => ['change', 'edit', 'degistir', 'quiero modificar', 'modificar', 'quiero cambiar', 'quiero cambiarlo', 'corregir', 'quiero corregir',
+            'modify', 'i want to change', 'i want to change it', 'degistirmek istiyorum', 'duzelt', 'duzeltmek istiyorum'],
         'empezar' => ['start', 'begin', 'basla', 'baslat', 'baslayalim'],
         'seguir' => ['continue', 'devam', 'devam et'],
         'borrador' => ['draft', 'taslak'],
@@ -111,6 +116,9 @@ final class WeeklyChat
     private array $chat;
 
     private int $said = 0;
+
+    /** What a voice note was heard as: repeated at the top of the first reply («🎤 «…»»), so mistakes show at once. */
+    private ?string $echo = null;
 
     /** The partner's language (WeeklySettings::language): every message of the conversation goes in it. */
     private string $lang;
@@ -185,24 +193,28 @@ final class WeeklyChat
     /** @return array<string, mixed> the new state */
     private function reply(): array
     {
-        if (VoiceNotes::isVoice($this->message)) {
-            return $this->voiceNote();
-        }
         $text = mb_substr(trim((string) $this->message->body), 0, 2000);
+        // A voice note counts as if written: the reply repeats what was heard and goes on (no confirmation per note;
+        // the summary is confirmed once, and «no lo has entendido bien» goes back to the step).
+        if (VoiceNotes::isVoice($this->message)) {
+            $heard = $this->listen();
+            if ($heard === null) {
+                return $this->chat;
+            }
+            $text = mb_substr($heard, 0, 2000);
+            $this->echo = $heard;
+        }
+        unset($this->chat['voz']);   // conversations left waiting on the former per-note confirmation
         $word = self::canon(self::normal($text));
         $state = $this->chat['state'] ?? null;
 
-        // «He entendido: …» was waiting: «sí» uses the transcription as if written, «no» drops it, anything else replaces it.
-        if (array_key_exists('voz', $this->chat)) {
-            $heard = (string) $this->chat['voz'];
-            unset($this->chat['voz']);
-            if (in_array($word, ['si', 'vale', 'ok', 'correcto', 'correct', 'dogru'], true)) {
-                [$text, $word] = [$heard, self::canon(self::normal($heard))];
-            } elseif ($word === 'no') {
-                $this->say('agente.voz.descartada');
+        // «No lo has entendido bien» after the last step or a follow-up question: that step again.
+        if ($word === 'atras' && in_array($state, ['pregunta', 'resumen'], true)) {
+            $last = count(self::STEPS) - 1;
+            $this->chat = ['state' => 'paso', 'paso' => $last, 'cambiando' => true] + $this->chat;
+            $this->say('agente.pregunta.'.self::STEPS[$last]);
 
-                return $this->chat;
-            }
+            return $this->chat;
         }
 
         if ($word === 'parar') {
@@ -252,29 +264,22 @@ final class WeeklyChat
         };
     }
 
-    /**
-     * A voice note: transcribed in the partner's language and shown back, with figures and dates in bold, before it is
-     * used. Off (setting or service) → asked to write it instead.
-     *
-     * @return array<string, mixed>
-     */
-    private function voiceNote(): array
+    /** A voice note in the partner's language, as text; null (and the reason said) when off, too long or failing. */
+    private function listen(): ?string
     {
-        unset($this->chat['voz']);
         if (! $this->settings->whatsapp_voice || ! VoiceNotes::available()) {
             $this->say('agente.voz.apagada');
 
-            return $this->chat;
+            return null;
         }
         $heard = VoiceNotes::transcribe($this->message, $this->lang);
-        if (isset($heard['texto'])) {
-            $this->chat['voz'] = $heard['texto'];
-            $this->say('agente.voz.entendido', ['texto' => VoiceNotes::highlight($heard['texto'])]);
-        } else {
+        if (! isset($heard['texto'])) {
             $this->say(($heard['error'] ?? '') === 'larga' ? 'agente.voz.larga' : 'agente.voz.no_entiendo', ['max' => (string) VoiceNotes::MAX_SECONDS]);
+
+            return null;
         }
 
-        return $this->chat;
+        return (string) $heard['texto'];
     }
 
     // ── States ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -999,12 +1004,16 @@ final class WeeklyChat
         return $date >= $week && $date <= CarbonImmutable::parse($week)->addDays(400)->toDateString();
     }
 
+    /** Lower case, no accents, no punctuation, single spaces: «Sí, es correcto.» → «si es correcto». */
     private static function normal(string $text): string
     {
-        return trim((string) preg_replace(['/\s+/', "/['’]/"], [' ', ''], Str::lower(Str::ascii($text))), " \t.!?¡¿,;:\"");
+        return trim((string) preg_replace(['/[.!?¡¿,;:"«»()]+/u', "/['’]/", '/\s+/'], [' ', '', ' '], Str::lower(Str::ascii($text))));
     }
 
-    /** English and Turkish words (ALIASES) → the Spanish word the conversation understands; «change 2» → «cambiar 2». */
+    /**
+     * English and Turkish words (ALIASES) → the Spanish word the conversation understands; «change 2» → «cambiar 2»;
+     * a short «no lo has entendido bien» / «te has equivocado» / «that's wrong» / «yanlış anladın» → «atras».
+     */
     private static function canon(string $normal): string
     {
         if (preg_match('/^(.+?)\s*([0-5])$/', $normal, $m) && in_array($m[1], ['cambiar', ...self::ALIASES['cambiar']], true)) {
@@ -1015,13 +1024,23 @@ final class WeeklyChat
                 return $word;
             }
         }
+        // Only when the message starts with it: «la caldera está mal» is an answer, not «go back».
+        if (str_word_count($normal) <= 8 && preg_match('/^(?:(?:no|hayir)\s+)?(?:no (?:lo |me )?(?:has entendido|entiendes|entendiste)|te has equivocado|te equivocas|esta mal|no es eso|eso no es'
+            .'|you got it wrong|thats wrong|thats not right|not what i said|you misunderstood|yanlis|anlamadin|beni anlamadin)\b/', $normal)) {
+            return 'atras';
+        }
 
         return $normal;
     }
 
+    /**
+     * «nada», or a short answer that starts with it: «Nada, está todo terminado», «Nothing this week», «Yok, hepsi bitti».
+     * Not «no tengo…» / «no hay…»: «No tengo la nota simple» is a blocker.
+     */
     private static function isNothing(string $normal): bool
     {
-        return in_array($normal, ['', 'nada', 'no', 'ninguno', 'ninguna', 'nada nuevo', 'sin novedades', 'no hay', 'nada que destacar', 'ninguna decision', 'ningun bloqueo', 'no tengo', '-'], true);
+        return in_array($normal, ['', 'nada', 'no', 'ninguno', 'ninguna', 'nada nuevo', 'sin novedades', 'no hay', 'nada que destacar', 'ninguna decision', 'ningun bloqueo', 'no tengo', 'no hay nada', '-'], true)
+            || (str_word_count($normal) <= 6 && preg_match('/^(?:nada|ninguno|ninguna|sin novedades|nothing|none|no news|yok|hicbir sey)\b/', $normal) === 1);
     }
 
     // ── Saving and sending ───────────────────────────────────────────────────────────────────────────────────
@@ -1046,6 +1065,10 @@ final class WeeklyChat
     /** Through the shared log (Comunicaciones, origin informe-semanal), one key per incoming message and reply. Never throws. */
     private function sayText(string $body): void
     {
+        if ($this->echo !== null) {
+            $body = $this->tr('agente.voz.entendido', ['texto' => VoiceNotes::highlight($this->echo)])."\n\n".$body;
+            $this->echo = null;
+        }
         try {
             Communications::send($this->update->team_id, null, 'whatsapp', (string) $this->partner['whatsapp'], strtr($body, ['{' => '(', '}' => ')']),
                 ['key' => 'informe-agente:'.$this->message->getKey().':'.(++$this->said), 'source' => WeeklyReports::SOURCE, 'related' => $this->update]);

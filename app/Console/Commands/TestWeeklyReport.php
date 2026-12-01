@@ -792,64 +792,73 @@ final class TestWeeklyReport extends Command
         Livewire::test(WeeklyReportSettingsPage::class)->set('data.whatsapp_voice', true)->call('save');
         $this->check('voz: el administrador la enciende en Ajustes', WeeklySettings::forTeam($teamId)->whatsapp_voice);
 
-        // On: «He entendido» with the figures in bold; nothing saved until «sí»
+        // On: what was heard is repeated (figures in bold) and the next question comes at once, as if written
         $this->vozReply = [[200, ['texto' => $heard, 'segundos' => 12.3]]];
         $r = $say('34600000101', voice: true);
         $req = $this->voz[0] ?? ['url' => '', 'key' => '', 'body' => ''];
         $c = Communication::query()->where('team_id', $teamId)->where('phone', '+34600000101')->where('direction', Communication::IN)->latest('id')->first();
         $this->check('voz: manda el audio al servicio con su idioma, el máximo, el vocabulario y la clave', str_contains($req['url'], 'idioma=es') && str_contains($req['url'], 'max=90')
             && str_contains($req['url'], 'vocabulario=Informe semanal de una inmobiliaria de Valencia: Valencia, Benimaclet') && $req['key'] === 'clave-voz-prueba' && $req['body'] === 'OGG-FICTICIO', json_encode($req));
-        $this->check('voz: «He entendido» con cifras y fechas en negrita y espera el «sí»', str_contains($r, "🎤 He entendido:\n«La tasación de Benimaclet ya está hecha; el *viernes* *4* de *diciembre* firmo las arras de Ruzafa por *185.000 euros*»")
-            && ($chat($ana)['paso'] ?? null) === 0 && ($chat($ana)['voz'] ?? null) === $heard, $r);
+        $this->check('voz: repite lo que oyó (cifras y fechas en negrita) y pasa a la siguiente pregunta, sin pedir confirmación',
+            str_contains($r, "🎤 «La tasación de Benimaclet ya está hecha; el *viernes* *4* de *diciembre* firmo las arras de Ruzafa por *185.000 euros*»\n\nApuntado. 1/5")
+            && ($chat($ana)['raw']['pendientes'] ?? null) === $heard && ($chat($ana)['paso'] ?? null) === 1 && ! array_key_exists('voz', $chat($ana)) && ! str_contains($r, '«sí» si está bien'), $r);
         $this->check('voz: en Comunicaciones queda el texto con la marca de nota de voz transcrita', str_starts_with((string) $c?->body, '[🎤 ') && str_ends_with((string) $c?->body, '] '.$heard) && ! VoiceNotes::isVoice($c), (string) $c?->body);
-        $r = $say('34600000101', 'sí');
-        $this->check('voz: con el «sí» cuenta como si lo hubiera escrito', str_contains($r, 'Apuntado') && str_contains($r, '1/5')
-            && ($chat($ana)['raw']['pendientes'] ?? null) === $heard && ! array_key_exists('voz', $chat($ana)), $r);
 
-        // «no» drops it; a written answer replaces it
+        // «No lo has entendido bien» (written or by voice) goes back to that step
         $this->vozReply = [[200, ['texto' => 'Algo mal entendido', 'segundos' => 4.0]], [200, ['texto' => 'Visitar el piso de la calle Cuva', 'segundos' => 5.0]]];
-        $say('34600000101', voice: true);
-        $r = $say('34600000101', 'no');
-        $this->check('voz: «no» la descarta y sigue en el mismo paso', str_contains($r, 'Vale, no la uso') && ($chat($ana)['paso'] ?? null) === 1 && ! isset($chat($ana)['raw']['previstos']), $r);
-        $say('34600000101', voice: true);
-        $r = $say('34600000101', 'Visitar el piso de la calle Cuba');
-        $this->check('voz: si lo escribe corregido, vale lo escrito', str_contains($r, 'Apuntado') && str_contains($r, '2/5') && ($chat($ana)['raw']['previstos'] ?? null) === 'Visitar el piso de la calle Cuba', $r);
+        $this->check('voz: la siguiente también cuenta sin más', str_contains($say('34600000101', voice: true), '2/5') && ($chat($ana)['raw']['previstos'] ?? null) === 'Algo mal entendido');
+        $r = $say('34600000101', 'No, no lo has entendido bien');
+        $this->check('voz: «no lo has entendido bien» vuelve a la pregunta anterior', str_contains($r, '1/5') && ($chat($ana)['paso'] ?? null) === 1, $r);
+        $r = $say('34600000101', voice: true);
+        $this->check('voz: y la nueva respuesta sustituye a la mal entendida', str_contains($r, '2/5') && ($chat($ana)['raw']['previstos'] ?? null) === 'Visitar el piso de la calle Cuva', $r);
 
         // Too long, failing service, file already gone from WAHA
         $this->vozReply = [[413, ['error' => 'larga', 'segundos' => 120.4]]];
-        $this->check('voz: una nota demasiado larga pide partirla o escribirla', str_contains($say('34600000101', voice: true), 'demasiado larga para mí (máximo 90 segundos)'));
+        $this->check('voz: una nota demasiado larga pide partirla o escribirla', str_contains($say('34600000101', voice: true), 'demasiado larga para mí (máximo 90 segundos)') && ($chat($ana)['paso'] ?? null) === 2);
         $this->vozReply = [];
-        $this->check('voz: si el servicio falla, pide que lo escriba o la repita', str_contains($say('34600000101', voice: true), 'No he podido escuchar tu nota') && ! isset($chat($ana)['voz']));
+        $this->check('voz: si el servicio falla, pide que lo escriba o la repita', str_contains($say('34600000101', voice: true), 'No he podido escuchar tu nota') && ($chat($ana)['paso'] ?? null) === 2);
         $this->wahaFile = false;
         $this->vozReply = [[200, ['texto' => 'Tasación de Patraix para el lunes', 'segundos' => 3.0]]];
         $r = $say('34600000101', voice: true);
         $this->wahaFile = true;
         $this->check('voz: si WAHA ya borró el archivo, le pide ese mensaje con su audio (downloadMedia)', count($this->wahaMessage) === 1 && str_contains($this->wahaMessage[0], '/messages/false_34600000101%40c.us_')
-            && str_contains($r, 'He entendido') && str_contains($r, 'Patraix'), $r.' '.json_encode($this->wahaMessage));
-        $say('34600000101', 'no');
+            && str_contains($r, '🎤 «Tasación de Patraix para el *lunes*»') && str_contains($r, '3/5'), $r.' '.json_encode($this->wahaMessage));
 
         // A voice note and a message right after it: the second goes in a job of its own (the first may take most of the time)
         $this->vozReply = [[200, ['texto' => 'Bloqueo con el notario', 'segundos' => 2.0]]];
         $n = count($this->whatsapp);
         $first = $post('34600000101', '', true);
-        $post('34600000101', 'sí');
+        $post('34600000101', 'Subir la comisión, propongo un 3 %');
         $run($first);
         $r = implode("\n", $to('34600000101', $n));
-        $this->check('voz: una nota y un «sí» seguidos se contestan los dos, en orden', str_contains($r, 'He entendido') && str_contains($r, 'Apuntado') && strpos($r, 'He entendido') < strpos($r, 'Apuntado')
-            && ($chat($ana)['raw']['en_curso'] ?? null) === 'Bloqueo con el notario', $r);
+        $this->check('voz: una nota y un mensaje seguidos se contestan los dos, en orden', str_contains($r, '🎤 «Bloqueo con el notario»') && str_contains($r, '4/5') && str_contains($r, '5/5')
+            && strpos($r, '4/5') < strpos($r, '5/5') && ($chat($ana)['raw']['bloqueos'] ?? null) === 'Bloqueo con el notario' && ($chat($ana)['raw']['decisiones'] ?? null) === 'Subir la comisión, propongo un 3 %', $r);
+        $this->vozReply = [[200, ['texto' => 'No, no lo has entendido bien.', 'segundos' => 2.0]]];
+        $r = $say('34600000101', voice: true);
+        $this->check('voz: «no lo has entendido bien» por voz también vuelve atrás', str_contains($r, '🎤 «No, no lo has entendido bien.»') && str_contains($r, '4/5') && ($chat($ana)['paso'] ?? null) === 4, $r);
+        $say('34600000101', 'Subir la comisión, propongo un 3 %');
+        $this->aiReply = 500;
+        $r = $say('34600000101', 'Nada, está todo bien.');
+        $this->check('frases naturales: «Nada, está todo bien.» es nada', ! isset($chat($ana)['raw']['datos']) || $chat($ana)['raw']['datos'] === '', $r);
+        while (($chat($ana)['state'] ?? null) === 'pregunta') {
+            $r = $say('34600000101', 'no sé');
+        }
+        $r = $say('34600000101', 'Sí, es correcto.');
+        $this->check('frases naturales: «Sí, es correcto.» confirma el resumen', str_contains($r, 'Enviado') && WeeklyUpdate::query()->where(['team_id' => $teamId, 'week' => '2026-12-28', 'user_id' => $ana->id])->value('status') === 'enviado', $r);
+        $this->check('frases naturales: «Quiero modificar.» vuelve a empezar', str_contains($say('34600000101', 'Quiero modificar.'), '0/5'));
 
         // Turkish and English partners: their language to the service and in the reply
         $this->vozReply = [[200, ['texto' => "Benimaclet'teki ekspertiz tamamlandı, 4 Aralık Cuma günü kaparo", 'segundos' => 11.0]]];
         $say('34600000104', 'evet');
         $r = $say('34600000104', voice: true);
-        $this->check('voz turco: idioma tr al servicio y «Şunu anladım»', str_contains(end($this->voz)['url'], 'idioma=tr') && str_contains(end($this->voz)['url'], "Valencia'daki bir emlak ofisinin")
-            && str_contains($r, 'Şunu anladım') && str_contains($r, '*4* *Aralık* *Cuma*'), $r);
-        $this->check('voz turco: con «evet» se apunta', str_contains($say('34600000104', 'evet'), 'Not aldım') && ($chat($deniz)['raw']['pendientes'] ?? null) === "Benimaclet'teki ekspertiz tamamlandı, 4 Aralık Cuma günü kaparo");
+        $this->check('voz turco: idioma tr al servicio, repite y sigue en turco', str_contains(end($this->voz)['url'], 'idioma=tr') && str_contains(end($this->voz)['url'], "Valencia'daki bir emlak ofisinin")
+            && str_contains($r, '*4* *Aralık* *Cuma*') && str_contains($r, 'Not aldım. 1/5') && ($chat($deniz)['raw']['pendientes'] ?? null) === "Benimaclet'teki ekspertiz tamamlandı, 4 Aralık Cuma günü kaparo", $r);
+        $this->check('voz turco: «yanlış anladın» vuelve atrás', str_contains($say('34600000104', 'Yanlış anladın'), '0/5'));
         $this->vozReply = [[200, ['texto' => 'The valuation in Benimaclet is done', 'segundos' => 4.0]]];
         $say('34600000105', 'yes');
         $r = $say('34600000105', voice: true);
-        $this->check('voz inglés: idioma en al servicio y «I understood»; con «yes» se apunta', str_contains(end($this->voz)['url'], 'idioma=en') && str_contains($r, 'I understood')
-            && str_contains($say('34600000105', 'yes'), 'Noted.') && ($chat($emma)['raw']['pendientes'] ?? null) === 'The valuation in Benimaclet is done', $r);
+        $this->check('voz inglés: idioma en al servicio, repite y sigue en inglés', str_contains(end($this->voz)['url'], 'idioma=en') && str_contains($r, '🎤 «The valuation in Benimaclet is done»')
+            && str_contains($r, 'Noted. 1/5') && ($chat($emma)['raw']['pendientes'] ?? null) === 'The valuation in Benimaclet is done', $r);
 
         // Not a partner: an audio stays an attachment for the team, nothing is transcribed
         $calls = count($this->voz);

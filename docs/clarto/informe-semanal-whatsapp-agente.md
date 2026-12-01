@@ -230,7 +230,8 @@ configuración y de una llamada, no un desarrollo aparte.
 
 whisper.cpp `small` acertaba parecido, pero era irregular (hasta 72 s), y `base` inventaba frases con ruido. El panel
 no se resiente (mediana 158–177 ms frente a 156 ms en reposo). Ninguna variante escribió bien «185.000 euros» en
-castellano («180 y 5000»), y con ruido fallan días y cifras: por eso el «He entendido: …» es obligatorio.
+castellano («180 y 5000»), y con ruido fallan días y cifras: por eso cada nota se repite al socio con cifras y fechas
+en negrita, y el resumen final se confirma.
 
 - **Servicio `voz`** (paquete de despliegue, `deploy/clarto-staging/voz`): faster-whisper 1.2.1, modelo `small` dentro
   de la imagen, red interna sin salida a internet, 3 CPU a prioridad baja y 1,5 GB. Atiende de una en una. El modelo se
@@ -240,10 +241,16 @@ castellano («180 y 5000»), y con ruido fallan días y cifras: por eso el «He 
   audio sin texto **de un socio** y guarda el enlace en la caché. El trabajo de la cola lo descarga; si ya no está,
   pide a WAHA ese mensaje con `?downloadMedia=true` (comprobado en el código de GOWS 2026.10: el parámetro manda
   sobre `WAHA_API_DOWNLOAD_MEDIA=false`). No se ha cambiado WAHA.
-- **Flujo (`VoiceNotes`, `WeeklyChat::voiceNote`):** audio → servicio con el idioma del socio (es/en/tr), máximo 90 s y
-  un vocabulario (barrios de Valencia y calles de los inmuebles) → «🎤 He entendido: «…»» con cifras, horas y fechas
-  en *negrita*. «sí» lo usa como si lo hubiera escrito (pasos, preguntas, IA, órdenes); «no» lo descarta; cualquier
-  otra cosa escrita lo sustituye. Nota larga, servicio caído o apagado → se le pide que lo escriba.
+- **Flujo (`VoiceNotes`, `WeeklyChat::listen`):** audio → servicio con el idioma del socio (es/en/tr), máximo 90 s y
+  un vocabulario (barrios de Valencia y calles de los inmuebles) → **cuenta en el momento como si lo hubiera escrito**
+  (pasos, preguntas, IA, órdenes). La respuesta empieza repitiendo lo que se oyó («🎤 «…»», cifras, horas y fechas en
+  *negrita*) y sigue con la siguiente pregunta, sin pedir confirmación por nota (1/12/2026, a petición del propietario:
+  confirmar cada nota era poco fluido). Si el socio dice que no le ha entendido bien («no lo has entendido bien», «te
+  has equivocado», «está mal», «that's wrong», «yanlış anladın»…, al principio del mensaje), vuelve a esa pregunta. Lo
+  que cuenta de verdad se confirma una sola vez, en el resumen. Nota larga, servicio caído o apagado → se le pide que
+  lo escriba.
+- **Frases naturales** (también por voz): «sí, es correcto», «está bien», «vale, envíalo» = «sí»; «quiero modificar»,
+  «quiero corregir» = «cambiar»; «Nada, está todo terminado» = «nada».
 - **Tiempos:** 55 s como máximo de espera al servicio, dentro de los 80 s del trabajo. Lo que llega detrás de una nota
   va en un trabajo propio.
 - **Privacidad:** el audio no se guarda en ningún sitio (memoria del trabajo → servicio → se descarta). En Comunicaciones
