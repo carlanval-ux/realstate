@@ -177,7 +177,14 @@ final class TestCollaboratorImport extends Command
         $this->check('la sección «Importación de inmuebles» de la ficha guarda origen, formato, programación y fecha de autorización',
             $import->source === 'feed' && $import->feed_format === 'kyero' && $import->schedule === 'diario' && $import->isAuthorized(),
             json_encode($form->errors()->toArray()).' '.json_encode($import->only(['source', 'feed_format', 'authorized_at'])));
+        $before = $inmo->refresh()->portals;
+        \Livewire\Livewire::test(EditCollaborator::class, ['record' => $inmo->id])->set('data.portals', ['pisos'])->call('save');
+        $saved = $inmo->refresh()->portals;
+        $inmo->forceFill(['portals' => null])->save();
         $html = (string) \Livewire\Livewire::test(EditCollaborator::class, ['record' => $inmo->id])->html();
+        $this->check('pestaña «Portales» de la ficha: todos los portales vinculados (pisos.com), ninguno marcado por defecto, y se guarda lo que marque el equipo',
+            blank($before) && $saved === ['pisos'] && str_contains($html, e(__('portales.tab.title'))) && str_contains($html, 'pisos.com') && str_contains($html, e(__('portales.tab.field'))),
+            json_encode([$before, $saved]));
         $this->check('la ficha muestra la sección, la explicación de la autorización y «Importar ahora»', str_contains($html, e(__('importacion.section')))
             && str_contains($html, e(__('importacion.gate.title'))) && str_contains($html, e(__('importacion.actions.now'))));
 
@@ -502,20 +509,22 @@ final class TestCollaboratorImport extends Command
         // External portals: a collaborator's property only goes out if its record allows it (and is authorized).
         ClartoModules::enable(ClartoModules::PISOS);
         config(['pisos.driver' => 'simulado']);
-        $refusal = __('portales.refusals.collaborator', ['name' => $inmo->name]);
+        $refusal = __('portales.refusals.collaborator', ['name' => $inmo->name, 'portal' => 'pisos.com']);
         $r = Portals::run('pisos', 'publish', $a);
-        $this->check('portales: inmueble de colaborador sin «Puede difundirse en portales externos» → no se envía, con el motivo', ! $r['ok'] && $r['message'] === $refusal
+        $this->check('portales: inmueble de colaborador sin pisos.com marcado en su pestaña «Portales» (ninguno por defecto) → no se envía, con el motivo', ! $r['ok'] && $r['message'] === $refusal
             && PortalListing::query()->where('property_id', $a->id)->whereNotNull('last_synced_at')->doesntExist()
             && PisosConnector::make()->publish($a)->last_error === $refusal, json_encode($r, JSON_UNESCAPED_UNICODE));
         $this->check('portales: la pestaña «Portales» de la ficha explica por qué está desactivado', $this->propertyPage($a, $team, [$refusal]));
         $this->check('portales: aportado a mano por otro colaborador, tampoco', ! Portals::run('pisos', 'publish', $manual)['ok']
             && str_contains((string) PropertyPortals::confirmation('pisos', collect([$a, $manual, $own])), '2'));
         $settings = CollaboratorImport::query()->where('collaborator_id', $inmo->id)->firstOrFail();
-        $settings->forceFill(['portals_allowed' => true, 'authorized_at' => null])->save();
-        $this->check('portales: permitido pero sin fecha de autorización por escrito → tampoco', Portals::collaboratorRefusal($a) === __('portales.refusals.authorization', ['name' => $inmo->name]));
+        $inmo->forceFill(['portals' => ['pisos']])->save();
+        $settings->forceFill(['authorized_at' => null])->save();
+        $this->check('portales: permitido pero sin fecha de autorización por escrito → tampoco', Portals::collaboratorRefusal($a, 'pisos') === __('portales.refusals.authorization', ['name' => $inmo->name]));
         $settings->forceFill(['authorized_at' => now()->subDay()])->save();
         $r = Portals::run('pisos', 'publish', $a);
-        $this->check('portales: con permiso y autorización, el colaborador ya no lo impide', Portals::collaboratorRefusal($a) === null && ! str_contains((string) $r['message'], $inmo->name),
+        $this->check('portales: con pisos.com marcado y autorización, el colaborador ya no lo impide; otro portal sin marcar sí', Portals::collaboratorRefusal($a, 'pisos') === null
+            && Portals::collaboratorRefusal($a, 'otro-portal') === __('portales.refusals.collaborator', ['name' => $inmo->name, 'portal' => 'otro-portal']) && ! str_contains((string) $r['message'], $inmo->name),
             json_encode($r, JSON_UNESCAPED_UNICODE));
         $payload = json_encode(\App\Portals\Pisos\PisosPayload::build($a->refresh()), JSON_UNESCAPED_UNICODE);
         $leaks = array_values(array_filter([$inmo->name, 'Inmo Ficticia', 'colaborador', 'FIC-A1', 'matterport', 'importad', 'Visita virtual'], fn (string $s): bool => stripos((string) $payload, $s) !== false));

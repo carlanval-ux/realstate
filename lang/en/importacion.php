@@ -18,8 +18,6 @@ return [
         'authorized_at_help' => 'Date on which the collaborator authorized CLARTO in writing to copy their listings and photos.',
         'authorization_doc' => 'Authorization document (optional)',
         'authorization_doc_help' => 'PDF or image. Stored privately; only CLARTO staff can download it.',
-        'portals_allowed' => 'Can be published on external portals',
-        'portals_allowed_help' => 'Lets staff send their properties to pisos.com and other portals (always as CLARTO properties, without their data) when selected. Off by default; the written authorization date is also required and must cover it.',
         'watermark_removal_allowed' => 'Authorizes removing their watermarks from photos',
         'scope' => 'Authorized scope',
         'scope_help' => 'What the collaborator lets us work on. Empty = everything they publish. Every listing is checked one by one even if the URL already filters: what falls outside is not imported, and is withdrawn if it was already imported.',

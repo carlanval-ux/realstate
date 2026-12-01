@@ -60,7 +60,7 @@ borradas.
 | Marca de agua del colaborador | Se quita con IOPaint **solo** si está marcada «Autoriza a retirar sus marcas de agua» (casilla que ya existía en la ficha). El **original se conserva siempre** en privado y cada foto limpia la aprueba el equipo. | Ya existía |
 | **Marca de CLARTO** | Se estampa el logotipo de CLARTO (versión en negativo, abajo a la derecha, 22 % del ancho) **al servir** las fotos del catálogo, que es lo que ven clarto.es y los demás canales. **Siempre: en las propias y en las importadas** («tenemos que poner nuestra marca de agua siempre»); en los planos, no. El archivo guardado y el original no cambian. `CATALOGO_MARCA_CLARTO` = `todas` (por defecto), `importadas` o `ninguna`. | Hecho |
 | Atribución y referencia del colaborador | Su referencia y la URL del anuncio quedan en la ficha interna («Datos importados del colaborador»). En clarto.es se publica en **marca blanca**, con la referencia de CLARTO. | Ya existía |
-| Quién publica dónde | clarto.es: lo decide el equipo en cada ficha (entra como borrador). Portales: solo con «Puede difundirse en portales externos». | Ya existía |
+| Quién publica dónde | clarto.es: lo decide el equipo en cada ficha (entra como borrador). Portales: **pestaña «Portales» de la ficha del colaborador**, con una casilla por cada portal vinculado al panel y **ninguna marcada por defecto**. Es una decisión del equipo ligada al contrato. Un portal sin marcar no recibe nunca sus inmuebles, tampoco en un envío masivo, y también hace falta la fecha de la autorización por escrito. | Hecho (sustituye a la casilla única «Puede difundirse en portales externos») |
 | Datos personales | Ni teléfono, ni oficina, ni agentes, ni contadores de la web. Nada va a GoHighLevel. | Ya existía + adaptador |
 
 ## Referencias de los inmuebles: `PR-2600001` y `CL1-2600001`
@@ -107,7 +107,7 @@ Dudas de las referencias, para ti:
 | Operaciones | **Solo Venta** (decidido: compraventa, sin alquileres) |
 | Programación | Diaria (05:30) |
 | Autorización | Fecha del acuerdo firmado y el PDF |
-| Puede difundirse en portales externos | **No** (desmarcada): Grocasa ya los publica en portales |
+| Pestaña «Portales» | **Ningún portal español marcado**: Grocasa ya los publica en portales. Cuando haya webs internacionales vinculadas, se marcan las que se quieran. |
 | Autoriza a retirar sus marcas de agua | **Sí**, en cuanto el acuerdo firmado lo diga por escrito |
 
 Con esa configuración, la primera pasada pide unas 4 páginas de índice y sitemaps, las ~17–25 fichas de Sagunto y sus
@@ -126,8 +126,13 @@ fotos (unas 20 por inmueble, desde el almacenamiento de su CRM). Las pasadas sig
 - **No hay fotos sin marca.** Un feed no es viable, así que se trabaja con las fotos de su web.
   - Las que queden mal en la zona de la «G» se descartan en la revisión: se queda el original y no se publica.
   - Si alguna sale mal, que el equipo deje el inmueble sin esa foto o con menos fotos.
-- **Contraste.** El logotipo de CLARTO es blanco con la aguja naranja, como el de Grocasa. En fotos muy claras se lee poco;
-  si molesta, se le puede añadir una sombra suave.
+- **Diseño de la marca de CLARTO** (identidad v2.0; lo dejaste a mi criterio).
+  - Logotipo horizontal **monocromo blanco puro sobre transparente** (aguja + «CLARTO»). Sin «SOLUTIONS», que en pequeño
+    no se lee. Archivo: `public/brand/clarto-marca-agua.png`, sacado del paquete de identidad.
+  - Va al **70 % de opacidad**, con una **sombra suave** para que se lea también sobre paredes o sofás claros.
+  - Abajo a la derecha, con un ancho del **20 % de la foto** (mínimo 110 px, máximo 420 px) y un margen del 3 %. Es
+    donde un comprador espera la marca de la agencia y no tapa nada de la habitación.
+  - Los ajustes están en `App\Support\ClartoWatermark` (opacidad, sombra, ancho y margen).
 
 ## Preguntas que tienes que contestar tú
 
@@ -135,8 +140,8 @@ fotos (unas 20 por inmueble, desde el almacenamiento de su CRM). Las pasadas sig
 - **Marca de agua:** sí, se puede quitar la de Grocasa y poner la de CLARTO. Que conste por escrito en el acuerdo (la
   cláusula de ejemplo está en «Marcas de agua») y se marca «Autoriza a retirar sus marcas de agua».
 - **Dónde se publica:** en clarto.es y en otros canales de captación, **no en portales**. En tus palabras: «ellos ya
-  publican en portales […] duplicar no tiene sentido». «Puede difundirse en portales externos» se queda **desmarcada**,
-  como viene por defecto, y el panel ya impide enviarlos a pisos.com u otro portal.
+  publican en portales […] duplicar no tiene sentido». En la pestaña «Portales» de su ficha no se marca ningún portal español,
+  como viene por defecto, y el panel ya impide enviarlos a pisos.com u otro portal sin marcar.
 - **Feed de Grocasa:** no es viable. Se lee su web: sitemap, fichas y el adaptador.
 - **Zona y operación:** de momento, **solo Sagunto** (con el Puerto) y **solo compraventa**, sin alquileres. Un alquiler
   de Sagunto se descarta como «otra operación». Ampliar a otros pueblos o al alquiler es cambiar la sección «Ámbito
@@ -147,27 +152,30 @@ fotos (unas 20 por inmueble, desde el almacenamiento de su CRM). Las pasadas sig
   - si algún inmueble de Sagunto no aparece por ninguno de los dos caminos, no se importa. Es la limitación que se acepta.
 - **Otros canales de captación:** redes sociales, la red de contactos internacionales y otras webs internacionales de
   inmuebles.
-  - **Ojo con las webs internacionales.** Para el panel son portales, igual que pisos.com, y la casilla «Puede difundirse
-    en portales externos» los bloquea todos a la vez. Hoy solo hay conector con pisos.com, así que no afecta todavía.
-  - Cuando se conecte la primera web internacional, habrá que separar «portales nacionales» de «webs internacionales»
-    en esa casilla, para poder enviar ahí los inmuebles de Grocasa sin mandarlos a los portales españoles.
+  - **Webs internacionales: resuelto con la pestaña «Portales»** (propietario, 01/12/2026). La ficha del colaborador
+    lista todos los portales vinculados al panel, cada uno con su casilla y ninguno marcado por defecto. El equipo
+    marca los que permite el contrato; lo que no se marca, no se envía.
+  - Cuando se conecte una web internacional, aparecerá sola en la pestaña. Con Grocasa se marcan las internacionales y
+    pisos.com se deja sin marcar.
   - Las redes sociales y el material para contactos salen del catálogo, que ya pone la marca de CLARTO y la marca blanca.
 - **Atribución y precio:** los regula el contrato propio ya firmado con Grocasa; el panel no tiene que hacer nada
   especial. Se publica en marca blanca con la referencia de CLARTO.
 - **Mismo piso por dos colaboradores:** se resuelve internamente. Cuando haya un interesado, se avisa de inmediato al
-  colaborador que corresponda y se le pasan los datos del interesado. El panel solo marca «Posible duplicado».
-  - Ese aviso al colaborador no forma parte de esta rama.
-  - Pasarle los datos del interesado exige que este lo sepa y lo acepte (protección de datos): hay que decírselo en el
-    primer contacto o en el formulario.
+  colaborador que corresponda y se le pasan los datos del interesado. El panel marca «Posible duplicado».
+  - **Hecho en esta rama: botón «Avisar de un interesado»**, explicado en `docs/clarto/colaboradores.md` (apartado
+    «Avisar de un interesado»).
+  - El acuerdo de colaboración firmado cubre el envío de esos datos (lo confirmaste). Aun así, conviene que el interesado
+    sepa que su contacto pasa a la agencia que lleva el inmueble.
 - **Marca de CLARTO:** siempre, también en las fotos propias. Ya es el valor por defecto.
 
 **Pendientes:** ninguna.
 
 ## Qué falta para encenderlo (lo hace la sesión orquestadora con tu sí)
 
-1. Desplegar esta rama, que incluye dos migraciones:
+1. Desplegar esta rama, que incluye tres migraciones:
    - `2026_12_24_000001` (`scope`);
-   - `2026_12_25_000001` (referencias: da `CL1` y `CL2` a los dos colaboradores actuales).
+   - `2026_12_25_000001` (referencias: da `CL1` y `CL2` a los dos colaboradores actuales);
+   - `2026_12_26_000001` (pestaña «Portales»: pasa la casilla antigua a la lista de portales y la borra).
 
    Antes hay que regenerar el parche de pwb (toca `modules/`).
 2. Con el acuerdo firmado, rellenar la sección del colaborador con la configuración de arriba y la fecha de la autorización.
@@ -197,6 +205,13 @@ fotos (unas 20 por inmueble, desde el almacenamiento de su CRM). Las pasadas sig
   - `CatalogoController` y `routes/api.php` (nuevo formato y el antiguo);
   - `PanelDataSearch` («Buscar» por referencia);
   - `ClartoServiceProvider` (registro).
+- Pestaña «Portales»:
+  - migración `2026_12_26_000001_portals_per_collaborator` (`clarto_collaborators.portals`);
+  - `Collaborator::allowsPortal()`, `Portals::collaboratorRefusal($property, $portal)`, `PisosConnector` y
+    `PropertyPortals` (permiso por portal);
+  - `CollaboratorImportUi::tabs()` y `CollaboratorResource` (pestañas «Importación de inmuebles» y «Portales»);
+  - `lang/{es,en}/portales.php`;
+  - `docs/clarto/pisos-com.md`.
 - **Toca `modules/`** (solo para las referencias):
   - `real-estate-properties/src/Models/Property.php`: gancho `$referenceUsing`;
   - `real-estate-properties-filament/…/EditProperty.php`: subtítulo con la referencia.

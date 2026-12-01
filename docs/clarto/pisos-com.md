@@ -72,15 +72,16 @@ inmuebles que envío.»
 - **Listado**: columna **Portales** («pisos.com: Publicado», con color por estado) y por cada portal un filtro con
   **Publicado en …** (enviado, aceptado o publicado), **No publicado en …** y **Con error en …** (error, rechazado o
   con mensaje pendiente).
-- **Inmuebles de colaboradores**: solo se envían si la ficha del colaborador tiene **«Puede difundirse en portales
-  externos»** (desactivado por defecto) **y** la fecha de la autorización por escrito (que debe cubrirlo). Si no, la
+- **Inmuebles de colaboradores**: solo se envían a un portal si está **marcado en la pestaña «Portales» de la ficha del
+  colaborador** (una casilla por portal vinculado, ninguna por defecto: decisión del equipo ligada al contrato) **y** hay
+  fecha de la autorización por escrito (que debe cubrirlo). Si no, la
   acción de la ficha está desactivada con el motivo, el envío masivo los omite y lo dice, y el propio conector lo
   rechaza aunque se le llame directamente (`Portals::collaboratorRefusal`). **Marca blanca**: lo enviado son los textos
   limpiados, la referencia de CLARTO y fotos por URL firmada del catálogo; nunca datos del colaborador.
 - Para añadir un portal: su conector (con su simulación, como `PisosSimulatedTransport`), su `config/<portal>.php` y
   la entrada en `config/portales.php`. La columna, los filtros, las acciones masivas y la pestaña salen solos.
 - Archivos de módulo tocados (parche): `PropertyResource` del módulo de inmuebles: columna, filtros y acciones masivas
-  (`PropertyPortals::column()/filters()/bulkActions()`). Migración `2026_12_07_000001` (`portals_allowed`).
+  (`PropertyPortals::column()/filters()/bulkActions()`). Migración `2026_12_07_000001` (`portals_allowed`), sustituida por `2026_12_26_000001` (`clarto_collaborators.portals`, una lista de portales permitidos; quien tenía la casilla antigua conserva pisos.com).
 
 ## Qué hay que pedir a pisos.com
 

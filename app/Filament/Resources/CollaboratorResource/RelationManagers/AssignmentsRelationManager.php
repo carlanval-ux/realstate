@@ -46,7 +46,7 @@ final class AssignmentsRelationManager extends RelationManager
                             __('colaboradores.messages.assigned', ['name' => $this->getOwnerRecord()->name]));
                     }),
             ])
-            ->recordActions([PropertyCollaborationTab::revokeAction()])
+            ->recordActions([PropertyCollaborationTab::interestedAction(), PropertyCollaborationTab::revokeAction()])
             ->emptyStateHeading(__('colaboradores.panel.empty'));
     }
 

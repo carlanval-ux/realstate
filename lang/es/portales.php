@@ -22,8 +22,15 @@ return [
         'done_withdraw' => ':portal: :n retirados',
         'not_done' => ':n no se han podido procesar:',
     ],
+    'tab' => [
+        'title' => 'Portales',
+        'help' => 'Marca los portales en los que el contrato con este colaborador permite difundir sus inmuebles (siempre como inmuebles de CLARTO, sin sus datos). Por defecto ninguno: lo que no esté marcado no se envía nunca, tampoco en un envío masivo. Además hace falta la fecha de la autorización por escrito.',
+        'field' => 'Portales permitidos',
+        'none' => 'Aún no hay ningún portal vinculado al panel.',
+    ],
+
     'refusals' => [
-        'collaborator' => 'Inmueble de :name: su ficha no permite difundirlo en portales externos («Puede difundirse en portales externos»).',
+        'collaborator' => 'Inmueble de :name: no tiene marcado :portal en la pestaña «Portales» de su ficha.',
         'authorization' => 'Inmueble de :name: falta la fecha de la autorización por escrito del colaborador.',
     ],
 ];

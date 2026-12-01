@@ -103,6 +103,50 @@ final class PropertyCollaborationTab
         ];
     }
 
+    /**
+     * «Avisar de un interesado» on an assignment row (property record → its collaborators; collaborator record → its
+     * properties): pick an «Interesados» record or create one, add a note, and the collaborator gets e-mail + WhatsApp.
+     */
+    public static function interestedAction(): Action
+    {
+        $i = fn (string $k): string => __('interesados.'.$k);
+        $isNew = fn (\Filament\Schemas\Components\Utilities\Get $get): bool => (bool) $get('new');
+
+        return Action::make('interested')->label($i('action'))->icon('heroicon-o-user-plus')->color('primary')
+            ->visible(fn (CollaboratorProperty $record): bool => $record->isActive() && $record->collaborator?->isEnabled() === true && Collaborations::enabled())
+            ->modalDescription($i('action_help'))->modalSubmitActionLabel($i('action'))
+            ->schema([
+                Select::make('lead_id')->label($i('lead'))->helperText($i('lead_help'))->searchable()->native(false)
+                    ->options(fn (CollaboratorProperty $record): array => \Liberu\RealEstate\Leads\Models\Lead::query()->forTeam($record->team_id)
+                        ->orderByRaw('case when property_id = ? then 0 else 1 end', [$record->property_id])->latest('id')->limit(500)->get()
+                        ->mapWithKeys(fn ($l): array => [$l->id => trim($l->name.' · '.implode(' · ', array_filter([$l->phone, $l->email])))])->all())
+                    ->required(fn ($get): bool => ! $isNew($get))->hidden($isNew),
+                Toggle::make('new')->label($i('new'))->live(),
+                TextInput::make('name')->label($i('name'))->maxLength(190)->required($isNew)->visible($isNew),
+                TextInput::make('phone')->label($i('phone'))->tel()->maxLength(50)->visible($isNew),
+                TextInput::make('email')->label($i('email'))->email()->maxLength(190)->required($isNew)->visible($isNew),
+                Textarea::make('note')->label($i('note'))->helperText($i('note_help'))->rows(3)->maxLength(1000),
+            ])
+            ->action(function (CollaboratorProperty $record, array $data) use ($i): void {
+                abort_unless((int) $record->team_id === CollaboratorUi::teamId(), 404);
+                $notify = \Filament\Notifications\Notification::make();
+                try {
+                    $lead = ($data['new'] ?? false)
+                        ? \Liberu\RealEstate\Leads\Models\Lead::query()->create(['team_id' => $record->team_id, 'property_id' => $record->property_id, 'name' => trim((string) $data['name']),
+                            'email' => trim((string) $data['email']), 'phone' => filled($data['phone'] ?? null) ? trim((string) $data['phone']) : null,
+                            'source' => \Liberu\RealEstate\Leads\Domain\LeadSource::Manual, 'status' => \Liberu\RealEstate\Leads\Domain\LeadStatus::New])
+                        : \Liberu\RealEstate\Leads\Models\Lead::query()->forTeam($record->team_id)->findOrFail((int) $data['lead_id']);
+                    $notice = \App\Collaborators\InterestedReferrals::send($record->property, $record->collaborator, $lead, $data['note'] ?? null)->notice;
+                    $name = (string) $record->collaborator->name;
+                    $notice?->status === \App\Collaborators\CollaboratorNotice::SENT
+                        ? $notify->success()->title(__('interesados.sent', ['name' => $name]))->send()
+                        : $notify->warning()->title(__('interesados.sent_partial', ['name' => $name, 'status' => (string) $notice?->status]))->send();
+                } catch (\RuntimeException $e) {
+                    $notify->danger()->title($e->getMessage())->send();
+                }
+            });
+    }
+
     public static function revokeAction(): Action
     {
         return Action::make('revoke')->label(__('colaboradores.actions.revoke'))->icon('heroicon-o-x-circle')->color('danger')

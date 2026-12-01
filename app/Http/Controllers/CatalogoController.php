@@ -509,13 +509,8 @@ final class CatalogoController
         if (imagesx($image) > $width) {
             $image = imagescale($image, $width, -1, IMG_BICUBIC);
         }
-        if ($stamp && is_file($logoPath = public_path('brand/clarto-solutions-negativo-correo.png')) && ($logo = imagecreatefrompng($logoPath)) !== false) {
-            // Bottom-right corner, 22 % of the photo's width (like the networks' own marks), alpha kept.
-            $w = max(60, (int) round(imagesx($image) * 0.22));
-            $h = (int) round($w * imagesy($logo) / imagesx($logo));
-            $margin = (int) round(imagesx($image) * 0.025);
-            imagealphablending($image, true);
-            imagecopyresampled($image, $logo, imagesx($image) - $w - $margin, imagesy($image) - $h - $margin, 0, 0, $w, $h, imagesx($logo), imagesy($logo));
+        if ($stamp) {
+            \App\Support\ClartoWatermark::apply($image);   // v2.0 identity, white and translucent, bottom-right
         }
         imagewebp($image, $target.'.tmp', 80);
         rename($target.'.tmp', $target);

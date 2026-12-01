@@ -161,7 +161,7 @@ final class PropertyPortals
     /** @param Collection<int, Property> $records */
     public static function confirmation(string $key, Collection $records): string
     {
-        $refused = $records->filter(fn (Property $p): bool => Portals::collaboratorRefusal($p) !== null)->count();
+        $refused = $records->filter(fn (Property $p): bool => Portals::collaboratorRefusal($p, $key) !== null)->count();
 
         return __('portales.bulk.send_confirm', ['n' => $records->count(), 'portal' => Portals::name($key)])
             .($refused > 0 ? ' '.__('portales.bulk.send_refused', ['n' => $refused]) : '');

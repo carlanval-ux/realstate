@@ -30,6 +30,7 @@ use Liberu\Foundation\Organizations\Models\Team;
  * @property ?int $user_id
  * @property string $status pendiente|activo|baja
  * @property ?string $reference_code «CL1»: prefix of the references of the properties it brings (assigned once)
+ * @property ?list<string> $portals portals (config/portales.php keys) its properties may be sent to: «Portales» tab, none by default
  */
 final class Collaborator extends Model
 {
@@ -54,6 +55,7 @@ final class Collaborator extends Model
     {
         return [
             'contacts' => 'array',
+            'portals' => 'array',
             'invited_at' => 'datetime',
             'activated_at' => 'datetime',
             'deactivated_at' => 'datetime',
@@ -89,6 +91,12 @@ final class Collaborator extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Ticked in its «Portales» tab (a decision of the team, tied to the contract). Nothing is allowed by default. */
+    public function allowsPortal(string $key): bool
+    {
+        return in_array($key, (array) ($this->portals ?? []), true);
     }
 
     /** «CL1»: assigned when created; a collaborator from before the references gets it the first time it is needed. */

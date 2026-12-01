@@ -85,7 +85,7 @@ final class ClartoCollaboratorsServiceProvider extends ServiceProvider
         });
 
         if ($this->app->runningInConsole()) {
-            $this->commands([TestCollaborators::class, ImportCollaboratorListings::class, TestCollaboratorImport::class]);
+            $this->commands([TestCollaborators::class, ImportCollaboratorListings::class, TestCollaboratorImport::class, \App\Console\Commands\TestInterestedReferrals::class]);
         }
     }
 }
