@@ -217,7 +217,7 @@ final class TestClartoModules extends Command
 
         // No key: «Pendiente de configurar», the button explains it and nobody is called.
         // Drafts first (the review flow); «publish without review» is checked further down.
-        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => null, 'translation_model' => 'proveedor/modelo-ficticio:free', 'auto_publish_texts' => false])->save();
+        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => null, 'translation_model' => 'proveedor/modelo-ficticio:free', 'auto_publish_texts' => false, 'paid_fallback_model' => null])->save();   // independent of the live settings (no paid fallback in the counts)
         $result = PropertyTextWriter::make()->translateApproved($property);
         $this->check('sin clave de IA: idiomas «Pendiente de configurar»', ClartoModules::status(ClartoModules::IDIOMAS) === ModuleStatus::PendingConfiguration);
         $this->check('sin clave de IA: el botón explica que falta la clave y dónde se pone, sin llamar a nadie ni crear borradores',
