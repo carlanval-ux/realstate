@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Acquisition;
 
+use App\Collaborators\Collaborator;
 use App\Communications\Communications;
 use App\Models\Communication;
 use App\Valuations\ValuationRequest;
+use App\WeeklyReport\WeeklyReports;
 use App\WhatsApp\Phone;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
@@ -48,7 +50,7 @@ final class GhlWhatsApp extends Model
      */
     public static function order(array $o, ?GhlClient $ghl = null): array
     {
-        $ghl ??= new GhlClient;
+        $ghl ??= new GhlClient();
 
         return Cache::lock('ghl-whatsapp:'.$o['clave'], 30)->block(10, function () use ($o, $ghl): array {
             $order = self::query()->firstWhere('clave', $o['clave']);
@@ -77,7 +79,7 @@ final class GhlWhatsApp extends Model
     /** Scheduled (clarto:valoraciones-reenviar): queued orders are retried until they expire. */
     public static function retryQueued(?GhlClient $ghl = null): int
     {
-        $ghl ??= new GhlClient;
+        $ghl ??= new GhlClient();
         $n = 0;
         foreach (self::query()->where('estado', 'en_cola')->orderBy('id')->limit(200)->get() as $order) {
             try {
@@ -160,7 +162,7 @@ final class GhlWhatsApp extends Model
             return;
         }
         // Colaboradores and partners (informe semanal) never reach GoHighLevel (owner's decision): their replies stay in the SaaS.
-        if (\App\Collaborators\Collaborator::ownsAddress($c->team_id, $c->phone) || \App\WeeklyReport\WeeklyReports::partnerByPhone($c->team_id, $c->phone) !== null) {
+        if (Collaborator::ownsAddress($c->team_id, $c->phone) || WeeklyReports::partnerByPhone($c->team_id, $c->phone) !== null) {
             return;
         }
         // L-20: any WhatsApp received stops the WhatsApp nurture of that number at once (GHL is told below).
@@ -180,7 +182,7 @@ final class GhlWhatsApp extends Model
             return;
         }
         if (self::isLater((string) $c->body)) {   // L-21: «MÁS ADELANTE» → WF-12 (long-term follow-up)
-            dispatch(fn () => (new GhlClient)->addTags($contactId, ['retomar-mas-adelante']))->afterCommit();
+            dispatch(fn () => (new GhlClient())->addTags($contactId, ['retomar-mas-adelante']))->afterCommit();
         }
         // The first message goes at once (it stops the nurture); the next ones within 10 minutes go together.
         if (Cache::add('ghl-wa-ventana:'.$contactId, true, 600)) {
@@ -204,7 +206,7 @@ final class GhlWhatsApp extends Model
     /** Messages received from this phone since the last forwarded one → one note + tag toggle in GHL. */
     public static function forwardReplies(int $teamId, string $phone, string $contactId, ?GhlClient $ghl = null): void
     {
-        $ghl ??= new GhlClient;
+        $ghl ??= new GhlClient();
         Cache::lock('ghl-wa-reenvio:'.$contactId, 60)->block(20, function () use ($teamId, $phone, $contactId, $ghl): void {
             $markerKey = 'ghl-wa-ultimo:'.$contactId;
             $messages = Communication::query()->where('team_id', $teamId)->where('channel', 'whatsapp')->where('direction', Communication::IN)
@@ -223,7 +225,7 @@ final class GhlWhatsApp extends Model
     /** «BAJA» by WhatsApp: local block, GHL DND + tag + consent «Revocado» + opt-out fields, one confirmation. */
     public static function optOut(int $teamId, string $phone, string $contactId, ?GhlClient $ghl = null): void
     {
-        $ghl ??= new GhlClient;
+        $ghl ??= new GhlClient();
         DB::table('clarto_whatsapp_optouts')->insertOrIgnore(['team_id' => $teamId, 'phone' => $phone, 'source' => 'whatsapp', 'created_at' => now()]);
         $now = now()->toIso8601String();
         $ghl->call('PUT', '/contacts/'.rawurlencode($contactId), [

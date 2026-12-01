@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Console\Commands\TestWeeklyReport;
 use App\Filament\Pages\WeeklyReportPage;
 use App\Filament\Pages\WeeklyReportSettingsPage;
 use App\Filament\Pages\WeeklyUpdateForm;
+use App\Models\Communication;
 use App\WeeklyReport\WeeklyChat;
 use App\WeeklyReport\WeeklyReports;
+use Filament\PanelRegistry;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Finder\Finder;
+use Livewire\Livewire;
 
 /**
  * «Informe semanal de socios» (docs/clarto/informe-semanal.md). Registered from ClartoServiceProvider::register();
@@ -22,20 +27,20 @@ final class ClartoWeeklyReportServiceProvider extends ServiceProvider
 
     public function register(): void
     {
-        $add = function (\Filament\PanelRegistry $registry): void {
+        $add = function (PanelRegistry $registry): void {
             foreach ($registry->all() as $panel) {
                 if ($panel->getId() === 'admin' && ! in_array(WeeklyReportPage::class, $panel->getPages(), true)) {
                     $panel->pages(self::PAGES);
                 }
             }
             foreach (self::PAGES as $class) {
-                [, $name] = app(\Livewire\Finder\Finder::class)->parseNamespaceAndName($class);
-                \Livewire\Livewire::component($name, $class);
+                [, $name] = app(Finder::class)->parseNamespaceAndName($class);
+                Livewire::component($name, $class);
             }
         };
-        $this->app->resolved(\Filament\PanelRegistry::class)
-            ? $add($this->app->make(\Filament\PanelRegistry::class))
-            : $this->app->resolving(\Filament\PanelRegistry::class, $add);
+        $this->app->resolved(PanelRegistry::class)
+            ? $add($this->app->make(PanelRegistry::class))
+            : $this->app->resolving(PanelRegistry::class, $add);
     }
 
     public function boot(): void
@@ -48,10 +53,10 @@ final class ClartoWeeklyReportServiceProvider extends ServiceProvider
         });
 
         // A partner's WhatsApp, with «Rellenar por WhatsApp» on → the conversation goes on in the queue. Never breaks the webhook.
-        \App\Models\Communication::created(fn (\App\Models\Communication $c) => rescue(fn () => WeeklyChat::received($c), report: true));
+        Communication::created(fn (Communication $c) => rescue(fn () => WeeklyChat::received($c), report: true));
 
         if ($this->app->runningInConsole()) {
-            $this->commands([\App\Console\Commands\TestWeeklyReport::class]);
+            $this->commands([TestWeeklyReport::class]);
         }
     }
 }

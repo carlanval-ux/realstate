@@ -269,7 +269,7 @@ return [
     ],
 
     'agente' => [
-        'inicio' => "Vamos con tus novedades de la semana (hasta el :dia a las :hora). Contesta como quieras; «atrás» vuelve al paso anterior y «parar» lo deja para el formulario.",
+        'inicio' => 'Vamos con tus novedades de la semana (hasta el :dia a las :hora). Contesta como quieras; «atrás» vuelve al paso anterior y «parar» lo deja para el formulario.',
         'aviso_ia' => 'Para ordenar tu texto uso un servicio de IA externo gratuito que puede guardar lo que le mando (sin tu nombre). Escribe «sin ia» si prefieres que no.',
         'pregunta' => [
             'pendientes' => '0/5 · ¿Qué te quedó pendiente de la semana anterior y cómo va? «nada» si no hay.',

@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
  * «Informe semanal» by WhatsApp, phase 2 (docs/clarto/informe-semanal-whatsapp-agente.md §3.3): voice notes turned into
  * text by the internal «voz» service. Off by default, per company.
  */
-return new class extends Migration
+return new class() extends Migration
 {
     public function up(): void
     {

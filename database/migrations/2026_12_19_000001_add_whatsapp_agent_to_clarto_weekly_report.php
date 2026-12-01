@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
  * «Informe semanal» by WhatsApp (docs/clarto/informe-semanal-whatsapp-agente.md, phase 1): two switches per company,
  * off by default, and the conversation state of each partner's update of the week.
  */
-return new class extends Migration
+return new class() extends Migration
 {
     public function up(): void
     {

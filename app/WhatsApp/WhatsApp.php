@@ -12,7 +12,6 @@ use App\WeeklyReport\VoiceNotes;
 use App\WeeklyReport\WeeklyReports;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Liberu\Foundation\Organizations\Models\Team;
@@ -21,7 +20,6 @@ use Liberu\RealEstate\Parties\Models\Party;
 use Liberu\RealEstate\Properties\Models\Property;
 use Liberu\RealEstate\Viewings\Models\Viewing;
 use RuntimeException;
-use Throwable;
 
 /**
  * WhatsApp conversations of the team's line with its contacts (owners of won GHL opportunities and clients the
@@ -112,7 +110,7 @@ final class WhatsApp
 
         $phone = Phone::fromChatId($from)
             ?? Phone::fromChatId((string) data_get($payload, '_data.key.remoteJidAlt', data_get($payload, '_data.Info.SenderAlt', '')))
-            ?? (str_ends_with($from, '@lid') ? ($waha ?? new Waha)->phoneForLid($line->session, $from) : null);
+            ?? (str_ends_with($from, '@lid') ? ($waha ?? new Waha())->phoneForLid($line->session, $from) : null);
         if ($phone === null) {
             return null;
         }
