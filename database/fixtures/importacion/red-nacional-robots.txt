@@ -1,0 +1,16 @@
+User-Agent: *
+Disallow: /*.pdf$
+Disallow: /landing/*
+Disallow: /legal/*
+
+User-agent: Googlebot-Image
+Disallow: /img/reviews/*
+
+User-agent: MSIECrawler
+Disallow: / User-agent: WebCopier
+Disallow: / User-agent: HTTrack
+
+User-agent: GeedoProductSearch
+Disallow: /
+
+Sitemap: https://red-nacional-ficticia.test/sitemap.xml

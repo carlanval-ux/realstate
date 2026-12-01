@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sitemap de inmuebles FICTICIO: las etiquetas <loc> van partidas en varias líneas, como en la web real estudiada.
+     Faltan inmuebles a propósito (RN1_1004 solo está enlazado desde otra ficha). -->
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+>
+  <url>
+    <loc
+      >https://red-nacional-ficticia.test/inmueble/RN1_1001/planta-baja-en-sagunto-sagunt-valencia</loc
+    >
+    <lastmod>2026-12-01T00:00:19+01:00</lastmod>
+  </url>
+  <url>
+    <loc
+      >https://red-nacional-ficticia.test/inmueble/RN1_1002/null-en-sagunto-sagunt-valencia</loc
+    >
+    <lastmod>2026-12-01T00:00:19+01:00</lastmod>
+  </url>
+  <url>
+    <loc
+      >https://red-nacional-ficticia.test/inmueble/RN1_1003/casa-en-sagunto-sagunt-valencia</loc
+    >
+    <lastmod>2026-12-01T00:00:19+01:00</lastmod>
+  </url>
+  <url>
+    <loc
+      >https://red-nacional-ficticia.test/inmueble/RN1_1005/piso-en-sagunto-sagunt-valencia</loc
+    >
+    <lastmod>2026-12-01T00:00:19+01:00</lastmod>
+  </url>
+  <url>
+    <loc
+      >https://red-nacional-ficticia.test/inmueble/RN2_2001/piso-en-mataro-barcelona</loc
+    >
+    <lastmod>2026-12-01T00:00:19+01:00</lastmod>
+  </url>
+  <url>
+    <loc
+      >https://red-nacional-ficticia.test/inmueble/RN3_3001/casa-en-lleida-lleida</loc
+    >
+    <lastmod>2026-12-01T00:00:19+01:00</lastmod>
+  </url>
+</urlset>

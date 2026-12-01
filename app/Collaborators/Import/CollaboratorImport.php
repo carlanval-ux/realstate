@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?array<string, string> $feed_mapping
  * @property ?string $web_url
  * @property ?string $web_pattern
+ * @property ?array<string, mixed> $scope ámbito autorizado (ImportScope): municipios, codigos_postales, provincias, operaciones, tipos, precio_min, precio_max
  * @property string $schedule diario|manual
  * @property ?\Illuminate\Support\Carbon $authorized_at
  * @property ?string $authorization_path
@@ -56,7 +57,7 @@ final class CollaboratorImport extends Model
 
     protected function casts(): array
     {
-        return ['feed_mapping' => 'array', 'last_counts' => 'array', 'authorized_at' => 'date', 'last_run_at' => 'datetime', 'requested_at' => 'datetime', 'portals_allowed' => 'boolean', 'watermark_removal_allowed' => 'boolean'];
+        return ['feed_mapping' => 'array', 'scope' => 'array', 'last_counts' => 'array', 'authorized_at' => 'date', 'last_run_at' => 'datetime', 'requested_at' => 'datetime', 'watermark_removal_allowed' => 'boolean'];
     }
 
     /** Settings changes (not run bookkeeping) go to the collaborators' audit log; the authorization date shown in full. */

@@ -5,6 +5,9 @@ colaborador (sección «Importación de inmuebles»). Queda **construida pero in
 mientras no se registre la **fecha de la autorización por escrito** del colaborador. A 22/11/2026 no hay ningún acuerdo
 firmado con colaboradores.
 
+Colaboradores nacionales que solo autorizan una zona (ámbito autorizado, doble filtro, bajas confirmadas, alarma,
+duplicados, marca de CLARTO, adaptador de Grocasa): ver [importacion-colaboradores-zona.md](importacion-colaboradores-zona.md).
+
 ## Regla de la autorización (la puerta)
 
 - `App\Collaborators\Import\CollaboratorImports::run()` es el **único** punto de entrada (programada, «Importar ahora»,

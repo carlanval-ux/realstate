@@ -140,7 +140,7 @@ final class CollaboratorResource extends Resource
                     ->visibleOn('edit'),
                 Textarea::make('notes')->label($f('notes'))->helperText($f('notes_help'))->rows(3)->columnSpanFull(),
             ]),
-            CollaboratorImportUi::section(),
+            CollaboratorImportUi::tabs(),   // «Importación de inmuebles» and «Portales»
         ]);
     }
 

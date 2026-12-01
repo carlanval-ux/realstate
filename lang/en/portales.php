@@ -22,8 +22,15 @@ return [
         'done_withdraw' => ':portal: :n withdrawn',
         'not_done' => ':n could not be processed:',
     ],
+    'tab' => [
+        'title' => 'Portals',
+        'help' => 'Tick the portals where the contract with this collaborator allows publishing their properties (always as CLARTO properties, without their data). None by default: what is not ticked is never sent, not even in a bulk send. The written authorization date is also required.',
+        'field' => 'Allowed portals',
+        'none' => 'No portal is linked to the panel yet.',
+    ],
+
     'refusals' => [
-        'collaborator' => ':name\'s property: their record does not allow external portals («Can be published on external portals»).',
+        'collaborator' => ':name\'s property: :portal is not ticked in the «Portals» tab of their record.',
         'authorization' => ':name\'s property: the collaborator\'s written authorization date is missing.',
     ],
 ];

@@ -1,0 +1,10 @@
+<sitemapindex
+	xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <!-- Sitemap índice FICTICIO con la forma del de una red nacional (grabado 01/12/2026, datos inventados) -->
+    <sitemap>
+        <loc>https://red-nacional-ficticia.test/sitemaps/properties.xml</loc>
+    </sitemap>
+    <sitemap>
+        <loc>https://red-nacional-ficticia.test/sitemaps/blog.xml</loc>
+    </sitemap>
+</sitemapindex>

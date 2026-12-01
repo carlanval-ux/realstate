@@ -29,6 +29,9 @@ final class PageExtractor
     /** @return array<string, mixed> listing (+ «_alternates» [lang => url], «_lang») */
     public static function extract(string $html, string $url): array
     {
+        if (($adapted = GrocasaPage::listing($html, $url)) !== null) {   // site adapters: the page's own data, exact
+            return $adapted;
+        }
         $ld = self::jsonLd($html);
         $og = self::meta($html);
         $main = self::mainContent($html);

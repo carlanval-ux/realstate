@@ -140,7 +140,7 @@ final class PisosConnector implements PortalConnector
     private function blocked(PortalListing $listing, Property $property, string $action): bool
     {
         // Collaborator permission checked here too, so a direct call can never send a collaborator's property.
-        $refusal = ClartoModules::refusal(ClartoModules::PISOS) ?? Portals::collaboratorRefusal($property) ?? $this->refusal();
+        $refusal = ClartoModules::refusal(ClartoModules::PISOS) ?? Portals::collaboratorRefusal($property, 'pisos') ?? $this->refusal();
         $missing = PisosPayload::missing($property);
         if ($refusal === null && $missing === []) {
             return false;

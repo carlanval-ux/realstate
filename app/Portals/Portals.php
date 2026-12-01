@@ -14,8 +14,8 @@ use RuntimeException;
 
 /**
  * Registry of external portals (config/portales.php) and the single entry point for sending: run() refuses a portal
- * whose CLARTO module is off and a collaborator's property unless that collaborator allows it («Puede difundirse en
- * portales externos», which needs the written authorization). Withdrawing and checking are never refused. Only what
+ * whose CLARTO module is off and a collaborator's property unless that portal is ticked in the «Portales» tab of the
+ * collaborator's record (none by default; the written authorization is needed too). Withdrawing and checking are never refused. Only what
  * staff explicitly choose is sent: there is no scheduled send.
  */
 final class Portals
@@ -54,20 +54,26 @@ final class Portals
             return $refusal;
         }
 
-        return self::collaboratorRefusal($property);
+        return self::collaboratorRefusal($property, $key);
     }
 
-    /** White label + the collaborator's permission: their property only goes out if their record allows it. */
-    public static function collaboratorRefusal(Property $property): ?string
+    /**
+     * White label + the collaborator's permission: their property only goes to a portal ticked in the «Portales» tab of
+     * their record (none by default, a decision tied to the contract) and with the written authorization.
+     */
+    public static function collaboratorRefusal(Property $property, string $key): ?string
     {
         $origin = PropertyOrigin::of($property);
         if ($origin === null) {
             return null;
         }
-        $settings = CollaboratorImport::query()->where('collaborator_id', $origin['collaborator']->getKey())->first();
+        $collaborator = $origin['collaborator'];
+        $settings = CollaboratorImport::query()->where('collaborator_id', $collaborator->getKey())->first();
+        // Read now, not from PropertyOrigin's per-request cache: this decides whether anything goes out.
+        $allowed = (bool) $collaborator->newQuery()->whereKey($collaborator->getKey())->first()?->allowsPortal($key);
 
         return match (true) {
-            ! ($settings?->portals_allowed ?? false) => __('portales.refusals.collaborator', ['name' => $origin['collaborator']->name]),
+            ! $allowed => __('portales.refusals.collaborator', ['name' => $collaborator->name, 'portal' => self::name($key)]),
             ! ($settings?->isAuthorized() ?? false) => __('portales.refusals.authorization', ['name' => $origin['collaborator']->name]),
             default => null,
         };

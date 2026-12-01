@@ -60,6 +60,42 @@ CollaboratorNotices::retryOpen(): int   // programado cada 10 min
 - Respuestas entrantes: `Collaborator::findByAddress($teamId, $phone, $email)` (null si no hay exactamente uno).
 - Auditoría: `Collaborator::log($modelo, 'evento', [...])` ⇒ activity_log `colaboradores`.
 
+## Avisar de un interesado (propietario, 01/12/2026)
+
+Lo pediste así: «vincular la ficha del interesado al colaborador y decirle: oye, este está interesado en el inmueble;
+enviarle un mail y un WhatsApp para iniciar el proceso».
+
+- **Dónde está el botón:** «Avisar de un interesado» aparece en dos sitios:
+  - en la pestaña «Colaboradores» de la **ficha del inmueble**, en cada colaborador;
+  - en la pestaña «Colaboración» de la **ficha del colaborador**, en cada inmueble.
+
+  Solo sale con asignaciones activas, con el colaborador de alta y con el módulo encendido.
+- **El interesado:**
+  - Se elige una ficha de **«Interesados»** (los Lead del panel; primero salen los de ese inmueble) o se crea una nueva
+    allí mismo, con nombre, teléfono y correo.
+  - Se puede añadir una nota para el colaborador.
+  - La ficha del interesado queda con el inmueble y su última actividad.
+- **El envío:** `App\Collaborators\InterestedReferrals::send($inmueble, $colaborador, $interesado, $nota)`.
+  - Crea una fila en `clarto_interested_referrals` (migración `2026_12_27_000001`) que enlaza interesado, colaborador e
+    inmueble, y apunta al aviso enviado.
+  - Envía un aviso por `CollaboratorNotices`: correo + WhatsApp, con reintentos y estado por canal, también en
+    «Avisos» de su ficha.
+  - El mensaje lleva nombre, teléfono y correo del interesado, la referencia de CLARTO y la del propio colaborador
+    («tu referencia GV1_…»), y la nota.
+  - Va en el idioma del colaborador (castellano, inglés o turco; textos en `lang/*/interesados.php`).
+- **Datos personales:** es el único aviso que lleva datos de un comprador (`UpdateMessage` nunca los incluye). Lo cubre
+  el acuerdo de colaboración firmado (lo confirmaste). La auditoría (`interesado_enviado`) guarda solo los ids, no los
+  datos.
+- **GoHighLevel:** nunca. El interesado es un Lead, no un contacto de GHL, así que no salta ningún sincronizado, y los
+  datos del colaborador no se copian a ningún sitio.
+- **Rechaza:**
+  - un inmueble en el que ese colaborador no colabora;
+  - un colaborador de baja o sin correo ni WhatsApp;
+  - un interesado sin teléfono ni correo;
+  - un interesado, colaborador o inmueble de otro equipo.
+- **Prueba:** `php artisan clarto:interesados-prueba` (10 comprobaciones, datos ficticios, WAHA y correo simulados, base
+  de datos revertida).
+
 ## Nada de colaboradores en GoHighLevel (decisión del propietario, 21/11/2026)
 
 «lo de los colaboradores no debería salir del SaaS, no debe estar en GHL». Reglas:

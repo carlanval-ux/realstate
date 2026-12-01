@@ -125,6 +125,9 @@ final class ClartoServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Property references «PR-2600001» / «CL1-2600001», stored when the property is created.
+        \App\Support\PropertyReferences::register();
+
         // ── Solicitud de mejoras (begin) ──
         \Illuminate\Support\Facades\Gate::policy(\App\Models\ImprovementRequest::class, \App\Policies\ImprovementRequestPolicy::class);
         $this->loadRoutesFrom(__DIR__.'/../../routes/clarto-mejoras.php');

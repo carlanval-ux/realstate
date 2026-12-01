@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Collaborators;
 
 use App\Models\User;
+use App\Support\PropertyReferences;
 use App\WhatsApp\Phone;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -28,6 +29,8 @@ use Liberu\Foundation\Organizations\Models\Team;
  * @property ?int $owner_id
  * @property ?int $user_id
  * @property string $status pendiente|activo|baja
+ * @property ?string $reference_code «CL1»: prefix of the references of the properties it brings (assigned once)
+ * @property ?list<string> $portals portals (config/portales.php keys) its properties may be sent to: «Portales» tab, none by default
  */
 final class Collaborator extends Model
 {
@@ -52,6 +55,7 @@ final class Collaborator extends Model
     {
         return [
             'contacts' => 'array',
+            'portals' => 'array',
             'invited_at' => 'datetime',
             'activated_at' => 'datetime',
             'deactivated_at' => 'datetime',
@@ -60,6 +64,13 @@ final class Collaborator extends Model
 
     protected static function booted(): void
     {
+        // «CL1», «CL2»…: the prefix of the references of the properties it brings (PropertyReferences). Never changes.
+        self::creating(function (self $c): void {
+            if (blank($c->reference_code)) {
+                $c->reference_code = PropertyReferences::nextCollaboratorCode();
+            }
+        });
+        self::replicating(fn (self $copy) => $copy->reference_code = null);   // a copy is another collaborator
         self::saving(function (self $c): void {
             $c->email = filled($c->email) ? Str::lower(trim((string) $c->email)) : null;
             $c->whatsapp = filled($c->whatsapp) ? (Phone::e164($c->whatsapp) ?? $c->whatsapp) : null;
@@ -80,6 +91,22 @@ final class Collaborator extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Ticked in its «Portales» tab (a decision of the team, tied to the contract). Nothing is allowed by default. */
+    public function allowsPortal(string $key): bool
+    {
+        return in_array($key, (array) ($this->portals ?? []), true);
+    }
+
+    /** «CL1»: assigned when created; a collaborator from before the references gets it the first time it is needed. */
+    public function referenceCode(): string
+    {
+        if (blank($this->reference_code)) {
+            $this->forceFill(['reference_code' => PropertyReferences::nextCollaboratorCode()])->saveQuietly();
+        }
+
+        return (string) $this->reference_code;
     }
 
     public function owner(): BelongsTo

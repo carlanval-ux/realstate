@@ -72,7 +72,7 @@ final class PropertyCollaborators extends Component implements HasActions, HasSc
                         $this->dispatch('clarto-colaboradores-cambio');
                     }),
             ])
-            ->recordActions([PropertyCollaborationTab::revokeAction()]);
+            ->recordActions([PropertyCollaborationTab::interestedAction(), PropertyCollaborationTab::revokeAction()]);
     }
 
     public function render(): View

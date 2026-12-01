@@ -41,7 +41,7 @@ final class PanelDataSearch
      * @var array<class-string<Resource>, list<string>|null>
      */
     private const SOURCES = [
-        \Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource::class => ['title', 'address', 'postal_code'],
+        \Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource::class => ['title', 'address', 'postal_code', 'clarto_reference'],   // «PR-2600001», «CL1-…»
         \App\Filament\Owners\OwnerResource::class => null,
         // Not «Documentación de la empresa»: by design only its own module may touch it (gestor-documental battery).
         \App\Filament\Resources\SearchRequestResource::class => null,

@@ -13,6 +13,12 @@ final class EditProperty extends EditRecord
 {
     protected static string $resource = PropertyResource::class;
 
+    /** The listing's reference under the title («PR-2600001»), as staff quote it. */
+    public function getSubheading(): ?string
+    {
+        return $this->getRecord()->reference();
+    }
+
     /** @param array<string, mixed> $data */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {

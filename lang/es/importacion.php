@@ -18,15 +18,26 @@ return [
         'authorized_at_help' => 'Fecha en que el colaborador autorizó por escrito a CLARTO a copiar sus inmuebles y fotos.',
         'authorization_doc' => 'Documento de la autorización (opcional)',
         'authorization_doc_help' => 'PDF o imagen. Se guarda en el almacenamiento privado; solo el personal de CLARTO puede descargarlo.',
-        'portals_allowed' => 'Puede difundirse en portales externos',
-        'portals_allowed_help' => 'Permite enviar sus inmuebles a pisos.com y otros portales (siempre como inmuebles de CLARTO, sin sus datos) cuando el equipo los seleccione. Desactivado por defecto; además hace falta la fecha de la autorización por escrito, que debe cubrirlo.',
         'watermark_removal_allowed' => 'Autoriza a retirar sus marcas de agua de las fotos',
+        'scope' => 'Ámbito autorizado',
+        'scope_help' => 'Lo que el colaborador nos deja trabajar. Vacío = todo lo que publique. Cada ficha se comprueba una a una aunque la URL ya filtre: lo que quede fuera no se importa, y si ya estaba importado se retira.',
+        'municipios' => 'Municipios',
+        'municipios_help' => 'Escribe cada nombre y pulsa Intro. Se compara sin tildes ni mayúsculas y con cada parte de «Sagunto/Sagunt». Añade también los nombres que use su web para la misma zona (p. ej. «Puerto de Sagunto»).',
+        'codigos_postales' => 'Códigos postales',
+        'codigos_postales_help' => 'Completos (46500) o el principio (465 = todos los 465xx). Cuentan igual que los municipios: basta con uno de los dos.',
+        'provincias' => 'Provincias',
+        'provincias_help' => 'Solas = toda la provincia. Con municipios o códigos postales, solo limitan (evitan un municipio con el mismo nombre en otra provincia).',
+        'operaciones' => 'Operaciones',
+        'tipos' => 'Tipos de inmueble',
+        'precio_min' => 'Precio mínimo (€)',
+        'precio_max' => 'Precio máximo (€)',
         'watermark_removal_allowed_help' => 'Solo con su consentimiento por escrito (la marca de agua es información para la gestión de derechos, art. 162 LPI). Sin esto, sus fotos solo quedan marcadas «revisar fotos». La IA trabaja en nuestro servidor; el original se conserva y cada foto limpia la aprueba el equipo.',
     ],
 
     'sources' => ['ninguno' => 'Ninguno', 'feed' => 'Feed', 'web' => 'Su página web'],
     'statuses' => ['activo' => 'activo en el origen', 'retirado' => 'retirado del origen'],
     'formats' => ['kyero' => 'Kyero XML', 'xml' => 'XML genérico (con correspondencia)', 'json' => 'JSON genérico (con correspondencia)'],
+    'operations' => ['sale' => 'Venta', 'rent' => 'Alquiler', 'daily' => 'Alquiler vacacional'],
     'schedules' => ['diario' => 'Diaria (05:30)', 'manual' => 'Solo manual'],
 
     'mapping' => [
@@ -60,6 +71,7 @@ return [
         'review_texts' => 'Revisar textos: se quitaron rastros del colaborador (:items). El original está en «Datos importados del colaborador».',
         'review_tour' => 'Revisar la visita virtual: es del colaborador y no se publica hasta que el equipo la ponga en la ficha.',
         'review_photos' => 'Revisar fotos (posible marca de agua del colaborador)',
+        'review_duplicate' => 'Posible duplicado de :refs (misma operación y habitaciones, superficie y precio parecidos, misma zona). Comprueba si es el mismo inmueble.',
         'reviewed' => 'Marcar como revisado',
         'reviewed_help' => 'Confirma que has revisado textos, visita virtual y fotos. Los avisos vuelven si una importación trae algo nuevo.',
         'reviewed_done' => 'Avisos de revisión quitados.',
@@ -129,12 +141,14 @@ return [
         'parcial' => 'Parcial',
         'error' => 'Error',
         'sin_autorizacion' => 'No ejecutada: falta la autorización por escrito',
+        'alarma' => 'Alarma: revisa la web del colaborador',
         'no_retire' => 'Lectura incompleta: no se ha retirado ningún inmueble en esta ejecución.',
     ],
 
     'counts' => [
         'leidos' => 'Leídos', 'nuevos' => 'Nuevos', 'actualizados' => 'Actualizados', 'sin_cambios' => 'Sin cambios', 'retirados' => 'Retirados',
         'fotos' => 'Fotos nuevas', 'fotos_quitadas' => 'Fotos quitadas', 'errores' => 'Errores', 'paginas' => 'Peticiones', 'ia' => 'Leídos con IA',
+        'fuera_ambito' => 'Fuera del ámbito', 'vendidos' => 'Vendidos o alquilados en el origen',
     ],
 
     'errors' => [
@@ -147,6 +161,18 @@ return [
         'too_big' => 'Página demasiado grande: :url',
         'inactive' => 'El colaborador está dado de baja.',
         'not_configured' => 'La importación no está configurada (origen y URL).',
+    ],
+
+    'scope' => [
+        'outside' => ':n fuera del ámbito autorizado, no importados (:detail).',
+        'reasons' => ['sin_ubicacion' => 'sin ubicación', 'zona' => 'otra zona', 'operacion' => 'otra operación', 'tipo' => 'otro tipo', 'precio' => 'fuera del rango de precio'],
+    ],
+
+    'alarm' => [
+        'title' => 'Importación de :name: revísala',
+        'nothing' => 'No se ha podido leer ningún inmueble (:n páginas candidatas). Puede que su web haya cambiado: no se ha retirado nada.',
+        'drop' => 'Se han leído :now inmuebles frente a :before la vez anterior. Puede que su web haya cambiado o falle: no se ha retirado nada. Si la bajada es real, la próxima importación la aplicará.',
+        'no_location' => ':n de :total fichas sin ubicación legible. Puede que su web haya cambiado: no se ha retirado nada.',
     ],
 
     'note' => 'Importado de :name (:source) el :date. Referencia del colaborador: :ref. Anuncio original: :url. Revisar antes de publicar.',

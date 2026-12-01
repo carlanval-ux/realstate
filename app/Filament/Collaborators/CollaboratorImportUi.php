@@ -6,10 +6,13 @@ namespace App\Filament\Collaborators;
 
 use App\Collaborators\Collaborator;
 use App\Collaborators\Import\CollaboratorImport;
+use App\Collaborators\Import\ImportScope;
 use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
@@ -17,6 +20,8 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Str;
@@ -57,6 +62,17 @@ final class CollaboratorImportUi
                 TextInput::make('web_pattern')->label($f('web_pattern'))->helperText($f('web_pattern_help'))->maxLength(500)->placeholder('/inmueble/*')
                     ->visible(fn (Get $get): bool => $source($get) === CollaboratorImport::WEB),
 
+                Fieldset::make($f('scope'))->columns(2)->columnSpanFull()->visible(fn (Get $get): bool => $source($get) !== CollaboratorImport::NONE)->schema([
+                    Text::make($f('scope_help'))->columnSpanFull(),
+                    TagsInput::make('scope.municipios')->label($f('municipios'))->helperText($f('municipios_help'))->placeholder('Sagunto')->columnSpanFull(),
+                    TagsInput::make('scope.codigos_postales')->label($f('codigos_postales'))->helperText($f('codigos_postales_help'))->placeholder('46500'),
+                    TagsInput::make('scope.provincias')->label($f('provincias'))->helperText($f('provincias_help'))->placeholder('Valencia'),
+                    CheckboxList::make('scope.operaciones')->label($f('operaciones'))->options($options('operations', ImportScope::OPERATIONS))->columns(3),
+                    CheckboxList::make('scope.tipos')->label($f('tipos'))->options($options('types', ImportScope::TYPES))->columns(2),
+                    TextInput::make('scope.precio_min')->label($f('precio_min'))->numeric()->minValue(0),
+                    TextInput::make('scope.precio_max')->label($f('precio_max'))->numeric()->minValue(0),
+                ]),
+
                 ToggleButtons::make('schedule')->label($f('schedule'))->options($options('schedules', CollaboratorImport::SCHEDULES))->default('diario')->inline()
                     ->visible(fn (Get $get): bool => $source($get) !== CollaboratorImport::NONE),
                 DatePicker::make('authorized_at')->label($f('authorized_at'))->helperText($f('authorized_at_help'))->native(false)->displayFormat('d/m/Y')
@@ -64,11 +80,30 @@ final class CollaboratorImportUi
                 FileUpload::make('authorization_path')->label($f('authorization_doc'))->helperText($f('authorization_doc_help'))
                     ->disk('local')->directory(fn (): string => 'colaboradores/autorizaciones/'.CollaboratorUi::teamId())->visibility('private')
                     ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png'])->maxSize(10240)->downloadable()->columnSpanFull(),
-                Toggle::make('portals_allowed')->label($f('portals_allowed'))->helperText($f('portals_allowed_help'))->default(false)->columnSpanFull(),
                 Toggle::make('watermark_removal_allowed')->label($f('watermark_removal_allowed'))->helperText($f('watermark_removal_allowed_help'))->default(false)->columnSpanFull(),
 
                 Text::make(fn (?CollaboratorImport $record): string => self::lastRun($record))->columnSpanFull(),
             ]);
+    }
+
+    /**
+     * Bottom of the collaborator's record: «Importación de inmuebles» and «Portales» as tabs. «Portales» lists every
+     * portal linked to the panel (config/portales.php) with one tick each, none by default (owner, 01/12/2026: a
+     * decision of the team tied to the contract; what is not ticked is never sent).
+     */
+    public static function tabs(): Tabs
+    {
+        $portals = \App\Portals\Portals::names();
+
+        return Tabs::make('clarto_collaborator_tabs')->columnSpanFull()->visibleOn('edit')->tabs([
+            Tab::make(__('importacion.section'))->icon('heroicon-o-arrow-down-tray')->schema([self::section()]),
+            Tab::make(__('portales.tab.title'))->icon('heroicon-o-globe-alt')->schema([
+                Text::make(__('portales.tab.help')),
+                $portals === []
+                    ? Text::make(__('portales.tab.none'))
+                    : CheckboxList::make('portals')->label(__('portales.tab.field'))->options($portals)->default([])->columns(2)->bulkToggleable(),
+            ]),
+        ]);
     }
 
     public static function action(Collaborator $collaborator): Action
