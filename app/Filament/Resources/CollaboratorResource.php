@@ -13,6 +13,7 @@ use App\Filament\Resources\CollaboratorResource\Pages\EditCollaborator;
 use App\Filament\Resources\CollaboratorResource\Pages\ListCollaborators;
 use App\Filament\Resources\CollaboratorResource\RelationManagers\AssignmentsRelationManager;
 use App\Filament\Resources\CollaboratorResource\RelationManagers\NoticesRelationManager;
+use App\Filament\Resources\CollaboratorResource\RelationManagers\SignaturesRelationManager;
 use App\Models\User;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Repeater;
@@ -21,7 +22,11 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -105,7 +110,14 @@ final class CollaboratorResource extends Resource
         $f = fn (string $k): string => __('colaboradores.fields.'.$k);
         $company = fn (Get $get): bool => $get('kind') === 'empresa';
 
-        return $schema->components([
+        $t = fn (string $k, array $r = []): string => __('colaboradores.ficha.'.$k, $r);
+        $embed = fn (string $manager, string $key): Livewire => Livewire::make($manager, fn (?Collaborator $record): array => ['ownerRecord' => $record, 'pageClass' => EditCollaborator::class])
+            ->key($key)->visible(fn (?Collaborator $record): bool => $record?->exists === true);
+
+        // Tabs like «Proveedores de servicios» (owner, 01/12/2026: the record was one long page): ?pestana=firmas opens
+        // one directly, the last one opened is remembered, and the header actions stay at the top.
+        return $schema->components([Tabs::make('ficha')->id('ficha-colaborador')->persistTab()->persistTabInQueryString('pestana')->columnSpanFull()->tabs([
+            Tab::make($t('datos'))->id('datos')->key('datos', isInheritable: false)->icon('heroicon-o-identification')->schema([
             Section::make(__('colaboradores.sections.contact'))->columns(2)->schema([
                 ToggleButtons::make('kind')->label($f('kind'))->options(CollaboratorUi::options('kinds', Collaborator::KINDS))->default('persona')->inline()->required()->live()->columnSpanFull(),
                 TextInput::make('name')->label(fn (Get $get): string => $company($get) ? $f('name_company') : $f('name'))->required()->maxLength(190),
@@ -122,7 +134,9 @@ final class CollaboratorResource extends Resource
                     TextInput::make('phone')->label($f('contact_phone'))->tel()->maxLength(32),
                 ]),
             ]),
-            Section::make(__('colaboradores.sections.contract'))->description(__('colaboradores.sections.contract_help'))->columns(2)->collapsible()->schema([
+            ]),
+            Tab::make($t('firmas'))->id('firmas')->key('firmas', isInheritable: false)->icon('heroicon-o-pencil-square')->schema([
+            Section::make(__('colaboradores.sections.contract'))->description(__('colaboradores.sections.contract_help'))->columns(2)->schema([
                 TextInput::make('address')->label(fn (Get $get): string => $company($get) ? $f('address_company') : $f('address'))->maxLength(255)->columnSpanFull(),
                 TextInput::make('mercantile_registry')->label($f('mercantile_registry'))->helperText($f('mercantile_registry_help'))->maxLength(255)->visible($company),
                 TextInput::make('agent_registry')->label($f('agent_registry'))->maxLength(80),
@@ -130,6 +144,18 @@ final class CollaboratorResource extends Resource
                 TextInput::make('representative_tax_id')->label($f('representative_tax_id'))->maxLength(32)->visible($company),
                 TextInput::make('representative_capacity')->label($f('representative_capacity'))->helperText($f('representative_capacity_help'))->maxLength(190)->visible($company)->columnSpanFull(),
             ]),
+            Section::make($t('signatures'))->visibleOn('edit')->schema([$embed(SignaturesRelationManager::class, 'ficha-firmas')]),
+            ]),
+            Tab::make($t('inmuebles'))->id('inmuebles')->key('inmuebles', isInheritable: false)->icon('heroicon-o-home-modern')->visibleOn('edit')->schema([
+                Text::make(fn (?Collaborator $record): string => filled($record?->reference_code) ? $t('code', ['code' => $record->reference_code]) : $t('code_pending')),
+                Section::make($t('assignments'))->description($t('assignments_help'))->schema([$embed(AssignmentsRelationManager::class, 'ficha-inmuebles')]),
+                CollaboratorImportUi::section(),
+            ]),
+            Tab::make($t('portales'))->id('portales')->key('portales', isInheritable: false)->icon('heroicon-o-globe-alt')->visibleOn('edit')->schema(CollaboratorImportUi::portals()),
+            Tab::make($t('avisos'))->id('avisos')->key('avisos', isInheritable: false)->icon('heroicon-o-bell')->visibleOn('edit')->schema([
+                Section::make($t('notices'))->description($t('notices_help'))->schema([$embed(NoticesRelationManager::class, 'ficha-avisos')]),
+            ]),
+            Tab::make($t('notas'))->id('notas')->key('notas', isInheritable: false)->icon('heroicon-o-user-circle')->schema([
             Section::make(__('colaboradores.sections.access'))->columns(2)->schema([
                 Select::make('owner_id')->label($f('owner'))->native(false)->searchable()
                     ->options(fn (): array => User::query()->whereHas('teams', fn (Builder $q) => $q->whereKey(CollaboratorUi::teamId()))
@@ -140,8 +166,8 @@ final class CollaboratorResource extends Resource
                     ->visibleOn('edit'),
                 Textarea::make('notes')->label($f('notes'))->helperText($f('notes_help'))->rows(3)->columnSpanFull(),
             ]),
-            CollaboratorImportUi::tabs(),   // «Importación de inmuebles» and «Portales»
-        ]);
+            ]),
+        ])]);
     }
 
     public static function table(Table $table): Table
@@ -164,9 +190,10 @@ final class CollaboratorResource extends Resource
             ->defaultSort('name');
     }
 
+    /** Shown inside the record's tabs (form()), not as a list under the form. */
     public static function getRelations(): array
     {
-        return [AssignmentsRelationManager::class, NoticesRelationManager::class, CollaboratorResource\RelationManagers\SignaturesRelationManager::class];
+        return [];
     }
 
     public static function getPages(): array

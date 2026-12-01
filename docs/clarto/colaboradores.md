@@ -60,6 +60,25 @@ CollaboratorNotices::retryOpen(): int   // programado cada 10 min
 - Respuestas entrantes: `Collaborator::findByAddress($teamId, $phone, $email)` (null si no hay exactamente uno).
 - Auditoría: `Collaborator::log($modelo, 'evento', [...])` ⇒ activity_log `colaboradores`.
 
+## Ficha del colaborador en pestañas (propietario, 01/12/2026)
+
+«La ficha del colaborador se hace eterna bajando»: ahora va en pestañas, con el estilo de «Proveedores de servicios».
+
+| Pestaña (`?pestana=`) | Contenido |
+|---|---|
+| Datos (`datos`) | Tipo, nombre, razón social, NIF, correo, WhatsApp, idioma y contactos de la empresa |
+| Acuerdo y firmas (`firmas`) | Datos para el contrato y la lista de firmas del acuerdo |
+| Inmuebles e importación (`inmuebles`) | Código de referencias (`CLn`), inmuebles asignados (con «Avisar de un interesado») e importación |
+| Portales (`portales`) | Una casilla por portal vinculado |
+| Avisos (`avisos`) | Correos y WhatsApp enviados, con su estado por canal |
+| Responsable y notas (`notas`) | Responsable interno, estado y nota interna |
+
+- `?pestana=firmas` abre esa pestaña. Sin parámetro, se abre la última usada (se guarda en el navegador).
+- Los botones de la ficha siguen arriba: «Importar ahora», «Preparar contrato», «Invitar» y «Dar de baja».
+- Las listas (inmuebles, avisos y firmas) van dentro de su pestaña y no debajo del formulario
+  (`CollaboratorResource::getRelations()` devuelve `[]`).
+- Datos y permisos no cambian. En el móvil las pestañas se desplazan en horizontal.
+
 ## Avisar de un interesado (propietario, 01/12/2026)
 
 Lo pediste así: «vincular la ficha del interesado al colaborador y decirle: oye, este está interesado en el inmueble;

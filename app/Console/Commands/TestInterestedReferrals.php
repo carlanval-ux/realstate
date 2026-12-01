@@ -167,6 +167,14 @@ final class TestInterestedReferrals extends Command
         $this->check('botón «Avisar de un interesado» en la ficha del inmueble y en la del colaborador', str_contains($fromProperty, e(__('interesados.action')))
             && str_contains($fromCollaborator, e(__('interesados.action'))));
 
+        // 4b. The collaborator's record in tabs (owner, 01/12/2026), the lists inside them, actions at the top.
+        $record = (string) \Livewire\Livewire::test(EditCollaborator::class, ['record' => $red->id])->html();
+        $tabs = array_map(fn (string $k): string => e(__('colaboradores.ficha.'.$k)), ['datos', 'firmas', 'inmuebles', 'portales', 'avisos', 'notas']);
+        $this->check('ficha del colaborador en pestañas (Datos, Acuerdo y firmas, Inmuebles e importación, Portales, Avisos, Responsable y notas), con sus listas dentro y «Importar ahora» arriba',
+            collect($tabs)->every(fn (string $tab): bool => str_contains($record, $tab)) && str_contains($record, e(__('interesados.action')))
+            && str_contains($record, e($property->title)) && str_contains($record, e(__('colaboradores.ficha.code', ['code' => (string) $red->reference_code])))
+            && str_contains($record, 'pestana'), implode(' | ', array_filter($tabs, fn (string $tab): bool => ! str_contains($record, $tab))));
+
         // 5. The button creates a new «Interesados» record and sends it.
         $assignment = CollaboratorProperty::query()->where('collaborator_id', $red->id)->where('property_id', $property->id)->firstOrFail();
         $before = InterestedReferral::query()->count();

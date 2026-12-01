@@ -20,8 +20,6 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Tabs;
-use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Str;
@@ -87,23 +85,22 @@ final class CollaboratorImportUi
     }
 
     /**
-     * Bottom of the collaborator's record: «Importación de inmuebles» and «Portales» as tabs. «Portales» lists every
-     * portal linked to the panel (config/portales.php) with one tick each, none by default (owner, 01/12/2026: a
-     * decision of the team tied to the contract; what is not ticked is never sent).
+     * «Portales» tab of the collaborator's record: every portal linked to the panel (config/portales.php) with one tick
+     * each, none by default (owner, 01/12/2026: a decision of the team tied to the contract; what is not ticked is never
+     * sent).
+     *
+     * @return list<\Filament\Schemas\Components\Component|\Filament\Forms\Components\Field>
      */
-    public static function tabs(): Tabs
+    public static function portals(): array
     {
         $portals = \App\Portals\Portals::names();
 
-        return Tabs::make('clarto_collaborator_tabs')->columnSpanFull()->visibleOn('edit')->tabs([
-            Tab::make(__('importacion.section'))->icon('heroicon-o-arrow-down-tray')->schema([self::section()]),
-            Tab::make(__('portales.tab.title'))->icon('heroicon-o-globe-alt')->schema([
-                Text::make(__('portales.tab.help')),
-                $portals === []
-                    ? Text::make(__('portales.tab.none'))
-                    : CheckboxList::make('portals')->label(__('portales.tab.field'))->options($portals)->default([])->columns(2)->bulkToggleable(),
-            ]),
-        ]);
+        return [
+            Text::make(__('portales.tab.help')),
+            $portals === []
+                ? Text::make(__('portales.tab.none'))
+                : CheckboxList::make('portals')->label(__('portales.tab.field'))->options($portals)->default([])->columns(2)->bulkToggleable(),
+        ];
     }
 
     public static function action(Collaborator $collaborator): Action
