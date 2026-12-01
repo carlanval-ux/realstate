@@ -604,6 +604,8 @@
     "The WhatsApp line is not connected (:status). An administrator can link it in Platform settings → WhatsApp.": "The WhatsApp line is not connected (:status). An administrator can link it in Platform settings → WhatsApp.",
     "WhatsApp did not accept the message: :m": "WhatsApp did not accept the message: :m",
     "Attachment": "Attachment",
+    "Voice note": "Voice note",
+    "Voice note transcribed": "Voice note transcribed",
     "Message without text": "Message without text",
     "Owner from an opportunity won in GoHighLevel": "Owner from an opportunity won in GoHighLevel",
     "Client managed by the team": "Client managed by the team",

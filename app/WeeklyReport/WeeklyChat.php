@@ -25,7 +25,8 @@ use Throwable;
  *
  * State (WeeklyUpdate::chat): state = paso | pregunta | resumen | hecho | parado; paso (0–5); raw (the six answers as
  * written); content (proposed, as WeeklyUpdate::content); original (the same by rules); asked (fields already asked
- * for); ai (true when content came from the AI); sin_ia; started_at; last_id (last message handled).
+ * for); ai (true when content came from the AI); sin_ia; started_at; last_id (last message handled); voz (a voice
+ * note's transcription waiting for the partner's «sí», VoiceNotes).
  */
 final class WeeklyChat
 {
@@ -76,7 +77,7 @@ final class WeeklyChat
     public const PER_HOUR = 30;
 
     /** Month names in Spanish, English and Turkish (with and without Turkish letters, as written) → month. */
-    private const MONTHS = ['enero' => 1, 'febrero' => 2, 'marzo' => 3, 'abril' => 4, 'mayo' => 5, 'junio' => 6, 'julio' => 7, 'agosto' => 8,
+    public const MONTHS = ['enero' => 1, 'febrero' => 2, 'marzo' => 3, 'abril' => 4, 'mayo' => 5, 'junio' => 6, 'julio' => 7, 'agosto' => 8,
         'septiembre' => 9, 'setiembre' => 9, 'octubre' => 10, 'noviembre' => 11, 'diciembre' => 12,
         'january' => 1, 'february' => 2, 'march' => 3, 'april' => 4, 'may' => 5, 'june' => 6, 'july' => 7, 'august' => 8, 'september' => 9,
         'october' => 10, 'november' => 11, 'december' => 12,
@@ -84,7 +85,7 @@ final class WeeklyChat
         'ağustos' => 8, 'agustos' => 8, 'eylül' => 9, 'eylul' => 9, 'ekim' => 10, 'kasım' => 11, 'kasim' => 11, 'aralık' => 12, 'aralik' => 12];
 
     /** Weekday names (Spanish, English, Turkish; without accents, as normal() leaves them) → ISO day. */
-    private const DAYS = ['lunes' => 1, 'martes' => 2, 'miercoles' => 3, 'jueves' => 4, 'viernes' => 5, 'sabado' => 6, 'domingo' => 7,
+    public const DAYS = ['lunes' => 1, 'martes' => 2, 'miercoles' => 3, 'jueves' => 4, 'viernes' => 5, 'sabado' => 6, 'domingo' => 7,
         'monday' => 1, 'tuesday' => 2, 'wednesday' => 3, 'thursday' => 4, 'friday' => 5, 'saturday' => 6, 'sunday' => 7,
         'pazartesi' => 1, 'sali' => 2, 'carsamba' => 3, 'persembe' => 4, 'cuma' => 5, 'cumartesi' => 6, 'pazar' => 7];
 
@@ -149,36 +150,60 @@ final class WeeklyChat
      */
     public static function process(int $updateId, int $fromId): void
     {
-        Cache::lock('informe-chat:'.$updateId, 90)->block(20, function () use ($updateId, $fromId): void {
+        $more = Cache::lock('informe-chat:'.$updateId, 90)->block(20, function () use ($updateId, $fromId): bool {
             $update = WeeklyUpdate::query()->find($updateId);
             $settings = $update ? WeeklySettings::forTeam($update->team_id) : null;
             $partner = $settings?->partner((int) $update->user_id);
             if ($update === null || ! $settings->usesAgent((int) $update->user_id) || blank($partner['whatsapp'] ?? null) || ! ClartoModules::enabled(ClartoModules::WHATSAPP)) {
-                return;
+                return false;
             }
             while (true) {
                 $chat = (array) $update->chat;
                 $after = isset($chat['last_id']) ? (int) $chat['last_id'] : $fromId - 1;
                 $message = $update->whatsappMessages()->first(fn (Communication $m): bool => (int) $m->getKey() > $after);
                 if ($message === null) {
-                    return;
+                    return false;
                 }
                 $recent = $update->whatsappMessages()->filter(fn (Communication $m): bool => $m->created_at?->gt(now()->subHour()) ?? false)->count();
+                $voice = VoiceNotes::isVoice($message);
                 if ($recent <= self::PER_HOUR) {
                     $chat = (new self($update, $partner, $settings, $chat, $message))->reply();
                 }
                 $update->forceFill(['chat' => ['last_id' => (int) $message->getKey()] + $chat])->save();
                 $update->refresh();
+                // A transcription may take most of the job's time: what came after it goes in a job of its own.
+                if ($voice && $update->whatsappMessages()->contains(fn (Communication $m): bool => (int) $m->getKey() > (int) $message->getKey())) {
+                    return true;
+                }
             }
         });
+        if ($more) {
+            dispatch(new WeeklyChatJob($updateId, $fromId));   // after the lock: a sync queue runs it right here
+        }
     }
 
     /** @return array<string, mixed> the new state */
     private function reply(): array
     {
+        if (VoiceNotes::isVoice($this->message)) {
+            return $this->voiceNote();
+        }
         $text = mb_substr(trim((string) $this->message->body), 0, 2000);
         $word = self::canon(self::normal($text));
         $state = $this->chat['state'] ?? null;
+
+        // «He entendido: …» was waiting: «sí» uses the transcription as if written, «no» drops it, anything else replaces it.
+        if (array_key_exists('voz', $this->chat)) {
+            $heard = (string) $this->chat['voz'];
+            unset($this->chat['voz']);
+            if (in_array($word, ['si', 'vale', 'ok', 'correcto', 'correct', 'dogru'], true)) {
+                [$text, $word] = [$heard, self::canon(self::normal($heard))];
+            } elseif ($word === 'no') {
+                $this->say('agente.voz.descartada');
+
+                return $this->chat;
+            }
+        }
 
         if ($word === 'parar') {
             unset($this->chat['acuerdo']);
@@ -225,6 +250,31 @@ final class WeeklyChat
             'hecho' => in_array($word, ['cambiar', 'empezar'], true) ? $this->start() : $this->alreadySent(),
             default => $this->update->status === 'enviado' ? $this->alreadySent() : $this->start(),
         };
+    }
+
+    /**
+     * A voice note: transcribed in the partner's language and shown back, with figures and dates in bold, before it is
+     * used. Off (setting or service) → asked to write it instead.
+     *
+     * @return array<string, mixed>
+     */
+    private function voiceNote(): array
+    {
+        unset($this->chat['voz']);
+        if (! $this->settings->whatsapp_voice || ! VoiceNotes::available()) {
+            $this->say('agente.voz.apagada');
+
+            return $this->chat;
+        }
+        $heard = VoiceNotes::transcribe($this->message, $this->lang);
+        if (isset($heard['texto'])) {
+            $this->chat['voz'] = $heard['texto'];
+            $this->say('agente.voz.entendido', ['texto' => VoiceNotes::highlight($heard['texto'])]);
+        } else {
+            $this->say(($heard['error'] ?? '') === 'larga' ? 'agente.voz.larga' : 'agente.voz.no_entiendo', ['max' => (string) VoiceNotes::MAX_SECONDS]);
+        }
+
+        return $this->chat;
     }
 
     // ── States ───────────────────────────────────────────────────────────────────────────────────────────────

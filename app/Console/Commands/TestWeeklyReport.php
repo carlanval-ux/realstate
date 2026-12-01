@@ -11,6 +11,7 @@ use App\Models\Communication;
 use App\Models\User;
 use App\Models\WhatsAppLine;
 use App\Modules\ClartoModules;
+use App\WeeklyReport\VoiceNotes;
 use App\WeeklyReport\WeeklyAgreement;
 use App\WeeklyReport\WeeklyChat;
 use App\WeeklyReport\WeeklyReport;
@@ -67,10 +68,23 @@ final class TestWeeklyReport extends Command
     /** What the fake OpenRouter answers: the model's text, or an HTTP status; a list = one per call, in order. */
     private string|int|array $aiReply = 500;
 
+    /** @var list<array{url: string, key: string, body: string}> every request the fake «voz» service received */
+    private array $voz = [];
+
+    /** What the fake «voz» service answers: [status, json], one per call (empty = 500). */
+    private array $vozReply = [];
+
+    /** Whether WAHA still has the audio file (it keeps it ~3 minutes); else the message is fetched again. */
+    private bool $wahaFile = true;
+
+    /** @var list<string> WAHA «one message with its media» requests */
+    private array $wahaMessage = [];
+
     public function handle(): int
     {
         config(['mail.default' => 'array', 'queue.default' => 'sync', 'app.staff_only' => false,
-            'whatsapp.url' => 'http://waha.prueba:3000', 'whatsapp.api_key' => 'clave-prueba', 'whatsapp.session' => 'default']);
+            'whatsapp.url' => 'http://waha.prueba:3000', 'whatsapp.api_key' => 'clave-prueba', 'whatsapp.session' => 'default',
+            'whatsapp.voice_url' => 'http://voz.prueba:8000', 'whatsapp.voice_key' => 'clave-voz-prueba']);
         Http::fake(function (ClientRequest $r) {
             if (str_starts_with($r->url(), 'https://openrouter.ai/api/v1/chat/completions')) {
                 $this->ai[] = $r->data();
@@ -86,6 +100,20 @@ final class TestWeeklyReport extends Command
             }
             if (str_starts_with($r->url(), 'http://waha.prueba:3000/api/sessions/')) {
                 return Http::response(['name' => 'prueba', 'status' => $this->wahaStatus]);
+            }
+            if (str_starts_with($r->url(), 'http://waha.prueba:3000/api/files/default/')) {
+                return $this->wahaFile || str_contains($r->url(), 'otra-vez') ? Http::response('OGG-FICTICIO', 200, ['Content-Type' => 'audio/ogg']) : Http::response('', 404);
+            }
+            if (preg_match('#^http://waha\.prueba:3000/api/default/chats/[^/]+/messages/[^/?]+\?downloadMedia=true$#', $r->url())) {
+                $this->wahaMessage[] = $r->url();
+
+                return Http::response(['id' => 'x', 'hasMedia' => true, 'media' => ['url' => 'http://localhost:3000/api/files/default/otra-vez.oga', 'mimetype' => 'audio/ogg; codecs=opus']]);
+            }
+            if (str_starts_with($r->url(), 'http://voz.prueba:8000/transcribir?')) {
+                $this->voz[] = ['url' => urldecode($r->url()), 'key' => $r->header('X-Voz-Clave')[0] ?? '', 'body' => $r->body()];
+                [$status, $json] = array_shift($this->vozReply) ?? [500, ['error' => 'fallo']];
+
+                return Http::response($json, $status);
             }
 
             return Http::response([], 404);   // nothing else may be called
@@ -104,8 +132,8 @@ final class TestWeeklyReport extends Command
             Auth::logout();
         }
         $stray = collect(Http::recorded())->reject(fn (array $pair) => str_starts_with($pair[0]->url(), 'http://waha.prueba:3000/')
-            || str_starts_with($pair[0]->url(), 'https://openrouter.ai/api/v1/chat/completions'))->count();
-        $this->check('ninguna llamada fuera del WAHA simulado', $stray === 0, (string) $stray);
+            || str_starts_with($pair[0]->url(), 'https://openrouter.ai/api/v1/chat/completions') || str_starts_with($pair[0]->url(), 'http://voz.prueba:8000/'))->count();
+        $this->check('ninguna llamada fuera del WAHA, la IA y el servicio de voz simulados', $stray === 0, (string) $stray);
         $this->line(sprintf('RESULT: %d passed, %d failed (mail and WhatsApp simulated; database rolled back)', $this->pass, $this->fail));
 
         return $this->fail === 0 ? self::SUCCESS : self::FAILURE;
@@ -722,6 +750,113 @@ final class TestWeeklyReport extends Command
         $path = fn (string $url): string => (string) parse_url($url, PHP_URL_PATH).'?'.parse_url($url, PHP_URL_QUERY);
         $this->check('idiomas: el formulario del panel sale en el idioma de su perfil', $this->get($path(WeeklyUpdateForm::getUrl(['semana' => $week], panel: 'admin', tenant: $team)), $emma) === 200
             && str_contains($this->lastBody, 'Open from last week') && str_contains($this->lastBody, 'Work planned this week'));
+
+        $this->voiceNotes($team, $owner, $ana, $deniz, $emma, $session, $to);
+    }
+
+    /**
+     * Phase 2: voice notes (fake WAHA file and fake «voz» service). Off by default; on, «He entendido: …» in the partner's
+     * language with figures and dates in bold, and the text is used only with their «sí».
+     */
+    private function voiceNotes(Team $team, User $owner, User $ana, User $deniz, User $emma, string $session, \Closure $to): void
+    {
+        $teamId = (int) $team->id;
+        $this->travel('2026-12-28 10:00');   // a new week: fresh conversations
+        $post = fn (string $from, string $body = '', bool $voice = false): ?Communication => Communication::query()->where('team_id', $teamId)
+            ->where('provider_id', $this->partnerWhatsApp($session, $from.'@c.us', $body, $voice)['payload']['id'])->first();
+        $run = function (?Communication $c): void {
+            if ($c !== null && filled($c->related_id)) {
+                WeeklyChat::process((int) $c->related_id, (int) $c->getKey());
+            }
+        };
+        $say = function (string $from, string $body = '', bool $voice = false) use ($post, $run, $to): string {
+            $n = count($this->whatsapp);
+            $run($post($from, $body, $voice));
+
+            return implode("\n", $to($from, $n));
+        };
+        $chat = fn (User $u): array => (array) WeeklyUpdate::query()->where(['team_id' => $teamId, 'week' => '2026-12-28', 'user_id' => $u->id])->value('chat');
+        $heard = 'La tasación de Benimaclet ya está hecha; el viernes 4 de diciembre firmo las arras de Ruzafa por 185.000 euros';
+
+        $this->check('voz: resalta cifras, horas y fechas, sin confundir nombres ni palabras', VoiceNotes::highlight("Marta firma el viernes 4 de diciembre a las 10:30 por 185.000 euros y 2,5 %, salida en Aralık'ta")
+            === "Marta firma el *viernes* *4* de *diciembre* a las *10:30* por *185.000 euros* y *2,5 %*, salida en *Aralık'ta*", VoiceNotes::highlight("Marta firma el viernes 4 de diciembre a las 10:30 por 185.000 euros y 2,5 %, salida en Aralık'ta"));
+
+        // Off by default: asked to write it, nothing sent to the service
+        $say('34600000101', 'sí');
+        $r = $say('34600000101', voice: true);
+        $c = Communication::query()->where('team_id', $teamId)->where('phone', '+34600000101')->where('direction', Communication::IN)->latest('id')->first();
+        $this->check('voz: apagada por defecto, pide que lo escriba y no llama al servicio', ! WeeklySettings::forTeam($teamId)->whatsapp_voice
+            && str_contains($r, 'Todavía no puedo escuchar notas de voz') && $this->voz === [] && VoiceNotes::isVoice($c) && ($chat($ana)['paso'] ?? null) === 0, $r.' '.$c?->body);
+
+        $this->panel($owner, $team);
+        Livewire::test(WeeklyReportSettingsPage::class)->set('data.whatsapp_voice', true)->call('save');
+        $this->check('voz: el administrador la enciende en Ajustes', WeeklySettings::forTeam($teamId)->whatsapp_voice);
+
+        // On: «He entendido» with the figures in bold; nothing saved until «sí»
+        $this->vozReply = [[200, ['texto' => $heard, 'segundos' => 12.3]]];
+        $r = $say('34600000101', voice: true);
+        $req = $this->voz[0] ?? ['url' => '', 'key' => '', 'body' => ''];
+        $c = Communication::query()->where('team_id', $teamId)->where('phone', '+34600000101')->where('direction', Communication::IN)->latest('id')->first();
+        $this->check('voz: manda el audio al servicio con su idioma, el máximo, el vocabulario y la clave', str_contains($req['url'], 'idioma=es') && str_contains($req['url'], 'max=90')
+            && str_contains($req['url'], 'vocabulario=Informe semanal de una inmobiliaria de Valencia: Valencia, Benimaclet') && $req['key'] === 'clave-voz-prueba' && $req['body'] === 'OGG-FICTICIO', json_encode($req));
+        $this->check('voz: «He entendido» con cifras y fechas en negrita y espera el «sí»', str_contains($r, "🎤 He entendido:\n«La tasación de Benimaclet ya está hecha; el *viernes* *4* de *diciembre* firmo las arras de Ruzafa por *185.000 euros*»")
+            && ($chat($ana)['paso'] ?? null) === 0 && ($chat($ana)['voz'] ?? null) === $heard, $r);
+        $this->check('voz: en Comunicaciones queda el texto con la marca de nota de voz transcrita', str_starts_with((string) $c?->body, '[🎤 ') && str_ends_with((string) $c?->body, '] '.$heard) && ! VoiceNotes::isVoice($c), (string) $c?->body);
+        $r = $say('34600000101', 'sí');
+        $this->check('voz: con el «sí» cuenta como si lo hubiera escrito', str_contains($r, 'Apuntado') && str_contains($r, '1/5')
+            && ($chat($ana)['raw']['pendientes'] ?? null) === $heard && ! array_key_exists('voz', $chat($ana)), $r);
+
+        // «no» drops it; a written answer replaces it
+        $this->vozReply = [[200, ['texto' => 'Algo mal entendido', 'segundos' => 4.0]], [200, ['texto' => 'Visitar el piso de la calle Cuva', 'segundos' => 5.0]]];
+        $say('34600000101', voice: true);
+        $r = $say('34600000101', 'no');
+        $this->check('voz: «no» la descarta y sigue en el mismo paso', str_contains($r, 'Vale, no la uso') && ($chat($ana)['paso'] ?? null) === 1 && ! isset($chat($ana)['raw']['previstos']), $r);
+        $say('34600000101', voice: true);
+        $r = $say('34600000101', 'Visitar el piso de la calle Cuba');
+        $this->check('voz: si lo escribe corregido, vale lo escrito', str_contains($r, 'Apuntado') && str_contains($r, '2/5') && ($chat($ana)['raw']['previstos'] ?? null) === 'Visitar el piso de la calle Cuba', $r);
+
+        // Too long, failing service, file already gone from WAHA
+        $this->vozReply = [[413, ['error' => 'larga', 'segundos' => 120.4]]];
+        $this->check('voz: una nota demasiado larga pide partirla o escribirla', str_contains($say('34600000101', voice: true), 'demasiado larga para mí (máximo 90 segundos)'));
+        $this->vozReply = [];
+        $this->check('voz: si el servicio falla, pide que lo escriba o la repita', str_contains($say('34600000101', voice: true), 'No he podido escuchar tu nota') && ! isset($chat($ana)['voz']));
+        $this->wahaFile = false;
+        $this->vozReply = [[200, ['texto' => 'Tasación de Patraix para el lunes', 'segundos' => 3.0]]];
+        $r = $say('34600000101', voice: true);
+        $this->wahaFile = true;
+        $this->check('voz: si WAHA ya borró el archivo, le pide ese mensaje con su audio (downloadMedia)', count($this->wahaMessage) === 1 && str_contains($this->wahaMessage[0], '/messages/false_34600000101%40c.us_')
+            && str_contains($r, 'He entendido') && str_contains($r, 'Patraix'), $r.' '.json_encode($this->wahaMessage));
+        $say('34600000101', 'no');
+
+        // A voice note and a message right after it: the second goes in a job of its own (the first may take most of the time)
+        $this->vozReply = [[200, ['texto' => 'Bloqueo con el notario', 'segundos' => 2.0]]];
+        $n = count($this->whatsapp);
+        $first = $post('34600000101', '', true);
+        $post('34600000101', 'sí');
+        $run($first);
+        $r = implode("\n", $to('34600000101', $n));
+        $this->check('voz: una nota y un «sí» seguidos se contestan los dos, en orden', str_contains($r, 'He entendido') && str_contains($r, 'Apuntado') && strpos($r, 'He entendido') < strpos($r, 'Apuntado')
+            && ($chat($ana)['raw']['en_curso'] ?? null) === 'Bloqueo con el notario', $r);
+
+        // Turkish and English partners: their language to the service and in the reply
+        $this->vozReply = [[200, ['texto' => "Benimaclet'teki ekspertiz tamamlandı, 4 Aralık Cuma günü kaparo", 'segundos' => 11.0]]];
+        $say('34600000104', 'evet');
+        $r = $say('34600000104', voice: true);
+        $this->check('voz turco: idioma tr al servicio y «Şunu anladım»', str_contains(end($this->voz)['url'], 'idioma=tr') && str_contains(end($this->voz)['url'], "Valencia'daki bir emlak ofisinin")
+            && str_contains($r, 'Şunu anladım') && str_contains($r, '*4* *Aralık* *Cuma*'), $r);
+        $this->check('voz turco: con «evet» se apunta', str_contains($say('34600000104', 'evet'), 'Not aldım') && ($chat($deniz)['raw']['pendientes'] ?? null) === "Benimaclet'teki ekspertiz tamamlandı, 4 Aralık Cuma günü kaparo");
+        $this->vozReply = [[200, ['texto' => 'The valuation in Benimaclet is done', 'segundos' => 4.0]]];
+        $say('34600000105', 'yes');
+        $r = $say('34600000105', voice: true);
+        $this->check('voz inglés: idioma en al servicio y «I understood»; con «yes» se apunta', str_contains(end($this->voz)['url'], 'idioma=en') && str_contains($r, 'I understood')
+            && str_contains($say('34600000105', 'yes'), 'Noted.') && ($chat($emma)['raw']['pendientes'] ?? null) === 'The valuation in Benimaclet is done', $r);
+
+        // Not a partner: an audio stays an attachment for the team, nothing is transcribed
+        $calls = count($this->voz);
+        $client = $post('34600000999', '', true);
+        $this->check('voz: el audio de alguien que no es socio sigue siendo un adjunto y no se transcribe', $client !== null && ! str_contains((string) $client->body, '🎤') && count($this->voz) === $calls, (string) $client?->body);
+        $this->check('voz: el audio no se guarda en ningún sitio', Communication::query()->where('team_id', $teamId)->where('body', 'like', '%OGG-FICTICIO%')->doesntExist()
+            && WeeklyUpdate::query()->where('team_id', $teamId)->where('chat', 'like', '%OGG-FICTICIO%')->doesntExist());
     }
 
     private function travel(string $madrid): void
@@ -790,11 +925,16 @@ final class TestWeeklyReport extends Command
         return $status;
     }
 
-    /** @return array<string, mixed> the WAHA «message» event, delivered signed through the real webhook route */
-    private function partnerWhatsApp(string $session, string $from, string $body): array
+    /**
+     * @param  bool  $voice  a voice note (no text, WAHA's file link as with WAHA_EVENTS_DOWNLOAD_MEDIA=true)
+     * @return array<string, mixed> the WAHA «message» event, delivered signed through the real webhook route
+     */
+    private function partnerWhatsApp(string $session, string $from, string $body, bool $voice = false): array
     {
+        $id = 'false_'.$from.'_'.Str::upper(Str::random(20));
         $event = ['id' => 'evt-'.Str::random(16), 'event' => 'message', 'session' => $session,
-            'payload' => ['id' => 'false_'.$from.'_'.Str::upper(Str::random(20)), 'timestamp' => now()->timestamp, 'from' => $from, 'fromMe' => false, 'body' => $body, 'hasMedia' => false]];
+            'payload' => ['id' => $id, 'timestamp' => now()->timestamp, 'from' => $from, 'fromMe' => false, 'body' => $body, 'hasMedia' => $voice]
+                + ($voice ? ['media' => ['url' => 'http://localhost:3000/api/files/default/'.$id.'.oga', 'mimetype' => 'audio/ogg; codecs=opus', 'filename' => null]] : [])];
         $json = (string) json_encode($event);
         app(HttpKernel::class)->handle(Request::create('/api/v1/whatsapp/webhook', 'POST', [], [], [],
             ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_X_WEBHOOK_HMAC' => hash_hmac('sha512', $json, 'hmac-prueba')], $json));
