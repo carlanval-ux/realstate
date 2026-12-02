@@ -35,5 +35,10 @@ return [
         'ayuda' => ':desde adresinden orijinal e-posta ve ekleriyle gönderilir. Bu e-postaya kaydedilir (yanıt sayılmaz).',
         'cabecera' => 'İletilen mesaj', 'etiqueta' => 'İletildi',
     ],
+    'nuevo' => [
+        'boton' => 'Yeni e-posta', 'para' => 'Alıcı (e-posta)', 'texto' => 'Mesaj', 'enviar' => 'E-postayı gönder', 'enviado' => 'E-posta gönderildi',
+        'ayuda' => ':desde adresinden e-posta alt bilginizle gönderilir. Adres bir kişiye aitse onun zaman çizelgesine kaydedilir. Bir taslak yazıp «Yapay zekâ ile yeniden yaz» düğmesine basabilirsiniz.',
+        'sin_permiso' => 'Panelden yalnızca şirket personeli e-posta gönderebilir.',
+    ],
     'archivo' => ['filtro' => 'Arşivlenenler', 'ocultos' => 'Arşivlenenler olmadan', 'solo' => 'Yalnızca arşivlenenler', 'todos' => 'Tümü (arşivlenenler dahil)'],
 ];

@@ -100,7 +100,7 @@ final class InboundMailInbox extends Page implements HasTable
     {
         $teamId = Filament::getTenant()?->getKey();
         $all = InboundMailAccess::canView(auth()->user(), $teamId);
-        $actions = [];
+        $actions = [self::composeAction($teamId)];
         foreach ($all ? array_keys(self::TRAYS) : ['mios'] as $tray) {
             $n = self::trayQuery($tray, $teamId)->whereIn('status', ['revisar', 'entrada'])->whereNull('archived_at')->count();
             $actions[] = Action::make('tray_'.$tray)->label(__('correo.bandeja.'.$tray).(in_array($tray, ['revisar', 'entrada', 'mios'], true) ? " ({$n})" : ''))
@@ -233,6 +233,23 @@ final class InboundMailInbox extends Page implements HasTable
             ->modalContent(fn (InboundMail $record) => self::preview($record))->modalSubmitAction(false)->modalCancelActionLabel(__('Close'));
     }
 
+    /** «Nuevo correo»: written from scratch (with «Volver a redactar con IA») and sent from the company address. */
+    private static function composeAction(int|string $teamId): Action
+    {
+        return Action::make('compose')->label(__('correo.nuevo.boton'))->icon('heroicon-m-envelope')->color('primary')
+            ->visible(fn () => InboundMailAccess::isTeamStaff(auth()->user(), $teamId))
+            ->modalHeading(__('correo.nuevo.boton'))
+            ->modalDescription(__('correo.nuevo.ayuda', ['desde' => (string) config('mail.from.address')]))
+            ->modalSubmitActionLabel(__('correo.nuevo.enviar'))->modalWidth('4xl')
+            ->fillForm(fn (): array => ['body' => '<p></p><p></p>'.MailSignature::htmlFor(auth()->user(), $teamId)])
+            ->schema([
+                TextInput::make('to')->label(__('correo.nuevo.para'))->email()->required()->maxLength(320),
+                TextInput::make('subject')->label(__('correo.campo.asunto'))->required()->maxLength(240),
+                self::editor('body')->label(__('correo.nuevo.texto'))->required()->hintAction(self::rewriteAction(null, $teamId)),
+            ])
+            ->action(fn (array $data) => self::attempt(fn () => InboundMails::compose($teamId, auth()->user(), (string) $data['to'], (string) $data['subject'], (string) $data['body']), __('correo.nuevo.enviado')));
+    }
+
     /** Rich-text reply with the writer's «pie de correo» already in place (also on the «Resumen» widget). */
     public static function replyAction(): Action
     {
@@ -243,7 +260,7 @@ final class InboundMailInbox extends Page implements HasTable
             ->modalSubmitActionLabel(__('correo.accion.enviar'))->modalWidth('4xl')
             ->fillForm(fn (InboundMail $record): array => ['body' => '<p></p><p></p>'.MailSignature::htmlFor(auth()->user(), $record->team_id)])
             ->schema(fn (InboundMail $record): array => [
-                self::editor('body')->label(__('correo.campo.respuesta'))->required()->helperText(__('correo.respuesta.cita_ayuda'))->hintAction(self::rewriteAction($record)),
+                self::editor('body')->label(__('correo.campo.respuesta'))->required()->helperText(__('correo.respuesta.cita_ayuda'))->hintAction(self::rewriteAction($record, $record->team_id)),
                 Section::make(__('correo.respuesta.original'))->schema([Html::make(self::original($record))])->collapsible()->compact(),
             ])
             ->action(fn (InboundMail $record, array $data) => self::attempt(fn () => InboundMails::reply($record, auth()->user(), (string) $data['body']), __('correo.aviso.enviado')));
@@ -253,16 +270,16 @@ final class InboundMailInbox extends Page implements HasTable
      * «Volver a redactar con IA» (next to the reply editor): a version of the text written, in the tone chosen, that can be
      * generated again; «Usar esta versión» puts it in the editor (the person still reviews and sends it).
      */
-    private static function rewriteAction(InboundMail $mail): Action
+    private static function rewriteAction(?InboundMail $mail, int|string $teamId): Action
     {
         $tones = collect(ReplyRewriter::TONES)->mapWithKeys(fn (string $t) => [$t => __('correo.ia.tonos.'.$t)])->all();
 
         return Action::make('rewrite')->label(__('correo.ia.boton'))->icon('heroicon-m-sparkles')->color('primary')
             ->modalHeading(__('correo.ia.titulo'))->modalDescription(__('correo.ia.ayuda'))->modalWidth('3xl')->modalSubmitActionLabel(__('correo.ia.usar'))
-            ->fillForm(function (RichEditor $component) use ($mail): array {
+            ->fillForm(function (RichEditor $component) use ($mail, $teamId): array {
                 $state = $component->getState();
                 $html = is_array($state) ? RichContentRenderer::make($state)->toHtml() : (string) $state;
-                [$draft, $signed] = ReplyRewriter::withoutSignature(InboundMails::htmlToText($html), InboundMails::htmlToText(MailSignature::htmlFor(auth()->user(), $mail->team_id)));
+                [$draft, $signed] = ReplyRewriter::withoutSignature(InboundMails::htmlToText($html), InboundMails::htmlToText(MailSignature::htmlFor(auth()->user(), $teamId)));
 
                 return ['draft' => $draft, 'signed' => $signed, 'tone' => 'profesional', 'proposal' => self::propose($mail, $draft, 'profesional') ?? ''];
             })
@@ -276,11 +293,11 @@ final class InboundMailInbox extends Page implements HasTable
                         ->action(fn (Get $get, Set $set) => $set('proposal', self::propose($mail, (string) $get('draft'), (string) $get('tone'), (string) $get('proposal')) ?? $get('proposal')))),
             ])
             ->action(fn (array $data, Set $set) => $set('body', ReplyRewriter::toHtml((string) $data['proposal'])
-                .(($data['signed'] ?? false) ? '<p></p>'.MailSignature::htmlFor(auth()->user(), $mail->team_id) : '')));
+                .(($data['signed'] ?? false) ? '<p></p>'.MailSignature::htmlFor(auth()->user(), $teamId) : '')));
     }
 
     /** A proposal from the AI, or null with a warning (not configured, no quota, error): the text stays as it was. */
-    private static function propose(InboundMail $mail, string $draft, string $tone, ?string $previous = null): ?string
+    private static function propose(?InboundMail $mail, string $draft, string $tone, ?string $previous = null): ?string
     {
         try {
             return ReplyRewriter::rewrite($mail, $draft, $tone, $previous);

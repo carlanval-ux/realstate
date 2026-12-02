@@ -557,6 +557,29 @@ final class InboundMails
     }
 
     /**
+     * «Nuevo correo»: an e-mail written from scratch by team staff, sent like a reply (outgoing mail, info@clarto.es) and
+     * logged as a communication — of the contact too when the address belongs to one.
+     */
+    public static function compose(int|string $teamId, Authenticatable $user, string $to, string $subject, string $content): Communication
+    {
+        throw_unless(InboundMailAccess::isTeamStaff($user, $teamId), new RuntimeException(__('correo.nuevo.sin_permiso')));
+        $to = filter_var(Str::lower(trim($to)), FILTER_VALIDATE_EMAIL) ?: throw new RuntimeException(__('The recipient is not a valid e-mail address.'));
+        $html = $content === strip_tags($content) ? nl2br(e(trim($content)), false) : self::sanitize($content);
+        $text = self::htmlToText($html);
+        throw_if($text === '', new RuntimeException(__('The message is empty.')));
+        $partyId = Communications::partyFor($teamId, null, $to);
+        $party = $partyId !== null ? Party::query()->forTeam($teamId)->find($partyId) : null;
+
+        $c = Communications::send($teamId, $party, 'email', $to, $text, [
+            'subject' => Str::limit(trim($subject) ?: __('correo.sin_asunto'), 240), 'user_id' => $user->getAuthIdentifier(), 'source' => 'correo',
+            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.'</div>',
+        ]);
+        throw_if($c->status === 'error', new RuntimeException(__('correo.error.envio', ['e' => (string) $c->error])));
+
+        return $c;
+    }
+
+    /**
      * «Responder»: e-mail to the sender through the panel's outgoing mail (Platform settings → Outgoing mail), logged as a
      * communication of this message (and of the contact's timeline when there is one). The MessageSending listener adds
      * In-Reply-To / References, so the answer threads in the client's mailbox and their next answer comes back here.

@@ -84,6 +84,11 @@ return [
         'ayuda' => 'Se envía desde :desde con el correo original y sus adjuntos. Queda anotado en este correo (no cuenta como respuesta).',
         'cabecera' => 'Mensaje reenviado', 'etiqueta' => 'Reenviado',
     ],
+    'nuevo' => [
+        'boton' => 'Nuevo correo', 'para' => 'Para (correo electrónico)', 'texto' => 'Mensaje', 'enviar' => 'Enviar correo', 'enviado' => 'Correo enviado',
+        'ayuda' => 'Se envía desde :desde con tu pie de correo. Queda en la cronología del contacto si esa dirección es de uno. Puedes escribir un borrador y pulsar «Volver a redactar con IA».',
+        'sin_permiso' => 'Solo el personal de la empresa puede enviar correos desde el panel.',
+    ],
     'archivo' => ['filtro' => 'Archivados', 'ocultos' => 'Sin los archivados', 'solo' => 'Solo los archivados', 'todos' => 'Todos (también archivados)'],
     'papelera' => ['eliminado' => 'En la papelera desde', 'se_borra' => 'Se borra para siempre el :fecha',
         'confirmar' => 'Va a la papelera: desde allí puedes recuperarlo durante :dias días. Después se borra para siempre, con sus adjuntos.'],
