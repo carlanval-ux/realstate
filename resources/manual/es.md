@@ -237,7 +237,8 @@ nuevo para sustituirlo.
 
 * **Resumen**: código, contacto, canal e idioma preferidos, inmuebles, encargos activos y, en naranja, lo que falta
   por completar.
-* **Comunicaciones**, **Datos y contactos**, **Direcciones** y **Facturación** (forma de pago, titular, IBAN, BIC).
+* **Comunicaciones**, **WhatsApp** (la conversación tipo chat, ver «Ventana de WhatsApp en la ficha»), **Datos y
+  contactos**, **Direcciones** y **Facturación** (forma de pago, titular, IBAN, BIC).
 * **Inmuebles**, **Encargos**, **Firmas** y **Valoraciones**, con enlace a cada ficha. Un inmueble aparece aquí
   cuando el propietario está en su encargo, en su valoración o en su captación de GoHighLevel.
 * **Documentos** (ver «Documentos de clientes e inmuebles») y **Albaranes**.
@@ -309,6 +310,9 @@ de los colaboradores pasa a GoHighLevel.
 En su ficha están **Inmuebles**, con sus asignaciones y el botón **Asignar inmueble** (se busca por título), y
 **Avisos**: cada correo y WhatsApp enviado, con su estado (**Enviado**, **Enviado en parte**, **Error**…) y
 **Reintentar**.
+
+En la pestaña **WhatsApp** de su ficha está la conversación con el colaborador (también lo que le ha escrito el
+asistente de solicitudes) y puedes contestarle desde ahí (ver «Ventana de WhatsApp en la ficha»).
 
 ### En el inmueble: pestaña Colaboradores
 
@@ -1076,6 +1080,26 @@ en **Contactos → WhatsApp por vincular**, donde se elige el cliente o se desca
 
 **Finalidad**: los mensajes de servicio (visitas, cobros, contratos, incidencias, firmas) se pueden enviar siempre;
 los **comerciales** solo a clientes que hayan dado su **consentimiento**. Cada empresa ve solo sus conversaciones.
+
+### Ventana de WhatsApp en la ficha
+
+En la ficha de cada cliente (sección **WhatsApp** debajo del formulario del contacto, y pestaña **WhatsApp** en la
+ficha del propietario) y en la ficha de cada **colaborador externo** (pestaña **WhatsApp**) tienes la conversación de
+WhatsApp con esa persona, como en el móvil:
+
+* Sus mensajes a la izquierda y los del equipo a la derecha, por orden y separados por días. Cada uno lleva la hora y,
+  los tuyos, quién lo envió (tu nombre, o **Asistente de solicitudes** si lo escribió el asistente) y su estado:
+  ✓ **Enviado**, ✓✓ **Entregado**, ✓✓ en azul **Leído** o ⚠ **No enviado** con el motivo.
+* Escribe abajo y pulsa **Enviar** (o Intro; Mayús + Intro para cambiar de línea). Sale por la línea de WhatsApp del
+  equipo como **mensaje de servicio** y queda también en **Comunicaciones**.
+* La ventana se actualiza sola cada pocos segundos mientras la tienes a la vista: no hace falta recargar.
+* Se escribe al **teléfono** de la ficha del cliente o al **WhatsApp** de la ficha del colaborador (pestaña
+  **Datos**). Si no hay número, la ventana te avisa.
+* Arriba ves el estado de la línea del equipo. Si no está conectada, el mensaje queda como **No enviado**: cuando
+  se conecte, pulsa **Enviar** otra vez y sale el mismo mensaje (nunca dos veces).
+
+Solo la ve el personal de la empresa: los colaboradores no la tienen en su panel. Los mensajes con colaboradores
+**no pasan a GoHighLevel**.
 
 Hoy: los **SMS** están simulados (no llegan al móvil) hasta que se active el proveedor; los **correos** salen del
 buzón de salida (**Proveedores de servicios → Correo**). Las respuestas por correo llegan a ese buzón y, con **Correo entrante** activado, el

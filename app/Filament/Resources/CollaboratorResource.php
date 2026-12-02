@@ -8,6 +8,7 @@ use App\Collaborators\Collaborations;
 use App\Collaborators\Collaborator;
 use App\Filament\Collaborators\CollaboratorImportUi;
 use App\Filament\Collaborators\CollaboratorUi;
+use App\Filament\Communications\WhatsAppChatUi;
 use App\Filament\Resources\CollaboratorResource\Pages\CreateCollaborator;
 use App\Filament\Resources\CollaboratorResource\Pages\EditCollaborator;
 use App\Filament\Resources\CollaboratorResource\Pages\ListCollaborators;
@@ -135,6 +136,7 @@ final class CollaboratorResource extends Resource
                 ]),
             ]),
             ]),
+            WhatsAppChatUi::collaboratorTab(),
             Tab::make($t('firmas'))->id('firmas')->key('firmas', isInheritable: false)->icon('heroicon-o-pencil-square')->schema([
             Section::make(__('colaboradores.sections.contract'))->description(__('colaboradores.sections.contract_help'))->columns(2)->schema([
                 TextInput::make('address')->label(fn (Get $get): string => $company($get) ? $f('address_company') : $f('address'))->maxLength(255)->columnSpanFull(),
