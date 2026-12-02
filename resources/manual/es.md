@@ -35,6 +35,10 @@ sencillos: «factura» encuentra **Albaranes**; «piso», **Inmuebles**; «inqui
 las pantallas que usted puede abrir. Con el menú plegado, pulse la lupa; en el móvil, abra antes el menú con el botón
 de arriba a la izquierda. **Esc** borra lo escrito.
 
+**Enlaces del manual.** Las rutas del menú que aparecen en negrita (por ejemplo **Contactos → Colaboradores**) son
+enlaces: púlselas para abrir esa pantalla y comprobarlo o hacerlo en ese momento. Los apartados que tratan de una
+pantalla llevan debajo del título el enlace **Ir a…**. Solo se enlazan las pantallas que usted puede abrir.
+
 **Buscar.** El buscador de arriba encuentra inmuebles, contactos y más por nombre o referencia y, al final, los
 apartados de este **Manual de uso** que hablan de lo que ha escrito. Pulse uno para abrir el manual en ese punto.
 
@@ -117,6 +121,14 @@ En la ficha, pestaña **Textos públicos**, hay una pestaña por idioma: **Espa�
 **Valencià**. Cada una tiene **Título**, **Descripción corta**, **Descripción larga**, **Título SEO** y **Descripción SEO**.
 
 * El **castellano** es el original. Lo que falta en inglés, turco o valenciano se muestra en castellano.
+
+### Destacados y etiquetas de la web
+
+En la misma pestaña **Textos públicos**, bloque **En la web**:
+
+* **Destacado**: el inmueble sale el primero en el listado de clarto.es.
+* **Etiquetas en la web**: distintivos que se ven en la ficha y por los que se puede filtrar el listado, por ejemplo
+  **Especial inversores**. Salen traducidas en cada idioma y la web puede filtrar por ellas.
 
 ### Traducción automática
 
@@ -349,8 +361,16 @@ el **Documento de la autorización** (PDF o imagen), que se guarda en privado.
   puede tardar varios minutos.
 * Debajo verá la **Última importación**: estado (**Correcta**, **Parcial**, **Error**…) y recuentos (leídos, nuevos,
   actualizados, retirados, fotos…).
-* Los inmuebles importados entran como **Borrador**: no salen en clarto.es hasta que el equipo publique cada ficha.
-  Quedan asignados al colaborador como **Aportado por el colaborador**, sin avisarle.
+* Los inmuebles importados entran como **Borrador**: no salen en clarto.es hasta que el equipo publique cada ficha,
+  salvo que esté activada la **Publicación automática** (ver abajo). Quedan asignados al colaborador como **Aportado
+  por el colaborador**, sin avisarle.
+* **Municipio y zona**: vale el nombre en castellano o en valenciano («Sagunto/Sagunt»); un municipio que en realidad
+  es una zona («Puerto de Sagunto») se guarda como esa zona de su ciudad, y si el municipio o la zona no existen se
+  crean. La siguiente importación corrige los ya importados.
+* **Tipo**: si el anuncio no lo trae, se deduce del título y la descripción (lo que se nombra primero). Hay tipos
+  propios **Plaza de garaje** y **Trastero**. Si se equivoca en uno concreto, corríjalo a mano en ese inmueble. Un local
+  que el colaborador ofrece para cambio de uso lleva entre sus características **Posibilidad de cambio de uso a
+  vivienda, sujeta a licencia municipal**.
 * Cada importación cambia solo lo que ha cambiado en el anuncio original. Se respeta lo que el equipo haya editado
   en los demás campos.
 * Las fotos siguen el orden del anuncio (la primera es la portada). Las que suba el equipo se conservan, detrás.
@@ -372,6 +392,25 @@ el **Documento de la autorización** (PDF o imagen), que se guarda en privado.
   agua del colaborador**. Compare cada foto con su original y pulse **Aprobar**, **Descartar** o **Aprobar todas**.
   El original se guarda siempre en privado.
 * Cuando haya revisado todo, pulse **Marcar como revisado**.
+
+### Publicación automática
+
+En la sección **Importación de inmuebles** de la ficha del colaborador, la casilla **Publicar automáticamente** hace
+que sus inmuebles se publiquen y se retiren solos, sin revisión del equipo. Cada inmueble importado se publica cuando:
+
+* **Sus fotos están listas.** Con **Autoriza a retirar sus marcas de agua de las fotos** marcado, todas las fotos se
+  limpian con IA y se aprueban solas, con las marcas de CLARTO. Una foto que no se pueda limpiar no se publica nunca, y
+  el inmueble necesita al menos una foto pública.
+* **Sus textos son de CLARTO.** La IA redacta título, descripciones y SEO propios a partir de los datos (nunca copia
+  el texto del colaborador) y los traduce al inglés, al turco y al valenciano antes de publicar.
+
+Si falta algo (la IA sin cupo, una foto que falló), se vuelve a intentar tras cada importación; con la IA agotada,
+espera una hora. Si el anuncio desaparece del origen, el inmueble se retira igual que siempre.
+
+**Aviso al publicarse.** Cuando un inmueble se publica solo, el **Responsable interno** del colaborador (o, si no hay,
+el dueño del equipo) recibe una vez un WhatsApp por la línea del panel (o un correo si no tiene WhatsApp en el
+**Informe semanal de socios**) con la referencia, el
+enlace a la ficha del panel y el de la web. Revíselo cuando pueda y corrija a mano lo que haga falta.
 
 ## Albaranes
 
@@ -687,7 +726,9 @@ Sirve para preparar un documento con los datos del expediente y enviarlo a firma
 **Estado** (**Borrador**, **Activo** o **Retirado**), **Nivel de firma** (**Firma electrónica simple** o **Firma
 electrónica avanzada**), **Origen** (**Plantilla de DocuSeal** o **PDF subido**) y campos que se rellenan solos con los
 datos del propietario, del inmueble o del encargo. Al enviar solo se pueden elegir los **Activos**. Un formulario ya
-usado no se cambia: pulse **Nueva versión**. **Vista previa** descarga cómo queda.
+usado no se cambia: pulse **Nueva versión**. **Vista previa** descarga cómo queda. **Eliminar** borra una versión que
+nunca se ha enviado a firmar (por ejemplo, una prueba o un borrador que sobra); las que ya se usaron no se pueden borrar,
+porque son el registro de lo que se firmó: retírelas.
 
 **Preparar y enviar.** Pulse **Preparar documento para firma** en la pestaña **Firmas** del inmueble o de la ficha 360
 del propietario, en el encargo o en **Encargos y documentos → Firmas**.
@@ -773,6 +814,10 @@ de entrada), **Google** y **pisos.com**. Solo la ven los administradores.
 * **Probar conexión** comprueba con lo guardado que el proveedor acepta las claves, sin enviar nada (en el correo
   inicia sesión pero no manda ningún mensaje). Guarda antes de probar. SMS y Google no tienen prueba: un SMS de prueba
   sería un envío real, y Google se prueba entrando con **Continuar con Google**.
+* **IA**: además del proveedor principal (OpenRouter), puedes guardar una **Clave de API de OpenCode (alternativa)** y
+  su **Modelo de OpenCode (alternativa)**. Si el principal se queda sin cupo o responde vacío, el panel prueba OpenCode
+  antes del modelo de pago. Desde aquí solo funcionan los modelos de pago o los de tu plan de OpenCode, no sus modelos
+  gratuitos. **Probar conexión** comprueba las dos.
 * **Registro de cambios** (al final de cada pestaña): quién cambió qué y cuándo. De las claves solo apunta «clave
   sustituida», nunca la clave.
 * La línea de WhatsApp (código QR, número, textos) se sigue vinculando en **Ajustes → WhatsApp**; en la pestaña

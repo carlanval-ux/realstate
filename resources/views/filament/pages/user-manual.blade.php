@@ -27,6 +27,8 @@
         .dark .cl-manual__body th, .dark .cl-manual__body td { border-color: var(--gray-700); }
         .cl-manual__body code { font-size: .85em; }
         .cl-manual__body a { color: var(--primary-600); text-decoration: underline; }
+        .cl-manual__go { margin-top: -.25rem !important; font-size: .85rem; }
+        .cl-manual__go a { text-decoration: none; font-weight: 600; }
         .cl-manual__toc a.is-current { color: var(--primary-600); font-weight: 600; }
         .cl-manual__node { display: flex; flex-direction: column; gap: .3rem; }
         .cl-manual__caret { display: inline-block; width: .9rem; transition: transform .15s; }

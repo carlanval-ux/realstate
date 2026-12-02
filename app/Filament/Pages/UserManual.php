@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Collaborators\CollaboratorAccess;
+use App\Filament\PanelScreens;
 use App\Modules\ClartoModules;
 use App\Processes\Assistant\Text;
 use Filament\Pages\Page;
@@ -23,7 +24,6 @@ class UserManual extends Page
 {
     /** '' = the staff manual; otherwise the file prefix of another audience's manual. */
     public const MANUAL = '';
-
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-book-open';
 
     protected static ?string $slug = 'manual';
@@ -51,13 +51,66 @@ class UserManual extends Page
      */
     public function manual(): array
     {
+        $screens = PanelScreens::forCurrentUser();
         return array_map(fn (array $section): array => [
             'id' => $section['id'],
             'title' => $section['title'],
             'children' => preg_match_all('/^### (.+)$/m', $section['markdown'], $m) > 0
                 ? array_map(fn (string $t): array => ['id' => self::anchor(trim($t)), 'title' => trim(strip_tags(Str::inlineMarkdown(trim($t))))], $m[1]) : [],
-            'html' => (string) preg_replace_callback('/<h([23])>(.*?)<\/h\1>/', fn (array $m): string => '<h'.$m[1].' id="'.self::anchor($m[2]).'">'.$m[2].'</h'.$m[1].'>', self::html($section['markdown'])),
+            'html' => self::linkScreens((string) preg_replace_callback('/<h([23])>(.*?)<\/h\1>/', fn (array $m): string => '<h'.$m[1].' id="'.self::anchor($m[2]).'">'.$m[2].'</h'.$m[1].'>', self::html($section['markdown'])), $screens),
         ], static::sections());
+    }
+
+    /**
+     * Links what the manual names to the screen itself, among those this person may open: a menu path in bold
+     * («**Contactos → Colaboradores → Nuevo colaborador**», its last step that is a screen) or a bold right after «menú»,
+     * and, under a heading titled like a screen («Solicitudes de inmuebles»), a link «Ir a…». Bold words alone are
+     * left as they are: they are often a tab or a field with a screen's name («pestaña **Albaranes**»).
+     *
+     * @param  list<array{label: string, group: string, url: string}>  $screens
+     */
+    public static function linkScreens(string $html, array $screens): string
+    {
+        if ($screens === []) {
+            return $html;
+        }
+        $html = (string) preg_replace_callback('/(men[uú] )?<strong>([^<]*)<\/strong>/u', function (array $m) use ($screens): string {
+            $steps = array_map('trim', explode('→', html_entity_decode($m[2])));
+            $screen = $m[1] !== '' || count($steps) > 1 ? self::screenFor($steps, $screens) : null;
+
+            return $screen === null ? $m[0] : $m[1].'<a href="'.e($screen['url']).'" class="cl-manual__screen"><strong>'.$m[2].'</strong></a>';
+        }, $html);
+
+        return (string) preg_replace_callback('/<h([23]) id="[^"]*">(.*?)<\/h\1>/', function (array $m) use ($screens): string {
+            $title = trim((string) preg_replace('/^[\d.]+\s*/', '', html_entity_decode(strip_tags($m[2]))));
+            $screen = self::screenFor([$title], $screens);
+
+            return $screen === null ? $m[0]
+                : $m[0].'<p class="cl-manual__go"><a href="'.e($screen['url']).'">'.e(__('Go to :screen', ['screen' => $screen['label']])).' →</a></p>';
+        }, $html);
+    }
+
+    /**
+     * The screen named by the last step of a path that is a screen's label; when two screens share it, the one in a
+     * group the path names.
+     *
+     * @param  list<string>  $steps
+     * @param  list<array{label: string, group: string, url: string}>  $screens
+     * @return array{label: string, group: string, url: string}|null
+     */
+    private static function screenFor(array $steps, array $screens): ?array
+    {
+        $folded = array_map(fn (string $s): string => Text::fold($s), $steps);
+        foreach (array_reverse($folded, true) as $i => $step) {
+            $found = array_values(array_filter($screens, fn (array $s): bool => Text::fold($s['label']) === $step));
+            if ($found !== []) {
+                $before = array_slice($folded, 0, $i);
+
+                return collect($found)->first(fn (array $s): bool => in_array(Text::fold($s['group']), $before, true)) ?? $found[0];
+            }
+        }
+
+        return null;
     }
 
     /**
