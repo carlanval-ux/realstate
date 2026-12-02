@@ -172,6 +172,17 @@ return [
         'cerrada' => 'La búsqueda :referencia ya está cerrada, así que no puedo guardar nada más. ¡Gracias! Te escribiremos con las próximas.',
         'semanas' => '{1} 1 semana|[2,*] :count semanas',
         'dias' => '{1} 1 día|[2,*] :count días',
+        'columna' => 'Asistente de WhatsApp',
+        'pausar' => 'Pausar seguimiento',
+        'reanudar' => 'Reanudar seguimiento',
+        'pausado_por' => 'Seguimiento semanal pausado por el equipo',
+        'reanudado_por' => 'Seguimiento semanal reanudado por el equipo',
+        'hasta' => 'hasta el :fecha',
+        'estado' => [
+            'interes' => 'Esperando si le interesa', 'disponible' => '¿Tiene algo ahora?', 'enlaces' => 'Esperando enlaces o fotos',
+            'conseguir' => '¿Puede conseguirlo?', 'plazo' => 'Esperando su plazo', 'seguimiento' => 'Seguimiento semanal', 'cerrada' => 'Terminado',
+            'pausa_manual' => 'En pausa (por el equipo)', 'pausa_entregado' => 'En pausa: su propuesta está en estudio',
+        ],
         'aviso_asunto' => 'Novedad de :colaborador por WhatsApp',
         'aviso' => ":colaborador ha contestado por WhatsApp a la solicitud :referencia (:titulo):\n:que\n\nÁbrela aquí: :url",
         'que' => [

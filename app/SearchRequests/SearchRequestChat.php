@@ -111,7 +111,12 @@ final class SearchRequestChat
 
     /**
      * Scheduled with the deadlines: the weekly «¿novedades?» while the collaborator's committed time lasts; when it
-     * ends, their part is closed and the person in charge told. Conversations of closed requests just end.
+     * ends, their part is closed and the person in charge told. It pauses (owner's rule) while:
+     * - the team paused it by hand («Pausar seguimiento»);
+     * - a property they delivered is being studied (proposal «encaja» new / under study / selected): resumes if discarded;
+     * - they keep sending information or documents (any answer, by any channel, in the last week): the question and
+     *   the closing wait a week from the last one.
+     * The deal closed (request covered, closed or expired) ends every conversation.
      */
     public static function followUps(): int
     {
@@ -123,6 +128,13 @@ final class SearchRequestChat
                 $recipient->forceFill(['chat' => ['estado' => 'cerrada'] + $chat])->save();
 
                 continue;
+            }
+            if (self::pause($recipient) !== null) {
+                continue;
+            }
+            $lastNews = $recipient->responses()->max('created_at');
+            if ($lastNews !== null && Carbon::parse($lastNews)->gt(now()->subDays(self::WEEK_DAYS))) {
+                continue;   // information is coming in: no question, no closing this week
             }
             $self = new self($recipient, 'solicitud-chat:'.$recipient->getKey().':'.now()->toDateString());
             if (filled($chat['hasta'] ?? null) && now()->gt(Carbon::parse($chat['hasta']))) {
@@ -138,6 +150,59 @@ final class SearchRequestChat
         }
 
         return $sent;
+    }
+
+    /**
+     * Why the weekly follow-up is on hold: «manual» (the team paused it), «entregado» (a property they delivered is
+     * being studied), or null.
+     */
+    public static function pause(SearchRequestRecipient $recipient): ?string
+    {
+        return match (true) {
+            ! empty($recipient->chat['pausado']) => 'manual',
+            $recipient->responses()->where('kind', 'encaja')->whereIn('status', ['nueva', 'en_estudio', 'seleccionada'])->exists() => 'entregado',
+            default => null,
+        };
+    }
+
+    /** The team pauses or resumes the weekly follow-up of one collaborator (the conversation still answers them). */
+    public static function setPaused(SearchRequestRecipient $recipient, bool $paused, ?\Illuminate\Contracts\Auth\Authenticatable $user): void
+    {
+        $chat = (array) $recipient->chat;
+        $recipient->forceFill(['chat' => ['pausado' => $paused] + ($paused ? [] : ['semanal' => now()->toIso8601String()]) + $chat])->save();
+        $recipient->request->log('asistente', ['colaborador' => $recipient->collaborator?->name,
+            'aviso' => __('solicitudes.chat.'.($paused ? 'pausado_por' : 'reanudado_por'))], $user?->getAuthIdentifier());
+    }
+
+    /**
+     * Answered from the panel, the private link or by e-mail while the assistant was asking: the conversation follows
+     * (no more «¿te interesa?» to someone who already proposed something or said no).
+     */
+    public static function answeredElsewhere(SearchRequestRecipient $recipient, SearchRequestResponse $response): void
+    {
+        $chat = (array) $recipient->chat;
+        if (! self::isWaiting($recipient) || $response->channel === 'whatsapp' || ! in_array($response->kind, SearchRequestResponse::KINDS, true) || $response->kind === 'aclaraciones') {
+            return;
+        }
+        $recipient->forceFill(['chat' => match ($response->kind) {
+            'no_puede' => ['estado' => 'cerrada'],
+            default => ['estado' => 'seguimiento', 'semanal' => now()->toIso8601String(), 'preguntado' => now()->toIso8601String()]
+                + (($chat['estado'] ?? null) === 'seguimiento' ? [] : ['hasta' => now()->addDays(self::MAX_DAYS)->toIso8601String()]),
+        } + $chat])->save();
+    }
+
+    /** What the staff see in «Seguimiento por colaborador». */
+    public static function label(SearchRequestRecipient $recipient): string
+    {
+        $state = $recipient->chat['estado'] ?? null;
+        if ($state === null) {
+            return '—';
+        }
+        $pause = self::isWaiting($recipient) ? self::pause($recipient) : null;
+
+        return $pause !== null ? __('solicitudes.chat.estado.pausa_'.$pause)
+            : __('solicitudes.chat.estado.'.$state).($state === 'seguimiento' && filled($recipient->chat['hasta'] ?? null)
+                ? ' · '.__('solicitudes.chat.hasta', ['fecha' => Carbon::parse($recipient->chat['hasta'])->timezone('Europe/Madrid')->format('d/m/Y')]) : '');
     }
 
     /** @return array<string, mixed> the new state */

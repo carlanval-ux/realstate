@@ -168,6 +168,17 @@ return [
         'cerrada' => ':referencia araması zaten kapandı, başka bir şey kaydedemem. Teşekkürler! Sonraki aramalarda size yazacağız.',
         'semanas' => ':count hafta',
         'dias' => ':count gün',
+        'columna' => 'WhatsApp asistanı',
+        'pausar' => 'Takibi duraklat',
+        'reanudar' => 'Takibi sürdür',
+        'pausado_por' => 'Haftalık takip ekip tarafından duraklatıldı',
+        'reanudado_por' => 'Haftalık takip ekip tarafından sürdürüldü',
+        'hasta' => ':fecha tarihine kadar',
+        'estado' => [
+            'interes' => 'İlgi bekleniyor', 'disponible' => 'Şu an bir şey var mı?', 'enlaces' => 'Bağlantı ya da fotoğraf bekleniyor',
+            'conseguir' => 'Bulabilir mi?', 'plazo' => 'Süresi bekleniyor', 'seguimiento' => 'Haftalık takip', 'cerrada' => 'Bitti',
+            'pausa_manual' => 'Duraklatıldı (ekip)', 'pausa_entregado' => 'Duraklatıldı: önerisi inceleniyor',
+        ],
         'aviso_asunto' => ':colaborador WhatsApp üzerinden yanıt verdi',
         'aviso' => ":colaborador, :referencia (:titulo) talebine WhatsApp üzerinden yanıt verdi:\n:que\n\nBuradan açın: :url",
         'que' => [
