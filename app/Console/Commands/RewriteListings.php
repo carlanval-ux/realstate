@@ -45,14 +45,23 @@ final class RewriteListings extends Command
                 $this->line($property->reference().': '.$property->title);
                 $done++;
             } elseif (Cache::has(AutoPublish::AI_PAUSED)) {
-                $this->warn('Sin cupo de IA: vuelve a lanzarlo más tarde y seguirá donde lo dejó.');
+                $this->warn($property->reference().': '.$this->reason((int) $id).' — sin cupo en ninguna IA (OpenRouter, OpenCode ni la de pago): vuelve a lanzarlo más tarde y seguirá donde lo dejó.');
                 break;
             } else {
-                $this->warn($property->reference().': no se ha podido reescribir.');
+                $this->warn($property->reference().': no se ha podido reescribir: '.$this->reason((int) $id));
             }
         }
         $this->info(($this->option('dry-run') ? 'Por reescribir: ' : 'Reescritos: ').$done);
 
         return self::SUCCESS;
+    }
+
+    /** What the AI answered last for this listing (AutoPublish::rewrite logs it). */
+    private function reason(int $propertyId): string
+    {
+        $last = \Spatie\Activitylog\Models\Activity::query()->where('log_name', 'colaboradores')->where('event', 'publicacion_automatica_pendiente')
+            ->where('subject_id', $propertyId)->where('created_at', '>=', now()->subMinutes(10))->latest('id')->first();
+
+        return (string) ($last?->getExtraProperty('motivo') ?? 'motivo desconocido');
     }
 }

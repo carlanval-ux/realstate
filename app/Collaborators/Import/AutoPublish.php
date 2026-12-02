@@ -259,6 +259,7 @@ final class AutoPublish implements ShouldQueue
             }
         } catch (AiQuotaExceeded $e) {
             Cache::put(self::AI_PAUSED, true, now()->addHour());
+            Collaborator::log($property, 'publicacion_automatica_pendiente', ['motivo' => $e->getMessage()]);
         } catch (AiUnavailable $e) {
             Collaborator::log($property, 'publicacion_automatica_pendiente', ['motivo' => $e->getMessage()]);
         } finally {

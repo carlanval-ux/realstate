@@ -204,7 +204,8 @@ final class TestClartoModules extends Command
         $emptyOn = null;   // a language the free model answers with nothing (the paid fallback must step in)
         $quotaOn = null;   // a language whose request answers «credits used up» (HTTP 402), to test the complete-or-nothing rule
         $perDay = false;   // OpenRouter answers «free-models-per-day» (the daily cap of its free models)
-        Http::fake(['openrouter.ai/api/v1/chat/completions' => function ($request) use (&$calls, $answers, &$quotaOn, &$emptyOn, &$perDay) {
+        $proseOnce = null;   // a language answered once in prose instead of JSON (OpenCode's DeepSeek did, 02/12/2026)
+        Http::fake(['openrouter.ai/api/v1/chat/completions' => function ($request) use (&$calls, $answers, &$quotaOn, &$emptyOn, &$perDay, &$proseOnce) {
             if ($perDay) {
                 $calls[] = 'dia';
 
@@ -215,6 +216,11 @@ final class TestClartoModules extends Command
             $calls[] = $locale;
             if ($locale === $quotaOn) {
                 return Http::response(['error' => ['message' => 'Insufficient credits (prueba)']], 402);
+            }
+            if ($locale === $proseOnce) {
+                $proseOnce = null;
+
+                return Http::response(['model' => 'proveedor/modelo-ficticio:free', 'choices' => [['message' => ['content' => 'Aquí tienes el anuncio adaptado: un piso ficticio en Valencia.']]]]);
             }
             if ($locale === $emptyOn && data_get($request->data(), 'model') !== 'proveedor/pago-ficticio') {
                 return Http::response(['model' => 'proveedor/modelo-ficticio:free', 'choices' => [['message' => ['content' => '']]]]);
@@ -255,6 +261,13 @@ final class TestClartoModules extends Command
             $text('en', PropertyText::APPROVED) === null && $text('tr', PropertyText::APPROVED) === null
             && PropertyText::resolve($property->refresh(), 'en')['values']['title'] === $property->title
             && PropertyText::resolve($property, 'tr')['languages']['description'] === 'es');
+
+        // A model that answers once in prose instead of JSON is asked again (it used to end as «formato esperado»).
+        $proseOnce = 'en';
+        $before = count($calls);
+        $result = PropertyTextWriter::make()->regenerate($property, 'en');
+        $this->check('respuesta sin el formato JSON: se pide otra vez y el borrador se guarda (antes fallaba con «formato esperado»)',
+            $result['saved'] === ['en'] && $result['error'] === null && array_slice($calls, $before) === ['en', 'en'] && $proseOnce === null, json_encode([$result, array_slice($calls, $before)]));
 
         // A person corrects the Turkish draft: it becomes theirs and no AI proposal replaces it.
         $tr->update(['title' => 'Valencia\'da satılık daire (düzeltildi)']);
