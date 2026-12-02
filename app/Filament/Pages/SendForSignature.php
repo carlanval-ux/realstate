@@ -136,7 +136,7 @@ final class SendForSignature extends Page
                     Radio::make('mode')->label(__('Source'))->inline()->live()->options(fn (): array => ['plantilla' => __('Form'), 'pdf' => __('Attach a PDF')]),
                     TextInput::make('title')->label(__('Title'))->required()->maxLength(200),
                     Select::make('template_id')->label(__('Form'))->live()->required(fn (Get $get): bool => $get('mode') === 'plantilla')
-                        ->options(fn (): array => FormTemplate::query()->where('status', 'activo')->orderBy('name')->get()
+                        ->options(fn (): array => FormTemplate::query()->where('status', 'activo')->where('fictitious', false)->orderBy('name')->get()
                             ->mapWithKeys(fn (FormTemplate $t): array => [$t->getKey() => $t->name.' · v'.$t->version.' · '.__(FormTemplate::LEVELS[$t->signature_level])])->all())
                         ->visible(fn (Get $get): bool => $get('mode') === 'plantilla')
                         ->afterStateUpdated(fn () => $this->refill(true)),
