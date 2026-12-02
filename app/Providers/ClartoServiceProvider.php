@@ -237,7 +237,10 @@ final class ClartoServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSent::class, [\App\Communications\Communications::class, 'logSystemMail']);
         if (class_exists(\App\Owners\OwnerProfileSections::class)) {
             \App\Owners\OwnerProfileSections::register('comunicaciones', fn () => \App\Filament\Communications\CommunicationsUi::tab(), sort: 15);
+            \App\Owners\OwnerProfileSections::register('whatsapp', fn () => \App\Filament\Communications\WhatsAppChatUi::clientTab(), sort: 16);
         }
+        // WhatsApp window (chat) on client and collaborator records: same log, WhatsApp only.
+        \Livewire\Livewire::component('clarto-whatsapp-chat', \App\Filament\Communications\WhatsAppChat::class);
         // ── fin Comunicaciones ──
 
         // Signing and SMS drivers (config/firma.php): simulated unless the server's .env turns the real ones on.

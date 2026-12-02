@@ -14,6 +14,13 @@ los clientes que ya gestiona el equipo (propietarios de oportunidades ganadas, i
 * **Contactos → Conversaciones**: bandeja con los clientes (último mensaje, no leídos) y la conversación al lado.
 * **Contactos → WhatsApp por vincular**: WhatsApp de números que no son de un cliente o lo son de varios.
 * **Ajustes de la plataforma → WhatsApp**: línea de la empresa y textos reutilizables (ver `whatsapp.md`).
+* **Ventana de WhatsApp (chat)**: sección **WhatsApp** en la ficha de contacto, pestaña **WhatsApp** en la ficha del
+  propietario y en la del **colaborador externo**. `App\Filament\Communications\WhatsAppChat` (Livewire, sondeo cada
+  5 s mientras está a la vista) sobre el mismo registro: del cliente, sus filas `whatsapp` por `party_id`; del
+  colaborador, las del número de su campo `whatsapp` (incluido el asistente de Solicitudes). Envía con `send()`
+  (finalidad «servicio», origen `panel` / `colaboradores`, relacionado = colaborador). Solo personal: un usuario
+  colaborador recibe 403; otra empresa, 404. Los colaboradores nunca pasan a GoHighLevel (`GhlWhatsApp::inbound` y el
+  conector los excluyen).
 
 ## Un solo registro
 

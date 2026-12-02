@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Collaborators\Collaborator;
 use App\Communications\Communications;
 use App\Filament\Communications\ClientTimeline;
+use App\Filament\Communications\WhatsAppChat;
 use App\Models\Communication;
 use App\Models\WhatsAppLine;
 use App\Rentals\Integration\CommunicationLog;
@@ -175,6 +177,133 @@ final class TestCommunications extends Command
         $this->check('SMS de firma y correo del sistema en la ficha (correo del sistema: solo el asunto)',
             in_array('firma', $sources, true) && $system?->subject === 'Documento para firmar' && ! str_contains((string) $system->body, 'listo para firmar'));
         $this->check('el correo enviado desde la ficha no se registra dos veces', Communication::query()->where('party_id', $marta->id)->where('subject', 'Documentación')->count() === 1);
+
+        $this->whatsAppChat($team, $otherTeamId, $marta);
+    }
+
+    /** 7. WhatsApp window (chat) on the client's and the collaborator's records: WhatsApp only, in order, status, sending, access. */
+    private function whatsAppChat(Team $team, int $otherTeamId, Party $marta): void
+    {
+        $teamId = (int) $team->getKey();
+        $staff = \App\Models\User::query()->findOrFail($team->user_id);
+        $staff->forceFill(['current_team_id' => $teamId]);
+        auth()->setUser($staff);
+        $line = WhatsAppLine::forTeam($teamId);
+        $inbound = fn (string $from, string $body) => WhatsApp::handleEvent(['id' => 'evt_'.Str::ulid(), 'event' => 'message', 'session' => $line->session,
+            'payload' => ['id' => 'false_'.$from.'_'.Str::upper(Str::random(16)), 'from' => $from, 'fromMe' => false, 'body' => $body, 'timestamp' => now()->timestamp]]);
+        $ack = fn (Communication $c, int $ack) => WhatsApp::handleEvent(['id' => 'evt_'.Str::ulid(), 'event' => 'message.ack', 'session' => $line->session,
+            'payload' => ['id' => $c->provider_id, 'ack' => $ack, 'from' => '34960000000@c.us']]);
+        $access = function (callable $open): string {
+            try {
+                $open();
+
+                return 'ok';
+            } catch (ModelNotFoundException) {
+                return '404';
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                return (string) $e->getStatusCode();
+            }
+        };
+
+        // Client: send from the window, delivered / read, reply in order, WhatsApp only.
+        $chat = new WhatsAppChat;
+        $chat->mount(WhatsAppChat::CLIENT, $marta->id);
+        $firstKey = $chat->key;
+        $sentBefore = count($this->whatsappSent);
+        $chat->body = 'Hola Marta, te escribo desde la ventana de WhatsApp.';
+        $chat->send();
+        $out = Communication::query()->where('party_id', $marta->id)->where('body', 'Hola Marta, te escribo desde la ventana de WhatsApp.')->first();
+        $this->check('ventana del cliente: envía por la línea del equipo (servicio, con autor) y vacía el cuadro',
+            $out?->status === 'enviado' && $out->channel === 'whatsapp' && $out->purpose === 'servicio' && (int) $out->user_id === (int) $staff->id
+            && count($this->whatsappSent) === $sentBefore + 1 && ($this->whatsappSent[$sentBefore]['chatId'] ?? '') === '34600222333@c.us'
+            && $chat->body === '' && $chat->key !== $firstKey);
+        $again = WhatsAppChat::deliver($marta, 'Doble clic', 'clave-ventana-fija', (int) $staff->id);
+        $again2 = WhatsAppChat::deliver($marta, 'Doble clic', 'clave-ventana-fija', (int) $staff->id);
+        $this->check('ventana: un doble clic no envía dos veces', $again->is($again2) && count($this->whatsappSent) === $sentBefore + 2);
+
+        $ack($out, 2);
+        $delivered = $out->fresh()->status;
+        $ack($out, 3);
+        $inbound('34600222333@c.us', 'Perfecto, gracias por escribir');
+        $items = WhatsAppChat::messages($marta);
+        $this->check('ventana del cliente: «Entregado» y luego «Leído» con el acuse de WhatsApp', $delivered === 'entregado' && $out->fresh()->status === 'leido');
+        $this->check('ventana del cliente: solo WhatsApp (ni SMS ni correo), en orden, con la respuesta al final',
+            $items->pluck('channel')->unique()->all() === ['whatsapp'] && $items->pluck('id')->all() === $items->pluck('id')->sort()->values()->all()
+            && $items->last()?->body === 'Perfecto, gracias por escribir' && $items->contains('id', $out->id));
+
+        $this->check('la respuesta cuenta como no leída hasta que la ventana se ve', WhatsAppChat::unread($marta) === 1);
+        $chat = new WhatsAppChat;   // a window just opened (another tab, not on screen yet)
+        $chat->mount(WhatsAppChat::CLIENT, $marta->id);
+        $chat->render();
+        $unreadUnseen = WhatsAppChat::unread($marta);
+        $chat->seen();
+        $html = $chat->render()->render();
+        $this->check('sin verla no se marca leída; vista, queda leída; muestra la respuesta y el estado y se actualiza sola', $unreadUnseen === 1 && WhatsAppChat::unread($marta) === 0
+            && str_contains($html, 'Perfecto, gracias por escribir') && str_contains($html, e($out->fresh()->statusLabel())) && str_contains($html, 'wire:poll'),
+            sprintf('sin leer: %d → %d; estado «%s» %s; poll %s', $unreadUnseen, WhatsAppChat::unread($marta), $out->fresh()->statusLabel(),
+                str_contains($html, e($out->fresh()->statusLabel())) ? 'sí' : 'no', str_contains($html, 'wire:poll') ? 'sí' : 'no'));
+
+        $chat->body = 'Mensaje con {enlace_firma}';
+        $chat->send();
+        $this->check('un texto con un campo sin completar no sale (se queda en el cuadro)', $chat->body === 'Mensaje con {enlace_firma}' && count($this->whatsappSent) === $sentBefore + 2);
+        $chat->body = '';
+
+        // Collaborator: its WhatsApp number, also the requests assistant's messages; never linked to a contact, never GoHighLevel.
+        $carla = Collaborator::query()->create(['team_id' => $teamId, 'kind' => 'persona', 'name' => 'Carla Colaboradora Ficticia', 'email' => 'carla.chat.'.Str::lower(Str::random(6)).'@example.test',
+            'whatsapp' => '600 444 555', 'locale' => 'es', 'owner_id' => $staff->id, 'status' => Collaborator::ACTIVE, 'created_by' => $staff->id]);
+        $httpBefore = count(Http::recorded());
+        Communications::send($teamId, null, 'whatsapp', (string) $carla->whatsapp, 'Hola Carla, ¿tienes algo en Sagunto?', ['source' => 'solicitudes', 'related' => $carla]);
+        $collabChat = new WhatsAppChat;
+        $collabChat->mount(WhatsAppChat::COLLABORATOR, $carla->id);
+        $collabChat->body = 'Te llamo esta tarde, Carla.';
+        $collabChat->send();
+        $inbound('34600444555@c.us', 'Sí, un piso de tres dormitorios');
+        $sent = Communication::query()->where('team_id', $teamId)->where('body', 'Te llamo esta tarde, Carla.')->first();
+        $carlaItems = WhatsAppChat::messages($carla);
+        $this->check('ventana del colaborador: envía a su WhatsApp, sin vincularlo a ningún contacto',
+            $sent?->status === 'enviado' && $sent->party_id === null && $sent->related_id === (string) $carla->id && $sent->source === 'colaboradores'
+            && end($this->whatsappSent)['chatId'] === '34600444555@c.us'
+            && ! DB::table('clarto_whatsapp_links')->where('team_id', $teamId)->where('phone', '+34600444555')->exists());
+        $this->check('ventana del colaborador: asistente, equipo y respuesta, en orden; nada de otros clientes',
+            $carlaItems->pluck('body')->all() === ['Hola Carla, ¿tienes algo en Sagunto?', 'Te llamo esta tarde, Carla.', 'Sí, un piso de tres dormitorios']
+            && ! WhatsAppChat::messages($marta)->contains('body', 'Sí, un piso de tres dormitorios'));
+        $newHttp = collect(Http::recorded())->slice($httpBefore)->map(fn (array $pair): string => $pair[0]->url());
+        $this->check('los mensajes del colaborador no van a GoHighLevel (solo peticiones a la línea; número excluido del conector)',
+            $newHttp->isNotEmpty() && $newHttp->every(fn (string $url): bool => str_starts_with($url, 'http://waha.prueba:3000')) && Collaborator::ownsAddress($teamId, '+34600444555'));
+        $collabChat->seen();
+        $collabHtml = $collabChat->render()->render();
+        $this->check('la ventana del colaborador muestra quién escribió (asistente) y avisa de que no pasa a GoHighLevel',
+            str_contains($collabHtml, e(__('chat_whatsapp.sources.solicitudes'))) && str_contains($collabHtml, e(__('chat_whatsapp.not_ghl'))) && WhatsAppChat::unread($carla) === 0);
+
+        $noPhone = Collaborator::query()->create(['team_id' => $teamId, 'kind' => 'persona', 'name' => 'Sin WhatsApp Ficticio', 'locale' => 'es', 'status' => Collaborator::ACTIVE, 'created_by' => $staff->id]);
+        try {
+            WhatsAppChat::deliver($noPhone, 'Hola', (string) Str::uuid(), null);
+            $refused = false;
+        } catch (RuntimeException) {
+            $refused = true;
+        }
+        $this->check('colaborador sin WhatsApp: la ventana lo avisa y no envía nada',
+            $refused && str_contains(view('filament.communications.whatsapp-chat', WhatsAppChat::viewData($noPhone, WhatsAppChat::COLLABORATOR))->render(), e(__('chat_whatsapp.no_phone_collaborator'))));
+
+        // Access: staff only, own team only, never a collaborator user.
+        $foreign = Collaborator::query()->create(['team_id' => $otherTeamId, 'kind' => 'persona', 'name' => 'Colaborador de Otra Empresa', 'whatsapp' => '600 444 555', 'locale' => 'es', 'status' => Collaborator::ACTIVE]);
+        $foreignParty = Party::query()->forTeam($otherTeamId)->first();
+        $this->check('otra empresa: ni su colaborador ni su cliente se abren (404)',
+            $access(fn () => (new WhatsAppChat)->mount(WhatsAppChat::COLLABORATOR, $foreign->id)) === '404'
+            && $access(fn () => (new WhatsAppChat)->mount(WhatsAppChat::CLIENT, (int) $foreignParty?->id)) === '404');
+        $carlaUser = \App\Models\User::withoutEvents(fn () => \App\Models\User::query()->forceCreate(['name' => 'Carla Colaboradora Ficticia', 'email' => 'carla.usuario.'.Str::lower(Str::random(8)).'@example.test',
+            'password' => bcrypt(Str::random(32)), 'locale' => 'es', 'email_verified_at' => now(), 'current_team_id' => $teamId]));
+        $carla->forceFill(['user_id' => $carlaUser->id])->save();
+        auth()->setUser($carlaUser);
+        $this->check('un usuario colaborador no puede abrir ninguna ventana (403)',
+            $access(fn () => (new WhatsAppChat)->mount(WhatsAppChat::COLLABORATOR, $carla->id)) === '403'
+            && $access(fn () => (new WhatsAppChat)->mount(WhatsAppChat::CLIENT, $marta->id)) === '403');
+        $member = \App\Models\User::withoutEvents(fn () => \App\Models\User::query()->forceCreate(['name' => 'Miembro Sin Rol Ficticio', 'email' => 'miembro.'.Str::lower(Str::random(8)).'@example.test',
+            'password' => bcrypt(Str::random(32)), 'locale' => 'es', 'email_verified_at' => now(), 'current_team_id' => $teamId]));
+        auth()->setUser($member);
+        $this->check('un miembro sin acceso de personal no abre la ventana del colaborador (403)',
+            $access(fn () => (new WhatsAppChat)->mount(WhatsAppChat::COLLABORATOR, $carla->id)) === '403');
+        auth()->setUser($staff);
     }
 
     private function fakeWaha(): void
