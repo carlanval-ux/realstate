@@ -22,7 +22,11 @@ final class InboundMail extends Model
     /** status => label key */
     public const STATUSES = ['entrada', 'revisar', 'enrutado', 'archivado', 'atendido'];
 
-    public const CATEGORIES = ['solicitud', 'propietario', 'colaborador', 'cliente', 'consulta', 'proveedor', 'administracion', 'publicidad', 'otros', 'automatico'];
+    /** «servicio»: notices of the service providers the company uses (DocuSeal, Factúralo, GHL, Google, pisos.com…). */
+    public const CATEGORIES = ['solicitud', 'propietario', 'colaborador', 'cliente', 'consulta', 'proveedor', 'servicio', 'administracion', 'publicidad', 'otros', 'automatico'];
+
+    /** Communications source of a «Reenviar» (logged on the message, never counted as a reply). */
+    public const FORWARD_SOURCE = 'correo_reenvio';
 
     /** Areas of a new enquiry (consulta). */
     public const AREAS = ['inmobiliaria', 'alquiler', 'gestoria', 'mercantil', 'extranjeria', 'fiscal', 'otros'];
@@ -38,13 +42,13 @@ final class InboundMail extends Model
     {
         return [
             'text_body' => 'encrypted', 'html_body' => 'encrypted', 'attachments' => 'array', 'is_auto' => 'boolean',
-            'sent_at' => 'datetime', 'reviewed_at' => 'datetime', 'assigned_at' => 'datetime', 'confidence' => 'float',
+            'sent_at' => 'datetime', 'reviewed_at' => 'datetime', 'assigned_at' => 'datetime', 'archived_at' => 'datetime', 'confidence' => 'float',
         ];
     }
 
     protected static function booted(): void
     {
-        static::deleting(function (self $mail): void {
+        self::deleting(function (self $mail): void {
             $paths = array_values(array_filter(array_column((array) $mail->attachments, 'path')));
             if ($paths !== []) {
                 Storage::disk(self::DISK)->delete($paths);
@@ -52,10 +56,16 @@ final class InboundMail extends Model
         });
     }
 
-    /** Replies sent from the panel: communications with this message as their related record. */
-    public function replies(): MorphMany
+    /** Everything sent from the panel about this message: replies and forwards. */
+    public function thread(): MorphMany
     {
         return $this->morphMany(Communication::class, 'related');
+    }
+
+    /** Replies sent from the panel (forwards are not answers). */
+    public function replies(): MorphMany
+    {
+        return $this->thread()->where('source', '!=', self::FORWARD_SOURCE);
     }
 
     /** Staff member of the team it is assigned to (sees it, is told, can reply). */
