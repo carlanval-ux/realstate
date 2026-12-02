@@ -192,6 +192,7 @@ final class CollaboratorImports
     {
         $cleaner = PublicTextCleaner::for($collaborator, $import, $listing['referencia'] ?? null, [$listing['url'] ?? null]);
         [$listing, $originals, $removed, $tours] = self::whiteLabel($listing, $cleaner);
+        $listing['_correspondencias'] = $import->detail_mapping;   // this collaborator's own label → detail (PropertyDetails::fromListing)
         $values = self::attributes($listing);
         $extra = $originals + self::extra($listing);
         $polite = $import->source === CollaboratorImport::WEB;
@@ -509,6 +510,33 @@ final class CollaboratorImports
         }
 
         return [$city, $district];
+    }
+
+    /**
+     * «Campos sin correspondencia» of a collaborator (owner, 02/12/2026: «vendrán más» collaborators, each naming its
+     * fields its own way): labels of «Datos importados del colaborador» that no detail takes (neither the common
+     * dictionary nor its own correspondences), with how many of its active listings bring them, most frequent first.
+     * The importer's own rows (reference, link, original texts…) are not candidates.
+     *
+     * @return array<string, int> label => listings
+     */
+    public static function unmapped(CollaboratorImport $import): array
+    {
+        $own = collect(['es', 'en'])->flatMap(fn (string $locale): array => array_values(array_filter((array) trans('importacion.extra', [], $locale), 'is_string')));
+        $counts = [];
+        $rows = ImportedProperty::query()->where('collaborator_id', $import->collaborator_id)->where('status', ImportedProperty::ACTIVE)->pluck('extra');
+        foreach ($rows as $extra) {
+            foreach (array_keys(is_array($extra) ? $extra : (array) json_decode((string) $extra, true)) as $label) {
+                $label = (string) $label;
+                if (! $own->contains(fn (string $fixed): bool => $label === $fixed || str_starts_with($label, $fixed.' ('))
+                    && ! PropertyDetails::understands($label, $import->detail_mapping)) {
+                    $counts[$label] = ($counts[$label] ?? 0) + 1;
+                }
+            }
+        }
+        arsort($counts);
+
+        return $counts;
     }
 
     /**

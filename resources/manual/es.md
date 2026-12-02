@@ -73,18 +73,24 @@ panel en esa pestaña; **Nueva conversación** la borra. En el móvil se abre a 
 
 ### Detalles del inmueble
 
-La pestaña **Detalles** tiene los mismos dos bloques que la ficha de la web:
+La pestaña **Detalles** tiene los mismos bloques que la ficha de la web:
 
 * **Detalles de la propiedad**: tipo de propiedad (piso, ático, bajo, chalet pareado…), dormitorios, habitaciones en
   total, baños, salones, planta, número de plantas, plazas de garaje y de aparcamiento, superficie construida, útil y de
   la parcela, distribución de la cocina, amueblamiento, acristalamiento y material de los marcos de las ventanas,
-  recepción de TV, conexión a Internet, suelos, orientación y estado de conservación.
+  recepción de TV, conexión a Internet, suelos, orientación, estado de conservación (también «Segunda mano») y, con
+  **Sí** o **No**: ascensor, balcón, terraza, jardín, patio, aire acondicionado, puerta blindada y domótica.
+* **Características de la finca**: parking, tipo de vía (calle, avenida, plaza…), trastero, primera línea de mar,
+  piscina comunitaria, piscina privada y conserje (todos con **Sí** o **No**, salvo el tipo de vía).
 * **Información sobre eficiencia energética**: año de construcción, clase energética (A–G, sale en la web con su
   color), certificado disponible y su tipo, consumo, clase y valor de emisiones, tipo de calefacción y fuente de energía.
+* **Ubicación en el mapa**: latitud y longitud **exactas**, con el enlace **Ver en Google Maps**. Solo las ve el equipo.
+  La web enseña una **zona aproximada** (un círculo de unos 750 m), nunca el punto exacto.
 
 Casi todos se eligen de una lista; algunos admiten varias opciones (por ejemplo, la fuente de energía). Ninguno es
-obligatorio: **lo que se deja vacío no sale en la web**. La web los muestra traducidos al inglés, turco y valenciano.
-La IA que redacta los textos usa estos datos tal como están, sin añadir nada.
+obligatorio: **lo que se deja vacío no sale en la web**. Un **No** sí sale, porque también es un dato («Ascensor: No»).
+La web los muestra traducidos al inglés, turco y valenciano. La IA que redacta los textos usa estos datos tal como
+están, sin añadir nada.
 
 Debajo, la web pone **«Ubicación: municipio, comunidad autónoma»** (por ejemplo «Ubicación: Sagunto, Comunidad
 Valenciana») y, si lo escribe, el **Texto sobre la zona** (pestaña **Textos públicos → Español**). Es opcional y se
@@ -403,6 +409,20 @@ el **Documento de la autorización** (PDF o imagen), que se guarda en privado.
 * Lo que el anuncio dice de superficie útil y de parcela, planta, orientación, estado, cocina, amueblamiento, ventanas,
   suelos, TV, Internet, calefacción y certificado energético rellena la pestaña **Detalles**. Si el equipo cambia un
   detalle, la importación solo lo vuelve a escribir cuando cambia en el anuncio del colaborador.
+* De **Grocasa** se lee toda su ficha: las características del inmueble y de la finca (ascensor, balcón, terraza,
+  jardín, patio, aire acondicionado, puerta blindada, domótica, parking, tipo de vía, trastero, primera línea de mar,
+  piscinas y conserje, con su **Sí** o su **No**), orientación, tipo de calefacción y combustible, y las coordenadas de
+  su mapa. Si su certificado energético pone «999», en la ficha queda **En trámite** y sin cifras.
+* La **referencia del colaborador** (en Grocasa, «GV2_…») se ve en el aviso de encima de la ficha y en la pestaña
+  **Colaboradores**. Es interna: nunca sale en la web.
+* **Cada colaborador llama a sus datos a su manera.** Los nombres habituales se entienden solos para cualquier
+  colaborador («Aire acond.», «A/A» y «Aire acondicionado» son lo mismo; «Sí», «Yes» y «No» también). Lo que no se
+  entiende **nunca se pierde**: queda en **Datos importados del colaborador**. En la ficha del colaborador, sección
+  **Importación de inmuebles → Campos del colaborador**, verá la lista **Campos sin correspondencia**, con cuántos
+  inmuebles trae cada uno. Para cada campo:
+  * Si tenemos un campo equivalente: pulse **Añadir correspondencia**, escriba el nombre tal como sale en su anuncio
+    y elija **Nuestro campo**. Guarde. La siguiente importación lo vuelca en la pestaña **Detalles** de sus inmuebles.
+  * Si no lo tenemos y nos sirve: pida que se cree el campo. Mientras, el dato sigue visible en sus inmuebles.
 * El resto (IBI, textos originales…) y el dato tal como venía están en la pestaña **Colaboradores** del inmueble,
   bloque **Datos importados del colaborador**. El inglés y el turco llegan como borrador.
 * Nunca se copian datos personales del propietario ni de la agencia.

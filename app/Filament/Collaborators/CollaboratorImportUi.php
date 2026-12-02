@@ -6,11 +6,14 @@ namespace App\Filament\Collaborators;
 
 use App\Collaborators\Collaborator;
 use App\Collaborators\Import\CollaboratorImport;
+use App\Collaborators\Import\CollaboratorImports;
 use App\Collaborators\Import\ImportScope;
+use App\Support\PropertyDetails;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
@@ -71,6 +74,18 @@ final class CollaboratorImportUi
                     TextInput::make('scope.precio_max')->label($f('precio_max'))->numeric()->minValue(0),
                 ]),
 
+                // «Detalles» this collaborator names its own way (owner, 02/12/2026): the common dictionary understands the
+                // usual names; what it does not is listed here and staff assign it once (or ask for a new field).
+                Fieldset::make($f('detail_mapping'))->columns(1)->columnSpanFull()->visible(fn (Get $get): bool => $source($get) !== CollaboratorImport::NONE)->schema([
+                    Text::make($f('detail_mapping_help')),
+                    Text::make(fn (?CollaboratorImport $record): string => self::unmapped($record)),
+                    Repeater::make('detail_mapping')->hiddenLabel()->defaultItems(0)->reorderable(false)->columns(2)->addActionLabel($f('detail_mapping_add'))
+                        ->schema([
+                            TextInput::make('etiqueta')->label($f('detail_mapping_label'))->required()->maxLength(80),
+                            Select::make('campo')->label($f('detail_mapping_field'))->options(PropertyDetails::mappable())->searchable()->required(),
+                        ]),
+                ]),
+
                 ToggleButtons::make('schedule')->label($f('schedule'))->options($options('schedules', CollaboratorImport::SCHEDULES))->default('diario')->inline()
                     ->visible(fn (Get $get): bool => $source($get) !== CollaboratorImport::NONE),
                 DatePicker::make('authorized_at')->label($f('authorized_at'))->helperText($f('authorized_at_help'))->native(false)->displayFormat('d/m/Y')
@@ -125,6 +140,14 @@ final class CollaboratorImportUi
                 Collaborator::log($import, 'importacion_solicitada', ['colaborador' => $collaborator->id]);
                 Notification::make()->success()->title(__('importacion.actions.requested'))->send();
             });
+    }
+
+    private static function unmapped(?CollaboratorImport $import): string
+    {
+        $labels = $import !== null ? CollaboratorImports::unmapped($import) : [];
+
+        return $labels === [] ? __('importacion.fields.unmapped_none')
+            : __('importacion.fields.unmapped', ['list' => collect($labels)->map(fn (int $n, string $label): string => "«{$label}» ({$n})")->implode(', ')]);
     }
 
     private static function lastRun(?CollaboratorImport $import): string

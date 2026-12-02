@@ -445,19 +445,25 @@ final class TestClartoModules extends Command
         $html = (string) $form->html();
         foreach (['tipologia' => 'chalet_pareado', 'planta' => '1', 'plantas' => 4, 'garajes' => 2, 'plazas_aparcamiento' => 2, 'superficie_util' => 269, 'superficie_parcela' => 295,
             'cocina' => 'office', 'amueblado' => 'parcialmente', 'acristalamiento' => 'doble', 'carpinteria' => 'metal', 'tv' => ['satelite'], 'internet' => ['cable'],
-            'suelos' => ['baldosa'], 'certificado' => 'si', 'certificado_tipo' => 'consumo', 'calefaccion' => ['radiadores'], 'energia_fuente' => ['bomba_calor']] as $key => $value) {
+            'suelos' => ['baldosa'], 'certificado' => 'si', 'certificado_tipo' => 'consumo', 'calefaccion' => ['radiadores'], 'energia_fuente' => ['bomba_calor'], 'ascensor' => 'no', 'terraza' => 'si', 'tipo_via' => 'avenida', 'piscina_privada' => 'no'] as $key => $value) {
             $form->set('data.characteristics.'.$key, $value);
         }
-        $form->set('data.area_sqft', 269)->set('data.year_built', 2005)->set('data.energy_rating', 'E')
+        $form->set('data.area_sqft', 269)->set('data.year_built', 2005)->set('data.energy_rating', 'E')->set('data.latitude', 39.6812345)->set('data.longitude', -0.2687654)
             ->set('data.clarto_featured', true)->set('data.clarto_tags', ['especial-inversores'])->call('save');
         $property->refresh();
         $stored = (array) $property->characteristics;
-        $this->check('ficha del inmueble: pestaña «Detalles» con los dos grupos, como en la web',
-            str_contains($html, 'Detalles de la propiedad') && str_contains($html, 'Información sobre eficiencia energética') && str_contains($html, 'Distribución de la cocina'));
+        $this->check('ficha del inmueble: pestaña «Detalles» con sus grupos, como en la web, y la ubicación en el mapa',
+            str_contains($html, 'Detalles de la propiedad') && str_contains($html, 'Características de la finca') && str_contains($html, 'Información sobre eficiencia energética')
+            && str_contains($html, 'Distribución de la cocina') && str_contains($html, 'Ubicación en el mapa'));
         $this->check('guardar la pestaña «Detalles»: se guardan en el inmueble sin los campos vacíos (ni en «characteristics» ni en «epc»)',
             $form->errors()->isEmpty() && ($stored['tipologia'] ?? null) === 'chalet_pareado' && ($stored['calefaccion'] ?? null) === ['radiadores']
             && ! array_key_exists('orientacion', $stored) && $property->epc === null && (int) $property->year_built === 2005 && $property->energy_rating === 'E'
             && (int) $property->bedrooms === 3, json_encode([$form->errors()->toArray(), $stored, $property->epc]));
+        $again = (string) \Livewire\Livewire::test(\Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\EditProperty::class, ['record' => $property->getKey()])->html();
+        $this->check('sí/no: un «No» se guarda (es un dato); coordenadas exactas guardadas desde la ficha, con enlace a Google Maps',
+            ($stored['ascensor'] ?? null) === 'no' && ($stored['terraza'] ?? null) === 'si' && ($stored['tipo_via'] ?? null) === 'avenida'
+            && abs((float) $property->latitude - 39.6812345) < 0.000001 && str_contains($again, 'google.com/maps?q=39.681234'),
+            json_encode([$stored, $property->latitude, $property->longitude]));
         $this->check('guardar la ficha: «Destacado» y «Etiquetas en la web» se guardan (Textos públicos)',
             (bool) $property->clarto_featured && $property->clarto_tags === 'especial-inversores', json_encode([$property->clarto_featured, $property->clarto_tags]));
         $form->set('data.clarto_featured', false)->set('data.clarto_tags', [])->call('save');
@@ -468,11 +474,12 @@ final class TestClartoModules extends Command
         $property->forceFill(['characteristics' => $stored + ['orientacion' => ['inventada']]])->saveQuietly();   // an unknown option is never shown
         PropertyText::query()->create(['property_id' => $property->id, 'locale' => 'es', 'status' => PropertyText::APPROVED, 'zone_text' => 'Zona residencial ficticia, texto de prueba.']);
         $catalog = app(\App\Http\Controllers\CatalogoController::class);
+        config(['catalogo.precision_ubicacion' => 'aproximada']);
         $show = fn (string $l): array => json_decode((string) $catalog->show(Request::create('/', 'GET', ['idioma' => $l]), $property->reference())->getContent(), true)['data'];
         [$es, $en, $tr, $va] = [$show('es'), $show('en'), $show('tr'), $show('va')];
         $row = fn (array $d, string $key): ?array => collect($d['detalles'])->pluck('filas')->flatten(1)->firstWhere('clave', $key);
         $this->check('catálogo (es): «Detalles de la propiedad» y «Información sobre eficiencia energética» con los valores del ejemplo',
-            array_column($es['detalles'], 'titulo') === ['Detalles de la propiedad', 'Información sobre eficiencia energética']
+            array_column($es['detalles'], 'titulo') === ['Detalles de la propiedad', 'Características de la finca', 'Información sobre eficiencia energética']
             && $row($es, 'tipologia')['valor'] === 'Chalet pareado' && $row($es, 'dormitorios')['valor'] === '3' && $row($es, 'planta')['valor'] === '1'
             && $row($es, 'plantas')['valor'] === '4' && $row($es, 'superficie_parcela')['valor'] === '295 m²' && $row($es, 'cocina')['valor'] === 'Cocina con comedor'
             && $row($es, 'amueblado')['valor'] === 'Parcialmente amueblado' && $row($es, 'suelos')['valor'] === 'Azulejos' && $row($es, 'anio')['valor'] === '2005'
@@ -484,6 +491,12 @@ final class TestClartoModules extends Command
             $en['detalles'][0]['titulo'] === 'Property details' && $row($en, 'tipologia')['valor'] === 'Semi-detached house' && $row($en, 'acristalamiento')['valor'] === 'Double glazing'
             && $row($tr, 'tipologia')['valor'] === 'İkiz villa' && $row($tr, 'tipologia')['etiqueta'] === 'Mülk tipi'
             && $row($va, 'tipologia')['valor'] === 'Xalet aparellat' && $row($va, 'cocina')['etiqueta'] === 'Distribució de la cuina');
+        $this->check('catálogo: sí/no traducidos («No» también sale) y tipo de vía; mapa aproximado (2 decimales y radio), nunca las coordenadas exactas',
+            $row($es, 'ascensor')['valor'] === 'No' && $row($es, 'ascensor')['codigo'] === 'no' && $row($es, 'terraza')['valor'] === 'Sí' && $row($es, 'tipo_via')['valor'] === 'Avenida'
+            && $row($en, 'ascensor')['valor'] === 'No' && $row($en, 'terraza')['valor'] === 'Yes' && $row($en, 'piscina_privada')['etiqueta'] === 'Private pool'
+            && $row($tr, 'terraza')['valor'] === 'Evet' && $row($va, 'tipo_via')['valor'] === 'Avinguda' && $row($es, 'jardin') === null
+            && $es['coordenadas'] == ['lat' => 39.68, 'lng' => -0.27, 'precision' => 'aproximada', 'radio_m' => 750] && ! str_contains(json_encode($es), '39.681'),
+            json_encode([$es['detalles'], $es['coordenadas']], JSON_UNESCAPED_UNICODE));
         $this->check('«Ubicación: municipio, Comunidad Valenciana» con el texto de la zona (en inglés, el castellano mientras no se traduzca)',
             $es['ubicacion_detalle']['titulo'] === 'Ubicación: Benirredrà Ficticio, Comunidad Valenciana' && $es['ubicacion_detalle']['texto'] === 'Zona residencial ficticia, texto de prueba.'
             && $en['ubicacion_detalle']['titulo'] === 'Location: Benirredrà Ficticio, Valencian Community' && $va['ubicacion_detalle']['comunidad_autonoma'] === 'Comunitat Valenciana'
@@ -496,7 +509,7 @@ final class TestClartoModules extends Command
         $facts = PropertyTextWriter::facts($property);
         $this->check('redactor IA: recibe los detalles rellenos como datos confirmados (y no los vacíos)',
             ($facts['Tipo de propiedad'] ?? null) === 'Chalet pareado' && ($facts['Superficie de la parcela'] ?? null) === '295 m²' && ($facts['Fuente de energía'] ?? null) === 'Bomba de calor'
-            && ! array_key_exists('Orientación', $facts), json_encode($facts, JSON_UNESCAPED_UNICODE));
+            && ($facts['Ascensor'] ?? null) === 'No' && ! array_key_exists('Orientación', $facts), json_encode($facts, JSON_UNESCAPED_UNICODE));
         \Illuminate\Support\Facades\Auth::forgetGuards();
     }
 
