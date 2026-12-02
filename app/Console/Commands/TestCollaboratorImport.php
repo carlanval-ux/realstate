@@ -753,6 +753,22 @@ final class TestCollaboratorImport extends Command
                 'textos' => PropertyText::query()->where('property_id', $a->id)->get()->map(fn (PropertyText $t): string => "{$t->locale}:{$t->status}:{$t->source}")->all()], JSON_UNESCAPED_UNICODE));
         $this->check('la descripción publicada es la reescrita, nunca el texto del colaborador',
             $a->description !== $collaboratorText && ($written[0] ?? '') !== '' && ($collaboratorText === '' || ! str_contains((string) $a->description, Str::limit($collaboratorText, 60, ''))));
+
+        // Town found after the texts were written (Grocasa, 02/12/2026: «Piso en venta en Valencia» for Sagunto): after the
+        // next import the published texts are written again from the collaborator's text with the right town, once.
+        $valencia = \Liberu\RealEstate\Properties\Models\Region::query()->firstOrCreate(['slug' => 'valencia'], ['name' => 'Valencia']);
+        $town = \Liberu\RealEstate\Properties\Models\City::query()->firstOrCreate(['region_id' => $valencia->id, 'slug' => 'sagunto'], ['name' => 'Sagunto']);
+        Property::query()->whereKey($a->id)->update(['city_id' => $town->id]);   // as the import does once it finds the town
+        \Illuminate\Support\Facades\Cache::forget(AutoPublish::RELOCATED.$a->id);
+        $stale = AutoPublish::staleLocation($a->refresh());
+        $calls = count($written);
+        AutoPublish::sweep($settings->refresh());
+        $asked = array_slice($written, $calls);
+        AutoPublish::sweep($settings->refresh());
+        $this->check('ubicación: textos publicados que no nombran su municipio se reescriben una sola vez, desde el texto del colaborador y con el municipio bueno; sigue disponible',
+            $stale && $asked !== [] && str_contains($asked[0], 'Municipio: Sagunto') && str_contains($asked[0], 'Texto original del anunciante')
+            && count($written) === $calls + count($asked) && $a->refresh()->status === PropertyStatus::Available && $a->description !== $collaboratorText
+            && \Illuminate\Support\Facades\Cache::has(AutoPublish::RELOCATED.$a->id), json_encode([$stale, count($asked), Str::limit($asked[0] ?? '', 200)], JSON_UNESCAPED_UNICODE));
         app()->forgetInstance(TextCompleter::class);
     }
 
@@ -828,6 +844,7 @@ final class TestCollaboratorImport extends Command
             'scope' => ['municipios' => ['Sagunto'], 'provincias' => ['Valencia'], 'operaciones' => ['sale']]]);
 
         // Run 1.
+        \Liberu\RealEstate\Properties\Models\Region::query()->firstOrCreate(['slug' => 'valencia'], ['name' => 'Valencia']);
         $this->aiCalls = 0;
         $before = Http::recorded()->count();
         $r = CollaboratorImports::run($import);
@@ -884,6 +901,19 @@ final class TestCollaboratorImport extends Command
             $shown((string) $p1?->reference()) === $p1?->reference() && $shown(\App\Support\PropertyReferences::legacy($p1)) === $p1?->reference()
             && $shown('PR-9999999') === null && $route('CL12-2600001') === 'catalogo.show' && $route('PR-2600001') === 'catalogo.show' && $route('RE-2026-00042') === 'catalogo.show',
             json_encode([$shown((string) $p1?->reference()), $route('CL12-2600001')]));
+        // Municipality and zone (Grocasa, 02/12/2026: «Sagunto/Sagunt» found no town and the website showed only «Valencia»).
+        $where = rescue(fn () => json_decode((string) $catalog->show(\Illuminate\Http\Request::create('/api/v1/catalogo/inmuebles/'.$p1?->reference(), 'GET'), (string) $p1?->reference())->getContent(), true)['data']['ubicacion'] ?? null, null, false);
+        $place = fn (array $l): array => [($v = CollaboratorImports::attributes($l + ['provincia' => 'Valencia']))['city_id'] ?? null, $v['district_id'] ?? null];
+        $sagunt = \Liberu\RealEstate\Properties\Models\City::query()->whereHas('region', fn ($q) => $q->where('slug', 'valencia'))->where('slug', 'sagunto')->first();
+        [$c1, $d1] = $place(['municipio' => 'Sagunto/Sagunt', 'zona' => 'Puerto de Sagunto']);
+        [$c2, $d2] = $place(['municipio' => 'Puerto de Sagunto']);
+        [$c3] = $place(['municipio' => "Pueblo Inventado {$tag}/Poble Inventat {$tag}"]);
+        [$c4] = $place(['municipio' => "Pueblo Inventado {$tag}"]);
+        $this->check('ubicación: «Sagunto/Sagunt» es Sagunto (la web muestra el municipio, no solo la provincia); «Puerto de Sagunto» es su zona, venga como zona o como municipio; un municipio nuevo se crea una vez',
+            $sagunt !== null && $p1?->city_id === $sagunt->id && ($where['municipio'] ?? null) === 'Sagunto' && ($where['provincia'] ?? null) === 'Valencia'
+            && $c1 === $sagunt->id && $d1 !== null && \Liberu\RealEstate\Properties\Models\District::query()->find($d1)?->name === 'Puerto de Sagunto'
+            && $c2 === $sagunt->id && $d2 === $d1 && $c3 !== null && $c4 === $c3 && \Liberu\RealEstate\Properties\Models\City::query()->find($c3)?->name === "Pueblo Inventado {$tag}",
+            json_encode([$p1?->city_id, $sagunt?->id, $where, $c1, $d1, $c2, $d2, $c3, $c4], JSON_UNESCAPED_UNICODE));
 
         // CLARTO's mark on the public photo (only the served copy).
         $doc = MediaDocument::query()->where('property_id', $p1?->id ?? 0)->where('kind', 'photo')->orderBy('sort_order')->first();
