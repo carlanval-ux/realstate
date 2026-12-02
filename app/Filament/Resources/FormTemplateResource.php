@@ -8,6 +8,7 @@ use App\Filament\Resources\FormTemplateResource\Pages;
 use App\Signing\FormTemplate;
 use App\Signing\Signing;
 use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
@@ -22,6 +23,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -75,7 +77,13 @@ final class FormTemplateResource extends Resource
 
     public static function canDelete(Model $record): bool
     {
-        return self::staff() && $record instanceof FormTemplate && ! $record->isLocked();
+        return self::staff() && $record instanceof FormTemplate && ! $record->isLocked() && ! $record->requests()->exists();
+    }
+
+    /** The fictitious form only exists for the test suites (they copy it inside their own transaction): never listed. */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->where('fictitious', false);
     }
 
     public static function isScopedToTenant(): bool
@@ -179,6 +187,7 @@ final class FormTemplateResource extends Resource
                     ->action(fn (FormTemplate $r) => response()->streamDownload(function () use ($r): void {
                         echo Signing::documentPdf($r, [], $r->name);
                     }, 'vista-previa-'.$r->key.'-v'.$r->version.'.pdf', ['Content-Type' => 'application/pdf'])),
+                DeleteAction::make(),
             ]);
     }
 

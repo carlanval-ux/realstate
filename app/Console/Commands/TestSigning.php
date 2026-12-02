@@ -222,6 +222,8 @@ final class TestSigning extends Command
         $template = $seed->newVersion();
         $template->forceFill(['status' => 'activo', 'docuseal_template_ids' => ['sandbox' => 1000001, 'production' => null]])->save();
         $this->check('nueva versión en borrador con número siguiente', $template->version > $seed->version);
+        $listed = \App\Filament\Resources\FormTemplateResource::getEloquentQuery()->pluck('id');
+        $this->check('las plantillas ficticias no salen en Formularios', ! $listed->contains($seed->getKey()) && ! $listed->contains($template->getKey()));
 
         // ── Server check (clarto:firma-comprobar): key, secret, templates of the active forms; only GETs ────────
         $dsTemplate = [
