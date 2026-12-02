@@ -5,11 +5,11 @@
     $today = now($tz)->toDateString();
     $yesterday = now($tz)->subDay()->toDateString();
     $ticks = ['pendiente' => '🕓', 'enviado' => '✓', 'entregado' => '✓✓', 'leido' => '✓✓', 'error' => '⚠'];
-    $tickColor = ['leido' => '#2563eb', 'error' => '#dc2626', 'pendiente' => '#d97706'];
+    $tickColor = ['leido' => '#0ea5e9', 'error' => '#dc2626', 'pendiente' => '#d97706'];
     $lastId = $items->last()?->getKey() ?? 0;
     $day = null;
 @endphp
-<div wire:poll.5s.visible style="display:flex;flex-direction:column;gap:.6rem" x-data x-intersect.once="$wire.seen()">
+<div wire:poll.5s.visible style="display:flex;flex-direction:column;gap:.6rem" x-data x-intersect.once="$wire.markSeen()">
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;font-size:.8rem">
         <strong>{{ $name }}</strong>
         <span style="opacity:.75">{{ $phone ?? '—' }}</span>

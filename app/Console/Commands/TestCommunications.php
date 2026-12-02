@@ -236,12 +236,16 @@ final class TestCommunications extends Command
         $chat->mount(WhatsAppChat::CLIENT, $marta->id);
         $chat->render();
         $unreadUnseen = WhatsAppChat::unread($marta);
-        $chat->seen();
+        $chat->markSeen();
         $html = $chat->render()->render();
         $this->check('sin verla no se marca leída; vista, queda leída; muestra la respuesta y el estado y se actualiza sola', $unreadUnseen === 1 && WhatsAppChat::unread($marta) === 0
             && str_contains($html, 'Perfecto, gracias por escribir') && str_contains($html, e($out->fresh()->statusLabel())) && str_contains($html, 'wire:poll'),
             sprintf('sin leer: %d → %d; estado «%s» %s; poll %s', $unreadUnseen, WhatsAppChat::unread($marta), $out->fresh()->statusLabel(),
                 str_contains($html, e($out->fresh()->statusLabel())) ? 'sí' : 'no', str_contains($html, 'wire:poll') ? 'sí' : 'no'));
+        // In the browser $wire.x() resolves a property before a method: the view must call a method no property shadows.
+        preg_match('/x-intersect[^=]*="\$wire\.(\w+)\(\)"/', $html, $seenCall);
+        $this->check('al aparecer en pantalla la vista llama a un método (no a una propiedad con el mismo nombre)',
+            isset($seenCall[1]) && method_exists(WhatsAppChat::class, $seenCall[1]) && ! property_exists(WhatsAppChat::class, $seenCall[1]), $seenCall[1] ?? 'sin x-intersect');
 
         $chat->body = 'Mensaje con {enlace_firma}';
         $chat->send();
@@ -270,7 +274,7 @@ final class TestCommunications extends Command
         $newHttp = collect(Http::recorded())->slice($httpBefore)->map(fn (array $pair): string => $pair[0]->url());
         $this->check('los mensajes del colaborador no van a GoHighLevel (solo peticiones a la línea; número excluido del conector)',
             $newHttp->isNotEmpty() && $newHttp->every(fn (string $url): bool => str_starts_with($url, 'http://waha.prueba:3000')) && Collaborator::ownsAddress($teamId, '+34600444555'));
-        $collabChat->seen();
+        $collabChat->markSeen();
         $collabHtml = $collabChat->render()->render();
         $this->check('la ventana del colaborador muestra quién escribió (asistente) y avisa de que no pasa a GoHighLevel',
             str_contains($collabHtml, e(__('chat_whatsapp.sources.solicitudes'))) && str_contains($collabHtml, e(__('chat_whatsapp.not_ghl'))) && WhatsAppChat::unread($carla) === 0);

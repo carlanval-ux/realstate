@@ -84,7 +84,7 @@ final class WhatsAppChat extends Component
         return Party::query()->forTeam((int) ($user->current_team_id ?? 0))->findOrFail($id);
     }
 
-    public function seen(): void
+    public function markSeen(): void
     {
         $this->seen = true;
     }
