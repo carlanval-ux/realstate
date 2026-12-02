@@ -298,6 +298,17 @@ final class TestCollaboratorImport extends Command
             && count($originsNow) === 12 && count(array_unique($originsNow)) === 12 && $order->count() === 13 && $order->last()?->path === 'inmuebles/subida-del-equipo.jpg'
             && $order->pluck('sort_order')->all() === range(1, 13), json_encode($r['counts']).' '.json_encode($originsNow));
 
+        // 4c. The team deletes an imported photo in the panel: the next import does not bring it back.
+        $deleted = MediaDocument::query()->where('property_id', $a->id)->where('metadata->origen', 'https://img.colaborador-ficticio.test/fic-a1-2.jpg')->first();
+        $deleted?->delete();
+        $before = $this->requests('img.colaborador-ficticio.test');
+        $r = CollaboratorImports::run($import);
+        $originsNow = $this->origins($a, 'photo');
+        $this->check('foto borrada por el equipo: la siguiente importación no la vuelve a descargar ni a poner',
+            $deleted !== null && $r['counts']['fotos'] === 0 && $this->requests('img.colaborador-ficticio.test') === $before
+            && ! in_array('https://img.colaborador-ficticio.test/fic-a1-2.jpg', $originsNow, true) && count($originsNow) === 11, json_encode($r['counts']).' '.json_encode($originsNow));
+        $deleted?->restore();
+
         // 5. Staff edits the title of A; the source changes A's price and drops B.
         $a->forceFill(['title' => 'Título revisado por el equipo', 'characteristics' => ['cocina' => 'office', 'planta' => '4'] + (array) $a->characteristics])->save();
         $this->feed = str_replace(['<price>250000</price>', '<ref>FIC-B2</ref>', '<orientation>Sur</orientation>'], ['<price>239000</price>', '<ref>FIC-B2-NO</ref>', '<orientation>Noreste</orientation>'], $this->fixture('kyero.xml'));
