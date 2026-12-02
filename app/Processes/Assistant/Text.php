@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 final class Text
 {
     /** Order matters: e-mail and IBAN before the shorter identifiers they contain. */
-    private const MASKS = [
+    public const MASKS = [
         '/[\p{L}0-9._%+-]+@[\p{L}0-9-]+(?:\.[\p{L}0-9-]+)+/u' => '[correo]',
         '/\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]{4}){3,7}(?:[ -]?[A-Z0-9]{1,4})?\b/i' => '[IBAN]',
         '/\b[XYZ][ -]?\d{7}[ -]?[A-Z]\b/i' => '[NIE]',

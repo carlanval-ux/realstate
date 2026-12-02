@@ -8,16 +8,23 @@ use App\InboundMail\InboundMail;
 use App\InboundMail\InboundMailAccess;
 use App\InboundMail\InboundMailRule;
 use App\InboundMail\InboundMails;
+use App\InboundMail\MailSignature;
+use App\InboundMail\ReplyRewriter;
+use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
-use App\Models\User;
-use App\InboundMail\MailSignature;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\RichEditor;
+use Filament\Forms\Components\RichEditor\RichContentRenderer;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Html;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -25,7 +32,9 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Liberu\RealEstate\Parties\Models\Party;
@@ -78,7 +87,7 @@ final class InboundMailInbox extends Page implements HasTable
     public static function getNavigationBadge(): ?string
     {
         $teamId = Filament::getTenant()?->getKey();
-        $n = InboundMail::query()->where('team_id', $teamId)->whereIn('status', ['revisar', 'entrada'])
+        $n = InboundMail::query()->where('team_id', $teamId)->whereIn('status', ['revisar', 'entrada'])->whereNull('archived_at')
             ->when(! InboundMailAccess::canView(auth()->user(), $teamId), fn ($q) => $q->where('assigned_to', auth()->id()))->count();
 
         return $n > 0 ? (string) $n : null;
@@ -90,7 +99,7 @@ final class InboundMailInbox extends Page implements HasTable
         $all = InboundMailAccess::canView(auth()->user(), $teamId);
         $actions = [];
         foreach ($all ? array_keys(self::TRAYS) : ['mios'] as $tray) {
-            $n = self::trayQuery($tray, $teamId)->whereIn('status', ['revisar', 'entrada'])->count();
+            $n = self::trayQuery($tray, $teamId)->whereIn('status', ['revisar', 'entrada'])->whereNull('archived_at')->count();
             $actions[] = Action::make('tray_'.$tray)->label(__('correo.bandeja.'.$tray).(in_array($tray, ['revisar', 'entrada', 'mios'], true) ? " ({$n})" : ''))
                 ->color($this->tray() === $tray ? 'primary' : 'gray')->url(self::getUrl(['bandeja' => $tray]));
         }
@@ -108,8 +117,8 @@ final class InboundMailInbox extends Page implements HasTable
         return $actions;
     }
 
-    /** @return \Illuminate\Database\Eloquent\Builder<InboundMail> */
-    private static function trayQuery(string $tray, int|string|null $teamId): \Illuminate\Database\Eloquent\Builder
+    /** @return Builder<InboundMail> */
+    private static function trayQuery(string $tray, int|string|null $teamId): Builder
     {
         return InboundMail::query()->where('team_id', $teamId)->whereIn('status', self::TRAYS[$tray])
             ->when($tray === 'mios', fn ($q) => $q->where('assigned_to', auth()->id()));
@@ -151,9 +160,18 @@ final class InboundMailInbox extends Page implements HasTable
             ->filters([
                 SelectFilter::make('category')->label(__('correo.campo.categoria'))->options($categories),
                 SelectFilter::make('area')->label(__('correo.campo.area'))->options($areas),
+                TernaryFilter::make('archived')->label(__('correo.archivo.filtro'))->placeholder(__('correo.archivo.ocultos'))
+                    ->trueLabel(__('correo.archivo.solo'))->falseLabel(__('correo.archivo.todos'))
+                    ->queries(true: fn ($query) => $query->whereNotNull('archived_at'), false: fn ($query) => $query, blank: fn ($query) => $query->whereNull('archived_at')),
             ])
             ->recordActions([
-                self::viewAction(), self::replyAction(), self::assignAction(),
+                self::viewAction(), self::replyAction(), self::forwardAction(), self::assignAction(),
+                Action::make('archive')->label(__('correo.accion.archivar'))->icon('heroicon-m-archive-box')->color('gray')
+                    ->visible(fn (InboundMail $record) => $record->archived_at === null && InboundMailAccess::canAssign(auth()->user(), $record))
+                    ->action(fn (InboundMail $record) => self::attempt(fn () => InboundMails::archive($record, auth()->user()), __('correo.aviso.archivado'))),
+                Action::make('unarchive')->label(__('correo.accion.desarchivar'))->icon('heroicon-m-archive-box-x-mark')->color('gray')
+                    ->visible(fn (InboundMail $record) => $record->archived_at !== null && InboundMailAccess::canAssign(auth()->user(), $record))
+                    ->action(fn (InboundMail $record) => self::attempt(fn () => InboundMails::archive($record, auth()->user(), false), __('correo.aviso.desarchivado'))),
                 Action::make('confirm')->label(__('correo.accion.confirmar'))->icon('heroicon-m-check')->color('success')
                     ->visible(fn (InboundMail $record) => $all && $record->status === 'revisar' && filled($record->suggested_category))
                     ->requiresConfirmation()->modalDescription(fn (InboundMail $record) => __('correo.confirmar_texto', ['c' => $record->categoryLabel($record->suggested_category)]))
@@ -201,8 +219,80 @@ final class InboundMailInbox extends Page implements HasTable
             ->modalDescription(__('correo.respuesta.ayuda', ['desde' => (string) config('mail.from.address')]))
             ->modalSubmitActionLabel(__('correo.accion.enviar'))->modalWidth('4xl')
             ->fillForm(fn (InboundMail $record): array => ['body' => '<p></p><p></p>'.MailSignature::htmlFor(auth()->user(), $record->team_id)])
-            ->schema([self::editor('body')->label(__('correo.campo.respuesta'))->required()->helperText(__('correo.respuesta.cita_ayuda'))])
+            ->schema(fn (InboundMail $record): array => [
+                self::editor('body')->label(__('correo.campo.respuesta'))->required()->helperText(__('correo.respuesta.cita_ayuda'))->hintAction(self::rewriteAction($record)),
+                Section::make(__('correo.respuesta.original'))->schema([Html::make(self::original($record))])->collapsible()->compact(),
+            ])
             ->action(fn (InboundMail $record, array $data) => self::attempt(fn () => InboundMails::reply($record, auth()->user(), (string) $data['body']), __('correo.aviso.enviado')));
+    }
+
+    /**
+     * «Volver a redactar con IA» (next to the reply editor): a version of the text written, in the tone chosen, that can be
+     * generated again; «Usar esta versión» puts it in the editor (the person still reviews and sends it).
+     */
+    private static function rewriteAction(InboundMail $mail): Action
+    {
+        $tones = collect(ReplyRewriter::TONES)->mapWithKeys(fn (string $t) => [$t => __('correo.ia.tonos.'.$t)])->all();
+
+        return Action::make('rewrite')->label(__('correo.ia.boton'))->icon('heroicon-m-sparkles')->color('primary')
+            ->modalHeading(__('correo.ia.titulo'))->modalDescription(__('correo.ia.ayuda'))->modalWidth('3xl')->modalSubmitActionLabel(__('correo.ia.usar'))
+            ->fillForm(function (RichEditor $component) use ($mail): array {
+                $state = $component->getState();
+                $html = is_array($state) ? RichContentRenderer::make($state)->toHtml() : (string) $state;
+                [$draft, $signed] = ReplyRewriter::withoutSignature(InboundMails::htmlToText($html), InboundMails::htmlToText(MailSignature::htmlFor(auth()->user(), $mail->team_id)));
+
+                return ['draft' => $draft, 'signed' => $signed, 'tone' => 'profesional', 'proposal' => self::propose($mail, $draft, 'profesional') ?? ''];
+            })
+            ->schema([
+                Hidden::make('draft'),
+                Hidden::make('signed'),
+                ToggleButtons::make('tone')->label(__('correo.ia.tono'))->options($tones)->inline()->required()->live()
+                    ->afterStateUpdated(fn (?string $state, Get $get, Set $set) => $set('proposal', self::propose($mail, (string) $get('draft'), (string) $state) ?? $get('proposal'))),
+                Textarea::make('proposal')->label(__('correo.ia.propuesta'))->rows(12)->required()->helperText(__('correo.ia.propuesta_ayuda'))
+                    ->hintAction(Action::make('regenerate')->label(__('correo.ia.regenerar'))->icon('heroicon-m-arrow-path')
+                        ->action(fn (Get $get, Set $set) => $set('proposal', self::propose($mail, (string) $get('draft'), (string) $get('tone'), (string) $get('proposal')) ?? $get('proposal')))),
+            ])
+            ->action(fn (array $data, Set $set) => $set('body', ReplyRewriter::toHtml((string) $data['proposal'])
+                .(($data['signed'] ?? false) ? '<p></p>'.MailSignature::htmlFor(auth()->user(), $mail->team_id) : '')));
+    }
+
+    /** A proposal from the AI, or null with a warning (not configured, no quota, error): the text stays as it was. */
+    private static function propose(InboundMail $mail, string $draft, string $tone, ?string $previous = null): ?string
+    {
+        try {
+            return ReplyRewriter::rewrite($mail, $draft, $tone, $previous);
+        } catch (\RuntimeException $e) {
+            Notification::make()->title($e->getMessage())->warning()->send();
+
+            return null;
+        }
+    }
+
+    /** «Reenviar»: the message with its attachments to an address typed by the person, with an optional note. */
+    public static function forwardAction(): Action
+    {
+        return Action::make('forward')->label(__('correo.accion.reenviar'))->icon('heroicon-m-arrow-uturn-right')->color('gray')
+            ->visible(fn (InboundMail $record) => InboundMailAccess::canReadMail(auth()->user(), $record))
+            ->modalHeading(fn (InboundMail $record) => __('correo.reenvio.titulo', ['asunto' => (string) $record->subject ?: __('correo.sin_asunto')]))
+            ->modalDescription(__('correo.reenvio.ayuda', ['desde' => (string) config('mail.from.address')]))
+            ->modalSubmitActionLabel(__('correo.accion.reenviar'))->modalWidth('3xl')
+            ->schema(fn (InboundMail $record): array => [
+                TextInput::make('to')->label(__('correo.reenvio.para'))->email()->required()->maxLength(320),
+                Textarea::make('note')->label(__('correo.reenvio.nota'))->rows(3)->maxLength(5000),
+                Section::make(__('correo.respuesta.original'))->schema([Html::make(self::original($record))])->collapsible()->compact(),
+            ])
+            ->action(fn (InboundMail $record, array $data) => self::attempt(fn () => InboundMails::forward($record, auth()->user(), (string) $data['to'], $data['note'] ?? null), __('correo.aviso.reenviado')));
+    }
+
+    /** The message being answered or forwarded, as a mail program shows it under the reply. */
+    private static function original(InboundMail $mail): HtmlString
+    {
+        $e = fn (?string $s) => e((string) $s);
+        $files = collect((array) $mail->attachments)->pluck('name')->filter()->implode(' · ');
+
+        return new HtmlString('<div class="text-sm space-y-2"><p class="text-gray-500">'.$e(__('correo.respuesta.cita', ['fecha' => ($mail->sent_at ?? $mail->created_at)?->timezone('Europe/Madrid')->format('d/m/Y H:i'), 'de' => $mail->sender()]))
+            .'<br><strong>'.__('correo.campo.asunto').':</strong> '.$e($mail->subject).($files !== '' ? '<br><strong>'.__('correo.campo.adjuntos').':</strong> '.$e($files) : '').'</p>'
+            .'<blockquote style="white-space:pre-wrap;max-height:22rem;overflow:auto;border-left:3px solid #ccc;padding-left:.75rem">'.$e(trim((string) $mail->text_body) ?: '['.__('Message without text').']').'</blockquote></div>');
     }
 
     public static function assignAction(): Action
@@ -285,11 +375,12 @@ final class InboundMailInbox extends Page implements HasTable
                 .$e('<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'">'.$mail->html_body).'"></iframe></details>';
         }
 
-        $replies = $mail->replies()->with('author:id,name')->oldest('id')->get();
+        $replies = $mail->thread()->with('author:id,name')->oldest('id')->get();
         if ($replies->isNotEmpty()) {
             $html .= '<p><strong>'.__('correo.respuestas').'</strong></p>';
             foreach ($replies as $r) {
-                $html .= '<div class="rounded border p-3"><p class="text-xs">'.$e(($r->sent_at ?? $r->created_at)?->timezone('Europe/Madrid')->format('d/m/Y H:i'))
+                $html .= '<div class="rounded border p-3"><p class="text-xs">'.($r->source === InboundMail::FORWARD_SOURCE ? $e(__('correo.reenvio.etiqueta')).' · ' : '')
+                    .$e(($r->sent_at ?? $r->created_at)?->timezone('Europe/Madrid')->format('d/m/Y H:i'))
                     .' · '.$e($r->author?->name).' → '.$e($r->email).' · '.$e(__('correo.estado_envio.'.$r->status)).($r->error ? ' ('.$e($r->error).')' : '')
                     .'</p><pre style="white-space:pre-wrap;font-family:inherit">'.$e($r->body).'</pre></div>';
             }

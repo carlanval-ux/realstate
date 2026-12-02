@@ -679,8 +679,8 @@ enlaces de reserva de la visita de valoración por oficina y estado de la conexi
 ## Correo entrante
 <!-- módulo: correo -->
 
-El panel lee el buzón general de la empresa (info@clarto.es) y reparte cada correo. Funciona en **solo lectura**: nunca
-responde, reenvía, marca como leído, mueve ni borra nada del buzón. Empieza por los correos que llegan desde que se
+El panel lee el buzón general de la empresa (info@clarto.es) y reparte cada correo. Funciona en **solo lectura**: por sí
+solo nunca responde ni reenvía, y nunca marca como leído, mueve ni borra nada del buzón. Empieza por los correos que llegan desde que se
 activa; los anteriores no se importan.
 
 Menú **Venta y alquiler → Correo entrante**. El panel lee el buzón solo, cada pocos minutos. Si esperas un correo y no
@@ -701,8 +701,29 @@ Arriba hay cuatro bandejas:
   **Reclasificar**.
 
 Los acuses y las respuestas automáticas **nunca** cuentan como respuesta. **Ver** abre el correo y sus adjuntos.
-**Clasificado por** indica cómo se decidió: respuesta a un envío nuestro, referencia, regla, remitente conocido, IA o
-equipo.
+**Clasificado por** indica cómo se decidió: respuesta a un envío nuestro, referencia, regla, remitente conocido,
+proveedor de servicios conocido, IA o equipo.
+
+**Proveedor de servicios**: los avisos de las herramientas que usa la empresa (DocuSeal, Factúralo, GoHighLevel, Google,
+pisos.com, WAHA, OpenRouter, Ploi…). Los de esos dominios se clasifican solos y van a **Entrada** sin tarea en TARMIO.
+Si llega uno de otra herramienta, en **Pendiente de revisar** pulse **Clasificar**, elija **Proveedor de servicios** y,
+en **Recordar para próximos correos**, **Todo su dominio**.
+
+**Responder**: debajo del editor está el **Mensaje original** (despliéguelo para leerlo mientras escribe); al enviar,
+se añade citado al final, como en cualquier programa de correo. Su pie de correo ya está puesto.
+
+**Volver a redactar con IA** (encima del editor): escriba primero su borrador. La IA propone otra versión en el
+**Tono** que elija (**Comercial**, **Profesional**, **Cercano**, **Corto** o **Largo**). Al cambiar de tono propone una
+nueva, y **Regenerar** da otra distinta con el mismo tono. Puede editar la propuesta; **Usar esta versión** la pone en
+el editor y mantiene su pie de correo. La IA **nunca envía**: el correo sale solo cuando usted pulsa **Enviar
+respuesta**. No ve correos electrónicos, DNI/NIE, IBAN ni teléfonos: se le ocultan y se vuelven a poner en la propuesta.
+Si la IA no está configurada o no tiene cupo, aparece un aviso y su texto queda como estaba.
+
+**Reenviar**: escriba la dirección y, si quiere, una nota. Se envía el correo original con sus adjuntos desde el correo
+del panel y queda anotado en el correo como **Reenviado** (no cuenta como respuesta).
+
+**Archivar**: quita el correo de las bandejas pendientes y del Resumen, sin cambiar su clasificación. Para verlos,
+use el filtro **Archivados** → **Solo los archivados** (o **Todos**). **Desarchivar** lo devuelve a su bandeja.
 
 **Inteligencia artificial**: solo se usa para lo que no resuelven las reglas, y siempre con modelos gratuitos. Recibe
 el asunto y un extracto breve **sin datos personales**, nunca adjuntos. Si no responde o no está segura, el correo queda

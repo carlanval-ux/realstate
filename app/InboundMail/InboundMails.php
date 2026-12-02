@@ -9,7 +9,6 @@ use App\Collaborators\Collaborator;
 use App\Collaborators\CollaboratorNotice;
 use App\Communications\Communications;
 use App\Filament\Pages\InboundMailInbox;
-use App\Models\AiSetting;
 use App\Models\Communication;
 use App\Models\User;
 use App\Modules\ClartoModules;
@@ -19,13 +18,18 @@ use App\SearchRequests\SearchRequestRecipient;
 use App\SearchRequests\SearchRequests;
 use App\Tarmio\TarmioTask;
 use App\Valuations\ValuationRequest;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Parties\Models\Party;
@@ -56,7 +60,7 @@ final class InboundMails
     public const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
     /** Signal strength order: the first level with a signal decides (two categories at that level = conflict). */
-    private const LEVELS = ['hilo' => 1.0, 'referencia' => 0.95, 'regla' => 1.0, 'remitente' => 0.9, 'cabeceras' => 0.8];
+    private const LEVELS = ['hilo' => 1.0, 'referencia' => 0.95, 'regla' => 1.0, 'remitente' => 0.9, 'servicio' => 0.9, 'cabeceras' => 0.8];
 
     private const VALUATION_PATTERN = '/\bVAL-\d{6,}\b/i';
 
@@ -158,7 +162,7 @@ final class InboundMails
             return $existing;
         }
         [$email, $name] = $msg->from();
-        $date = rescue(fn () => filled($msg->header('Date')) ? \Illuminate\Support\Carbon::parse((string) $msg->header('Date')) : null, null, report: false);
+        $date = rescue(fn () => filled($msg->header('Date')) ? Carbon::parse((string) $msg->header('Date')) : null, null, report: false);
 
         try {
             $mail = InboundMail::query()->create([
@@ -202,7 +206,7 @@ final class InboundMails
     public static function retryPending(int|string $teamId, int $limit = 10): int
     {
         $n = 0;
-        foreach (InboundMail::query()->where('team_id', $teamId)->where('status', 'revisar')->where('reason', 'ia_no_disponible')
+        foreach (InboundMail::query()->where('team_id', $teamId)->where('status', 'revisar')->where('reason', 'ia_no_disponible')->whereNull('archived_at')
             ->where('created_at', '>=', now()->subDays(self::AI_RETRY_DAYS))->oldest('id')->limit($limit)->get() as $mail) {
             if (Cache::has(self::AI_PAUSE)) {
                 break;
@@ -264,10 +268,10 @@ final class InboundMails
             if ($replied?->category !== null && ! in_array($replied->category, ['publicidad', 'automatico'], true)) {
                 // Answer to a reply sent from this inbox: same category and area, and back to whoever had it.
                 $signals['hilo'][] = ['category' => $replied->category, 'area' => $replied->area, 'party_id' => $c->party_id ?? $replied->party_id, 'thread' => $replied];
-            } elseif ($c->related_type === (new CollaboratorNotice)->getMorphClass()) {
+            } elseif ($c->related_type === (new CollaboratorNotice())->getMorphClass()) {
                 $notice = CollaboratorNotice::query()->find($c->related_id);
-                $signals['hilo'][] = ['category' => $notice?->subject_type === (new SearchRequest)->getMorphClass() ? 'solicitud' : 'colaborador'];
-            } elseif ($c->related_type === (new ValuationRequest)->getMorphClass()) {
+                $signals['hilo'][] = ['category' => $notice?->subject_type === (new SearchRequest())->getMorphClass() ? 'solicitud' : 'colaborador'];
+            } elseif ($c->related_type === (new ValuationRequest())->getMorphClass()) {
                 $signals['hilo'][] = ['category' => 'propietario', 'related' => ValuationRequest::query()->find($c->related_id), 'party_id' => $c->party_id];
             } elseif ($c->party_id !== null) {
                 $signals['hilo'][] = ['category' => self::isOwner((int) $c->party_id) ? 'propietario' : 'cliente', 'party_id' => (int) $c->party_id];
@@ -309,7 +313,12 @@ final class InboundMails
             }
         }
 
-        // 5. Headers of mass mailings and spam filters.
+        // 5. Known service provider (DocuSeal, GHL, Google…), unless a staff rule above said otherwise.
+        if (InboundMailRule::isServiceDomain($mail->from_email)) {
+            $signals['servicio'][] = ['category' => 'servicio'];
+        }
+
+        // 6. Headers of mass mailings and spam filters.
         $spam = preg_match('/^\s*yes/i', (string) $msg?->header('X-Spam-Flag')) || preg_match('/^\s*yes/i', (string) $msg?->header('X-Spam-Status'));
         if ($spam || filled($msg?->header('List-Unsubscribe')) || preg_match('/^\s*(bulk|list|junk)\b/i', (string) $msg?->header('Precedence'))) {
             $signals['cabeceras'][] = ['category' => 'publicidad'];
@@ -351,6 +360,7 @@ final class InboundMails
             .'Responde SOLO con JSON: {"categoria": uno de ['.implode(', ', $categories).'], "area": uno de ['.implode(', ', InboundMail::AREAS).'] o null, "confianza": número de 0 a 1}. '
             .'solicitud = respuesta de un colaborador a una búsqueda de inmueble; propietario = propietario que responde sobre su valoración o inmueble; '
             .'cliente = cliente con un asunto en curso; consulta = petición nueva de alguien (indica el área); proveedor = proveedor o factura; '
+            .'servicio = aviso de una plataforma o servicio que usa la empresa (firma electrónica, facturación, CRM, Google, portales inmobiliarios, hosting); '
             .'administracion = notificación oficial (AEAT, Seguridad Social, juzgado, registro, ayuntamiento); publicidad = publicidad o spam; otros = lo demás.';
         $user = 'Asunto: '.self::redact((string) $mail->subject)."\nExtracto: ".self::excerpt((string) $mail->text_body);
 
@@ -442,12 +452,14 @@ final class InboundMails
 
                 return true;
 
-            default:   // consulta, colaborador, proveedor, administracion, otros → «Entrada»
+            default:   // consulta, colaborador, proveedor, servicio, administracion, otros → «Entrada»
                 $area = match ($category) {
                     'consulta' => $area ?? 'otros', 'colaborador' => 'inmobiliaria', default => null,
                 };
                 $done(['status' => 'entrada', 'route' => 'entrada', 'area' => $area]);
-                self::entryTask($mail);
+                if ($category !== 'servicio') {   // ponytail: platform notices get no TARMIO task (noise); add an owner key if one is wanted
+                    self::entryTask($mail);
+                }
 
                 return true;
         }
@@ -473,7 +485,7 @@ final class InboundMails
         throw_if($mail->status === 'enrutado', new RuntimeException(__('correo.error.ya_enrutado')));   // already in a request or a timeline
         $domain = substr(strrchr((string) $mail->from_email, '@') ?: '', 1);
         throw_if($ruleScope === InboundMailRule::DOMAIN && in_array($domain, InboundMailRule::PUBLIC_DOMAINS, true), new RuntimeException(__('correo.error.dominio_publico')));
-        $related = $mail->related_type === (new ValuationRequest)->getMorphClass() ? ValuationRequest::query()->find($mail->related_id) : null;
+        $related = $mail->related_type === (new ValuationRequest())->getMorphClass() ? ValuationRequest::query()->find($mail->related_id) : null;
         if (! self::route($mail->fresh(), $category, $area, $partyId, $related, $user)) {
             throw new RuntimeException(__('correo.motivo.'.$mail->fresh()->reason));
         }
@@ -488,6 +500,50 @@ final class InboundMails
     public static function markHandled(InboundMail $mail, Authenticatable $user): void
     {
         $mail->forceFill(['status' => 'atendido', 'reviewed_by' => $user->getAuthIdentifier(), 'reviewed_at' => now()])->save();
+    }
+
+    /** «Archivar» / «Desarchivar»: out of the pending trays and the «Resumen» (status kept), and back. */
+    public static function archive(InboundMail $mail, Authenticatable $user, bool $archived = true): void
+    {
+        throw_unless(InboundMailAccess::canAssign($user, $mail), new RuntimeException(__('correo.error.no_archivar')));
+        $mail->forceFill($archived ? ['archived_at' => now(), 'archived_by' => $user->getAuthIdentifier()] : ['archived_at' => null, 'archived_by' => null])->save();
+    }
+
+    /**
+     * «Reenviar»: the message (header block, text or sanitised HTML, and its saved attachments) to an address a person
+     * types, with an optional note above, through the panel's outgoing mail. Logged on the message (not as a reply).
+     */
+    public static function forward(InboundMail $mail, Authenticatable $user, string $to, ?string $note = null): Communication
+    {
+        throw_unless(InboundMailAccess::canReadMail($user, $mail), new RuntimeException(__('correo.error.no_reenviar')));
+        $to = filter_var(Str::lower(trim($to)), FILTER_VALIDATE_EMAIL) ?: throw new RuntimeException(__('The recipient is not a valid e-mail address.'));
+        $note = trim((string) $note);
+        $subject = trim((string) $mail->subject) ?: __('correo.sin_asunto');
+        $subject = preg_match('/^\s*(fwd?|rv)\s*:/i', $subject) ? $subject : 'Fwd: '.$subject;
+        $head = [__('correo.campo.de') => $mail->sender(), __('correo.campo.fecha') => ($mail->sent_at ?? $mail->created_at)?->timezone('Europe/Madrid')->format('d/m/Y H:i'),
+            __('correo.campo.asunto') => (string) $mail->subject, __('correo.campo.para') => (string) $mail->to];
+        $intro = '---------- '.__('correo.reenvio.cabecera').' ----------';
+        $text = ($note !== '' ? $note."\n\n" : '').$intro."\n".collect($head)->map(fn ($v, $k) => $k.': '.$v)->implode("\n")."\n\n".trim((string) $mail->text_body);
+        $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.($note !== '' ? '<p>'.nl2br(e($note), false).'</p>' : '')
+            .'<p style="color:#666">'.e($intro).'<br>'.collect($head)->map(fn ($v, $k) => '<strong>'.e($k).':</strong> '.e((string) $v))->implode('<br>').'</p>'
+            .(filled($mail->html_body) ? self::sanitize((string) $mail->html_body) : '<p>'.nl2br(e(trim((string) $mail->text_body)), false).'</p>').'</div>';
+        $files = array_values(array_filter((array) $mail->attachments, fn (array $a) => filled($a['path'] ?? null) && Storage::disk(InboundMail::DISK)->exists($a['path'])));
+
+        try {
+            Mail::send(['html' => new HtmlString($html), 'text' => new HtmlString($text)], [], function ($m) use ($to, $subject, $files): void {
+                $m->to($to)->subject($subject);
+                foreach ($files as $a) {
+                    $m->attachData((string) Storage::disk(InboundMail::DISK)->get($a['path']), $a['name'], array_filter(['mime' => $a['type'] ?? null]));
+                }
+            });
+        } catch (Throwable $e) {
+            report($e);
+            throw new RuntimeException(__('correo.error.reenvio', ['e' => $e->getMessage()]));
+        }
+
+        return Communications::record($mail->team_id, 'email', Communication::OUT, ['email' => $to, 'subject' => Str::limit($subject, 240), 'body' => Str::limit($text, 20000),
+            'source' => InboundMail::FORWARD_SOURCE, 'user_id' => $user->getAuthIdentifier(), 'party_id' => null, 'related' => $mail])
+            ?? throw new RuntimeException(__('correo.error.reenvio', ['e' => 'registro']));
     }
 
     /**
@@ -537,13 +593,13 @@ final class InboundMails
      * Waiting for an answer («Resumen»): «Entrada» and «Pendiente de revisar» with no reply sent yet — the user's own,
      * plus the unassigned ones for whoever sees the whole inbox. Same team only.
      *
-     * @return \Illuminate\Database\Eloquent\Builder<InboundMail>
+     * @return Builder<InboundMail>
      */
-    public static function pendingFor(Authenticatable $user, int|string $teamId): \Illuminate\Database\Eloquent\Builder
+    public static function pendingFor(Authenticatable $user, int|string $teamId): Builder
     {
         $all = InboundMailAccess::canView($user, $teamId);
 
-        return InboundMail::query()->where('team_id', $teamId)->whereIn('status', ['entrada', 'revisar'])
+        return InboundMail::query()->where('team_id', $teamId)->whereIn('status', ['entrada', 'revisar'])->whereNull('archived_at')
             ->whereDoesntHave('replies', fn ($q) => $q->where('status', '!=', 'error'))
             ->where(fn ($q) => $q->where('assigned_to', $user->getAuthIdentifier())->when($all, fn ($q) => $q->orWhereNull('assigned_to')));
     }
@@ -568,7 +624,7 @@ final class InboundMails
 
         // A reply from «Correo entrante»: threads under the message it answers.
         $c = ctype_digit($value) && ! $headers->has('In-Reply-To') ? Communication::query()->find((int) $value) : null;
-        $mail = $c?->related_type === (new InboundMail)->getMorphClass() ? InboundMail::query()->find($c->related_id) : null;
+        $mail = $c?->related_type === (new InboundMail())->getMorphClass() ? InboundMail::query()->find($c->related_id) : null;
         if (filled($mail?->message_id)) {
             $strip = fn (string $id) => trim($id, '<>');
             $headers->addIdHeader('In-Reply-To', $strip((string) $mail->message_id));
@@ -591,7 +647,7 @@ final class InboundMails
 
     public static function sanitize(string $html): string
     {
-        $config = (new HtmlSanitizerConfig)->allowSafeElements()->allowLinkSchemes(['https', 'http', 'mailto'])
+        $config = (new HtmlSanitizerConfig())->allowSafeElements()->allowLinkSchemes(['https', 'http', 'mailto'])
             ->allowMediaSchemes(['data', 'cid'])->allowRelativeMedias(false)->allowRelativeLinks(false)
             ->forceAttribute('a', 'rel', 'noopener noreferrer nofollow')->forceAttribute('a', 'target', '_blank')->withMaxInputLength(2_000_000);
 
@@ -680,8 +736,8 @@ final class InboundMails
             .(filled($mail->assignment_note) && $by !== null ? "\n".__('correo.asignacion.nota', ['nota' => $mail->assignment_note]) : '');
 
         rescue(fn () => Mail::raw($body."\n\n".__('correo.asignacion.abrir', ['url' => $url]), fn ($m) => $m->to((string) $assignee->email)->subject($title)), report: true);
-        rescue(fn () => \Filament\Notifications\Notification::make()->title($title)->body($body)->icon('heroicon-o-envelope-open')
-            ->actions([\Filament\Actions\Action::make('abrir')->label(__('correo.accion.abrir'))->url($url)])->sendToDatabase($assignee), report: true);
+        rescue(fn () => Notification::make()->title($title)->body($body)->icon('heroicon-o-envelope-open')
+            ->actions([Action::make('abrir')->label(__('correo.accion.abrir'))->url($url)])->sendToDatabase($assignee), report: true);
     }
 
     private static function replySubject(InboundMail $mail): string

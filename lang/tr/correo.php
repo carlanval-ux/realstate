@@ -1,0 +1,35 @@
+<?php
+
+// «Correo entrante» in Turkish: the keys of the reply / forward / archive / service-provider tools. Any other key falls
+// back to the fallback locale, key by key.
+return [
+    'categoria' => ['servicio' => 'Hizmet sağlayıcı'],
+    'metodo' => ['servicio' => 'Bilinen hizmet sağlayıcı'],
+    'accion' => ['responder' => 'Yanıtla', 'reenviar' => 'İlet', 'archivar' => 'Arşivle', 'desarchivar' => 'Arşivden çıkar'],
+    'aviso' => ['reenviado' => 'E-posta iletildi', 'archivado' => 'Arşivlendi: artık bekleyen kutularda görünmüyor', 'desarchivado' => 'Kutusuna geri döndü'],
+    'error' => [
+        'reenvio' => 'İletilemedi: :e', 'no_reenviar' => 'Bu e-postayı iletemezsiniz (okuma izniniz yok).',
+        'no_archivar' => 'Bu e-postayı arşivleyemezsiniz.',
+    ],
+    'respuesta' => [
+        'cita_ayuda' => 'İmzanız zaten ekli (değiştirebilirsiniz). Orijinal e-posta aşağıda görünür ve yanıtınızın sonuna alıntı olarak eklenir.',
+        'original' => 'Orijinal ileti',
+    ],
+    'ia' => [
+        'boton' => 'Yapay zekâ ile yeniden yaz', 'titulo' => 'Yapay zekâ ile yeniden yaz',
+        'ayuda' => 'Yapay zekâ, yazdığınız metnin seçtiğiniz tonda başka bir sürümünü önerir. Hiçbir şey göndermez: öneriyi gözden geçirin, isterseniz değiştirin ve «Bu sürümü kullan»a basın. E-postalar, kimlik numaraları, IBAN ve telefonlar ondan gizlenir.',
+        'tono' => 'Ton', 'tonos' => ['comercial' => 'Ticari', 'profesional' => 'Profesyonel', 'cercano' => 'Samimi', 'corto' => 'Kısa', 'largo' => 'Uzun'],
+        'propuesta' => 'Öneri', 'propuesta_ayuda' => 'Düzenleyebilirsiniz. Kullanıldığında düzenleyicideki metnin yerini alır; imzanız korunur.',
+        'regenerar' => 'Yeniden oluştur', 'usar' => 'Bu sürümü kullan',
+        'vacio' => 'Önce yanıtın bir taslağını yazın: yapay zekâ onu yeniden yazar.',
+        'sin_ia' => 'Yapay zekâ yapılandırılmamış (Hizmet sağlayıcılar → Yapay zekâ). Metniniz değişmedi. :e',
+        'sin_cupo' => 'Yapay zekânın şu anda kotası yok. Birkaç dakika sonra tekrar deneyin; metniniz değişmedi.',
+        'error' => 'Yapay zekâ başka bir sürüm öneremedi. Metniniz değişmedi.', 'error_tono' => 'Geçersiz ton.',
+    ],
+    'reenvio' => [
+        'titulo' => '«:asunto» ilet', 'para' => 'Şu adrese ilet (e-posta)', 'nota' => 'İletinin üstüne not (isteğe bağlı)',
+        'ayuda' => ':desde adresinden orijinal e-posta ve ekleriyle gönderilir. Bu e-postaya kaydedilir (yanıt sayılmaz).',
+        'cabecera' => 'İletilen mesaj', 'etiqueta' => 'İletildi',
+    ],
+    'archivo' => ['filtro' => 'Arşivlenenler', 'ocultos' => 'Arşivlenenler olmadan', 'solo' => 'Yalnızca arşivlenenler', 'todos' => 'Tümü (arşivlenenler dahil)'],
+];

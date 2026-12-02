@@ -6,14 +6,21 @@ namespace App\Console\Commands;
 
 use App\Collaborators\Collaborator;
 use App\Communications\Communications;
+use App\Filament\Pages\InboundMailInbox;
+use App\Filament\Pages\InboundMailSettingsPage;
+use App\Filament\Widgets\InboundMailPendingStats;
+use App\Filament\Widgets\InboundMailPendingTable;
 use App\InboundMail\ImapMailbox;
 use App\InboundMail\InboundMail;
 use App\InboundMail\InboundMailAccess;
 use App\InboundMail\InboundMailRule;
 use App\InboundMail\InboundMails;
 use App\InboundMail\InboundMailSettings;
+use App\InboundMail\MailClassifier;
 use App\InboundMail\MailSignature;
 use App\InboundMail\MimeMessage;
+use App\InboundMail\OpenRouterMailClassifier;
+use App\InboundMail\ReplyRewriter;
 use App\Models\AiSetting;
 use App\Models\Communication;
 use App\Models\User;
@@ -22,6 +29,10 @@ use App\SearchRequests\SearchRequest;
 use App\SearchRequests\SearchRequests;
 use App\Tarmio\TarmioTask;
 use App\Valuations\ValuationRequest;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
+use Filament\Schemas\Components\Html;
+use Filament\Schemas\Components\Section;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Http\Client\Request as ClientRequest;
@@ -36,6 +47,8 @@ use Illuminate\Support\Str;
 use Liberu\Foundation\ModuleManager\ModuleActivations;
 use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Parties\Models\Party;
+use Livewire\Livewire;
+use Spatie\Permission\PermissionRegistrar;
 use Symfony\Component\Mime\Email;
 use Throwable;
 
@@ -64,6 +77,9 @@ final class TestInboundMail extends Command
     /** @var list<string> model of every AI request */
     private array $aiModels = [];
 
+    /** @var list<array{system: string, user: string, model: string}> requests of «Volver a redactar con IA» */
+    private array $rewritePrompts = [];
+
     /** The free tier answers 429 (rate limit). */
     private bool $aiDown = false;
 
@@ -83,6 +99,12 @@ final class TestInboundMail extends Command
                 return Http::response(['data' => []]);
             }
             $model = (string) data_get($r->data(), 'model');
+            $system = (string) data_get($r->data(), 'messages.0.content');
+            if (str_contains($system, 'Reescribes')) {   // «Volver a redactar con IA»
+                $this->rewritePrompts[] = ['system' => $system, 'user' => (string) data_get($r->data(), 'messages.1.content'), 'model' => $model];
+
+                return Http::response(['model' => $model, 'choices' => [['message' => ['content' => 'Versión '.count($this->rewritePrompts).": Gracias por escribirnos.\n\nTe llamo al [dato 1] mañana."]]]]);
+            }
             $this->aiModels[] = $model;
             if ($this->aiDown) {
                 return Http::response(['error' => ['message' => 'Rate limit exceeded: free-models-per-min']], 429);
@@ -127,7 +149,7 @@ final class TestInboundMail extends Command
         InboundMailSettings::query()->delete();
         InboundMailSettings::query()->create(['team_id' => $teamId, 'polling' => true, 'interval_minutes' => 5, 'ai' => true, 'ai_model' => 'prueba/gratis:free',
             'area_owners' => ['extranjeria' => "extranjeria.{$tag}@example.test", 'administracion' => "admin.{$tag}@example.test"]]);
-        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'clave-prueba', 'opencode_api_key' => null, 'opencode_model' => null, 'translation_model' => 'modelo/traduccion',
+        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'clave-prueba', 'opencode_api_key' => null, 'opencode_model' => null, 'translation_model' => 'modelo/traduccion', 'writing_model' => 'modelo/redaccion',
             'paid_fallback_model' => 'pago/modelo-prueba', 'paid_fallback_authorized' => true])->save();
         $this->check('módulo «Correo entrante» registrado e implementado', in_array('correo', ClartoModules::keys(), true) && ClartoModules::isImplemented('correo'));
 
@@ -155,7 +177,7 @@ final class TestInboundMail extends Command
         $client = Party::query()->forceCreate(['team_id' => $teamId, 'created_by' => $staff->getKey(), 'type' => 'buyer', 'name' => 'Cliente Ficticio', 'email' => "cliente.{$tag}@example.test"]);
 
         // Our valuation e-mails get a Message-ID that replies point back to.
-        $email = (new Email)->from('info@example.test')->to('x@example.test')->subject('x')->text('x');
+        $email = (new Email())->from('info@example.test')->to('x@example.test')->subject('x')->text('x');
         $email->getHeaders()->addTextHeader(Communications::MAIL_HEADER, 'valoracion-'.$valuation->reference);
         InboundMails::stampMessageId(new MessageSending($email));
         $valMsgId = '<'.$email->getHeaders()->get('Message-ID')?->getBodyAsString().'>';
@@ -202,7 +224,7 @@ final class TestInboundMail extends Command
             && $valComm?->direction === Communication::IN && $valComm->related_type === $valuation->getMorphClass() && (string) $valComm->related_id === (string) $valuation->getKey(), $val?->route.' '.$val?->reason);
 
         $new = $get('nueva');
-        $task = TarmioTask::query()->where('source_type', (new InboundMail)->getMorphClass())->where('source_id', $new?->getKey())->first();
+        $task = TarmioTask::query()->where('source_type', (new InboundMail())->getMorphClass())->where('source_id', $new?->getKey())->first();
         $this->check('consulta nueva → «Entrada» de Extranjería clasificada por IA', $new?->status === 'entrada' && $new->category === 'consulta' && $new->area === 'extranjeria' && $new->method === 'ia', $new?->status.' '.$new?->reason);
         $this->check('…con tarea TARMIO al responsable del área (sin remitente ni asunto)', $task !== null && $task->assignee_email === "extranjeria.{$tag}@example.test"
             && ! str_contains($task->title, 'renovación') && ! str_contains($task->title, 'nueva.'), (string) $task?->title);
@@ -285,7 +307,7 @@ final class TestInboundMail extends Command
         Cache::forget(InboundMails::AI_PAUSE);
         $retried = InboundMails::retryPending($teamId);
         $this->check('pasada la pausa, la siguiente lectura los clasifica solos', $retried === 2 && $busy->fresh()->area === 'mercantil' && $busy2->fresh()->status === 'entrada', (string) $retried);
-        $this->check('la clasificación pasa por una interfaz sustituible (MAIL_IN_CLASIFICADOR)', app(\App\InboundMail\MailClassifier::class) instanceof \App\InboundMail\OpenRouterMailClassifier);
+        $this->check('la clasificación pasa por una interfaz sustituible (MAIL_IN_CLASIFICADOR)', app(MailClassifier::class) instanceof OpenRouterMailClassifier);
 
         // ── GHL: collaborators and property requests never reach it ────────────────────────────────────────────
         $ghlHost = (string) parse_url((string) config('ghl.api_url'), PHP_URL_HOST);
@@ -295,12 +317,12 @@ final class TestInboundMail extends Command
 
         // ── Screens ────────────────────────────────────────────────────────────────────────────────────────────
         Auth::login($staff);
-        \Filament\Facades\Filament::setCurrentPanel('admin');
-        \Filament\Facades\Filament::setTenant($team, isQuiet: true);
-        $inbox = \Livewire\Livewire::withQueryParams(['bandeja' => 'entrada'])->test(\App\Filament\Pages\InboundMailInbox::class)->html();
-        $review = \Livewire\Livewire::withQueryParams(['bandeja' => 'revisar'])->test(\App\Filament\Pages\InboundMailInbox::class)->html();
-        $settings = \Livewire\Livewire::test(\App\Filament\Pages\InboundMailSettingsPage::class)->html();
-        $preview = (string) (fn (InboundMail $m) => self::preview($m))->call(new \App\Filament\Pages\InboundMailInbox, $new);
+        Filament::setCurrentPanel('admin');
+        Filament::setTenant($team, isQuiet: true);
+        $inbox = Livewire::withQueryParams(['bandeja' => 'entrada'])->test(InboundMailInbox::class)->html();
+        $review = Livewire::withQueryParams(['bandeja' => 'revisar'])->test(InboundMailInbox::class)->html();
+        $settings = Livewire::test(InboundMailSettingsPage::class)->html();
+        $preview = (string) (fn (InboundMail $m) => self::preview($m))->call(new InboundMailInbox(), $new);
         $this->check('pantallas: «Entrada», «Pendiente de revisar» y ajustes se muestran', str_contains($inbox, 'Consulta renovación de residencia') && str_contains($review, 'Hola')
             && ! str_contains($review, 'Consulta renovación') && str_contains($settings, "extranjeria.{$tag}@example.test"),
             json_encode([str_contains($inbox, 'Consulta renovación de residencia'), str_contains($review, 'Hola'), ! str_contains($review, 'Consulta renovación'), str_contains($settings, "extranjeria.{$tag}@example.test")]));
@@ -319,7 +341,7 @@ final class TestInboundMail extends Command
         $staffRole = DB::table('roles')->where(['team_id' => $teamId, 'name' => 'staff'])->value('id');
         DB::table('role_has_permissions')->where('role_id', $staffRole)
             ->whereIn('permission_id', DB::table('permissions')->where('name', 'like', 'correo.%')->pluck('id'))->delete();
-        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
         $before = InboundMailAccess::canView($viewer, $teamId);
         DB::table('role_has_permissions')->insert(['role_id' => $staffRole,
             'permission_id' => DB::table('permissions')->where('name', InboundMailAccess::VIEW)->value('id')]);
@@ -328,6 +350,8 @@ final class TestInboundMail extends Command
         $this->check('un colaborador nunca ve esta bandeja', ! InboundMailAccess::canView($collabUser, $teamId));
 
         $this->replyAndAssign($team, $staff, $new, $amb, $collabUser, $outsider, $tag);
+        $this->serviceProviders($teamId, $staff, $tag);
+        $this->rewriteForwardArchive($team, $staff, $amb->fresh(), $outsider, $tag);
 
         // ── Retention ──────────────────────────────────────────────────────────────────────────────────────────
         $pub->forceFill(['created_at' => now()->subDays(40)])->saveQuietly();
@@ -365,7 +389,7 @@ final class TestInboundMail extends Command
             $out ? $header($out, 'In-Reply-To').' | '.$header($out, 'References').' | '.$header($out, 'Message-ID') : 'sin correo');
         $this->check('…y queda registrada en el hilo del correo (autor, sin duplicar el registro)', $new->replies()->count() === 1 && (int) $c->user_id === (int) $staff->getKey()
             && $c->direction === Communication::OUT && $c->source === 'correo' && Communication::query()->where('related_type', $new->getMorphClass())->where('related_id', (string) $new->getKey())->count() === 1);
-        $preview = (string) (fn (InboundMail $m) => self::preview($m))->call(new \App\Filament\Pages\InboundMailInbox, $new->fresh());
+        $preview = (string) (fn (InboundMail $m) => self::preview($m))->call(new InboundMailInbox(), $new->fresh());
         $this->check('la respuesta se ve en el correo (vista)', str_contains($preview, 'te ayudamos') && str_contains($preview, e((string) $staff->name)));
         $auto = InboundMail::query()->where('team_id', $teamId)->where('category', 'automatico')->first();
         $this->check('no se puede responder a un correo automático', $auto !== null && ! InboundMailAccess::canReply($staff, $auto));
@@ -399,9 +423,9 @@ final class TestInboundMail extends Command
         $this->check('pie de correo por defecto: nombre y datos de empresa del panel (sin guardar nada)', str_contains($default, e($lawyer->name))
             && str_contains($default, '@') && MailSignature::query()->where('user_id', $lawyer->getKey())->doesntExist(), $default);
         Auth::login($staff);
-        \Filament\Facades\Filament::setCurrentPanel('admin');
-        \Filament\Facades\Filament::setTenant($team, isQuiet: true);
-        $admin = \Livewire\Livewire::withQueryParams(['bandeja' => 'entrada'])->test(\App\Filament\Pages\InboundMailInbox::class);
+        Filament::setCurrentPanel('admin');
+        Filament::setTenant($team, isQuiet: true);
+        $admin = Livewire::withQueryParams(['bandeja' => 'entrada'])->test(InboundMailInbox::class);
         $admin->mountAction('signature')->set('mountedActions.0.data.user_id', $lawyer->getKey())
             ->set('mountedActions.0.data.html', '<p>--<br><strong>Abogada Ficticia</strong><br>Área de Extranjería<br>Tel. 600 000 000<br><script>alert(1)</script></p>')->call('callMountedAction');
         $saved = MailSignature::htmlFor($lawyer, $teamId);
@@ -409,7 +433,7 @@ final class TestInboundMail extends Command
             json_encode([$saved, $admin->instance()->getErrorBag()->all()]));
         $this->check('quien no administra solo puede editar su propio pie', ! InboundMailAccess::canEditSignatures($lawyer, $teamId) && InboundMailAccess::canEditSignatures($staff, $teamId));
         // «Actualizar ahora»: reads the mailbox on demand; with a read already running it says so (lock held here, no IMAP contacted).
-        $lock = \Illuminate\Support\Facades\Cache::lock('clarto:correo-sondeo', 30);
+        $lock = Cache::lock('clarto:correo-sondeo', 30);
         $lock->get();
         $refresh = $admin->instance()->getAction('refresh');
         $admin->mountAction('refresh');
@@ -421,16 +445,16 @@ final class TestInboundMail extends Command
 
         // The assignee's screen: only «Asignados a mí» (whatever tray is asked for); replies from it.
         Auth::login($lawyer);
-        \Filament\Facades\Filament::setCurrentPanel('admin');
-        \Filament\Facades\Filament::setTenant($team, isQuiet: true);
-        $page = \Livewire\Livewire::withQueryParams(['bandeja' => 'entrada'])->test(\App\Filament\Pages\InboundMailInbox::class);
+        Filament::setCurrentPanel('admin');
+        Filament::setTenant($team, isQuiet: true);
+        $page = Livewire::withQueryParams(['bandeja' => 'entrada'])->test(InboundMailInbox::class);
         $html = $page->html();
         $this->check('pantalla de la persona asignada: solo su correo, sin otras bandejas ni ajustes', str_contains($html, 'Consulta renovación de residencia')
             && ! str_contains($html, 'Duda fiscal') && ! str_contains($html, e(__('correo.ajustes.titulo'))) && str_contains($html, e(__('correo.bandeja.mios'))),
             json_encode([str_contains($html, 'Consulta renovación'), ! str_contains($html, 'Duda fiscal'), ! str_contains($html, e(__('correo.ajustes.titulo')))]));
         $n = $sent()->count();
         // Same steps as Filament's callAction(), without its PHPUnit assertions (PHPUnit is not installed on the server).
-        $page->mountAction(\Filament\Actions\Testing\TestAction::make('reply')->table($new));
+        $page->mountAction(TestAction::make('reply')->table($new));
         $filled = json_encode($page->get('mountedActions.0.data.body'), JSON_UNESCAPED_UNICODE);
         $this->check('al abrir «Responder» el editor ya trae su pie de correo', str_contains((string) $filled, 'Área de Extranjería'), (string) $filled);
         $page->set('mountedActions.0.data.body', '<p><strong>Soy la abogada</strong> que lleva tu caso:</p><ul><li>te llamo mañana</li></ul>'
@@ -451,7 +475,7 @@ final class TestInboundMail extends Command
         // The client's answer to that reply: same category and area, back to the assignee (who is told).
         $n = $sent()->count();
         $answer = InboundMails::ingest($teamId, $this->message(['From' => "Persona Nueva <nueva.{$tag}@example.test>", 'Subject' => 'Re: Consulta renovación de residencia',
-            'Message-ID' => "<nueva2-{$tag}@example.test>", 'In-Reply-To' => '<'.trim($header($out ?? new Email, 'Message-ID'), '<>').'>'], 'text', 'Perfecto, espero la llamada.'));
+            'Message-ID' => "<nueva2-{$tag}@example.test>", 'In-Reply-To' => '<'.trim($header($out ?? new Email(), 'Message-ID'), '<>').'>'], 'text', 'Perfecto, espero la llamada.'));
         $answer->refresh();
         $this->check('la respuesta del cliente vuelve por el hilo a la misma área y a la misma persona (con aviso)', $answer->method === 'hilo' && $answer->category === 'consulta'
             && $answer->area === 'extranjeria' && $answer->status === 'entrada' && (int) $answer->assigned_to === (int) $lawyer->getKey()
@@ -460,12 +484,12 @@ final class TestInboundMail extends Command
         // «Resumen» (dashboard): counter and list of what waits for an answer.
         $fiscal = InboundMail::query()->where('team_id', $teamId)->where('message_id', "<fis-{$tag}@example.test>")->first();
         Auth::login($lawyer);
-        $lawyerList = \Livewire\Livewire::test(\App\Filament\Widgets\InboundMailPendingTable::class)->html();
+        $lawyerList = Livewire::test(InboundMailPendingTable::class)->html();
         $lawyerCount = InboundMails::pendingFor($lawyer, $teamId)->pluck('id')->all();
-        $lawyerCard = \Livewire\Livewire::test(\App\Filament\Widgets\InboundMailPendingStats::class)->html();
+        $lawyerCard = Livewire::test(InboundMailPendingStats::class)->html();
         Auth::logout();
         Auth::login($staff);
-        $dashboard = \Livewire\Livewire::test('Liberu\\RealEstate\\Application\\Filament\\Pages\\Dashboard')->html();
+        $dashboard = Livewire::test('Liberu\\RealEstate\\Application\\Filament\\Pages\\Dashboard')->html();
         $adminPending = InboundMails::pendingFor($staff, $teamId)->pluck('id')->all();
         Auth::logout();
         $this->check('Resumen de la persona asignada: solo lo suyo pendiente (la respuesta del cliente), con contador', $lawyerCount === [$answer->getKey()]
@@ -476,18 +500,18 @@ final class TestInboundMail extends Command
             && str_contains($dashboard, e(__('correo.resumen.titulo'))) && str_contains($dashboard, e(__('correo.resumen.contador'))), json_encode([$adminPending, $fiscal?->status]));
         Auth::login($staff);
         $n = $sent()->count();
-        \Livewire\Livewire::test(\App\Filament\Widgets\InboundMailPendingTable::class)->mountAction(\Filament\Actions\Testing\TestAction::make('reply')->table($fiscal))
+        Livewire::test(InboundMailPendingTable::class)->mountAction(TestAction::make('reply')->table($fiscal))
             ->set('mountedActions.0.data.body', '<p>Le respondemos desde el Resumen.</p>')->call('callMountedAction');
         Auth::logout();
         $this->check('desde el Resumen se abre y se responde la consulta (deja de estar pendiente)', $sent()->slice($n)->contains(fn (Email $m) => $to($m) === "otra.persona.{$tag}@example.org")
             && ! InboundMails::pendingFor($staff, $teamId)->whereKey($fiscal->getKey())->exists());
-        $tenantPath = parse_url(\Filament\Facades\Filament::getPanel('admin')->getUrl($team), PHP_URL_PATH) ?: '/admin/'.$teamId;
+        $tenantPath = parse_url(Filament::getPanel('admin')->getUrl($team), PHP_URL_PATH) ?: '/admin/'.$teamId;
         $this->check('la página de inicio (Resumen) carga con el correo pendiente', $this->get($tenantPath, $staff) === 200, $tenantPath);
 
         $hidden = [];
         foreach ([$outsider, $collabUser] as $who) {
             Auth::login($who);
-            $hidden[] = ! \App\Filament\Widgets\InboundMailPendingTable::shows() && ! \App\Filament\Widgets\InboundMailPendingStats::canView();
+            $hidden[] = ! InboundMailPendingTable::shows() && ! InboundMailPendingStats::canView();
             Auth::logout();
         }
         $this->check('el Resumen no muestra el correo a otra empresa ni a colaboradores', $hidden === [true, true], json_encode($hidden));
@@ -495,6 +519,161 @@ final class TestInboundMail extends Command
         // Removed from the team: no access any more.
         DB::table('team_user')->where(['team_id' => $teamId, 'user_id' => $lawyer->getKey()])->delete();
         $this->check('si deja el equipo, pierde el acceso a lo que tenía asignado', ! InboundMailAccess::canOpen($lawyer, $teamId) && ! InboundMailAccess::canReadMail($lawyer, $new->fresh()));
+    }
+
+    /** «Proveedor de servicios»: known provider domains classify themselves (no AI, no TARMIO task); others by hand + domain rule. */
+    private function serviceProviders(int $teamId, User $staff, string $tag): void
+    {
+        $calls = count($this->aiPrompts);
+        $tasks = TarmioTask::query()->count();
+        $ds = InboundMails::ingest($teamId, $this->message(['From' => "DocuSeal <avisos.{$tag}@docuseal.com>", 'Subject' => 'Documento firmado por Persona Ficticia', 'Message-ID' => "<ds-{$tag}@example.test>"], 'text', 'El documento ha sido firmado.'));
+        $this->check('proveedor de servicios conocido (DocuSeal): se clasifica solo, a «Entrada», sin IA ni tarea TARMIO', $ds->category === 'servicio' && $ds->method === 'servicio'
+            && $ds->status === 'entrada' && count($this->aiPrompts) === $calls && TarmioTask::query()->count() === $tasks, json_encode([$ds->category, $ds->method, $ds->status, $ds->reason]));
+        $sub = InboundMails::ingest($teamId, $this->message(['From' => "no-reply.{$tag}@accounts.google.com", 'Subject' => 'Alerta de seguridad', 'Message-ID' => "<gg-{$tag}@example.test>"], 'text', 'Nuevo inicio de sesión.'));
+        $this->check('…también con subdominio (accounts.google.com), y no con un dominio parecido', $sub->category === 'servicio'
+            && ! InboundMailRule::isServiceDomain('x@notgoogle.com') && ! InboundMailRule::isServiceDomain('x@docuseal.com.example'), $sub->category.' '.$sub->reason);
+
+        $tool = InboundMails::ingest($teamId, $this->message(['From' => "avisos@herramienta-{$tag}.example", 'Subject' => 'Tu factura mensual de la herramienta', 'Message-ID' => "<tool-{$tag}@example.test>"], 'text', 'Ya está disponible.'));
+        Auth::login($staff);
+        Filament::setCurrentPanel('admin');
+        Filament::setTenant(Team::query()->find($teamId), isQuiet: true);
+        $form = Livewire::withQueryParams(['bandeja' => 'revisar'])->test(InboundMailInbox::class)
+            ->mountAction(TestAction::make('correct')->table($tool))->html();
+        Auth::logout();
+        InboundMails::correct($tool->fresh(), 'servicio', null, null, InboundMailRule::DOMAIN, $staff);
+        $next = InboundMails::ingest($teamId, $this->message(['From' => "otra@herramienta-{$tag}.example", 'Subject' => 'Aviso', 'Message-ID' => "<tool2-{$tag}@example.test>"], 'text', 'Texto.'));
+        $this->check('«Proveedor de servicios» se elige a mano en «Clasificar» y con «Todo su dominio» los siguientes se clasifican solos', $tool->getOriginal('status') === 'revisar'
+            && str_contains($form, e(__('correo.categoria.servicio'))) && $tool->fresh()->category === 'servicio' && $tool->fresh()->status === 'entrada'
+            && $next->category === 'servicio' && $next->method === 'regla', json_encode([$tool->getOriginal('status'), $tool->fresh()->category, $next->category, $next->method]));
+    }
+
+    /** «Responder» with the original below and «Volver a redactar con IA»; «Reenviar» with attachments; «Archivar» / «Desarchivar». */
+    private function rewriteForwardArchive(Team $team, User $staff, InboundMail $amb, User $outsider, string $tag): void
+    {
+        $teamId = (int) $team->getKey();
+        $sent = fn () => app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()->map(fn ($m) => $m->getOriginalMessage())->values();
+        $to = fn (Email $m) => $m->getTo()[0]->getAddress();
+        $login = function () use ($staff, $team): void {
+            Auth::login($staff);
+            Filament::setCurrentPanel('admin');
+            Filament::setTenant($team, isQuiet: true);
+        };
+        $login();
+        $page = Livewire::withQueryParams(['bandeja' => 'entrada'])->test(InboundMailInbox::class);
+        $page->mountAction(TestAction::make('reply')->table($amb));
+        // The modal's components (the test client does not render modals): a section «Mensaje original» under the editor.
+        $components = $page->instance()->getSchema('mountedActionSchema0')?->getFlatComponents(withHidden: true) ?? [];
+        $kinds = array_map(fn ($c) => class_basename($c), array_values($components));
+        $section = collect($components)->first(fn ($c) => $c instanceof Section);
+        $html = collect($components)->filter(fn ($c) => $c instanceof Html)->map(fn ($c) => (string) $c->getContent())->implode('');
+        $this->check('al responder se ve debajo el mensaje original (fecha, remitente, adjuntos y texto)', $section?->getHeading() === __('correo.respuesta.original')
+            && array_search('RichEditor', $kinds, true) < array_search('Section', $kinds, true)
+            && str_contains($html, 'Le enviamos nuestra tarifa') && str_contains($html, 'tarifa.pdf') && str_contains($html, e("comercial@proveedor-{$tag}.example")), json_encode($kinds));
+
+        // «Volver a redactar con IA».
+        $signature = MailSignature::htmlFor($staff, $teamId);
+        $sigLines = array_values(array_filter(array_map('trim', explode("\n", InboundMails::htmlToText($signature))), fn (string $l) => mb_strlen($l) > 3));
+        $page->set('mountedActions.0.data.body', '<p>Hola, te llamo al 600 111 222 mañana y lo vemos.</p><p></p>'.$signature);
+        $n = $sent()->count();
+        $asked = count($this->rewritePrompts);
+        $page->mountAction(TestAction::make('rewrite')->schemaComponent('body'));
+        $first = (string) $page->get('mountedActions.1.data.proposal');
+        $req = $this->rewritePrompts[$asked] ?? ['system' => '', 'user' => '', 'model' => ''];
+        $this->check('«Volver a redactar con IA» propone otra versión al abrirlo (tono profesional, modelo de redacción)', str_starts_with($first, 'Versión ')
+            && str_contains($req['system'], 'Tono profesional') && $req['model'] === 'modelo/redaccion' && $page->get('mountedActions.1.data.tone') === 'profesional',
+            json_encode([$first, $req['model'], $page->instance()->getErrorBag()->all()], JSON_UNESCAPED_UNICODE));
+        $this->check('…a la IA no llegan el teléfono ni el pie de correo, y el dato vuelve en la propuesta', $req['user'] !== '' && ! str_contains($req['user'], '600 111 222')
+            && str_contains($req['user'], '[dato 1]') && str_contains($req['user'], 'te llamo al') && $sigLines !== [] && collect($sigLines)->every(fn (string $l) => ! str_contains($req['user'], $l))
+            && str_contains($first, '600 111 222') && ! str_contains($first, '[dato'), $req['user']);
+        $page->set('mountedActions.1.data.tone', 'corto');
+        $short = (string) $page->get('mountedActions.1.data.proposal');
+        $this->check('…al cambiar de tono propone otra versión con ese tono', $short !== $first && str_contains((string) end($this->rewritePrompts)['system'], 'Versión corta'), $short);
+        $page->mountAction(TestAction::make('regenerate')->schemaComponent('proposal'));   // no modal: runs on click
+        $again = (string) $page->get('mountedActions.1.data.proposal');
+        $last = end($this->rewritePrompts);
+        $this->check('…«Regenerar» pide una versión distinta de la anterior con el mismo tono', $again !== $short && str_contains($last['user'], 'NO sirve')
+            && str_contains($last['system'], 'Versión corta') && ! str_contains($last['user'], '600 111 222'), $again);
+        $page->set('mountedActions.1.data.proposal', $again."\n\nUn saludo.")->call('callMountedAction');
+        $body = (string) json_encode($page->get('mountedActions.0.data.body'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $this->check('«Usar esta versión» la pone en el editor y mantiene el pie de correo; la IA no envía nada', str_contains($body, 'Gracias por escribirnos') && str_contains($body, 'Un saludo')
+            && collect($sigLines)->reject(fn (string $l) => str_contains($l, '('))->every(fn (string $l) => str_contains($body, $l)) && $sent()->count() === $n && count($page->instance()->mountedActions) === 1, $body.' '.json_encode([$page->instance()->mountedActions, session()->get('filament.notifications'), $page->instance()->getErrorBag()->all()], JSON_UNESCAPED_UNICODE));
+        $page->call('callMountedAction');
+        $out = $sent()->slice($n)->first(fn (Email $m) => $to($m) === "comercial@proveedor-{$tag}.example");
+        $this->check('…y al pulsar «Enviar respuesta» sale la versión elegida, con el original citado', $out !== null && str_contains((string) $out->getTextBody(), 'Gracias por escribirnos')
+            && str_contains((string) $out->getTextBody(), '600 111 222') && str_contains((string) $out->getTextBody(), '> Le enviamos nuestra tarifa'), (string) $out?->getTextBody());
+
+        // Without AI: clear warning, the text stays.
+        $ai = AiSetting::current();
+        $key = $ai->openrouter_api_key;
+        $ai->forceFill(['openrouter_api_key' => null])->save();
+        $asked = count($this->rewritePrompts);
+        $message = '';
+        try {
+            ReplyRewriter::rewrite($amb, 'Hola, gracias.', 'cercano');
+        } catch (\RuntimeException $e) {
+            $message = $e->getMessage();
+        }
+        $page = Livewire::withQueryParams(['bandeja' => 'entrada'])->test(InboundMailInbox::class);
+        $page->mountAction(TestAction::make('reply')->table($amb))->set('mountedActions.0.data.body', '<p>Mi borrador sin tocar.</p>')
+            ->mountAction(TestAction::make('rewrite')->schemaComponent('body'));
+        $this->check('sin IA configurada: aviso claro, sin llamadas y el texto queda como estaba', str_contains($message, 'no está configurada') && count($this->rewritePrompts) === $asked
+            && (string) $page->get('mountedActions.1.data.proposal') === '' && str_contains((string) json_encode($page->get('mountedActions.0.data.body'), JSON_UNESCAPED_UNICODE), 'Mi borrador sin tocar'), $message);
+        $ai->forceFill(['openrouter_api_key' => $key])->save();
+        $empty = '';
+        try {
+            ReplyRewriter::rewrite($amb, '  ', 'cercano');
+        } catch (\RuntimeException $e) {
+            $empty = $e->getMessage();
+        }
+        $this->check('sin borrador escrito no se llama a la IA', $empty === __('correo.ia.vacio') && count($this->rewritePrompts) === $asked, $empty);
+
+        // «Reenviar».
+        $n = $sent()->count();
+        $repliesBefore = $amb->replies()->count();
+        $fwPage = Livewire::withQueryParams(['bandeja' => 'entrada'])->test(InboundMailInbox::class)
+            ->mountAction(TestAction::make('forward')->table($amb))
+            ->set('mountedActions.0.data.to', "socia.{$tag}@example.test")->set('mountedActions.0.data.note', 'Échale un vistazo a la tarifa.')->call('callMountedAction');
+        $fw = $sent()->slice($n)->first(fn (Email $m) => $to($m) === "socia.{$tag}@example.test");
+        $file = $fw?->getAttachments()[0] ?? null;
+        $this->check('reenviar: sale a la dirección escrita con «Fwd:», la nota, el original y sus adjuntos', $fw !== null && $fw->getSubject() === 'Fwd: Nuestra propuesta comercial'
+            && str_contains((string) $fw->getTextBody(), 'Échale un vistazo') && str_contains((string) $fw->getTextBody(), 'Le enviamos nuestra tarifa')
+            && str_contains((string) $fw->getTextBody(), "comercial@proveedor-{$tag}.example") && $file?->getFilename() === 'tarifa.pdf' && $file->getBody() === '%PDF-1.4 tarifa',
+            json_encode([$fw?->getSubject(), $file?->getFilename(), $fwPage->instance()->mountedActions, $fwPage->instance()->getErrorBag()->all(), session()->get('filament.notifications')], JSON_UNESCAPED_UNICODE));
+        $log = $amb->thread()->where('source', InboundMail::FORWARD_SOURCE)->first();
+        $preview = (string) (fn (InboundMail $m) => self::preview($m))->call(new InboundMailInbox(), $amb->fresh());
+        $this->check('…queda anotado en el correo como «Reenviado», sin contar como respuesta', $log !== null && $log->email === "socia.{$tag}@example.test" && (int) $log->user_id === (int) $staff->getKey()
+            && $log->party_id === null && $amb->replies()->count() === $repliesBefore && str_contains($preview, e(__('correo.reenvio.etiqueta'))));
+        $refused = false;
+        try {
+            InboundMails::forward($amb, $outsider, "x.{$tag}@example.test");
+        } catch (\RuntimeException) {
+            $refused = true;
+        }
+        $this->check('…quien no puede leer el correo no puede reenviarlo', $refused && $amb->thread()->where('source', InboundMail::FORWARD_SOURCE)->count() === 1);
+
+        // «Archivar» / «Desarchivar».
+        $gmail = InboundMail::query()->where('team_id', $teamId)->where('message_id', "<gm-{$tag}@example.test>")->firstOrFail();
+        $before = InboundMails::pendingFor($staff, $teamId)->whereKey($gmail->getKey())->exists();
+        $review = Livewire::withQueryParams(['bandeja' => 'revisar'])->test(InboundMailInbox::class);
+        $review->mountAction(TestAction::make('archive')->table($gmail));
+        $gmail->refresh();
+        $hidden = Livewire::withQueryParams(['bandeja' => 'revisar'])->test(InboundMailInbox::class)->html();
+        $filtered = Livewire::withQueryParams(['bandeja' => 'revisar'])->test(InboundMailInbox::class)->set('tableFilters.archived.value', true);
+        $this->check('archivar: sale de la bandeja pendiente y del Resumen, sin cambiar su clasificación', $before && $gmail->archived_at !== null && $gmail->status === 'revisar'
+            && (int) $gmail->archived_by === (int) $staff->getKey() && ! InboundMails::pendingFor($staff, $teamId)->whereKey($gmail->getKey())->exists()
+            && ! str_contains($hidden, "fulano.{$tag}@gmail.com"), json_encode([$before, $gmail->archived_at, $gmail->status]));
+        $this->check('…se ve con el filtro «Archivados»', str_contains($filtered->html(), "fulano.{$tag}@gmail.com"));
+        $filtered->mountAction(TestAction::make('unarchive')->table($gmail));
+        $this->check('…y «Desarchivar» lo devuelve a su bandeja', $gmail->fresh()->archived_at === null && InboundMails::pendingFor($staff, $teamId)->whereKey($gmail->getKey())->exists()
+            && str_contains(Livewire::withQueryParams(['bandeja' => 'revisar'])->test(InboundMailInbox::class)->html(), "fulano.{$tag}@gmail.com"));
+        $refused = false;
+        try {
+            InboundMails::archive($gmail, $outsider);
+        } catch (\RuntimeException) {
+            $refused = true;
+        }
+        Auth::logout();
+        $this->check('…otra empresa no puede archivar', $refused && $gmail->fresh()->archived_at === null);
     }
 
     /**
