@@ -7,7 +7,7 @@ return [
     'caracteristica' => ['superficie' => 'Superfície construïda', 'habitaciones' => 'Habitacions', 'banos' => 'Banys', 'salones' => 'Salons', 'anio' => 'Any de construcció', 'energia' => 'Certificat energètic'],
     'extra' => ['garaje' => 'Garatge', 'trastero' => 'Traster', 'terraza' => 'Terrassa', 'jardin' => 'Jardí', 'piscina' => 'Piscina', 'ascensor' => 'Ascensor', 'aire-acondicionado' => 'Aire condicionat', 'calefaccion' => 'Calefacció', 'amueblado' => 'Moblat', 'vistas-al-mar' => 'Vistes a la mar'],
     'plano' => 'Plànol',
-    'etiqueta' => ['especial-inversores' => 'Especial inversors'],
+    'etiqueta' => ['especial-inversores' => 'Especial inversors', 'con-inquilinos' => 'Amb inquilins'],
     'destacado' => 'Destacat',
     'destacado_ayuda' => 'Ix el primer en el llistat de la web.',
     'etiquetas' => 'Etiquetes a la web',
