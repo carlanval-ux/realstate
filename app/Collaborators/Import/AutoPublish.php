@@ -7,13 +7,19 @@ namespace App\Collaborators\Import;
 use App\Ai\AiQuotaExceeded;
 use App\Ai\AiUnavailable;
 use App\Ai\PropertyTextWriter;
+use App\Collaborators\Collaborations;
 use App\Collaborators\Collaborator;
+use App\Communications\Communications;
 use App\Models\PropertyText;
+use App\Models\User;
+use App\Modules\ClartoModules;
+use App\WeeklyReport\WeeklySettings;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\MediaAndDocuments\Models\MediaDocument;
 use Liberu\RealEstate\Properties\Domain\PropertyStatus;
 use Liberu\RealEstate\Properties\Models\Property;
@@ -49,7 +55,7 @@ final class AutoPublish implements ShouldQueue
      */
     public const AI_PAUSED = 'clarto:publicacion-automatica:ia-agotada';
 
-    /** Texts rewritten for their town (relocate): not again for a month, even if the AI left the town out once more. */
+    /** Town, zone and type the texts were last rewritten for (relocate): not again for them for a month, even if the AI left them out once more. */
     public const RELOCATED = 'clarto:publicacion-automatica:reubicado:';
 
     public function __construct(public readonly int $propertyId) {}
@@ -104,7 +110,7 @@ final class AutoPublish implements ShouldQueue
                     return;
                 }
                 if ($property->status !== PropertyStatus::Draft) {
-                    if (self::staleLocation($property)) {
+                    if (self::staleTexts($property)) {
                         self::dispatch($property->getKey());   // published already: only its texts are rewritten
                     }
 
@@ -138,42 +144,99 @@ final class AutoPublish implements ShouldQueue
             PropertyTextWriter::$publishing = false;
         }
         Collaborator::log($property, 'publicado_automaticamente', ['referencia' => $property->reference()]);
+        rescue(fn () => self::tellOwner($property), report: true);
 
         return 'publicado';
     }
 
     /**
-     * Its AI texts do not name its town: written while the import had not found the town (Grocasa, 02/12/2026: «Piso en
-     * venta en Valencia» for listings in Sagunto). Only texts the writer published itself and nobody edited since.
+     * The collaborator's «Responsable interno» (else the team's owner) is told that a listing went public on its own, so
+     * they review it (owner, 02/12/2026). WhatsApp from the panel's own line (WAHA) to their number in the partners' list
+     * (weekly report), e-mail when they have none or it fails; never through GHL. Once per listing: the idempotency key
+     * of Communications keeps a republication from sending it again.
      */
-    public static function staleLocation(Property $property): bool
+    private static function tellOwner(Property $property): void
+    {
+        $collaborator = Collaborator::query()->find(ImportedProperty::query()->where('property_id', $property->getKey())->value('collaborator_id'));
+        $user = User::query()->find($collaborator?->owner_id) ?? User::query()->find(Team::query()->find($property->team_id)?->user_id);
+        if ($user === null) {
+            return;
+        }
+        $locale = $user->locale === 'en' ? 'en' : 'es';
+        $t = fn (string $key, array $replace = []): string => __('importacion.published_notice.'.$key, $replace, $locale);
+        $web = filled($template = config('catalogo.web_ficha')) ? str_replace('{ref}', rawurlencode($property->reference()), (string) $template) : null;
+        $body = implode("\n", array_filter([
+            $t('intro', ['colaborador' => $collaborator?->name ?? '—']), '', $property->reference().' · '.$property->title,
+            $t('panel', ['url' => Collaborations::propertyUrl($property)]), $web !== null ? $t('web', ['url' => $web]) : null,
+        ], fn (?string $line): bool => $line !== null));
+        $o = ['subject' => $t('subject', ['ref' => $property->reference()]), 'related' => $property, 'source' => 'colaboradores'];
+        $whatsapp = WeeklySettings::forTeam($property->team_id)->partner((int) $user->getKey())['whatsapp'] ?? null;
+        if (filled($whatsapp) && ClartoModules::refusal(ClartoModules::WHATSAPP) === null) {
+            $sent = rescue(fn () => Communications::send($property->team_id, null, 'whatsapp', (string) $whatsapp, $body,
+                $o + ['key' => 'publicacion-automatica:'.$property->getKey().':whatsapp']), null, false);
+            if ($sent?->status === 'enviado') {
+                return;
+            }
+        }
+        if (filled($user->email)) {
+            Communications::send($property->team_id, null, 'email', (string) $user->email, $body, $o + ['key' => 'publicacion-automatica:'.$property->getKey().':email']);
+        }
+    }
+
+    /** Words a title of each type carries (Castilian, without accents); a type not listed is not checked. */
+    private const TYPE_WORDS = [
+        'apartment' => 'piso|apartamento|atico|duplex|estudio|loft|planta baja|vivienda',
+        'house' => 'casa|vivienda|chalet|finca|bungalow',
+        'villa' => 'chalet|villa|casa|vivienda',
+        'townhouse' => 'adosad|pareado|casa|vivienda',
+        'commercial' => 'local|oficina|nave|comercial|despacho',
+        'land' => 'terreno|parcela|solar',
+        'hmo' => 'edificio',
+        'parking' => 'garaje|aparcamiento|parking',
+        'storage' => 'trastero',
+    ];
+
+    /**
+     * Its AI texts name another town or type than its own: written while the import had not found them (Grocasa,
+     * 02/12/2026: «Piso en venta en Valencia» for a parking space in Sagunto). Only texts the writer published itself and
+     * nobody edited since, and once per town and type (relocate keeps which ones it wrote for).
+     */
+    public static function staleTexts(Property $property): bool
     {
         $town = $property->city?->name;
         $es = PropertyText::query()->where('property_id', $property->getKey())->where('locale', 'es')->where('status', PropertyText::APPROVED)->first();
-        if ($town === null || $es?->source !== PropertyText::SOURCE_AUTO || trim((string) $es->description) !== trim((string) $property->description)
-            || Cache::has(self::RELOCATED.$property->getKey())) {
+        if ($es?->source !== PropertyText::SOURCE_AUTO || trim((string) $es->description) !== trim((string) $property->description)
+            || Cache::get(self::RELOCATED.$property->getKey()) === self::placeAndType($property)) {
             return false;
         }
+        $text = fn (string $t): string => Str::lower(Str::ascii($t));
+        $words = self::TYPE_WORDS[(string) $property->property_type] ?? null;
 
-        return ! Str::contains(Str::lower(Str::ascii($property->title.' '.$property->description)), Str::lower(Str::ascii($town)));
+        return ($town !== null && ! Str::contains($text($property->title.' '.$property->description), $text($town)))
+            || ($words !== null && ! preg_match('/'.$words.'/', $text((string) $property->title)));
+    }
+
+    private static function placeAndType(Property $property): string
+    {
+        return $property->city_id.'|'.$property->district_id.'|'.$property->property_type;
     }
 
     /**
-     * Texts with the wrong town written again, published or not. The collaborator's description is put back in memory
-     * only: autoTranslate then takes the listing as not rewritten yet, rewrites it with the right town, translates it
-     * and saves only its own result; when the AI fails nothing is saved and the next import tries again.
+     * Texts with the wrong town or type written again, published or not. The collaborator's description is put back in
+     * memory only: autoTranslate then takes the listing as not rewritten yet, rewrites it with the right town and type,
+     * translates it and saves only its own result; when the AI fails nothing is saved and the next import tries again.
      */
     private static function relocate(Property $property): void
     {
         $original = data_get(ImportedProperty::query()->where('property_id', $property->getKey())->value('data'), 'description');
-        if (! is_string($original) || blank($original) || Cache::has(self::AI_PAUSED) || ! self::staleLocation($property)) {
+        if (! is_string($original) || blank($original) || Cache::has(self::AI_PAUSED) || ! self::staleTexts($property)) {
             return;
         }
         $property->description = $original;
         try {
             if (in_array('es', PropertyTextWriter::make()->autoTranslate($property), true)) {
-                Cache::put(self::RELOCATED.$property->getKey(), true, now()->addMonth());
-                Collaborator::log($property, 'textos_reubicados', ['municipio' => $property->city?->name, 'zona' => $property->district?->name]);
+                Cache::put(self::RELOCATED.$property->getKey(), self::placeAndType($property), now()->addMonth());
+                Collaborator::log($property, 'textos_reubicados', ['municipio' => $property->city?->name, 'zona' => $property->district?->name, 'tipo' => $property->property_type]);
             }
         } catch (AiQuotaExceeded $e) {
             Cache::put(self::AI_PAUSED, true, now()->addHour());

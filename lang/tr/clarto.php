@@ -36,6 +36,8 @@ return [
         'townhouse' => 'Sıra ev',
         'villa' => 'Villa',
         'hmo' => 'Paylaşımlı ev',
+        'parking' => 'Otopark yeri',
+        'storage' => 'Depo',
     ],
 
     // ── Kiralamalar (feat/alquileres) ────────────────────────────────────────────────────────────────────

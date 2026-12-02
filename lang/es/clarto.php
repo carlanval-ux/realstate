@@ -36,6 +36,8 @@ return [
         'townhouse' => 'Adosado',
         'villa' => 'Chalet',
         'hmo' => 'Vivienda compartida',
+        'parking' => 'Plaza de garaje',
+        'storage' => 'Trastero',
     ],
 
     // ── Alquileres (feat/alquileres) ─────────────────────────────────────────────────────────────────────

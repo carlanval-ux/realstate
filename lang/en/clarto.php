@@ -36,6 +36,8 @@ return [
         'townhouse' => 'Townhouse',
         'villa' => 'Villa',
         'hmo' => 'Shared house',
+        'parking' => 'Parking space',
+        'storage' => 'Storage room',
     ],
 
     // ── Rentals (feat/alquileres) ────────────────────────────────────────────────────────────────────────

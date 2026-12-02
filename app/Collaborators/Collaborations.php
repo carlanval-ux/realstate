@@ -293,7 +293,7 @@ final class Collaborations
         rescue(fn () => app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions(), report: false);
     }
 
-    private static function propertyUrl(Property $property): string
+    public static function propertyUrl(Property $property): string
     {
         return rescue(fn () => PropertyResource::getUrl('edit', ['record' => $property], panel: 'admin', tenant: Team::query()->find($property->team_id)), url('/admin'), report: false);
     }

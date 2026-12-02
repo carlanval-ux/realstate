@@ -180,8 +180,15 @@ return [
     'note' => 'Imported from :name (:source) on :date. Collaborator reference: :ref. Original listing: :url. Review before publishing.',
     'title' => ':type in :town',
     'no_location' => 'Location pending (imported)',
+    'change_of_use' => 'Possible change of use to residential, subject to a municipal licence',
+    'published_notice' => [
+        'subject' => 'Published automatically: :ref',
+        'intro' => 'A listing from :colaborador has been published automatically. Please review it when you can.',
+        'panel' => 'Panel record: :url',
+        'web' => 'On the website: :url',
+    ],
     'types' => [
         'apartment' => 'Apartment', 'villa' => 'Villa', 'townhouse' => 'Townhouse', 'house' => 'House', 'commercial' => 'Commercial premises',
-        'land' => 'Land', 'hmo' => 'Building', 'residential' => 'Property',
+        'land' => 'Land', 'hmo' => 'Building', 'parking' => 'Parking space', 'storage' => 'Storage room', 'residential' => 'Property',
     ],
 ];

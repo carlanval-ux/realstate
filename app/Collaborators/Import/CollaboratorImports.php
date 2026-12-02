@@ -39,6 +39,9 @@ final class CollaboratorImports
     /** Property statuses the importer may withdraw (sold / let / already withdrawn are left alone). */
     private const LIVE = ['draft', 'moderation', 'published', 'available', 'under_offer', 'coming_soon', 'For Sale', 'For Rent', 'to_let'];
 
+    /** The collaborator's text offers turning the premises into a home (accents removed). */
+    private const CHANGE_OF_USE = 'cambio de uso|conversion (?:en|a) vivienda|convertir(?:lo|la)? en vivienda';
+
     /** @return array{ok: bool, status: string, message: string, counts: array<string, int>} */
     public static function run(CollaboratorImport $import): array
     {
@@ -411,6 +414,10 @@ final class CollaboratorImports
         [$city, $district] = self::place($town, $zone, $region);
         $descriptions = self::descriptions($l);
         $type = self::type((string) ($l['tipo'] ?? ''));
+        if ($type === 'residential') {   // no type in the listing (Grocasa never sends it): read from its own words
+            $type = self::typeFromText([self::clean($l['titulo'] ?? null), $descriptions['es'] ?? (reset($descriptions) ?: null)],
+                (self::number($l['habitaciones'] ?? null) ?? 0) > 0) ?? 'residential';
+        }
         $title = self::scrub(self::clean($l['titulo'] ?? null)) ?? trim(__('importacion.title', ['type' => __('importacion.types.'.$type), 'town' => $zone ?? $town ?? '']), ' ,');
         $year = ($y = self::number($l['anio'] ?? null)) !== null && $y >= Property::EARLIEST_YEAR_BUILT && $y <= Property::latestYearBuilt() ? (int) $y : null;
         $letter = fn (mixed $v): ?string => ($x = ListingFields::energy($v)[0]) !== null ? $x : null;
@@ -423,6 +430,11 @@ final class CollaboratorImports
             'emisiones_kg_co2_m2_ano' => ListingFields::energy($l['emisiones'] ?? null)[1],
         ], fn ($v) => $v !== null);
         $features = array_values(array_unique(array_filter(array_map(fn ($f) => is_string($f) ? self::scrub(self::clean($f)) : null, (array) ($l['caracteristicas'] ?? [])))));
+        // Premises the collaborator offers for conversion into a home (owner, 02/12/2026: «se le puede hacer un cambio de
+        // uso»): a feature, so CLARTO's texts mention it, cautiously, every time they are written.
+        if ($type === 'commercial' && preg_match('/'.self::CHANGE_OF_USE.'/', Str::lower(Str::ascii(implode(' ', $descriptions))))) {
+            $features[] = __('importacion.change_of_use', [], 'es');
+        }
         $lat = is_numeric($l['lat'] ?? null) && abs((float) $l['lat']) <= 90 ? (float) $l['lat'] : null;
         $lon = is_numeric($l['lon'] ?? null) && abs((float) $l['lon']) <= 180 ? (float) $l['lon'] : null;
         $street = self::scrub(self::clean($l['direccion'] ?? null));
@@ -686,11 +698,53 @@ final class CollaboratorImports
             (bool) preg_match('/adosad|pareado|townhouse|town house|semi/', $t) => 'townhouse',
             (bool) preg_match('/piso|apartament|apartment|flat|atico|penthouse|duplex|estudio|studio|loft|planta baja|\bbajo\b/', $t) => 'apartment',
             (bool) preg_match('/casa|house|finca|cortijo|bungalow|masia|country/', $t) => 'house',
-            (bool) preg_match('/local|oficina|office|commercial|comercial|nave|warehouse|garaje|garage|parking/', $t) => 'commercial',
+            (bool) preg_match('/garaje|garage|parking|aparcamiento/', $t) => 'parking',
+            (bool) preg_match('/trastero|storage/', $t) => 'storage',
+            (bool) preg_match('/local|oficina|office|commercial|comercial|nave|warehouse/', $t) => 'commercial',
             (bool) preg_match('/terreno|solar|parcela|land|plot/', $t) => 'land',
             (bool) preg_match('/edificio|building/', $t) => 'hmo',
             default => 'residential',
         };
+    }
+
+    /**
+     * Type read from the listing's own title, else its description, when the listing gives none: the type named FIRST
+     * wins («Adosado … con garaje» is a townhouse, «Se vende plaza de garaje» a parking space). Whole words only, and
+     * never a parking space, storage room or land when it has bedrooms (owner, 02/12/2026: a parking space showed as
+     * «Piso»). ponytail: keyword heuristic on Castilian; staff can still change the type in the panel.
+     *
+     * @param  list<?string>  $texts  title, description
+     */
+    public static function typeFromText(array $texts, bool $hasBedrooms): ?string
+    {
+        $words = [
+            'parking' => 'plazas? de (?:garaje|aparcamiento|parking)|garajes?|parkings?|aparcamientos?',
+            'storage' => 'trasteros?',
+            'villa' => 'chalets?|villas?',
+            'townhouse' => 'adosad[oa]s?|paread[oa]s?',
+            'apartment' => 'pisos?|apartamentos?|aticos?|duplex',
+            'house' => 'casas?|fincas?|bungalows?|masias?',
+            'commercial' => 'local(?:es)?|oficinas?|naves?|uso comercial|bajos? comercial(?:es)?|'.self::CHANGE_OF_USE,
+            'land' => 'terrenos?|parcelas?',
+            'hmo' => 'edificios?',
+        ];
+        foreach ($texts as $text) {
+            $t = Str::lower(Str::ascii((string) $text));
+            $first = null;
+            foreach ($words as $type => $pattern) {
+                if (($hasBedrooms && in_array($type, ['parking', 'storage', 'land'], true)) || ! preg_match('/\b(?:'.$pattern.')\b/', $t, $m, PREG_OFFSET_CAPTURE)) {
+                    continue;
+                }
+                if ($first === null || $m[0][1] < $first[1]) {
+                    $first = [$type, $m[0][1]];
+                }
+            }
+            if ($first !== null) {
+                return $first[0];
+            }
+        }
+
+        return null;
     }
 
     public static function operation(string $raw): ?string

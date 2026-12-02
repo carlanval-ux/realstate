@@ -19,7 +19,7 @@ final class ImportScope
 {
     public const OPERATIONS = ['sale', 'rent', 'daily'];
 
-    public const TYPES = ['apartment', 'house', 'villa', 'townhouse', 'commercial', 'land', 'hmo', 'residential'];
+    public const TYPES = ['apartment', 'house', 'villa', 'townhouse', 'commercial', 'land', 'hmo', 'parking', 'storage', 'residential'];
 
     /**
      * Why a listing is outside the scope, or null when it is inside.

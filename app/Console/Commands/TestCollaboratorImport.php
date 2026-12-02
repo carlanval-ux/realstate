@@ -93,6 +93,11 @@ final class TestCollaboratorImport extends Command
 
     private int $aiCalls = 0;
 
+    private const WAHA = 'http://waha.prueba.test:3000';
+
+    /** @var list<array<string, mixed>> WhatsApps the simulated WAHA received */
+    private array $whatsappSent = [];
+
     /** @var list<int> */
     private array $collaborators = [];
 
@@ -101,6 +106,7 @@ final class TestCollaboratorImport extends Command
 
     public function handle(): int
     {
+        config(['whatsapp.url' => self::WAHA, 'whatsapp.api_key' => 'clave-prueba', 'whatsapp.session' => 'default', 'mail.default' => 'array']);
         config(['queue.default' => 'sync', 'importacion.web.pausa' => 1, 'importacion.web.max_paginas' => 50, 'ghl.token' => 'token-prueba', 'ghl.api_url' => 'https://ghl.prueba']);
         $this->fakeSites();
         Sleep::fake();
@@ -666,6 +672,12 @@ final class TestCollaboratorImport extends Command
         $a->forceFill(['status' => PropertyStatus::Draft])->save();   // an earlier scenario published it by hand
         $collaboratorText = (string) $a->refresh()->description;
         $before = AutoPublish::attempt($a);
+        // The collaborator's «Responsable interno» has a (fictitious) WhatsApp in the partners' list: the notice goes there.
+        $inmo->forceFill(['owner_id' => $staff->id])->save();
+        $partners = \App\WeeklyReport\WeeklySettings::forTeam($a->team_id);
+        $partners->partners = array_merge(array_values(array_filter((array) $partners->partners, fn ($p): bool => (int) ($p['user_id'] ?? 0) !== $staff->id)),
+            [['user_id' => $staff->id, 'area' => null, 'whatsapp' => '+34600000099', 'idioma' => 'es']]);
+        $partners->save();
         $settings->forceFill(['auto_publish' => true])->save();
         // A photo the cheap check never flagged (no «fotos» in the review, as in 12 Grocasa listings on 01/12/2026) still
         // counts as marked while the collaborator authorizes removing its watermark: nothing goes public before it is clean.
@@ -760,7 +772,7 @@ final class TestCollaboratorImport extends Command
         $town = \Liberu\RealEstate\Properties\Models\City::query()->firstOrCreate(['region_id' => $valencia->id, 'slug' => 'sagunto'], ['name' => 'Sagunto']);
         Property::query()->whereKey($a->id)->update(['city_id' => $town->id]);   // as the import does once it finds the town
         \Illuminate\Support\Facades\Cache::forget(AutoPublish::RELOCATED.$a->id);
-        $stale = AutoPublish::staleLocation($a->refresh());
+        $stale = AutoPublish::staleTexts($a->refresh());
         $calls = count($written);
         AutoPublish::sweep($settings->refresh());
         $asked = array_slice($written, $calls);
@@ -769,6 +781,29 @@ final class TestCollaboratorImport extends Command
             $stale && $asked !== [] && str_contains($asked[0], 'Municipio: Sagunto') && str_contains($asked[0], 'Texto original del anunciante')
             && count($written) === $calls + count($asked) && $a->refresh()->status === PropertyStatus::Available && $a->description !== $collaboratorText
             && \Illuminate\Support\Facades\Cache::has(AutoPublish::RELOCATED.$a->id), json_encode([$stale, count($asked), Str::limit($asked[0] ?? '', 200)], JSON_UNESCAPED_UNICODE));
+        // Type found later (02/12/2026: a parking space published as «Piso»): rewritten once more, now for its type.
+        Property::query()->whereKey($a->id)->update(['property_type' => 'parking']);
+        $stale = AutoPublish::staleTexts($a->refresh());
+        $calls = count($written);
+        AutoPublish::sweep($settings->refresh());
+        $asked = array_slice($written, $calls);
+        AutoPublish::sweep($settings->refresh());
+        $this->check('tipo: si cambia el tipo, los textos publicados se reescriben una vez más con el tipo bueno («Plaza de garaje»)',
+            $stale && $asked !== [] && str_contains($asked[0], 'Tipo de inmueble: Plaza de garaje') && count($written) === $calls + count($asked)
+            && $a->refresh()->status === PropertyStatus::Available, json_encode([$stale, count($asked), Str::limit($asked[0] ?? '', 200)], JSON_UNESCAPED_UNICODE));
+
+        // Staff notice (owner, 02/12/2026): the collaborator's «Responsable interno» hears of the automatic publication once.
+        $notices = fn () => \App\Models\Communication::query()->where('idempotency_key', 'like', 'publicacion-automatica:'.$a->id.':%')->get();
+        $sentBefore = count($this->whatsappSent);
+        $a->forceFill(['status' => PropertyStatus::Draft])->save();   // withdrawn and back: published a second time
+        $again = AutoPublish::attempt($a->refresh());
+        $viaWhatsApp = \App\Modules\ClartoModules::refusal(\App\Modules\ClartoModules::WHATSAPP) === null;
+        $notice = $notices()->firstWhere('status', 'enviado');
+        $this->check('aviso al responsable: al publicarse solo se avisa una vez por WhatsApp (WAHA, simulado) al responsable interno del colaborador, con referencia y enlace al panel; republicar no repite',
+            $again === 'publicado' && $notices()->where('status', 'enviado')->count() === 1 && $notice?->channel === ($viaWhatsApp ? 'whatsapp' : 'email')
+            && str_contains((string) $notice?->body, $a->reference()) && str_contains((string) $notice?->body, '/admin')
+            && (! $viaWhatsApp || ($notice?->phone === '+34600000099' && count($this->whatsappSent) === $sentBefore)),
+            json_encode([$again, $notices()->map->only(['channel', 'status', 'phone', 'email', 'error'])->all(), count($this->whatsappSent)], JSON_UNESCAPED_UNICODE));
         app()->forgetInstance(TextCompleter::class);
     }
 
@@ -874,7 +909,8 @@ final class TestCollaboratorImport extends Command
             ! str_contains($all, '960000000') && ! str_contains($all, '960 000 000') && ! str_contains($all, 'Oficina')
             && ! str_contains((string) $p1?->description, 'Red Nacional') && str_contains((string) $p1?->description, 'patio'), Str::limit($all, 500));
         $this->check('posible duplicado con un inmueble propio de CLARTO (misma zona, habitaciones, m² y precio parecidos): aviso con su referencia',
-            in_array($own->reference(), (array) ($rows['ref-RN1_1001']->review['duplicado'] ?? []), true) && ! isset($rows['ref-RN1_1004']->review['duplicado']),
+            in_array($own->reference(), (array) ($rows['ref-RN1_1001']->review['duplicado'] ?? []), true)
+            && ! in_array($own->reference(), (array) ($rows['ref-RN1_1004']->review['duplicado'] ?? []), true),   // staging's real Grocasa listings in Sagunto may match too
             json_encode($rows->map->review, JSON_UNESCAPED_UNICODE));
 
         // References (owner, 01/12/2026): «PR-2600001» for CLARTO's own, «CL1-2600001» per collaborator (year + 5 digits); the original apart.
@@ -914,6 +950,34 @@ final class TestCollaboratorImport extends Command
             && $c1 === $sagunt->id && $d1 !== null && \Liberu\RealEstate\Properties\Models\District::query()->find($d1)?->name === 'Puerto de Sagunto'
             && $c2 === $sagunt->id && $d2 === $d1 && $c3 !== null && $c4 === $c3 && \Liberu\RealEstate\Properties\Models\City::query()->find($c3)?->name === "Pueblo Inventado {$tag}",
             json_encode([$p1?->city_id, $sagunt?->id, $where, $c1, $d1, $c2, $d2, $c3, $c4], JSON_UNESCAPED_UNICODE));
+        // Type (owner, 02/12/2026: «CL2-2600012 es una plaza de garaje» and showed as «Piso»; Grocasa never sends the type).
+        $guess = fn (string $title, string $text, bool $rooms = false): ?string => CollaboratorImports::typeFromText([$title, $text], $rooms);
+        $types = [
+            $guess('¡Olvídate de dar vueltas buscando aparcamiento!', 'Se vende plaza de garaje cerrada en la zona de la playa.'),
+            $guess('Espectacular', 'Adosado a pocos metros de la playa. Cuenta con un amplio garaje para unos 4 coches.', true),
+            $guess('Oportunidad', 'Cuenta con 4 habitaciones y plaza de garaje incluida.', true),
+            $guess('Planta baja independiente con uso comercial', 'Ofrece la posibilidad de estudiar su conversión en vivienda.'),
+            $guess('Se vende trastero', 'Trastero de 6 m² en el centro.'),
+            $guess('Vivienda en una localidad tranquila', 'Acogedor piso de 2 habitaciones.', true),
+            CollaboratorImports::type('Plaza de garaje'), CollaboratorImports::type('Trastero'), CollaboratorImports::type('Local comercial'),
+            CollaboratorImports::attributes(['titulo' => 'Se vende plaza de garaje', 'descripcion' => 'Plaza de garaje cerrada, 15 m².', 'm2' => '15'])['property_type'] ?? null,
+        ];
+        // «CL2-2600015 es un bajo comercial»: the change of use names it, and CLARTO's texts mention it (as a feature, cautiously).
+        $premises = CollaboratorImports::attributes(['titulo' => 'Oportunidad puerto de sagunto', 'm2' => '90',
+            'descripcion' => 'Gracias a su doble fachada, ofrece una excelente visibilidad. Además, cuenta con la posibilidad de realizar un cambio de uso a vivienda.']);
+        $this->check('tipo: un bajo que el colaborador ofrece para cambio de uso es un local, y la posibilidad (sujeta a licencia) queda entre sus características para los textos',
+            ($premises['property_type'] ?? null) === 'commercial' && in_array(__('importacion.change_of_use', [], 'es'), (array) ($premises['features'] ?? []), true)
+            && ! in_array(__('importacion.change_of_use', [], 'es'), (array) (CollaboratorImports::attributes(['titulo' => 'Piso', 'descripcion' => 'Piso con cambio de uso hecho.', 'habitaciones' => '2'])['features'] ?? []), true),
+            json_encode($premises, JSON_UNESCAPED_UNICODE));
+        $labels = [__('clarto.property_types.parking', [], 'es'), __('clarto.property_types.parking', [], 'en'), __('clarto.property_types.parking', [], 'tr'),
+            trans('catalogo.tipo.garaje', [], 'es'), trans('catalogo.tipo.garaje', [], 'en'), trans('catalogo.tipo.garaje', [], 'tr'), trans('catalogo.tipo.garaje', [], 'va'),
+            trans('catalogo.tipo.trastero', [], 'va'), __('clarto.property_types.storage', [], 'es')];
+        $this->check('tipo: sin tipo en el anuncio se lee del título y la descripción (lo que nombra primero; nunca garaje, trastero ni terreno con habitaciones); garaje y trastero con nombre propio en el panel y el catálogo',
+            $types === ['parking', 'townhouse', null, 'commercial', 'storage', 'apartment', 'parking', 'storage', 'commercial', 'parking']
+            && isset(Property::TYPES['parking'], Property::TYPES['storage']) && \App\Http\Controllers\CatalogoController::TIPOS['parking'] === 'garaje'
+            && \App\Http\Controllers\CatalogoController::TIPOS['storage'] === 'trastero'
+            && $labels === ['Plaza de garaje', 'Parking space', 'Otopark yeri', 'Plaza de garaje', 'Parking space', 'Otopark yeri', 'Plaça de garatge', 'Traster', 'Trastero'],
+            json_encode([$types, $labels], JSON_UNESCAPED_UNICODE));
 
         // CLARTO's mark on the public photo (only the served copy).
         $doc = MediaDocument::query()->where('property_id', $p1?->id ?? 0)->where('kind', 'photo')->orderBy('sort_order')->first();
@@ -1104,6 +1168,14 @@ final class TestCollaboratorImport extends Command
                 $url === self::RED.'/sitemaps/blog.xml' => Http::response('<urlset><url><loc>'.self::RED.'/blog/consejos-ficticios</loc></url></urlset>', 200, ['Content-Type' => 'text/xml']),
                 str_starts_with($url, 'https://cdn.red-nacional-ficticia.test/') => Http::response($jpeg($url), 200, ['Content-Type' => 'image/jpeg']),
                 str_starts_with($url, self::RED.'/inmueble/') => $this->redPage((string) Str::of($path)->after('/inmueble/')->before('/')),
+                // Simulated WAHA (the panel's WhatsApp line): nothing ever reaches a real number.
+                str_starts_with($url, self::WAHA) => $path === '/api/sendText'
+                    ? (function () use ($request) {
+                        $this->whatsappSent[] = $request->data();
+
+                        return Http::response(['id' => 'true_'.($request->data()['chatId'] ?? '').'_PRUEBA'], 201);
+                    })()
+                    : Http::response(['name' => 'default', 'status' => 'WORKING', 'me' => ['id' => '34960000000@c.us']]),
                 default => Http::response('no encontrado', 404),
             };
         });
