@@ -63,7 +63,7 @@ final class WatermarkRemoval
             throw new RuntimeException($refusal);
         }
         $row = ImportedProperty::query()->where('property_id', $property->getKey())->firstOrFail();
-        $docs = self::importedPhotos($property)->reject(fn (MediaDocument $d): bool => (bool) data_get($d->metadata, 'marca_agua_retirada'));
+        $docs = self::importedPhotos($property)->reject(fn (MediaDocument $d): bool => (bool) data_get($d->metadata, 'marca_agua_retirada') || PhotoDuplicates::isRepeated($d));
         $queued = 0;
         foreach ($docs as $doc) {
             if (PhotoCleanup::query()->where('media_document_id', $doc->getKey())->whereIn('status', PhotoCleanup::OPEN)->exists()) {
@@ -144,6 +144,9 @@ final class WatermarkRemoval
             self::hide($doc);
             Collaborator::log($property, 'marca_agua_error', ['foto' => $doc->getKey(), 'limpieza' => $cleanup->id, 'error' => Str::limit($e->getMessage(), 200)]);
         }
+        if ($cleanup->status !== PhotoCleanup::APPROVED) {
+            self::recheckRepeated($property);   // approve() did it otherwise
+        }
         AutoPublish::dispatchIfDraft($property);   // the last photo of the listing done: it may go public now
     }
 
@@ -173,6 +176,19 @@ final class WatermarkRemoval
         }
         $cleanup->forceFill(['status' => PhotoCleanup::APPROVED, 'decided_by' => auth()->id(), 'decided_at' => now()])->save();
         Collaborator::log($cleanup->property, 'marca_agua_aprobada', ['foto' => $doc->getKey(), 'limpieza' => $cleanup->id]);
+        self::recheckRepeated($cleanup->property);
+    }
+
+    /**
+     * Every photo of the listing cleaned and approved (or given up, hidden): repeated photos looked for again on what is
+     * public now, without the collaborator's mark (the photo a hidden one repeats may be shown instead).
+     */
+    private static function recheckRepeated(Property $property): void
+    {
+        $open = [PhotoCleanup::PENDING, PhotoCleanup::PROCESSING, PhotoCleanup::READY];
+        if (PhotoCleanup::query()->where('property_id', $property->getKey())->whereIn('status', $open)->doesntExist()) {
+            rescue(fn () => PhotoDuplicates::mark($property), report: true);
+        }
     }
 
     public static function discard(PhotoCleanup $cleanup): void

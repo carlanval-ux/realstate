@@ -14,6 +14,7 @@ use App\Collaborators\Import\ImportHttp;
 use App\Collaborators\Import\ImportScope;
 use App\Collaborators\Import\ListingAi;
 use App\Collaborators\Import\PhotoCleanup;
+use App\Collaborators\Import\PhotoDuplicates;
 use App\Ai\Contracts\TextCompleter;
 use App\Collaborators\Import\AutoPublish;
 use App\Collaborators\Import\WatermarkRemoval;
@@ -438,6 +439,9 @@ final class TestCollaboratorImport extends Command
         // 11. National network that only authorizes one zone (Grocasa: Sagunto), CLARTO's mark on the public photos.
         $this->zone($teamId, $staff, $tag);
 
+        // 11b. Repeated photos are never published (owner, 02/12/2026).
+        $this->repeatedPhotos($teamId, $staff, $tag);
+
         // 12. Guards and wiring.
         $blocked = collect(['http://127.0.0.1/feed.xml', 'http://localhost/x', 'file:///etc/passwd', 'http://10.0.0.5/x', 'gopher://x.test/'])
             ->every(function (string $url): bool {
@@ -663,6 +667,12 @@ final class TestCollaboratorImport extends Command
         $this->check('«Aprobar todas»: las 12 aprobadas y registradas', PhotoCleanup::query()->where('property_id', $a->id)->where('status', PhotoCleanup::APPROVED)->count() === 12
             && DB::table('activity_log')->where('event', 'marca_agua_aprobada')->where('subject_id', $a->id)->count() === 12
             && DB::table('activity_log')->where('event', 'marca_agua_solicitada')->where('subject_id', $a->id)->exists());
+        // The cleaned photo replaces its original in the same place: never one more photo. Compared again once cleaned,
+        // without the collaborator's mark that all 12 shared (nearly plain rooms: never taken as repeated).
+        $this->check('fotos repetidas: la versión limpia sustituye a su original, nunca se suman; ninguna de las 12 queda como repetida',
+            WatermarkRemoval::importedPhotos($a)->count() === 12 && PhotoDuplicates::find($a) === []
+            && WatermarkRemoval::importedPhotos($a)->every(fn (MediaDocument $d): bool => ! PhotoDuplicates::isRepeated($d)),
+            json_encode([WatermarkRemoval::importedPhotos($a)->count(), PhotoDuplicates::find($a), WatermarkRemoval::importedPhotos($a)->filter(fn (MediaDocument $d): bool => PhotoDuplicates::isRepeated($d))->pluck('id')]));
         $file = app(\App\Http\Controllers\CatalogoController::class)->foto((int) $doc?->id, (int) config('catalogo.anchos_foto')[0]);
         $this->check('el catálogo sirve la foto limpia (WebP) con las marcas de CLARTO en el lugar de las del colaborador',
             $file->headers->get('Content-Type') === 'image/webp' && (MediaDocument::query()->find($doc?->id)?->metadata['marca_clarto']['centro'] ?? null) !== null);
@@ -1092,6 +1102,88 @@ final class TestCollaboratorImport extends Command
             && ImportedProperty::query()->where('collaborator_id', $red->id)->where('status', ImportedProperty::ACTIVE)->doesntExist(), json_encode($r, JSON_UNESCAPED_UNICODE).' '.$rechecks);
     }
 
+    /**
+     * «NO INCLUIR fotos repetidas» (owner, 02/12/2026, Grocasa GV1_1006144: each room once as shot and once «enhanced»):
+     * the same fictitious photo under another URL, larger, recompressed and «enhanced» (brighter, another framing) is
+     * recognized by its content; the first in the listing's order stays and the rest never reach the catalog or
+     * pisos.com; different photos (also the nearly plain ones of listing A once cleaned) are never taken as repeated.
+     */
+    private function repeatedPhotos(int $teamId, User $staff, string $tag): void
+    {
+        $img = 'https://img.colaborador-ficticio.test/';
+        $print = fn (string $url): ?array => PhotoDuplicates::fingerprint($this->photo($url));
+        $salon = $print($img.'rep-salon.jpg');
+        $variants = ['otra URL' => $img.'otra/rep-salon.jpg', 'más grande' => $img.'rep-salon-grande.jpg', 'recomprimida' => $img.'rep-salon-recomprimida.jpg',
+            'mejorada (más luz y otro encuadre)' => $img.'rep-salon-mejorada.jpg'];
+        $missed = array_keys(array_filter($variants, fn (string $url): bool => ! PhotoDuplicates::same($salon, $print($url))));
+        $this->check('fotos repetidas: la misma foto con otra URL, más grande, recomprimida o «mejorada» con otro encuadre se reconoce por su contenido',
+            $missed === [], 'no reconocidas: '.implode(', ', $missed));
+        $plain = array_map(fn (int $i): ?array => PhotoDuplicates::fingerprint($this->photo($img."fic-a1-{$i}.jpg", false)), range(1, 13));
+        $confused = [];
+        for ($i = 0; $i < 13; $i++) {
+            for ($j = $i + 1; $j < 13; $j++) {
+                if (PhotoDuplicates::same($plain[$i], $plain[$j])) {
+                    $confused[] = ($i + 1).'~'.($j + 1);
+                }
+            }
+        }
+        $this->check('fotos distintas nunca son «repetidas»: otras estancias, ni las casi lisas del anuncio A ya limpias',
+            ! PhotoDuplicates::same($salon, $print($img.'rep-cocina.jpg')) && ! PhotoDuplicates::same($salon, $print($img.'rep-dormitorio.jpg')) && $confused === [],
+            implode(', ', $confused));
+
+        // End to end: a listing whose photos come twice.
+        $urls = [$img.'rep-salon.jpg', $img.'rep-cocina.jpg', $img.'otra/rep-salon.jpg', $img.'rep-salon-grande.jpg', $img.'rep-cocina-recomprimida.jpg',
+            $img.'rep-salon-mejorada.jpg', $img.'rep-dormitorio.jpg'];
+        $this->feed = '<?xml version="1.0" encoding="UTF-8"?><root><kyero><feed_version>3</feed_version></kyero><property><id>301</id><ref>FIC-R1</ref>'
+            .'<price>150000</price><price_freq>sale</price_freq><type>apartment</type><town>Pueblo Ficticio</town><province>Provincia Ficticia</province><beds>2</beds>'
+            .'<desc><es>Piso ficticio con fotos repetidas.</es></desc><images>'
+            .implode('', array_map(fn (string $u, int $i): string => '<image id="'.($i + 1).'"><url>'.$u.'</url></image>', $urls, array_keys($urls))).'</images></property></root>';
+        $collaborator = $this->collaborator($teamId, $staff, "Fotos Repetidas Ficticia {$tag}");
+        $import = CollaboratorImport::query()->create(['team_id' => $teamId, 'collaborator_id' => $collaborator->id, 'source' => 'feed', 'feed_url' => self::FEED,
+            'feed_format' => 'kyero', 'authorized_at' => now()->subDay(), 'schedule' => 'manual']);
+        $r = CollaboratorImports::run($import);
+        $p = Property::query()->find(ImportedProperty::query()->where('collaborator_id', $collaborator->id)->value('property_id'));
+        $docs = MediaDocument::query()->where('property_id', $p?->id ?? 0)->where('kind', 'photo')->orderBy('sort_order')->get()->values();
+        $twinOf = fn (int $i): ?int => ($twin = data_get($docs[$i]->metadata ?? [], PhotoDuplicates::FLAG)) === null ? null : $docs->search(fn (MediaDocument $d): bool => $d->id === $twin);
+        $this->check('importación: las 7 fotos se guardan en su orden; las 4 repetidas quedan ocultas señalando la que se queda (la primera del anuncio)',
+            $r['counts']['nuevos'] === 1 && $docs->count() === 7 && array_map($twinOf, range(0, 6)) === [null, null, 0, 0, 1, 0, null]
+            && DB::table('activity_log')->where('event', 'fotos_repetidas')->where('subject_id', $p?->id)->exists(),
+            json_encode([$r['counts'], array_map($twinOf, range(0, $docs->count() - 1))]));
+        $p?->forceFill(['status' => PropertyStatus::Available])->save();
+        $catalog = app(\App\Http\Controllers\CatalogoController::class);
+        $images = rescue(fn () => json_decode((string) $catalog->show(\Illuminate\Http\Request::create('/api/v1/catalogo/inmuebles/'.$p?->reference(), 'GET'), (string) $p?->reference())->getContent(), true)['data']['galeria'] ?? null, null, false);
+        $images = is_array($images) ? array_column($images, 'src') : null;
+        try {
+            $catalog->foto((int) $docs[2]->id, (int) config('catalogo.anchos_foto')[0]);
+            $served = true;
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException) {
+            $served = false;
+        }
+        $this->check('catálogo y pisos.com: solo las 3 distintas, en su orden; una repetida no se sirve ni con su enlace',
+            is_array($images) && count($images) === 3 && count(\App\Portals\Pisos\PisosPayload::photos($p)) === 3 && ! $served
+            && collect($images)->every(fn (string $u): bool => ! str_contains($u, '/fotos/'.$docs[2]->id.'/') && ! str_contains($u, '/fotos/'.$docs[5]->id.'/')),
+            json_encode([$images, $served]));
+        $p?->forceFill(['status' => PropertyStatus::Draft])->save();
+
+        $before = Http::recorded()->count();
+        $r = CollaboratorImports::run($import->refresh());
+        $this->check('segunda lectura: no se descarga nada otra vez y siguen ocultas las mismas',
+            $r['counts']['fotos'] === 0 && $r['counts']['sin_cambios'] === 1 && array_map($twinOf, range(0, 6)) === [null, null, 0, 0, 1, 0, null]
+            && Http::recorded()->slice($before)->every(fn (array $pair): bool => ! str_contains($pair[0]->url(), 'rep-')), json_encode($r['counts']));
+
+        // The command for what was imported before the rule: dry run first (says what, changes nothing), then --aplicar.
+        MediaDocument::query()->where('property_id', $p?->id ?? 0)->get()->each(fn (MediaDocument $d) => $d->forceFill(['metadata' => array_diff_key((array) $d->metadata, [PhotoDuplicates::FLAG => true])])->save());
+        $flags = fn (): int => MediaDocument::query()->where('property_id', $p?->id ?? 0)->get()->filter(fn (MediaDocument $d): bool => PhotoDuplicates::isRepeated($d))->count();
+        \Illuminate\Support\Facades\Artisan::call('clarto:fotos-repetidas', ['--colaborador' => $collaborator->id]);
+        $dry = \Illuminate\Support\Facades\Artisan::output();
+        $flagsAfterDry = $flags();
+        \Illuminate\Support\Facades\Artisan::call('clarto:fotos-repetidas', ['--colaborador' => $collaborator->id, '--aplicar' => true]);
+        $applied = \Illuminate\Support\Facades\Artisan::output();
+        $this->check('«clarto:fotos-repetidas»: la simulación dice qué ocultaría (#3, #4 y #6 repiten #1; #5 repite #2) sin tocar nada; con --aplicar las oculta',
+            str_contains($dry, (string) $p?->reference()) && str_contains($dry, '#3 repite #1') && str_contains($dry, '#5 repite #2') && str_contains($dry, 'SIMULACIÓN')
+            && $flagsAfterDry === 0 && str_contains($applied, 'HECHO') && $flags() === 4, $dry.' / '.$applied);
+    }
+
     /** A listing page of the fictitious national network (404 when gone; a page without data after a «redesign»). */
     private function redPage(string $ref): \GuzzleHttp\Promise\PromiseInterface
     {
@@ -1130,6 +1222,25 @@ final class TestCollaboratorImport extends Command
         static $cache = [];
         if (isset($cache[$url.$marked])) {
             return $cache[$url.$marked];
+        }
+        // The same photo again (repeatedPhotos): under another URL, larger, recompressed or «enhanced» (brighter, cropped
+        // and stretched to 16:9, as Grocasa's second copy of a room).
+        $canonical = preg_match('~/rep-([a-z]+)(?:-(grande|recomprimida|mejorada))?\.jpg$~', $url, $m) ? 'https://img.colaborador-ficticio.test/rep-'.$m[1].'.jpg' : $url;
+        if ($canonical !== $url) {
+            $img = imagecreatefromstring($this->photo($canonical));
+            $img = match ($m[2] ?? '') {
+                'grande' => imagescale($img, 800, 600),
+                'mejorada' => imagescale(imagecrop($img, ['x' => 16, 'y' => 20, 'width' => 288, 'height' => 190]) ?: $img, 480, 270),
+                default => $img,
+            };
+            if (($m[2] ?? '') === 'mejorada') {
+                imagefilter($img, IMG_FILTER_BRIGHTNESS, 30);
+                imagefilter($img, IMG_FILTER_CONTRAST, -15);
+            }
+            ob_start();
+            imagejpeg($img, null, ($m[2] ?? '') === 'recomprimida' ? 25 : 90);
+
+            return $cache[$url.$marked] = (string) ob_get_clean();
         }
         mt_srand(crc32($url));
         $img = imagecreatetruecolor(320, 240);

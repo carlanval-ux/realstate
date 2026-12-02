@@ -9,6 +9,7 @@ use App\Collaborators\CollaboratorNotices;
 use App\Collaborators\Import\CollaboratorImport;
 use App\Collaborators\Import\ListingAi;
 use App\Collaborators\Import\OpenRouterListingAi;
+use App\Console\Commands\HideRepeatedPhotos;
 use App\Console\Commands\ImportCollaboratorListings;
 use App\Console\Commands\TestCollaboratorImport;
 use App\Console\Commands\TestCollaborators;
@@ -85,7 +86,7 @@ final class ClartoCollaboratorsServiceProvider extends ServiceProvider
         });
 
         if ($this->app->runningInConsole()) {
-            $this->commands([TestCollaborators::class, ImportCollaboratorListings::class, TestCollaboratorImport::class, \App\Console\Commands\TestInterestedReferrals::class]);
+            $this->commands([TestCollaborators::class, ImportCollaboratorListings::class, HideRepeatedPhotos::class, TestCollaboratorImport::class, \App\Console\Commands\TestInterestedReferrals::class]);
         }
     }
 }
