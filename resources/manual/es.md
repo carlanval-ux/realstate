@@ -415,6 +415,14 @@ el **Documento de la autorización** (PDF o imagen), que se guarda en privado.
   su mapa. Si su certificado energético pone «999», en la ficha queda **En trámite** y sin cifras.
 * La **referencia del colaborador** (en Grocasa, «GV2_…») se ve en el aviso de encima de la ficha y en la pestaña
   **Colaboradores**. Es interna: nunca sale en la web.
+* **Cada colaborador llama a sus datos a su manera.** Los nombres habituales se entienden solos para cualquier
+  colaborador («Aire acond.», «A/A» y «Aire acondicionado» son lo mismo; «Sí», «Yes» y «No» también). Lo que no se
+  entiende **nunca se pierde**: queda en **Datos importados del colaborador**. En la ficha del colaborador, sección
+  **Importación de inmuebles → Campos del colaborador**, verá la lista **Campos sin correspondencia**, con cuántos
+  inmuebles trae cada uno. Para cada campo:
+  * Si tenemos un campo equivalente: pulse **Añadir correspondencia**, escriba el nombre tal como sale en su anuncio
+    y elija **Nuestro campo**. Guarde. La siguiente importación lo vuelca en la pestaña **Detalles** de sus inmuebles.
+  * Si no lo tenemos y nos sirve: pida que se cree el campo. Mientras, el dato sigue visible en sus inmuebles.
 * El resto (IBI, textos originales…) y el dato tal como venía están en la pestaña **Colaboradores** del inmueble,
   bloque **Datos importados del colaborador**. El inglés y el turco llegan como borrador.
 * Nunca se copian datos personales del propietario ni de la agencia.

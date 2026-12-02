@@ -121,8 +121,22 @@ Dos claves nuevas en `data` (el resto no cambia; `caracteristicas` se mantiene p
   anuncio dice; nada se deduce de la descripción.
 - En una lectura posterior solo se reescriben los detalles que cambiaron en el origen; los demás, editados por el equipo,
   se respetan.
-- **Grocasa** (`GrocasaPage`) lee de su JSON todas las características sí/no del inmueble y de la finca (un `false`
-  se guarda como «No»), el tipo de vía, la orientación, el tipo de calefacción y el combustible, y las coordenadas.
+- **Genérico, no por colaborador** (propietario, 02/12/2026: «vendrán más»). Las filas «etiqueta: valor» de cualquier
+  anuncio pasan por:
+  1. Las **correspondencias del colaborador**: `clarto_collaborator_imports.detail_mapping`, una lista `{etiqueta, campo}`
+     que el equipo edita en su ficha (Importación → Campos del colaborador). Solo admiten detalles guardados en
+     `characteristics`.
+  2. El **diccionario común** (`PropertyDetails::IMPORT_LABELS`), con sinónimos («Aire acond.», «A/A»,
+     «Piscina comunit.», «1ª línea de mar», «Condición»…). Los valores se normalizan: «Sí», «Yes», «true» y 1 dan `si`;
+     «No», «false» y 0 dan `no`. Las opciones se reconocen por sus palabras.
+
+  Un sí/no nombrado en la lista de características del anuncio («Lift», «Trastero») cuenta como «Sí» si ninguna fila
+  dice otra cosa. Lo que no se entiende queda solo en «Datos importados del colaborador».
+  `CollaboratorImports::unmapped()` lo cuenta por etiqueta («Campos sin correspondencia», con el número de inmuebles
+  activos que lo traen) para que el equipo lo asigne o pida un campo nuevo.
+- **Grocasa** (`GrocasaPage`) saca de su JSON sus características sí/no del inmueble y de la finca, con los nombres de
+  su web («Aire acond.: No»). Un `false` se guarda como «No». También saca el tipo de vía, la orientación, el tipo de
+  calefacción, el combustible y las coordenadas, y todo pasa por el diccionario común como cualquier colaborador.
   Con «999» en el certificado, `certificado` = `en_tramite` y sin cifras (la letra se guarda como la muestra Grocasa).
   Su referencia (`GV2_…`) queda en «Datos importados del colaborador» y en el aviso de la ficha; nunca en la web.
 - `PropertyTextWriter::facts()` añade los detalles rellenos como datos confirmados (ninguno vacío).

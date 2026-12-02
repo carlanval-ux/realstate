@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?string $feed_url
  * @property ?string $feed_format kyero|xml|json
  * @property ?array<string, string> $feed_mapping
+ * @property ?list<array{etiqueta: string, campo: string}> $detail_mapping labels the common dictionary does not understand → «Detalles» key
  * @property ?string $web_url
  * @property ?string $web_pattern
  * @property ?array<string, mixed> $scope ámbito autorizado (ImportScope): municipios, codigos_postales, provincias, operaciones, tipos, precio_min, precio_max
@@ -57,7 +58,7 @@ final class CollaboratorImport extends Model
 
     protected function casts(): array
     {
-        return ['feed_mapping' => 'array', 'scope' => 'array', 'last_counts' => 'array', 'authorized_at' => 'date', 'last_run_at' => 'datetime', 'requested_at' => 'datetime', 'watermark_removal_allowed' => 'boolean', 'auto_publish' => 'boolean'];
+        return ['feed_mapping' => 'array', 'detail_mapping' => 'array', 'scope' => 'array', 'last_counts' => 'array', 'authorized_at' => 'date', 'last_run_at' => 'datetime', 'requested_at' => 'datetime', 'watermark_removal_allowed' => 'boolean', 'auto_publish' => 'boolean'];
     }
 
     /** Settings changes (not run bookkeeping) go to the collaborators' audit log; the authorization date shown in full. */

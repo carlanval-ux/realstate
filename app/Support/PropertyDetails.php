@@ -25,7 +25,7 @@ final class PropertyDetails
      * Path: where the value lives (default `characteristics.<key>`).
      */
     /** Options of a yes/no detail (labels: `opcion.si_no`). */
-    private const YES_NO = ['si' => ['si', 'yes'], 'no' => ['no']];
+    private const YES_NO = ['si' => ['si', 'yes', 'true'], 'no' => ['no', 'false']];
 
     public const GROUPS = [
         'propiedad' => [
@@ -190,17 +190,36 @@ final class PropertyDetails
     private const IMPORT_LABELS = [
         'plantas' => '/^(n(umero|o|º)?\.? de )?(plantas|alturas|floors|storeys|stories)\b/',
         'habitaciones_total' => '/^(estancias|rooms|total rooms|num(ber)? of rooms|habitaciones totales)$/',
-        'garajes' => '/garaje|garage|cochera/',
-        'plazas_aparcamiento' => '/aparcamiento|parking|estacionamiento/',
+        'garajes' => '/^(n(umero|o|º)?\.? de )?(plazas? de )?(garajes?|garages?|cocheras?)( incluidas?( en el precio)?)?$/',
+        'plazas_aparcamiento' => '/^(n(umero|o|º)?\.? de )?(plazas? de )?(aparcamientos?|parkings?|estacionamientos?|parking spaces?)$/',
+        'orientacion' => '/^(orientacion|orientation|fachada a)$/',
+        'estado' => '/^(estado( de conservacion)?|conservacion|condicion|condition)$/',
+        'certificado' => '/^(certificado( energetico)?( disponible)?|energy certificate)$/',
+        // Yes/no (a «Sí», «No», «Yes»… value, or the bare name in a feature list): any collaborator's way of naming them.
+        'ascensor' => '/^(ascensor|elevador|elevator|lift)$/',
+        'balcon' => '/^(balcon(es)?|balcony|balconies)$/',
+        'terraza' => '/^(terrazas?|terrace|terraces)$/',
+        'jardin' => '/^(jardin( privado)?|garden|private garden)$/',
+        'patio' => '/^(patio|courtyard)$/',
+        'aire_acondicionado' => '/^(aire acond(icionado)?|a\/a|aa|air[ -]?con(ditioning)?|climatizacion)$/',
+        'puerta_blindada' => '/^(puerta (blindada|acorazada)|security door|armou?red door)$/',
+        'domotica' => '/^(domotica|home automation|smart home)$/',
+        'parking' => '/^(parking|garaje|garage|aparcamiento|plaza de garaje)$/',
+        'tipo_via' => '/^(tipo de (via|calle)|street type)$/',
+        'trastero' => '/^(trastero|storage( room)?|storeroom)$/',
+        'primera_linea_mar' => '/^((1a|primera) linea( de (mar|playa))?|beachfront|seafront|frente al mar)$/',
+        'piscina_comunitaria' => '/^(piscina (comunit(aria)?|compartida)|communal pool|community pool|shared pool)$/',
+        'piscina_privada' => '/^(piscina privada|private pool)$/',
+        'conserje' => '/^(conserje|portero|concierge|porter|doorman)$/',
         'cocina' => '/cocina|kitchen/',
         'amueblado' => '/amueblad|mueble|furnish/',
         'acristalamiento' => '/acristal|ventana|glazing|vidrio|cristal|window|carpinter/',   // «Carpintería: aluminio con climalit»
         'carpinteria' => '/carpinter|marco|ventana|frame|window/',
         'tv' => '/\btv\b|televisi|antena|satelit/',
         'internet' => '/internet|fibra|wifi|adsl|broadband/',
-        'suelos' => '/suelo|pavimento|flooring|solado/',
+        'suelos' => '/^(tipo de )?(suelos?|pavimentos?|flooring|solados?)$/',
         'certificado_tipo' => '/tipo de certificado|certificate type/',
-        'calefaccion' => '/calefacc|heating|climatiz/',
+        'calefaccion' => '/calefacc|heating|climatiz|suelo radiante/',
         'energia_fuente' => '/calefacc|heating|fuente de energ|energy source|combustible|fuel|agua caliente|hot water/',
     ];
 
@@ -431,15 +450,25 @@ final class PropertyDetails
             $out['certificado'] = self::match('certificado', $energy, $all) ?? 'si';
         }
 
+        // «Label → value» rows: the collaborator's own correspondences first (staff, in its «Importación»), then the
+        // common dictionary (IMPORT_LABELS). What neither understands stays only in «Datos importados del colaborador».
+        $own = self::correspondences($l['_correspondencias'] ?? null);
         foreach ((array) ($l['otros'] ?? []) as $label => $value) {
-            $label = trim(Str::lower(Str::ascii((string) $label)), " \t:.-");
-            foreach (self::IMPORT_LABELS as $key => $regex) {
-                if (! preg_match($regex, $label)) {
-                    continue;
-                }
-                $found = $all[$key][0] === 'int' ? (($n = $number($value)) !== null ? (int) $n : null) : self::match($key, $text($value).' '.$label.' ', $all);
+            $label = self::labelKey((string) $label);
+            $mapped = $own[$label] ?? null;
+            foreach ($mapped !== null ? [$mapped] : self::dictionary($label) as $key) {
+                $found = self::read($key, $value, $label, $all);
                 if ($found !== null && $found !== []) {
-                    $out[$key] = $all[$key][0] === 'many' ? array_values(array_unique([...(array) ($out[$key] ?? []), ...$found])) : ($out[$key] ?? $found);
+                    $out[$key] = $all[$key][0] === 'many' ? array_values(array_unique([...(array) ($out[$key] ?? []), ...$found]))
+                        : ($mapped !== null ? $found : ($out[$key] ?? $found));
+                }
+            }
+        }
+        // A yes/no detail named in a feature list («Ascensor», «Lift») is a «Sí»; its absence says nothing.
+        foreach ((array) ($l['caracteristicas'] ?? []) as $feature) {
+            foreach (self::dictionary(self::labelKey((string) $feature)) as $key) {
+                if ($all[$key][1] === self::YES_NO) {
+                    $out[$key] ??= 'si';
                 }
             }
         }
@@ -452,6 +481,93 @@ final class PropertyDetails
         }
 
         return self::clean($out);
+    }
+
+    /** @return list<string> details whose common name a collaborator's label is (ascii-lowercased, see labelKey) */
+    private static function dictionary(string $label): array
+    {
+        return array_keys(array_filter(self::IMPORT_LABELS, fn (string $regex): bool => (bool) preg_match($regex, $label)));
+    }
+
+    /** «Aire acond.:» → «aire acond»: how labels are compared (dictionary and correspondences). */
+    public static function labelKey(string $label): string
+    {
+        return trim(Str::lower(Str::ascii($label)), " \t:.-");
+    }
+
+    /**
+     * A collaborator's correspondences (CollaboratorImport::detail_mapping, list of {etiqueta, campo}) as label => key.
+     *
+     * @return array<string, string>
+     */
+    public static function correspondences(mixed $mapping): array
+    {
+        $out = [];
+        foreach (is_array($mapping) ? $mapping : [] as $row) {
+            if (is_array($row) && array_key_exists((string) ($row['campo'] ?? ''), self::mappable()) && filled($row['etiqueta'] ?? null)) {
+                $out[self::labelKey((string) $row['etiqueta'])] = (string) $row['campo'];
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, string> key => Castilian label: the details a collaborator's label can be assigned to (own column `characteristics`) */
+    public static function mappable(): array
+    {
+        return collect(self::all())->filter(fn (array $spec): bool => str_starts_with($spec[2], 'characteristics.'))
+            ->map(fn (array $spec, string $key): string => self::label($key))->all();
+    }
+
+    /** Whether a collaborator's label already goes to a detail (common dictionary or its own correspondences). */
+    public static function understands(string $label, mixed $mapping = null): bool
+    {
+        $label = self::labelKey($label);
+
+        return isset(self::correspondences($mapping)[$label]) || self::dictionary($label) !== [];
+    }
+
+    /** One row's value as a detail: a number, «si»/«no», an option (from the value; a list may also be named by the label). */
+    private static function read(string $key, mixed $value, string $label, array $all): mixed
+    {
+        [$kind, $options] = $all[$key];
+        if (in_array($kind, ['int', 'm2', 'kwh', 'kg'], true)) {
+            $n = \App\Collaborators\Import\CollaboratorImports::number(is_string($value) || is_int($value) || is_float($value) ? $value : null);
+
+            return $n === null ? null : ($kind === 'int' ? (int) $n : $n);
+        }
+        if ($options === self::YES_NO) {
+            return self::yesNo($value);
+        }
+        $text = is_scalar($value) ? ' '.Str::lower(Str::ascii((string) $value)).' ' : '';
+        if ($key === 'planta') {
+            return self::floor($text);
+        }
+        if ($kind === 'one' && array_key_exists(trim($text), $options)) {
+            return trim($text);
+        }
+
+        // A list may be named by the label («Suelo radiante: Sí»); one option only when the value just says yes.
+        return self::match($key, match (true) {
+            $kind === 'many' => $text.' '.$label.' ',
+            self::yesNo($value) === 'si' => ' '.$label.' ',
+            default => $text,
+        }, $all);
+    }
+
+    /** «Sí», «Yes», true, 1 → «si»; «No», false, 0 → «no»; anything else (a size, «Comunitaria»…) → null. */
+    private static function yesNo(mixed $value): ?string
+    {
+        if (is_bool($value) || $value === 0 || $value === 1) {
+            return $value ? 'si' : 'no';
+        }
+        $v = is_scalar($value) ? self::labelKey((string) $value) : '';
+
+        return match (true) {
+            in_array($v, ['si', 'yes', 'true', '1', 'x'], true) => 'si',
+            in_array($v, ['no', 'false', '0'], true) => 'no',
+            default => null,
+        };
     }
 
     /** Option(s) of a detail announced by a text: one option, a list for «many», null when nothing matches. */

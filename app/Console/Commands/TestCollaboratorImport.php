@@ -205,6 +205,13 @@ final class TestCollaboratorImport extends Command
             json_encode([$before, $saved]));
         $this->check('la ficha muestra la sección, la explicación de la autorización y «Importar ahora»', str_contains($html, e(__('importacion.section')))
             && str_contains($html, e(__('importacion.gate.title'))) && str_contains($html, e(__('importacion.actions.now'))));
+        $form = \Livewire\Livewire::test(EditCollaborator::class, ['record' => $inmo->id])
+            ->set('data.import.detail_mapping', ['fila' => ['etiqueta' => 'Solárium', 'campo' => 'terraza']])->call('save');
+        $this->check('«Campos del colaborador» en su ficha: lista de campos sin correspondencia y la tabla de correspondencias, que se guarda',
+            $form->errors()->isEmpty() && array_values((array) $import->refresh()->detail_mapping) === [['etiqueta' => 'Solárium', 'campo' => 'terraza']]
+            && str_contains($html, e(__('importacion.fields.detail_mapping'))) && str_contains($html, e(__('importacion.fields.unmapped_none'))),
+            json_encode([$form->errors()->toArray(), $import->detail_mapping], JSON_UNESCAPED_UNICODE));
+        $import->forceFill(['detail_mapping' => null])->save();
 
         // 3. Kyero feed, authorized: drafts, linked to the collaborator, marked with their source, photos downloaded.
         $r = CollaboratorImports::run($import);
@@ -397,6 +404,23 @@ final class TestCollaboratorImport extends Command
         $this->check('solo OpenGraph: el resto lo completa la IA (simulada) — 1 sola llamada', $this->aiCalls === 1 && (float) $w2?->price === 340000.0
             && $w2?->property_type === 'house' && $w2?->bedrooms === 4 && $w2?->address === 'Zona Norte Ficticia, Pueblo Ficticio' && $w2?->title === 'Casa ficticia con jardín',
             'IA '.$this->aiCalls.' '.json_encode($w2?->only(['price', 'property_type', 'address'])));
+        // Generic, not per collaborator (owner, 02/12/2026: «vendrán más»): usual names through the common dictionary,
+        // the rest listed as «Campos sin correspondencia» until staff assign them in the collaborator's «Importación».
+        $dictionary = \App\Support\PropertyDetails::fromListing(['otros' => ['Aire acond.' => 'Sí', 'A/A' => 'Sí', 'Ascensor' => 'No', 'Piscina comunit.' => 'Sí',
+            '1ª línea de mar' => 'No', 'Condición' => 'Segunda mano', 'Tipo de vía' => 'Avenida', 'Garaje' => 'Sí', 'Plazas de garaje' => '2'], 'caracteristicas' => ['Lift', 'Trastero']]);
+        $this->check('diccionario común: «Aire acond.», «A/A», «Piscina comunit.», «1ª línea de mar», «Condición: Segunda mano»… sin nada por colaborador; «Lift» en la lista de extras = ascensor «Sí» salvo que el anuncio diga «No»',
+            $dictionary == ['estado' => 'segunda_mano', 'garajes' => 2, 'ascensor' => 'no', 'aire_acondicionado' => 'si', 'parking' => 'si', 'tipo_via' => 'avenida',
+                'primera_linea_mar' => 'no', 'piscina_comunitaria' => 'si', 'trastero' => 'si'], json_encode($dictionary, JSON_UNESCAPED_UNICODE));
+        $unmapped = CollaboratorImports::unmapped($webImport);
+        $this->check('campos sin correspondencia: «Equipamiento de frío» aparece con los inmuebles que lo traen; nunca lo que ya entra en un campo ni las filas propias del importador',
+            ($unmapped['Equipamiento de frío'] ?? null) === 1 && ! array_intersect_key($unmapped, array_flip(['Carpintería exterior', 'Planta', 'Orientación', 'IBI', __('importacion.extra.reference'), __('importacion.extra.url')]))
+            && ! isset($wDetails['aire_acondicionado']), json_encode($unmapped, JSON_UNESCAPED_UNICODE));
+        $webImport->update(['detail_mapping' => [['etiqueta' => 'Equipamiento de frío', 'campo' => 'aire_acondicionado'], ['etiqueta' => 'Inventado', 'campo' => 'bedrooms']]]);
+        CollaboratorImports::run($webImport->refresh());
+        $this->check('tras asignarlo en el colaborador, la siguiente importación lo vuelca en «Detalles» (aire acondicionado: Sí) y deja de salir sin correspondencia; un campo no asignable se ignora',
+            (((array) $w1?->refresh()->characteristics)['aire_acondicionado'] ?? null) === 'si' && ! isset(CollaboratorImports::unmapped($webImport)['Equipamiento de frío'])
+            && \App\Support\PropertyDetails::correspondences($webImport->detail_mapping) === ['equipamiento de frio' => 'aire_acondicionado'],
+            json_encode([$w1?->characteristics, CollaboratorImports::unmapped($webImport)], JSON_UNESCAPED_UNICODE));
         config(['importacion.web.max_paginas' => 3]);
         $r = CollaboratorImports::run($webImport);
         config(['importacion.web.max_paginas' => 50]);
