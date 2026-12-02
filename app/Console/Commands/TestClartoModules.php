@@ -389,7 +389,7 @@ final class TestClartoModules extends Command
             if ($openCodeEmpty) {
                 return Http::response(['model' => 'opencode/modelo-ficticio', 'choices' => [['message' => ['content' => '']]]]);
             }
-            $openCode[] = [$request->header('Authorization')[0] ?? null, data_get($request->data(), 'model'), str_starts_with($request->url(), 'https://opencode.ai/inference/go/') && str_starts_with($request->header('x-opencode-session')[0] ?? '', 'clarto-')];
+            $openCode[] = [$request->header('Authorization')[0] ?? null, data_get($request->data(), 'model'), str_starts_with($request->url(), 'https://opencode.ai/inference/go/') && str_starts_with($request->header('x-opencode-session')[0] ?? '', 'clarto-') && data_get($request->data(), 'thinking.type') === 'disabled'];
 
             return Http::response(['model' => 'opencode/modelo-ficticio', 'choices' => [['message' => ['content' => json_encode($answers['va'], JSON_UNESCAPED_UNICODE)]]]]);
         }]);
