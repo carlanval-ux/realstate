@@ -26,7 +26,7 @@ final class SearchRequestRecipient extends Model
 
     protected function casts(): array
     {
-        return ['sent_at' => 'datetime', 'responded_at' => 'datetime'];
+        return ['sent_at' => 'datetime', 'responded_at' => 'datetime', 'chat' => 'array'];
     }
 
     public function request(): BelongsTo

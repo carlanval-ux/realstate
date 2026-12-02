@@ -17,7 +17,7 @@ final class RunSearchRequestDeadlines extends Command
     public function handle(): int
     {
         $done = SearchRequests::runDeadlines();
-        $this->line(sprintf('caducadas: %d · avisos al responsable: %d · recordatorios: %d', $done['caducadas'], $done['avisos'], $done['recordatorios']));
+        $this->line(sprintf('caducadas: %d · avisos al responsable: %d · recordatorios: %d · seguimientos por WhatsApp: %d', $done['caducadas'], $done['avisos'], $done['recordatorios'], $done['seguimientos']));
 
         return self::SUCCESS;
     }
