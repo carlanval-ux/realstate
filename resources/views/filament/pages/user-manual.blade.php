@@ -27,26 +27,54 @@
         .dark .cl-manual__body th, .dark .cl-manual__body td { border-color: var(--gray-700); }
         .cl-manual__body code { font-size: .85em; }
         .cl-manual__body a { color: var(--primary-600); text-decoration: underline; }
+        .cl-manual__toc a.is-current { color: var(--primary-600); font-weight: 600; }
+        .cl-manual__node { display: flex; flex-direction: column; gap: .3rem; }
+        .cl-manual__caret { display: inline-block; width: .9rem; transition: transform .15s; }
+        .cl-manual__caret.is-open { transform: rotate(90deg); }
+        .cl-manual__children { display: flex; flex-direction: column; gap: .3rem; padding-left: 1.1rem; border-left: 1px solid var(--gray-200); margin-left: .3rem; }
+        .dark .cl-manual__children { border-color: var(--gray-700); }
+        .cl-manual__pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--gray-200); }
+        .cl-manual__pager button { color: var(--primary-600); font-weight: 600; font-size: .9rem; }
         ::highlight(cl-manual) { background-color: #fde68a; color: #111827; }
     </style>
 
-    {{-- Search: accent-insensitive, every word must appear; filters sections and the index, highlights the words. --}}
+    {{--
+        One section per page, chosen with the index tree («##» with its «###» underneath) or a link «#anchor» (chat, global
+        search): the section holding that anchor opens and scrolls there. While searching (accent-insensitive, every word
+        must appear) every matching section shows, with the words highlighted, as before.
+    --}}
     <div
         class="cl-manual"
         x-data="{
             q: new URLSearchParams(location.search).get('buscar') ?? '',
             hits: null,
+            current: '',
+            order: @js(collect($sections)->filter(fn ($s) => $s['title'] !== '')->map(fn ($s) => 'apartado-'.$s['id'])->values()),
+            searching: false,
             fold: (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(),
+            go(hash) {
+                const target = hash ? document.getElementById(decodeURIComponent(hash)) : null;
+                const section = target?.closest('[data-manual-section]');
+                this.current = section && section.id !== 'inicio' ? section.id : this.order[0];
+                this.filter();
+                this.$nextTick(() => (section && target !== section ? target : this.$root).scrollIntoView());
+            },
+            step(delta) {
+                const next = this.order[this.order.indexOf(this.current) + delta];
+                if (next) location.hash = next.replace(/^apartado-/, '');
+            },
             filter() {
                 const terms = this.fold(this.q).split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 1);
+                this.searching = terms.length > 0;
                 let hits = 0;
                 this.$root.querySelectorAll('[data-manual-section]').forEach((section) => {
                     section.dataset.text ??= this.fold(section.textContent);
                     const show = terms.every((t) => section.dataset.text.includes(t));
-                    section.hidden = ! show;
+                    // Not searching: the current section, and the introduction above the first one.
+                    section.hidden = this.searching ? ! show : section.id !== this.current && ! (section.id === 'inicio' && this.current === this.order[0]);
                     hits += show && section.id !== 'inicio' ? 1 : 0;
                     const link = this.$root.querySelector(`[data-toc='${section.id}']`);
-                    if (link) link.hidden = ! show;
+                    if (link) link.hidden = this.searching && ! show;
                 });
                 this.hits = terms.length ? hits : null;
                 this.highlight(terms);
@@ -75,10 +103,10 @@
             },
         }"
         x-init="
-            filter();
+            go(location.hash.slice(1));
             $watch('q', () => filter());
-            if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
         "
+        x-on:hashchange.window="go(location.hash.slice(1))"
     >
         <div class="cl-manual__side">
             <div>
@@ -93,7 +121,19 @@
                 <nav aria-label="{{ __('Contents') }}">
                     @foreach ($sections as $section)
                         @if ($section['title'] !== '')
-                            <a href="#{{ $section['id'] }}" data-toc="apartado-{{ $section['id'] }}">{{ $section['title'] }}</a>
+                            <div data-toc="apartado-{{ $section['id'] }}" class="cl-manual__node">
+                                <a href="#{{ $section['id'] }}" :class="current === 'apartado-{{ $section['id'] }}' && ! searching && 'is-current'"
+                                   :aria-current="current === 'apartado-{{ $section['id'] }}' && ! searching ? 'page' : null">
+                                    @if ($section['children'] !== [])<span class="cl-manual__caret" :class="current === 'apartado-{{ $section['id'] }}' && 'is-open'" aria-hidden="true">▸</span>@endif{{ $section['title'] }}
+                                </a>
+                                @if ($section['children'] !== [])
+                                    <div class="cl-manual__children" x-show="current === 'apartado-{{ $section['id'] }}' && ! searching" x-cloak>
+                                        @foreach ($section['children'] as $child)
+                                            <a href="#{{ $child['id'] }}">{{ $child['title'] }}</a>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </div>
                         @endif
                     @endforeach
                 </nav>
@@ -104,6 +144,10 @@
             @foreach ($sections as $section)
                 <section id="{{ $section['title'] === '' ? 'inicio' : 'apartado-'.$section['id'] }}" data-manual-section>{!! $section['html'] !!}</section>
             @endforeach
+            <nav class="cl-manual__pager" x-show="! searching" x-cloak>
+                <button type="button" x-show="order.indexOf(current) > 0" x-on:click="step(-1)">← {{ __('Previous section') }}</button>
+                <button type="button" style="margin-left: auto" x-show="order.indexOf(current) < order.length - 1" x-on:click="step(1)">{{ __('Next section') }} →</button>
+            </nav>
         </article>
     </div>
 </x-filament-panels::page>
