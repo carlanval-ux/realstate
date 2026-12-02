@@ -408,9 +408,7 @@ final class CollaboratorImports
         $zone = self::clean($l['zona'] ?? null);
         $province = self::clean($l['provincia'] ?? null);
         $region = $province ? Region::query()->whereRaw('lower(name) = ?', [Str::lower($province)])->first() : null;
-        $cities = $town ? City::query()->whereRaw('lower(name) = ?', [Str::lower($town)])->when($region, fn ($q) => $q->where('region_id', $region->id))->limit(2)->get() : collect();
-        $city = $cities->count() === 1 ? $cities->first() : null;
-        $district = $city && $zone ? District::query()->where('city_id', $city->id)->whereRaw('lower(name) = ?', [Str::lower($zone)])->first() : null;
+        [$city, $district] = self::place($town, $zone, $region);
         $descriptions = self::descriptions($l);
         $type = self::type((string) ($l['tipo'] ?? ''));
         $title = self::scrub(self::clean($l['titulo'] ?? null)) ?? trim(__('importacion.title', ['type' => __('importacion.types.'.$type), 'town' => $zone ?? $town ?? '']), ' ,');
@@ -453,6 +451,45 @@ final class CollaboratorImports
             'region_id' => $city?->region_id ?? $region?->id,
             'district_id' => $district?->id,
         ], fn ($v) => $v !== null && $v !== '');
+    }
+
+    /**
+     * The municipality and zone the website shows. Towns come bilingual («Sagunto/Sagunt», «Alicante/Alacant») and any of
+     * the names finds the city; a town that is a known zone («Puerto de Sagunto») is that zone of its city. A town of a
+     * known province, or a zone, that the panel lacks is created under its first (Castilian) name, so the website never
+     * falls back to the province alone (Grocasa, 02/12/2026: every listing showed «Valencia»).
+     *
+     * @return array{0: ?City, 1: ?District}
+     */
+    private static function place(?string $town, ?string $zone, ?Region $region): array
+    {
+        $split = fn (?string $n): array => array_values(array_filter(array_map('trim', explode('/', (string) $n)), fn (string $x): bool => Str::slug($x) !== ''));
+        $named = fn (array $names) => function ($q) use ($names): void {
+            foreach ($names as $n) {
+                $q->orWhereRaw('lower(name) = ?', [Str::lower($n)])->orWhere('slug', Str::slug($n));
+            }
+        };
+        [$towns, $zones] = [$split($town), $split($zone)];
+        $city = $district = null;
+        if ($towns !== []) {
+            $cities = City::query()->where($named($towns))->when($region, fn ($q) => $q->where('region_id', $region->id))->limit(2)->get();
+            $city = $cities->count() === 1 ? $cities->first() : null;
+            if ($cities->isEmpty()) {
+                $zonesNamed = District::query()->where($named($towns))->with('city')
+                    ->when($region, fn ($q) => $q->whereHas('city', fn ($c) => $c->where('region_id', $region->id)))->limit(2)->get();
+                if ($zonesNamed->count() === 1) {
+                    [$district, $city] = [$zonesNamed->first(), $zonesNamed->first()->city];
+                } elseif ($zonesNamed->isEmpty() && $region !== null) {
+                    $city = City::query()->create(['region_id' => $region->id, 'name' => $towns[0], 'slug' => Str::slug($towns[0])]);
+                }
+            }
+        }
+        if ($city !== null && $district === null && $zones !== [] && ! in_array(Str::slug($zones[0]), [$city->slug, Str::slug($city->name)], true)) {
+            $district = District::query()->where('city_id', $city->id)->where($named($zones))->first()
+                ?? District::query()->create(['city_id' => $city->id, 'name' => $zones[0], 'slug' => Str::slug($zones[0])]);
+        }
+
+        return [$city, $district];
     }
 
     /**

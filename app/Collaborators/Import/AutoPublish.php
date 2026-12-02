@@ -13,6 +13,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Liberu\RealEstate\MediaAndDocuments\Models\MediaDocument;
 use Liberu\RealEstate\Properties\Domain\PropertyStatus;
 use Liberu\RealEstate\Properties\Models\Property;
@@ -48,11 +49,15 @@ final class AutoPublish implements ShouldQueue
      */
     public const AI_PAUSED = 'clarto:publicacion-automatica:ia-agotada';
 
+    /** Texts rewritten for their town (relocate): not again for a month, even if the AI left the town out once more. */
+    public const RELOCATED = 'clarto:publicacion-automatica:reubicado:';
+
     public function __construct(public readonly int $propertyId) {}
 
     public function handle(): void
     {
         if (($property = Property::query()->find($this->propertyId)) !== null) {
+            self::relocate($property);
             self::attempt($property);
         }
     }
@@ -95,7 +100,14 @@ final class AutoPublish implements ShouldQueue
         ImportedProperty::query()->where('collaborator_id', $import->collaborator_id)->where('status', ImportedProperty::ACTIVE)->with('property')->get()
             ->each(function (ImportedProperty $row): void {
                 $property = $row->property;
-                if ($property === null || $property->status !== PropertyStatus::Draft) {
+                if ($property === null) {
+                    return;
+                }
+                if ($property->status !== PropertyStatus::Draft) {
+                    if (self::staleLocation($property)) {
+                        self::dispatch($property->getKey());   // published already: only its texts are rewritten
+                    }
+
                     return;
                 }
                 if (WatermarkRemoval::refusal($property) === null) {
@@ -128,6 +140,48 @@ final class AutoPublish implements ShouldQueue
         Collaborator::log($property, 'publicado_automaticamente', ['referencia' => $property->reference()]);
 
         return 'publicado';
+    }
+
+    /**
+     * Its AI texts do not name its town: written while the import had not found the town (Grocasa, 02/12/2026: «Piso en
+     * venta en Valencia» for listings in Sagunto). Only texts the writer published itself and nobody edited since.
+     */
+    public static function staleLocation(Property $property): bool
+    {
+        $town = $property->city?->name;
+        $es = PropertyText::query()->where('property_id', $property->getKey())->where('locale', 'es')->where('status', PropertyText::APPROVED)->first();
+        if ($town === null || $es?->source !== PropertyText::SOURCE_AUTO || trim((string) $es->description) !== trim((string) $property->description)
+            || Cache::has(self::RELOCATED.$property->getKey())) {
+            return false;
+        }
+
+        return ! Str::contains(Str::lower(Str::ascii($property->title.' '.$property->description)), Str::lower(Str::ascii($town)));
+    }
+
+    /**
+     * Texts with the wrong town written again, published or not. The collaborator's description is put back in memory
+     * only: autoTranslate then takes the listing as not rewritten yet, rewrites it with the right town, translates it
+     * and saves only its own result; when the AI fails nothing is saved and the next import tries again.
+     */
+    private static function relocate(Property $property): void
+    {
+        $original = data_get(ImportedProperty::query()->where('property_id', $property->getKey())->value('data'), 'description');
+        if (! is_string($original) || blank($original) || Cache::has(self::AI_PAUSED) || ! self::staleLocation($property)) {
+            return;
+        }
+        $property->description = $original;
+        try {
+            if (in_array('es', PropertyTextWriter::make()->autoTranslate($property), true)) {
+                Cache::put(self::RELOCATED.$property->getKey(), true, now()->addMonth());
+                Collaborator::log($property, 'textos_reubicados', ['municipio' => $property->city?->name, 'zona' => $property->district?->name]);
+            }
+        } catch (AiQuotaExceeded $e) {
+            Cache::put(self::AI_PAUSED, true, now()->addHour());
+        } catch (AiUnavailable $e) {
+            Collaborator::log($property, 'publicacion_automatica_pendiente', ['motivo' => $e->getMessage()]);
+        } finally {
+            $property->refresh();
+        }
     }
 
     private static function photosReady(Property $property): bool
