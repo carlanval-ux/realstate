@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Collaborators\Import\PhotoDuplicates;
 use App\Models\PropertyText;
 use App\Support\PropertyDetails;
 use App\Support\PropertyReferences;
@@ -179,6 +180,7 @@ final class CatalogoController
         $doc = MediaDocument::query()->find($documento);
         abort_if($doc === null || ! in_array($doc->kind, ['photo', 'floorplan', 'siteplan'], true) || str_ends_with(strtolower((string) $doc->path), '.pdf'), 404);
         abort_if((bool) data_get($doc->metadata, 'marca_agua_sin_retirar'), 404);   // still carries a collaborator's mark
+        abort_if(PhotoDuplicates::isRepeated($doc), 404);   // repeats an earlier photo of the listing
 
         $property = $this->publicQuery()->whereKey($doc->property_id)->where('team_id', $doc->team_id)->first();
         abort_if($property === null, 404);
@@ -251,6 +253,7 @@ final class CatalogoController
             ->whereIn('kind', $onlyFirst ? ['photo'] : ['photo', 'floorplan', 'siteplan'])
             ->where('path', 'not like', '%.pdf')   // a PDF plan (e.g. imported) cannot be served as a WebP variant
             ->whereNull('metadata->marca_agua_sin_retirar')   // a photo still carrying a collaborator's mark is never public
+            ->whereNull('metadata->'.PhotoDuplicates::FLAG)   // nor one repeating an earlier photo of the listing
             ->orderBy('sort_order')->orderBy('id')
             ->get();
 

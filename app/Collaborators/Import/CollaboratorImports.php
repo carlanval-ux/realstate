@@ -600,6 +600,7 @@ final class CollaboratorImports
     private static function media(ImportedProperty $row, Property $property, array $l, bool $polite, array &$counts): bool
     {
         $max = (int) config('importacion.fotos.max_por_inmueble', 100);
+        $photosBefore = $counts['fotos'];
         $changed = false;
         $paths = $row->photos ?? [];
         foreach (['photo' => $l['fotos'] ?? [], 'floorplan' => $l['planos'] ?? [], 'video' => array_filter((array) ($l['videos'] ?? []), fn ($u) => is_string($u) && self::isPlatformVideo($u))] as $kind => $urls) {
@@ -643,6 +644,11 @@ final class CollaboratorImports
             }
         }
         $row->forceFill(['photos' => $paths])->save();
+        // Repeated photos are never published. New photos about to be cleaned are compared once the cleanup ends
+        // (WatermarkRemoval::process): the collaborator's mark, the same on every photo, would make them look alike.
+        if ($changed && ($counts['fotos'] === $photosBefore || WatermarkRemoval::refusal($property) !== null)) {
+            rescue(fn () => PhotoDuplicates::mark($property), report: true);
+        }
 
         return $changed;
     }

@@ -398,6 +398,10 @@ el **Documento de la autorización** (PDF o imagen), que se guarda en privado.
 * Cada importación cambia solo lo que ha cambiado en el anuncio original. Se respeta lo que el equipo haya editado
   en los demás campos.
 * Las fotos siguen el orden del anuncio (la primera es la portada). Las que suba el equipo se conservan, detrás.
+* **Fotos repetidas**: si el anuncio trae la misma foto dos veces (con otro tamaño, otra dirección o una versión
+  «mejorada» más luminosa o con otro encuadre), solo se publica la primera; las demás quedan ocultas en clarto.es y
+  pisos.com. Se comprueba al importar o, si las fotos pasan por la limpieza de marcas de agua, cuando esta acaba. Dos
+  fotos de la misma habitación desde otro sitio, o una foto casi lisa (una pared), no se toman por repetidas.
 * Si un anuncio desaparece del origen, el inmueble pasa a **Retirado** (no se borra). Si el anuncio vuelve, el
   inmueble vuelve a **Borrador**. Si el feed falla o llega vacío, no se retira nada.
 * Lo que el anuncio dice de superficie útil y de parcela, planta, orientación, estado, cocina, amueblamiento, ventanas,

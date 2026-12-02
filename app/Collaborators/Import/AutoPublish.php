@@ -259,7 +259,7 @@ final class AutoPublish implements ShouldQueue
             || isset($row?->review['fotos']);
         $public = 0;
         foreach (WatermarkRemoval::importedPhotos($property) as $doc) {
-            if (data_get($doc->metadata, 'marca_agua_sin_retirar')) {
+            if (data_get($doc->metadata, 'marca_agua_sin_retirar') || PhotoDuplicates::isRepeated($doc)) {
                 continue;   // hidden from the catalog
             }
             if ($marked && ! data_get($doc->metadata, 'marca_agua_retirada')) {
