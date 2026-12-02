@@ -50,7 +50,11 @@ no lo escribe: al redactar el castellano conserva el que haya.
 | propiedad | `internet` | Conexión a Internet | varias: fibra, ADSL, cable, satélite, red móvil | characteristics |
 | propiedad | `suelos` | Suelos | varias: gres, azulejos, mármol, terrazo, parqué, tarima, laminado, microcemento, vinílico | characteristics |
 | propiedad | `orientacion` | Orientación | varias: N, S, E, O y las cuatro intermedias | characteristics |
-| propiedad | `estado` | Estado de conservación | una opción: obra nueva, buen estado, reformado, a reformar | characteristics |
+| propiedad | `estado` | Estado de conservación | una opción: segunda mano, obra nueva, buen estado, reformado, a reformar | characteristics |
+| propiedad | `ascensor`, `balcon`, `terraza`, `jardin`, `patio`, `aire_acondicionado`, `puerta_blindada`, `domotica` | Ascensor, Balcón, Terraza, Jardín, Patio, Aire acondicionado, Puerta blindada, Domótica | sí / no (`si`, `no`) | characteristics |
+| finca | `parking` | Parking | sí / no | characteristics |
+| finca | `tipo_via` | Tipo de vía | una opción: calle, avenida, plaza, paseo, camino, carretera, ronda, travesía, urbanización, partida rural | characteristics |
+| finca | `trastero`, `primera_linea_mar`, `piscina_comunitaria`, `piscina_privada`, `conserje` | Trastero, Primera línea de mar, Piscina comunitaria, Piscina privada, Conserje | sí / no | characteristics |
 | energia | `anio` | Año de construcción | año | `year_built` |
 | energia | `clase_energetica` | Clase de eficiencia energética | letra A–G (con color) | `energy_rating` |
 | energia | `certificado` | Certificado energético disponible | sí, no, en trámite, exento | characteristics |
@@ -60,6 +64,9 @@ no lo escribe: al redactar el castellano conserva el que haya.
 | energia | `emisiones` | Emisiones | kg CO₂/m² año | `epc.emisiones_kg_co2_m2_ano` |
 | energia | `calefaccion` | Tipo de calefacción | varias: radiador, suelo radiante, conductos, splits, estufa, chimenea, central, individual | characteristics |
 | energia | `energia_fuente` | Fuente de energía | varias: bomba de calor, gas natural, propano/butano, gasóleo, electricidad, solar, biomasa, leña | characteristics |
+
+Grupos en este orden: `propiedad` («Detalles de la propiedad»), `finca` («Características de la finca», añadido el
+02/12/2026 con los datos de Grocasa) y `energia`. En los sí/no, **«No» también sale** («Ascensor: No»); vacío no sale.
 
 Del ejemplo no se copian «Superficie total», «Superficie habitable» ni «Área utilizable» como campos aparte: en España
 se usan construida, útil y parcela, y las tres del ejemplo son la misma cifra.
@@ -93,6 +100,19 @@ Dos claves nuevas en `data` (el resto no cambia; `caracteristicas` se mantiene p
 - `ubicacion_detalle.titulo` es null si el inmueble no tiene municipio ni provincia. `texto` cae al castellano si el
   idioma pedido no tiene traducción.
 
+### Mapa (`data.coordenadas`)
+
+```json
+"coordenadas": {"lat": 39.68, "lng": -0.28, "precision": "aproximada", "radio_m": 750}
+```
+
+- Con `precision: "aproximada"` (lo que hay configurado, `CATALOGO_PRECISION_UBICACION`) el punto va redondeado a 2
+  decimales: la web debe pintar **un círculo de `radio_m` metros**, nunca un marcador, para no señalar la casa. El
+  punto real siempre cae dentro de ese círculo.
+- `null` si el inmueble no tiene coordenadas o si la precisión es `zona`. Con `exacta` llevan 6 decimales y `radio_m` es null.
+- Las coordenadas exactas solo se ven en el panel (pestaña **Detalles → Ubicación en el mapa**, con enlace a Google Maps).
+  De los inmuebles de colaboradores nunca se publica la dirección ni la referencia del colaborador.
+
 ## Importación de colaboradores e IA
 
 - `CollaboratorImports::attributes()` añade `characteristics` con `PropertyDetails::fromListing()`: lee las claves que
@@ -101,6 +121,10 @@ Dos claves nuevas en `data` (el resto no cambia; `caracteristicas` se mantiene p
   anuncio dice; nada se deduce de la descripción.
 - En una lectura posterior solo se reescriben los detalles que cambiaron en el origen; los demás, editados por el equipo,
   se respetan.
+- **Grocasa** (`GrocasaPage`) lee de su JSON todas las características sí/no del inmueble y de la finca (un `false`
+  se guarda como «No»), el tipo de vía, la orientación, el tipo de calefacción y el combustible, y las coordenadas.
+  Con «999» en el certificado, `certificado` = `en_tramite` y sin cifras (la letra se guarda como la muestra Grocasa).
+  Su referencia (`GV2_…`) queda en «Datos importados del colaborador» y en el aviso de la ficha; nunca en la web.
 - `PropertyTextWriter::facts()` añade los detalles rellenos como datos confirmados (ninguno vacío).
 
 ## Pruebas

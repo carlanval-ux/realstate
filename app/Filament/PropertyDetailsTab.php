@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament;
 
 use App\Support\PropertyDetails;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -24,6 +25,15 @@ final class PropertyDetailsTab
         foreach (PropertyDetails::GROUPS as $group => $keys) {
             $sections[] = Section::make(__('catalogo.grupo.'.$group))->columns(3)->schema(array_map(self::field(...), array_keys($keys)));
         }
+
+        // Exact location, panel only: the catalog publishes it rounded (config catalogo.precision_ubicacion).
+        $maps = fn (?Property $record): ?string => $record?->latitude !== null && $record->longitude !== null
+            ? 'https://www.google.com/maps?q='.$record->latitude.','.$record->longitude : null;
+        $sections[] = Section::make(__('catalogo.mapa'))->description(__('catalogo.mapa_ayuda'))->columns(3)->schema([
+            TextInput::make('latitude')->label(__('catalogo.latitud'))->numeric()->minValue(-90)->maxValue(90)
+                ->hintAction(Action::make('ver_mapa')->label(__('catalogo.ver_mapa'))->icon('heroicon-o-map-pin')->url($maps, shouldOpenInNewTab: true)->visible(fn (?Property $record): bool => $maps($record) !== null)),
+            TextInput::make('longitude')->label(__('catalogo.longitud'))->numeric()->minValue(-180)->maxValue(180),
+        ]);
 
         return Tab::make(__('catalogo.detalles'))->icon('heroicon-o-list-bullet')->schema($sections);
     }

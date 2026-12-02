@@ -963,6 +963,21 @@ final class TestCollaboratorImport extends Command
             && $c1 === $sagunt->id && $d1 !== null && \Liberu\RealEstate\Properties\Models\District::query()->find($d1)?->name === 'Puerto de Sagunto'
             && $c2 === $sagunt->id && $d2 === $d1 && $c3 !== null && $c4 === $c3 && \Liberu\RealEstate\Properties\Models\City::query()->find($c3)?->name === "Pueblo Inventado {$tag}",
             json_encode([$p1?->city_id, $sagunt?->id, $where, $c1, $d1, $c2, $d2, $c3, $c4], JSON_UNESCAPED_UNICODE));
+        // Everything the network's page shows (owner, 02/12/2026: «muchísima data que nosotros no tenemos»), «No» included.
+        $c = (array) $p1?->characteristics;
+        $expected = ['ascensor' => 'no', 'balcon' => 'no', 'terraza' => 'si', 'jardin' => 'no', 'patio' => 'si', 'aire_acondicionado' => 'no', 'puerta_blindada' => 'si',
+            'domotica' => 'no', 'parking' => 'no', 'tipo_via' => 'calle', 'trastero' => 'no', 'primera_linea_mar' => 'no', 'piscina_comunitaria' => 'no', 'piscina_privada' => 'no',
+            'conserje' => 'no', 'estado' => 'segunda_mano', 'certificado' => 'en_tramite', 'orientacion' => ['noreste'], 'calefaccion' => ['individual'], 'energia_fuente' => ['propano']];
+        $this->check('red nacional: los detalles de la ficha (características del inmueble y de la finca, «No» incluido; vía, orientación, estado, calefacción, combustible, certificado en trámite por «999»)',
+            array_intersect_key($c, $expected) == $expected, json_encode(array_diff_assoc(array_map('json_encode', $expected), array_map('json_encode', array_intersect_key($c, $expected))) + ['tiene' => $c], JSON_UNESCAPED_UNICODE));
+        $public = rescue(fn () => json_decode((string) $catalog->show(\Illuminate\Http\Request::create('/api/v1/catalogo/inmuebles/'.$p1?->reference(), 'GET'), (string) $p1?->reference())->getContent(), true)['data'] ?? [], [], false);
+        $finca = collect($public['detalles'] ?? [])->firstWhere('grupo', 'finca');
+        $this->check('red nacional en el catálogo: grupo «Características de la finca» con «No» como dato; mapa aproximado (2 decimales y radio) y las coordenadas exactas solo en el panel; nunca la referencia del colaborador',
+            ($finca['titulo'] ?? null) === 'Características de la finca' && collect($finca['filas'] ?? [])->firstWhere('clave', 'piscina_privada')['valor'] === 'No'
+            && collect($finca['filas'] ?? [])->firstWhere('clave', 'tipo_via')['valor'] === 'Calle'
+            && ($public['coordenadas'] ?? null) == ['lat' => 39.66, 'lng' => -0.23, 'precision' => 'aproximada', 'radio_m' => 750] && abs((float) $p1?->latitude - 39.662445) < 0.000001
+            && ! str_contains(json_encode($public), 'RN1_') && ($extra[__('importacion.extra.reference')] ?? null) === 'RN1_1001',
+            json_encode([$finca, $public['coordenadas'] ?? null], JSON_UNESCAPED_UNICODE));
         // Type (owner, 02/12/2026: «CL2-2600012 es una plaza de garaje» and showed as «Piso»; Grocasa never sends the type).
         $guess = fn (string $title, string $text, bool $rooms = false): ?string => CollaboratorImports::typeFromText([$title, $text], $rooms);
         $types = [

@@ -24,6 +24,9 @@ final class PropertyDetails
      * Kinds: int, m2, kwh, kg, year, letter (A–G), one (one option), many (several options).
      * Path: where the value lives (default `characteristics.<key>`).
      */
+    /** Options of a yes/no detail (labels: `opcion.si_no`). */
+    private const YES_NO = ['si' => ['si', 'yes'], 'no' => ['no']];
+
     public const GROUPS = [
         'propiedad' => [
             'tipologia' => ['one', [
@@ -108,11 +111,41 @@ final class PropertyDetails
                 'este' => ['este', 'east'],
             ]],
             'estado' => ['one', [
+                'segunda_mano' => ['segunda mano', 'second hand', 'second-hand', 'resale'],
                 'obra_nueva' => ['obra nueva', 'a estrenar', 'new build', 'brand new', 'nuevo', 'new'],
                 'a_reformar' => ['a reformar', 'para reformar', 'reformar', 'needs renovation', 'to renovate', 'to reform'],
                 'reformado' => ['reformad', 'renovated', 'refurbished'],
-                'buen_estado' => ['buen estado', 'good condition', 'bueno', 'segunda mano', 'second hand', 'good'],
+                'buen_estado' => ['buen estado', 'good condition', 'bueno', 'good'],
             ]],
+            // Yes/no (Grocasa's «Características del inmueble», 02/12/2026): a «No» is a fact too, so both are kept.
+            'ascensor' => ['one', self::YES_NO],
+            'balcon' => ['one', self::YES_NO],
+            'terraza' => ['one', self::YES_NO],
+            'jardin' => ['one', self::YES_NO],
+            'patio' => ['one', self::YES_NO],
+            'aire_acondicionado' => ['one', self::YES_NO],
+            'puerta_blindada' => ['one', self::YES_NO],
+            'domotica' => ['one', self::YES_NO],
+        ],
+        'finca' => [   // Grocasa's «Características de la finca»
+            'parking' => ['one', self::YES_NO],
+            'tipo_via' => ['one', [
+                'avenida' => ['avenida', 'avinguda', 'avda', 'avenue'],
+                'plaza' => ['plaza', 'placa', 'square'],
+                'paseo' => ['paseo', 'passeig', 'promenade'],
+                'carretera' => ['carretera', 'road'],
+                'ronda' => ['ronda'],
+                'travesia' => ['travesia', 'travessia'],
+                'urbanizacion' => ['urbanizacion', 'urbanitzacio'],
+                'partida' => ['partida', 'paraje', 'diseminado'],
+                'camino' => ['camino', 'cami', 'lane'],
+                'calle' => ['calle', 'carrer', 'street'],
+            ]],
+            'trastero' => ['one', self::YES_NO],
+            'primera_linea_mar' => ['one', self::YES_NO],
+            'piscina_comunitaria' => ['one', self::YES_NO],
+            'piscina_privada' => ['one', self::YES_NO],
+            'conserje' => ['one', self::YES_NO],
         ],
         'energia' => [
             'anio' => ['year', [], 'year_built'],
@@ -232,7 +265,7 @@ final class PropertyDetails
     /** Label of an option (a floor number is itself). */
     public static function optionLabel(string $key, string $option, string $locale = 'es'): string
     {
-        return is_numeric($option) ? $option : (self::trans('opcion.'.$key.'.'.$option, $locale) ?? $option);
+        return is_numeric($option) ? $option : (self::trans('opcion.'.$key.'.'.$option, $locale) ?? self::trans('opcion.si_no.'.$option, $locale) ?? $option);
     }
 
     /** @return array<string, string> option => Castilian label, for the panel's selects */
@@ -408,6 +441,13 @@ final class PropertyDetails
                 if ($found !== null && $found !== []) {
                     $out[$key] = $all[$key][0] === 'many' ? array_values(array_unique([...(array) ($out[$key] ?? []), ...$found])) : ($out[$key] ?? $found);
                 }
+            }
+        }
+
+        // Exact details from a site adapter (GrocasaPage): an option key, or words that announce one («Calle»).
+        foreach ((array) ($l['detalles'] ?? []) as $key => $value) {
+            if (isset($all[$key]) && $all[$key][0] === 'one' && is_scalar($value)) {
+                $out[$key] = array_key_exists((string) $value, $all[$key][1]) ? (string) $value : (self::match($key, $text($value), $all) ?? ($out[$key] ?? null));
             }
         }
 
