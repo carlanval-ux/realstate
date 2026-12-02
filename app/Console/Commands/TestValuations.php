@@ -117,7 +117,7 @@ final class TestValuations extends Command
 
         DB::beginTransaction();
         try {
-            AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'sk-prueba', 'writing_model' => 'prueba/modelo'])->save();
+            AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'sk-prueba', 'opencode_api_key' => null, 'opencode_model' => null, 'writing_model' => 'prueba/modelo'])->save();
             $this->scenarios();
         } catch (Throwable $e) {
             $this->check(self::SIM, 'sin excepciones: '.$e->getMessage().' @ '.basename($e->getFile()).':'.$e->getLine(), false);

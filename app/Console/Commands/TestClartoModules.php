@@ -221,7 +221,7 @@ final class TestClartoModules extends Command
 
         // No key: «Pendiente de configurar», the button explains it and nobody is called.
         // Drafts first (the review flow); «publish without review» is checked further down.
-        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => null, 'translation_model' => 'proveedor/modelo-ficticio:free', 'auto_publish_texts' => false, 'paid_fallback_model' => null])->save();   // independent of the live settings (no paid fallback in the counts)
+        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => null, 'opencode_api_key' => null, 'opencode_model' => null, 'translation_model' => 'proveedor/modelo-ficticio:free', 'auto_publish_texts' => false, 'paid_fallback_model' => null])->save();   // independent of the live settings (no paid fallback in the counts)
         $result = PropertyTextWriter::make()->translateApproved($property);
         $this->check('sin clave de IA: idiomas «Pendiente de configurar»', ClartoModules::status(ClartoModules::IDIOMAS) === ModuleStatus::PendingConfiguration);
         $this->check('sin clave de IA: el botón explica que falta la clave y dónde se pone, sin llamar a nadie ni crear borradores',
@@ -350,7 +350,7 @@ final class TestClartoModules extends Command
         // OpenCode as alternative: OpenRouter out of credits → OpenCode answers, before the paid model.
         $openCode = [];
         Http::fake(['opencode.ai/inference/*' => function ($request) use (&$openCode, $answers) {
-            $openCode[] = [$request->header('Authorization')[0] ?? null, data_get($request->data(), 'model')];
+            $openCode[] = [$request->header('Authorization')[0] ?? null, data_get($request->data(), 'model'), str_starts_with($request->url(), 'https://opencode.ai/inference/go/') && str_starts_with($request->header('x-opencode-session')[0] ?? '', 'clarto-')];
 
             return Http::response(['model' => 'opencode/modelo-ficticio', 'choices' => [['message' => ['content' => json_encode($answers['va'], JSON_UNESCAPED_UNICODE)]]]]);
         }]);
@@ -360,8 +360,8 @@ final class TestClartoModules extends Command
         $answer = \App\Ai\AiClient::make()->complete('translation', 'Traduce al valenciano', '{}');
         $quotaOn = null;
         AiSetting::current()->forceFill(['opencode_api_key' => null, 'opencode_model' => null, 'paid_fallback_model' => null])->save();
-        $this->check('OpenCode como alternativa: si OpenRouter se queda sin cupo responde OpenCode, con su clave, antes que el modelo de pago',
-            $answer['model'] === 'opencode/modelo-ficticio' && $openCode === [['Bearer oc-clave-ficticia', 'modelo-ficticio']] && $calls === ['va']
+        $this->check('OpenCode como alternativa: si OpenRouter se queda sin cupo responde OpenCode, con su clave y sesión de OpenCode Go, antes que el modelo de pago',
+            $answer['model'] === 'opencode/modelo-ficticio' && $openCode === [['Bearer oc-clave-ficticia', 'modelo-ficticio', true]] && $calls === ['va']
             && \App\Models\AiSetting::query()->first()?->getRawOriginal('opencode_api_key') !== 'oc-clave-ficticia', json_encode([$answer['model'], $openCode, $calls]));
 
         AiSetting::current()->forceFill(['auto_publish_texts' => true])->save();

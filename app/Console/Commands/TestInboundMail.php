@@ -127,7 +127,7 @@ final class TestInboundMail extends Command
         InboundMailSettings::query()->delete();
         InboundMailSettings::query()->create(['team_id' => $teamId, 'polling' => true, 'interval_minutes' => 5, 'ai' => true, 'ai_model' => 'prueba/gratis:free',
             'area_owners' => ['extranjeria' => "extranjeria.{$tag}@example.test", 'administracion' => "admin.{$tag}@example.test"]]);
-        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'clave-prueba', 'translation_model' => 'modelo/traduccion',
+        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'clave-prueba', 'opencode_api_key' => null, 'opencode_model' => null, 'translation_model' => 'modelo/traduccion',
             'paid_fallback_model' => 'pago/modelo-prueba', 'paid_fallback_authorized' => true])->save();
         $this->check('módulo «Correo entrante» registrado e implementado', in_array('correo', ClartoModules::keys(), true) && ClartoModules::isImplemented('correo'));
 

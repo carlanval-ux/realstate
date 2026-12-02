@@ -489,7 +489,7 @@ final class TestWeeklyReport extends Command
 
         // ── With the free AI ──────────────────────────────────────────────────────────────────────────────────
         Livewire::test(WeeklyReportSettingsPage::class)->set('data.whatsapp_agent', true)->set('data.whatsapp_ai', true)->call('save');
-        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'sk-or-prueba-ficticia', 'writing_model' => 'prueba/modelo-ficticio:free',
+        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'sk-or-prueba-ficticia', 'opencode_api_key' => null, 'opencode_model' => null, 'writing_model' => 'prueba/modelo-ficticio:free',
             'paid_fallback_model' => 'prueba/modelo-de-pago', 'paid_fallback_authorized' => true])->save();
         $this->check('con IA: se enciende aparte', WeeklySettings::forTeam($teamId)->whatsapp_ai);
         $r = $talk('34600000102', 'vale');
