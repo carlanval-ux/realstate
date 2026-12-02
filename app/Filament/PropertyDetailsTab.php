@@ -50,7 +50,7 @@ final class PropertyDetailsTab
             'year' => TextInput::make($path)->label($label)->integer()->minValue(Property::EARLIEST_YEAR_BUILT)->maxValue(Property::latestYearBuilt()),
             'int' => TextInput::make($path)->label($label)->integer()->minValue(0)->maxValue(999),
             default => TextInput::make($path)->label($label)->numeric()->minValue(0)
-                ->suffix(match ($kind) { 'm2' => 'm²', 'kwh' => 'kWh/m² año', default => 'kg CO₂/m² año' }),
+                ->suffix(match ($kind) { 'm2' => 'm²', 'kwh' => 'kWh/m² año', 'eur_mes' => '€/mes', 'eur_anio' => '€/año', default => 'kg CO₂/m² año' }),
         };
     }
 }

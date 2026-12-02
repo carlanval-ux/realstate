@@ -24,22 +24,23 @@ final class GrocasaPage
         'laundry' => 'Lavadero', 'commmunity_zone' => 'Zonas comunes', 'community_zone' => 'Zonas comunes',
     ];
 
-    /** Other yes/no fields worth keeping in «otros datos» (Spanish label). */
-    private const OTHER_YES = [
-        'barbecue' => 'Barbacoa', 'has_a_suite_with_bath' => 'Suite con baño', 'sport_zone' => 'Zona deportiva',
-        'children_zone' => 'Zona infantil', 'solar_energy' => 'Energía solar', 'video_intercom' => 'Videoportero',
-        'security_staff' => 'Vigilancia', 'automatic_gate' => 'Puerta automática', 'exhaust_pipe' => 'Salida de humos', 'is_new' => 'Obra nueva',
-    ];
+    /** Other yes/no fields worth keeping in «otros datos» only when true (Spanish label). */
+    private const OTHER_YES = ['is_new' => 'Obra nueva'];
 
     /**
-     * Yes/no fields of its «Características del inmueble / de la finca», with the names its page shows, «Sí» and «No»
-     * alike (owner, 02/12/2026: all its data). The common dictionary (PropertyDetails) turns them into «Detalles».
+     * Every yes/no field of the listing, «Sí» and «No» alike (owner, 02/12/2026: all its data, «cuanto más, mejor»): the
+     * ones its page shows, with their names, and the ones only its data holds. The common dictionary (PropertyDetails)
+     * turns them into «Detalles».
      */
     private const SHOWN_YES_NO = [
         'elevator' => 'Ascensor', 'balcony' => 'Balcón', 'terrace' => 'Terraza', 'garden' => 'Jardín', 'courtyard' => 'Patio',
         'air_conditioner' => 'Aire acond.', 'security_door' => 'Puerta blindada', 'domotica' => 'Domótica', 'parking' => 'Parking',
         'storage' => 'Trastero', 'seafront' => '1ª línea de mar', 'community_pool' => 'Piscina comunit.', 'private_pool' => 'Piscina privada',
-        'concierge' => 'Conserje',
+        'concierge' => 'Conserje', 'furnished' => 'Amueblado', 'wardrobes' => 'Armarios empotrados', 'full_kitchen' => 'Cocina equipada',
+        'has_a_suite_with_bath' => 'Suite con baño', 'laundry' => 'Lavadero', 'barbecue' => 'Barbacoa', 'exhaust_pipe' => 'Salida de humos',
+        'security_alarm' => 'Alarma', 'video_intercom' => 'Videoportero', 'security_staff' => 'Vigilancia', 'automatic_gate' => 'Puerta automática',
+        'commmunity_zone' => 'Zonas comunes', 'community_zone' => 'Zonas comunes', 'sport_zone' => 'Zona deportiva', 'children_zone' => 'Zona infantil',
+        'solar_energy' => 'Energía solar',
     ];
 
     /** Other text fields worth keeping in «otros datos». */
