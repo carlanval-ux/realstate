@@ -421,6 +421,15 @@ final class TestClartoModules extends Command
         }
         $this->check('respuesta vacía de OpenCode: se avisa como respuesta vacía, no como cupo agotado (la importación sigue usando la IA)',
             $thrown === \App\Ai\AiEmptyAnswer::class, (string) $thrown);
+        AiSetting::current()->forceFill(['paid_fallback_model' => 'proveedor/pago-ficticio', 'paid_fallback_authorized' => true])->save();
+        try {
+            \App\Ai\AiClient::make()->complete('translation', 'Traduce al valenciano', '{}');
+            $thrown = null;
+        } catch (\App\Ai\AiUnavailable $e) {
+            $thrown = $e::class;
+        }
+        $this->check('respuesta vacía de OpenCode y modelo de pago sin saldo: sigue siendo una respuesta vacía, no «sin cupo» (no para la reescritura entera, 02/12/2026)',
+            $thrown === \App\Ai\AiEmptyAnswer::class, (string) $thrown);
         $perDay = $openCodeEmpty = false;
         \Illuminate\Support\Facades\Cache::forget(\App\Ai\AiClient::FREE_DAY_USED);
         AiSetting::current()->forceFill(['opencode_api_key' => null, 'opencode_model' => null, 'paid_fallback_model' => null])->save();
