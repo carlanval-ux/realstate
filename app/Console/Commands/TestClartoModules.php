@@ -203,7 +203,13 @@ final class TestClartoModules extends Command
         ];
         $emptyOn = null;   // a language the free model answers with nothing (the paid fallback must step in)
         $quotaOn = null;   // a language whose request answers «credits used up» (HTTP 402), to test the complete-or-nothing rule
-        Http::fake(['openrouter.ai/api/v1/chat/completions' => function ($request) use (&$calls, $answers, &$quotaOn, &$emptyOn) {
+        $perDay = false;   // OpenRouter answers «free-models-per-day» (the daily cap of its free models)
+        Http::fake(['openrouter.ai/api/v1/chat/completions' => function ($request) use (&$calls, $answers, &$quotaOn, &$emptyOn, &$perDay) {
+            if ($perDay) {
+                $calls[] = 'dia';
+
+                return Http::response(['error' => ['message' => 'Rate limit exceeded: free-models-per-day (prueba)']], 429);
+            }
             $system = (string) data_get($request->data(), 'messages.0.content');
             $locale = str_contains($system, 'Escribe en castellano de España') ? 'es' : (str_contains($system, 'turco') ? 'tr' : (str_contains($system, 'valenciano') ? 'va' : 'en'));
             $calls[] = $locale;
@@ -352,12 +358,18 @@ final class TestClartoModules extends Command
 
         // OpenCode as alternative: OpenRouter out of credits → OpenCode answers, before the paid model.
         $openCode = [];
-        Http::fake(['opencode.ai/inference/*' => function ($request) use (&$openCode, $answers) {
+        $openCodeEmpty = false;
+        Http::fake(['opencode.ai/inference/*' => function ($request) use (&$openCode, $answers, &$openCodeEmpty) {
+            if ($openCodeEmpty) {
+                return Http::response(['model' => 'opencode/modelo-ficticio', 'choices' => [['message' => ['content' => '']]]]);
+            }
             $openCode[] = [$request->header('Authorization')[0] ?? null, data_get($request->data(), 'model'), str_starts_with($request->url(), 'https://opencode.ai/inference/go/') && str_starts_with($request->header('x-opencode-session')[0] ?? '', 'clarto-')];
 
             return Http::response(['model' => 'opencode/modelo-ficticio', 'choices' => [['message' => ['content' => json_encode($answers['va'], JSON_UNESCAPED_UNICODE)]]]]);
         }]);
         AiSetting::current()->forceFill(['opencode_api_key' => 'oc-clave-ficticia', 'opencode_model' => 'modelo-ficticio', 'paid_fallback_model' => 'proveedor/pago-ficticio'])->save();
+        // ponytail: the live flag (if today's free allowance is used up) is cleared here; the next real call sets it again.
+        \Illuminate\Support\Facades\Cache::forget(\App\Ai\AiClient::FREE_DAY_USED);
         $quotaOn = 'va';
         $calls = [];
         $answer = \App\Ai\AiClient::make()->complete('translation', 'Traduce al valenciano', '{}');
@@ -366,6 +378,31 @@ final class TestClartoModules extends Command
         $this->check('OpenCode como alternativa: si OpenRouter se queda sin cupo responde OpenCode, con su clave y sesión de OpenCode Go, antes que el modelo de pago',
             $answer['model'] === 'opencode/modelo-ficticio' && $openCode === [['Bearer oc-clave-ficticia', 'modelo-ficticio', true]] && $calls === ['va']
             && \App\Models\AiSetting::query()->first()?->getRawOriginal('opencode_api_key') !== 'oc-clave-ficticia', json_encode([$answer['model'], $openCode, $calls]));
+
+        // Daily cap of OpenRouter's free models: no retries in seconds, OpenCode answers, and until 00:00 UTC the free
+        // models are not asked again (each refused call used to wait ~35 s before OpenCode).
+        AiSetting::current()->forceFill(['opencode_api_key' => 'oc-clave-ficticia', 'opencode_model' => 'modelo-ficticio'])->save();
+        $perDay = true;
+        $calls = [];
+        $openCode = [];
+        $started = microtime(true);
+        $first = \App\Ai\AiClient::make()->complete('translation', 'Traduce al valenciano', '{}');
+        $second = \App\Ai\AiClient::make()->complete('translation', 'Traduce al valenciano', '{}');
+        $this->check('cupo diario gratuito de OpenRouter agotado: sin esperas, responde OpenCode y hasta medianoche no se vuelve a pedir a los gratuitos',
+            $calls === ['dia'] && count($openCode) === 2 && $first['model'] === 'opencode/modelo-ficticio' && $second['model'] === 'opencode/modelo-ficticio'
+            && microtime(true) - $started < 5 && \Illuminate\Support\Facades\Cache::has(\App\Ai\AiClient::FREE_DAY_USED), json_encode([$calls, count($openCode)]));
+        $openCodeEmpty = true;
+        try {
+            \App\Ai\AiClient::make()->complete('translation', 'Traduce al valenciano', '{}', paidFallback: false);
+            $thrown = null;
+        } catch (\App\Ai\AiUnavailable $e) {
+            $thrown = $e::class;
+        }
+        $this->check('respuesta vacía de OpenCode: se avisa como respuesta vacía, no como cupo agotado (la importación sigue usando la IA)',
+            $thrown === \App\Ai\AiEmptyAnswer::class, (string) $thrown);
+        $perDay = $openCodeEmpty = false;
+        \Illuminate\Support\Facades\Cache::forget(\App\Ai\AiClient::FREE_DAY_USED);
+        AiSetting::current()->forceFill(['opencode_api_key' => null, 'opencode_model' => null, 'paid_fallback_model' => null])->save();
 
         AiSetting::current()->forceFill(['auto_publish_texts' => true])->save();
         $result = PropertyTextWriter::make()->regenerate($property->refresh(), 'va');

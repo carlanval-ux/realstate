@@ -25,7 +25,18 @@ final class AiClient implements TextCompleter
      */
     public const OPENCODE_URL = 'https://opencode.ai/inference/go/openai/v1/chat/completions';
 
+    /**
+     * OpenRouter answered «free-models-per-day»: its free models are not asked again until 00:00 UTC, when the daily
+     * allowance resets, while OpenCode can answer instead (each refused call otherwise waits ~35 s in retries).
+     */
+    public const FREE_DAY_USED = 'clarto.ai.openrouter-gratis-agotado';
+
     public function __construct(private readonly AiSetting $settings) {}
+
+    private static function isFreeOpenRouterModel(string $model): bool
+    {
+        return str_ends_with($model, ':free') || $model === 'openrouter/free';
+    }
 
     public static function make(): self
     {
@@ -58,13 +69,19 @@ final class AiClient implements TextCompleter
 
         $temperature = $task === 'writing' ? 0.5 : 0.2;
         try {
+            if ($this->openCodeConfigured() && self::isFreeOpenRouterModel($model) && Cache::has(self::FREE_DAY_USED)) {
+                throw new AiQuotaExceeded(__('The AI quota is used up (:what, HTTP :s). What was already generated is saved; try again later or choose another model.', ['what' => $model, 's' => 429]));
+            }
+
             return $this->request($model, $system, $user, $temperature, $timeout);
         } catch (AiQuotaExceeded|AiEmptyAnswer $quota) {
             // 1st alternative: OpenCode (its API models; free ones only work inside the OpenCode client).
             if ($this->openCodeConfigured()) {
                 try {
                     return $this->request((string) $this->settings->opencode_model, $system, $user, $temperature, $timeout, self::OPENCODE_URL, (string) $this->settings->opencode_api_key);
-                } catch (AiQuotaExceeded|AiEmptyAnswer) {
+                } catch (AiEmptyAnswer $empty) {
+                    $quota = $empty;   // a one-off empty answer, not a quota: callers keep using the AI for the next item
+                } catch (AiQuotaExceeded) {
                     // falls through to the paid model
                 }
             }
@@ -169,6 +186,11 @@ final class AiClient implements TextCompleter
                 $response = $http->connectTimeout(min(10, $timeout ?? 10))->timeout($timeout ?? 180)->post($url, $body);
             } catch (ConnectionException $e) {
                 throw new AiUnavailable(__('The AI provider did not answer: :m', ['m' => $e->getMessage()]));
+            }
+            if ($endpoint === null && $response->status() === 429 && str_contains($response->body(), 'per-day')) {
+                Cache::put(self::FREE_DAY_USED, true, now('UTC')->addDay()->startOfDay());   // a daily cap: retrying in seconds is useless
+
+                break;
             }
             if ($response->status() !== 429 || $attempt === count($waits) - 1) {
                 break;
