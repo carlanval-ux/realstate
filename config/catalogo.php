@@ -24,6 +24,9 @@ return [
     // slug, web PR #56). Used in the staff notice of an automatic publication; empty = only the panel link.
     'web_ficha' => env('CATALOGO_WEB_FICHA', 'https://clarto.es/inmuebles/{ref}'),
 
+    // Web labels a listing can carry (owner, 02/12/2026), offered as catalog filter; names in lang/*/catalogo.php «etiqueta».
+    'etiquetas' => ['especial-inversores'],
+
     // Location precision exposed publicly: "zona" (no coordinates), "aproximada"
     // (coordinates rounded to ~1 km) or "exacta".
     'precision_ubicacion' => env('CATALOGO_PRECISION_UBICACION', 'aproximada'),

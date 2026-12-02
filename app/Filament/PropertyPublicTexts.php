@@ -8,7 +8,9 @@ use App\Ai\PropertyTextWriter;
 use App\Models\PropertyText;
 use App\Modules\ClartoModules;
 use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
@@ -34,6 +36,14 @@ final class PropertyPublicTexts
         return Tab::make(__('Public texts'))
             ->icon('heroicon-o-language')
             ->schema([
+                // Web labels (owner, 02/12/2026): «Destacado» goes first in the website listing; tags are catalog filters.
+                Section::make(__('catalogo.web'))->columns(2)->schema([
+                    Toggle::make('clarto_featured')->label(__('catalogo.destacado'))->helperText(__('catalogo.destacado_ayuda')),
+                    CheckboxList::make('clarto_tags')->label(__('catalogo.etiquetas'))
+                        ->options(fn (): array => collect((array) config('catalogo.etiquetas'))->mapWithKeys(fn (string $k): array => [$k => __('catalogo.etiqueta.'.$k)])->all())
+                        ->formatStateUsing(fn ($state): array => is_array($state) ? $state : array_values(array_filter(explode(',', (string) $state))))
+                        ->dehydrateStateUsing(fn ($state): ?string => filled($state) ? implode(',', (array) $state) : null),
+                ]),
                 Text::make(fn (): ?string => ClartoModules::refusal(ClartoModules::IDIOMAS))
                     ->color('warning')
                     ->visible(fn (): bool => ! self::enabled()),

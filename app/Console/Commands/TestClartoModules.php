@@ -372,6 +372,24 @@ final class TestClartoModules extends Command
             trans('catalogo.tipo.piso', [], 'va') === 'Pis' && trans('catalogo.operacion.venta', [], 'tr') === 'Satılık' && trans('catalogo.extra.piscina', [], 'en') === 'Swimming pool'
             && collect(['en', 'tr', 'va'])->every(fn (string $l): bool => array_keys(\Illuminate\Support\Arr::dot(trans('catalogo', [], $l))) === array_keys(\Illuminate\Support\Arr::dot(trans('catalogo', [], 'es')))));
 
+        // Web labels: «Destacado» first in the default order, «Especial inversores» as label and filter (owner, 02/12/2026).
+        $property->forceFill(['clarto_featured' => true, 'clarto_tags' => 'especial-inversores,etiqueta-desconocida'])->saveQuietly();
+        $catalog = app(\App\Http\Controllers\CatalogoController::class);
+        $list = fn (array $q): array => json_decode((string) $catalog->index(\Illuminate\Http\Request::create('/api/v1/catalogo/inmuebles', 'GET', $q + ['por_pagina' => 48]))->getContent(), true);
+        $all = $list([]);
+        $tagged = $list(['etiqueta' => 'especial-inversores', 'idioma' => 'va']);
+        $first = $all['data'][0] ?? [];
+        $this->check('destacado: sale el primero en el listado de la web, con su etiqueta «Especial inversores» (y en valenciano)',
+            ($first['referencia'] ?? null) === $property->reference() && $first['destacado'] === true
+            && $first['etiquetas'] === [['clave' => 'especial-inversores', 'nombre' => 'Especial inversores']]
+            && collect($tagged['data'])->pluck('referencia')->contains($property->reference())
+            && collect($tagged['data'])->every(fn (array $c): bool => in_array('especial-inversores', array_column($c['etiquetas'], 'clave'), true))
+            && ($tagged['data'][0]['etiquetas'][0]['nombre'] ?? null) === 'Especial inversors'
+            && collect($all['facetas']['etiquetas'])->firstWhere('valor', 'especial-inversores')['total'] >= 1, json_encode([$first['referencia'] ?? null, $first['etiquetas'] ?? null]));
+        $property->forceFill(['clarto_featured' => false, 'clarto_tags' => null])->saveQuietly();
+        $this->check('sin destacar ni etiquetas: el filtro «Especial inversores» ya no lo muestra',
+            ! collect($list(['etiqueta' => 'especial-inversores'])['data'])->pluck('referencia')->contains($property->reference()));
+
         // Extension point: another TextCompleter (for example a self-hosted model) is used without the provider key.
         $binding = app()->getBindings()[TextCompleter::class]['concrete'] ?? null;
         AiSetting::current()->forceFill(['openrouter_api_key' => null, 'auto_publish_texts' => false])->save();
