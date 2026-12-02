@@ -154,7 +154,8 @@ final class ListingFields
         $letter = preg_match('/(?<![A-Za-z])([A-G])(?![A-Za-z])/', $text, $m) ? $m[1] : null;
         $number = preg_match('/(\d+(?:[.,]\d+)?)/', $text, $n) ? (float) str_replace(',', '.', $n[1]) : null;
 
-        return [$letter, $number];
+        // ponytail: 999 is the portals' «unknown / en trámite» placeholder (Grocasa, 02/12/2026), never a real figure.
+        return [$letter, $number !== null && $number >= 999 ? null : $number];
     }
 
     /** @return array<string, mixed> nested arrays as «a.b» keys */

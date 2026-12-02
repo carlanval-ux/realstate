@@ -30,7 +30,7 @@ use Liberu\RealEstate\Properties\Models\Property;
 final class PropertyTextWriter
 {
     /** Version of the writing rules: clarto:reescribir-anuncios rewrites once the texts written under an older one. */
-    public const RULES = '2026-12-02-sin-inventar';
+    public const RULES = '2026-12-02-sin-999-ni-marca';
 
     private const LANGUAGE_NAMES =['en' => 'inglés (británico)', 'tr' => 'turco (Turquía)', 'va' => 'valenciano (normativa de la Acadèmia Valenciana de la Llengua)'];
 
@@ -437,6 +437,10 @@ final class PropertyTextWriter
         foreach ($limits as $field => $max) {
             $value = $data[$field] ?? null;
             $out[$field] = is_string($value) && trim($value) !== '' ? mb_substr(trim($value), 0, $max) : null;
+        }
+        // The listing title shows on the web's cards: no «| CLARTO» tail (the model copied it from page titles).
+        if ($out['title'] !== null) {
+            $out['title'] = (string) preg_replace('/\s*[|·–—-]\s*CLARTO\s*$/iu', '', $out['title']);
         }
 
         return $out;

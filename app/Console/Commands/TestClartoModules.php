@@ -268,6 +268,11 @@ final class TestClartoModules extends Command
         $result = PropertyTextWriter::make()->regenerate($property, 'en');
         $this->check('respuesta sin el formato JSON: se pide otra vez y el borrador se guarda (antes fallaba con «formato esperado»)',
             $result['saved'] === ['en'] && $result['error'] === null && array_slice($calls, $before) === ['en', 'en'] && $proseOnce === null, json_encode([$result, array_slice($calls, $before)]));
+        $parsed = PropertyTextWriter::parse('{"title": "Piso en venta en Sagunto | CLARTO", "seo_title": "Piso en venta en Sagunto"}');
+        $this->check('el título del anuncio no acaba en «| CLARTO» (se ve en las tarjetas de la web)',
+            $parsed['title'] === 'Piso en venta en Sagunto', (string) $parsed['title']);
+        $this->check('certificado energético: el 999 de los portales («en trámite») no es una cifra, la letra se conserva',
+            \App\Collaborators\Import\ListingFields::energy('G 999') === ['G', null] && \App\Collaborators\Import\ListingFields::energy('E 180,5') === ['E', 180.5]);
 
         // A person corrects the Turkish draft: it becomes theirs and no AI proposal replaces it.
         $tr->update(['title' => 'Valencia\'da satılık daire (düzeltildi)']);
