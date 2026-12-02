@@ -1,0 +1,472 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support;
+
+use Illuminate\Support\Str;
+use Liberu\RealEstate\Properties\Models\Property;
+use Liberu\RealEstate\Properties\Models\Region;
+
+/**
+ * «Detalles» of a property (a partner's request, 02/12/2026, after a listing of another portal): the fixed list of
+ * details, grouped as on the website («Detalles de la propiedad», «Información sobre eficiencia energética»).
+ *
+ * One list serves the panel (statePath), the public catalog (rows in es/en/tr/va), the AI writer (facts) and the
+ * collaborators' import (fromListing). Details without a Liberu column live in the package's own JSON column
+ * `characteristics` (key => value, unused until now); the rest point at their existing columns (bedrooms, epc…).
+ * Labels: lang/{es,en,tr,va}/catalogo.php, `detalle.<key>` and `opcion.<key>.<option>`.
+ */
+final class PropertyDetails
+{
+    /**
+     * group => key => [kind, options (option => words that announce it, most specific first), path].
+     * Kinds: int, m2, kwh, kg, year, letter (A–G), one (one option), many (several options).
+     * Path: where the value lives (default `characteristics.<key>`).
+     */
+    public const GROUPS = [
+        'propiedad' => [
+            'tipologia' => ['one', [
+                'chalet_pareado' => ['pareado', 'semi-detached', 'semi detached', 'semiadosado'],
+                'chalet_adosado' => ['adosad', 'terraced', 'townhouse', 'casa unifamiliar adosada'],
+                'chalet_independiente' => ['chalet independiente', 'independiente', 'detached', 'villa', 'chalet'],
+                'casa_rural' => ['casa rural', 'casa de campo', 'finca', 'masia', 'country house', 'cortijo'],
+                'atico' => ['atico', 'penthouse'],
+                'duplex' => ['duplex'],
+                'estudio' => ['estudio', 'studio', 'loft'],
+                'bajo' => ['planta baja', 'bajo', 'ground floor'],
+                'apartamento' => ['apartamento', 'apartment'],
+                'piso' => ['piso', 'flat', 'vivienda'],
+                'casa' => ['casa', 'house', 'unifamiliar'],
+            ]],
+            'dormitorios' => ['int', [], 'bedrooms'],
+            'habitaciones_total' => ['int'],
+            'banos' => ['int', [], 'bathrooms'],
+            'salones' => ['int', [], 'reception_rooms'],
+            'planta' => ['one', []],   // options: see floorOptions()
+            'plantas' => ['int'],
+            'garajes' => ['int'],
+            'plazas_aparcamiento' => ['int'],
+            'superficie_construida' => ['m2', [], 'area_sqft'],
+            'superficie_util' => ['m2'],
+            'superficie_parcela' => ['m2'],
+            'cocina' => ['one', [
+                'kitchenette' => ['kitchenette', 'cocina americana pequena'],
+                'office' => ['office', 'comedor', 'eat-in', 'dining'],
+                'americana' => ['americana', 'abierta', 'open', 'integrada'],
+                'independiente' => ['independiente', 'separada', 'separate', 'cerrada'],
+            ]],
+            'amueblado' => ['one', [
+                'sin_amueblar' => ['sin amueblar', 'sin muebles', 'unfurnished', 'vacio', 'no'],
+                'parcialmente' => ['parcial', 'semi', 'partly', 'partially'],
+                'amueblado' => ['amueblado', 'furnished', 'con muebles', 'si', 'yes'],
+            ]],
+            'acristalamiento' => ['one', [
+                'triple' => ['triple'],
+                'doble' => ['doble', 'double', 'climalit'],
+                'simple' => ['simple', 'single', 'sencillo'],
+            ]],
+            'carpinteria' => ['one', [
+                'aluminio_rpt' => ['rotura de puente', 'rpt', 'thermal break'],
+                'pvc' => ['pvc'],
+                'madera' => ['madera', 'wood', 'timber'],
+                'aluminio' => ['aluminio', 'aluminium', 'aluminum'],
+                'metal' => ['metal', 'hierro', 'acero', 'steel', 'iron'],
+            ]],
+            'tv' => ['many', [
+                'antena' => ['antena', 'tdt', 'aerial', 'antenna'],
+                'satelite' => ['satelite', 'parabolica', 'satellite'],
+                'cable' => ['cable'],
+                'iptv' => ['iptv'],
+            ]],
+            'internet' => ['many', [
+                'fibra' => ['fibra', 'fiber', 'fibre'],
+                'adsl' => ['adsl', 'dsl'],
+                'cable' => ['cable'],
+                'satelite' => ['satelite', 'satellite'],
+                'movil' => ['4g', '5g', 'movil', 'mobile'],
+            ]],
+            'suelos' => ['many', [
+                'gres' => ['gres', 'porcelanico', 'porcelain'],
+                'baldosa' => ['baldosa', 'azulejo', 'ceramic', 'tile'],
+                'marmol' => ['marmol', 'marble'],
+                'terrazo' => ['terrazo'],
+                'parquet' => ['parquet'],
+                'tarima' => ['tarima', 'hardwood', 'wooden'],
+                'laminado' => ['laminado', 'laminate'],
+                'microcemento' => ['microcemento', 'microcement'],
+                'vinilico' => ['vinilic', 'vinilo', 'vinyl'],
+            ]],
+            'orientacion' => ['many', [
+                'noreste' => ['noreste', 'nordeste', 'north-east', 'northeast'],
+                'noroeste' => ['noroeste', 'north-west', 'northwest'],
+                'sureste' => ['sureste', 'sudeste', 'south-east', 'southeast'],
+                'suroeste' => ['suroeste', 'sudoeste', 'south-west', 'southwest'],
+                'norte' => ['norte', 'north'],
+                'sur' => ['sur', 'south'],
+                'oeste' => ['oeste', 'west'],
+                'este' => ['este', 'east'],
+            ]],
+            'estado' => ['one', [
+                'obra_nueva' => ['obra nueva', 'a estrenar', 'new build', 'brand new', 'nuevo', 'new'],
+                'a_reformar' => ['a reformar', 'para reformar', 'reformar', 'needs renovation', 'to renovate', 'to reform'],
+                'reformado' => ['reformad', 'renovated', 'refurbished'],
+                'buen_estado' => ['buen estado', 'good condition', 'bueno', 'segunda mano', 'second hand', 'good'],
+            ]],
+        ],
+        'energia' => [
+            'anio' => ['year', [], 'year_built'],
+            'clase_energetica' => ['letter', [], 'energy_rating'],
+            'certificado' => ['one', [
+                'en_tramite' => ['tramite', 'in process', 'pending'],
+                'exento' => ['exento', 'exempt'],
+                'no' => ['no disponible', 'sin certificado'],
+                'si' => ['si', 'yes', 'disponible', 'available'],
+            ]],
+            'certificado_tipo' => ['one', [
+                'consumo' => ['consumo', 'consumption'],
+                'demanda' => ['demanda', 'demand'],
+            ]],
+            'consumo' => ['kwh', [], 'epc.consumo_kwh_m2_ano'],
+            'clase_emisiones' => ['letter', [], 'epc.calificacion_emisiones'],
+            'emisiones' => ['kg', [], 'epc.emisiones_kg_co2_m2_ano'],
+            'calefaccion' => ['many', [
+                'suelo_radiante' => ['suelo radiante', 'underfloor', 'radiant floor'],
+                'radiadores' => ['radiador', 'radiator'],
+                'conductos' => ['conducto', 'ducted', 'duct'],
+                'splits' => ['split'],
+                'estufa' => ['estufa', 'stove'],
+                'chimenea' => ['chimenea', 'fireplace'],
+                'central' => ['central', 'comunitaria', 'communal'],
+                'individual' => ['individual'],
+            ]],
+            'energia_fuente' => ['many', [
+                'bomba_calor' => ['bomba de calor', 'aerotermia', 'heat pump', 'aerothermal'],
+                'gas_natural' => ['gas natural', 'natural gas', 'gas ciudad'],
+                'propano' => ['propano', 'butano', 'propane', 'butane', 'glp'],
+                'gasoil' => ['gasoil', 'gasoleo', 'diesel', 'heating oil'],
+                'electricidad' => ['electric', 'electricidad'],
+                'solar' => ['solar'],
+                'biomasa' => ['biomasa', 'pellet', 'biomass'],
+                'lena' => ['lena', 'firewood'],
+            ]],
+        ],
+    ];
+
+    /** Import: «label → value» rows of a listing («otros») that may hold a detail, by ascii-lowercased label. */
+    private const IMPORT_LABELS = [
+        'plantas' => '/^(n(umero|o|º)?\.? de )?(plantas|alturas|floors|storeys|stories)\b/',
+        'habitaciones_total' => '/^(estancias|rooms|total rooms|num(ber)? of rooms|habitaciones totales)$/',
+        'garajes' => '/garaje|garage|cochera/',
+        'plazas_aparcamiento' => '/aparcamiento|parking|estacionamiento/',
+        'cocina' => '/cocina|kitchen/',
+        'amueblado' => '/amueblad|mueble|furnish/',
+        'acristalamiento' => '/acristal|ventana|glazing|vidrio|cristal|window|carpinter/',   // «Carpintería: aluminio con climalit»
+        'carpinteria' => '/carpinter|marco|ventana|frame|window/',
+        'tv' => '/\btv\b|televisi|antena|satelit/',
+        'internet' => '/internet|fibra|wifi|adsl|broadband/',
+        'suelos' => '/suelo|pavimento|flooring|solado/',
+        'certificado_tipo' => '/tipo de certificado|certificate type/',
+        'calefaccion' => '/calefacc|heating|climatiz/',
+        'energia_fuente' => '/calefacc|heating|fuente de energ|energy source|combustible|fuel|agua caliente|hot water/',
+    ];
+
+    /** Official colours of the energy label (A dark green … G red). */
+    public const LETTER_COLORS = ['A' => '#00a651', 'B' => '#50b848', 'C' => '#bfd730', 'D' => '#fff200', 'E' => '#fdb913', 'F' => '#f37021', 'G' => '#ed1c24'];
+
+    /** Province slug => autonomous community key (lang catalogo.comunidad.<key>). */
+    private const COMMUNITIES = [
+        'comunidad-valenciana' => ['valencia', 'valencia-valencia', 'alicante', 'alacant', 'alicante-alacant', 'castellon', 'castello', 'castellon-castello', 'castellon-de-la-plana'],
+        'cataluna' => ['barcelona', 'girona', 'gerona', 'lleida', 'lerida', 'tarragona'],
+        'andalucia' => ['almeria', 'cadiz', 'cordoba', 'granada', 'huelva', 'jaen', 'malaga', 'sevilla'],
+        'madrid' => ['madrid'],
+        'murcia' => ['murcia'],
+        'baleares' => ['baleares', 'illes-balears', 'islas-baleares', 'mallorca'],
+        'canarias' => ['las-palmas', 'santa-cruz-de-tenerife'],
+        'aragon' => ['huesca', 'teruel', 'zaragoza'],
+        'castilla-la-mancha' => ['albacete', 'ciudad-real', 'cuenca', 'guadalajara', 'toledo'],
+        'castilla-y-leon' => ['avila', 'burgos', 'leon', 'palencia', 'salamanca', 'segovia', 'soria', 'valladolid', 'zamora'],
+        'extremadura' => ['badajoz', 'caceres'],
+        'galicia' => ['a-coruna', 'la-coruna', 'lugo', 'ourense', 'orense', 'pontevedra'],
+        'asturias' => ['asturias'],
+        'cantabria' => ['cantabria'],
+        'pais-vasco' => ['alava', 'araba', 'gipuzkoa', 'guipuzcoa', 'bizkaia', 'vizcaya'],
+        'navarra' => ['navarra'],
+        'la-rioja' => ['la-rioja'],
+        'ceuta' => ['ceuta'],
+        'melilla' => ['melilla'],
+    ];
+
+    /** @return array<string, array{0: string, 1: array<string, list<string>>, 2: string}> key => [kind, options, path] */
+    public static function all(): array
+    {
+        $out = [];
+        foreach (self::GROUPS as $keys) {
+            foreach ($keys as $key => $spec) {
+                $options = $key === 'planta' ? self::floorOptions() : ($spec[1] ?? []);
+                $out[$key] = [$spec[0], $options, $spec[2] ?? 'characteristics.'.$key];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Floors: basement, ground, mezzanine, «principal», 1–40 and penthouse floor. */
+    public static function floorOptions(): array
+    {
+        $numbers = [];
+        foreach (range(1, 40) as $n) {
+            $numbers[(string) $n] = [];
+        }
+
+        return ['semisotano' => ['semisotano', 'semi-basement'], 'sotano' => ['sotano', 'basement'], 'bajo' => ['bajo', 'baja', 'ground'],
+            'entresuelo' => ['entresuelo', 'entreplanta', 'mezzanine'], 'principal' => ['principal']] + $numbers + ['atico' => ['atico', 'penthouse', 'top floor']];
+    }
+
+    /** Label of a detail in a language (Castilian as fallback). */
+    public static function label(string $key, string $locale = 'es'): string
+    {
+        return self::trans('detalle.'.$key, $locale) ?? $key;
+    }
+
+    /** Label of an option (a floor number is itself). */
+    public static function optionLabel(string $key, string $option, string $locale = 'es'): string
+    {
+        return is_numeric($option) ? $option : (self::trans('opcion.'.$key.'.'.$option, $locale) ?? $option);
+    }
+
+    /** @return array<string, string> option => Castilian label, for the panel's selects */
+    public static function options(string $key): array
+    {
+        return collect(self::all()[$key][1])->mapWithKeys(fn ($words, $option): array => [(string) $option => self::optionLabel($key, (string) $option)])->all();
+    }
+
+    /** Stored value of a detail, or null when empty. */
+    public static function value(Property $p, string $key): mixed
+    {
+        [$kind, $options, $path] = self::all()[$key];
+        $value = data_get($p, $path);
+        if ($kind === 'many') {
+            $value = array_values(array_intersect(array_map('strval', array_keys($options)), (array) $value));
+
+            return $value === [] ? null : $value;
+        }
+        if ($kind === 'one') {
+            return is_scalar($value) && array_key_exists((string) $value, $options) ? (string) $value : null;
+        }
+        if ($kind === 'letter') {
+            $letter = strtoupper(trim((string) $value));
+
+            return isset(self::LETTER_COLORS[$letter]) ? $letter : null;
+        }
+        if (! is_numeric($value) || (float) $value <= 0) {
+            return null;
+        }
+
+        return in_array($kind, ['int', 'year'], true) ? (int) $value : (float) $value;
+    }
+
+    /** Value as text in a language («Bomba de calor, Estufa», «269 m²»). */
+    public static function display(string $key, mixed $value, string $locale = 'es'): string
+    {
+        $kind = self::all()[$key][0];
+        $number = fn (float $n): string => rtrim(rtrim(number_format($n, 2, $locale === 'en' ? '.' : ',', $locale === 'en' ? ',' : '.'), '0'), ',.');
+
+        return match ($kind) {
+            'many' => implode(', ', array_map(fn (string $o): string => self::optionLabel($key, $o, $locale), (array) $value)),
+            'one' => self::optionLabel($key, (string) $value, $locale),
+            'm2' => $number((float) $value).' m²',
+            'kwh' => $number((float) $value).' kWh/m² '.self::trans('unidad.anio', $locale),
+            'kg' => $number((float) $value).' kg CO₂/m² '.self::trans('unidad.anio', $locale),
+            default => (string) $value,
+        };
+    }
+
+    /**
+     * The «Detalles» of the public catalog: groups with their filled rows only (empty details never go out).
+     *
+     * @return list<array{grupo: string, titulo: string, filas: list<array<string, mixed>>}>
+     */
+    public static function rows(Property $p, string $locale): array
+    {
+        $groups = [];
+        foreach (self::GROUPS as $group => $keys) {
+            $rows = [];
+            foreach (array_keys($keys) as $key) {
+                if (($value = self::value($p, $key)) === null) {
+                    continue;
+                }
+                $row = ['clave' => $key, 'etiqueta' => self::label($key, $locale), 'valor' => self::display($key, $value, $locale), 'codigo' => $value];
+                if (self::all()[$key][0] === 'letter') {
+                    $row['color'] = self::LETTER_COLORS[$value];
+                }
+                $rows[] = $row;
+            }
+            if ($rows !== []) {
+                $groups[] = ['grupo' => $group, 'titulo' => (string) self::trans('grupo.'.$group, $locale), 'filas' => $rows];
+            }
+        }
+
+        return $groups;
+    }
+
+    /** @return array<string, string> Castilian label => value: what the AI writer may say (only the filled details) */
+    public static function facts(Property $p): array
+    {
+        $out = [];
+        foreach (array_keys(self::all()) as $key) {
+            if (($value = self::value($p, $key)) !== null) {
+                $out[self::label($key)] = self::display($key, $value);
+            }
+        }
+
+        return $out;
+    }
+
+    /** Autonomous community of a province («Comunidad Valenciana»), in a language, or null when unknown. */
+    public static function community(?Region $region, string $locale = 'es'): ?string
+    {
+        $slug = $region ? Str::slug((string) ($region->slug ?: $region->name)) : '';
+        foreach (self::COMMUNITIES as $key => $provinces) {
+            if (in_array($slug, $provinces, true)) {
+                return self::trans('comunidad.'.$key, $locale);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Panel form data before saving: `characteristics` and `epc` without the empty fields, keeping what the form does
+     * not show (the importer's copy of the letter in `epc`).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function fromForm(array $data, ?Property $record = null): array
+    {
+        foreach (['characteristics', 'epc'] as $column) {
+            if (array_key_exists($column, $data)) {
+                $merged = self::clean(array_merge((array) $record?->{$column}, (array) $data[$column]));
+                $data[$column] = $merged === [] && $column === 'epc' ? null : $merged;
+            }
+        }
+
+        return $data;
+    }
+
+    /** Without empty values. */
+    public static function clean(mixed $characteristics): array
+    {
+        $out = [];
+        foreach (is_array($characteristics) ? $characteristics : [] as $key => $value) {
+            if (is_array($value)) {
+                $value = array_values(array_filter($value, 'filled'));
+            }
+            if (filled($value)) {
+                $out[$key] = $value;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Details a collaborator's listing states (importer's keys and «label → value» rows): only what it says, never a guess.
+     *
+     * @param  array<string, mixed>  $l
+     * @return array<string, mixed> key => value for `characteristics`
+     */
+    public static function fromListing(array $l): array
+    {
+        $all = self::all();
+        $text = fn (mixed $v): string => is_scalar($v) ? ' '.Str::lower(Str::ascii((string) $v)).' ' : '';
+        $number = fn (mixed $v): ?float => \App\Collaborators\Import\CollaboratorImports::number(is_string($v) || is_int($v) || is_float($v) ? $v : null);
+        $out = [];
+
+        $out['tipologia'] = self::match('tipologia', $text($l['tipo'] ?? null), $all) ?? self::match('tipologia', $text($l['titulo'] ?? null), $all);
+        $out['superficie_util'] = $number($l['m2_util'] ?? null);
+        $out['superficie_parcela'] = $number($l['m2_parcela'] ?? null);
+        $out['planta'] = self::floor($text($l['planta'] ?? null));
+        $out['orientacion'] = self::match('orientacion', $text($l['orientacion'] ?? null), $all);
+        $out['estado'] = self::match('estado', $text($l['estado'] ?? null), $all);
+        if (in_array('Amueblado', (array) ($l['caracteristicas'] ?? []), true)) {
+            $out['amueblado'] = 'amueblado';
+        }
+        $energy = $text($l['energia_letra'] ?? null);
+        if (preg_match('/(?<![a-z])[a-g](?![a-z])/', $energy) || str_contains($energy, 'tramite') || str_contains($energy, 'exento')) {
+            $out['certificado'] = self::match('certificado', $energy, $all) ?? 'si';
+        }
+
+        foreach ((array) ($l['otros'] ?? []) as $label => $value) {
+            $label = trim(Str::lower(Str::ascii((string) $label)), " \t:.-");
+            foreach (self::IMPORT_LABELS as $key => $regex) {
+                if (! preg_match($regex, $label)) {
+                    continue;
+                }
+                $found = $all[$key][0] === 'int' ? (($n = $number($value)) !== null ? (int) $n : null) : self::match($key, $text($value).' '.$label.' ', $all);
+                if ($found !== null && $found !== []) {
+                    $out[$key] = $all[$key][0] === 'many' ? array_values(array_unique([...(array) ($out[$key] ?? []), ...$found])) : ($out[$key] ?? $found);
+                }
+            }
+        }
+
+        return self::clean($out);
+    }
+
+    /** Option(s) of a detail announced by a text: one option, a list for «many», null when nothing matches. */
+    private static function match(string $key, string $text, array $all): string|array|null
+    {
+        [$kind, $options] = $all[$key];
+        $found = [];
+        foreach ($options as $option => $words) {
+            foreach ($words as $word) {
+                $regex = '/(?<![a-z0-9])'.preg_quote(Str::ascii($word), '/').'[a-z]*/';
+                if (preg_match($regex, $text)) {
+                    if ($kind !== 'many') {
+                        return (string) $option;
+                    }
+                    $found[] = (string) $option;
+                    $text = (string) preg_replace($regex, ' ', $text);   // «sureste» is not also «sur» and «este»
+                    break;
+                }
+            }
+        }
+
+        return $found === [] ? null : $found;
+    }
+
+    /** «3ª», «Planta 2», «Bajo», «Ático» → option of «planta». */
+    private static function floor(string $text): ?string
+    {
+        if (trim($text) === '') {
+            return null;
+        }
+        foreach (self::floorOptions() as $option => $words) {
+            foreach ($words as $word) {
+                if (preg_match('/(?<![a-z])'.$word.'/', $text)) {
+                    return (string) $option;
+                }
+            }
+        }
+        if (preg_match('/(?<!\d)(\d{1,2})(?!\d)/', $text, $m)) {
+            $n = (int) $m[1];
+
+            return $n === 0 ? 'bajo' : ($n <= 40 ? (string) $n : null);
+        }
+
+        return null;
+    }
+
+    private static function trans(string $key, string $locale): ?string
+    {
+        foreach ([$locale, 'es'] as $lang) {
+            $text = trans('catalogo.'.$key, [], $lang);
+            if (is_string($text) && $text !== 'catalogo.'.$key) {
+                return $text;
+            }
+        }
+
+        return null;
+    }
+}

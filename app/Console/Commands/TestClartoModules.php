@@ -25,7 +25,9 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Liberu\Foundation\ModuleManager\Exceptions\ModuleActivationRefused;
 use Liberu\Foundation\Organizations\Models\Team;
+use Liberu\RealEstate\Properties\Models\City;
 use Liberu\RealEstate\Properties\Models\Property;
+use Liberu\RealEstate\Properties\Models\Region;
 use Throwable;
 
 /**
@@ -62,6 +64,7 @@ final class TestClartoModules extends Command
             $this->captacion();
             $this->idiomas();
             $this->traduccionIa();
+            $this->detalles();
             $this->pisos();
             $this->documentos();
             $this->firma();
@@ -415,6 +418,82 @@ final class TestClartoModules extends Command
         }
     }
 
+    /** «Detalles» of a listing (App\Support\PropertyDetails): panel form, catalog in four languages, AI facts. */
+    private function detalles(): void
+    {
+        $this->info('4c. Detalles del inmueble (panel, catálogo, IA)');
+        $team = Team::query()->oldest()->firstOrFail();
+        $region = Region::query()->firstOrCreate(['slug' => 'valencia'], ['name' => 'Valencia']);
+        $city = City::query()->create(['region_id' => $region->id, 'name' => 'Benirredrà Ficticio', 'slug' => 'benirredra-ficticio-'.bin2hex(random_bytes(3))]);
+        $property = $this->property();
+        $property->forceFill(['city_id' => $city->id, 'region_id' => $region->id, 'bedrooms' => 3, 'bathrooms' => 3])->saveQuietly();
+
+        // Panel: the «Detalles» tab is saved by the property form itself (as a person would).
+        $user = User::withoutEvents(fn () => User::query()->forceCreate(['name' => 'Prueba Detalles', 'email' => 'prueba-detalles-'.bin2hex(random_bytes(5)).'@example.com',
+            'password' => bcrypt(bin2hex(random_bytes(16))), 'locale' => 'es', 'email_verified_at' => now(), 'current_team_id' => $team->id]));
+        DB::table('team_user')->insert(['team_id' => $team->id, 'user_id' => $user->id, 'role' => 'editor', 'created_at' => now(), 'updated_at' => now()]);
+        $role = (string) config('filament-shield.super_admin.name', 'super_admin');
+        $roleId = DB::table('roles')->where(['team_id' => $team->id, 'name' => $role, 'guard_name' => 'web'])->value('id')
+            ?? DB::table('roles')->insertGetId(['team_id' => $team->id, 'name' => $role, 'guard_name' => 'web', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('model_has_roles')->insert(['role_id' => $roleId, 'model_type' => $user->getMorphClass(), 'model_id' => $user->id, 'team_id' => $team->id]);
+        \Illuminate\Support\Facades\Auth::guard('web')->setUser($user);
+        setPermissionsTeamId($team->id);
+        \Filament\Facades\Filament::setCurrentPanel('admin');
+        \Filament\Facades\Filament::setTenant($team, isQuiet: true);
+
+        $form = \Livewire\Livewire::test(\Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\EditProperty::class, ['record' => $property->getKey()]);
+        $html = (string) $form->html();
+        foreach (['tipologia' => 'chalet_pareado', 'planta' => '1', 'plantas' => 4, 'garajes' => 2, 'plazas_aparcamiento' => 2, 'superficie_util' => 269, 'superficie_parcela' => 295,
+            'cocina' => 'office', 'amueblado' => 'parcialmente', 'acristalamiento' => 'doble', 'carpinteria' => 'metal', 'tv' => ['satelite'], 'internet' => ['cable'],
+            'suelos' => ['baldosa'], 'certificado' => 'si', 'certificado_tipo' => 'consumo', 'calefaccion' => ['radiadores'], 'energia_fuente' => ['bomba_calor']] as $key => $value) {
+            $form->set('data.characteristics.'.$key, $value);
+        }
+        $form->set('data.area_sqft', 269)->set('data.year_built', 2005)->set('data.energy_rating', 'E')->call('save');
+        $property->refresh();
+        $stored = (array) $property->characteristics;
+        $this->check('ficha del inmueble: pestaña «Detalles» con los dos grupos, como en la web',
+            str_contains($html, 'Detalles de la propiedad') && str_contains($html, 'Información sobre eficiencia energética') && str_contains($html, 'Distribución de la cocina'));
+        $this->check('guardar la pestaña «Detalles»: se guardan en el inmueble sin los campos vacíos (ni en «characteristics» ni en «epc»)',
+            $form->errors()->isEmpty() && ($stored['tipologia'] ?? null) === 'chalet_pareado' && ($stored['calefaccion'] ?? null) === ['radiadores']
+            && ! array_key_exists('orientacion', $stored) && $property->epc === null && (int) $property->year_built === 2005 && $property->energy_rating === 'E'
+            && (int) $property->bedrooms === 3, json_encode([$form->errors()->toArray(), $stored, $property->epc]));
+
+        // Public catalog: the «Detalles» section in four languages; empty details never go out.
+        $property->forceFill(['characteristics' => $stored + ['orientacion' => ['inventada']]])->saveQuietly();   // an unknown option is never shown
+        PropertyText::query()->create(['property_id' => $property->id, 'locale' => 'es', 'status' => PropertyText::APPROVED, 'zone_text' => 'Zona residencial ficticia, texto de prueba.']);
+        $catalog = app(\App\Http\Controllers\CatalogoController::class);
+        $show = fn (string $l): array => json_decode((string) $catalog->show(Request::create('/', 'GET', ['idioma' => $l]), $property->reference())->getContent(), true)['data'];
+        [$es, $en, $tr, $va] = [$show('es'), $show('en'), $show('tr'), $show('va')];
+        $row = fn (array $d, string $key): ?array => collect($d['detalles'])->pluck('filas')->flatten(1)->firstWhere('clave', $key);
+        $this->check('catálogo (es): «Detalles de la propiedad» y «Información sobre eficiencia energética» con los valores del ejemplo',
+            array_column($es['detalles'], 'titulo') === ['Detalles de la propiedad', 'Información sobre eficiencia energética']
+            && $row($es, 'tipologia')['valor'] === 'Chalet pareado' && $row($es, 'dormitorios')['valor'] === '3' && $row($es, 'planta')['valor'] === '1'
+            && $row($es, 'plantas')['valor'] === '4' && $row($es, 'superficie_parcela')['valor'] === '295 m²' && $row($es, 'cocina')['valor'] === 'Cocina con comedor'
+            && $row($es, 'amueblado')['valor'] === 'Parcialmente amueblado' && $row($es, 'suelos')['valor'] === 'Azulejos' && $row($es, 'anio')['valor'] === '2005'
+            && $row($es, 'clase_energetica')['codigo'] === 'E' && $row($es, 'clase_energetica')['color'] === '#fdb913'
+            && $row($es, 'certificado_tipo')['valor'] === 'Certificado de consumo' && $row($es, 'energia_fuente')['valor'] === 'Bomba de calor', json_encode($es['detalles'], JSON_UNESCAPED_UNICODE));
+        $this->check('catálogo: los detalles vacíos (orientación, emisiones…) no salen y las opciones desconocidas se ignoran',
+            $row($es, 'orientacion') === null && $row($es, 'emisiones') === null && $row($es, 'energia_fuente')['codigo'] === ['bomba_calor'] && $row($es, 'salones') === null);
+        $this->check('catálogo en inglés, turco y valenciano: etiquetas y valores traducidos',
+            $en['detalles'][0]['titulo'] === 'Property details' && $row($en, 'tipologia')['valor'] === 'Semi-detached house' && $row($en, 'acristalamiento')['valor'] === 'Double glazing'
+            && $row($tr, 'tipologia')['valor'] === 'İkiz villa' && $row($tr, 'tipologia')['etiqueta'] === 'Mülk tipi'
+            && $row($va, 'tipologia')['valor'] === 'Xalet aparellat' && $row($va, 'cocina')['etiqueta'] === 'Distribució de la cuina');
+        $this->check('«Ubicación: municipio, Comunidad Valenciana» con el texto de la zona (en inglés, el castellano mientras no se traduzca)',
+            $es['ubicacion_detalle']['titulo'] === 'Ubicación: Benirredrà Ficticio, Comunidad Valenciana' && $es['ubicacion_detalle']['texto'] === 'Zona residencial ficticia, texto de prueba.'
+            && $en['ubicacion_detalle']['titulo'] === 'Location: Benirredrà Ficticio, Valencian Community' && $va['ubicacion_detalle']['comunidad_autonoma'] === 'Comunitat Valenciana'
+            && $en['ubicacion_detalle']['texto'] === 'Zona residencial ficticia, texto de prueba.', json_encode([$es['ubicacion_detalle'], $en['ubicacion_detalle']], JSON_UNESCAPED_UNICODE));
+        $this->check('filtros del catálogo: garajes y calefacción cuentan como extras; «parcialmente amueblado» no es «amueblado»',
+            in_array('garaje', $es['extras'], true) && in_array('calefaccion', $es['extras'], true) && ! in_array('amueblado', $es['extras'], true));
+        $this->check('el texto de la zona es opcional: no cuenta como «pendiente» en ningún idioma', ! in_array('zone_text', PropertyText::missing($property, 'en'), true));
+
+        // The AI writer: the details are confirmed facts; nothing else.
+        $facts = PropertyTextWriter::facts($property);
+        $this->check('redactor IA: recibe los detalles rellenos como datos confirmados (y no los vacíos)',
+            ($facts['Tipo de propiedad'] ?? null) === 'Chalet pareado' && ($facts['Superficie de la parcela'] ?? null) === '295 m²' && ($facts['Fuente de energía'] ?? null) === 'Bomba de calor'
+            && ! array_key_exists('Orientación', $facts), json_encode($facts, JSON_UNESCAPED_UNICODE));
+        \Illuminate\Support\Facades\Auth::forgetGuards();
+    }
+
     private function pisos(): void
     {
         $this->info('5. Portal pisos.com');
@@ -542,9 +621,9 @@ final class TestClartoModules extends Command
         }
     }
 
-    private function check(string $label, bool $ok): void
+    private function check(string $label, bool $ok, string $detail = ''): void
     {
         $ok ? $this->pass++ : $this->fail++;
-        $this->line(($ok ? 'PASS  ' : 'FAIL  ').$label);
+        $this->line(($ok ? 'PASS  ' : 'FAIL  ').$label.($ok || $detail === '' ? '' : '  → '.$detail));
     }
 }

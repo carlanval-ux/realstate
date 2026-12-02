@@ -22,7 +22,10 @@ final class PropertyText extends Model
     public const TRANSLATIONS = ['en', 'tr', 'va'];
 
     /** Public text fields, in display order. */
-    public const FIELDS = ['title', 'summary', 'description', 'seo_title', 'seo_description'];
+    public const FIELDS = ['title', 'summary', 'description', 'seo_title', 'seo_description', 'zone_text'];
+
+    /** Fields a language may leave empty: never «pending» (zone_text: the optional text about the area under «Ubicación»). */
+    public const OPTIONAL = ['zone_text'];
 
     /** Text the website may show. */
     public const APPROVED = 'aprobado';
@@ -44,7 +47,7 @@ final class PropertyText extends Model
     /** Set by PropertyTextWriter for its own writes; any other change to an AI draft is a person's correction. */
     public bool $machineWrite = false;
 
-    protected $fillable = ['property_id', 'locale', 'status', 'title', 'summary', 'description', 'seo_title', 'seo_description', 'source', 'model', 'notes', 'review_required_at'];
+    protected $fillable = ['property_id', 'locale', 'status', 'title', 'summary', 'description', 'seo_title', 'seo_description', 'zone_text', 'source', 'model', 'notes', 'review_required_at'];
 
     protected $attributes = ['status' => self::APPROVED];
 
@@ -130,6 +133,7 @@ final class PropertyText extends Model
             'description' => $property->description,
             'seo_title' => $es?->seo_title,
             'seo_description' => $es?->seo_description,
+            'zone_text' => $es?->zone_text,
         ];
 
         $values = [];
@@ -157,7 +161,7 @@ final class PropertyText extends Model
     {
         $row = $property->clartoTexts()->where('locale', $locale)->where('status', self::APPROVED)->first();
 
-        return array_values(array_filter(self::FIELDS, function (string $field) use ($property, $locale, $row): bool {
+        return array_values(array_filter(array_diff(self::FIELDS, self::OPTIONAL), function (string $field) use ($property, $locale, $row): bool {
             if ($locale === 'es' && in_array($field, ['title', 'description'], true)) {
                 return blank($property->{$field});
             }

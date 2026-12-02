@@ -64,7 +64,7 @@ final class PropertyPublicTexts
                     self::languageTab('es', [
                         TextInput::make('title')->label(__('Title'))->maxLength(255),
                         Textarea::make('description')->label(__('Long description'))->rows(8),
-                        Group::make(self::fields(['summary', 'seo_title', 'seo_description']))
+                        Group::make(self::fields(['summary', 'seo_title', 'seo_description', 'zone_text']))
                             ->relationship('clartoTextEs', condition: self::hasContent(...))
                             ->mutateRelationshipDataBeforeCreateUsing(fn (array $data): array => $data + ['locale' => 'es', 'status' => PropertyText::APPROVED]),
                     ]),
@@ -91,7 +91,7 @@ final class PropertyPublicTexts
 
         return Tab::make(PropertyText::LOCALES[$locale])
             ->extraAttributes(['lang' => $locale])
-            ->badge(fn (?Property $record): ?string => ($n = count($record ? PropertyText::missing($record, $locale) : PropertyText::FIELDS)) > 0 ? __(':count pending', ['count' => $n]) : null)
+            ->badge(fn (?Property $record): ?string => ($n = count($record ? PropertyText::missing($record, $locale) : array_diff(PropertyText::FIELDS, PropertyText::OPTIONAL))) > 0 ? __(':count pending', ['count' => $n]) : null)
             ->badgeColor('warning')
             ->schema([
                 ...($locale === 'es' ? [] : [
@@ -200,7 +200,7 @@ final class PropertyPublicTexts
     /** The stored text of a relation, read-only, while the module is off (nothing is lost or hidden). */
     private static function readOnly(string $relation): Text
     {
-        $labels = ['title' => __('Title'), 'summary' => __('Short description'), 'description' => __('Long description'), 'seo_title' => __('SEO title'), 'seo_description' => __('SEO description')];
+        $labels = ['title' => __('Title'), 'summary' => __('Short description'), 'description' => __('Long description'), 'seo_title' => __('SEO title'), 'seo_description' => __('SEO description'), 'zone_text' => __('catalogo.texto_zona')];
 
         return Text::make(function (?Property $record) use ($relation, $labels): string {
             $text = $record?->{$relation}()->first();
@@ -227,6 +227,7 @@ final class PropertyPublicTexts
             'description' => Textarea::make('description')->label(__('Long description'))->rows(8),
             'seo_title' => TextInput::make('seo_title')->label(__('SEO title'))->maxLength(70),
             'seo_description' => Textarea::make('seo_description')->label(__('SEO description'))->rows(2)->maxLength(170),
+            'zone_text' => Textarea::make('zone_text')->label(__('catalogo.texto_zona'))->helperText(__('catalogo.texto_zona_ayuda'))->rows(4)->maxLength(2000),
         ];
 
         return array_values(array_intersect_key($all, array_flip($names)));

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\PropertyText;
+use App\Support\PropertyDetails;
 use App\Support\PropertyReferences;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -134,6 +135,7 @@ final class CatalogoController
         ], fn (array $row): bool => $row['valor'] !== null && $row['valor'] !== ''));
 
         $tour = $property->getVirtualTourEmbed();
+        $place = implode(', ', array_filter([$card['ubicacion']['municipio'] ?? $card['ubicacion']['zona'], PropertyDetails::community($property->region, $locale) ?? $card['ubicacion']['provincia']]));
 
         return response()->json(['data' => $this->withoutInternal($card) + [
             'descripcion' => $this->cleanText((string) $texts['values']['description']),
@@ -142,6 +144,14 @@ final class CatalogoController
             'traduccion_completa' => $this->complete($texts['languages'], $locale),
             'idiomas_completos' => array_values(array_filter(array_keys(PropertyText::LOCALES), fn (string $l): bool => $this->complete(PropertyText::resolve($property, $l)['languages'], $l))),
             'caracteristicas' => $characteristics,
+            // «Detalles de la propiedad» and «Información sobre eficiencia energética»: filled details only.
+            'detalles' => PropertyDetails::rows($property, $locale),
+            // «Ubicación: Sagunto, Comunidad Valenciana» and the optional text about the area.
+            'ubicacion_detalle' => [
+                'titulo' => $place !== '' ? self::label('ubicacion_titulo', $locale, '', ['lugar' => $place]) : null,
+                'comunidad_autonoma' => PropertyDetails::community($property->region, $locale),
+                'texto' => filled($texts['values']['zone_text']) ? $this->cleanText((string) $texts['values']['zone_text']) : null,
+            ],
             'extras' => array_map(fn (string $k): array => ['clave' => $k, 'nombre' => self::label('extra.'.$k, $locale, self::EXTRAS[$k][0])], $card['_extras']),
             'certificado_energetico' => $property->energy_rating ? ['calificacion' => strtoupper((string) $property->energy_rating)] : null,
             'galeria' => array_map(fn (MediaDocument $d): array => $this->image($d, $card['titulo']), $photos),
@@ -333,7 +343,7 @@ final class CatalogoController
 
     private static function languageMap(array $languages): array
     {
-        $names = ['title' => 'titulo', 'summary' => 'resumen', 'description' => 'descripcion', 'seo_title' => 'seo_titulo', 'seo_description' => 'seo_descripcion'];
+        $names = ['title' => 'titulo', 'summary' => 'resumen', 'description' => 'descripcion', 'seo_title' => 'seo_titulo', 'seo_description' => 'seo_descripcion', 'zone_text' => 'texto_zona'];
         $out = [];
         foreach ($languages as $field => $language) {
             $out[$names[$field]] = $language;
@@ -372,8 +382,14 @@ final class CatalogoController
                 }
             }
         }
-        if ($p->has_parking || ! empty($p->parking)) {
+        if ($p->has_parking || ! empty($p->parking) || PropertyDetails::value($p, 'garajes') !== null) {
             $found[] = 'garaje';
+        }
+        if (PropertyDetails::value($p, 'amueblado') === 'amueblado') {
+            $found[] = 'amueblado';
+        }
+        if (PropertyDetails::value($p, 'calefaccion') !== null) {
+            $found[] = 'calefaccion';
         }
         if (! empty($p->gardens)) {
             $found[] = 'jardin';
