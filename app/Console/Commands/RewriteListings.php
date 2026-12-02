@@ -62,6 +62,6 @@ final class RewriteListings extends Command
         $last = \Spatie\Activitylog\Models\Activity::query()->where('log_name', 'colaboradores')->where('event', 'publicacion_automatica_pendiente')
             ->where('subject_id', $propertyId)->where('created_at', '>=', now()->subMinutes(10))->latest('id')->first();
 
-        return (string) ($last?->getExtraProperty('motivo') ?? 'motivo desconocido');
+        return (string) (data_get($last?->properties, 'motivo') ?? 'motivo desconocido');
     }
 }

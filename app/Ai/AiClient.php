@@ -171,6 +171,10 @@ final class AiClient implements TextCompleter
             'temperature' => $temperature,
             'max_tokens' => 4000,
         ];
+        if ($endpoint === self::OPENCODE_URL) {
+            // DeepSeek on OpenCode Go spent all 4000 tokens thinking and answered nothing (02/12/2026); writing needs no reasoning.
+            $body['thinking'] = ['type' => 'disabled'];
+        }
         if ($endpoint === null && $this->settings->provider === 'openrouter') {
             // Reasoning models would otherwise spend the answer thinking (empty content); ignored by the others.
             $body['reasoning'] = ['effort' => 'low', 'exclude' => true];
