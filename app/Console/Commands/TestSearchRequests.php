@@ -339,11 +339,13 @@ final class TestSearchRequests extends Command
         $this->say($diego, 'He encontrado este: https://example.test/chalet/77 con piscina, 620.000');
         $news = $rec($diego)->responses()->latest('id')->first();
         $this->check('la novedad se añade a su propuesta (nueva versión, con el enlace)', $news?->parent_id === $promise->getKey() && $news->links === ['https://example.test/chalet/77'] && $news->kind === 'encaja');
-        $sentBefore = count($this->whatsappSent);
+        // Only Diego's messages: real requests in the copied database may reach their own deadlines in these 16 days.
+        $toDiego = fn (): int => collect($this->whatsappSent)->where('chatId', ltrim($diego->whatsapp, '+').'@c.us')->count();
+        $sentBefore = $toDiego();
         Carbon::setTestNow(now()->addDays(8));
         SearchRequests::runDeadlines();
         $this->check('en pausa mientras su propuesta está en estudio: ni pregunta semanal ni cierre, aunque pase su plazo', $state($diego) === 'seguimiento'
-            && count($this->whatsappSent) === $sentBefore && SearchRequestChat::pause($rec($diego)) === 'entregado' && str_contains(SearchRequestChat::label($rec($diego)), 'en estudio'));
+            && $toDiego() === $sentBefore && SearchRequestChat::pause($rec($diego)) === 'entregado' && str_contains(SearchRequestChat::label($rec($diego)), 'en estudio'));
         SearchRequests::review($news, 'descartada', 'No encaja', null, $staff);
         SearchRequests::runDeadlines();
         $this->check('propuesta descartada y una semana sin novedades, pasado su plazo: cierra su parte, se lo dice y avisa al responsable', $state($diego) === 'cerrada' && str_contains($last($diego), 'cierro tu parte')

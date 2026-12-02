@@ -357,6 +357,12 @@ final class TestInboundMail extends Command
         $pub->forceFill(['created_at' => now()->subDays(40)])->saveQuietly();
         $purged = InboundMails::purge(InboundMailSettings::forTeam($teamId));
         $this->check('la publicidad se borra pasados 30 días', $purged === 1 && InboundMail::query()->whereKey($pub->getKey())->doesntExist());
+        $old = InboundMail::query()->where('team_id', $teamId)->where('message_id', "<gm-{$tag}@example.test>")->firstOrFail();
+        $old->forceFill(['trashed_at' => now()->subDays(InboundMails::TRASH_DAYS + 1)])->saveQuietly();
+        $amb->forceFill(['trashed_at' => now()->subDays(InboundMails::TRASH_DAYS - 1)])->saveQuietly();
+        $purged = InboundMails::purge(InboundMailSettings::forTeam($teamId));
+        $this->check('la Papelera se vacía sola a los 30 días; lo más reciente sigue recuperable', $purged === 1
+            && InboundMail::query()->whereKey($old->getKey())->doesntExist() && InboundMail::query()->whereKey($amb->getKey())->exists());
     }
 
     /**
@@ -672,8 +678,30 @@ final class TestInboundMail extends Command
         } catch (\RuntimeException) {
             $refused = true;
         }
-        Auth::logout();
         $this->check('…otra empresa no puede archivar', $refused && $gmail->fresh()->archived_at === null);
+
+        // «Eliminar» → «Papelera» → «Recuperar».
+        Livewire::withQueryParams(['bandeja' => 'revisar'])->test(InboundMailInbox::class)
+            ->mountAction(TestAction::make('trash')->table($gmail))->call('callMountedAction');
+        $gmail->refresh();
+        $trash = Livewire::withQueryParams(['bandeja' => 'papelera'])->test(InboundMailInbox::class)->html();
+        $this->check('eliminar: va a la Papelera (con su fecha de borrado) y sale de su bandeja y del Resumen', $gmail->trashed_at !== null && (int) $gmail->trashed_by === (int) $staff->getKey()
+            && $gmail->status === 'revisar' && ! InboundMails::pendingFor($staff, $teamId)->whereKey($gmail->getKey())->exists()
+            && ! str_contains(Livewire::withQueryParams(['bandeja' => 'revisar'])->test(InboundMailInbox::class)->html(), "fulano.{$tag}@gmail.com")
+            && str_contains($trash, "fulano.{$tag}@gmail.com") && str_contains($trash, e(__('correo.papelera.se_borra', ['fecha' => now('Europe/Madrid')->addDays(InboundMails::TRASH_DAYS)->format('d/m/Y')]))),
+            json_encode([$gmail->trashed_at, $gmail->status]));
+        Livewire::withQueryParams(['bandeja' => 'papelera'])->test(InboundMailInbox::class)->mountAction(TestAction::make('restore')->table($gmail));
+        $this->check('…y «Recuperar» lo devuelve a su bandeja tal como estaba', $gmail->fresh()->trashed_at === null && $gmail->fresh()->status === 'revisar'
+            && InboundMails::pendingFor($staff, $teamId)->whereKey($gmail->getKey())->exists()
+            && ! str_contains(Livewire::withQueryParams(['bandeja' => 'papelera'])->test(InboundMailInbox::class)->html(), "fulano.{$tag}@gmail.com"));
+        $refused = false;
+        try {
+            InboundMails::trash($gmail, $outsider);
+        } catch (\RuntimeException) {
+            $refused = true;
+        }
+        Auth::logout();
+        $this->check('…otra empresa no puede eliminar', $refused && $gmail->fresh()->trashed_at === null);
     }
 
     /**
