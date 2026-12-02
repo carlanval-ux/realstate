@@ -409,12 +409,43 @@ final class TestValuations extends Command
             in_array($handoff->status, ['procesado', 'pendiente'], true) && $property !== null && str_contains((string) $property->internal_notes, (string) $gandia['model']->reference)
             && $gandia['model']->refresh()->property_id === $property->getKey());
 
+        $this->sellers();
+
         // 11. Module switched off: no new requests, existing ones still answer.
         ClartoModules::disable('valoraciones');
         $this->check(self::SIM, 'módulo desactivado: POST nuevo 403, consulta de una existente 200',
             $this->api('POST', '/api/v1/valoraciones/solicitudes', $this->body(['rc' => null, 'direccion_confirmada' => 'x', 'municipio' => 'Gandia', 'tipo' => 'piso', 'superficie_construida_m2' => 80]))->getStatusCode() === 403
             && $this->api('GET', '/api/v1/valoraciones/solicitudes/'.$valencia['model']->request_id)->getStatusCode() === 200);
         ClartoModules::enable('valoraciones');
+    }
+
+    /** «¿Quieres vender tu casa en menos de 30 días?» from the website: GHL, WhatsApp to the person, notice to the team. */
+    private function sellers(): void
+    {
+        $owner = User::query()->find(Team::query()->oldest()->value('user_id'));
+        config(['tarmio.responsable_captacion' => $owner?->email]);
+        $body = ['request_id' => (string) Str::uuid(), 'nombre' => 'Marta Vendedora Ficticia', 'email' => 'marta.vendedora@example.com', 'telefono' => '600 111 222',
+            'ubicacion' => 'Puerto de Sagunto', 'consentimiento' => ['version' => 'vendedores-2026-12-02', 'fecha' => now()->toIso8601String()]];
+        $this->check(self::SIM, 'vender en 30 días: sin ubicación del inmueble, 422', $this->api('POST', '/api/v1/valoraciones/vendedores', array_diff_key($body, ['ubicacion' => 1]))->getStatusCode() === 422);
+        $sends = count($this->wahaSends);
+        $creates = $this->opportunityCreates;
+        $first = $this->api('POST', '/api/v1/valoraciones/vendedores', $body);
+        $lead = \App\Valuations\SellerLead::query()->where('request_id', $body['request_id'])->first();
+        $opportunity = collect($this->opportunities)->firstWhere('id', $lead?->ghl_opportunity_id);
+        $this->check(self::SIM, 'vender en 30 días: 201 con referencia VEN-, y en GHL contacto con oportunidad en la primera etapa de captación de propietarios',
+            $first->getStatusCode() === 201 && str_starts_with((string) $lead?->reference, 'VEN-') && $lead->phone === '+34600111222' && $lead->ghl_status === 'sincronizada'
+            && ($opportunity['pipelineStageId'] ?? null) === 'STAGE-NUEVO' && str_contains((string) ($opportunity['name'] ?? ''), 'Vender en 30 días · Marta Vendedora Ficticia · Puerto de Sagunto'),
+            json_encode([$first->getStatusCode(), $lead?->ghl_status, $lead?->ghl_error, $opportunity]));
+        $toHer = array_values(array_filter(array_slice($this->wahaSends, $sends), fn (array $b): bool => ($b['chatId'] ?? '') === '34600111222@c.us'));
+        $this->check(self::SIM, '…le llega un WhatsApp «hemos recibido tu mensaje, en breve una persona del equipo te contactará»',
+            count($toHer) === 1 && str_contains((string) $toHer[0]['text'], 'Hola, Marta. Hemos recibido tu mensaje') && str_contains((string) $toHer[0]['text'], 'te contactará'), json_encode($toHer, JSON_UNESCAPED_UNICODE));
+        $notice = \App\Models\Communication::query()->where('idempotency_key', "vendedor:{$lead?->getKey()}:equipo:email")->first();
+        $this->check(self::SIM, '…y el responsable de captación recibe el aviso con todos los datos',
+            $notice?->status === 'enviado' && $notice->email === $owner?->email && str_contains((string) $notice->body, '+34600111222') && str_contains((string) $notice->body, 'Puerto de Sagunto')
+            && str_contains((string) $notice->body, 'Captación de propietarios'), json_encode([$notice?->status, $notice?->body], JSON_UNESCAPED_UNICODE));
+        $again = $this->api('POST', '/api/v1/valoraciones/vendedores', $body);
+        $this->check(self::SIM, '…reenviar el mismo formulario no duplica nada (ni oportunidad ni WhatsApp)', $again->getStatusCode() === 200
+            && $this->opportunityCreates === $creates + 1 && count($this->wahaSends) === $sends + 1 + (int) (filled(\App\WeeklyReport\WeeklySettings::forTeam($lead->team_id)->partner((int) $owner?->getKey())['whatsapp'] ?? null)));
     }
 
     /** Methodology v2: the whole of Spain (MIVAU municipal series, provincial context only, foral cadastres). */
@@ -702,7 +733,7 @@ final class TestValuations extends Command
     {
         $id = 'OP-'.(++$this->opportunityCreates).'-'.Str::random(6);
         $this->opportunities[$id] = ['id' => $id, 'status' => 'open', 'locationId' => $body['locationId'], 'pipelineId' => $body['pipelineId'], ...$body,
-            'customFields' => array_map(fn (array $f): array => ['id' => $f['id'], 'fieldValue' => $f['field_value'], 'field_value' => $f['field_value']], (array) $body['customFields'])];
+            'customFields' => array_map(fn (array $f): array => ['id' => $f['id'], 'fieldValue' => $f['field_value'], 'field_value' => $f['field_value']], (array) ($body['customFields'] ?? []))];
 
         return Http::response(['opportunity' => ['id' => $id]], 201);
     }

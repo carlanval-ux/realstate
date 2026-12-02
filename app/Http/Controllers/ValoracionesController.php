@@ -7,7 +7,9 @@ namespace App\Http\Controllers;
 use App\Modules\ClartoModules;
 use App\Valuations\Catastro;
 use App\Valuations\GhlValuationSync;
+use App\Valuations\ProcessSellerLead;
 use App\Valuations\ProcessValuation;
+use App\Valuations\SellerLead;
 use App\Valuations\ValuationDelivery;
 use App\Valuations\ValuationEngine;
 use App\Valuations\ValuationRequest;
@@ -162,6 +164,38 @@ final class ValoracionesController
     }
 
     /** Summary, GoHighLevel and delivery to the client, queued (the web does not wait); pending steps are retried on every call. */
+    /** «¿Quieres vender tu casa en menos de 30 días?»: name, phone, e-mail and where (App\Valuations\SellerLeads). */
+    public function seller(Request $request): JsonResponse
+    {
+        $rules = self::rules();
+        $data = $request->validate([
+            'request_id' => ['required', 'uuid'],
+            'nombre' => $rules['contacto.nombre'], 'email' => $rules['contacto.email'], 'telefono' => $rules['contacto.telefono'],
+            'ubicacion' => ['required', 'string', 'max:200'],
+            'consentimiento' => ['required', 'array'], 'consentimiento.version' => ['required', 'string', 'max:40'], 'consentimiento.fecha' => ['required', 'date'],
+            'atribucion' => ['nullable', 'array'],
+        ]);
+        $existing = SellerLead::query()->where('request_id', $data['request_id'])->first();
+        if ($existing !== null) {
+            return response()->json(['referencia' => $existing->reference, 'estado' => 'recibida']);
+        }
+        if (($refusal = ClartoModules::refusal(self::MODULE)) !== null) {
+            return response()->json(['message' => $refusal, 'estado' => 'desactivado'], 403);
+        }
+        $lead = SellerLead::query()->createOrFirst(['request_id' => $data['request_id']], [
+            'team_id' => Team::query()->oldest()->value('id'),
+            'name' => trim(strip_tags($data['nombre'])), 'email' => $data['email'], 'phone' => \App\WhatsApp\Phone::e164((string) $data['telefono']),
+            'location' => trim(strip_tags($data['ubicacion'])), 'consent' => $data['consentimiento'], 'attribution' => $data['atribucion'] ?? null,
+            'client_ip' => (string) ($request->header('X-Cliente-Ip') ?: $request->ip()),
+        ]);
+        if ($lead->wasRecentlyCreated) {
+            $lead->forceFill(['reference' => 'VEN-'.str_pad((string) $lead->getKey(), 6, '0', STR_PAD_LEFT)])->save();
+            ProcessSellerLead::dispatch($lead->getKey());
+        }
+
+        return response()->json(['referencia' => $lead->reference, 'estado' => 'recibida'], $lead->wasRecentlyCreated ? 201 : 200);
+    }
+
     private function processLater(ValuationRequest $valuation): void
     {
         if ($valuation->current_run_id !== null && (in_array($valuation->ghl_status, ['pendiente', 'error'], true) || ValuationDelivery::pending($valuation))) {

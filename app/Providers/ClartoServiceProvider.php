@@ -264,7 +264,7 @@ final class ClartoServiceProvider extends ServiceProvider
             $this->commands([CheckPropertyTextLanguages::class, CompareAiModels::class, TestPisosConnector::class, TestGoogleSignIn::class, UserAccess::class, \App\Console\Commands\TestGhlHandoff::class, \App\Console\Commands\TestOwnerProfiles::class, \App\Console\Commands\TestAlbaranes::class, \App\Console\Commands\TestTarmioTasks::class, \App\Console\Commands\TestWhatsApp::class, \App\Console\Commands\TestSigning::class, \App\Console\Commands\CheckDocuseal::class, \App\Console\Commands\TestCommunications::class, \App\Console\Commands\TestProviderSettings::class]);
             $this->commands([\App\Console\Commands\TestImprovementRequests::class]); // Solicitud de mejoras
             $this->commands([\App\Console\Commands\ReconcileSignatures::class]); // Firmas: seguimiento
-            $this->commands([\App\Console\Commands\TranslateListings::class]); // Anuncios en es · en · tr · va
+            $this->commands([\App\Console\Commands\TranslateListings::class, \App\Console\Commands\RewriteListings::class]); // Anuncios en es · en · tr · va
         }
     }
 }

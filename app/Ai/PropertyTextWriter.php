@@ -29,7 +29,10 @@ use Liberu\RealEstate\Properties\Models\Property;
  */
 final class PropertyTextWriter
 {
-    private const LANGUAGE_NAMES = ['en' => 'inglés (británico)', 'tr' => 'turco (Turquía)', 'va' => 'valenciano (normativa de la Acadèmia Valenciana de la Llengua)'];
+    /** Version of the writing rules: clarto:reescribir-anuncios rewrites once the texts written under an older one. */
+    public const RULES = '2026-12-02-sin-inventar';
+
+    private const LANGUAGE_NAMES =['en' => 'inglés (británico)', 'tr' => 'turco (Turquía)', 'va' => 'valenciano (normativa de la Acadèmia Valenciana de la Llengua)'];
 
     public function __construct(private readonly TextCompleter $client) {}
 
@@ -73,8 +76,18 @@ final class PropertyTextWriter
      */
     private const SEO_RULES = 'Escribe para posicionar en buscadores (SEO) sin perder naturalidad: '
         .'la palabra clave principal es lo que teclearía un comprador o inquilino (tipo de inmueble + operación + zona o municipio, por ejemplo «piso en venta en Puerto de Sagunto»). '
-        .'Ponla al principio de title y de seo_title, una vez en el primer párrafo de description y en seo_description; usa también variantes y sinónimos naturales (vivienda, apartamento, 3 habitaciones…) sin repetirlas en exceso. '
-        .'seo_title de 50 a 60 caracteres; seo_description de 140 a 155 caracteres, con una llamada a la acción (por ejemplo «pide información» o «solicita una visita»); title de máximo 80; summary de máximo 300; description de dos a cuatro párrafos breves, máximo 1500, con lo más importante primero. ';
+        .'Ponla al principio de title y de seo_title, una vez en el primer párrafo de description y en seo_description. Llama al inmueble siempre por su tipo exacto (un piso no es un apartamento, un bajo no es un local); como variante solo valen palabras genéricas como «vivienda» o «inmueble». '
+        .'seo_title de 50 a 60 caracteres; seo_description de 140 a 155 caracteres, con una llamada a la acción (por ejemplo «pide información» o «solicita una visita»); title de máximo 80; summary de máximo 300; description de uno a cuatro párrafos breves, máximo 1500, con lo más importante primero. '
+        .'La longitud la marcan los datos: con pocos datos, texto corto. Nunca rellenes. ';
+
+    /**
+     * The writer's hard limit (owner: «no inventar cosas: otra redacción, pero no se puede inventar el contenido»).
+     * Same rule for drafting and translating.
+     */
+    private const NO_INVENTION = 'LÍMITE ESTRICTO: tu trabajo es redactar de otra forma, nunca añadir contenido. Cada afirmación del texto tiene que estar en los datos confirmados'
+        .' (o en el texto original del anunciante, si lo recibes). Si algo no consta, no lo menciones: ni cifras, distancias, orientación, materiales, vistas, luz, tamaño de las estancias («amplio»), reformas,'
+        .' estado, tranquilidad, vecindario, comercios, colegios ni transporte. Si los datos confirmados y el texto original se contradicen, manda el dato confirmado y omite lo contrario.'
+        .' No uses superlativos ni valoraciones que no estén en la fuente («ideal», «oportunidad única», «excelente»). ';
 
     /**
      * Castilian from the confirmed data. With $original (the collaborator's text of an imported listing) the writer
@@ -87,10 +100,10 @@ final class PropertyTextWriter
         $facts = self::facts($property);
         $system = 'Eres redactor inmobiliario especializado en SEO de CLARTO, una firma de Valencia. Escribe en castellano de España, con tono profesional, claro y cercano, sin exageraciones ni superlativos vacíos. '
             .self::SEO_RULES
-            .'Usa EXCLUSIVAMENTE los datos facilitados: no inventes cifras, distancias, orientación, materiales, vistas, servicios ni estado de conservación. '
-            .'Tampoco afirmes nada que no esté en los datos sobre luminosidad, tamaño de las estancias («amplio»), tranquilidad, vecindario, comercios o transporte: describe solo lo que se sabe. '
+            .self::NO_INVENTION
             .'Respeta exactamente las cifras, la superficie, el precio y los nombres de lugar. No incluyas dirección exacta, teléfonos, correos ni el nombre de otra inmobiliaria. '
-            .($original !== null ? 'Recibes también el texto original del anunciante: úsalo solo como fuente de información y reescríbelo por completo con tus palabras, sin copiar frases. ' : '')
+            .($original !== null ? 'Recibes también el texto original del anunciante: úsalo solo como fuente de información y reescríbelo por completo con tus palabras, sin copiar frases. '
+                .'Deja fuera lo que el anunciante dice de sí mismo (sus servicios, «llámanos», «te acompañamos», apoyo legal) y sus elogios genéricos. ' : '')
             .'Responde solo con un objeto JSON con estas claves: title, summary, description, seo_title, seo_description.';
         $user = "Datos confirmados del inmueble:\n".collect($facts)->map(fn ($v, $k) => "- {$k}: {$v}")->implode("\n")
             .($original !== null ? "\n\nTexto original del anunciante (no lo copies):\n".\Illuminate\Support\Str::limit($original, 3000) : '');
@@ -115,7 +128,7 @@ final class PropertyTextWriter
             .'sino el anuncio que escribiría un nativo para posicionar en los buscadores de ese idioma, con las palabras clave que de verdad usan allí los compradores e inquilinos. '
             .self::SEO_RULES
             .'Mantén exactamente cifras, superficies, precios, moneda y número de dormitorios y baños. No traduzcas los nombres de lugar (por ejemplo Puerto de Sagunto, Ruzafa, Valencia, Sagunto). '
-            .'No añadas ni quites información sobre el inmueble. Usa un registro profesional y natural para un comprador o inquilino nativo'
+            .'LÍMITE ESTRICTO: adapta solo lo que dice el texto en castellano; no añadas ni quites información sobre el inmueble, ni adjetivos o valoraciones que no estén en él. Usa un registro profesional y natural para un comprador o inquilino nativo'
             .($locale === 'tr' ? ', con ortografía turca correcta (ı, İ, ş, ğ, ç, ö, ü) y tratamiento formal' : '')
             .($locale === 'va' ? ', con las formas valencianas (per exemple «este», «eixir», «vosté», «habitacions») y no las del catalán central' : '')
             .'. zone_text (texto sobre la zona) se traduce fielmente, sin añadir nada. Responde solo con un objeto JSON con las mismas claves (title, summary, description, seo_title, seo_description, zone_text); deja null las que lleguen vacías.';

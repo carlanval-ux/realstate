@@ -326,4 +326,18 @@ return [
         ],
         'formato' => ['etiqueta' => 'Formato del informe', 'ayuda' => 'Formato del PDF que reciben los clientes. «Con portada» añade una portada a las dos páginas de contenido.'],
     ],
+    // «¿Quieres vender tu casa en menos de 30 días?» (web, entre anuncios): mensajes en castellano siempre (App\Valuations\SellerLeads).
+    'vendedores' => [
+        'acuse' => "Hola, :nombre. Hemos recibido tu mensaje para vender tu inmueble con CLARTO.\nEn breve una persona del equipo te contactará para darte más detalles.\n\nCLARTO · 960 30 31 31",
+        'acuse_asunto' => 'Hemos recibido tu mensaje · CLARTO',
+        'aviso' => 'Nuevo propietario que quiere vender (web · «Vende tu casa en menos de 30 días») · :ref',
+        'aviso_asunto' => '[:ref] Quiere vender: :nombre',
+        'datos' => "Nombre: :nombre\nTeléfono: :telefono\nCorreo: :email\nInmueble en: :ubicacion",
+        'ghl' => [
+            'ok' => 'Ya está en GHL: CLARTO · Captación de propietarios → Solicitud recibida (etiqueta «vendedor»).',
+            'no' => 'No se ha podido dar de alta en GHL: los datos son los de este aviso.',
+        ],
+        'avisado_whatsapp' => 'Le hemos escrito por WhatsApp: «en breve una persona del equipo te contactará».',
+        'avisado_correo' => 'No se le ha podido escribir por WhatsApp: le hemos enviado el acuse por correo.',
+    ],
 ];

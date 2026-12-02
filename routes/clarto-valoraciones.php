@@ -17,6 +17,7 @@ Route::prefix('api/v1/valoraciones')->middleware('api')->withoutMiddleware(Throt
         Route::get('catastro', [ValoracionesController::class, 'catastro'])->name('valoraciones.catastro');
         Route::post('solicitudes', [ValoracionesController::class, 'store'])->name('valoraciones.store');
         Route::get('solicitudes/{requestId}', [ValoracionesController::class, 'show'])->whereUuid('requestId')->name('valoraciones.show');
+        Route::post('vendedores', [ValoracionesController::class, 'seller'])->name('valoraciones.vendedores');
     });
 
     Route::get('informes/{requestId}/{run}', [ValoracionesController::class, 'signedReport'])
