@@ -122,9 +122,11 @@ tienes algo que encaje, o puedes conseguirlo, nos lo propones.
 
 ### Cómo te llegan las solicitudes
 
-Cada solicitud te llega **por correo y por WhatsApp**, completa: título, referencia (**SOL-AAAA-NNNNNN**), operación,
-tipo, zona, presupuesto, superficie, requisitos, plazos y ejemplos. Si el WhatsApp es largo, llega en varios mensajes
-numerados. Los asuntos que puedes recibir son:
+Cada solicitud te llega **por correo**, completa: título, referencia (**SOL-AAAA-NNNNNN**), operación, tipo, zona,
+presupuesto, superficie, requisitos, plazos y ejemplos. Por **WhatsApp** te escribe el **asistente de CLARTO** con una
+sola pregunta: **¿te interesa?** (ver **Responder por WhatsApp con el asistente**). Las actualizaciones, aclaraciones,
+nuevos plazos y avisos de búsqueda cubierta llegan completos por los dos canales; si el WhatsApp es largo, en varios
+mensajes numerados. Los asuntos que puedes recibir son:
 
 * **Buscamos inmueble: (título)**, la solicitud.
 * **Actualización de la búsqueda: (título)**, con lo que ha cambiado al principio y la información completa.
@@ -169,10 +171,27 @@ Si quieres añadir datos o fotos a algo que ya propusiste, elige la propuesta en
 (opcional)**. Se guarda como una versión nueva (v2, v3…) y la anterior se conserva. Si es otro inmueble, deja **Es una
 propuesta nueva**.
 
-### Responder por correo o WhatsApp
+### Responder por WhatsApp con el asistente
 
-También puedes **responder directamente** al correo o al WhatsApp de la solicitud. Para que tu respuesta se asocie bien,
-responde sobre el propio mensaje (o cítalo en WhatsApp) o escribe la referencia **SOL-…**. Esas respuestas aparecen en
+Es lo más rápido: contesta al WhatsApp del asistente y él te guía, sin formularios ni contraseñas.
+
+1. **¿Te interesa?** Contesta **SÍ** o **NO**. Con **SÍ** te manda los detalles de lo que busca el cliente.
+2. **¿Tienes ahora algo disponible que encaje?** **SÍ** → mándale los enlaces o las fotos y lo que quieras contar
+   (precio, zona, metros…).
+3. Si no tienes nada ahora: **¿podrías conseguir algo parecido en un plazo razonable?** (como mucho 3 semanas). **SÍ** →
+   dile cuánto tiempo necesitas (por ejemplo, «2 semanas»); **NO** → te da las gracias y no te vuelve a preguntar por esa
+   búsqueda.
+
+Todo lo que le mandes se guarda en la solicitud (lo ves en **Tus respuestas**) y se lo pasa al instante a la persona de
+CLARTO que lleva al cliente. Durante el plazo que diste, cada semana te pregunta **¿tienes novedades?**: si tienes algo,
+mándaselo; si no, contesta **NO**. Si le preguntas algo sobre la búsqueda, te contesta con los datos que tiene o se lo
+pasa al equipo para que te responda. Si tienes varias búsquedas abiertas, cita el mensaje o escribe la referencia
+**SOL-…** para que sepa de cuál hablas.
+
+### Responder por correo
+
+También puedes **responder directamente** al correo de la solicitud. Para que tu respuesta se asocie bien,
+responde sobre el propio mensaje o escribe la referencia **SOL-…**. Esas respuestas aparecen en
 **Tus respuestas** como **Respuesta por mensaje (sin clasificar)**. Los acuses de lectura y las respuestas automáticas
 (por ejemplo, «fuera de la oficina») nunca cuentan como respuesta.
 
@@ -181,7 +200,8 @@ responde sobre el propio mensaje (o cítalo en WhatsApp) o escribe la referencia
 Cada solicitud tiene una **Fecha límite para responder**, que ves en la lista, en la ficha y en todos los mensajes.
 Puedes responder hasta el final de ese día (hora de España).
 
-* Si aún no has respondido, te llegan **recordatorios** unos días antes del vencimiento.
+* Si aún no has respondido, te llegan **recordatorios** unos días antes del vencimiento (no mientras hablas con el
+  asistente).
 * Si el plazo se amplía o la solicitud se reabre, recibes **Nuevo plazo** con la nueva fecha y la solicitud completa.
 * Una respuesta por mensaje que llega después del plazo no se admite.
 

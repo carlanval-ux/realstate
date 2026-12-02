@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\WhatsAppLine;
 use App\Modules\ClartoModules;
 use App\SearchRequests\SearchRequest;
+use App\SearchRequests\SearchRequestChat;
 use App\SearchRequests\SearchRequestInboxItem;
 use App\SearchRequests\SearchRequestResponse;
 use App\SearchRequests\SearchRequests;
@@ -55,6 +56,9 @@ final class TestSearchRequests extends Command
 
     private bool $wahaDown = false;
 
+    /** Answers the AI calls (OpenRouter) when set; otherwise the AI is not configured in this run. */
+    private ?\Closure $aiFake = null;
+
     /** @var list<array<string, mixed>> */
     private array $whatsappSent = [];
 
@@ -80,6 +84,7 @@ final class TestSearchRequests extends Command
 
         DB::beginTransaction();
         try {
+            \App\Models\AiSetting::current()->forceFill(['openrouter_api_key' => null, 'opencode_api_key' => null, 'opencode_model' => null])->save();
             $this->scenarios();
         } catch (Throwable $e) {
             $this->check('sin excepciones inesperadas', false, $e::class.': '.$e->getMessage().' @ '.basename($e->getFile()).':'.$e->getLine());
@@ -141,9 +146,12 @@ final class TestSearchRequests extends Command
         $missing = array_filter($must, fn (string $s) => ! str_contains($m['email'], $s));
         $this->check('vista previa del correo con el contenido completo', $missing === [], implode(' | ', $missing));
         $wa = implode("\n", $m['whatsapp']);
-        $this->check('WhatsApp con el mismo contenido completo', array_filter($must, fn (string $s) => ! str_contains($wa, $s)) === []);
-        $this->check('WhatsApp largo en bloques ordenados (1/n…n/n) y enlace al final', count($m['whatsapp']) > 1
-            && str_starts_with($m['whatsapp'][0], '(1/'.count($m['whatsapp']).')') && str_contains(end($m['whatsapp']), '/s/'));
+        $this->check('primer WhatsApp: una sola pregunta corta (los detalles van por correo)', count($m['whatsapp']) === 1 && str_contains($wa, $request->reference)
+            && str_contains($wa, 'Ático con terraza') && str_contains($wa, 'SÍ o un NO') && str_contains($wa, 'por correo') && str_contains($wa, 'por WhatsApp te doy toda la información')
+            && ! str_contains($wa, 'Terraza de al menos 20 m²') && mb_strlen($wa) < 600, $wa);
+        $up = SearchRequests::compose($request, $ana, 'actualizacion', 'Presupuesto ampliado');
+        $this->check('una actualización sí va completa por WhatsApp, en bloques ordenados (1/n…n/n) con el enlace al final', count($up['whatsapp']) > 1
+            && str_starts_with($up['whatsapp'][0], '(1/'.count($up['whatsapp']).')') && str_contains(end($up['whatsapp']), '/s/') && str_contains(implode("\n", $up['whatsapp']), 'Terraza de al menos 20 m²'));
         $en = SearchRequests::compose($request, $bruno, 'solicitud');
         $this->check('adaptado al idioma del colaborador (inglés)', str_starts_with($en['email'], 'Hi Bruno.') && str_contains($en['subject'], $request->reference));
         $this->check('enlace al panel después de la referencia (opción adicional)', strpos($m['email'], 'Referencia: '.$request->reference) < strpos($m['email'], '/s/'));
@@ -160,8 +168,8 @@ final class TestSearchRequests extends Command
             $mine = collect($mails)->first(fn ($msg) => $msg['to'] === $c->email);
             $this->check("correo completo a {$c->name}", $mine !== null && str_contains($mine['subject'], $request->reference) && str_contains($mine['body'], 'Terraza de al menos 20 m²') && str_contains($mine['body'], '450.000 €'));
             $blocks = array_values(array_filter($this->whatsappSent, fn ($w) => $w['chatId'] === ltrim($c->whatsapp, '+').'@c.us'));
-            $this->check("WhatsApp completo a {$c->name} en bloques ordenados", count($blocks) > 1 && str_starts_with($blocks[0]['text'], '(1/') && str_starts_with(end($blocks)['text'], '('.count($blocks).'/')
-                && str_contains(implode("\n", array_column($blocks, 'text')), 'Terraza de al menos 20 m²'));
+            $this->check("WhatsApp corto a {$c->name} con la pregunta y su conversación abierta", count($blocks) === 1 && str_contains($blocks[0]['text'], $request->reference)
+                && ($request->recipients()->where('collaborator_id', $c->getKey())->value('chat') !== null) && SearchRequestChat::isWaiting($request->recipients()->where('collaborator_id', $c->getKey())->first()));
         }
         $anaMail = Communication::query()->where('channel', 'email')->where('email', $ana->email)->where('direction', 'out')->latest('id')->first();
         $brunoMail = Communication::query()->where('channel', 'email')->where('email', $bruno->email)->where('direction', 'out')->latest('id')->first();
@@ -185,6 +193,7 @@ final class TestSearchRequests extends Command
             'id' => 'false_'.ltrim($ana->whatsapp, '+').'@c.us_'.Str::upper(Str::random(16)), 'from' => ltrim($ana->whatsapp, '+').'@c.us', 'fromMe' => false,
             'body' => 'Tengo uno en Ruzafa, 120 m², 420.000 €. Te paso fotos.', 'timestamp' => now()->timestamp, 'replyTo' => ['id' => $quoted, 'body' => '…'],
         ]]);
+        $this->runChat($ana);
         $waReply = $request->responses()->where('channel', 'whatsapp')->first();
         $waComm = Communication::query()->where('phone', $ana->whatsapp)->where('direction', 'in')->latest('id')->first();
         $this->check('respuesta por WhatsApp vinculada a la solicitud y al colaborador', $waReply !== null && $waReply->collaborator_id === $ana->getKey() && str_contains((string) $waReply->description, 'Ruzafa'));
@@ -201,12 +210,10 @@ final class TestSearchRequests extends Command
         SearchRequests::addRecipients($second, [$ana->getKey()], $staff);
         SearchRequests::send($second, 'solicitud', null, $staff);
         $this->check('la segunda referencia es la siguiente correlativa', (int) substr($second->reference, -6) === (int) substr($request->reference, -6) + 1, $second->reference);
-        WhatsApp::handleEvent(['id' => 'evt_'.Str::ulid(), 'event' => 'message', 'session' => $line->session, 'payload' => [
-            'id' => 'false_'.ltrim($ana->whatsapp, '+').'@c.us_'.Str::upper(Str::random(16)), 'from' => ltrim($ana->whatsapp, '+').'@c.us', 'fromMe' => false,
-            'body' => 'Mañana te digo algo', 'timestamp' => now()->timestamp,
-        ]]);
+        $r = SearchRequests::inboundMail(['from' => $ana->email, 'subject' => 'Hola', 'text' => 'Mañana te digo algo', 'message_id' => '<amb-'.$tag.'@example.test>']);
+        $this->check('correo sin hilo ni referencia con dos solicitudes: por vincular', $r === 'pendiente', $r);
         $item = SearchRequestInboxItem::query()->where('team_id', $teamId)->where('collaborator_id', $ana->getKey())->latest('id')->first();
-        $this->check('respuesta ambigua (dos solicitudes, sin referencia) va a «Respuestas por vincular»', $item !== null && $item->status === 'pendiente'
+        $this->check('respuesta ambigua (dos solicitudes, sin referencia ni conversación) va a «Respuestas por vincular»', $item !== null && $item->status === 'pendiente'
             && collect($item->candidates)->sort()->values()->all() === collect([$request->getKey(), $second->getKey()])->sort()->values()->all());
         $this->check('…sin crear respuesta automática', $second->responses()->doesntExist() && $request->responses()->count() === 2);
         SearchRequests::linkInboxItem($item, $second, $ana->getKey(), $staff);
@@ -277,7 +284,109 @@ final class TestSearchRequests extends Command
             'text' => 'Tengo un local de 90 m² en Benimaclet.', 'message_id' => '<api-'.$tag.'@example.test>'], 'clave-correo-prueba') === 200
             && $second->responses()->where('channel', 'email')->exists());
 
+        $this->assistant($teamId, $staff, $collab);
         $this->deadlines($teamId, $staff, $ana, $bruno, $carla);
+    }
+
+    /**
+     * The WhatsApp assistant (owner's flow): short first question; YES → details and «¿tienes algo?»; NO → «¿en máx. 3
+     * semanas?»; YES, 2 semanas → «puede buscar» saved, person in charge told (e-mail + WhatsApp); weekly «¿novedades?»;
+     * news with a link added to the proposal; the committed time ends → their part closed. Another one says NO → closed.
+     * Questions: answered by the AI from the request, or passed on to the person in charge.
+     */
+    private function assistant(int $teamId, User $staff, \Closure $collab): void
+    {
+        Auth::login($staff);
+        $this->check('entiende sí / no / plazos sin IA', SearchRequestChat::yesNo('Sí, claro') === 'si' && SearchRequestChat::yesNo('no, de momento nada') === 'no'
+            && SearchRequestChat::yesNo('No sé todavía') === null && SearchRequestChat::yesNo('Tengo uno en Ruzafa') === null
+            && SearchRequestChat::days('sí, en dos semanas') === 14 && SearchRequestChat::days('10 días') === 10 && SearchRequestChat::days('un mes') === 30 && SearchRequestChat::days('3 weeks') === 21
+            && SearchRequestChat::links('mira https://example.test/p/1. y esto') === ['https://example.test/p/1']);
+        $staffWa = '+34600999'.random_int(100, 999);
+        \App\WeeklyReport\WeeklySettings::forTeam($teamId)->fill(['partners' => [['user_id' => $staff->getKey(), 'whatsapp' => $staffWa]]])->save();
+        $diego = $collab('Diego Asistente Ficticio', '+34600444'.random_int(100, 999), 'es');
+        $eva = $collab('Eva Asistente Ficticia', '+34600555'.random_int(100, 999), 'es');
+        $request = SearchRequest::query()->create(['team_id' => $teamId, 'title' => 'Chalet con piscina en Godella', 'operation' => 'compra', 'property_type' => 'chalet',
+            'municipality' => 'Godella', 'budget_max' => 650000, 'bedrooms_min' => 4, 'respond_by' => now('Europe/Madrid')->addDays(40)->toDateString(), 'owner_id' => $staff->getKey()]);
+        SearchRequests::addRecipients($request, [$diego->getKey(), $eva->getKey()], $staff);
+        SearchRequests::send($request, 'solicitud', null, $staff);
+        $rec = fn (Collaborator $c) => $request->recipients()->where('collaborator_id', $c->getKey())->first();
+        $state = fn (Collaborator $c) => $rec($c)->chat['estado'] ?? null;
+        $last = fn (Collaborator $c) => (string) (collect($this->whatsappSent)->last(fn ($w) => $w['chatId'] === ltrim($c->whatsapp, '+').'@c.us')['text'] ?? '');
+
+        $this->say($diego, 'Sí');
+        $this->check('SÍ → le da los detalles y pregunta si tiene algo ahora', $state($diego) === 'disponible'
+            && collect($this->whatsappSent)->contains(fn ($w) => $w['chatId'] === ltrim($diego->whatsapp, '+').'@c.us' && str_contains($w['text'], '650.000 €') && str_contains($w['text'], 'Godella'))
+            && str_contains($last($diego), '¿Tienes ahora algo disponible'), $last($diego));
+        $this->check('…sin guardar todavía una respuesta', $rec($diego)->responses()->doesntExist() && $rec($diego)->status === 'enviada');
+        $this->say($diego, 'No, ahora mismo no');
+        $this->check('NO → pregunta si podría conseguir algo parecido en máx. 3 semanas', $state($diego) === 'conseguir' && str_contains($last($diego), '3 semanas'));
+        $mailsBefore = count($this->mails());
+        $this->say($diego, 'Sí, en dos semanas');
+        $promise = $rec($diego)->responses()->latest('id')->first();
+        $this->check('SÍ, 2 semanas → respuesta «puede buscar» con el plazo guardada en la solicitud y el colaborador', $promise?->kind === 'puede_buscar' && $promise->channel === 'whatsapp'
+            && str_starts_with((string) $promise->estimated_time, '2 semanas') && $promise->collaborator_id === $diego->getKey() && $state($diego) === 'seguimiento', (string) $promise?->estimated_time);
+        $toStaff = collect($this->mails())->slice($mailsBefore)->first(fn ($m) => $m['to'] === $staff->email);
+        $this->check('el responsable lo recibe por correo con el enlace a la solicitud', $toStaff !== null && str_contains($toStaff['subject'], $request->reference)
+            && str_contains($toStaff['body'], 'Puede conseguir algo parecido en 2 semanas') && str_contains($toStaff['body'], '/solicitudes'), (string) ($toStaff['body'] ?? ''));
+        $this->check('…y por WhatsApp', collect($this->whatsappSent)->contains(fn ($w) => $w['chatId'] === ltrim($staffWa, '+').'@c.us' && str_contains($w['text'], 'Diego Asistente Ficticio')));
+        $this->check('al colaborador: apuntado y seguimiento semanal', str_contains($last($diego), 'Apuntado') && str_contains($last($diego), 'cada semana'));
+
+        Carbon::setTestNow(now()->addDays(8));
+        SearchRequests::runDeadlines();
+        $this->check('a la semana: «¿tienes novedades?»', str_contains($last($diego), '¿Tienes novedades') && str_contains($last($diego), $request->reference), $last($diego));
+        SearchRequests::runDeadlines();
+        $this->check('…una sola vez por semana', collect($this->whatsappSent)->filter(fn ($w) => $w['chatId'] === ltrim($diego->whatsapp, '+').'@c.us' && str_contains($w['text'], '¿Tienes novedades'))->count() === 1);
+        $this->say($diego, 'He encontrado este: https://example.test/chalet/77 con piscina, 620.000');
+        $news = $rec($diego)->responses()->latest('id')->first();
+        $this->check('la novedad se añade a su propuesta (nueva versión, con el enlace)', $news?->parent_id === $promise->getKey() && $news->links === ['https://example.test/chalet/77'] && $news->kind === 'encaja');
+        Carbon::setTestNow(now()->addDays(8));
+        SearchRequests::runDeadlines();
+        $this->check('pasado su plazo: cierra su parte, se lo dice y avisa al responsable', $state($diego) === 'cerrada' && str_contains($last($diego), 'cierro tu parte')
+            && collect($this->mails())->contains(fn ($m) => $m['to'] === $staff->email && str_contains($m['body'], 'sin novedades')));
+        Carbon::setTestNow();
+
+        // Questions: the AI answers from the request; what it does not know goes to the person in charge.
+        $prompts = [];
+        $this->aiFake = function (ClientRequest $r) use (&$prompts) {
+            $prompts[] = (string) json_encode($r->data(), JSON_UNESCAPED_UNICODE);
+            $answer = str_contains(end($prompts), 'qué presupuesto') ? 'El cliente busca hasta 650.000 €.' : '';
+
+            return Http::response(['model' => 'prueba/sol:free', 'choices' => [['message' => ['content' => json_encode(['intencion' => 'pregunta', 'dias' => null, 'respuesta' => $answer])]]]]);
+        };
+        \App\Models\AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'sk-or-prueba-sol', 'writing_model' => 'prueba/sol:free'])->save();
+        $this->say($eva, 'Una cosa, ¿qué presupuesto tiene? Mi móvil es 600123456');
+        $this->check('pregunta: la IA contesta con los datos de la solicitud y sigue en el mismo paso', str_contains($last($eva), '650.000') && $state($eva) === 'interes', $last($eva));
+        $this->check('…a la IA solo le llega la pregunta enmascarada y la solicitud', $prompts !== [] && ! str_contains($prompts[0], '600123456') && str_contains($prompts[0], 'Godella'));
+        $mailsBefore = count($this->mails());
+        $this->say($eva, '¿El cliente acepta una casa sin piscina?');
+        $this->check('lo que la IA no sabe se lo pasa al responsable', str_contains($last($eva), 'Le paso tu pregunta')
+            && collect($this->mails())->slice($mailsBefore)->contains(fn ($m) => $m['to'] === $staff->email && str_contains($m['body'], 'sin piscina')));
+        $this->aiFake = null;
+        \App\Models\AiSetting::current()->forceFill(['openrouter_api_key' => null])->save();
+        $this->say($eva, 'jeje');
+        $this->check('sin entenderlo: lo dice y repite la pregunta, sin guardar nada', str_contains($last($eva), 'no te he entendido') && $rec($eva)->responses()->doesntExist());
+        $this->say($eva, 'No, gracias');
+        $this->check('NO → gracias, «no puede» guardado y cerrado solo para ella', $state($eva) === 'cerrada' && $rec($eva)->responses()->value('kind') === 'no_puede'
+            && str_contains($last($eva), 'Cierro la búsqueda') && $request->fresh()->isActive());
+        $this->check('historial: el asistente queda registrado', $request->events()->where('action', 'asistente')->count() >= 3);
+    }
+
+    /** A WhatsApp of the collaborator, and the assistant's queued job run here (afterCommit never fires inside the rolled-back transaction). */
+    private function say(Collaborator $c, string $text): void
+    {
+        WhatsApp::handleEvent(['id' => 'evt_'.Str::ulid(), 'event' => 'message', 'session' => WhatsAppLine::forTeam($c->team_id)->session, 'payload' => [
+            'id' => 'false_'.ltrim($c->whatsapp, '+').'@c.us_'.Str::upper(Str::random(16)), 'from' => ltrim($c->whatsapp, '+').'@c.us', 'fromMe' => false,
+            'body' => $text, 'timestamp' => now()->timestamp,
+        ]]);
+        $this->runChat($c);
+    }
+
+    private function runChat(Collaborator $c): void
+    {
+        $in = Communication::query()->where('phone', $c->whatsapp)->where('direction', 'in')->latest('id')->first();
+        if ($in !== null && $in->related_type === (new \App\SearchRequests\SearchRequestRecipient)->getMorphClass()) {
+            SearchRequestChat::handle((int) $in->related_id, (int) $in->getKey());
+        }
     }
 
     /** Encargo 2: reference, private answer link, deadline, reminders, expiry, extension/reopening, coverage, TARMIO; nothing reaches GHL. */
@@ -469,6 +578,9 @@ final class TestSearchRequests extends Command
                 $this->ghlCalls[] = [(string) parse_url($request->url(), PHP_URL_PATH), $request->data()['status'] ?? null];
 
                 return Http::response(['succeded' => true]);
+            }
+            if ($this->aiFake !== null && str_starts_with($request->url(), 'https://openrouter.ai/')) {
+                return ($this->aiFake)($request);
             }
             if (! str_starts_with($request->url(), 'http://waha.prueba:3000')) {
                 return Http::response(['message' => 'unexpected'], 500);

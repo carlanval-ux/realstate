@@ -544,8 +544,8 @@ interno** y los **Colaboradores destinatarios**, o marque **Enviar a todos los c
 **En la ficha:**
 
 * **Previsualizar**: el correo y el WhatsApp tal como los recibirá cada colaborador, en su idioma.
-* **Enviar a colaboradores**: envía por correo y WhatsApp la solicitud completa, con un enlace personal para responder.
-  Pasa a **Abierta**.
+* **Enviar a colaboradores**: envía por correo la solicitud completa, con un enlace personal para responder, y por
+  WhatsApp una sola pregunta corta (**¿te interesa?**) del asistente de CLARTO. Pasa a **Abierta**.
 * **Enviar actualización**: reenvía la solicitud completa a quien ya la recibió, con lo que ha cambiado al principio.
 * **Ampliar plazo / reabrir**: nueva fecha límite, con la misma referencia y el mismo historial; avisa a los colaboradores.
 * **Cambiar estado / registrar resultado**: **En evaluación**, **Cubierta** o **Cerrada**, con una nota del resultado.
@@ -565,8 +565,22 @@ interno** y los **Colaboradores destinatarios**, o marque **Enviar a todos los c
 solicitud va a vencer con propuestas **En estudio**, el responsable recibe un aviso unos días antes. Al vencer pasa a
 **Caducada · oportunidad perdida**. Para reabrirla, **Ampliar plazo / reabrir**.
 
+**Asistente de WhatsApp.** Acompaña a cada colaborador externo por WhatsApp, sin formularios. Si contesta **SÍ** a la
+primera pregunta, le da los detalles y le pregunta si tiene algo ahora. **SÍ** → le pide enlaces o fotos y los guarda
+como **Tengo un inmueble que encaja**. **NO** → le pregunta si podría conseguir algo parecido en un plazo razonable (como
+mucho 3 semanas); si dice que sí, le pide cuánto tiempo y lo guarda como **Puedo buscarlo o conseguirlo** con ese plazo;
+si dice que no, le da las gracias y la cierra solo para él. Todo queda en **Comparar propuestas**, en la ficha del
+colaborador y en el **Historial**, y el **Responsable interno** lo recibe al momento por correo y, si tiene su WhatsApp en
+**Informe semanal → Ajustes** (socios), también por WhatsApp, con el enlace a la solicitud para seguir con el cliente.
+Mientras dura el plazo que dio el colaborador, el asistente le pregunta cada semana **¿tienes novedades?** y añade lo que
+mande a su propuesta; al terminar ese plazo cierra su parte y avisa al responsable. Si la IA está configurada
+(**Proveedores de servicios → IA**), entiende respuestas libres y contesta preguntas solo con los datos de la solicitud;
+lo que no sabe se lo pasa al responsable para que conteste él. Lo que el asistente no entiende se guarda como respuesta
+sin clasificar, nunca se pierde. A quien está a mitad de la conversación no le llegan recordatorios.
+
 **Respuestas por vincular** (botón de la lista; sale también en el menú cuando hay alguna): respuestas por correo o
-WhatsApp que el panel no sabe a qué solicitud pertenecen. Pulse **Vincular a solicitud** o **No es una respuesta**.
+WhatsApp que el panel no sabe a qué solicitud pertenecen (un WhatsApp sin cita ni referencia va a la conversación que el
+asistente preguntó la última). Pulse **Vincular a solicitud** o **No es una respuesta**.
 
 **Ajustes de solicitudes** (botón de la lista): días por defecto para responder, días de los recordatorios, aviso al
 responsable y zona horaria de la empresa.

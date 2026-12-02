@@ -15,9 +15,15 @@ use Illuminate\Support\Str;
 final class SearchRequestMessages
 {
     /**
+     * Kinds whose WhatsApp is one short question instead of the complete request (owner's decision): the details go by
+     * e-mail and, if they answer YES, the assistant gives them on WhatsApp (SearchRequestChat).
+     */
+    public const SHORT_WHATSAPP = ['solicitud', 'recordatorio'];
+
+    /**
      * @return array{subject: string, email: string, whatsapp: list<string>}
      */
-    public static function compose(SearchRequest $request, string $kind, string $name, string $locale, string $link, ?string $note = null): array
+    public static function compose(SearchRequest $request, string $kind, string $name, string $locale, string $link, ?string $note = null, bool $byEmail = true): array
     {
         $t = fn (string $key, array $replace = []): string => __('solicitudes.mensaje.'.$key, $replace, $locale);
         $ref = $request->reference;
@@ -55,7 +61,10 @@ final class SearchRequestMessages
         return [
             'subject' => Str::limit($subject, 240),
             'email' => implode("\n\n", $paragraphs),
-            'whatsapp' => self::blocks($paragraphs, max(500, (int) config('solicitudes.whatsapp_block', 3500))),
+            'whatsapp' => in_array($kind, self::SHORT_WHATSAPP, true)
+                ? [__('solicitudes.chat.wa_'.$kind, ['nombre' => $name, 'referencia' => $ref, 'titulo' => $request->title, 'fecha' => $deadline,
+                    'correo' => $byEmail ? __('solicitudes.chat.wa_correo', [], $locale)."\n\n" : ''], $locale)."\n\n".config('solicitudes.signature', 'Equipo CLARTO')]
+                : self::blocks($paragraphs, max(500, (int) config('solicitudes.whatsapp_block', 3500))),
         ];
     }
 

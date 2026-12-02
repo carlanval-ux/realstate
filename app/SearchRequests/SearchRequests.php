@@ -85,7 +85,7 @@ final class SearchRequests
         // Preview: a placeholder, never a live code (each real message gets its own link, see send()).
         $link ??= SearchRequestLink::url('('.__('solicitudes.enlace_personal', [], self::locale($collaborator)).')');
 
-        return SearchRequestMessages::compose($request, $kind, $collaborator->firstName(), self::locale($collaborator), $link, $note);
+        return SearchRequestMessages::compose($request, $kind, $collaborator->firstName(), self::locale($collaborator), $link, $note, filled($collaborator->email));
     }
 
     /**
@@ -146,6 +146,9 @@ final class SearchRequests
             }
             // Each message carries its own private answer link (only its hash is stored).
             $m = self::compose($request, $c, $kind, $note, $kind === 'cubierta' ? self::panelLink($request) : SearchRequestLink::issue($recipient));
+            if (in_array($kind, SearchRequestMessages::SHORT_WHATSAPP, true)) {
+                SearchRequestChat::asked($recipient);
+            }
             // On the worker (or right away with the "sync" queue): sending to every collaborator must not block the page.
             dispatch(fn () => CollaboratorNotices::send($c, $request, $key, $m['subject'], $m['email'], $m['whatsapp'], $userId));
         }
@@ -314,11 +317,11 @@ final class SearchRequests
     /**
      * Scheduled (hourly): expiry, notice to the owner, reminders. Returns what it did.
      *
-     * @return array{caducadas: int, avisos: int, recordatorios: int}
+     * @return array{caducadas: int, avisos: int, recordatorios: int, seguimientos: int}
      */
     public static function runDeadlines(): array
     {
-        $done = ['caducadas' => 0, 'avisos' => 0, 'recordatorios' => 0];
+        $done = ['caducadas' => 0, 'avisos' => 0, 'recordatorios' => 0, 'seguimientos' => 0];
         foreach (SearchRequest::query()->whereIn('status', SearchRequest::ACTIVE)->orderBy('id')->get() as $request) {
             if ($request->isPastDeadline()) {
                 $done['caducadas'] += (int) self::expire($request);
@@ -328,6 +331,7 @@ final class SearchRequests
             $done['avisos'] += (int) rescue(fn () => self::warnOwner($request), false, report: true);
             $done['recordatorios'] += (int) rescue(fn () => self::remind($request), 0, report: true);
         }
+        $done['seguimientos'] = self::enabled() ? (int) rescue(fn () => SearchRequestChat::followUps(), 0, report: true) : 0;
 
         return $done;
     }
@@ -362,7 +366,10 @@ final class SearchRequests
             if ($today->lt($moment)) {
                 continue;
             }
-            foreach ($request->recipients()->where('status', 'enviada')->where('sent_at', '<', $moment->copy()->setTimezone(config('app.timezone')))->get() as $recipient) {
+            $dueNow = $request->recipients()->where('status', 'enviada')->where('sent_at', '<', $moment->copy()->setTimezone(config('app.timezone')))->get()
+                // Halfway through the WhatsApp conversation (said YES, sending links…): the assistant follows it, no reminder.
+                ->reject(fn (SearchRequestRecipient $r): bool => SearchRequestChat::isWaiting($r) && ($r->chat['estado'] ?? null) !== 'interes');
+            foreach ($dueNow as $recipient) {
                 $dedupe = 'recordatorio-'.$days.'d-'.$due->format('Ymd');
                 if (CollaboratorNotice::query()->where('dedupe_key', 'like', "solicitud:{$request->getKey()}:recordatorio:%:{$dedupe}:colaborador:{$recipient->collaborator_id}")->exists()) {
                     continue;
@@ -471,7 +478,7 @@ final class SearchRequests
      * Inbound WhatsApp (Communication::created) and e-mail (inboundMail) replies.
      *
      * @param  array{in_reply_to?: list<string>, auto?: bool}  $meta
-     * @return string vinculada | pendiente | acuse | ignorada
+     * @return string vinculada | conversacion | pendiente | acuse | ignorada
      */
     public static function inbound(Communication $c, array $meta = []): string
     {
@@ -486,6 +493,18 @@ final class SearchRequests
             ->whereHas('request', fn ($q) => $q->where('team_id', $c->team_id))->get();
 
         $recipient = self::certainRecipient($c, $recipients, (array) ($meta['in_reply_to'] ?? []));
+        if ($c->channel === 'whatsapp' && ! ($meta['auto'] ?? false) && self::enabled()) {
+            // The assistant's conversation (SearchRequestChat): the quoted request if it is in one, else the one asked last.
+            $chat = $recipient ?? SearchRequestChat::waitingFor($recipients);
+            if ($chat !== null && SearchRequestChat::isWaiting($chat)) {
+                self::markHandled($c, $chat);
+                $ids = [(int) $chat->getKey(), (int) $c->getKey()];
+                // After the webhook commits (the job reads the message); tests run it by hand.
+                DB::afterCommit(fn () => dispatch(fn () => SearchRequestChat::handle(...$ids)));
+
+                return 'conversacion';
+            }
+        }
         if ($recipient !== null) {
             self::markHandled($c, $recipient);
             if ($meta['auto'] ?? false) {   // read / delivery receipt or automatic reply: never an answer
