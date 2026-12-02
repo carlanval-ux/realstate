@@ -42,7 +42,7 @@ final class InboundMail extends Model
     {
         return [
             'text_body' => 'encrypted', 'html_body' => 'encrypted', 'attachments' => 'array', 'is_auto' => 'boolean',
-            'sent_at' => 'datetime', 'reviewed_at' => 'datetime', 'assigned_at' => 'datetime', 'archived_at' => 'datetime', 'confidence' => 'float',
+            'sent_at' => 'datetime', 'reviewed_at' => 'datetime', 'assigned_at' => 'datetime', 'archived_at' => 'datetime', 'trashed_at' => 'datetime', 'confidence' => 'float',
         ];
     }
 

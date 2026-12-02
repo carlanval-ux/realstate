@@ -206,7 +206,7 @@ final class InboundMails
     public static function retryPending(int|string $teamId, int $limit = 10): int
     {
         $n = 0;
-        foreach (InboundMail::query()->where('team_id', $teamId)->where('status', 'revisar')->where('reason', 'ia_no_disponible')->whereNull('archived_at')
+        foreach (InboundMail::query()->where('team_id', $teamId)->where('status', 'revisar')->where('reason', 'ia_no_disponible')->whereNull('archived_at')->whereNull('trashed_at')
             ->where('created_at', '>=', now()->subDays(self::AI_RETRY_DAYS))->oldest('id')->limit($limit)->get() as $mail) {
             if (Cache::has(self::AI_PAUSE)) {
                 break;
@@ -510,6 +510,16 @@ final class InboundMails
     }
 
     /**
+     * «Eliminar» (owner, 02/12/2026): to the «Papelera», out of every other tray and count; «Recuperar» brings it back to
+     * where it was. purge() deletes it for good, with its attachments, TRASH_DAYS after it was thrown away.
+     */
+    public static function trash(InboundMail $mail, Authenticatable $user, bool $trashed = true): void
+    {
+        throw_unless(InboundMailAccess::canAssign($user, $mail), new RuntimeException(__('correo.error.no_eliminar')));
+        $mail->forceFill($trashed ? ['trashed_at' => now(), 'trashed_by' => $user->getAuthIdentifier()] : ['trashed_at' => null, 'trashed_by' => null])->save();
+    }
+
+    /**
      * «Reenviar»: the message (header block, text or sanitised HTML, and its saved attachments) to an address a person
      * types, with an optional note above, through the panel's outgoing mail. Logged on the message (not as a reply).
      */
@@ -599,7 +609,7 @@ final class InboundMails
     {
         $all = InboundMailAccess::canView($user, $teamId);
 
-        return InboundMail::query()->where('team_id', $teamId)->whereIn('status', ['entrada', 'revisar'])->whereNull('archived_at')
+        return InboundMail::query()->where('team_id', $teamId)->whereIn('status', ['entrada', 'revisar'])->whereNull('archived_at')->whereNull('trashed_at')
             ->whereDoesntHave('replies', fn ($q) => $q->where('status', '!=', 'error'))
             ->where(fn ($q) => $q->where('assigned_to', $user->getAuthIdentifier())->when($all, fn ($q) => $q->orWhereNull('assigned_to')));
     }
@@ -654,13 +664,17 @@ final class InboundMails
         return (new HtmlSanitizer($config))->sanitize($html);
     }
 
-    /** Deletes copies past the retention (advertising and automatic ones after SHORT_RETENTION days). */
+    /** Days a message stays in the «Papelera» before it is deleted for good. */
+    public const TRASH_DAYS = 30;
+
+    /** Deletes copies past the retention (advertising and automatic ones after SHORT_RETENTION days) and the old «Papelera». */
     public static function purge(InboundMailSettings $s): int
     {
         $n = 0;
         InboundMail::query()->where('team_id', $s->team_id)
             ->where(fn ($q) => $q->where('created_at', '<', now()->subDays(max(30, (int) $s->retention_days)))
-                ->orWhere(fn ($q) => $q->whereIn('category', ['publicidad', 'automatico'])->where('created_at', '<', now()->subDays(InboundMailSettings::SHORT_RETENTION))))
+                ->orWhere(fn ($q) => $q->whereIn('category', ['publicidad', 'automatico'])->where('created_at', '<', now()->subDays(InboundMailSettings::SHORT_RETENTION)))
+                ->orWhere('trashed_at', '<', now()->subDays(self::TRASH_DAYS)))
             ->lazyById()->each(function (InboundMail $m) use (&$n): void {
                 $m->delete();
                 $n++;

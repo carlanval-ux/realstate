@@ -5,12 +5,16 @@
 return [
     'categoria' => ['servicio' => 'Hizmet sağlayıcı'],
     'metodo' => ['servicio' => 'Bilinen hizmet sağlayıcı'],
-    'accion' => ['responder' => 'Yanıtla', 'reenviar' => 'İlet', 'archivar' => 'Arşivle', 'desarchivar' => 'Arşivden çıkar'],
-    'aviso' => ['reenviado' => 'E-posta iletildi', 'archivado' => 'Arşivlendi: artık bekleyen kutularda görünmüyor', 'desarchivado' => 'Kutusuna geri döndü'],
+    'bandeja' => ['papelera' => 'Çöp kutusu'],
+    'accion' => ['responder' => 'Yanıtla', 'reenviar' => 'İlet', 'archivar' => 'Arşivle', 'desarchivar' => 'Arşivden çıkar', 'eliminar' => 'Sil', 'recuperar' => 'Geri yükle'],
+    'aviso' => ['reenviado' => 'E-posta iletildi', 'archivado' => 'Arşivlendi: artık bekleyen kutularda görünmüyor', 'desarchivado' => 'Kutusuna geri döndü',
+        'eliminado' => 'Çöp kutusuna taşındı', 'recuperado' => 'Geri yüklendi: kutusuna döndü'],
     'error' => [
         'reenvio' => 'İletilemedi: :e', 'no_reenviar' => 'Bu e-postayı iletemezsiniz (okuma izniniz yok).',
-        'no_archivar' => 'Bu e-postayı arşivleyemezsiniz.',
+        'no_archivar' => 'Bu e-postayı arşivleyemezsiniz.', 'no_eliminar' => 'Bu e-postayı silemezsiniz.',
     ],
+    'papelera' => ['eliminado' => 'Çöp kutusuna atıldı', 'se_borra' => ':fecha tarihinde kalıcı olarak silinir',
+        'confirmar' => 'Çöp kutusuna gider: :dias gün boyunca oradan geri yükleyebilirsiniz. Sonra ekleriyle birlikte kalıcı olarak silinir.'],
     'respuesta' => [
         'cita_ayuda' => 'İmzanız zaten ekli (değiştirebilirsiniz). Orijinal e-posta aşağıda görünür ve yanıtınızın sonuna alıntı olarak eklenir.',
         'original' => 'Orijinal ileti',
