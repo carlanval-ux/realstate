@@ -4,9 +4,10 @@ Esta guía explica el trabajo diario con el panel. Cada inmueble se gestiona **u
 panel es lo que aparece en **clarto.es/inmuebles** y, cuando se active, en los portales.
 
 **Cómo buscar aquí.** Escriba en **Buscar en el manual** una o varias palabras de lo que quiere hacer; no hace falta
-poner tildes. Solo quedan los apartados que contienen todas las palabras, con ellas resaltadas. En el móvil, el
-**Índice** se abre y se cierra con su título. El manual solo muestra los apartados de las funciones activadas en su
-empresa.
+poner tildes. Solo quedan los apartados que contienen todas las palabras, con ellas resaltadas. Sin búsqueda, el manual
+se lee **un apartado cada vez**: elíjalo en el **Índice** (al abrir un apartado se despliegan sus subapartados) o pase
+con **Apartado anterior** / **Apartado siguiente** al final. En el móvil, el **Índice** se abre y se cierra con su
+título. El manual solo muestra los apartados de las funciones activadas en su empresa.
 
 ## 1. Primeros pasos
 
@@ -39,7 +40,11 @@ apartados de este **Manual de uso** que hablan de lo que ha escrito. Pulse uno p
 
 **Preguntar a CLARTO (botón de chat).** Abajo a la derecha, en todas las pantallas, el botón **Preguntar a CLARTO**
 abre un chat: escriba su duda como se la diría a un compañero y le muestra al momento los apartados del manual que lo
-explican, con su enlace. Si la pregunta trata de una pantalla del panel («¿cómo localizo a los colaboradores?»), le da
+explican, con su enlace y, si el apartado trata de una pantalla, el botón para abrirla. Si la IA está configurada
+(**Proveedores de servicios → IA**), unos segundos después le contesta además **cómo hacerlo**, paso a paso, con el
+botón de la pantalla exacta y, si se trata de dar de alta algo, **Crear nuevo**. La IA solo responde con lo que dice este
+manual y solo recibe su pregunta (con DNI, IBAN, correos y teléfonos ocultados), los apartados del manual y los nombres
+de las pantallas de su menú: nunca sus datos. Aun así, no escriba datos de clientes en la pregunta. Si la pregunta trata de una pantalla del panel («¿cómo localizo a los colaboradores?»), le da
 primero, bajo **Pantallas**, el enlace directo (**Abrir Colaboradores**) y **Verlo en el manual**, que lleva a su
 apartado; solo enlaza pantallas que usted puede abrir, las mismas que encuentra **Buscar en el menú**. Si en la pregunta nombra un inmueble, propietario, solicitud, valoración, albarán o
 colaborador (por su nombre, título, dirección, código postal o referencia: «¿dónde está el piso de la calle Mayor?»,

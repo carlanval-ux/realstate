@@ -66,6 +66,9 @@ final class TestCollaborators extends Command
 
     private bool $wahaDown = false;
 
+    /** Simulated AI answer while a check sets it (the WAHA catch-all fake answers first otherwise). */
+    private ?\Closure $aiFake = null;
+
     /** @var list<array<string, mixed>> */
     private array $whatsappSent = [];
 
@@ -612,6 +615,34 @@ final class TestCollaborators extends Command
 
             return $a->ask('colaboradores')['screens'] === [];
         })());
+        $a = $chat($adminA, 'admin', $teamA);   // the questions above left the collaborator signed in
+
+        // Each manual entry carries the screen it explains; the AI answer: steps from the manual, its screens by number only.
+        $entries = $a->ask('¿Cómo doy de alta e invito a un colaborador?')['entries'];
+        $this->check('chat · cada apartado del manual lleva su pantalla («Abrir Colaboradores»)', collect($entries)
+            ->contains(fn (array $e): bool => str_ends_with($e['screen']['url'] ?? '', '/admin/'.$teamA->id.'/colaboradores')), json_encode($entries, JSON_UNESCAPED_UNICODE));
+        \App\Models\AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'sk-or-prueba-chat', 'writing_model' => 'prueba/chat:free',
+            'opencode_api_key' => null, 'opencode_model' => null])->save();
+        $index = collect($a->screens)->search(fn (array $s): bool => $s['label'] === 'Colaboradores');
+        $sent = [];
+        $this->aiFake = function (ClientRequest $request) use (&$sent, $index) {
+            $sent[] = (string) data_get($request->data(), 'messages.1.content');
+
+            return Http::response(['model' => 'prueba/chat:free', 'choices' => [['message' => ['content' => json_encode(
+                ['respuesta' => "1. Abra **Colaboradores**.\n2. Pulse Crear.", 'pantallas' => [$index + 1, 999], 'crear' => true], JSON_UNESCAPED_UNICODE)]]]]);
+        };
+        $explained = $a->explain('¿Cómo doy de alta un colaborador? Mi correo es ana.prueba@example.test');
+        $this->check('chat con IA: pasos de la IA (sin markdown) y su pantalla, de su menú, con «Crear nuevo»', $explained['answer'] === "1. Abra Colaboradores.\n2. Pulse Crear."
+            && count($explained['screens']) === 1 && str_ends_with($explained['screens'][0]['url'], '/admin/'.$teamA->id.'/colaboradores')
+            && str_ends_with($explained['screens'][0]['create'], '/colaboradores/create'), json_encode($explained, JSON_UNESCAPED_UNICODE));
+        $this->check('chat con IA: a la IA va el manual y el menú, con el correo ya ocultado', count($sent) === 1 && str_contains($sent[0], '[P'.($index + 1).'] Colaboradores')
+            && str_contains($sent[0], '[M1]') && ! str_contains($sent[0], 'ana.prueba@example.test'));
+        $this->aiFake = null;
+        \App\Models\AiSetting::current()->forceFill(['openrouter_api_key' => null])->save();
+        $this->check('chat sin IA configurada: solo los enlaces, sin llamada', $a->explain('colaboradores') === ['answer' => '', 'screens' => []] && count($sent) === 1
+            && $a->ask('colaboradores')['ai'] === false);
+        $tree = collect((new UserManual)->manual())->firstWhere('title', 'Colaboradores');
+        $this->check('manual en árbol: cada apartado con sus subapartados', collect($tree['children'] ?? [])->pluck('id')->contains('dar-de-alta-e-invitar-a-un-colaborador'));
 
         $screens = [PanelScreens::entry('Firma electrónica', 'Encargos y documentos', '/f'), PanelScreens::entry('Valoraciones automáticas', 'Contactos', '/v'),
             PanelScreens::entry('Contratos y reservas', 'Venta y alquiler', '/c'), PanelScreens::entry('Colaboradores', 'Contactos', '/col')];
@@ -699,6 +730,9 @@ final class TestCollaborators extends Command
         Http::preventStrayRequests();
         Http::fake(function (ClientRequest $request) {
             $path = (string) parse_url($request->url(), PHP_URL_PATH);
+            if ($this->aiFake !== null && str_starts_with($request->url(), 'https://openrouter.ai/')) {
+                return ($this->aiFake)($request);   // this catch-all answers first: the AI, while a check simulates it
+            }
             if (! str_starts_with($request->url(), 'http://waha.prueba:3000')) {
                 return Http::response(['message' => 'unexpected'], 500);
             }

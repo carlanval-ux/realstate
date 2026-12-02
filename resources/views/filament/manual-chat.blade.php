@@ -15,7 +15,8 @@
             this.scroll();
             try {
                 const reply = await $wire.ask(question);
-                this.messages.push({ role: 'bot', entries: reply.entries, records: reply.records || [], screens: reply.screens || [] });
+                this.messages.push({ role: 'bot', entries: reply.entries, records: reply.records || [], screens: reply.screens || [], thinking: !! reply.ai, answer: '' });
+                if (reply.ai) this.explain(this.messages.length - 1, question);
             } catch (e) {
                 this.messages.push({ role: 'bot', error: true });
             }
@@ -26,6 +27,17 @@
                 const answer = [...log.querySelectorAll('.cl-chat__msg:not(.cl-chat__busy)')].at(-1);
                 if (answer) log.scrollTop = answer.offsetTop - log.offsetTop - 8;
             });
+        },
+        // The AI's answer arrives after the links: steps first, its screens (with «Crear») before the ones found by words.
+        async explain(index, question) {
+            let reply = { answer: '', screens: [] };
+            try { reply = await $wire.explain(question); } catch (e) {}
+            const message = this.messages[index];
+            if (! message) return;
+            message.answer = reply.answer || '';
+            const urls = (reply.screens || []).map((s) => s.url);
+            message.screens = [...(reply.screens || []), ...message.screens.filter((s) => ! urls.includes(s.url))];
+            message.thinking = false;
         },
         show() {
             this.open = true;
@@ -72,6 +84,10 @@
         .cl-chat__screen .cl-chat__manual { margin-top: .25rem; font-size: .8rem; color: var(--primary-600); text-decoration: underline; }
         .cl-chat__group + .cl-chat__group { margin-top: .75rem; }
         .cl-chat__label { font-weight: 600; }
+        .cl-chat__answer { white-space: pre-line; }
+        .cl-chat__thinking { color: var(--gray-500); font-style: italic; }
+        .cl-chat__entry .cl-chat__open { display: inline-block; margin-top: .35rem; font-size: .8rem; font-weight: 600; color: var(--primary-600); text-decoration: underline; }
+        .cl-chat__create { display: inline-block; margin-top: .35rem; padding: .3rem .6rem; border-radius: .4rem; background: var(--primary-600); color: #fff !important; font-size: .8rem; font-weight: 600; text-decoration: none !important; }
         .cl-chat__form { display: flex; gap: .5rem; padding: .75rem; border-top: 1px solid var(--gray-200); }
         .dark .cl-chat__form { border-color: var(--gray-700); }
         .cl-chat__form input { flex: 1; min-width: 0; padding: .55rem .75rem; border-radius: .5rem; border: 1px solid var(--gray-300); background: transparent; font-size: 1rem; }
@@ -99,7 +115,13 @@
                 <div class="cl-chat__msg" :class="message.role === 'user' && 'cl-chat__msg--user'">
                     <template x-if="message.role === 'user'"><span x-text="message.text"></span></template>
                     <template x-if="message.role === 'bot' && message.error"><span>{{ $forCollaborators ? __('Something went wrong. Try again.') : __('Something went wrong. Please try again.') }}</span></template>
-                    <template x-if="message.role === 'bot' && ! message.error && message.entries.length === 0 && (message.records || []).length === 0 && (message.screens || []).length === 0">
+                    <template x-if="message.role === 'bot' && ! message.error && message.answer">
+                        <div class="cl-chat__group cl-chat__answer" x-text="message.answer"></div>
+                    </template>
+                    <template x-if="message.role === 'bot' && message.thinking">
+                        <div class="cl-chat__group cl-chat__thinking">{{ $forCollaborators ? __('Preparing your answer…') : __('Preparing the answer…') }}</div>
+                    </template>
+                    <template x-if="message.role === 'bot' && ! message.error && ! message.thinking && ! message.answer && message.entries.length === 0 && (message.records || []).length === 0 && (message.screens || []).length === 0">
                         <span>{{ $forCollaborators ? __('I found nothing about that in your manual or your records. Try other words or') : __('I found nothing about that in the manual or your records. Try other words or') }} <a href="{{ $manualUrl }}" class="underline">{{ $forCollaborators ? __('open your user manual') : __('open the user manual') }}</a>.</span>
                     </template>
                     {{-- Screens of the panel the question is about, from its menu (App\Filament\PanelScreens): only those this person can open. --}}
@@ -110,6 +132,7 @@
                                 <div class="cl-chat__entry cl-chat__screen">
                                     <a :href="screen.url"><b x-text="@js(__('Open :screen')).replace(':screen', screen.label)"></b></a>
                                     <small x-show="screen.group" x-text="screen.group"></small>
+                                    <a x-show="screen.create" :href="screen.create" class="cl-chat__create">{{ __('Create new') }}</a>
                                     <a x-show="screen.manual" :href="screen.manual" class="cl-chat__manual">{{ __('See it in the manual') }}</a>
                                 </div>
                             </template>
@@ -132,11 +155,14 @@
                         <div class="cl-chat__group">
                             <span class="cl-chat__label">{{ $forCollaborators ? __('In your manual:') : __('In the manual:') }}</span>
                             <template x-for="entry in message.entries" :key="entry.url">
-                                <a class="cl-chat__entry" :href="entry.url">
-                                    <b x-text="entry.title"></b>
-                                    <small x-show="entry.section" x-text="entry.section"></small>
-                                    <span x-text="entry.excerpt"></span>
-                                </a>
+                                <div class="cl-chat__entry">
+                                    <a :href="entry.url" style="text-decoration: none; display: block;">
+                                        <b x-text="entry.title"></b>
+                                        <small x-show="entry.section" x-text="entry.section"></small>
+                                        <span x-text="entry.excerpt"></span>
+                                    </a>
+                                    <a x-show="entry.screen" :href="entry.screen ? entry.screen.url : '#'" class="cl-chat__open" x-text="entry.screen ? @js(__('Open :screen')).replace(':screen', entry.screen.label) : ''"></a>
+                                </div>
                             </template>
                         </div>
                     </template>
