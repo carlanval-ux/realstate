@@ -400,6 +400,21 @@ final class TestInboundMail extends Command
         $auto = InboundMail::query()->where('team_id', $teamId)->where('category', 'automatico')->first();
         $this->check('no se puede responder a un correo automático', $auto !== null && ! InboundMailAccess::canReply($staff, $auto));
 
+        // «Nuevo correo»: from scratch, from the panel's address; collaborators cannot.
+        $n = $sent()->count();
+        $c = InboundMails::compose($teamId, $staff, "Destino.{$tag}@Example.test", 'Solicitud de acceso (prueba)', '<p>Hola, os escribimos desde CLARTO.</p>');
+        $out = $sent()->slice($n)->first(fn (Email $m) => $to($m) === "destino.{$tag}@example.test");
+        $this->check('nuevo correo: sale por el correo del panel con su asunto, sin «Re:», y queda registrado como enviado por esa persona',
+            $c->status === 'enviado' && $out !== null && $out->getSubject() === 'Solicitud de acceso (prueba)' && str_contains((string) $out->getTextBody(), 'os escribimos desde CLARTO')
+            && (int) $c->user_id === (int) $staff->getKey() && $c->source === 'correo', $c->status.' '.$c->error.' '.$out?->getSubject());
+        try {
+            InboundMails::compose($teamId, $collabUser, "destino.{$tag}@example.test", 'No', 'No debe salir');
+            $refused = false;
+        } catch (\RuntimeException) {
+            $refused = true;
+        }
+        $this->check('nuevo correo: un colaborador no puede enviarlo desde el panel', $refused);
+
         // Assignment.
         $refused = 0;
         foreach ([$collabUser, $outsider] as $wrong) {

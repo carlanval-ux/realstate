@@ -84,6 +84,11 @@ return [
         'ayuda' => 'Sent from :desde with the original message and its attachments. Logged on this message (it does not count as a reply).',
         'cabecera' => 'Forwarded message', 'etiqueta' => 'Forwarded',
     ],
+    'nuevo' => [
+        'boton' => 'New e-mail', 'para' => 'To (e-mail)', 'texto' => 'Message', 'enviar' => 'Send e-mail', 'enviado' => 'E-mail sent',
+        'ayuda' => 'Sent from :desde with your e-mail footer. Logged on the contact\'s timeline when the address belongs to one. You can write a draft and press «Rewrite with AI».',
+        'sin_permiso' => 'Only company staff can send e-mails from the panel.',
+    ],
     'archivo' => ['filtro' => 'Archived', 'ocultos' => 'Without archived', 'solo' => 'Archived only', 'todos' => 'All (archived too)'],
     'papelera' => ['eliminado' => 'In the trash since', 'se_borra' => 'Deleted for good on :fecha',
         'confirmar' => 'It goes to the trash: you can restore it from there for :dias days. After that it is deleted for good, with its attachments.'],

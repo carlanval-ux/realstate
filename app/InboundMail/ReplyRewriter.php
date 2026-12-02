@@ -28,7 +28,7 @@ final class ReplyRewriter
         'largo' => 'Versión más completa y detallada, bien ordenada, sin añadir datos nuevos.',
     ];
 
-    private const SYSTEM = 'Reescribes el borrador de respuesta a un correo que ha escrito una persona de CLARTO (abogados, consultores y gestores con '
+    private const SYSTEM = 'Reescribes el borrador de un correo (una respuesta o un correo nuevo) que ha escrito una persona de CLARTO (abogados, consultores y gestores con '
         .'área inmobiliaria). :tono Mantén el idioma del borrador, el trato (tú o usted) y todo lo que dice; no inventes datos (precios, fechas, plazos, '
         .'nombres, compromisos) que no estén en el borrador. Copia exactamente los marcadores como [dato 1]. No añadas firma ni pie (se añaden aparte). '
         .'Responde SOLO con el texto del correo, en párrafos separados por una línea en blanco, sin comillas, sin markdown y sin explicaciones.';
@@ -39,7 +39,7 @@ final class ReplyRewriter
      * @param  string  $draft  plain text the person wrote (without their «pie de correo»)
      * @param  string|null  $previous  the last proposal, so a «Regenerar» gives a different one
      */
-    public static function rewrite(InboundMail $mail, string $draft, string $tone, ?string $previous = null): string
+    public static function rewrite(?InboundMail $mail, string $draft, string $tone, ?string $previous = null): string
     {
         throw_unless(in_array($tone, self::TONES, true), new RuntimeException(__('correo.ia.error_tono')));
         throw_if(trim($draft) === '', new RuntimeException(__('correo.ia.vacio')));
@@ -48,7 +48,7 @@ final class ReplyRewriter
 
         $values = [];
         $masked = self::mask(mb_substr(trim($draft), 0, 6000), $values);
-        $prompt = 'Correo al que se responde (extracto, sin datos personales): '.InboundMails::excerpt((string) $mail->text_body, 800)
+        $prompt = ($mail !== null ? 'Correo al que se responde (extracto, sin datos personales): '.InboundMails::excerpt((string) $mail->text_body, 800) : 'Es un correo nuevo, no responde a ninguno.')
             ."\n\nBorrador a reescribir:\n".$masked
             .(filled($previous) ? "\n\nVersión anterior que NO sirve (propón otra distinta):\n".self::mask(mb_substr(trim((string) $previous), 0, 6000), $values) : '');
 
