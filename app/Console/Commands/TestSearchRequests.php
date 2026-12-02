@@ -338,7 +338,7 @@ final class TestSearchRequests extends Command
 
         // ── Reminders (7 and 2 days before), only without answer, once ─────────────────────────────────────────
         $r->recipients()->update(['sent_at' => now()->subDays(5)]);
-        Carbon::setTestNow(now()->addDays(3)->setTime(10, 0));   // 7 days left
+        Carbon::setTestNow(now($tz)->addDays(3)->setTime(10, 0));   // 7 days left (team's calendar day: respond_by is a Madrid date)
         $before = CollaboratorNotice::query()->where('dedupe_key', 'like', "solicitud:{$r->getKey()}:recordatorio:%")->count();
         SearchRequests::runDeadlines();
         SearchRequests::runDeadlines();
