@@ -37,12 +37,16 @@ final class PropertyPublicTexts
             ->icon('heroicon-o-language')
             ->schema([
                 // Web labels (owner, 02/12/2026): «Destacado» goes first in the website listing; tags are catalog filters.
+                // Saved here, after the record: the package's UpdateProperty only writes its own list of columns.
                 Section::make(__('catalogo.web'))->columns(2)->schema([
-                    Toggle::make('clarto_featured')->label(__('catalogo.destacado'))->helperText(__('catalogo.destacado_ayuda')),
+                    Toggle::make('clarto_featured')->label(__('catalogo.destacado'))->helperText(__('catalogo.destacado_ayuda'))
+                        ->dehydrated(false)
+                        ->saveRelationshipsUsing(fn (Property $record, $state) => $record->forceFill(['clarto_featured' => (bool) $state])->save()),
                     CheckboxList::make('clarto_tags')->label(__('catalogo.etiquetas'))
                         ->options(fn (): array => collect((array) config('catalogo.etiquetas'))->mapWithKeys(fn (string $k): array => [$k => __('catalogo.etiqueta.'.$k)])->all())
                         ->formatStateUsing(fn ($state): array => is_array($state) ? $state : array_values(array_filter(explode(',', (string) $state))))
-                        ->dehydrateStateUsing(fn ($state): ?string => filled($state) ? implode(',', (array) $state) : null),
+                        ->dehydrated(false)
+                        ->saveRelationshipsUsing(fn (Property $record, $state) => $record->forceFill(['clarto_tags' => filled($state) ? implode(',', (array) $state) : null])->save()),
                 ]),
                 Text::make(fn (): ?string => ClartoModules::refusal(ClartoModules::IDIOMAS))
                     ->color('warning')

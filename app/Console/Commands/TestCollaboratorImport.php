@@ -206,6 +206,13 @@ final class TestCollaboratorImport extends Command
             json_encode([$before, $saved]));
         $this->check('la ficha muestra la sección, la explicación de la autorización y «Importar ahora»', str_contains($html, e(__('importacion.section')))
             && str_contains($html, e(__('importacion.gate.title'))) && str_contains($html, e(__('importacion.actions.now'))));
+        $form = \Livewire\Livewire::test(EditCollaborator::class, ['record' => $inmo->id])
+            ->set('data.import.detail_mapping', ['fila' => ['etiqueta' => 'Solárium', 'campo' => 'terraza']])->call('save');
+        $this->check('«Campos del colaborador» en su ficha: lista de campos sin correspondencia y la tabla de correspondencias, que se guarda',
+            $form->errors()->isEmpty() && array_values((array) $import->refresh()->detail_mapping) === [['etiqueta' => 'Solárium', 'campo' => 'terraza']]
+            && str_contains($html, e(__('importacion.fields.detail_mapping'))) && str_contains($html, e(__('importacion.fields.unmapped_none'))),
+            json_encode([$form->errors()->toArray(), $import->detail_mapping], JSON_UNESCAPED_UNICODE));
+        $import->forceFill(['detail_mapping' => null])->save();
 
         // 3. Kyero feed, authorized: drafts, linked to the collaborator, marked with their source, photos downloaded.
         $r = CollaboratorImports::run($import);
@@ -398,6 +405,23 @@ final class TestCollaboratorImport extends Command
         $this->check('solo OpenGraph: el resto lo completa la IA (simulada) — 1 sola llamada', $this->aiCalls === 1 && (float) $w2?->price === 340000.0
             && $w2?->property_type === 'house' && $w2?->bedrooms === 4 && $w2?->address === 'Zona Norte Ficticia, Pueblo Ficticio' && $w2?->title === 'Casa ficticia con jardín',
             'IA '.$this->aiCalls.' '.json_encode($w2?->only(['price', 'property_type', 'address'])));
+        // Generic, not per collaborator (owner, 02/12/2026: «vendrán más»): usual names through the common dictionary,
+        // the rest listed as «Campos sin correspondencia» until staff assign them in the collaborator's «Importación».
+        $dictionary = \App\Support\PropertyDetails::fromListing(['otros' => ['Aire acond.' => 'Sí', 'A/A' => 'Sí', 'Ascensor' => 'No', 'Piscina comunit.' => 'Sí',
+            '1ª línea de mar' => 'No', 'Condición' => 'Segunda mano', 'Tipo de vía' => 'Avenida', 'Garaje' => 'Sí', 'Plazas de garaje' => '2'], 'caracteristicas' => ['Lift', 'Trastero']]);
+        $this->check('diccionario común: «Aire acond.», «A/A», «Piscina comunit.», «1ª línea de mar», «Condición: Segunda mano»… sin nada por colaborador; «Lift» en la lista de extras = ascensor «Sí» salvo que el anuncio diga «No»',
+            $dictionary == ['estado' => 'segunda_mano', 'garajes' => 2, 'ascensor' => 'no', 'aire_acondicionado' => 'si', 'parking' => 'si', 'tipo_via' => 'avenida',
+                'primera_linea_mar' => 'no', 'piscina_comunitaria' => 'si', 'trastero' => 'si'], json_encode($dictionary, JSON_UNESCAPED_UNICODE));
+        $unmapped = CollaboratorImports::unmapped($webImport);
+        $this->check('campos sin correspondencia: «Equipamiento de frío» aparece con los inmuebles que lo traen; nunca lo que ya entra en un campo ni las filas propias del importador',
+            ($unmapped['Equipamiento de frío'] ?? null) === 1 && ! array_intersect_key($unmapped, array_flip(['Carpintería exterior', 'Planta', 'Orientación', 'IBI', __('importacion.extra.reference'), __('importacion.extra.url')]))
+            && ! isset($wDetails['aire_acondicionado']), json_encode($unmapped, JSON_UNESCAPED_UNICODE));
+        $webImport->update(['detail_mapping' => [['etiqueta' => 'Equipamiento de frío', 'campo' => 'aire_acondicionado'], ['etiqueta' => 'Inventado', 'campo' => 'bedrooms']]]);
+        CollaboratorImports::run($webImport->refresh());
+        $this->check('tras asignarlo en el colaborador, la siguiente importación lo vuelca en «Detalles» (aire acondicionado: Sí) y deja de salir sin correspondencia; un campo no asignable se ignora',
+            (((array) $w1?->refresh()->characteristics)['aire_acondicionado'] ?? null) === 'si' && ! isset(CollaboratorImports::unmapped($webImport)['Equipamiento de frío'])
+            && \App\Support\PropertyDetails::correspondences($webImport->detail_mapping) === ['equipamiento de frio' => 'aire_acondicionado'],
+            json_encode([$w1?->characteristics, CollaboratorImports::unmapped($webImport)], JSON_UNESCAPED_UNICODE));
         config(['importacion.web.max_paginas' => 3]);
         $r = CollaboratorImports::run($webImport);
         config(['importacion.web.max_paginas' => 50]);
@@ -973,6 +997,21 @@ final class TestCollaboratorImport extends Command
             && $c1 === $sagunt->id && $d1 !== null && \Liberu\RealEstate\Properties\Models\District::query()->find($d1)?->name === 'Puerto de Sagunto'
             && $c2 === $sagunt->id && $d2 === $d1 && $c3 !== null && $c4 === $c3 && \Liberu\RealEstate\Properties\Models\City::query()->find($c3)?->name === "Pueblo Inventado {$tag}",
             json_encode([$p1?->city_id, $sagunt?->id, $where, $c1, $d1, $c2, $d2, $c3, $c4], JSON_UNESCAPED_UNICODE));
+        // Everything the network's page shows (owner, 02/12/2026: «muchísima data que nosotros no tenemos»), «No» included.
+        $c = (array) $p1?->characteristics;
+        $expected = ['ascensor' => 'no', 'balcon' => 'no', 'terraza' => 'si', 'jardin' => 'no', 'patio' => 'si', 'aire_acondicionado' => 'no', 'puerta_blindada' => 'si',
+            'domotica' => 'no', 'parking' => 'no', 'tipo_via' => 'calle', 'trastero' => 'no', 'primera_linea_mar' => 'no', 'piscina_comunitaria' => 'no', 'piscina_privada' => 'no',
+            'conserje' => 'no', 'estado' => 'segunda_mano', 'certificado' => 'en_tramite', 'orientacion' => ['noreste'], 'calefaccion' => ['individual'], 'energia_fuente' => ['propano']];
+        $this->check('red nacional: los detalles de la ficha (características del inmueble y de la finca, «No» incluido; vía, orientación, estado, calefacción, combustible, certificado en trámite por «999»)',
+            array_intersect_key($c, $expected) == $expected, json_encode(array_diff_assoc(array_map('json_encode', $expected), array_map('json_encode', array_intersect_key($c, $expected))) + ['tiene' => $c], JSON_UNESCAPED_UNICODE));
+        $public = rescue(fn () => json_decode((string) $catalog->show(\Illuminate\Http\Request::create('/api/v1/catalogo/inmuebles/'.$p1?->reference(), 'GET'), (string) $p1?->reference())->getContent(), true)['data'] ?? [], [], false);
+        $finca = collect($public['detalles'] ?? [])->firstWhere('grupo', 'finca');
+        $this->check('red nacional en el catálogo: grupo «Características de la finca» con «No» como dato; mapa aproximado (2 decimales y radio) y las coordenadas exactas solo en el panel; nunca la referencia del colaborador',
+            ($finca['titulo'] ?? null) === 'Características de la finca' && collect($finca['filas'] ?? [])->firstWhere('clave', 'piscina_privada')['valor'] === 'No'
+            && collect($finca['filas'] ?? [])->firstWhere('clave', 'tipo_via')['valor'] === 'Calle'
+            && ($public['coordenadas'] ?? null) == ['lat' => 39.66, 'lng' => -0.23, 'precision' => 'aproximada', 'radio_m' => 750] && abs((float) $p1?->latitude - 39.662445) < 0.000001
+            && ! str_contains(json_encode($public), 'RN1_') && ($extra[__('importacion.extra.reference')] ?? null) === 'RN1_1001',
+            json_encode([$finca, $public['coordenadas'] ?? null], JSON_UNESCAPED_UNICODE));
         // Type (owner, 02/12/2026: «CL2-2600012 es una plaza de garaje» and showed as «Piso»; Grocasa never sends the type).
         $guess = fn (string $title, string $text, bool $rooms = false): ?string => CollaboratorImports::typeFromText([$title, $text], $rooms);
         $types = [

@@ -515,7 +515,8 @@ final class CatalogoController
         }
         $decimals = $mode === 'exacta' ? 6 : 2;
 
-        return ['lat' => round((float) $p->latitude, $decimals), 'lng' => round((float) $p->longitude, $decimals), 'precision' => $mode];
+        // radio_m: circle the website draws around an approximate point (2 decimals move it at most ~700 m).
+        return ['lat' => round((float) $p->latitude, $decimals), 'lng' => round((float) $p->longitude, $decimals), 'precision' => $mode, 'radio_m' => $mode === 'exacta' ? null : 750];
     }
 
     private function slug(Property $p): string
