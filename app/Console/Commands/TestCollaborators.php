@@ -27,6 +27,7 @@ use App\Models\WhatsAppLine;
 use App\Modules\ClartoModules;
 use App\Tarmio\TarmioTask;
 use Filament\Facades\Filament;
+use Filament\Navigation\NavigationManager;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Http\Kernel;
@@ -564,6 +565,14 @@ final class TestCollaborators extends Command
         $html = (string) $page->getContent();
         $this->check('menú · «Buscar en el menú» arriba del menú lateral de /admin, con sus pantallas', $page->getStatusCode() === 200 && str_contains($html, 'cl-navsearch')
             && str_contains($html, e(__('Search the menu', [], 'es'))) && str_contains($html, 'colaboradores'), $this->describe($page));
+        $this->check('manual · la ruta en negrita «Contactos → Colaboradores…» enlaza a la pantalla, y su apartado lleva «Ir a…»',
+            preg_match('#<a href="[^"]*/admin/'.$teamA->id.'/colaboradores" class="cl-manual__screen"><strong>Contactos → Colaboradores#u', $html) === 1
+            && preg_match('#class="cl-manual__go"><a href="[^"]*/admin/'.$teamA->id.'/colaboradores">#', $html) === 1);        $fake = [PanelScreens::entry('Albaranes', 'Venta y alquiler', '/a'), PanelScreens::entry('Valoraciones automáticas', 'Contactos', '/v1'),
+            PanelScreens::entry('Valoraciones automáticas', 'Ajustes de la plataforma', '/v2')];
+        $linked = UserManual::linkScreens('<p>pestaña <strong>Albaranes</strong>, menú <strong>Albaranes</strong>, <strong>Ajustes de la plataforma → Valoraciones automáticas</strong>, <strong>Venta y alquiler → Nada</strong></p>', $fake);
+        $this->check('manual · una negrita suelta no se enlaza (pestaña), «menú **X**» y las rutas sí, en su grupo',
+            str_contains($linked, 'pestaña <strong>Albaranes</strong>') && str_contains($linked, 'menú <a href="/a"')
+            && str_contains($linked, '<a href="/v2" class="cl-manual__screen"><strong>Ajustes') && str_contains($linked, '<strong>Venta y alquiler → Nada</strong>'), $linked);
         $this->actAs($collaborator);
         $this->check('menú · panel de colaboradores: sin buscador (menú corto)', ! str_contains((string) $this->get('/colaboradores/manual')->getContent(), 'cl-navsearch'));
 
@@ -713,6 +722,7 @@ final class TestCollaborators extends Command
     {
         $request = Request::create($uri, 'GET', server: array_filter(['HTTP_ACCEPT' => $json ? 'application/json' : null, 'HTTP_ACCEPT_LANGUAGE' => $language]));
         $request->setUserResolver(fn ($guard = null) => auth()->guard($guard === 'sanctum' ? 'web' : $guard)->user());
+        app()->forgetInstance(NavigationManager::class);   // a fresh menu per request, as a real one gets
         try {
             return app(Kernel::class)->handle($request);
         } finally {
