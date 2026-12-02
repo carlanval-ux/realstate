@@ -313,6 +313,14 @@ final class TestClartoModules extends Command
             $calls[0] === 'es' && $property->refresh()->description === $answers['es']['description'] && $text('es', PropertyText::APPROVED)?->source === PropertyText::SOURCE_AUTO
             && $text('es', PropertyText::APPROVED)?->seo_title === $answers['es']['seo_title'] && in_array('va', $calls, true)
             && str_contains($sent, 'SEO') && str_contains($sent, 'reescríbelo') && PropertyTextWriter::importedOriginal($property) === null);
+        $this->check('el redactor tiene un límite claro: otra redacción sin inventar contenido, también al traducir, y el tipo exacto del inmueble',
+            substr_count($sent, 'LÍMITE ESTRICTO') >= 2 && str_contains($sent, 'nunca añadir contenido') && str_contains($sent, 'tipo exacto') && ! str_contains($sent, 'sinónimos'));
+        $calls = [];
+        \Illuminate\Support\Facades\Artisan::call('clarto:reescribir-anuncios', ['--colaborador' => 999999]);
+        $first = \Illuminate\Support\Facades\Artisan::output();
+        \Illuminate\Support\Facades\Artisan::call('clarto:reescribir-anuncios', ['--colaborador' => 999999]);
+        $this->check('«clarto:reescribir-anuncios» rehace una sola vez los textos del redactor con las reglas nuevas', str_contains($first, $property->reference())
+            && ($calls[0] ?? null) === 'es' && str_contains(\Illuminate\Support\Facades\Artisan::output(), 'Reescritos: 0'), $first);
         // Complete or nothing: the credits run out at the Valencian; nothing is published and the job comes back in 12 h
         // (15 min the first time); the next try only asks for what was missing and publishes the whole listing.
         $property->forceFill(['description' => $property->description.' Cambio para la prueba de anuncio completo.'])->saveQuietly();

@@ -204,9 +204,7 @@ final class AutoPublish implements ShouldQueue
     public static function staleTexts(Property $property): bool
     {
         $town = $property->city?->name;
-        $es = PropertyText::query()->where('property_id', $property->getKey())->where('locale', 'es')->where('status', PropertyText::APPROVED)->first();
-        if ($es?->source !== PropertyText::SOURCE_AUTO || trim((string) $es->description) !== trim((string) $property->description)
-            || Cache::get(self::RELOCATED.$property->getKey()) === self::placeAndType($property)) {
+        if (! self::writerOwnsTexts($property) || Cache::get(self::RELOCATED.$property->getKey()) === self::placeAndType($property)) {
             return false;
         }
         $text = fn (string $t): string => Str::lower(Str::ascii($t));
@@ -228,15 +226,36 @@ final class AutoPublish implements ShouldQueue
      */
     private static function relocate(Property $property): void
     {
+        if (! Cache::has(self::AI_PAUSED) && self::staleTexts($property) && self::rewrite($property, 'textos_reubicados')) {
+            Cache::put(self::RELOCATED.$property->getKey(), self::placeAndType($property), now()->addMonth());
+        }
+    }
+
+    /** The public texts are still the writer's own: published by it (ia-auto) and nobody edited them since. */
+    public static function writerOwnsTexts(Property $property): bool
+    {
+        $es = PropertyText::query()->where('property_id', $property->getKey())->where('locale', 'es')->where('status', PropertyText::APPROVED)->first();
+
+        return $es?->source === PropertyText::SOURCE_AUTO && trim((string) $es->description) === trim((string) $property->description);
+    }
+
+    /**
+     * The writer's texts written again from the collaborator's description, put back in memory only: autoTranslate then
+     * takes the listing as not rewritten yet, rewrites and translates it and saves only its own result; when the AI fails
+     * nothing is saved (the quota pauses the AI for an hour). Callers check writerOwnsTexts() first. True when published.
+     */
+    public static function rewrite(Property $property, string $event): bool
+    {
         $original = data_get(ImportedProperty::query()->where('property_id', $property->getKey())->value('data'), 'description');
-        if (! is_string($original) || blank($original) || Cache::has(self::AI_PAUSED) || ! self::staleTexts($property)) {
-            return;
+        if (! is_string($original) || blank($original)) {
+            return false;
         }
         $property->description = $original;
         try {
             if (in_array('es', PropertyTextWriter::make()->autoTranslate($property), true)) {
-                Cache::put(self::RELOCATED.$property->getKey(), self::placeAndType($property), now()->addMonth());
-                Collaborator::log($property, 'textos_reubicados', ['municipio' => $property->city?->name, 'zona' => $property->district?->name, 'tipo' => $property->property_type]);
+                Collaborator::log($property, $event, ['municipio' => $property->city?->name, 'zona' => $property->district?->name, 'tipo' => $property->property_type]);
+
+                return true;
             }
         } catch (AiQuotaExceeded $e) {
             Cache::put(self::AI_PAUSED, true, now()->addHour());
@@ -245,6 +264,8 @@ final class AutoPublish implements ShouldQueue
         } finally {
             $property->refresh();
         }
+
+        return false;
     }
 
     private static function photosReady(Property $property): bool

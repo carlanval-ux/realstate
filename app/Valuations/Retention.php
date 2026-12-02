@@ -88,6 +88,9 @@ final class Retention
                 self::expireConsent($r, $dryRun, $n);
             }
         }
+        // «Vende en menos de 30 días» (SellerLeads): the same 24 months; after that only GHL keeps the person, as its owner.
+        $old = SellerLead::query()->where('created_at', '<', $dataCutoff);
+        $n['vendedores_borrados'] = $dryRun ? $old->count() : $old->delete();
 
         return $n;
     }
