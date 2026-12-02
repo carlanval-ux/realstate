@@ -719,7 +719,27 @@ final class TestCollaboratorImport extends Command
         $orphan = PhotoCleanup::query()->create(['team_id' => $a->team_id, 'property_id' => $a->id, 'media_document_id' => $orphanDoc->id,
             'collaborator_id' => $inmo->id, 'status' => PhotoCleanup::PENDING]);
         PhotoCleanup::query()->whereKey($orphan->id)->update(['updated_at' => now()->subHours(2)]);
+        // One cut mid-photo by a restart («processing» two hours ago) and one cleaned while the box was off («ready»).
+        $extra = function (string $name, string $status) use ($a, $inmo): PhotoCleanup {
+            $path = 'inmuebles/importados/'.$inmo->id.'/'.$name.'.jpg';
+            Storage::disk('public')->put($path, $this->photo('https://img.colaborador-ficticio.test/fic-a1-'.$name.'.jpg'));
+            $doc = MediaDocument::query()->create(['team_id' => $a->team_id, 'property_id' => $a->id, 'kind' => 'photo', 'path' => $path,
+                'sort_order' => 96, 'metadata' => ['origen' => 'https://img.colaborador-ficticio.test/fic-a1-'.$name.'.jpg']]);
+
+            return PhotoCleanup::query()->create(['team_id' => $a->team_id, 'property_id' => $a->id, 'media_document_id' => $doc->id,
+                'collaborator_id' => $inmo->id, 'status' => $status]);
+        };
+        $cut = $extra('cortada', PhotoCleanup::PROCESSING);
+        PhotoCleanup::query()->whereKey($cut->id)->update(['updated_at' => now()->subHours(2)]);
+        $settings->forceFill(['auto_publish' => false])->save();
+        $waiting = $extra('en-espera', PhotoCleanup::PENDING);
+        WatermarkRemoval::process($waiting);
+        $readyWhileOff = $waiting->refresh()->status === PhotoCleanup::READY;
+        $settings->forceFill(['auto_publish' => true])->save();
         AutoPublish::sweep($settings->refresh());
+        $this->check('publicar automáticamente: tras la importación, lo que quedó «listo» con la casilla apagada se aprueba y lo cortado a medias por un reinicio se vuelve a limpiar',
+            $readyWhileOff && $waiting->refresh()->status === PhotoCleanup::APPROVED && $cut->refresh()->status === PhotoCleanup::APPROVED,
+            "en espera {$waiting->status}, cortada {$cut->status} {$cut->error}");
         $this->check('publicar automáticamente: una limpieza que se quedó «pendiente» sin su trabajo se vuelve a encolar tras la importación y termina',
             $orphan->refresh()->status === PhotoCleanup::APPROVED, (string) $orphan->status.' '.$orphan->error);
         AutoPublish::dispatchIfDraft($a->refresh());   // through the queue, as the photo cleanup does
