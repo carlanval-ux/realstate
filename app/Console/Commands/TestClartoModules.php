@@ -448,7 +448,8 @@ final class TestClartoModules extends Command
             'suelos' => ['baldosa'], 'certificado' => 'si', 'certificado_tipo' => 'consumo', 'calefaccion' => ['radiadores'], 'energia_fuente' => ['bomba_calor']] as $key => $value) {
             $form->set('data.characteristics.'.$key, $value);
         }
-        $form->set('data.area_sqft', 269)->set('data.year_built', 2005)->set('data.energy_rating', 'E')->call('save');
+        $form->set('data.area_sqft', 269)->set('data.year_built', 2005)->set('data.energy_rating', 'E')
+            ->set('data.clarto_featured', true)->set('data.clarto_tags', ['especial-inversores'])->call('save');
         $property->refresh();
         $stored = (array) $property->characteristics;
         $this->check('ficha del inmueble: pestaña «Detalles» con los dos grupos, como en la web',
@@ -457,6 +458,11 @@ final class TestClartoModules extends Command
             $form->errors()->isEmpty() && ($stored['tipologia'] ?? null) === 'chalet_pareado' && ($stored['calefaccion'] ?? null) === ['radiadores']
             && ! array_key_exists('orientacion', $stored) && $property->epc === null && (int) $property->year_built === 2005 && $property->energy_rating === 'E'
             && (int) $property->bedrooms === 3, json_encode([$form->errors()->toArray(), $stored, $property->epc]));
+        $this->check('guardar la ficha: «Destacado» y «Etiquetas en la web» se guardan (Textos públicos)',
+            (bool) $property->clarto_featured && $property->clarto_tags === 'especial-inversores', json_encode([$property->clarto_featured, $property->clarto_tags]));
+        $form->set('data.clarto_featured', false)->set('data.clarto_tags', [])->call('save');
+        $property->refresh();
+        $this->check('y se quitan igual (sin destacado ni etiquetas)', ! $property->clarto_featured && $property->clarto_tags === null, json_encode([$property->clarto_featured, $property->clarto_tags]));
 
         // Public catalog: the «Detalles» section in four languages; empty details never go out.
         $property->forceFill(['characteristics' => $stored + ['orientacion' => ['inventada']]])->saveQuietly();   // an unknown option is never shown
