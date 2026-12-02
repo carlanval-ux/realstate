@@ -25,7 +25,7 @@ return [
     'web_ficha' => env('CATALOGO_WEB_FICHA', 'https://clarto.es/inmuebles/{ref}'),
 
     // Web labels a listing can carry (owner, 02/12/2026), offered as catalog filter; names in lang/*/catalogo.php «etiqueta».
-    'etiquetas' => ['especial-inversores'],
+    'etiquetas' => ['especial-inversores', 'con-inquilinos'],
 
     // Location precision exposed publicly: "zona" (no coordinates), "aproximada"
     // (coordinates rounded to ~1 km) or "exacta".
