@@ -65,10 +65,30 @@ panel en esa pestaña; **Nueva conversación** la borra. En el móvil se abre a 
 3. Pestaña **Textos públicos → Español**: **Título** y **Descripción larga** (lo que verá el cliente). Ver apartado 4.
 4. Pestaña **Dirección y datos legales**: la **dirección** es obligatoria pero **nunca se publica**; en la web solo se ve
    la zona. Elija **Provincia**, **Municipio** y **Barrio/zona**: es lo que usan los filtros de la web.
-5. Pestaña **Precio y características**: **precio**, **dormitorios**, **baños** y **Superficie construida (m²)**.
-6. Pestaña **Descripción**: **Notas internas**, que solo ve el equipo.
-7. Pulse **Crear**. El inmueble nace como **Borrador**: todavía no se ve en la web.
-8. Vuelva a abrirlo y añada las fotos (apartado 3).
+5. Pestaña **Precio y características**: **precio** y moneda.
+6. Pestaña **Detalles**: dormitorios, baños, superficies y el resto de datos del inmueble (ver «Detalles del inmueble»).
+7. Pestaña **Descripción**: **Notas internas**, que solo ve el equipo.
+8. Pulse **Crear**. El inmueble nace como **Borrador**: todavía no se ve en la web.
+9. Vuelva a abrirlo y añada las fotos (apartado 3).
+
+### Detalles del inmueble
+
+La pestaña **Detalles** tiene los mismos dos bloques que la ficha de la web:
+
+* **Detalles de la propiedad**: tipo de propiedad (piso, ático, bajo, chalet pareado…), dormitorios, habitaciones en
+  total, baños, salones, planta, número de plantas, plazas de garaje y de aparcamiento, superficie construida, útil y de
+  la parcela, distribución de la cocina, amueblamiento, acristalamiento y material de los marcos de las ventanas,
+  recepción de TV, conexión a Internet, suelos, orientación y estado de conservación.
+* **Información sobre eficiencia energética**: año de construcción, clase energética (A–G, sale en la web con su
+  color), certificado disponible y su tipo, consumo, clase y valor de emisiones, tipo de calefacción y fuente de energía.
+
+Casi todos se eligen de una lista; algunos admiten varias opciones (por ejemplo, la fuente de energía). Ninguno es
+obligatorio: **lo que se deja vacío no sale en la web**. La web los muestra traducidos al inglés, turco y valenciano.
+La IA que redacta los textos usa estos datos tal como están, sin añadir nada.
+
+Debajo, la web pone **«Ubicación: municipio, comunidad autónoma»** (por ejemplo «Ubicación: Sagunto, Comunidad
+Valenciana») y, si lo escribe, el **Texto sobre la zona** (pestaña **Textos públicos → Español**). Es opcional y se
+traduce como los demás textos. Escriba solo lo que sepa de la zona: la IA no lo inventa.
 
 La **referencia** (por ejemplo **CL-2026-00012**) la pone el panel. Úsela al hablar con clientes: aparece en la web, en
 WhatsApp y en las solicitudes de visita.
@@ -380,8 +400,11 @@ el **Documento de la autorización** (PDF o imagen), que se guarda en privado.
 * Las fotos siguen el orden del anuncio (la primera es la portada). Las que suba el equipo se conservan, detrás.
 * Si un anuncio desaparece del origen, el inmueble pasa a **Retirado** (no se borra). Si el anuncio vuelve, el
   inmueble vuelve a **Borrador**. Si el feed falla o llega vacío, no se retira nada.
-* Lo que no tiene campo propio (superficie útil, planta, IBI, textos originales…) está en la pestaña **Colaboradores**
-  del inmueble, bloque **Datos importados del colaborador**. El inglés y el turco llegan como borrador.
+* Lo que el anuncio dice de superficie útil y de parcela, planta, orientación, estado, cocina, amueblamiento, ventanas,
+  suelos, TV, Internet, calefacción y certificado energético rellena la pestaña **Detalles**. Si el equipo cambia un
+  detalle, la importación solo lo vuelve a escribir cuando cambia en el anuncio del colaborador.
+* El resto (IBI, textos originales…) y el dato tal como venía están en la pestaña **Colaboradores** del inmueble,
+  bloque **Datos importados del colaborador**. El inglés y el turco llegan como borrador.
 * Nunca se copian datos personales del propietario ni de la agencia.
 * **Puede difundirse en portales externos** viene desactivado. Si lo activa, el equipo puede enviar esos inmuebles a
   pisos.com, siempre como inmuebles de CLARTO.

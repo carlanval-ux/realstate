@@ -24,6 +24,7 @@ final class EditProperty extends EditRecord
     {
         $user = auth()->user();
         abort_unless($user?->current_team_id === $record->team_id, 403);
+        $data = \App\Support\PropertyDetails::fromForm($data, $record);   // CLARTO «Detalles»: stored without the empty fields
 
         return app(UpdatePropertyAction::class)->handle(
             $record->team_id,

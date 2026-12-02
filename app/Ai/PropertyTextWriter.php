@@ -8,6 +8,7 @@ use App\Ai\Contracts\TextCompleter;
 use App\Http\Controllers\CatalogoController;
 use App\Models\PropertyText;
 use App\Modules\ClartoModules;
+use App\Support\PropertyDetails;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Liberu\RealEstate\Properties\Models\Property;
@@ -63,7 +64,7 @@ final class PropertyTextWriter
             'Provincia' => $p->region?->name,
             'Características' => $features ?: null,
             'Plaza de garaje' => $p->has_parking ? 'sí' : null,
-        ], fn ($v): bool => filled($v));
+        ], fn ($v): bool => filled($v)) + PropertyDetails::facts($p);   // «Detalles»: planta, cocina, calefacción… only when filled
     }
 
     /**
@@ -96,8 +97,11 @@ final class PropertyTextWriter
 
         $answer = $this->client->complete('writing', $system, $user);
         $fields = self::parse($answer['content']);
+        $notes = self::check($facts, $fields);
+        // The text about the area is written by a person (the AI only translates it): kept as it is.
+        $fields['zone_text'] = PropertyText::resolve($property, 'es')['values']['zone_text'];
 
-        return ['fields' => $fields, 'model' => $answer['model'], 'notes' => self::check($facts, $fields)];
+        return ['fields' => $fields, 'model' => $answer['model'], 'notes' => $notes];
     }
 
     /**
@@ -114,7 +118,7 @@ final class PropertyTextWriter
             .'No añadas ni quites información sobre el inmueble. Usa un registro profesional y natural para un comprador o inquilino nativo'
             .($locale === 'tr' ? ', con ortografía turca correcta (ı, İ, ş, ğ, ç, ö, ü) y tratamiento formal' : '')
             .($locale === 'va' ? ', con las formas valencianas (per exemple «este», «eixir», «vosté», «habitacions») y no las del catalán central' : '')
-            .'. Responde solo con un objeto JSON con las mismas claves (title, summary, description, seo_title, seo_description); deja null las que lleguen vacías.';
+            .'. zone_text (texto sobre la zona) se traduce fielmente, sin añadir nada. Responde solo con un objeto JSON con las mismas claves (title, summary, description, seo_title, seo_description, zone_text); deja null las que lleguen vacías.';
 
         $answer = $this->client->complete('translation', $system, json_encode(array_intersect_key($spanish, array_flip(PropertyText::FIELDS)), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
         $fields = self::parse($answer['content']);
@@ -330,7 +334,7 @@ final class PropertyTextWriter
         }
 
         $approved = PropertyText::query()->firstOrNew(['property_id' => $property->getKey(), 'locale' => $locale, 'status' => PropertyText::APPROVED]);
-        $fields = $locale === 'es' ? ['summary', 'seo_title', 'seo_description'] : PropertyText::FIELDS;
+        $fields = $locale === 'es' ? ['summary', 'seo_title', 'seo_description', 'zone_text'] : PropertyText::FIELDS;
         $approved->fill($draft->only($fields) + ['source' => PropertyText::SOURCE_MANUAL, 'model' => $draft->model, 'review_required_at' => null, 'notes' => null])->save();
         $draft->delete();
     }
@@ -398,7 +402,7 @@ final class PropertyTextWriter
             throw new AiUnavailable(__('The model did not return the expected format. Try again or choose another model.'));
         }
 
-        $limits = ['title' => 255, 'summary' => 500, 'description' => 5000, 'seo_title' => 70, 'seo_description' => 170];
+        $limits = ['title' => 255, 'summary' => 500, 'description' => 5000, 'seo_title' => 70, 'seo_description' => 170, 'zone_text' => 2000];
         $out = [];
         foreach ($limits as $field => $max) {
             $value = $data[$field] ?? null;

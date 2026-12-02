@@ -249,6 +249,12 @@ final class TestCollaboratorImport extends Command
             && ($extra['Orientación'] ?? '') === 'Sur' && ($extra['Estado de conservación'] ?? '') === 'Buen estado' && ($extra['IBI'] ?? '') === '420,00 €/año'
             && ($extra['Heating type'] ?? '') === 'Gas natural' && str_contains((string) ($extra['Descripciones en otros idiomas']['de'] ?? ''), 'Fiktive Villa'),
             json_encode($extra, JSON_UNESCAPED_UNICODE));
+        $details = (array) $a?->characteristics;
+        $this->check('«Detalles» del inmueble rellenos con lo que trae el feed (tipo, útil, parcela, planta, orientación, estado, amueblado, energía, certificado), sin inventar el resto',
+            ($details['tipologia'] ?? null) === 'chalet_independiente' && (float) ($details['superficie_util'] ?? 0) === 150.0 && (float) ($details['superficie_parcela'] ?? 0) === 800.0
+            && ($details['planta'] ?? null) === '3' && ($details['orientacion'] ?? null) === ['sur'] && ($details['estado'] ?? null) === 'buen_estado'
+            && ($details['amueblado'] ?? null) === 'amueblado' && ($details['energia_fuente'] ?? null) === ['gas_natural'] && ($details['certificado'] ?? null) === 'si'
+            && ! array_key_exists('cocina', $details) && ! array_key_exists('calefaccion', $details), json_encode($details, JSON_UNESCAPED_UNICODE));
         $en = PropertyText::query()->where('property_id', $a?->id)->where('locale', 'en')->first();
         $this->check('descripción en cada idioma: inglés como traducción en BORRADOR (la web solo lee aprobadas)', $en?->status === PropertyText::DRAFT
             && $en?->title === 'Fictitious villa with pool' && str_contains((string) $en?->description, 'Fictitious villa') && ! str_contains((string) $en?->description, '600 123 456'));
@@ -285,14 +291,17 @@ final class TestCollaboratorImport extends Command
             && $order->pluck('sort_order')->all() === range(1, 13), json_encode($r['counts']).' '.json_encode($originsNow));
 
         // 5. Staff edits the title of A; the source changes A's price and drops B.
-        $a->forceFill(['title' => 'Título revisado por el equipo'])->save();
-        $this->feed = str_replace(['<price>250000</price>', '<ref>FIC-B2</ref>'], ['<price>239000</price>', '<ref>FIC-B2-NO</ref>'], $this->fixture('kyero.xml'));
+        $a->forceFill(['title' => 'Título revisado por el equipo', 'characteristics' => ['cocina' => 'office', 'planta' => '4'] + (array) $a->characteristics])->save();
+        $this->feed = str_replace(['<price>250000</price>', '<ref>FIC-B2</ref>', '<orientation>Sur</orientation>'], ['<price>239000</price>', '<ref>FIC-B2-NO</ref>', '<orientation>Noreste</orientation>'], $this->fixture('kyero.xml'));
         $this->feed = (string) preg_replace('~<property>\s*<id>102</id>.*?</property>~s', '', $this->feed);
         $r = CollaboratorImports::run($import);
         $a->refresh();
         $b->refresh();
         $this->check('cambio en origen: se actualiza el precio y se respeta el título editado por el equipo', (float) $a->price === 239000.0 && $a->title === 'Título revisado por el equipo'
             && $r['counts']['actualizados'] === 1, json_encode($r['counts']));
+        $this->check('«Detalles»: se actualiza solo lo que cambió en el origen (orientación) y se respetan los del equipo (cocina, planta)',
+            ($a->characteristics['orientacion'] ?? null) === ['noreste'] && ($a->characteristics['cocina'] ?? null) === 'office' && ($a->characteristics['planta'] ?? null) === '4'
+            && (float) ($a->characteristics['superficie_parcela'] ?? 0) === 800.0, json_encode($a->characteristics));
         $this->check('anuncio desaparecido: «retirado» (inmueble retirado, nunca borrado)', $r['counts']['retirados'] === 1 && ImportedProperty::query()->find($rows['FIC-B2']->id)?->status === 'retirado'
             && $b->status?->value === 'withdrawn' && ! $b->trashed() && Property::withTrashed()->whereKey($ids)->whereNotNull('deleted_at')->count() === 0);
         $this->check('el cambio queda en la auditoría con valor anterior y nuevo', DB::table('activity_log')->where('event', 'importacion_actualizado')->where('subject_id', $a->id)
@@ -376,6 +385,10 @@ final class TestCollaboratorImport extends Command
             && ($wExtra['Planta'] ?? '') === '2ª' && ($wExtra['Orientación'] ?? '') === 'Este' && ($wExtra['Superficie útil'] ?? '') === '75 m²'
             && ($wExtra['IBI'] ?? '') === '300,00 €/año' && ($wExtra['Carpintería exterior'] ?? '') === 'Aluminio con climalit',
             json_encode([$w1?->only(['features', 'energy_rating', 'epc', 'service_charge']), $wExtra], JSON_UNESCAPED_UNICODE));
+        $wDetails = (array) $w1?->characteristics;
+        $this->check('web: la tabla de datos rellena los «Detalles» (planta, orientación, útil, carpintería de aluminio con doble acristalamiento)',
+            ($wDetails['planta'] ?? null) === '2' && ($wDetails['orientacion'] ?? null) === ['este'] && (float) ($wDetails['superficie_util'] ?? 0) === 75.0
+            && ($wDetails['carpinteria'] ?? null) === 'aluminio' && ($wDetails['acristalamiento'] ?? null) === 'doble', json_encode($wDetails, JSON_UNESCAPED_UNICODE));
         $wEn = PropertyText::query()->where('property_id', $w1?->id)->where('locale', 'en')->first();
         $wAll = json_encode([$w1?->toArray(), $wExtra, $wEn?->toArray()], JSON_UNESCAPED_UNICODE);
         $this->check('web: versión en inglés (hreflang) como borrador; nada del propietario ni de la agencia', $wEn?->status === PropertyText::DRAFT

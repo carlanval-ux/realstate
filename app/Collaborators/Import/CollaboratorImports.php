@@ -9,6 +9,7 @@ use App\Collaborators\Collaborator;
 use App\Collaborators\CollaboratorProperty;
 use App\Models\PropertyText;
 use App\Support\PropertyReferences;
+use App\Support\PropertyDetails;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
@@ -232,6 +233,11 @@ final class CollaboratorImports
         $previous = $row->data ?? [];
         $same = fn ($a, $b): bool => json_encode(is_float($a) || is_int($a) ? (float) $a : $a) === json_encode(is_float($b) || is_int($b) ? (float) $b : $b);
         $changed = array_filter($values, fn ($v, string $k): bool => ! array_key_exists($k, $previous) || ! $same($previous[$k], $v), ARRAY_FILTER_USE_BOTH);
+        if (isset($changed['characteristics'])) {   // only the details that changed at the source; staff's other details stay
+            $before = (array) ($previous['characteristics'] ?? []);
+            $changed['characteristics'] = array_merge((array) $property->characteristics,
+                array_filter($values['characteristics'], fn ($v, string $k): bool => ! $same($before[$k] ?? null, $v), ARRAY_FILTER_USE_BOTH));
+        }
         $old = $row->extra ?? [];
         $extraChanged = array_values(array_filter(array_unique([...array_keys($old), ...array_keys($extra)]), fn ($k): bool => ! $same($old[$k] ?? null, $extra[$k] ?? null)));
         if ($extraChanged !== []) {
@@ -454,6 +460,7 @@ final class CollaboratorImports
             'features' => $features ?: null,
             'has_parking' => in_array('Garaje', $features, true) ? true : null,
             'service_charge' => self::number($l['comunidad'] ?? null),
+            'characteristics' => PropertyDetails::fromListing($l) ?: null,   // «Detalles»: planta, parcela, cocina, calefacción… what the listing states
             'address' => Str::limit(implode(', ', array_filter([$street, $street ? null : $zone, $town])) ?: __('importacion.no_location'), 250, ''),
             'postal_code' => preg_match('/\b\d{5}\b/', (string) ($l['cp'] ?? ''), $cp) ? $cp[0] : null,
             'latitude' => $lat,

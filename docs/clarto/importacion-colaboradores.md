@@ -56,7 +56,8 @@ idealista/OpenNavigator no se incluye como formato propio: su XML se importa con
    | Descripción y título | Castellano en la ficha; **inglés y turco como traducciones en BORRADOR** (`clarto_property_texts`, fuente `importado`; la web solo lee aprobadas; nunca se pisa un texto del equipo) |
    | Fotos | **Todas, a su mayor resolución**, en el orden del anuncio (la 1.ª es la portada) |
    | Planos · vídeos YouTube/Vimeo · visita virtual | Documentos `floorplan` (descargados) · `video` (enlace) · `virtual_tour_url` |
-   | Lo demás: superficie útil y de parcela, planta, orientación, estado, IBI, otros idiomas, otros vídeos/visitas, cualquier otro dato | **«Otros datos»** (`clarto_imported_properties.extra`), visibles en la pestaña «Colaboradores» de la ficha del inmueble (bloque «Datos importados del colaborador») |
+   | Superficie útil y de parcela, planta, plantas, plazas, orientación, estado, cocina, amueblado, ventanas, suelos, TV, Internet, calefacción, fuente de energía, certificado | **«Detalles»** (`characteristics`, lista cerrada de `App\Support\PropertyDetails`, ver [detalles-inmueble.md](detalles-inmueble.md)). Solo lo que el anuncio dice; una lectura posterior solo reescribe los detalles que cambiaron en el origen |
+   | Lo demás: IBI, otros idiomas, otros vídeos/visitas, cualquier otro dato (y el valor tal como venía) | **«Otros datos»** (`clarto_imported_properties.extra`), visibles en la pestaña «Colaboradores» de la ficha del inmueble (bloque «Datos importados del colaborador») |
 
    - Feed Kyero: todos los elementos v3 y **cualquier otro elemento** del `<property>` se lee por su nombre
      (`floor`, `orientation`, `community_fees`, `ibi`…). Feed genérico: los campos sin correspondencia también se leen

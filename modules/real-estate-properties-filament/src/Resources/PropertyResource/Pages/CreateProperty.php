@@ -17,6 +17,7 @@ final class CreateProperty extends CreateRecord
     {
         $user = auth()->user();
         abort_unless($user?->current_team_id !== null, 403);
+        $data = \App\Support\PropertyDetails::fromForm($data);   // CLARTO «Detalles»: without the empty fields
 
         return app(CreatePropertyAction::class)->handle(
             $user->current_team_id,

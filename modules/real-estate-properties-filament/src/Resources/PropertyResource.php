@@ -119,6 +119,7 @@ final class PropertyResource extends Resource
                                 ->nullable(),
                         ]),
                 ]),
+                \App\Filament\PropertyDetailsTab::tab(),   // CLARTO: «Detalles» (dormitorios, superficies, planta, cocina, energía…) as on the website
                 // CLARTO: title, descriptions and SEO in es/en/tr (App\Filament\PropertyPublicTexts).
                 \App\Filament\PropertyPublicTexts::tab(),
                 \App\Filament\PropertyPhotos::tab(),
@@ -157,16 +158,6 @@ final class PropertyResource extends Resource
                         ->schema([
                             TextInput::make('price')->label(__('filament.property.fields.price'))->numeric()->minValue(0),
                             TextInput::make('currency')->label(__('filament.property.fields.currency'))->length(3)->default(config('app.currency', 'GBP')),
-                            TextInput::make('bedrooms')->label(__('filament.property.fields.bedrooms'))->numeric()->minValue(0),
-                            TextInput::make('bathrooms')->label(__('filament.property.fields.bathrooms'))->numeric()->minValue(0),
-                            TextInput::make('reception_rooms')->label(__('filament.property.fields.reception_rooms'))->numeric()->minValue(0),
-                            TextInput::make('area_sqft')->label('Superficie construida (m²)')->numeric()->minValue(0),
-                            TextInput::make('year_built')
-                                ->label(__('filament.property.fields.year_built'))
-                                ->numeric()
-                                ->minValue(Property::EARLIEST_YEAR_BUILT)
-                                ->maxValue(Property::latestYearBuilt())
-                                ->helperText(Property::yearBuiltMessage()),
                         ]),
                 ]),
                 Tab::make(__('filament.property.sections.energy'))->schema([
@@ -174,7 +165,6 @@ final class PropertyResource extends Resource
                         ->description(__('filament.property.sections.energy_description'))
                         ->columns(3)
                         ->schema([
-                            TextInput::make('energy_rating')->label(__('filament.property.fields.energy_rating'))->maxLength(10),
                             TextInput::make('energy_score')->label(__('filament.property.fields.energy_score'))->numeric()->minValue(0)->maxValue(100),
                             TextInput::make('walkability_score')->label(__('filament.property.fields.walkability_score'))->numeric()->minValue(0)->maxValue(100),
                             TextInput::make('transit_score')->label(__('filament.property.fields.transit_score'))->numeric()->minValue(0)->maxValue(100),

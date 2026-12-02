@@ -191,7 +191,7 @@ final class ClartoServiceProvider extends ServiceProvider
             }
         });
         PropertyText::saved(function (PropertyText $text): void {
-            if ($text->locale === 'es' && $text->status === PropertyText::APPROVED && $text->wasChanged(['summary', 'seo_title', 'seo_description'])) {
+            if ($text->locale === 'es' && $text->status === PropertyText::APPROVED && $text->wasChanged(['summary', 'seo_title', 'seo_description', 'zone_text'])) {
                 PropertyText::flagTranslationsForReview($text->property_id);
                 if (($property = $text->property) !== null && \App\Ai\TranslatePropertyTexts::wanted($property)) {
                     \App\Ai\TranslatePropertyTexts::dispatch($property->getKey())->delay(now()->addMinute());
