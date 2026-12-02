@@ -1001,8 +1001,12 @@ final class TestCollaboratorImport extends Command
         $c = (array) $p1?->characteristics;
         $expected = ['ascensor' => 'no', 'balcon' => 'no', 'terraza' => 'si', 'jardin' => 'no', 'patio' => 'si', 'aire_acondicionado' => 'no', 'puerta_blindada' => 'si',
             'domotica' => 'no', 'parking' => 'no', 'tipo_via' => 'calle', 'trastero' => 'no', 'primera_linea_mar' => 'no', 'piscina_comunitaria' => 'no', 'piscina_privada' => 'no',
-            'conserje' => 'no', 'estado' => 'segunda_mano', 'certificado' => 'en_tramite', 'orientacion' => ['noreste'], 'calefaccion' => ['individual'], 'energia_fuente' => ['propano']];
-        $this->check('red nacional: los detalles de la ficha (características del inmueble y de la finca, «No» incluido; vía, orientación, estado, calefacción, combustible, certificado en trámite por «999»)',
+            'conserje' => 'no', 'estado' => 'segunda_mano', 'certificado' => 'en_tramite', 'orientacion' => ['noreste'], 'calefaccion' => ['individual'], 'energia_fuente' => ['propano'],
+            // and what only its data holds (owner, 02/12/2026: «cuanto más, mejor»)
+            'armarios_empotrados' => 'si', 'cocina_equipada' => 'si', 'cocina' => 'office', 'suelos' => ['terrazo'], 'amueblado' => 'sin_amueblar', 'suite_con_bano' => 'no', 'lavadero' => 'no',
+            'barbacoa' => 'no', 'salida_humos' => 'no', 'alarma' => 'no', 'videoportero' => 'no', 'vigilancia' => 'no', 'puerta_automatica' => 'no', 'zonas_comunes' => 'no',
+            'zona_deportiva' => 'no', 'zona_infantil' => 'no', 'placas_solares' => 'no'];
+        $this->check('red nacional: todos los datos de la ficha (características del inmueble y de la finca, «No» incluido; vía, orientación, estado, calefacción, combustible, certificado en trámite por «999»; armarios, cocina equipada, suite, zonas comunes, videoportero…)',
             array_intersect_key($c, $expected) == $expected, json_encode(array_diff_assoc(array_map('json_encode', $expected), array_map('json_encode', array_intersect_key($c, $expected))) + ['tiene' => $c], JSON_UNESCAPED_UNICODE));
         $public = rescue(fn () => json_decode((string) $catalog->show(\Illuminate\Http\Request::create('/api/v1/catalogo/inmuebles/'.$p1?->reference(), 'GET'), (string) $p1?->reference())->getContent(), true)['data'] ?? [], [], false);
         $finca = collect($public['detalles'] ?? [])->firstWhere('grupo', 'finca');

@@ -126,6 +126,15 @@ final class PropertyDetails
             'aire_acondicionado' => ['one', self::YES_NO],
             'puerta_blindada' => ['one', self::YES_NO],
             'domotica' => ['one', self::YES_NO],
+            // The rest of Grocasa's yes/no data (owner, 02/12/2026: «cuanto más, mejor»).
+            'armarios_empotrados' => ['one', self::YES_NO],
+            'cocina_equipada' => ['one', self::YES_NO],
+            'suite_con_bano' => ['one', self::YES_NO],
+            'lavadero' => ['one', self::YES_NO],
+            'barbacoa' => ['one', self::YES_NO],
+            'salida_humos' => ['one', self::YES_NO],
+            'alarma' => ['one', self::YES_NO],
+            'videoportero' => ['one', self::YES_NO],
         ],
         'finca' => [   // Grocasa's «Características de la finca»
             'parking' => ['one', self::YES_NO],
@@ -146,6 +155,13 @@ final class PropertyDetails
             'piscina_comunitaria' => ['one', self::YES_NO],
             'piscina_privada' => ['one', self::YES_NO],
             'conserje' => ['one', self::YES_NO],
+            'vigilancia' => ['one', self::YES_NO],
+            'puerta_automatica' => ['one', self::YES_NO],
+            'zonas_comunes' => ['one', self::YES_NO],
+            'zona_deportiva' => ['one', self::YES_NO],
+            'zona_infantil' => ['one', self::YES_NO],
+            'gastos_comunidad' => ['eur_mes', [], 'service_charge'],
+            'ibi' => ['eur_anio'],
         ],
         'energia' => [
             'anio' => ['year', [], 'year_built'],
@@ -183,6 +199,7 @@ final class PropertyDetails
                 'biomasa' => ['biomasa', 'pellet', 'biomass'],
                 'lena' => ['lena', 'firewood'],
             ]],
+            'placas_solares' => ['one', self::YES_NO],
         ],
     ];
 
@@ -211,6 +228,21 @@ final class PropertyDetails
         'piscina_comunitaria' => '/^(piscina (comunit(aria)?|compartida)|communal pool|community pool|shared pool)$/',
         'piscina_privada' => '/^(piscina privada|private pool)$/',
         'conserje' => '/^(conserje|portero|concierge|porter|doorman)$/',
+        'armarios_empotrados' => '/^(armarios? empotrados?|built-?in wardrobes?|fitted wardrobes?)$/',
+        'cocina_equipada' => '/^(cocina (equipada|amueblada)|fitted kitchen|equipped kitchen|full kitchen)$/',
+        'suite_con_bano' => '/^((dormitorio )?suite( con bano)?|en-?suite( bathroom)?)$/',
+        'lavadero' => '/^(lavadero|zona de lavado|laundry( room)?|utility room)$/',
+        'barbacoa' => '/^(barbacoa|barbecue|bbq)$/',
+        'salida_humos' => '/^(salida de humos|extraccion de humos|smoke outlet|exhaust( pipe| flue)?)$/',
+        'alarma' => '/^(alarma|sistema de alarma|security alarm|alarm( system)?)$/',
+        'videoportero' => '/^(videoportero|video ?intercom|video door ?phone)$/',
+        'vigilancia' => '/^(vigilancia( 24 ?h)?|seguridad( 24 ?h)?|vigilante|security staff|security guard)$/',
+        'puerta_automatica' => '/^(puerta (automatica|de garaje automatica)|automatic gate|electric gate)$/',
+        'zonas_comunes' => '/^(zonas? comun(es|itarias?)|communal (areas?|gardens?)|community area)$/',
+        'zona_deportiva' => '/^(zona deportiva|pista (de )?(padel|tenis)|sports? (area|facilities))$/',
+        'zona_infantil' => '/^(zona infantil|parque infantil|play ?ground|children.?s (area|play area))$/',
+        'ibi' => '/^(ibi|impuesto de bienes inmuebles|property tax)$/',
+        'placas_solares' => '/^(energia solar|placas solares|paneles solares|fotovoltaica|solar panels?|solar energy)$/',
         'cocina' => '/cocina|kitchen/',
         'amueblado' => '/amueblad|mueble|furnish/',
         'acristalamiento' => '/acristal|ventana|glazing|vidrio|cristal|window|carpinter/',   // «Carpintería: aluminio con climalit»
@@ -330,6 +362,8 @@ final class PropertyDetails
             'm2' => $number((float) $value).' m²',
             'kwh' => $number((float) $value).' kWh/m² '.self::trans('unidad.anio', $locale),
             'kg' => $number((float) $value).' kg CO₂/m² '.self::trans('unidad.anio', $locale),
+            'eur_mes' => $number((float) $value).' €/'.self::trans('unidad.mes', $locale),
+            'eur_anio' => $number((float) $value).' €/'.self::trans('unidad.anio', $locale),
             default => (string) $value,
         };
     }
@@ -439,6 +473,7 @@ final class PropertyDetails
         $out['tipologia'] = self::match('tipologia', $text($l['tipo'] ?? null), $all) ?? self::match('tipologia', $text($l['titulo'] ?? null), $all);
         $out['superficie_util'] = $number($l['m2_util'] ?? null);
         $out['superficie_parcela'] = $number($l['m2_parcela'] ?? null);
+        $out['ibi'] = $number($l['ibi'] ?? null);   // community fees go to their own column (service_charge)
         $out['planta'] = self::floor($text($l['planta'] ?? null));
         $out['orientacion'] = self::match('orientacion', $text($l['orientacion'] ?? null), $all);
         $out['estado'] = self::match('estado', $text($l['estado'] ?? null), $all);
@@ -531,7 +566,7 @@ final class PropertyDetails
     private static function read(string $key, mixed $value, string $label, array $all): mixed
     {
         [$kind, $options] = $all[$key];
-        if (in_array($kind, ['int', 'm2', 'kwh', 'kg'], true)) {
+        if (in_array($kind, ['int', 'm2', 'kwh', 'kg', 'eur_mes', 'eur_anio'], true)) {
             $n = \App\Collaborators\Import\CollaboratorImports::number(is_string($value) || is_int($value) || is_float($value) ? $value : null);
 
             return $n === null ? null : ($kind === 'int' ? (int) $n : $n);
