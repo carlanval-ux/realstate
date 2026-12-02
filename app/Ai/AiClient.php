@@ -19,8 +19,11 @@ final class AiClient implements TextCompleter
 {
     public const OPENROUTER_URL = 'https://openrouter.ai/api/v1';
 
-    /** OpenCode Console, OpenAI-compatible chat endpoint (Bearer key from the OpenCode Console). */
-    public const OPENCODE_URL = 'https://opencode.ai/inference/openai/v1/chat/completions';
+    /**
+     * OpenCode Go, OpenAI-compatible chat endpoint (Bearer key from the OpenCode Console). Go models
+     * (e.g. deepseek-v4.1-flash) need a session id and a client name; the «-free» ones only work inside OpenCode.
+     */
+    public const OPENCODE_URL = 'https://opencode.ai/inference/go/openai/v1/chat/completions';
 
     public function __construct(private readonly AiSetting $settings) {}
 
@@ -158,7 +161,12 @@ final class AiClient implements TextCompleter
                 sleep($wait);
             }
             try {
-                $response = $this->http($key)->connectTimeout(min(10, $timeout ?? 10))->timeout($timeout ?? 180)->post($url, $body);
+                $http = $this->http($key);
+                if ($endpoint === self::OPENCODE_URL) {
+                    // Stable per kind of task (same system prompt), so OpenCode can route and cache it.
+                    $http = $http->withHeaders(['User-Agent' => 'clarto-panel/1.0', 'x-opencode-session' => 'clarto-'.substr(md5($system), 0, 16)]);
+                }
+                $response = $http->connectTimeout(min(10, $timeout ?? 10))->timeout($timeout ?? 180)->post($url, $body);
             } catch (ConnectionException $e) {
                 throw new AiUnavailable(__('The AI provider did not answer: :m', ['m' => $e->getMessage()]));
             }

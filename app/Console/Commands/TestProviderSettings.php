@@ -148,7 +148,7 @@ final class TestProviderSettings extends Command
         $this->check('listas (números de prueba) y sí/no con su tipo', config('firma.sms.test_destinations') === ['34600111222', '34600333444']);
 
         // 6. AI tab: the old «Ajustes de IA» (AiSetting), same rules.
-        AiSetting::current()->forceFill(['paid_fallback_authorized' => false, 'paid_fallback_authorized_by' => null])->save();
+        AiSetting::current()->forceFill(['opencode_api_key' => null, 'opencode_model' => null, 'paid_fallback_authorized' => false, 'paid_fallback_authorized_by' => null])->save();
         ProviderSettings::save('ia', ['provider' => 'openrouter', 'openrouter_api_key' => 'sk-or-prueba-panel-7777', 'paid_fallback_authorized' => true], $by);
         $ai = AiSetting::current();
         $this->check('IA: clave cifrada en AiSetting y autorización de pago con quién y cuándo', $ai->openrouter_api_key === 'sk-or-prueba-panel-7777' && $ai->paid_fallback_authorized
