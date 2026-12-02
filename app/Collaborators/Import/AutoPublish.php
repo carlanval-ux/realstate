@@ -77,6 +77,13 @@ final class AutoPublish implements ShouldQueue
         if (! $import->auto_publish) {
             return;
         }
+        // Cleaned while «Publicar automáticamente» was off (they wait for staff): approved now that it is on.
+        PhotoCleanup::query()->where('collaborator_id', $import->collaborator_id)->where('status', PhotoCleanup::READY)->get()
+            ->each(fn (PhotoCleanup $cleanup) => rescue(fn () => WatermarkRemoval::approve($cleanup), report: false));
+        // Still «processing» an hour later: the worker stopped mid-photo (a deploy restarts it). Back to pending, as an
+        // old one, so it is queued again just below.
+        PhotoCleanup::query()->where('collaborator_id', $import->collaborator_id)->where('status', PhotoCleanup::PROCESSING)
+            ->where('updated_at', '<', now()->subHour())->update(['status' => PhotoCleanup::PENDING, 'updated_at' => now()->subHours(2)]);
         // A cleanup still «pending» an hour later lost its job (a cleared queue, a restart): queued again. A second run of
         // one that did go through finds it done and does nothing.
         PhotoCleanup::query()->where('collaborator_id', $import->collaborator_id)->where('status', PhotoCleanup::PENDING)
