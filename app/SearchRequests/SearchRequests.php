@@ -217,6 +217,7 @@ final class SearchRequests
             return $response;
         });
 
+        rescue(fn () => SearchRequestChat::answeredElsewhere($recipient->refresh(), $response), report: true);
         rescue(fn () => TarmioTask::sync($request, 'revisar_propuestas', 'Revisar respuestas de colaboradores · '.$request->reference.' · '.$request->title,
             self::assignee($request), now()->addWeekday(), self::staffUrl($request)), report: true);
 
@@ -368,7 +369,7 @@ final class SearchRequests
             }
             $dueNow = $request->recipients()->where('status', 'enviada')->where('sent_at', '<', $moment->copy()->setTimezone(config('app.timezone')))->get()
                 // Halfway through the WhatsApp conversation (said YES, sending links…): the assistant follows it, no reminder.
-                ->reject(fn (SearchRequestRecipient $r): bool => SearchRequestChat::isWaiting($r) && ($r->chat['estado'] ?? null) !== 'interes');
+                ->reject(fn (SearchRequestRecipient $r): bool => (SearchRequestChat::isWaiting($r) && ($r->chat['estado'] ?? null) !== 'interes') || ! empty($r->chat['pausado']));
             foreach ($dueNow as $recipient) {
                 $dedupe = 'recordatorio-'.$days.'d-'.$due->format('Ymd');
                 if (CollaboratorNotice::query()->where('dedupe_key', 'like', "solicitud:{$request->getKey()}:recordatorio:%:{$dedupe}:colaborador:{$recipient->collaborator_id}")->exists()) {

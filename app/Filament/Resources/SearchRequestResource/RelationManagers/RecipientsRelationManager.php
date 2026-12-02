@@ -48,6 +48,8 @@ final class RecipientsRelationManager extends RelationManager
                 TextColumn::make('receipt')->label($f('receipt'))->state(fn (SearchRequestRecipient $record): string => self::receipt($record)),
                 TextColumn::make('opens')->label(__('solicitudes.extra.opens'))
                     ->state(fn (SearchRequestRecipient $record): int => (int) \App\SearchRequests\SearchRequestLink::query()->where('recipient_id', $record->getKey())->sum('opens')),
+                TextColumn::make('chat')->label(__('solicitudes.chat.columna'))
+                    ->state(fn (SearchRequestRecipient $record): string => \App\SearchRequests\SearchRequestChat::label($record)),
                 TextColumn::make('sent_version')->label($f('version'))->placeholder('—'),
                 TextColumn::make('sent_at')->label($f('sent_at'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->placeholder('—'),
                 TextColumn::make('responded_at')->label($f('received'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->placeholder('—'),
@@ -57,6 +59,12 @@ final class RecipientsRelationManager extends RelationManager
                     ->visible(fn (SearchRequestRecipient $record): bool => $record->wasSent() && SearchRequests::enabled())
                     ->schema([Textarea::make('question')->label($f('question'))->required()->rows(4)->maxLength(2000)])
                     ->action(fn (SearchRequestRecipient $record, array $data) => self::attempt(fn () => SearchRequests::send($this->getOwnerRecord(), 'aclaracion', [$record->getKey()], auth()->user(), $data['question']))),
+                Action::make('pause_chat')->label(__('solicitudes.chat.pausar'))->icon('heroicon-o-pause-circle')->color('gray')
+                    ->visible(fn (SearchRequestRecipient $record): bool => \App\SearchRequests\SearchRequestChat::isWaiting($record) && empty($record->chat['pausado']))
+                    ->action(fn (SearchRequestRecipient $record) => self::attempt(fn () => \App\SearchRequests\SearchRequestChat::setPaused($record, true, auth()->user()))),
+                Action::make('resume_chat')->label(__('solicitudes.chat.reanudar'))->icon('heroicon-o-play-circle')->color('gray')
+                    ->visible(fn (SearchRequestRecipient $record): bool => \App\SearchRequests\SearchRequestChat::isWaiting($record) && ! empty($record->chat['pausado']))
+                    ->action(fn (SearchRequestRecipient $record) => self::attempt(fn () => \App\SearchRequests\SearchRequestChat::setPaused($record, false, auth()->user()))),
                 Action::make('revoke')->label(__('solicitudes.extra.revoke'))->icon('heroicon-o-link-slash')->color('gray')
                     ->visible(fn (SearchRequestRecipient $record): bool => \App\SearchRequests\SearchRequestLink::query()->where('recipient_id', $record->getKey())->whereNull('revoked_at')->exists())
                     ->requiresConfirmation()

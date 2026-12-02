@@ -573,7 +573,13 @@ si dice que no, le da las gracias y la cierra solo para él. Todo queda en **Com
 colaborador y en el **Historial**, y el **Responsable interno** lo recibe al momento por correo y, si tiene su WhatsApp en
 **Informe semanal → Ajustes** (socios), también por WhatsApp, con el enlace a la solicitud para seguir con el cliente.
 Mientras dura el plazo que dio el colaborador, el asistente le pregunta cada semana **¿tienes novedades?** y añade lo que
-mande a su propuesta; al terminar ese plazo cierra su parte y avisa al responsable. Si la IA está configurada
+mande a su propuesta; al terminar ese plazo cierra su parte y avisa al responsable. El seguimiento **se pausa solo**
+mientras su propuesta con inmueble está **Nueva** o **En estudio** (si la descarta, se reanuda) y mientras siga
+mandando información o documentación (por WhatsApp, correo o el panel: la pregunta y el cierre esperan una semana desde
+lo último que mandó). Al cerrar el trato (**Cubierta**, **Cerrada** o **Caducada**) termina para todos. En
+**Seguimiento por colaborador**, la columna **Asistente de WhatsApp** dice en qué punto está cada uno, y **Pausar
+seguimiento** / **Reanudar seguimiento** lo paran o lo reanudan a mano (el asistente sigue contestando si le escribe).
+Si el colaborador responde desde el panel o su enlace, el asistente no le vuelve a preguntar. Si la IA está configurada
 (**Proveedores de servicios → IA**), entiende respuestas libres y contesta preguntas solo con los datos de la solicitud;
 lo que no sabe se lo pasa al responsable para que conteste él. Lo que el asistente no entiende se guarda como respuesta
 sin clasificar, nunca se pierde. A quien está a mitad de la conversación no le llegan recordatorios.

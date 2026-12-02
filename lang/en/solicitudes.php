@@ -172,6 +172,17 @@ return [
         'cerrada' => 'The search :referencia is already closed, so I cannot save anything else. Thanks! We will write to you with the next ones.',
         'semanas' => '{1} 1 week|[2,*] :count weeks',
         'dias' => '{1} 1 day|[2,*] :count days',
+        'columna' => 'WhatsApp assistant',
+        'pausar' => 'Pause follow-up',
+        'reanudar' => 'Resume follow-up',
+        'pausado_por' => 'Weekly follow-up paused by the team',
+        'reanudado_por' => 'Weekly follow-up resumed by the team',
+        'hasta' => 'until :fecha',
+        'estado' => [
+            'interes' => 'Waiting for interest', 'disponible' => 'Anything now?', 'enlaces' => 'Waiting for links or photos',
+            'conseguir' => 'Can they find it?', 'plazo' => 'Waiting for their time', 'seguimiento' => 'Weekly follow-up', 'cerrada' => 'Finished',
+            'pausa_manual' => 'Paused (by the team)', 'pausa_entregado' => 'Paused: their proposal is under study',
+        ],
         'aviso_asunto' => 'News from :colaborador on WhatsApp',
         'aviso' => ":colaborador replied on WhatsApp to the request :referencia (:titulo):\n:que\n\nOpen it here: :url",
         'que' => [

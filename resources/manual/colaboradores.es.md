@@ -184,7 +184,8 @@ Es lo más rápido: contesta al WhatsApp del asistente y él te guía, sin formu
 
 Todo lo que le mandes se guarda en la solicitud (lo ves en **Tus respuestas**) y se lo pasa al instante a la persona de
 CLARTO que lleva al cliente. Durante el plazo que diste, cada semana te pregunta **¿tienes novedades?**: si tienes algo,
-mándaselo; si no, contesta **NO**. Si le preguntas algo sobre la búsqueda, te contesta con los datos que tiene o se lo
+mándaselo; si no, contesta **NO**. No te pregunta mientras nos vas mandando información o documentación, ni mientras
+estudiamos un inmueble que nos has propuesto, y deja de hacerlo en cuanto la búsqueda se cierra. Si le preguntas algo sobre la búsqueda, te contesta con los datos que tiene o se lo
 pasa al equipo para que te responda. Si tienes varias búsquedas abiertas, cita el mensaje o escribe la referencia
 **SOL-…** para que sepa de cuál hablas.
 

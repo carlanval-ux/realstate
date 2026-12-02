@@ -339,11 +339,17 @@ final class TestSearchRequests extends Command
         $this->say($diego, 'He encontrado este: https://example.test/chalet/77 con piscina, 620.000');
         $news = $rec($diego)->responses()->latest('id')->first();
         $this->check('la novedad se añade a su propuesta (nueva versión, con el enlace)', $news?->parent_id === $promise->getKey() && $news->links === ['https://example.test/chalet/77'] && $news->kind === 'encaja');
+        $sentBefore = count($this->whatsappSent);
         Carbon::setTestNow(now()->addDays(8));
         SearchRequests::runDeadlines();
-        $this->check('pasado su plazo: cierra su parte, se lo dice y avisa al responsable', $state($diego) === 'cerrada' && str_contains($last($diego), 'cierro tu parte')
+        $this->check('en pausa mientras su propuesta está en estudio: ni pregunta semanal ni cierre, aunque pase su plazo', $state($diego) === 'seguimiento'
+            && count($this->whatsappSent) === $sentBefore && SearchRequestChat::pause($rec($diego)) === 'entregado' && str_contains(SearchRequestChat::label($rec($diego)), 'en estudio'));
+        SearchRequests::review($news, 'descartada', 'No encaja', null, $staff);
+        SearchRequests::runDeadlines();
+        $this->check('propuesta descartada y una semana sin novedades, pasado su plazo: cierra su parte, se lo dice y avisa al responsable', $state($diego) === 'cerrada' && str_contains($last($diego), 'cierro tu parte')
             && collect($this->mails())->contains(fn ($m) => $m['to'] === $staff->email && str_contains($m['body'], 'sin novedades')));
         Carbon::setTestNow();
+
 
         // Questions: the AI answers from the request; what it does not know goes to the person in charge.
         $prompts = [];
@@ -369,6 +375,30 @@ final class TestSearchRequests extends Command
         $this->check('NO → gracias, «no puede» guardado y cerrado solo para ella', $state($eva) === 'cerrada' && $rec($eva)->responses()->value('kind') === 'no_puede'
             && str_contains($last($eva), 'Cierro la búsqueda') && $request->fresh()->isActive());
         $this->check('historial: el asistente queda registrado', $request->events()->where('action', 'asistente')->count() >= 3);
+
+        // Answered from the panel while the assistant was asking; information keeps coming; paused by the team; the deal closes.
+        $fran = $collab('Fran Asistente Ficticio', '+34600666'.random_int(100, 999), 'es');
+        SearchRequests::addRecipients($request, [$fran->getKey()], $staff);
+        SearchRequests::send($request, 'solicitud', null, $staff);
+        SearchRequests::respond($rec($fran), ['kind' => 'puede_buscar', 'description' => 'Lo busco', 'estimated_time' => '3 semanas'], $fran->user);
+        $this->check('respondió desde el panel: el asistente no vuelve a preguntar «¿te interesa?» y pasa a seguimiento', $state($fran) === 'seguimiento');
+        Carbon::setTestNow(now()->addDays(6));
+        $this->say($fran, 'Estoy mirando dos opciones en Godella, te mando la documentación esta semana');
+        $sentBefore = count($this->whatsappSent);
+        Carbon::setTestNow(now()->addDays(3));
+        SearchRequests::runDeadlines();
+        $this->check('si va mandando información o documentación, la pregunta semanal espera una semana desde lo último', count($this->whatsappSent) === $sentBefore && $state($fran) === 'seguimiento');
+        SearchRequestChat::setPaused($rec($fran), true, $staff);
+        Carbon::setTestNow(now()->addDays(5));
+        SearchRequests::runDeadlines();
+        $this->check('pausado por el equipo: ninguna pregunta semanal', count($this->whatsappSent) === $sentBefore && str_contains(SearchRequestChat::label($rec($fran)), 'por el equipo')
+            && $request->events()->where('action', 'asistente')->where('detail', 'like', '%pausado%')->exists());
+        SearchRequestChat::setPaused($rec($fran), false, $staff);
+        $this->check('reanudado: vuelve a «Seguimiento semanal»', str_starts_with(SearchRequestChat::label($rec($fran)), 'Seguimiento semanal'), SearchRequestChat::label($rec($fran)));
+        SearchRequests::changeStatus($request, 'cerrada', 'Cliente compró por su cuenta', $staff);
+        SearchRequests::runDeadlines();
+        $this->check('cerrado el trato: termina el seguimiento', $state($fran) === 'cerrada' && ! SearchRequestChat::isWaiting($rec($fran)));
+        Carbon::setTestNow();
     }
 
     /** A WhatsApp of the collaborator, and the assistant's queued job run here (afterCommit never fires inside the rolled-back transaction). */
