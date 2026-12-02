@@ -635,6 +635,9 @@ final class CollaboratorImports
             $urls = array_slice(array_values(array_unique(array_filter((array) $urls, fn ($u) => is_string($u) && preg_match('~^https?://~i', $u)))), 0, $max);
             $docs = MediaDocument::query()->where('property_id', $property->getKey())->where('kind', $kind)->orderBy('sort_order')->orderBy('id')->get();
             $imported = $docs->filter(fn (MediaDocument $d) => filled(data_get($d->metadata, 'origen')))->keyBy(fn (MediaDocument $d) => (string) data_get($d->metadata, 'origen'));
+            // Deleted by the team in the panel (soft-deleted): never downloaded again (owner, 02/12/2026).
+            $discarded = MediaDocument::onlyTrashed()->where('property_id', $property->getKey())->where('kind', $kind)->get()->toBase()
+                ->map(fn (MediaDocument $d) => (string) data_get($d->metadata, 'origen'))->filter()->diff($imported->keys())->flip();
 
             // Gone from the source: removed (file too). Staff uploads (no «origen») are never touched.
             foreach ($imported->reject(fn ($doc, string $origin): bool => in_array($origin, $urls, true)) as $origin => $doc) {   // not except(): URLs have dots
@@ -650,6 +653,9 @@ final class CollaboratorImports
             $order = [];
             foreach ($urls as $url) {
                 $doc = $imported->get($url);
+                if ($doc === null && $discarded->has($url)) {
+                    continue;
+                }
                 if ($doc === null) {
                     $doc = self::download($kind, $url, $row, $property, $polite && $downloads > 0);
                     if ($doc === null) {
