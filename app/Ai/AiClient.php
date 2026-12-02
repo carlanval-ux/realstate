@@ -88,7 +88,12 @@ final class AiClient implements TextCompleter
             // 2nd alternative: the authorized paid OpenRouter model.
             $fallback = $this->settings->paid_fallback_model;
             if ($paidFallback && $this->settings->paid_fallback_authorized && filled($fallback) && $fallback !== $model) {
-                return $this->request($fallback, $system, $user, $temperature, $timeout);
+                try {
+                    return $this->request($fallback, $system, $user, $temperature, $timeout);
+                } catch (AiQuotaExceeded $paid) {
+                    // A one-off empty answer stays one: the paid model without credits must not pause the whole import.
+                    throw $quota instanceof AiEmptyAnswer ? $quota : $paid;
+                }
             }
             throw $quota;
         }
