@@ -70,6 +70,9 @@ final class TestValuations extends Command
 
     private int $opportunityCreates = 0;
 
+    /** @var list<array{0: string, 1: string, 2: array<string, mixed>}> GHL contact calls (method, path, body), simulated */
+    private array $ghlContactCalls = [];
+
     private bool $ghlDown = false;
 
     private bool $catastroDown = false;
@@ -436,16 +439,34 @@ final class TestValuations extends Command
             $first->getStatusCode() === 201 && str_starts_with((string) $lead?->reference, 'VEN-') && $lead->phone === '+34600111222' && $lead->ghl_status === 'sincronizada'
             && ($opportunity['pipelineStageId'] ?? null) === 'STAGE-NUEVO' && str_contains((string) ($opportunity['name'] ?? ''), 'Vender en 30 días · Marta Vendedora Ficticia · Puerto de Sagunto'),
             json_encode([$first->getStatusCode(), $lead?->ghl_status, $lead?->ghl_error, $opportunity]));
-        $toHer = array_values(array_filter(array_slice($this->wahaSends, $sends), fn (array $b): bool => ($b['chatId'] ?? '') === '34600111222@c.us'));
-        $this->check(self::SIM, '…le llega un WhatsApp «hemos recibido tu mensaje, en breve una persona del equipo te contactará»',
-            count($toHer) === 1 && str_contains((string) $toHer[0]['text'], 'Hola, Marta. Hemos recibido tu mensaje') && str_contains((string) $toHer[0]['text'], 'te contactará'), json_encode($toHer, JSON_UNESCAPED_UNICODE));
-        $notice = \App\Models\Communication::query()->where('idempotency_key', "vendedor:{$lead?->getKey()}:equipo:email")->first();
-        $this->check(self::SIM, '…y el responsable de captación recibe el aviso con todos los datos',
-            $notice?->status === 'enviado' && $notice->email === $owner?->email && str_contains((string) $notice->body, '+34600111222') && str_contains((string) $notice->body, 'Puerto de Sagunto')
-            && str_contains((string) $notice->body, 'Captación de propietarios'), json_encode([$notice?->status, $notice?->body], JSON_UNESCAPED_UNICODE));
+        $contact = (string) $lead?->ghl_contact_id;
+        $calls = array_map(fn (array $c): string => $c[0].' '.$c[1].' '.json_encode($c[2]['tags'] ?? $c[2]['city'] ?? null, JSON_UNESCAPED_UNICODE),
+            array_values(array_filter($this->ghlContactCalls, fn (array $c): bool => $c[1] === '/contacts/upsert' || str_contains($c[1], $contact.'/tags'))));
+        $this->check(self::SIM, '…en GHL: ubicación como ciudad y, al final, «vendedor» quitada y vuelta a poner (dispara el flujo WF-14 también si ya vendió antes)',
+            array_slice($calls, -3) === ['POST /contacts/upsert "Puerto de Sagunto"', "DELETE /contacts/{$contact}/tags [\"vendedor\"]", "POST /contacts/{$contact}/tags [\"vendedor\",\"origen-web-vender-30-dias\"]"],
+            json_encode(array_slice($calls, -3), JSON_UNESCAPED_UNICODE));
+        $panelSent = \App\Models\Communication::query()->where('idempotency_key', 'like', "vendedor:{$lead?->getKey()}:%")->count();
+        $this->check(self::SIM, '…y el WhatsApp de acuse y el aviso al equipo los envía GHL (WF-14): el panel no manda nada',
+            $panelSent === 0 && count($this->wahaSends) === $sends, json_encode([$panelSent, array_slice($this->wahaSends, $sends)], JSON_UNESCAPED_UNICODE));
         $again = $this->api('POST', '/api/v1/valoraciones/vendedores', $body);
-        $this->check(self::SIM, '…reenviar el mismo formulario no duplica nada (ni oportunidad ni WhatsApp)', $again->getStatusCode() === 200
-            && $this->opportunityCreates === $creates + 1 && count($this->wahaSends) === $sends + 1 + (int) (filled(\App\WeeklyReport\WeeklySettings::forTeam($lead->team_id)->partner((int) $owner?->getKey())['whatsapp'] ?? null)));
+        $this->check(self::SIM, '…reenviar el mismo formulario no duplica nada (ni oportunidad ni etiqueta de nuevo)', $again->getStatusCode() === 200
+            && $this->opportunityCreates === $creates + 1 && count(array_filter($this->ghlContactCalls, fn (array $c): bool => $c[0] === 'DELETE' && str_contains($c[1], $contact))) === 1);
+
+        // GHL down: the panel sends both itself.
+        $this->ghlDown = true;
+        $sends = count($this->wahaSends);
+        $down = ['request_id' => (string) Str::uuid(), 'nombre' => 'Pedro Vendedor Ficticio', 'email' => 'pedro.vendedor@example.com', 'telefono' => '600 333 444'] + $body;
+        $this->api('POST', '/api/v1/valoraciones/vendedores', $down);
+        $this->ghlDown = false;
+        $lead = \App\Valuations\SellerLead::query()->where('request_id', $down['request_id'])->first();
+        $toHim = array_values(array_filter(array_slice($this->wahaSends, $sends), fn (array $b): bool => ($b['chatId'] ?? '') === '34600333444@c.us'));
+        $this->check(self::SIM, 'GHL caído: el panel le envía él mismo el WhatsApp «hemos recibido tu mensaje, en breve una persona del equipo te contactará»',
+            $lead?->ghl_status === 'error' && count($toHim) === 1 && str_contains((string) $toHim[0]['text'], 'Hola, Pedro. Hemos recibido tu mensaje') && str_contains((string) $toHim[0]['text'], 'te contactará'),
+            json_encode([$lead?->ghl_status, $toHim], JSON_UNESCAPED_UNICODE));
+        $notice = \App\Models\Communication::query()->where('idempotency_key', "vendedor:{$lead?->getKey()}:equipo:email")->first();
+        $this->check(self::SIM, '…y el responsable de captación recibe el aviso con todos los datos (y que GHL no lo ha recogido)',
+            $notice?->status === 'enviado' && $notice->email === $owner?->email && str_contains((string) $notice->body, '+34600333444') && str_contains((string) $notice->body, 'Puerto de Sagunto'),
+            json_encode([$notice?->status, $notice?->body], JSON_UNESCAPED_UNICODE));
     }
 
     /** Methodology v2: the whole of Spain (MIVAU municipal series, provincial context only, foral cadastres). */
@@ -713,6 +734,9 @@ final class TestValuations extends Command
         $path = (string) parse_url($request->url(), PHP_URL_PATH);
         parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $q);
         $body = (array) $request->data();
+        if (str_starts_with($path, '/contacts/')) {
+            $this->ghlContactCalls[] = [$request->method(), $path, $body];
+        }
 
         return match (true) {
             $request->method() === 'POST' && $path === '/contacts/upsert' => Http::response(['contact' => ['id' => 'CT-'.substr(md5((string) ($body['email'] ?? '')), 0, 8)]]),
