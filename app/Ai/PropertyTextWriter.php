@@ -108,8 +108,7 @@ final class PropertyTextWriter
         $user = "Datos confirmados del inmueble:\n".collect($facts)->map(fn ($v, $k) => "- {$k}: {$v}")->implode("\n")
             .($original !== null ? "\n\nTexto original del anunciante (no lo copies):\n".\Illuminate\Support\Str::limit($original, 3000) : '');
 
-        $answer = $this->client->complete('writing', $system, $user);
-        $fields = self::parse($answer['content']);
+        [$answer, $fields] = $this->ask('writing', $system, $user);
         $notes = self::check($facts, $fields);
         // The text about the area is written by a person (the AI only translates it): kept as it is.
         $fields['zone_text'] = PropertyText::resolve($property, 'es')['values']['zone_text'];
@@ -133,8 +132,7 @@ final class PropertyTextWriter
             .($locale === 'va' ? ', con las formas valencianas (per exemple «este», «eixir», «vosté», «habitacions») y no las del catalán central' : '')
             .'. zone_text (texto sobre la zona) se traduce fielmente, sin añadir nada. Responde solo con un objeto JSON con las mismas claves (title, summary, description, seo_title, seo_description, zone_text); deja null las que lleguen vacías.';
 
-        $answer = $this->client->complete('translation', $system, json_encode(array_intersect_key($spanish, array_flip(PropertyText::FIELDS)), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
-        $fields = self::parse($answer['content']);
+        [$answer, $fields] = $this->ask('translation', $system, json_encode(array_intersect_key($spanish, array_flip(PropertyText::FIELDS)), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
 
         return ['fields' => $fields, 'model' => $answer['model'], 'notes' => self::check(self::facts($property), $fields, $spanish)];
     }
@@ -402,6 +400,25 @@ final class PropertyTextWriter
     }
 
     // ------------------------------------------------------------------- helpers --
+
+    /**
+     * One answer read as the listing JSON. A model that now and then answers in another shape (OpenCode's DeepSeek
+     * did, 02/12/2026) is asked once more before giving up.
+     *
+     * @param  'writing'|'translation'  $task
+     * @return array{0: array{content: string, model: string}, 1: array<string, ?string>}
+     */
+    private function ask(string $task, string $system, string $user): array
+    {
+        $answer = $this->client->complete($task, $system, $user);
+        try {
+            return [$answer, self::parse($answer['content'])];
+        } catch (AiUnavailable) {
+            $answer = $this->client->complete($task, $system, $user);
+
+            return [$answer, self::parse($answer['content'])];
+        }
+    }
 
     /** @return array<string, ?string> */
     public static function parse(string $content): array
