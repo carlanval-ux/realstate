@@ -41,6 +41,8 @@ final class Property extends Model
         'hostel' => 'Hostel',
         'hunting-lodge' => 'Hunting lodge',
         'cottage' => 'Cottage',
+        'parking' => 'Parking space',
+        'storage' => 'Storage room',
     ];
 
     /** @var list<string> */

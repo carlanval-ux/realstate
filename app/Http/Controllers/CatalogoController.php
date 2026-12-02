@@ -41,12 +41,12 @@ final class CatalogoController
         'townhouse' => 'adosado', 'villa' => 'chalet',
         'new_build' => 'obra-nueva', 'development' => 'obra-nueva',
         'commercial' => 'local', 'mixed_use' => 'local', 'hmo' => 'edificio', 'hostel' => 'edificio',
-        'land' => 'terreno',
+        'land' => 'terreno', 'parking' => 'garaje', 'storage' => 'trastero',
     ];
 
     public const TIPO_NOMBRES = [
         'piso' => 'Piso', 'casa' => 'Casa', 'adosado' => 'Adosado', 'chalet' => 'Chalet',
-        'obra-nueva' => 'Obra nueva', 'local' => 'Local', 'edificio' => 'Edificio', 'terreno' => 'Terreno', 'otro' => 'Inmueble',
+        'obra-nueva' => 'Obra nueva', 'local' => 'Local', 'edificio' => 'Edificio', 'terreno' => 'Terreno', 'garaje' => 'Plaza de garaje', 'trastero' => 'Trastero', 'otro' => 'Inmueble',
     ];
 
     /** Public extra => keywords recognised in Liberu's free-form features. */

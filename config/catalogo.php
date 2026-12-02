@@ -20,6 +20,10 @@ return [
     // website marks it "Inmueble de prueba". Turn off before publishing real stock.
     'modo_pruebas' => (bool) env('CATALOGO_MODO_PRUEBAS', false),
 
+    // Public page of a listing on the website, «{ref}» = its reference (the website redirects it to the page with its
+    // slug, web PR #56). Used in the staff notice of an automatic publication; empty = only the panel link.
+    'web_ficha' => env('CATALOGO_WEB_FICHA', 'https://clarto.es/inmuebles/{ref}'),
+
     // Location precision exposed publicly: "zona" (no coordinates), "aproximada"
     // (coordinates rounded to ~1 km) or "exacta".
     'precision_ubicacion' => env('CATALOGO_PRECISION_UBICACION', 'aproximada'),

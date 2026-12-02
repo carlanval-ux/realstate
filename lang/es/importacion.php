@@ -180,8 +180,15 @@ return [
     'note' => 'Importado de :name (:source) el :date. Referencia del colaborador: :ref. Anuncio original: :url. Revisar antes de publicar.',
     'title' => ':type en :town',
     'no_location' => 'Ubicación pendiente (importado)',
+    'change_of_use' => 'Posibilidad de cambio de uso a vivienda, sujeta a licencia municipal',
+    'published_notice' => [
+        'subject' => 'Publicado automáticamente: :ref',
+        'intro' => 'Se ha publicado automáticamente un inmueble de :colaborador. Revísalo cuando puedas.',
+        'panel' => 'Ficha en el panel: :url',
+        'web' => 'En la web: :url',
+    ],
     'types' => [
         'apartment' => 'Piso', 'villa' => 'Chalet', 'townhouse' => 'Adosado', 'house' => 'Casa', 'commercial' => 'Local',
-        'land' => 'Terreno', 'hmo' => 'Edificio', 'residential' => 'Inmueble',
+        'land' => 'Terreno', 'hmo' => 'Edificio', 'parking' => 'Plaza de garaje', 'storage' => 'Trastero', 'residential' => 'Inmueble',
     ],
 ];
