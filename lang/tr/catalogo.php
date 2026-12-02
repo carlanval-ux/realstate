@@ -7,4 +7,9 @@ return [
     'caracteristica' => ['superficie' => 'Brüt alan', 'habitaciones' => 'Yatak odası', 'banos' => 'Banyo', 'salones' => 'Salon', 'anio' => 'Yapım yılı', 'energia' => 'Enerji sertifikası'],
     'extra' => ['garaje' => 'Garaj', 'trastero' => 'Depo', 'terraza' => 'Teras', 'jardin' => 'Bahçe', 'piscina' => 'Havuz', 'ascensor' => 'Asansör', 'aire-acondicionado' => 'Klima', 'calefaccion' => 'Isıtma', 'amueblado' => 'Eşyalı', 'vistas-al-mar' => 'Deniz manzarası'],
     'plano' => 'Kat planı',
+    'etiqueta' => ['especial-inversores' => 'Yatırımcılara özel'],
+    'destacado' => 'Öne çıkan',
+    'destacado_ayuda' => 'Web sitesindeki listede ilk sırada görünür.',
+    'etiquetas' => 'Web sitesi etiketleri',
+    'web' => 'Web sitesinde',
 ];

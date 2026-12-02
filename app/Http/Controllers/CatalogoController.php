@@ -80,6 +80,7 @@ final class CatalogoController
             'habitaciones_min' => ['nullable', 'integer', 'min:0', 'max:20'],
             'banos_min' => ['nullable', 'integer', 'min:0', 'max:20'],
             'extras' => ['nullable', 'string', 'max:300'],
+            'etiqueta' => ['nullable', 'string', 'max:200'],
             'orden' => ['nullable', 'string', 'in:recientes,precio_asc,precio_desc,superficie_desc'],
             'pagina' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'por_pagina' => ['nullable', 'integer', 'min:1', 'max:48'],
@@ -96,7 +97,8 @@ final class CatalogoController
             'precio_asc' => $list->sortBy(fn (array $c) => [$c['precio']['importe'] === null ? 1 : 0, $c['precio']['importe']])->values(),
             'precio_desc' => $list->sortByDesc(fn (array $c) => $c['precio']['importe'] ?? -1)->values(),
             'superficie_desc' => $list->sortByDesc(fn (array $c) => $c['superficie_m2'] ?? -1)->values(),
-            default => $list->sortByDesc('publicado_en')->values(),
+            // Featured listings first (owner, 02/12/2026), then the newest.
+            default => $list->sortBy([['destacado', 'desc'], ['publicado_en', 'desc']])->values(),
         };
 
         $perPage = (int) ($filters['por_pagina'] ?? self::POR_PAGINA);
@@ -299,6 +301,8 @@ final class CatalogoController
             'num_fotos' => count($photos),
             'publicado_en' => ($p->published_at ?? $p->created_at)?->toIso8601String(),
             'actualizado_en' => $p->updated_at?->toIso8601String(),
+            'destacado' => (bool) $p->clarto_featured,
+            'etiquetas' => array_map(fn (string $k): array => ['clave' => $k, 'nombre' => self::label('etiqueta.'.$k, $locale, $k)], self::tagsOf($p)),
             '_extras' => $this->extras($p),
             '_texto' => Str::lower(Str::ascii(implode(' ', [$title, (string) $p->title, $p->reference(), $zone, $p->city?->name, $p->region?->name]))),
         ];
@@ -422,6 +426,9 @@ final class CatalogoController
         if (! empty($f['extras']) && array_diff(array_filter(explode(',', $f['extras'])), $c['_extras']) !== []) {
             return false;
         }
+        if (! empty($f['etiqueta']) && array_diff(array_filter(explode(',', $f['etiqueta'])), array_column($c['etiquetas'], 'clave')) !== []) {
+            return false;
+        }
 
         return true;
     }
@@ -444,6 +451,8 @@ final class CatalogoController
             'tipos' => $count('tipo')->map(fn ($r) => array_merge($r, ['nombre' => self::label('tipo.'.$r['valor'], $locale, self::TIPO_NOMBRES[$r['valor']] ?? $r['valor'])]))->values(),
             'extras' => collect(self::EXTRAS)->map(fn ($e, $k) => ['valor' => $k, 'nombre' => self::label('extra.'.$k, $locale, $e[0]), 'total' => $all->filter(fn ($c) => in_array($k, $c['_extras'], true))->count()])
                 ->filter(fn ($r) => $r['total'] > 0)->values(),
+            'etiquetas' => collect((array) config('catalogo.etiquetas'))->map(fn (string $k) => ['valor' => $k, 'nombre' => self::label('etiqueta.'.$k, $locale, $k),
+                'total' => $all->filter(fn ($c) => in_array($k, array_column($c['etiquetas'], 'clave'), true))->count()])->filter(fn ($r) => $r['total'] > 0)->values(),
             'precio' => ['min' => $prices->min(), 'max' => $prices->max()],
             'superficie' => ['min' => $areas->min(), 'max' => $areas->max()],
         ];
@@ -453,6 +462,12 @@ final class CatalogoController
     public static function photoUrl(MediaDocument $doc, int $width): string
     {
         return URL::signedRoute('catalogo.foto', ['documento' => $doc->getKey(), 'ancho' => $width]);
+    }
+
+    /** @return list<string> web labels of a property (config catalogo.etiquetas; stored comma-separated in clarto_tags) */
+    public static function tagsOf(Property $p): array
+    {
+        return array_values(array_intersect((array) config('catalogo.etiquetas'), explode(',', (string) $p->clarto_tags)));
     }
 
     /** @return list<string> extras keys detected on a property (see EXTRAS) */
