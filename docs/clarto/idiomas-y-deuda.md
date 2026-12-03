@@ -33,7 +33,8 @@ de tratarlos como castellano; si detecta inglés o turco, con `--apply` los copi
 (respuesta compatible con la actual). Por campo: el texto del idioma pedido o, si falta, el castellano.
 `idiomas_textos` dice el idioma real de cada texto devuelto, `traduccion_completa` si título y descripción larga
 están en el idioma pedido, e `idiomas_completos` (ficha) qué idiomas lo están. Los nombres de tipo, operación,
-extras y etiquetas de características siguen en castellano: la web debe traducirlos a partir de sus claves.
+extras, etiquetas y características también salen traducidos. Contrato completo (respaldo por `Accept-Language`,
+valores no válidos, qué cambia y qué no): [catalogo-idiomas.md](catalogo-idiomas.md).
 
 ## Deuda técnica registrada
 
@@ -85,7 +86,6 @@ extras y etiquetas de características siguen en castellano: la web debe traduci
 
 ### Otros
 
-- Los nombres de tipo, operación, extras y etiquetas de la ficha que devuelve la API están en castellano.
 - La web aún no tiene rutas en inglés o turco (ver `docs/inmuebles/README.md` del repositorio de la web).
 - Los paquetes oficiales no traducen todos sus textos al castellano ni al turco: lo que queda en inglés se corrige
   en `lang/` del host (no en `modules/`, que reescribe Composer).

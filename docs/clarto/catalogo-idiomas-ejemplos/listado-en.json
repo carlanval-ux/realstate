@@ -1,0 +1,226 @@
+{
+    "data": [
+        {
+            "referencia": "CL2-2600012",
+            "slug": "plaza-de-garaje-venta-playa-cl2-2600012",
+            "titulo": "Garage parking space for sale in Sagunto, beach area – 15 m²",
+            "resumen": "Enclosed garage parking space for sale in Sagunto, beach area: 15 m² for €19,900. Your own parking space for personal use or investment.",
+            "idioma": "en",
+            "idiomas_textos": {
+                "titulo": "en",
+                "resumen": "en"
+            },
+            "traduccion_completa": true,
+            "operacion": "venta",
+            "operacion_nombre": "For sale",
+            "tipo": "garaje",
+            "tipo_nombre": "Parking space",
+            "estado": "disponible",
+            "es_prueba": false,
+            "precio": {
+                "importe": 19900,
+                "moneda": "EUR",
+                "periodo": null
+            },
+            "ubicacion": {
+                "zona": "playa",
+                "zona_slug": "playa",
+                "municipio": "Sagunto",
+                "municipio_slug": "sagunto",
+                "provincia": "Valencia",
+                "provincia_slug": "valencia"
+            },
+            "superficie_m2": 15,
+            "habitaciones": null,
+            "banos": null,
+            "foto": {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/280/960?signature=1e1f07ec7df2f99824075cd5de555c30ef079edc535d9734c819f852729fa0af",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/280/480?signature=22a87c7370140ccf7add7787df584506c0dd141b64403afce2c40422f173e146 480w, https://panel.clarto.es/api/v1/catalogo/fotos/280/960?signature=1e1f07ec7df2f99824075cd5de555c30ef079edc535d9734c819f852729fa0af 960w, https://panel.clarto.es/api/v1/catalogo/fotos/280/1600?signature=704e41bab27dfb8488c98af6d75971036ebfe6c262322910d7e87ecc1e576af2 1600w",
+                "alt": "Photo 1"
+            },
+            "num_fotos": 8,
+            "publicado_en": "2026-12-01T18:39:31+00:00",
+            "actualizado_en": "2026-12-03T05:38:26+00:00",
+            "destacado": false,
+            "etiquetas": [],
+            "extras": [
+                "garaje"
+            ]
+        },
+        {
+            "referencia": "CL2-2600001",
+            "slug": "piso-venta-sagunto-cl2-2600001",
+            "titulo": "3-bedroom flat for sale in Sagunto with terrace",
+            "resumen": "Piso de segunda mano en venta en Sagunto, de 1966, con 61 m² construidos, 3 dormitorios, 1 baño, cocina equipada con comedor, armarios empotrados y terraza. Sin amueblar, suelos de terrazo y certificado energético G. Sin ascensor.",
+            "idioma": "en",
+            "idiomas_textos": {
+                "titulo": "en",
+                "resumen": "es"
+            },
+            "traduccion_completa": false,
+            "operacion": "venta",
+            "operacion_nombre": "For sale",
+            "tipo": "piso",
+            "tipo_nombre": "Flat",
+            "estado": "disponible",
+            "es_prueba": false,
+            "precio": {
+                "importe": 129900,
+                "moneda": "EUR",
+                "periodo": null
+            },
+            "ubicacion": {
+                "zona": "Sagunto",
+                "zona_slug": "sagunto",
+                "municipio": "Sagunto",
+                "municipio_slug": "sagunto",
+                "provincia": "Valencia",
+                "provincia_slug": "valencia"
+            },
+            "superficie_m2": 61,
+            "habitaciones": 3,
+            "banos": 1,
+            "foto": {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/28/960?signature=b6051b42b7507884be0a341d78377a16e0aab7968aeab1dc9a44b923e95fd2b4",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/28/480?signature=7a593329183dda3e1de45f7a1f582944ecc5ec1ff93a39b902f91794a4090f62 480w, https://panel.clarto.es/api/v1/catalogo/fotos/28/960?signature=b6051b42b7507884be0a341d78377a16e0aab7968aeab1dc9a44b923e95fd2b4 960w, https://panel.clarto.es/api/v1/catalogo/fotos/28/1600?signature=cb543d20910aa356fa8ee8493a6e016e2616c7191da5e2553ea7aed3f9d3f39a 1600w",
+                "alt": "Photo 1"
+            },
+            "num_fotos": 11,
+            "publicado_en": "2026-12-01T18:34:36+00:00",
+            "actualizado_en": "2026-12-03T05:38:26+00:00",
+            "destacado": false,
+            "etiquetas": [],
+            "extras": []
+        }
+    ],
+    "meta": {
+        "idioma": "en",
+        "total": 21,
+        "pagina": 1,
+        "paginas": 1,
+        "por_pagina": 48,
+        "total_publicados": 21
+    },
+    "facetas": {
+        "municipios": [
+            {
+                "valor": "sagunto",
+                "nombre": "Sagunto",
+                "total": 21
+            }
+        ],
+        "zonas": [
+            {
+                "valor": "puerto-de-sagunto",
+                "nombre": "Puerto de Sagunto",
+                "total": 10
+            },
+            {
+                "valor": "sagunto",
+                "nombre": "Sagunto",
+                "total": 9
+            },
+            {
+                "valor": "centro-del-puerto",
+                "nombre": "Centro del Puerto",
+                "total": 1
+            },
+            {
+                "valor": "playa",
+                "nombre": "playa",
+                "total": 1
+            }
+        ],
+        "operaciones": [
+            {
+                "valor": "venta",
+                "nombre": "For sale",
+                "total": 21
+            }
+        ],
+        "tipos": [
+            {
+                "valor": "piso",
+                "nombre": "Flat",
+                "total": 12
+            },
+            {
+                "valor": "casa",
+                "nombre": "House",
+                "total": 5
+            },
+            {
+                "valor": "local",
+                "nombre": "Commercial premises",
+                "total": 2
+            },
+            {
+                "valor": "adosado",
+                "nombre": "Terraced house",
+                "total": 1
+            },
+            {
+                "valor": "garaje",
+                "nombre": "Parking space",
+                "total": 1
+            }
+        ],
+        "extras": [
+            {
+                "valor": "garaje",
+                "nombre": "Garage",
+                "total": 4
+            },
+            {
+                "valor": "trastero",
+                "nombre": "Storage room",
+                "total": 2
+            },
+            {
+                "valor": "terraza",
+                "nombre": "Terrace",
+                "total": 4
+            },
+            {
+                "valor": "jardin",
+                "nombre": "Garden",
+                "total": 1
+            },
+            {
+                "valor": "ascensor",
+                "nombre": "Lift",
+                "total": 2
+            },
+            {
+                "valor": "aire-acondicionado",
+                "nombre": "Air conditioning",
+                "total": 1
+            },
+            {
+                "valor": "calefaccion",
+                "nombre": "Heating",
+                "total": 4
+            },
+            {
+                "valor": "amueblado",
+                "nombre": "Furnished",
+                "total": 5
+            }
+        ],
+        "etiquetas": [
+            {
+                "valor": "especial-inversores",
+                "nombre": "Investor special",
+                "total": 1
+            }
+        ],
+        "precio": {
+            "min": 19900,
+            "max": 330000
+        },
+        "superficie": {
+            "min": 15,
+            "max": 258
+        }
+    }
+}

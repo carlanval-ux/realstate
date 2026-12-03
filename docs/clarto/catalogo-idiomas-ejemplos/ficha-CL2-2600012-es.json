@@ -1,0 +1,344 @@
+{
+    "data": {
+        "referencia": "CL2-2600012",
+        "slug": "plaza-de-garaje-venta-playa-cl2-2600012",
+        "titulo": "Plaza de garaje en venta en Sagunto, zona playa – 15 m²",
+        "resumen": "Plaza de garaje cerrada en venta en Sagunto, en la zona de la playa: 15 m² por 19.900 €. Plaza de aparcamiento propia para uso particular o inversión.",
+        "idioma": "es",
+        "idiomas_textos": {
+            "titulo": "es",
+            "resumen": "es"
+        },
+        "traduccion_completa": true,
+        "operacion": "venta",
+        "operacion_nombre": "Venta",
+        "tipo": "garaje",
+        "tipo_nombre": "Plaza de garaje",
+        "estado": "disponible",
+        "es_prueba": false,
+        "precio": {
+            "importe": 19900,
+            "moneda": "EUR",
+            "periodo": null
+        },
+        "ubicacion": {
+            "zona": "playa",
+            "zona_slug": "playa",
+            "municipio": "Sagunto",
+            "municipio_slug": "sagunto",
+            "provincia": "Valencia",
+            "provincia_slug": "valencia"
+        },
+        "superficie_m2": 15,
+        "habitaciones": null,
+        "banos": null,
+        "foto": {
+            "src": "https://panel.clarto.es/api/v1/catalogo/fotos/280/960?signature=1e1f07ec7df2f99824075cd5de555c30ef079edc535d9734c819f852729fa0af",
+            "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/280/480?signature=22a87c7370140ccf7add7787df584506c0dd141b64403afce2c40422f173e146 480w, https://panel.clarto.es/api/v1/catalogo/fotos/280/960?signature=1e1f07ec7df2f99824075cd5de555c30ef079edc535d9734c819f852729fa0af 960w, https://panel.clarto.es/api/v1/catalogo/fotos/280/1600?signature=704e41bab27dfb8488c98af6d75971036ebfe6c262322910d7e87ecc1e576af2 1600w",
+            "alt": "Foto 1"
+        },
+        "num_fotos": 8,
+        "publicado_en": "2026-12-01T18:39:31+00:00",
+        "actualizado_en": "2026-12-03T05:38:26+00:00",
+        "destacado": false,
+        "etiquetas": [],
+        "extras": [
+            "garaje"
+        ],
+        "descripcion": "Se vende plaza de garaje cerrada en Sagunto, en la zona de la playa, donde encontrar aparcamiento es complicado, sobre todo en temporada alta.\n\nUna plaza de aparcamiento de 15 m² en un garaje cerrado, con la comodidad y la seguridad de tener tu propio espacio para el coche. Interesante tanto para uso propio como para inversión, por su alta demanda de alquiler en verano.\n\nPrecio: 19.900 €.\n\nEl precio no incluye los gastos de la compraventa (notaría, gestoría, registro, ITP, AJD ni honorarios de intermediación). Te los detallamos antes de la visita.",
+        "seo": {
+            "titulo": "Plaza de garaje en venta en Sagunto playa | CLARTO",
+            "descripcion": "Plaza de garaje cerrada en venta en Sagunto, zona playa: plaza de aparcamiento de 15 m² por 19.900 €. Ideal para uso propio o inversión. Pide información."
+        },
+        "idiomas_completos": [
+            "es",
+            "en",
+            "tr",
+            "va"
+        ],
+        "caracteristicas": [
+            {
+                "etiqueta": "Superficie construida",
+                "valor": "15 m²"
+            },
+            {
+                "etiqueta": "Año de construcción",
+                "valor": 1980
+            }
+        ],
+        "detalles": [
+            {
+                "grupo": "propiedad",
+                "titulo": "Detalles de la propiedad",
+                "filas": [
+                    {
+                        "clave": "superficie_construida",
+                        "etiqueta": "Superficie construida",
+                        "valor": "15 m²",
+                        "codigo": 15
+                    },
+                    {
+                        "clave": "amueblado",
+                        "etiqueta": "Amueblamiento",
+                        "valor": "Sin amueblar",
+                        "codigo": "sin_amueblar"
+                    },
+                    {
+                        "clave": "estado",
+                        "etiqueta": "Estado de conservación",
+                        "valor": "Segunda mano",
+                        "codigo": "segunda_mano"
+                    },
+                    {
+                        "clave": "ascensor",
+                        "etiqueta": "Ascensor",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "balcon",
+                        "etiqueta": "Balcón",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "terraza",
+                        "etiqueta": "Terraza",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "jardin",
+                        "etiqueta": "Jardín",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "patio",
+                        "etiqueta": "Patio",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "aire_acondicionado",
+                        "etiqueta": "Aire acondicionado",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "puerta_blindada",
+                        "etiqueta": "Puerta blindada",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "domotica",
+                        "etiqueta": "Domótica",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "armarios_empotrados",
+                        "etiqueta": "Armarios empotrados",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "cocina_equipada",
+                        "etiqueta": "Cocina equipada",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "suite_con_bano",
+                        "etiqueta": "Suite con baño",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "lavadero",
+                        "etiqueta": "Lavadero",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "barbacoa",
+                        "etiqueta": "Barbacoa",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "salida_humos",
+                        "etiqueta": "Salida de humos",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "alarma",
+                        "etiqueta": "Alarma",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "videoportero",
+                        "etiqueta": "Videoportero",
+                        "valor": "No",
+                        "codigo": "no"
+                    }
+                ]
+            },
+            {
+                "grupo": "finca",
+                "titulo": "Características de la finca",
+                "filas": [
+                    {
+                        "clave": "parking",
+                        "etiqueta": "Parking",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "tipo_via",
+                        "etiqueta": "Tipo de vía",
+                        "valor": "Calle",
+                        "codigo": "calle"
+                    },
+                    {
+                        "clave": "trastero",
+                        "etiqueta": "Trastero",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "primera_linea_mar",
+                        "etiqueta": "Primera línea de mar",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "piscina_comunitaria",
+                        "etiqueta": "Piscina comunitaria",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "piscina_privada",
+                        "etiqueta": "Piscina privada",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "conserje",
+                        "etiqueta": "Conserje",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "vigilancia",
+                        "etiqueta": "Vigilancia",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "puerta_automatica",
+                        "etiqueta": "Puerta automática",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "zonas_comunes",
+                        "etiqueta": "Zonas comunes",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "zona_deportiva",
+                        "etiqueta": "Zona deportiva",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "zona_infantil",
+                        "etiqueta": "Zona infantil",
+                        "valor": "No",
+                        "codigo": "no"
+                    }
+                ]
+            },
+            {
+                "grupo": "energia",
+                "titulo": "Información sobre eficiencia energética",
+                "filas": [
+                    {
+                        "clave": "anio",
+                        "etiqueta": "Año de construcción",
+                        "valor": "1980",
+                        "codigo": 1980
+                    },
+                    {
+                        "clave": "placas_solares",
+                        "etiqueta": "Energía solar",
+                        "valor": "No",
+                        "codigo": "no"
+                    }
+                ]
+            }
+        ],
+        "ubicacion_detalle": {
+            "titulo": "Ubicación: Sagunto, Comunidad Valenciana",
+            "comunidad_autonoma": "Comunidad Valenciana",
+            "texto": null
+        },
+        "certificado_energetico": null,
+        "galeria": [
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/280/960?signature=1e1f07ec7df2f99824075cd5de555c30ef079edc535d9734c819f852729fa0af",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/280/480?signature=22a87c7370140ccf7add7787df584506c0dd141b64403afce2c40422f173e146 480w, https://panel.clarto.es/api/v1/catalogo/fotos/280/960?signature=1e1f07ec7df2f99824075cd5de555c30ef079edc535d9734c819f852729fa0af 960w, https://panel.clarto.es/api/v1/catalogo/fotos/280/1600?signature=704e41bab27dfb8488c98af6d75971036ebfe6c262322910d7e87ecc1e576af2 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/282/960?signature=954a0c91f6696c3e470a565456ccb1508e608dfe023c2c34f488080bafc13d72",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/282/480?signature=70ecd0578f0a2430f993fa267cf0fb62e777137c400d4d2d1aab2e085e01bb4b 480w, https://panel.clarto.es/api/v1/catalogo/fotos/282/960?signature=954a0c91f6696c3e470a565456ccb1508e608dfe023c2c34f488080bafc13d72 960w, https://panel.clarto.es/api/v1/catalogo/fotos/282/1600?signature=8f041a7b0ca789ae11654a89f7f79698d88028f9bfdec689112439020c6ff452 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/283/960?signature=5ff01223978e700546329ee27b6f8eb60aabe13b69deaa37003fa7ea3b37cea0",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/283/480?signature=29ec3af3e740b98cce965453fad48a9e36f9a08baae9b12bfcf92e8b6d9da9c7 480w, https://panel.clarto.es/api/v1/catalogo/fotos/283/960?signature=5ff01223978e700546329ee27b6f8eb60aabe13b69deaa37003fa7ea3b37cea0 960w, https://panel.clarto.es/api/v1/catalogo/fotos/283/1600?signature=f239ad867a66d506b5d2b4ba41be5e9620e75b81c7e7c60648955517372bd3e4 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/284/960?signature=8931952d45e8b73796600c9cf36d556d682417da6b3407b59f5df966cf3ac52c",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/284/480?signature=5b3fdd3423464ac7aff32a753facadd2e713cd201b8912bbf4de47c3f66410f3 480w, https://panel.clarto.es/api/v1/catalogo/fotos/284/960?signature=8931952d45e8b73796600c9cf36d556d682417da6b3407b59f5df966cf3ac52c 960w, https://panel.clarto.es/api/v1/catalogo/fotos/284/1600?signature=def634de49179df436a6ee419b6b718dd410c97a82980846ae3b4a92322680be 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/285/960?signature=f35d414279fc8617f0efb892995c04f7dde0062120e43605d03e579851bf0e64",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/285/480?signature=c03009e47467237a8c2aa6c08fea98ccf578f0f13c0b08e50d8e7f1157dfe02a 480w, https://panel.clarto.es/api/v1/catalogo/fotos/285/960?signature=f35d414279fc8617f0efb892995c04f7dde0062120e43605d03e579851bf0e64 960w, https://panel.clarto.es/api/v1/catalogo/fotos/285/1600?signature=2f0f36efb69709571aa0d4671502849d6c5c4ed08af33917d7041d70af8142e9 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/286/960?signature=c00a9f14440d206f9b971c570999e701a0eb2610b29fad654cb81c5df8ea6978",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/286/480?signature=fdeba90fcde4f5488b02c456a6843118a69267dad46c9bc94b1c958fba11872b 480w, https://panel.clarto.es/api/v1/catalogo/fotos/286/960?signature=c00a9f14440d206f9b971c570999e701a0eb2610b29fad654cb81c5df8ea6978 960w, https://panel.clarto.es/api/v1/catalogo/fotos/286/1600?signature=efaf20a784b5702caf9cb809ba14fc3cd0d4f9eb15c40babb2f2cc0c13e8cf03 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/287/960?signature=db78076d3969d3b46995142c95aac7e76b1793ee46b5068880bfda24a1016816",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/287/480?signature=ae9dbe1f22b89554e72fd506479dde7ff3173a75b419079d2d7f0d10038a3d37 480w, https://panel.clarto.es/api/v1/catalogo/fotos/287/960?signature=db78076d3969d3b46995142c95aac7e76b1793ee46b5068880bfda24a1016816 960w, https://panel.clarto.es/api/v1/catalogo/fotos/287/1600?signature=a17ff43f9e243a4021f6884a4ed02f9e334f840578d156e29ad11fcfb29405c8 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/288/960?signature=b7590aeca178893240f4081ab130b8bd0d52cc35aca0632e39bbef1c11ade417",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/288/480?signature=f52e4176f942f42a68002f27c918c6095c43fc0a19614c96c350114f4ba36772 480w, https://panel.clarto.es/api/v1/catalogo/fotos/288/960?signature=b7590aeca178893240f4081ab130b8bd0d52cc35aca0632e39bbef1c11ade417 960w, https://panel.clarto.es/api/v1/catalogo/fotos/288/1600?signature=e0f916ba6ac0992bd1b7f31de1dbe29a9310a56619f8172e0639f7d1e25f0049 1600w",
+                "alt": "Foto 1"
+            }
+        ],
+        "planos": [],
+        "visita_virtual": null,
+        "coordenadas": {
+            "lat": 39.66,
+            "lng": -0.21,
+            "precision": "aproximada",
+            "radio_m": 750
+        }
+    }
+}

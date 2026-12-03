@@ -7,6 +7,7 @@ return [
     'caracteristica' => ['superficie' => 'Built area', 'habitaciones' => 'Bedrooms', 'banos' => 'Bathrooms', 'salones' => 'Living rooms', 'anio' => 'Year built', 'energia' => 'Energy certificate'],
     'extra' => ['garaje' => 'Garage', 'trastero' => 'Storage room', 'terraza' => 'Terrace', 'jardin' => 'Garden', 'piscina' => 'Swimming pool', 'ascensor' => 'Lift', 'aire-acondicionado' => 'Air conditioning', 'calefaccion' => 'Heating', 'amueblado' => 'Furnished', 'vistas-al-mar' => 'Sea views'],
     'plano' => 'Floor plan',
+    'foto' => 'Photo :n',
     'etiqueta' => ['especial-inversores' => 'Investor special', 'con-inquilinos' => 'Tenanted'],
     'destacado' => 'Featured',
     'destacado_ayuda' => 'Shown first in the website listing.',

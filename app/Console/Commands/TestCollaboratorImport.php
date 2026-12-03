@@ -1019,7 +1019,7 @@ final class TestCollaboratorImport extends Command
             'zona_deportiva' => 'no', 'zona_infantil' => 'no', 'placas_solares' => 'no'];
         $this->check('red nacional: todos los datos de la ficha (características del inmueble y de la finca, «No» incluido; vía, orientación, estado, calefacción, combustible, certificado en trámite por «999»; armarios, cocina equipada, suite, zonas comunes, videoportero…)',
             array_intersect_key($c, $expected) == $expected, json_encode(array_diff_assoc(array_map('json_encode', $expected), array_map('json_encode', array_intersect_key($c, $expected))) + ['tiene' => $c], JSON_UNESCAPED_UNICODE));
-        $public = rescue(fn () => json_decode((string) $catalog->show(\Illuminate\Http\Request::create('/api/v1/catalogo/inmuebles/'.$p1?->reference(), 'GET'), (string) $p1?->reference())->getContent(), true)['data'] ?? [], [], false);
+        $public = rescue(fn () => json_decode((string) $catalog->show(\Illuminate\Http\Request::create('/api/v1/catalogo/inmuebles/'.$p1?->reference(), 'GET', [], [], [], ['HTTP_ACCEPT_LANGUAGE' => '']), (string) $p1?->reference())->getContent(), true)['data'] ?? [], [], false);
         $finca = collect($public['detalles'] ?? [])->firstWhere('grupo', 'finca');
         $this->check('red nacional en el catálogo: grupo «Características de la finca» con «No» como dato; mapa aproximado (2 decimales y radio) y las coordenadas exactas solo en el panel; nunca la referencia del colaborador',
             ($finca['titulo'] ?? null) === 'Características de la finca' && collect($finca['filas'] ?? [])->firstWhere('clave', 'piscina_privada')['valor'] === 'No'
