@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Valuations;
 
-use App\Support\Brand;
-
 /**
  * The CLARTO report of one run, in the format chosen in the module («Formato del informe»):
  *  - compacta: two A4 pages, text first (this class);
@@ -20,21 +18,23 @@ final class ValuationReport
 
     public const DEFAULT_FORMAT = 'portada';
 
-    private const PETROL = Brand::EMERALD;   // v1 names kept; values from the v2.0 identity
+    private const GREEN = ReportChrome::GREEN;
 
-    private const TERRA = Brand::ORANGE;   // accent only: short rules, bullets, small marks
+    private const DARK = ReportChrome::DARK;
 
-    private const TERRA_TEXT = Brand::ORANGE_TEXT;
+    private const ORANGE = ReportChrome::ORANGE;
 
-    private const TERRA_LIGHT = Brand::ORANGE_LIGHT;
+    private const ORANGE_TEXT = ReportChrome::ORANGE_TEXT;
 
-    private const IVORY = Brand::SAND;
+    private const SAND = ReportChrome::SAND;
 
-    private const INK = Brand::NAVY;
+    private const MINT = ReportChrome::MINT;
 
-    private const MUTED = Brand::MUTED;
+    private const INK = ReportChrome::NAVY;
 
-    private const LINE = Brand::LINE;
+    private const MUTED = ReportChrome::SECONDARY;
+
+    private const LINE = ReportChrome::LINE;
 
     private const LEFT = 48.0;
 
@@ -76,44 +76,36 @@ final class ValuationReport
 
         // ── Page 1 ────────────────────────────────────────────────────────────────────────────────────
         $this->page(1);
-        $this->pdf->text(self::LEFT, $this->y + 10, 'ESTIMACIÓN ORIENTATIVA', 'bold', 8.5, self::TERRA_TEXT, 1.4);
+        $this->pdf->text(self::LEFT, $this->y + 10, 'ESTIMACIÓN ORIENTATIVA', 'heading', 8.5, self::ORANGE_TEXT, 1.4);
         $this->y += 20;
-        $this->pdf->text(self::LEFT, $this->y + 20, 'Estimación del precio de venta', 'bold', 21, self::PETROL);
+        $this->pdf->text(self::LEFT, $this->y + 20, 'Estimación del precio de venta', 'display', 21, self::GREEN);
         $this->y += 30;
-        $this->y = $this->pdf->paragraph(self::LEFT, $this->y, self::RIGHT - self::LEFT, $d->address().($d->cat ? ' · '.$d->cat['municipio'] : ''), 'regular', 10.5, self::MUTED) + 12;
+        $this->y = $this->pdf->paragraph(self::LEFT, $this->y, self::RIGHT - self::LEFT, $d->address().($d->cat ? ' · '.$d->cat['municipio'] : ''), 'text', 10.5, self::MUTED) + 12;
 
-        // Price box with the interval bar.
+        // Price card with the highlighted range.
         $top = $this->y;
-        $this->pdf->rect(self::LEFT, $top, self::RIGHT - self::LEFT, 118, self::IVORY);
-        $this->pdf->rect(self::LEFT, $top, 4, 118, self::TERRA);
-        $this->pdf->text(self::LEFT + 20, $top + 24, 'PRECIO ESTIMADO DE CIERRE', 'bold', 8, self::TERRA_TEXT, 1.2);
-        $this->pdf->text(self::LEFT + 20, $top + 58, ReportData::eur($r['precio_central']), 'bold', 30, self::PETROL);
-        $this->pdf->textRight(self::RIGHT - 20, $top + 30, number_format((float) ($r['eur_m2'] ?? 0), 0, ',', '.').' €/m²', 'bold', 12, self::PETROL);
-        $this->pdf->textRight(self::RIGHT - 20, $top + 46, 'Suficiencia de datos: '.($r['suficiencia'] ?? '—'), 'regular', 9, self::MUTED);
-        $this->pdf->textRight(self::RIGHT - 20, $top + 60, 'Fecha: '.$d->date, 'regular', 9, self::MUTED);
-        [$min, $max, $central] = [(float) $r['intervalo']['min'], (float) $r['intervalo']['max'], (float) $r['precio_central']];
-        $barX = self::LEFT + 20;
-        $barW = self::RIGHT - self::LEFT - 40;
-        $this->pdf->rect($barX, $top + 80, $barW, 6, Brand::BLUE);
-        $mark = $barX + ($max > $min ? ($central - $min) / ($max - $min) : 0.5) * $barW;
-        $this->pdf->rect($mark - 1.5, $top + 75, 3, 16, self::PETROL);
-        $this->pdf->text($barX, $top + 104, 'Intervalo orientativo: '.ReportData::eur($min).' – '.ReportData::eur($max), 'bold', 9, self::INK);
-        $this->pdf->textRight($barX + $barW, $top + 104, 'Precio de cierre estimado, no de oferta', 'regular', 8.5, self::MUTED);
-        $this->y = $top + 118 + 20;
+        $this->pdf->roundRect(self::LEFT, $top, self::RIGHT - self::LEFT, 134, 16, self::MINT);
+        $this->pdf->text(self::LEFT + 20, $top + 24, 'PRECIO ESTIMADO DE CIERRE', 'heading', 8, self::ORANGE_TEXT, 1.2);
+        $this->pdf->text(self::LEFT + 20, $top + 58, ReportData::eur($r['precio_central']), 'display', 30, self::DARK);
+        $this->pdf->textRight(self::RIGHT - 20, $top + 28, number_format((float) ($r['eur_m2'] ?? 0), 0, ',', '.').' €/m²', 'heading', 12, self::DARK);
+        $this->pdf->textRight(self::RIGHT - 20, $top + 45, 'Suficiencia de datos: '.($r['suficiencia'] ?? '—'), 'text', 9, self::INK);
+        $this->pdf->textRight(self::RIGHT - 20, $top + 60, 'Fecha: '.$d->date.' · precio de cierre, no de oferta', 'text', 9, self::INK);
+        ReportChrome::range($this->pdf, self::LEFT + 12, $top + 72, self::RIGHT - self::LEFT - 24, 50, $d, 19);
+        $this->y = $top + 134 + 20;
 
         $this->heading('Datos del inmueble');
         foreach ($d->propertyRows() as [, $label, $value]) {
             $this->row($label, $value);
         }
-        $this->y = $this->pdf->paragraph(self::LEFT, $this->y + 2, self::RIGHT - self::LEFT, $d->surfacesLine(), 'regular', 8.5, self::MUTED) + 8;
+        $this->y = $this->pdf->paragraph(self::LEFT, $this->y + 2, self::RIGHT - self::LEFT, $d->surfacesLine(), 'text', 8.5, self::MUTED) + 8;
 
         $this->heading('Resumen');
-        $this->y = $this->pdf->paragraph(self::LEFT, $this->y, self::RIGHT - self::LEFT, (string) ($d->run->summary ?? ''), 'regular', 10, self::INK, 1.45) + 4;
+        $this->y = $this->pdf->paragraph(self::LEFT, $this->y, self::RIGHT - self::LEFT, (string) ($d->run->summary ?? ''), 'text', 10, self::INK, 1.45) + 4;
         if ($d->run->summary_source === 'ia') {
-            $this->y = $this->pdf->paragraph(self::LEFT, $this->y, self::RIGHT - self::LEFT, 'Resumen generado automáticamente a partir de los datos calculados.', 'italic', 8, self::MUTED);
+            $this->y = $this->pdf->paragraph(self::LEFT, $this->y, self::RIGHT - self::LEFT, 'Resumen generado automáticamente a partir de los datos calculados.', 'text', 8, self::MUTED);
         }
         if ($d->run->simulated) {
-            $this->y = $this->pdf->paragraph(self::LEFT, $this->y + 4, self::RIGHT - self::LEFT, 'ATENCIÓN: este informe usa datos SIMULADOS de un proveedor (entorno de pruebas). No es una estimación real.', 'bold', 9, self::TERRA_TEXT);
+            $this->y = $this->pdf->paragraph(self::LEFT, $this->y + 4, self::RIGHT - self::LEFT, 'ATENCIÓN: este informe usa datos SIMULADOS de un proveedor (entorno de pruebas). No es una estimación real.', 'text-bold', 9, self::ORANGE_TEXT);
         }
 
         // ── Page 2 ────────────────────────────────────────────────────────────────────────────────────
@@ -138,36 +130,35 @@ final class ValuationReport
 
         // Sales invitation (ReportData::SALES_*).
         $inner = self::RIGHT - self::LEFT - 40;
-        $lead = $this->pdf->wrap(ReportData::SALES_LEAD, 'italic', 8.8, $inner);
-        $pillars = array_map(fn (array $p): array => $this->pdf->wrap($p[1].': '.$p[2], 'regular', 8.3, $inner - 12), ReportData::SALES_PILLARS);
-        $height = 46 + count($lead) * 11.5 + 6 + array_sum(array_map(fn (array $l): float => count($l) * 10.8 + 3, $pillars)) + 36;
+        $lead = $this->pdf->wrap(ReportData::SALES_LEAD, 'text', 8.8, $inner);
+        $pillars = array_map(fn (array $p): array => $this->pdf->wrap($p[1].': '.$p[2], 'text', 8.3, $inner - 12), ReportData::SALES_PILLARS);
+        $height = 46 + count($lead) * 11.5 + 6 + array_sum(array_map(fn (array $l): float => count($l) * 10.8 + 3, $pillars)) + 46;
         $this->room($height + 6);
         $top = $this->y;
-        $this->pdf->rect(self::LEFT, $top, self::RIGHT - self::LEFT, $height, self::PETROL);
-        $this->pdf->text(self::LEFT + 20, $top + 20, ReportData::SALES_EYEBROW, 'bold', 7.5, self::TERRA_LIGHT, 1.3);
-        $this->pdf->text(self::LEFT + 20, $top + 38, ReportData::SALES_TITLE, 'bold', 13, 'FFFFFF');
+        $this->pdf->roundRect(self::LEFT, $top, self::RIGHT - self::LEFT, $height, 16, self::MINT);
+        $this->pdf->text(self::LEFT + 20, $top + 20, ReportData::SALES_EYEBROW, 'heading', 7.5, self::ORANGE_TEXT, 1.3);
+        $this->pdf->text(self::LEFT + 20, $top + 38, ReportData::SALES_TITLE, 'display', 13, self::DARK);
         $y = $top + 46;
         foreach ($lead as $line) {
             $y += 11.5;
-            $this->pdf->text(self::LEFT + 20, $y - 2.5, $line, 'italic', 8.8, 'E7EDEB');
+            $this->pdf->text(self::LEFT + 20, $y - 2.5, $line, 'text', 8.8, self::INK);
         }
         $y += 6;
         foreach ($pillars as $i => $lines) {
-            $this->pdf->rect(self::LEFT + 21, $y + 4, 3.5, 3.5, self::TERRA);
+            $this->pdf->circle(self::LEFT + 23, $y + 6, 2, self::ORANGE);
             foreach ($lines as $j => $line) {
                 $y += 10.8;
-                $this->pdf->text(self::LEFT + 32, $y - 2.4, $line, 'regular', 8.3, 'E7EDEB');
+                $this->pdf->text(self::LEFT + 32, $y - 2.4, $line, 'text', 8.3, self::INK);
             }
             $y += 3;
         }
-        $this->pdf->text(self::LEFT + 20, $top + $height - 20, ReportData::SALES_CTA, 'bold', 10.5, 'FFFFFF');
-        $this->pdf->text(self::LEFT + 20, $top + $height - 8, ReportData::PHONE.'  ·  WhatsApp '.ReportData::WHATSAPP.'  ·  '.ReportData::EMAIL.'  ·  '.ReportData::WEB, 'bold', 8.5, self::TERRA_LIGHT);
+        $bar = $top + $height - 40;
+        $this->pdf->roundRect(self::LEFT + 12, $bar, self::RIGHT - self::LEFT - 24, 32, 16, self::ORANGE);
+        $this->pdf->textCenter(BrandPdf::W / 2, $bar + 21, ReportData::SALES_CTA, 'display', 14, 'FFFFFF');
         $links = $d->links();
         if ($links['cita'] !== null) {
-            $this->pdf->link(self::LEFT + 20, $top + $height - 31, $this->pdf->width(ReportData::SALES_CTA, 'bold', 10.5), 14, $links['cita']);
+            $this->pdf->link(self::LEFT + 12, $bar, self::RIGHT - self::LEFT - 24, 32, $links['cita']);
         }
-        $this->pdf->link(self::LEFT + 20, $top + $height - 17, $this->pdf->width(ReportData::PHONE, 'bold', 8.5), 11, $links['tel']);
-        $this->pdf->link(self::LEFT + 20 + $this->pdf->width(ReportData::PHONE.'  ·  ', 'bold', 8.5), $top + $height - 17, $this->pdf->width('WhatsApp '.ReportData::WHATSAPP, 'bold', 8.5), 11, $links['whatsapp']);
         $this->y = $top + $height;
 
         $bytes = $this->pdf->output('Estimación orientativa '.$d->reference(), $d->trace());
@@ -184,15 +175,9 @@ final class ValuationReport
             return;
         }
         $this->pdf->addPage();
-        $this->pdf->rect(0, 0, BrandPdf::W, 74, self::PETROL);
-        $this->pdf->vector(Brand::LOGO_NEGATIVE, self::LEFT, 21, 32);
-        $this->pdf->textRight(self::RIGHT, 32, 'Ref. '.$this->d->reference(), 'bold', 9, self::TERRA_LIGHT);
-        $this->pdf->textRight(self::RIGHT, 46, 'Informe de estimación · página '.$number.' de 2', 'regular', 8.5, 'E7EDEB');
-        $this->pdf->line(self::LEFT, 800, self::RIGHT, 800, self::TERRA, 1);
-        $this->pdf->text(self::LEFT, 814, 'CLARTO · ', 'bold', 8, self::PETROL);
-        $this->pdf->text(self::LEFT + $this->pdf->width('CLARTO · ', 'bold', 8), 814, 'Lo complejo, claro.', 'italic', 8, self::TERRA_TEXT);
-        $this->pdf->textRight(self::RIGHT, 814, 'Estimación orientativa · no es una tasación oficial', 'regular', 7.5, self::MUTED);
-        $this->y = 104;
+        ReportChrome::header($this->pdf, 'INFORME DE ESTIMACIÓN', 'Ref. '.$this->d->reference().' · '.$this->d->date);
+        ReportChrome::footer($this->pdf, $this->d, 'página '.$number.' de 2');
+        $this->y = 90;
     }
 
     /** Moves to page 2 when the next block does not fit; a third page is never kept (overflow → compact). */
@@ -214,19 +199,18 @@ final class ValuationReport
     private function heading(string $title): void
     {
         $this->room(40);
-        $this->pdf->text(self::LEFT, $this->y + 14, $title, 'bold', 13, self::PETROL);
-        $this->pdf->line(self::LEFT, $this->y + 21, self::LEFT + 36, $this->y + 21, self::TERRA, 1.6);
+        ReportChrome::heading($this->pdf, self::LEFT, $this->y, $title);
         $this->y += 30;
     }
 
     private function row(string $label, string $value): void
     {
-        $lines = $this->pdf->wrap($value, 'regular', 9.5, self::RIGHT - self::LEFT - 150);
+        $lines = $this->pdf->wrap($value, 'text', 9.5, self::RIGHT - self::LEFT - 150);
         $height = count($lines) * 13 + 4;
         $this->room($height);
-        $this->pdf->text(self::LEFT, $this->y + 10, $label, 'bold', 9, self::MUTED);
+        $this->pdf->text(self::LEFT, $this->y + 10, $label, 'heading', 9, self::DARK);
         foreach ($lines as $i => $line) {
-            $this->pdf->text(self::LEFT + 150, $this->y + 10 + $i * 13, $line, 'regular', 9.5, self::INK);
+            $this->pdf->text(self::LEFT + 150, $this->y + 10 + $i * 13, $line, 'text', 9.5, self::INK);
         }
         $this->y += $height;
         $this->pdf->line(self::LEFT, $this->y - 1, self::RIGHT, $this->y - 1, self::LINE, 0.4);
@@ -234,9 +218,9 @@ final class ValuationReport
 
     private function bullet(string $text, float $size): void
     {
-        $lines = $this->pdf->wrap($text, 'regular', $size, self::RIGHT - self::LEFT - 14);
+        $lines = $this->pdf->wrap($text, 'text', $size, self::RIGHT - self::LEFT - 14);
         $this->room(count($lines) * $size * 1.38 + 3);
-        $this->pdf->rect(self::LEFT + 1, $this->y + $size * 0.75, 3.5, 3.5, self::TERRA);
-        $this->y = $this->pdf->paragraph(self::LEFT + 12, $this->y, self::RIGHT - self::LEFT - 14, $text, 'regular', $size, self::INK) + 3;
+        $this->pdf->circle(self::LEFT + 3, $this->y + $size * 0.9, 2, self::ORANGE);
+        $this->y = $this->pdf->paragraph(self::LEFT + 12, $this->y, self::RIGHT - self::LEFT - 14, $text, 'text', $size, self::INK) + 3;
     }
 }

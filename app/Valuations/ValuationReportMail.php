@@ -81,7 +81,8 @@ final class ValuationReportMail extends Mailable
     /** Footer of Liberu's (transactional) e-mails, annex B.0. */
     public static function footer(?string $reference): string
     {
-        return 'CLARTO · Lo complejo, claro. · '.ReportData::PHONE.' · WhatsApp '.ReportData::WHATSAPP.' · '.ReportData::EMAIL."\n"
+        return "CLARTO · Lo complejo, claro.\n"
+            .'Teléfono '.ReportData::PHONE.' · WhatsApp '.ReportData::WHATSAPP.' · Email '.ReportData::EMAIL."\n"
             ."Te enviamos este correo porque solicitaste una valoración en clarto.es (ref. {$reference}).\n"
             .'Responsable: Carlos Miguel Landaeta Valdivia (CLARTO). Más información en https://clarto.es/privacidad';
     }

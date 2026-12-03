@@ -9,12 +9,12 @@
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">{{ $hasReport ? 'Consulta el intervalo estimado y cómo afinarlo con una visita a la vivienda.' : ($v['no_data'] ? 'No hay datos oficiales de precios para tu zona, pero el equipo de CLARTO puede preparar tu valoración.' : 'El equipo la revisará personalmente para darte una cifra fiable.') }}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6EFE2;padding:24px 12px;">
 <tr><td align="center">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#FFFFFF;">
-    <tr><td style="background:#094D43;padding:22px 32px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#FFFFFF;border-radius:18px;overflow:hidden;">
+    <tr><td style="background:#FFFDF9;border-bottom:3px solid #108474;padding:22px 32px;">
         @isset($message)
-        <img src="{{ $message->embed(public_path('brand/clarto-solutions-negativo-correo.png')) }}" width="200" height="48" alt="CLARTO SOLUTIONS" style="display:block;border:0;">
+        <img src="{{ $message->embed(public_path('brand/clarto-horizontal-correo.png')) }}" width="150" height="35" alt="CLARTO" style="display:block;border:0;">
         @else
-        <span style="font-family:Manrope,Arial,sans-serif;font-size:24px;font-weight:800;letter-spacing:3px;color:#FFFDF9;">CLARTO</span>
+        <span style="font-family:Manrope,Arial,sans-serif;font-size:24px;font-weight:800;letter-spacing:3px;color:#108474;">CLARTO</span>
         @endisset
     </td></tr>
     @if ($hasReport)
@@ -25,10 +25,10 @@
         <p style="margin:0;">Con los datos de Catastro, las estadísticas oficiales de precios y las características que nos has indicado, estimamos que el precio de venta se sitúa:</p>
     </td></tr>
     <tr><td style="padding:14px 32px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#E6F3F1;border-left:5px solid #EF6500;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#094D43;border-radius:14px;">
             <tr><td style="padding:18px 24px;">
-                <p style="margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#B84A00;font-weight:bold;">Intervalo estimado</p>
-                <p style="margin:6px 0 0;font-family:Manrope,Arial,sans-serif;font-size:28px;font-weight:800;color:#108474;">entre {{ $v['min'] }} y {{ $v['max'] }}</p>
+                <p style="margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#FFB188;font-weight:bold;">Intervalo estimado</p>
+                <p style="margin:6px 0 0;font-family:Manrope,Arial,sans-serif;font-size:28px;font-weight:800;color:#FFFFFF;">entre {{ $v['min'] }} y {{ $v['max'] }}</p>
             </td></tr>
         </table>
     </td></tr>
@@ -41,7 +41,7 @@
         @if ($v['low'])
         <p style="margin:0 0 14px;">En tu zona hay pocos datos de operaciones recientes, por eso el intervalo es amplio.</p>
         @endif
-        <p style="margin:0 0 14px;color:#46626C;font-size:14px;">Es una estimación informativa, no una tasación oficial. El estado real de la vivienda, las reformas, la altura, la orientación y la luz, las vistas o la situación de la comunidad pueden cambiar el precio al que conviene ofrecerla.</p>
+        <p style="margin:0 0 14px;color:#3B5B66;font-size:14px;">Es una estimación informativa, no una tasación oficial. El estado real de la vivienda, las reformas, la altura, la orientación y la luz, las vistas o la situación de la comunidad pueden cambiar el precio al que conviene ofrecerla.</p>
         <p style="margin:0 0 18px;">Si estás pensando en vender, podemos revisar contigo las características de la vivienda y preparar una valoración personalizada.</p>
     </td></tr>
     @else
@@ -61,7 +61,7 @@
     @endif
     @if ($v['booking'] !== null)
     <tr><td style="padding:0 32px 18px;">
-        <a href="{{ $v['booking'] }}" style="display:inline-block;background:#108474;color:#FFFFFF;text-decoration:none;padding:14px 24px;font-weight:bold;font-size:15px;">Solicitar valoración personalizada</a>
+        <a href="{{ $v['booking'] }}" style="display:inline-block;background:#108474;border-radius:999px;color:#FFFFFF;text-decoration:none;padding:14px 24px;font-weight:bold;font-size:15px;">Solicitar valoración personalizada</a>
     </td></tr>
     @endif
     <tr><td style="padding:0 32px 18px;font-size:15px;line-height:1.6;">
@@ -69,18 +69,18 @@
         <p style="margin:0;">Un saludo,<br>{{ \App\Valuations\ValuationReportMail::SIGNATURE }}</p>
     </td></tr>
     <tr><td style="padding:8px 32px 28px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#094D43;">
-            <tr><td style="padding:22px 24px;color:#FFFFFF;">
-                <p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;font-weight:bold;color:#FFB188;">{{ \App\Valuations\ValuationReportMail::SALES_EYEBROW }}</p>
-                <p style="margin:0 0 8px;font-family:Manrope,Arial,sans-serif;font-size:20px;line-height:1.25;font-weight:800;">{{ \App\Valuations\ValuationReportMail::SALES_TITLE }}</p>
-                <p style="margin:0 0 14px;font-family:'Source Serif 4',Georgia,serif;font-style:italic;font-size:15px;line-height:1.5;color:#E3F6F3;">{{ \App\Valuations\ValuationReportMail::SALES_LEAD }}</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#E6F3F1;border-radius:14px;">
+            <tr><td style="padding:22px 24px;color:#0B3C4D;">
+                <p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;font-weight:bold;color:#B84A00;">{{ \App\Valuations\ValuationReportMail::SALES_EYEBROW }}</p>
+                <p style="margin:0 0 8px;font-family:Manrope,Arial,sans-serif;font-size:20px;line-height:1.25;font-weight:800;color:#094D43;">{{ \App\Valuations\ValuationReportMail::SALES_TITLE }}</p>
+                <p style="margin:0 0 14px;font-size:15px;line-height:1.5;color:#0B3C4D;">{{ \App\Valuations\ValuationReportMail::SALES_LEAD }}</p>
                 @foreach (\App\Valuations\ValuationReportMail::SALES_PILLARS as [$icon, $title, $text])
-                <p style="margin:0 0 10px;font-size:14px;line-height:1.5;color:#E3F6F3;"><strong style="color:#FFFFFF;">{{ $title }}.</strong> {{ $text }}</p>
+                <p style="margin:0 0 10px;font-size:14px;line-height:1.5;color:#0B3C4D;"><strong style="color:#094D43;">{{ $title }}.</strong> {{ $text }}</p>
                 @endforeach
             </td></tr>
         </table>
     </td></tr>
-    <tr><td style="padding:0 32px 26px;font-size:12px;line-height:1.5;color:#46626C;">
+    <tr><td style="padding:0 32px 26px;font-size:12px;line-height:1.5;color:#3B5B66;">
         {!! nl2br(e(\App\Valuations\ValuationReportMail::footer($valuation->reference))) !!}
     </td></tr>
 </table>

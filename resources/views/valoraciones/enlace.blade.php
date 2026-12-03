@@ -29,18 +29,19 @@
 <title>{{ $titles[$estado] }} · CLARTO</title>
 <style nonce="{{ $nonce }}">
     *{box-sizing:border-box}
-    body{margin:0;background:#F6EFE2;color:#0B3C4D;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-    header{background:#094D43;padding:18px 20px}
-    header img{display:block;width:150px;height:auto}
+    body{margin:0;background:#F6EFE2;color:#0B3C4D;font:16px/1.55 'DM Sans',system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+    header{background:#FFFDF9;border-bottom:3px solid #108474;padding:18px 20px}
+    header img{display:block;width:150px;height:auto;margin:0 auto}
     main{max-width:560px;margin:0 auto;padding:20px 16px 32px}
-    .card{background:#fff;padding:24px 20px}
+    .card{background:#FFFDF9;padding:24px 20px;border-radius:18px;border-top:5px solid #EF6500}
     .eyebrow{margin:0 0 6px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#B84A00;font-weight:700}
-    h1{margin:0 0 10px;font-size:26px;line-height:1.2;color:#108474}
+    h1{margin:0 0 10px;font-family:Manrope,system-ui,sans-serif;font-weight:800;font-size:26px;line-height:1.2;color:#108474}
     p{margin:0 0 14px}
-    .muted{color:#46626C;font-size:14px}
-    .range{background:#E6F3F1;border-left:5px solid #EF6500;padding:14px 18px;margin:0 0 16px}
-    .range strong{display:block;font-size:24px;line-height:1.25;color:#108474}
-    .btn{display:block;text-align:center;text-decoration:none;font-weight:700;padding:14px 18px;margin:0 0 10px}
+    .muted{color:#3B5B66;font-size:14px}
+    .range{background:#094D43;border-radius:14px;padding:16px 18px;margin:0 0 16px}
+    .range .muted{color:#FFB188;font-weight:700}
+    .range strong{display:block;font-family:Manrope,system-ui,sans-serif;font-size:24px;font-weight:800;line-height:1.25;color:#FFFFFF}
+    .btn{display:block;text-align:center;text-decoration:none;font-weight:700;padding:14px 18px;margin:0 0 10px;border-radius:999px}
     .btn-main{background:#108474;color:#fff}
     .btn-alt{background:#fff;color:#108474;border:2px solid #108474}
     .contact{margin-top:18px;font-size:14px;color:#46626C}
@@ -77,7 +78,7 @@
         <h1>{{ $titles['desconocido'] }}</h1>
         <p>Comprueba que el enlace esté completo, tal como te llegó por WhatsApp o correo. Si sigue sin funcionar, escríbenos y te enviamos uno nuevo.</p>
     @endif
-        <p class="contact">CLARTO · <a href="{{ $tel }}">{{ $phone }}</a> · <a href="{{ $wa }}">WhatsApp {{ $whatsapp }}</a> · <a href="mailto:{{ $email }}">{{ $email }}</a></p>
+        <p class="contact">Teléfono <a href="{{ $tel }}">{{ $phone }}</a> · WhatsApp <a href="{{ $wa }}">{{ $whatsapp }}</a> · Email <a href="mailto:{{ $email }}">{{ $email }}</a></p>
     </div>
 </main>
 <footer>CLARTO · Lo complejo, claro.</footer>

@@ -83,3 +83,16 @@ desplegar las dos cosas juntas. El cambio toca `modules/real-estate-application`
 - Textos de Filament y de Laravel que tratan de usted («Entre a su cuenta», «Si tiene problemas…»): no son de esta
   tarea.
 - Tarjetas, hoja A4 y carpeta del paquete (`06-Papeleria`) no tienen equivalente en el panel.
+
+## Informe de valoración con la imagen de clarto.es (diciembre 2026)
+
+El informe de valoración (los tres formatos), el correo y la página pública del enlace dejan las bandas verde oscuro, el
+logotipo «CLARTO SOLUTIONS» y la letra con serifa, y toman el aspecto de la web: fondo claro, logotipo horizontal en color
+(`public/brand/clarto-horizontal.svg`, el de `public/brand/v2/` de la web con el área de respeto recortada; PNG para
+correo al lado), Manrope y DM Sans, titulares verdes, acentos naranjas, esquinas redondeadas, intervalo destacado en una
+banda verde oscuro y un pie con «Teléfono · WhatsApp · Email» una vez por página. Cabecera y pie compartidos:
+`app/Valuations/ReportChrome.php`. El panel, los contratos y el informe semanal siguen con el logotipo L05.
+
+Texto sobre naranja: solo blanco grande y en negrita (el botón de la invitación). Muestra con datos inventados:
+[docs/qa/valoraciones-pdf](../qa/valoraciones-pdf/README.md). Cálculo, avisos legales, textos comerciales y contrato
+de `POST /solicitudes` no cambian.
