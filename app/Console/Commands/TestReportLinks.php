@@ -181,30 +181,34 @@ final class TestReportLinks extends Command
             $codes429->take(8)->every(fn (int $s): bool => $s === 404) && $limited->getStatusCode() === 429 && str_contains((string) $limited->getContent(), 'Demasiadas peticiones')
             && $this->safeHeaders($limited) && $limited->headers->has('Retry-After') && $this->get('/r/'.$code, ip: '198.51.100.8')->getStatusCode() === 200);
 
-        // 5. Delivery: owner's WhatsApp text, e-mail in «tú», register without the whole code.
+        // 5. Delivery: owner's WhatsApp text (announces the e-mail, no link), e-mail in «tú», register without the whole code.
         ReportLinks::forget();
         $v->forceFill(['delivery' => ValuationDelivery::initial()])->save();
+        config(['valoraciones.envio.email' => false]);
+        (new ValuationDelivery)->deliver($v->refresh());
+        $this->check('sin correo enviado no sale el WhatsApp que lo anuncia (queda pendiente)',
+            $this->wahaSends === [] && ValuationDelivery::state($v->refresh())['whatsapp']['estado'] === ValuationDelivery::PENDING);
+        config(['valoraciones.envio.email' => true]);
         (new ValuationDelivery)->deliver($v->refresh());
         $sent = (string) ($this->wahaSends[0]['text'] ?? '');
-        $waUrl = (string) Str::of($sent)->match('#https://\S+/r/[A-Za-z0-9_-]{22}#');
-        $waLink = ReportLinks::resolve(Str::afterLast($waUrl, '/r/'))['link'];
-        $expected = "Hola, Marta. Ya tienes disponible la valoración orientativa de tu inmueble en Valencia.\n\n"
-            .'Puedes consultar y descargar el informe hasta el '.$waLink?->expires_at->copy()->timezone('Europe/Madrid')->format('d/m/Y').":\n{$waUrl}\n\n"
-            ."Es una estimación informativa. Si estás pensando en vender, podemos revisar contigo las características de la vivienda y preparar una valoración personalizada.\n\n"
-            ."¿Te viene mejor que te llamemos por la mañana o por la tarde?\n\nEquipo CLARTO";
-        $this->check('WhatsApp de entrega = texto del propietario (tú, zona, fecha dd/mm/aaaa, enlace corto, «Equipo CLARTO»), sin franja ni oficina si no hay preferencia', $sent === $expected);
+        $expected = "Hola, Marta. Te acabamos de enviar por correo electrónico tu valoración gratuita de tu inmueble en Valencia.\n\n"
+            ."Si quieres más información o quieres vender tu inmueble con nosotros, solo tienes que contestar a este mensaje y una persona del equipo te contactará.\n\n"
+            .'Equipo CLARTO';
+        $this->check('WhatsApp de entrega = texto del propietario (tú, zona, «Equipo CLARTO»), sin enlace, pregunta de franja ni oficina', $sent === $expected);
         $mail = Mail::sent(ValuationReportMail::class)->first();
-        $this->check('correo: el mismo enlace corto que el WhatsApp, en «tú», con la fecha de caducidad y la misma invitación',
-            $mail !== null && $mail->link === $waUrl && str_starts_with($mail->subjectLine(), 'Tu valoración de ')
-            && str_contains($mail->plainText(), 'puedes consultarlo y descargarlo hasta el '.$waLink->expires_at->copy()->timezone('Europe/Madrid')->format('d/m/Y'))
+        $mailUrl = (string) $mail?->link;
+        $mailLink = ReportLinks::resolve(Str::afterLast($mailUrl, '/r/'))['link'];
+        $this->check('correo: enlace corto, en «tú», con la fecha de caducidad y la invitación',
+            $mail !== null && preg_match('#^https://\S+/r/[A-Za-z0-9_-]{22}$#', $mailUrl) === 1 && str_starts_with($mail->subjectLine(), 'Tu valoración de ')
+            && str_contains($mail->plainText(), 'puedes consultarlo y descargarlo hasta el '.$mailLink?->expires_at->copy()->timezone('Europe/Madrid')->format('d/m/Y'))
             && str_contains($mail->plainText(), 'Si estás pensando en vender, podemos revisar contigo') && ! preg_match('/\b(usted|Le enviamos|su inmueble)\b/u', $mail->plainText())
-            && str_contains($mail->render(), $waUrl) && str_contains($mail->render(), 'Vendemos tu vivienda'));
+            && str_contains($mail->render(), $mailUrl) && str_contains($mail->render(), 'Vendemos tu vivienda'));
         $register = Communication::query()->where('related_id', (string) $v->getKey())->where('source', 'valoraciones')->pluck('body')->implode("\n");
-        $this->check('registro de comunicaciones (correo y WhatsApp): enlace recortado «/r/xxxx…», nunca el código entero',
-            $register !== '' && ! str_contains($register, Str::afterLast($waUrl, '/r/')) && substr_count($register, '/r/'.substr(Str::afterLast($waUrl, '/r/'), 0, 4).'…') === 2);
-        $morning = ValuationDelivery::whatsAppText((clone $v)->forceFill(['contact' => [...$v->contact, 'franja' => 'Mañanas']]), $v->currentRun, $first);
-        $this->check('franja confirmada en el formulario → «Te llamaremos por la mañana» en lugar de la pregunta; nunca se nombra oficina',
-            str_contains($morning, 'Te llamaremos por la mañana.') && ! str_contains($morning, '¿Te viene mejor') && ! str_contains($morning, 'oficina'));
+        $this->check('registro de comunicaciones: el enlace del correo recortado «/r/xxxx…», nunca el código entero',
+            $register !== '' && ! str_contains($register, Str::afterLast($mailUrl, '/r/')) && substr_count($register, '/r/'.substr(Str::afterLast($mailUrl, '/r/'), 0, 4).'…') === 1);
+        $review = ValuationDelivery::whatsAppText((clone $v)->forceFill(['contact' => [...$v->contact, 'franja' => 'Mañanas']]), new ValuationRun(['status' => 'revision', 'result' => ['codigo' => 'discrepancia'], 'message' => 'x']));
+        $this->check('revisión con franja confirmada en el formulario → «Te llamaremos por la mañana» en lugar de la pregunta; nunca se nombra oficina',
+            str_contains($review, 'Te llamaremos por la mañana.') && ! str_contains($review, '¿Te viene mejor') && ! str_contains($review, 'oficina'));
         $revision = fn (string $codigo): string => ValuationDelivery::whatsAppText($v, new ValuationRun(['status' => 'revision', 'result' => ['codigo' => $codigo], 'message' => 'x']));
         $this->check('revisión por falta de datos oficiales (sin_datos, sin_datos_autorizados, zona_no_representativa) → aviso del propietario sin plazo ni enlace; otra revisión (discrepancia) → aviso general',
             collect(ValuationDelivery::NO_DATA_CODES)->every(fn (string $c): bool => str_contains($revision($c), ValuationDelivery::NO_DATA_NOTICE) && ! str_contains($revision($c), 'en breve') && ! str_contains($revision($c), '/r/'))
@@ -247,7 +251,7 @@ final class TestReportLinks extends Command
             && ReportLinks::issue($v->refresh(), ReportLinks::WHATSAPP)['url'] === $new['url'] && ReportLinks::forGhl($v)['url'] === $new['url'] && $newCode !== $liveCode);
 
         // 9. Logs: neither Laravel's log nor Telescope keep a whole code.
-        $all = collect([$code, $liveCode, $newCode, Str::afterLast($waUrl, '/r/')]);
+        $all = collect([$code, $liveCode, $newCode, Str::afterLast($mailUrl, '/r/')]);
         $this->check('ningún código completo en los logs de Laravel de esta prueba ('.count($this->logged).' líneas)', $all->every(fn (string $c): bool => ! str_contains(implode("\n", $this->logged), $c)));
         if (class_exists(\Laravel\Telescope\Telescope::class) && property_exists(\Laravel\Telescope\Telescope::class, 'filterUsing')) {
             $entry = new \Laravel\Telescope\IncomingEntry(['uri' => '/r/'.$newCode, 'payload' => ['text' => $new['url']]]);

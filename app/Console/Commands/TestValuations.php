@@ -220,13 +220,13 @@ final class TestValuations extends Command
             str_contains($pdf, '/URI (https://citas.prueba.test/valencia?utm_content=pdf)') && str_contains($pdf, '/URI (tel:+34960303131)') && str_contains($pdf, 'wa.me/34623229779?text='));
         $m = $valencia['model']->refresh();
         $wa = fn (?string $plazo): string => ValuationDelivery::whatsAppText((clone $m)->forceFill(['contact' => [...(array) $m->contact, 'plazo_venta' => $plazo]]), $m->currentRun);
-        $this->check(self::SIM, 'WhatsApp 1 = texto del propietario (21/11/2026) para cualquier plazo: enlace corto, «Equipo CLARTO»; franja «tardes» del formulario → «Te llamaremos por la tarde», sin oficina',
-            str_starts_with($wa('menos_3m'), 'Hola, Lucía. Ya tienes disponible la valoración orientativa de tu inmueble en Val') && $wa('menos_3m') === $wa('6_12m') && $wa(null) === $wa('solo_informacion')
-            && str_contains($wa(null), 'Te llamaremos por la tarde.') && str_ends_with($wa(null), "\n\nEquipo CLARTO") && ! str_contains($wa(null), 'oficina') && str_contains($wa(null), '/r/'));
+        $this->check(self::SIM, 'WhatsApp 1 = texto del propietario (03/12/2026) para cualquier plazo y franja: avisa del correo, invita a contestar, «Equipo CLARTO»; sin enlace, pregunta ni oficina',
+            str_starts_with($wa('menos_3m'), 'Hola, Lucía. Te acabamos de enviar por correo electrónico tu valoración gratuita de tu inmueble en Val') && $wa('menos_3m') === $wa('6_12m') && $wa(null) === $wa('solo_informacion')
+            && str_contains($wa(null), 'solo tienes que contestar a este mensaje') && str_ends_with($wa(null), "\n\nEquipo CLARTO") && ! str_contains($wa(null), 'Te llamaremos') && ! str_contains($wa(null), 'oficina') && ! str_contains($wa(null), '/r/'));
         $calendars = config('valoraciones.citas');
         config(['valoraciones.citas' => ['cita_valencia' => null, 'cita_sagunto' => null, 'cita_bellreguard' => null]]);
         $noCalendar = new ValuationReportMail($m, $m->currentRun, 'pdf', 'https://enlace.prueba');
-        $this->check(self::SIM, 'Sin calendarios (decisión del propietario): el botón del correo y el PDF llevan a WhatsApp con la referencia; el WhatsApp 1 invita a responder; la API no da enlace_cita',
+        $this->check(self::SIM, 'Sin calendarios (decisión del propietario): el botón del correo y el PDF llevan a WhatsApp con la referencia; el WhatsApp 1 invita a contestar; la API no da enlace_cita',
             str_starts_with((string) $noCalendar->vars()['booking'], 'https://wa.me/34623229779?text=') && str_contains(rawurldecode((string) $noCalendar->vars()['booking']), (string) $m->reference)
             && str_starts_with($m->visitUrl('pdf'), 'https://wa.me/') && ! str_contains($wa('menos_3m'), 'utm_content=') && $m->apiResponse()['enlace_cita'] === null);
         config(['valoraciones.citas' => $calendars]);
@@ -348,13 +348,14 @@ final class TestValuations extends Command
         // 7b. The WhatsApp line gets linked: the scheduled retry sends what was pending, once.
         $this->wahaLinked = true;
         Artisan::call('clarto:valoraciones-reenviar');
-        // The ready message carries no reference (owner's text): it is matched through its short link.
-        $sendsFor = fn (ValuationRequest $r): array => array_values(array_filter($this->wahaSends, fn (array $b): bool => str_contains((string) ($b['text'] ?? ''), (string) $r->reference)
-            || (preg_match('#/r/('.\App\Valuations\ReportLinks::PATTERN.')#', (string) ($b['text'] ?? ''), $m) && \App\Valuations\ReportLinks::resolve($m[1])['link']?->valuation_request_id === $r->getKey())));
+        // The ready message carries no reference or link (owner's text): what was sent for a request is in the register.
+        $sendsFor = fn (ValuationRequest $r): array => \App\Models\Communication::query()->where('related_id', (string) $r->getKey())->where('source', 'valoraciones')
+            ->where('channel', 'whatsapp')->where('status', 'enviado')->pluck('body')->map(fn ($body): array => ['text' => (string) $body])->all();
         $sent = $sendsFor($valencia['model']);
-        $this->check(self::SIM, 'línea vinculada (WAHA simulado): «clarto:valoraciones-reenviar» envía el WhatsApp pendiente con el enlace corto, al número E.164',
+        $this->check(self::SIM, 'línea vinculada (WAHA simulado): «clarto:valoraciones-reenviar» envía el WhatsApp pendiente que avisa del correo, al número E.164',
             ValuationDelivery::state($valencia['model']->refresh())['whatsapp']['estado'] === 'enviado' && count($sent) === 1
-            && str_contains((string) $sent[0]['text'], '/r/') && $sent[0]['chatId'] === '34600000000@c.us');
+            && str_contains($sent[0]['text'], 'Te acabamos de enviar por correo electrónico') && collect($this->wahaSends)->contains(fn (array $b): bool => $b['chatId'] === '34600000000@c.us' && $b['text'] === $sent[0]['text']));
+        $afterLink = count($this->wahaSends);
         $noneSends = $sendsFor($none['model']);
         $noneMail = Mail::sent(ValuationReportMail::class, fn (ValuationReportMail $m): bool => $m->valuation->is($none['model']))->first();
         $noneText = (string) ($noneSends[0]['text'] ?? '');
@@ -370,7 +371,7 @@ final class TestValuations extends Command
         $this->check(self::SIM, 'solicitudes anteriores al envío automático (sin estado de envío) no reciben nada al desplegar',
             Mail::sent(ValuationReportMail::class, fn (ValuationReportMail $m): bool => $m->valuation->is($legacy))->isEmpty() && $legacy->refresh()->delivery === null);
         $this->check(self::SIM, 'reintentos (mismo request_id + reenvío programado): ni correos, ni WhatsApp, ni oportunidades duplicados',
-            count($sendsFor($valencia['model'])) === 1 && Mail::sent(ValuationReportMail::class, fn (ValuationReportMail $m): bool => $m->valuation->is($valencia['model']))->count() === 1
+            count($this->wahaSends) === $afterLink && count($sendsFor($valencia['model'])) === 1 && Mail::sent(ValuationReportMail::class, fn (ValuationReportMail $m): bool => $m->valuation->is($valencia['model']))->count() === 1
             && \App\Models\Communication::query()->where('idempotency_key', 'valoracion:'.$valencia['model']->request_id.':1:whatsapp')->count() === 1 && $this->countOpportunities($valencia['model']) === 1);
 
         // 8. Recalculation keeps the history.
