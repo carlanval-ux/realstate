@@ -326,21 +326,26 @@ WhatsApp, texto del propietario (03/12/2026, `ValuationDelivery::whatsAppText`),
 ```
 Hola, {{nombre}}. Te acabamos de enviar por correo electrónico tu valoración gratuita de tu inmueble en {{zona}}.
 
+También puedes verla y descargarla aquí hasta el {{fecha_caducidad}}:
+{{enlace_corto}}
+
+Es una estimación informativa.
+
 Si quieres más información o quieres vender tu inmueble con nosotros, solo tienes que contestar a este mensaje y una persona del equipo te contactará.
 
 Equipo CLARTO
 ```
 
-`{{zona}}` = municipio (nunca la dirección: el mensaje se ve con la pantalla bloqueada). No lleva enlace (el informe y su
-enlace van en el correo) y **solo sale cuando el correo se ha enviado**: si el correo falla o está desactivado, queda
-«pendiente» y el reintento envía los dos. En `revision`: aviso de que el equipo la revisará, con la referencia, y la
-pregunta de franja (o «Te llamaremos por la mañana/tarde…» si el cliente la eligió); no se nombra oficina.
+`{{zona}}` = municipio (nunca la dirección: el mensaje se ve con la pantalla bloqueada); `{{fecha_caducidad}}` = caducidad
+del enlace, dd/mm/aaaa (Europa/Madrid). **Solo sale cuando el correo se ha enviado**: si el correo falla o está
+desactivado, queda «pendiente» y el reintento envía los dos. En `revision`: aviso de que el equipo la revisará, con la
+referencia, y la pregunta de franja (o «Te llamaremos por la mañana/tarde…» si el cliente la eligió); no se nombra oficina.
 Si la revisión es por **falta de datos oficiales de la zona** (`ValuationDelivery::NO_DATA_CODES`: `sin_datos`,
 `sin_datos_autorizados`, `zona_no_representativa`; añadir ahí los códigos nuevos del motor), correo y WhatsApp dicen,
 sin plazo, precio ni enlace (propietario, 21/11/2026): «Ahora mismo no hay datos oficiales de precios para tu zona, así
 que no podemos darte una estimación automática. Pero el equipo de CLARTO puede preparar una valoración para ti y te
 contactaremos.»
-El correo usa el mismo tono, lleva el enlace corto y la invitación (y el bloque comercial en «tú»).
+El correo usa el mismo tono, el mismo enlace y la misma invitación (y el bloque comercial en «tú»).
 
 ## Informe PDF: formatos
 
