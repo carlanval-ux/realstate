@@ -99,6 +99,6 @@ final class InformeEnlaceController
     {
         static $logo = null;
 
-        return $logo ??= 'data:image/svg+xml;base64,'.base64_encode((string) file_get_contents(public_path(Brand::LOGO_NEGATIVE)));
+        return $logo ??= 'data:image/svg+xml;base64,'.base64_encode((string) file_get_contents(public_path(Brand::LOGO_REPORT)));
     }
 }

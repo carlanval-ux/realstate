@@ -51,6 +51,9 @@ final class Brand
     /** White lettering, orange needle: for dark backgrounds. */
     public const LOGO_NEGATIVE = 'brand/clarto-solutions-negativo.svg';
 
+    /** The logo of clarto.es (public/brand/v2 of the website, clear space cropped): reports and what goes with them. */
+    public const LOGO_REPORT = 'brand/clarto-horizontal.svg';
+
     public const ISOTIPO = 'brand/clarto-isotipo.svg';
 
     public const ISOTIPO_NEGATIVE = 'brand/clarto-isotipo-negativo.svg';

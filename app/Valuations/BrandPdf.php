@@ -83,6 +83,25 @@ final class BrandPdf
         $this->out(sprintf("%s rg %.2F %.2F %.2F %.2F re f\n", self::rgb($hex), $x, self::H - $y - $h, $w, $h));
     }
 
+    /** Filled rectangle with rounded corners of radius $r. */
+    public function roundRect(float $x, float $y, float $w, float $h, float $r, string $hex): void
+    {
+        $this->out(self::rgb($hex).' rg '.$this->roundPath($x, $y, $w, $h, $r)." f\n");
+    }
+
+    private function roundPath(float $x, float $y, float $w, float $h, float $r): string
+    {
+        $r = min($r, $w / 2, $h / 2);
+        $k = $r * 0.4477;   // distance from the corner to the Bézier handles
+        [$l, $t, $right, $b] = [$x, self::H - $y, $x + $w, self::H - $y - $h];
+
+        return sprintf('%.2F %.2F m %.2F %.2F l %.2F %.2F %.2F %.2F %.2F %.2F c %.2F %.2F l %.2F %.2F %.2F %.2F %.2F %.2F c %.2F %.2F l %.2F %.2F %.2F %.2F %.2F %.2F c %.2F %.2F l %.2F %.2F %.2F %.2F %.2F %.2F c h',
+            $l + $r, $t, $right - $r, $t, $right - $k, $t, $right, $t - $k, $right, $t - $r,
+            $right, $b + $r, $right, $b + $k, $right - $k, $b, $right - $r, $b,
+            $l + $r, $b, $l + $k, $b, $l, $b + $k, $l, $b + $r,
+            $l, $t - $r, $l, $t - $k, $l + $k, $t, $l + $r, $t);
+    }
+
     public function line(float $x1, float $y1, float $x2, float $y2, string $hex, float $width = 0.6): void
     {
         $this->out(sprintf("%s RG %.2F w 1 J %.2F %.2F m %.2F %.2F l S\n", self::rgb($hex), $width, $x1, self::H - $y1, $x2, self::H - $y2));
@@ -193,7 +212,7 @@ final class BrandPdf
         $spacingTotal = $spacing * max(0, count($chars) - 1);
         if (isset(self::BRAND_FONTS[$font])) {
             $widths = self::ttf($font)['widths'];
-            $bytes = (string) mb_convert_encoding($text, 'Windows-1252', 'UTF-8');
+            $bytes = (string) mb_convert_encoding(str_replace('−', '–', $text), 'Windows-1252', 'UTF-8');
             $units = 0;
             for ($i = 0, $n = strlen($bytes); $i < $n; $i++) {
                 $units += $widths[ord($bytes[$i])] ?? 500;
@@ -235,14 +254,14 @@ final class BrandPdf
     }
 
     /** JPEG covering the box (cropped, centred on $focusX/$focusY 0–1), like CSS object-fit: cover. */
-    public function jpegCover(string $path, float $x, float $y, float $w, float $h, float $focusX = 0.5, float $focusY = 0.5): void
+    public function jpegCover(string $path, float $x, float $y, float $w, float $h, float $focusX = 0.5, float $focusY = 0.5, float $radius = 0): void
     {
         $name = $this->image($path);
         $scale = max($w / $this->images[$name]['w'], $h / $this->images[$name]['h']);
         [$iw, $ih] = [$this->images[$name]['w'] * $scale, $this->images[$name]['h'] * $scale];
         $ix = $x - ($iw - $w) * $focusX;
         $iy = $y - ($ih - $h) * $focusY;
-        $this->out(sprintf("q %.2F %.2F %.2F %.2F re W n %.2F 0 0 %.2F %.2F %.2F cm /%s Do Q\n", $x, self::H - $y - $h, $w, $h, $iw, $ih, $ix, self::H - $iy - $ih, $name));
+        $this->out(sprintf("q %s W n %.2F 0 0 %.2F %.2F %.2F cm /%s Do Q\n", $this->roundPath($x, $y, $w, $h, $radius), $iw, $ih, $ix, self::H - $iy - $ih, $name));
     }
 
     public function output(string $title, string $subject = ''): string
@@ -432,7 +451,7 @@ final class BrandPdf
 
     private static function escape(string $text): string
     {
-        $text = (string) mb_convert_encoding($text, 'Windows-1252', 'UTF-8');
+        $text = (string) mb_convert_encoding(str_replace('−', '–', $text), 'Windows-1252', 'UTF-8');   // WinAnsi has no minus sign
 
         return strtr($text, ['\\' => '\\\\', '(' => '\\(', ')' => '\\)', "\r" => '', "\n" => ' ']);
     }
