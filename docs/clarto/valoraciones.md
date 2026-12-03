@@ -321,25 +321,25 @@ Encargo del propietario del 21/11/2026 (`orquestacion/encargo-enlaces-informe.md
 
 ### Textos de entrega (tono «tú»; la web y el PDF siguen en «usted» por ahora)
 
-WhatsApp, texto literal del propietario (`ValuationDelivery::whatsAppText`):
+WhatsApp, texto del propietario (03/12/2026, `ValuationDelivery::whatsAppText`), cuando hay valoración estimada:
 
 ```
-Hola, {{nombre}}. Ya tienes disponible la valoración orientativa de tu inmueble en {{zona}}.
+Hola, {{nombre}}. Te acabamos de enviar por correo electrónico tu valoración gratuita de tu inmueble en {{zona}}.
 
-Puedes consultar y descargar el informe hasta el {{fecha_caducidad}}:
+También puedes verla y descargarla aquí hasta el {{fecha_caducidad}}:
 {{enlace_corto}}
 
-Es una estimación informativa. Si estás pensando en vender, podemos revisar contigo las características de la vivienda y preparar una valoración personalizada.
+Es una estimación informativa.
 
-¿Te viene mejor que te llamemos por la mañana o por la tarde?
+Si quieres más información o quieres vender tu inmueble con nosotros, solo tienes que contestar a este mensaje y una persona del equipo te contactará.
 
 Equipo CLARTO
 ```
 
-`{{zona}}` = municipio (nunca la dirección: el mensaje se ve con la pantalla bloqueada); `{{fecha_caducidad}}` =
-caducidad del enlace, dd/mm/aaaa (Europa/Madrid). Solo si el cliente eligió franja en el formulario, la pregunta final
-pasa a «Te llamaremos por la mañana/tarde. Si te viene mejor otro momento, respóndenos a este mensaje.». No se nombra
-oficina (ninguna está confirmada por una persona). En `revision`: aviso de que el equipo la revisará, con la referencia.
+`{{zona}}` = municipio (nunca la dirección: el mensaje se ve con la pantalla bloqueada); `{{fecha_caducidad}}` = caducidad
+del enlace, dd/mm/aaaa (Europa/Madrid). **Solo sale cuando el correo se ha enviado**: si el correo falla o está
+desactivado, queda «pendiente» y el reintento envía los dos. En `revision`: aviso de que el equipo la revisará, con la
+referencia, y la pregunta de franja (o «Te llamaremos por la mañana/tarde…» si el cliente la eligió); no se nombra oficina.
 Si la revisión es por **falta de datos oficiales de la zona** (`ValuationDelivery::NO_DATA_CODES`: `sin_datos`,
 `sin_datos_autorizados`, `zona_no_representativa`; añadir ahí los códigos nuevos del motor), correo y WhatsApp dicen,
 sin plazo, precio ni enlace (propietario, 21/11/2026): «Ahora mismo no hay datos oficiales de precios para tu zona, así

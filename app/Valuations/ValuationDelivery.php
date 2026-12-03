@@ -17,7 +17,8 @@ use Throwable;
 
 /**
  * Sends the result to the person who asked: e-mail (the panel's mailbox) with the PDF attached and the short report
- * link (ReportLinks), and WhatsApp (company line, App\Communications) with the link. A «revision» or «error» result sends a short
+ * link (ReportLinks), and then a WhatsApp (company line, App\Communications) telling them the e-mail has been sent, with the
+ * same link, and inviting a reply; it waits until that e-mail has gone out. A «revision» or «error» result sends a short
  * notice instead (the team will review it and get in touch). Each channel is sent once per calculation: a retry only
  * sends what is still «pendiente», «error» or «linea_no_vinculada». Both sends go to the communications log (on the
  * client's timeline when the e-mail or phone belongs to one contact) and to the request (`delivery`).
@@ -78,6 +79,9 @@ final class ValuationDelivery
             foreach (self::CHANNELS as $channel) {
                 if (! config("valoraciones.envio.{$channel}", true) || $delivery[$channel]['estado'] === self::SENT) {
                     continue;
+                }
+                if ($channel === 'whatsapp' && $run->status === 'estimada' && $delivery['email']['estado'] !== self::SENT) {
+                    continue;   // it announces the e-mail: never before it has gone out (stays «pendiente»; the retry sends both)
                 }
                 [$status, $error, $communicationId] = $channel === 'email' ? $this->email($request, $run) : $this->whatsApp($request, $run);
                 $delivery[$channel] = [
@@ -189,10 +193,11 @@ final class ValuationDelivery
     }
 
     /**
-     * WhatsApp 1, owner's text (21/11/2026, «tú», signed «Equipo CLARTO»): {nombre}, {zona} (never the full address:
-     * the message shows on a locked screen), {fecha_caducidad} dd/mm/aaaa and the short link. The closing question
-     * becomes a statement only when the client chose a time slot in the form; no office is named (none is confirmed
-     * by a person yet, the postcode only suggests one).
+     * WhatsApp 1, owner's text (03/12/2026, «tú», signed «Equipo CLARTO»). With an estimate: the free valuation has just
+     * been e-mailed, the short link until {fecha_caducidad} dd/mm/aaaa, reply for more information or to sell. {zona}
+     * is the municipality (never the full address: the message shows on a locked screen). Without an estimate
+     * («revision»): the review notice, whose closing question becomes a statement when the client chose a time slot in
+     * the form; no office is named (none is confirmed by a person yet, the postcode only suggests one).
      *
      * @param  array{url: string, expires_at: \Carbon\CarbonInterface}|null  $link  from ReportLinks (issued here when null)
      */
@@ -201,13 +206,14 @@ final class ValuationDelivery
         $name = strtok(trim((string) ($request->contact['nombre'] ?? '')), ' ') ?: '';
         $hello = $name !== '' ? "Hola, {$name}." : 'Hola.';
         $zone = mb_convert_case((string) ($request->catastro['municipio'] ?? $request->property['municipio'] ?? ''), MB_CASE_TITLE);
-        $slot = Str::lower(Str::ascii((string) ($request->contact['franja'] ?? '')));
-        $question = match (true) {
-            str_starts_with($slot, 'man') => 'Te llamaremos por la mañana. Si te viene mejor otro momento, respóndenos a este mensaje.',
-            str_starts_with($slot, 'tar') => 'Te llamaremos por la tarde. Si te viene mejor otro momento, respóndenos a este mensaje.',
-            default => '¿Te viene mejor que te llamemos por la mañana o por la tarde?',
-        };
         if ($run->status !== 'estimada') {
+            $slot = Str::lower(Str::ascii((string) ($request->contact['franja'] ?? '')));
+            $question = match (true) {
+                str_starts_with($slot, 'man') => 'Te llamaremos por la mañana. Si te viene mejor otro momento, respóndenos a este mensaje.',
+                str_starts_with($slot, 'tar') => 'Te llamaremos por la tarde. Si te viene mejor otro momento, respóndenos a este mensaje.',
+                default => '¿Te viene mejor que te llamemos por la mañana o por la tarde?',
+            };
+
             return "{$hello} Hemos recibido tu solicitud de valoración de tu inmueble en {$zone} (ref. {$request->reference}).\n\n"
                 .(self::noOfficialData($run) ? self::NO_DATA_NOTICE : 'Para darte una cifra fiable, el equipo la revisará personalmente y te contactará en breve.')."\n\n"
                 ."{$question}\n\nEquipo CLARTO";
@@ -215,10 +221,11 @@ final class ValuationDelivery
         $link ??= ReportLinks::issue($request, ReportLinks::WHATSAPP);
         $until = $link !== null ? $link['expires_at']->copy()->timezone('Europe/Madrid')->format('d/m/Y') : '';
 
-        return "{$hello} Ya tienes disponible la valoración orientativa de tu inmueble en {$zone}.\n\n"
-            ."Puedes consultar y descargar el informe hasta el {$until}:\n".($link['url'] ?? '')."\n\n"
-            ."Es una estimación informativa. Si estás pensando en vender, podemos revisar contigo las características de la vivienda y preparar una valoración personalizada.\n\n"
-            ."{$question}\n\nEquipo CLARTO";
+        return "{$hello} Te acabamos de enviar por correo electrónico tu valoración gratuita".($zone !== '' ? " de tu inmueble en {$zone}" : '').".\n\n"
+            ."También puedes verla y descargarla aquí hasta el {$until}:\n".($link['url'] ?? '')."\n\n"
+            ."Es una estimación informativa.\n\n"
+            ."Si quieres más información o quieres vender tu inmueble con nosotros, solo tienes que contestar a este mensaje y una persona del equipo te contactará.\n\n"
+            .'Equipo CLARTO';
     }
 
     /**
