@@ -1,0 +1,429 @@
+{
+    "data": {
+        "referencia": "CL2-2600001",
+        "slug": "piso-venta-sagunto-cl2-2600001",
+        "titulo": "Piso en venta en Sagunto con 3 dormitorios y terraza",
+        "resumen": "Piso de segunda mano en venta en Sagunto, de 1966, con 61 m² construidos, 3 dormitorios, 1 baño, cocina equipada con comedor, armarios empotrados y terraza. Sin amueblar, suelos de terrazo y certificado energético G. Sin ascensor.",
+        "idioma": "es",
+        "idiomas_textos": {
+            "titulo": "es",
+            "resumen": "es"
+        },
+        "traduccion_completa": true,
+        "operacion": "venta",
+        "operacion_nombre": "Venta",
+        "tipo": "piso",
+        "tipo_nombre": "Piso",
+        "estado": "disponible",
+        "es_prueba": false,
+        "precio": {
+            "importe": 129900,
+            "moneda": "EUR",
+            "periodo": null
+        },
+        "ubicacion": {
+            "zona": "Sagunto",
+            "zona_slug": "sagunto",
+            "municipio": "Sagunto",
+            "municipio_slug": "sagunto",
+            "provincia": "Valencia",
+            "provincia_slug": "valencia"
+        },
+        "superficie_m2": 61,
+        "habitaciones": 3,
+        "banos": 1,
+        "foto": {
+            "src": "https://panel.clarto.es/api/v1/catalogo/fotos/28/960?signature=b6051b42b7507884be0a341d78377a16e0aab7968aeab1dc9a44b923e95fd2b4",
+            "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/28/480?signature=7a593329183dda3e1de45f7a1f582944ecc5ec1ff93a39b902f91794a4090f62 480w, https://panel.clarto.es/api/v1/catalogo/fotos/28/960?signature=b6051b42b7507884be0a341d78377a16e0aab7968aeab1dc9a44b923e95fd2b4 960w, https://panel.clarto.es/api/v1/catalogo/fotos/28/1600?signature=cb543d20910aa356fa8ee8493a6e016e2616c7191da5e2553ea7aed3f9d3f39a 1600w",
+            "alt": "Foto 1"
+        },
+        "num_fotos": 11,
+        "publicado_en": "2026-12-01T18:34:36+00:00",
+        "actualizado_en": "2026-12-03T05:38:26+00:00",
+        "destacado": false,
+        "etiquetas": [],
+        "extras": [],
+        "descripcion": "Piso en venta en Sagunto, en la provincia de Valencia, con una superficie construida de 61 m². Dispone de 3 dormitorios y 1 baño. La cocina está equipada y se distribuye como cocina con comedor. La vivienda se ofrece sin amueblar y cuenta con armarios empotrados. Los suelos son de terrazo.\n\nConstruido en 1966, este piso de segunda mano tiene certificado energético con clase G y emisiones G. La fuente de energía es gas propano o butano. No dispone de ascensor. Como espacio exterior, cuenta con una terraza.\n\nSe trata de un inmueble sin amueblar, con armarios empotrados y cocina equipada, que puede ser una opción para quienes buscan un piso en Sagunto con terraza.",
+        "seo": {
+            "titulo": "Piso en venta en Sagunto con terraza y 3 dormitorios",
+            "descripcion": "Piso en venta en Sagunto de 61 m², 3 dormitorios, 1 baño, cocina equipada con comedor, armarios empotrados y terraza. Certificado energético G. Pide información."
+        },
+        "idiomas_completos": [
+            "es",
+            "va"
+        ],
+        "caracteristicas": [
+            {
+                "etiqueta": "Superficie construida",
+                "valor": "61 m²"
+            },
+            {
+                "etiqueta": "Habitaciones",
+                "valor": 3
+            },
+            {
+                "etiqueta": "Baños",
+                "valor": 1
+            },
+            {
+                "etiqueta": "Año de construcción",
+                "valor": 1966
+            },
+            {
+                "etiqueta": "Certificado energético",
+                "valor": "G"
+            }
+        ],
+        "detalles": [
+            {
+                "grupo": "propiedad",
+                "titulo": "Detalles de la propiedad",
+                "filas": [
+                    {
+                        "clave": "tipologia",
+                        "etiqueta": "Tipo de propiedad",
+                        "valor": "Bajo",
+                        "codigo": "bajo"
+                    },
+                    {
+                        "clave": "dormitorios",
+                        "etiqueta": "Dormitorios",
+                        "valor": "3",
+                        "codigo": 3
+                    },
+                    {
+                        "clave": "banos",
+                        "etiqueta": "Baños",
+                        "valor": "1",
+                        "codigo": 1
+                    },
+                    {
+                        "clave": "superficie_construida",
+                        "etiqueta": "Superficie construida",
+                        "valor": "61 m²",
+                        "codigo": 61
+                    },
+                    {
+                        "clave": "cocina",
+                        "etiqueta": "Distribución de la cocina",
+                        "valor": "Cocina con comedor",
+                        "codigo": "office"
+                    },
+                    {
+                        "clave": "amueblado",
+                        "etiqueta": "Amueblamiento",
+                        "valor": "Sin amueblar",
+                        "codigo": "sin_amueblar"
+                    },
+                    {
+                        "clave": "suelos",
+                        "etiqueta": "Suelos",
+                        "valor": "Terrazo",
+                        "codigo": [
+                            "terrazo"
+                        ]
+                    },
+                    {
+                        "clave": "estado",
+                        "etiqueta": "Estado de conservación",
+                        "valor": "Segunda mano",
+                        "codigo": "segunda_mano"
+                    },
+                    {
+                        "clave": "ascensor",
+                        "etiqueta": "Ascensor",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "balcon",
+                        "etiqueta": "Balcón",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "terraza",
+                        "etiqueta": "Terraza",
+                        "valor": "Sí",
+                        "codigo": "si"
+                    },
+                    {
+                        "clave": "jardin",
+                        "etiqueta": "Jardín",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "patio",
+                        "etiqueta": "Patio",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "aire_acondicionado",
+                        "etiqueta": "Aire acondicionado",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "puerta_blindada",
+                        "etiqueta": "Puerta blindada",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "domotica",
+                        "etiqueta": "Domótica",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "armarios_empotrados",
+                        "etiqueta": "Armarios empotrados",
+                        "valor": "Sí",
+                        "codigo": "si"
+                    },
+                    {
+                        "clave": "cocina_equipada",
+                        "etiqueta": "Cocina equipada",
+                        "valor": "Sí",
+                        "codigo": "si"
+                    },
+                    {
+                        "clave": "suite_con_bano",
+                        "etiqueta": "Suite con baño",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "lavadero",
+                        "etiqueta": "Lavadero",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "barbacoa",
+                        "etiqueta": "Barbacoa",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "salida_humos",
+                        "etiqueta": "Salida de humos",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "alarma",
+                        "etiqueta": "Alarma",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "videoportero",
+                        "etiqueta": "Videoportero",
+                        "valor": "No",
+                        "codigo": "no"
+                    }
+                ]
+            },
+            {
+                "grupo": "finca",
+                "titulo": "Características de la finca",
+                "filas": [
+                    {
+                        "clave": "parking",
+                        "etiqueta": "Parking",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "tipo_via",
+                        "etiqueta": "Tipo de vía",
+                        "valor": "Calle",
+                        "codigo": "calle"
+                    },
+                    {
+                        "clave": "trastero",
+                        "etiqueta": "Trastero",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "primera_linea_mar",
+                        "etiqueta": "Primera línea de mar",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "piscina_comunitaria",
+                        "etiqueta": "Piscina comunitaria",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "piscina_privada",
+                        "etiqueta": "Piscina privada",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "conserje",
+                        "etiqueta": "Conserje",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "vigilancia",
+                        "etiqueta": "Vigilancia",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "puerta_automatica",
+                        "etiqueta": "Puerta automática",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "zonas_comunes",
+                        "etiqueta": "Zonas comunes",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "zona_deportiva",
+                        "etiqueta": "Zona deportiva",
+                        "valor": "No",
+                        "codigo": "no"
+                    },
+                    {
+                        "clave": "zona_infantil",
+                        "etiqueta": "Zona infantil",
+                        "valor": "No",
+                        "codigo": "no"
+                    }
+                ]
+            },
+            {
+                "grupo": "energia",
+                "titulo": "Información sobre eficiencia energética",
+                "filas": [
+                    {
+                        "clave": "anio",
+                        "etiqueta": "Año de construcción",
+                        "valor": "1966",
+                        "codigo": 1966
+                    },
+                    {
+                        "clave": "clase_energetica",
+                        "etiqueta": "Clase de eficiencia energética",
+                        "valor": "G",
+                        "codigo": "G",
+                        "color": "#ed1c24"
+                    },
+                    {
+                        "clave": "certificado",
+                        "etiqueta": "Certificado energético disponible",
+                        "valor": "En trámite",
+                        "codigo": "en_tramite"
+                    },
+                    {
+                        "clave": "clase_emisiones",
+                        "etiqueta": "Clase de emisiones",
+                        "valor": "G",
+                        "codigo": "G",
+                        "color": "#ed1c24"
+                    },
+                    {
+                        "clave": "energia_fuente",
+                        "etiqueta": "Fuente de energía",
+                        "valor": "Gas propano o butano",
+                        "codigo": [
+                            "propano"
+                        ]
+                    },
+                    {
+                        "clave": "placas_solares",
+                        "etiqueta": "Energía solar",
+                        "valor": "No",
+                        "codigo": "no"
+                    }
+                ]
+            }
+        ],
+        "ubicacion_detalle": {
+            "titulo": "Ubicación: Sagunto, Comunidad Valenciana",
+            "comunidad_autonoma": "Comunidad Valenciana",
+            "texto": null
+        },
+        "certificado_energetico": {
+            "calificacion": "G"
+        },
+        "galeria": [
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/28/960?signature=b6051b42b7507884be0a341d78377a16e0aab7968aeab1dc9a44b923e95fd2b4",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/28/480?signature=7a593329183dda3e1de45f7a1f582944ecc5ec1ff93a39b902f91794a4090f62 480w, https://panel.clarto.es/api/v1/catalogo/fotos/28/960?signature=b6051b42b7507884be0a341d78377a16e0aab7968aeab1dc9a44b923e95fd2b4 960w, https://panel.clarto.es/api/v1/catalogo/fotos/28/1600?signature=cb543d20910aa356fa8ee8493a6e016e2616c7191da5e2553ea7aed3f9d3f39a 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/30/960?signature=211265a9f9d0a101d8da454309ef26872e37dfe651aa6b9fd05af94d534100d9",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/30/480?signature=4fc0b84d1e6c6ccc9a31915c46bb3d28688e30a39e750805cc7cae43aceddcd2 480w, https://panel.clarto.es/api/v1/catalogo/fotos/30/960?signature=211265a9f9d0a101d8da454309ef26872e37dfe651aa6b9fd05af94d534100d9 960w, https://panel.clarto.es/api/v1/catalogo/fotos/30/1600?signature=8d4ca50720f9b974887ffdba2ebae8411791f4818c826d700b1a7b6e503e071c 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/32/960?signature=69d6763e49004308379e9a686a9fb3d3123dad02bd91027b8f0f69644677909c",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/32/480?signature=15cefdc16c5ade8494b1af2eeedbc14abf6bbc2790258ab9ca1dc1bb3c7f2702 480w, https://panel.clarto.es/api/v1/catalogo/fotos/32/960?signature=69d6763e49004308379e9a686a9fb3d3123dad02bd91027b8f0f69644677909c 960w, https://panel.clarto.es/api/v1/catalogo/fotos/32/1600?signature=26c394d6e3061eabcda4cfdbec1dce049d95bb97d0ccd1daa1ee3939a21f3975 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/35/960?signature=d10ed43b6ce937ec20ca0537076b254f140d38f90a1f4bbdacdaf4230547329e",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/35/480?signature=0b851b64a78f4b1ec92ddcdd470d48c3cb2ab3d9e95d522f0e12f6b6efcd2649 480w, https://panel.clarto.es/api/v1/catalogo/fotos/35/960?signature=d10ed43b6ce937ec20ca0537076b254f140d38f90a1f4bbdacdaf4230547329e 960w, https://panel.clarto.es/api/v1/catalogo/fotos/35/1600?signature=3405af0d64594bc981e9d32ec3c27c1f00c752198482e71591f128f91cf369b0 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/36/960?signature=de83239907a7c40ce8b626168c38ed9b8e0b57b3021a1945bec4ad61875169b0",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/36/480?signature=842a1418915933e738575c7a42cd6d6e38a6bbd146cbaf726932f78f73d3692d 480w, https://panel.clarto.es/api/v1/catalogo/fotos/36/960?signature=de83239907a7c40ce8b626168c38ed9b8e0b57b3021a1945bec4ad61875169b0 960w, https://panel.clarto.es/api/v1/catalogo/fotos/36/1600?signature=84af0c85c28ebb16e8c55436f04c9fc7215d58d1cb323a90eea51e902e1520be 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/37/960?signature=17816908108d1104d96e5dd028aa3a926db15d3443bc96fe91ca6a1b649fbb74",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/37/480?signature=d408ad812b3df09b5b975fb1e089636dc7adbb817111252bdb832ef5aced1168 480w, https://panel.clarto.es/api/v1/catalogo/fotos/37/960?signature=17816908108d1104d96e5dd028aa3a926db15d3443bc96fe91ca6a1b649fbb74 960w, https://panel.clarto.es/api/v1/catalogo/fotos/37/1600?signature=f64367934f58e5d45335c7baa6ab03e0eb77423bb009f6d1109b674cfbcd2640 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/39/960?signature=248f85a15702a3d40f1a490d2fc65f1592f940beadf49eefa290757db5d89f6d",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/39/480?signature=05d597ed1df814758e34378c2f618fc895dc97676194193bd058f400b21b388b 480w, https://panel.clarto.es/api/v1/catalogo/fotos/39/960?signature=248f85a15702a3d40f1a490d2fc65f1592f940beadf49eefa290757db5d89f6d 960w, https://panel.clarto.es/api/v1/catalogo/fotos/39/1600?signature=21f6c056d52448b74b6b7770e4678ddaa1a148fa31afc5c36fae20510c412ce2 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/41/960?signature=47325480f86771054bab1f0a45f379d601f64b8d90c8933a6ad4e7b8b6e27103",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/41/480?signature=5508f4ae6c906eb8c71442167623a9e1251504403055473efc19be14675d7c4c 480w, https://panel.clarto.es/api/v1/catalogo/fotos/41/960?signature=47325480f86771054bab1f0a45f379d601f64b8d90c8933a6ad4e7b8b6e27103 960w, https://panel.clarto.es/api/v1/catalogo/fotos/41/1600?signature=a65cbfbad60827d9f905849b5117a178ff8b91cf332d361d6c4146f1acde0107 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/44/960?signature=7e004ed7ab4e2d5c0a13a77905ebc5b7fe80f99cf2c72506c3199633fdd76cd8",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/44/480?signature=fa5dea4889b226cc5e6295fd4f454670ff8e463d3feb3a5bc6c85e1ba504d3ca 480w, https://panel.clarto.es/api/v1/catalogo/fotos/44/960?signature=7e004ed7ab4e2d5c0a13a77905ebc5b7fe80f99cf2c72506c3199633fdd76cd8 960w, https://panel.clarto.es/api/v1/catalogo/fotos/44/1600?signature=33df3741e2b85b96822ed24916b1ff49b09a60da9ea6dac60fe2b5df267342bd 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/46/960?signature=50c18859e25670e7f801adf16b3dd413671a1effd6e9de8a12da94b767c62afe",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/46/480?signature=a30053e01e59b9a5f9f1f46327ccfcc4f957718d9538923cf047061753a74c00 480w, https://panel.clarto.es/api/v1/catalogo/fotos/46/960?signature=50c18859e25670e7f801adf16b3dd413671a1effd6e9de8a12da94b767c62afe 960w, https://panel.clarto.es/api/v1/catalogo/fotos/46/1600?signature=7d16717643ffc5017f1f59ac8e1d360eac43953148dff240a741036787129fc2 1600w",
+                "alt": "Foto 1"
+            },
+            {
+                "src": "https://panel.clarto.es/api/v1/catalogo/fotos/49/960?signature=68106137cf79af50dbcf420eff32d8f970b9141dd1cc72040bdaa953192c2df6",
+                "srcset": "https://panel.clarto.es/api/v1/catalogo/fotos/49/480?signature=3e8a3819fa8e93f2320f70dcb3c6206e30f66601d8e19ffa58a2f62b64fdd30f 480w, https://panel.clarto.es/api/v1/catalogo/fotos/49/960?signature=68106137cf79af50dbcf420eff32d8f970b9141dd1cc72040bdaa953192c2df6 960w, https://panel.clarto.es/api/v1/catalogo/fotos/49/1600?signature=59284b15c42757655bd1d8ee9e3e9fbba77eda8a8ff5ffb69eafa0194b02f99e 1600w",
+                "alt": "Foto 1"
+            }
+        ],
+        "planos": [],
+        "visita_virtual": null,
+        "coordenadas": {
+            "lat": 39.66,
+            "lng": -0.23,
+            "precision": "aproximada",
+            "radio_m": 750
+        }
+    }
+}

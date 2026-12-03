@@ -86,9 +86,8 @@ final class CatalogoController
             'orden' => ['nullable', 'string', 'in:recientes,precio_asc,precio_desc,superficie_desc'],
             'pagina' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'por_pagina' => ['nullable', 'integer', 'min:1', 'max:48'],
-            'idioma' => ['nullable', 'string', 'in:'.implode(',', array_keys(PropertyText::LOCALES))],
         ]);
-        $locale = $filters['idioma'] ?? 'es';
+        $locale = self::locale($request);
 
         $properties = $this->publicProperties();
         $photos = $this->photosFor($properties, onlyFirst: true);
@@ -116,7 +115,7 @@ final class CatalogoController
 
     public function show(Request $request, string $referencia): JsonResponse
     {
-        $locale = $request->validate(['idioma' => ['nullable', 'string', 'in:'.implode(',', array_keys(PropertyText::LOCALES))]])['idioma'] ?? 'es';
+        $locale = self::locale($request);
         $property = $this->findPublic($referencia);
         abort_if($property === null, 404, 'Inmueble no disponible.');
 
@@ -155,8 +154,8 @@ final class CatalogoController
             ],
             'extras' => array_map(fn (string $k): array => ['clave' => $k, 'nombre' => self::label('extra.'.$k, $locale, self::EXTRAS[$k][0])], $card['_extras']),
             'certificado_energetico' => $property->energy_rating ? ['calificacion' => strtoupper((string) $property->energy_rating)] : null,
-            'galeria' => array_map(fn (MediaDocument $d): array => $this->image($d, $card['titulo']), $photos),
-            'planos' => array_map(fn (MediaDocument $d): array => $this->image($d, self::label('plano', $locale).' · '.$card['titulo']), $plans),
+            'galeria' => array_map(fn (MediaDocument $d): array => $this->image($d, $card['titulo'], $locale), $photos),
+            'planos' => array_map(fn (MediaDocument $d): array => $this->image($d, self::label('plano', $locale).' · '.$card['titulo'], $locale), $plans),
             'visita_virtual' => $tour !== null ? ['url' => $tour] : null,
             'coordenadas' => $this->coordinates($property),
         ]]);
@@ -208,6 +207,22 @@ final class CatalogoController
     }
 
     // ---------------------------------------------------------------------
+
+    /**
+     * Language of the response: ?idioma=es|en|tr|va; without it, Accept-Language (ca and ca-valencia are va);
+     * an unknown ?idioma, or nothing usable, is Castilian, exactly as before languages existed.
+     */
+    public static function locale(Request $request): string
+    {
+        $locales = array_keys(PropertyText::LOCALES);
+        $asked = $request->query('idioma');
+        if (filled($asked)) {
+            return is_string($asked) && in_array($asked = strtolower($asked), $locales, true) ? $asked : 'es';
+        }
+        $header = $request->getPreferredLanguage([...$locales, 'ca']);   // first of the list (es) when nothing matches
+
+        return $header === 'ca' ? 'va' : $header;
+    }
 
     private function team(): ?Team
     {
@@ -310,7 +325,7 @@ final class CatalogoController
             'superficie_m2' => $p->area_sqft !== null ? round((float) $p->area_sqft, 2) : null,
             'habitaciones' => $p->bedrooms,
             'banos' => $p->bathrooms,
-            'foto' => $photos !== [] ? $this->image($photos[0], $title) : null,
+            'foto' => $photos !== [] ? $this->image($photos[0], $title, $locale) : null,
             'num_fotos' => count($photos),
             'publicado_en' => ($p->published_at ?? $p->created_at)?->toIso8601String(),
             'actualizado_en' => $p->updated_at?->toIso8601String(),
@@ -495,15 +510,21 @@ final class CatalogoController
         return (new self)->extras($p);
     }
 
-    private function image(MediaDocument $doc, string $alt): array
+    private function image(MediaDocument $doc, string $alt, string $locale = 'es'): array
     {
         $widths = config('catalogo.anchos_foto');
         $url = fn (int $w): string => URL::signedRoute('catalogo.foto', ['documento' => $doc->getKey(), 'ancho' => $w]);
+        $title = (string) $doc->title;
 
         return [
             'src' => $url($widths[1] ?? $widths[0]),
             'srcset' => implode(', ', array_map(fn (int $w): string => $url($w).' '.$w.'w', $widths)),
-            'alt' => trim((string) $doc->title) !== '' ? (string) $doc->title : $alt,
+            // «Foto 3», the name every imported or uploaded photo gets, in the requested language; a name typed by the team stays as it is.
+            'alt' => match (true) {
+                preg_match('/^Foto (\d+)$/u', $title, $n) === 1 => self::label('foto', $locale, $title, ['n' => $n[1]]),
+                trim($title) !== '' => $title,
+                default => $alt,
+            },
         ];
     }
 

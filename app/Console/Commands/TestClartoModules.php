@@ -450,7 +450,7 @@ final class TestClartoModules extends Command
         // Web labels: «Destacado» first in the default order, «Especial inversores» as label and filter (owner, 02/12/2026).
         $property->forceFill(['clarto_featured' => true, 'clarto_tags' => 'especial-inversores,etiqueta-desconocida'])->saveQuietly();
         $catalog = app(\App\Http\Controllers\CatalogoController::class);
-        $list = fn (array $q): array => json_decode((string) $catalog->index(\Illuminate\Http\Request::create('/api/v1/catalogo/inmuebles', 'GET', $q + ['por_pagina' => 48]))->getContent(), true);
+        $list = fn (array $q): array => json_decode((string) $catalog->index(\Illuminate\Http\Request::create('/api/v1/catalogo/inmuebles', 'GET', $q + ['por_pagina' => 48], [], [], ['HTTP_ACCEPT_LANGUAGE' => '']))->getContent(), true);
         $all = $list([]);
         $tagged = $list(['etiqueta' => 'especial-inversores', 'idioma' => 'va']);
         $first = $all['data'][0] ?? [];
@@ -576,6 +576,43 @@ final class TestClartoModules extends Command
         $this->check('filtros del catálogo: garajes y calefacción cuentan como extras; «parcialmente amueblado» no es «amueblado»',
             in_array('garaje', $es['extras'], true) && in_array('calefaccion', $es['extras'], true) && ! in_array('amueblado', $es['extras'], true));
         $this->check('el texto de la zona es opcional: no cuenta como «pendiente» en ningún idioma', ! in_array('zone_text', PropertyText::missing($property, 'en'), true));
+
+        // Language of the response (docs/clarto/catalogo-idiomas.md): ?idioma, then Accept-Language, else Castilian as before.
+        $raw = fn (array $q = [], array $server = []): string => (string) $catalog->show(Request::create('/', 'GET', $q, [], [], $server + ['HTTP_ACCEPT_LANGUAGE' => '']), $property->reference())->getContent();
+        $rawList = fn (array $q = [], array $server = []): string => (string) $catalog->index(Request::create('/api/v1/catalogo/inmuebles', 'GET', $q + ['por_pagina' => 48], [], [], $server + ['HTTP_ACCEPT_LANGUAGE' => '']))->getContent();
+        $lang = fn (string $json): ?string => json_decode($json, true)['data']['idioma'] ?? null;
+        $this->check('idioma: sin parámetro, con «es», con un valor no válido o con Accept-Language «*», la misma respuesta byte a byte (castellano)',
+            $raw() === $raw(['idioma' => 'es']) && $raw() === $raw(['idioma' => 'xx']) && $raw() === $raw(['idioma' => ['en']]) && $raw() === $raw([], ['HTTP_ACCEPT_LANGUAGE' => '*'])
+            && $raw() === $raw(['idioma' => 'fr'], ['HTTP_ACCEPT_LANGUAGE' => 'en']) && $rawList() === $rawList(['idioma' => 'zz']) && $rawList() === $rawList(['idioma' => 'es']) && $lang($raw()) === 'es');
+        $this->check('idioma: Accept-Language como respaldo (en-GB → en, ca-ES-valencia y ca → va, fr → es); el parámetro manda sobre la cabecera',
+            $lang($raw([], ['HTTP_ACCEPT_LANGUAGE' => 'en-GB,en;q=0.9'])) === 'en' && $lang($raw([], ['HTTP_ACCEPT_LANGUAGE' => 'ca-ES-valencia,ca;q=0.9'])) === 'va'
+            && $lang($raw([], ['HTTP_ACCEPT_LANGUAGE' => 'ca'])) === 'va' && $lang($raw([], ['HTTP_ACCEPT_LANGUAGE' => 'fr-FR'])) === 'es'
+            && $lang($raw(['idioma' => 'TR'], ['HTTP_ACCEPT_LANGUAGE' => 'en'])) === 'tr' && $raw([], ['HTTP_ACCEPT_LANGUAGE' => 'tr-TR,tr;q=0.8']) === $raw(['idioma' => 'tr'])
+            && json_decode($rawList([], ['HTTP_ACCEPT_LANGUAGE' => 'en-US']), true)['meta']['idioma'] === 'en');
+
+        $property->forceFill(['description' => 'Descripción ficticia en castellano.', 'clarto_tags' => 'especial-inversores'])->saveQuietly();
+        PropertyText::query()->create(['property_id' => $property->id, 'locale' => 'en', 'status' => PropertyText::APPROVED, 'title' => 'Fictitious test flat']);
+        PropertyText::query()->create(['property_id' => $property->id, 'locale' => 'va', 'status' => PropertyText::APPROVED, 'title' => 'Pis fictici', 'description' => 'Descripció fictícia.']);
+        [$es, $en, $tr, $va] = [$show('es'), $show('en'), $show('tr'), $show('va')];
+        $tech = fn (array $d): array => collect($d)->only(['referencia', 'slug', 'tipo', 'operacion', 'estado', 'precio', 'ubicacion', 'coordenadas', 'superficie_m2', 'extras'])->all();
+        $this->check('respaldo campo a campo: en con solo título da la descripción en castellano; tr sin traducción, todo en castellano; va completo',
+            $en['titulo'] === 'Fictitious test flat' && $en['idiomas_textos']['titulo'] === 'en' && $en['descripcion'] === 'Descripción ficticia en castellano.'
+            && $en['traduccion_completa'] === false && $en['idioma'] === 'en'
+            && $tr['titulo'] === 'Piso ficticio para módulos' && $tr['idiomas_textos']['titulo'] === 'es' && $tr['idioma'] === 'tr'
+            && $va['titulo'] === 'Pis fictici' && $va['descripcion'] === 'Descripció fictícia.' && $va['traduccion_completa'] === true
+            && $es['idiomas_completos'] === ['es', 'va'] && $va['idiomas_completos'] === ['es', 'va'], json_encode([$en['idiomas_textos'], $es['idiomas_completos']]));
+        $this->check('nombres traducidos (tipo, operación, etiquetas, extras, características) y lo técnico igual en los cuatro idiomas',
+            $en['tipo_nombre'] === 'Flat' && $tr['operacion_nombre'] === 'Satılık' && $va['etiquetas'][0]['nombre'] === 'Especial inversors'
+            && collect(json_decode($rawList(['idioma' => 'en']), true)['facetas']['extras'])->firstWhere('valor', 'garaje')['nombre'] === 'Garage'
+            && $en['caracteristicas'][0]['etiqueta'] === 'Built area' && $va['caracteristicas'][0]['etiqueta'] === trans('catalogo.caracteristica.superficie', [], 'va')
+            && collect([$en, $tr, $va])->every(fn (array $d): bool => $tech($d) === $tech($es)),
+            json_encode([$en['tipo_nombre'], $tr['operacion_nombre'], $va['etiquetas']], JSON_UNESCAPED_UNICODE));
+        $photo = collect(json_decode($rawList(['idioma' => 'en']), true)['data'])->pluck('foto.alt')->filter()->values();
+        $photoEs = collect(json_decode($rawList(), true)['data'])->pluck('foto.alt')->filter()->values();
+        $this->check('alt de las fotos «Foto N» traducido («Photo N»); en castellano no cambia',
+            $photo->every(fn (string $a): bool => preg_match('/^Foto \d+$/', $a) !== 1) && $photoEs->filter(fn (string $a): bool => preg_match('/^Foto \d+$/', $a) === 1)->count() === $photo->filter(fn (string $a): bool => preg_match('/^Photo \d+$/', $a) === 1)->count(),
+            $photo->take(3)->implode(' | '));
+        $property->forceFill(['clarto_tags' => null])->saveQuietly();
 
         // The AI writer: the details are confirmed facts; nothing else.
         $facts = PropertyTextWriter::facts($property);
