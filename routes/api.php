@@ -1,6 +1,11 @@
 <?php
 
 use App\Http\Controllers\CatalogoController;
+use App\Http\Controllers\ConnectorExclusionController;
+use App\Http\Controllers\DocusealWebhookController;
+use App\Http\Controllers\EventosController;
+use App\Http\Controllers\GhlWebhookController;
+use App\Http\Controllers\WhatsAppWebhookController;
 use App\Http\Middleware\RequireCatalogoKey;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Route;
@@ -30,22 +35,31 @@ Route::prefix('v1/catalogo')->withoutMiddleware(ThrottleRequests::class)->group(
  * GoHighLevel → Liberu: an acquisition opportunity was won. Shared-secret header, then verified with the GHL API
  * (App\Acquisition\GhlHandoff). Idempotent per opportunity.
  */
-Route::post('v1/ghl/oportunidad-ganada', [\App\Http\Controllers\GhlWebhookController::class, 'won'])
+Route::post('v1/ghl/oportunidad-ganada', [GhlWebhookController::class, 'won'])
     ->withoutMiddleware(ThrottleRequests::class)
     ->middleware('throttle:120,1')
     ->name('ghl.won');
 
 /*
+ * Inbound cross-system events (docs/clarto/captacion-ghl.md «Eventos entrantes»): HMAC `Teleco-Signature`, tenant from
+ * the kid, idempotent inbox. NOT DEPLOYED: off while EVENTOS_KIDS is empty.
+ */
+Route::post('v1/eventos', EventosController::class)
+    ->withoutMiddleware(ThrottleRequests::class)
+    ->middleware('throttle:120,1')
+    ->name('eventos.entrada');
+
+/*
  * GoHighLevel → Liberu: a workflow asks for a WhatsApp through the company line (W2, A3–A5). Same secret; the contact
  * is re-read from GHL; idempotent per «clave» (App\Acquisition\GhlWhatsApp).
  */
-Route::post('v1/ghl/whatsapp', [\App\Http\Controllers\GhlWebhookController::class, 'whatsApp'])
+Route::post('v1/ghl/whatsapp', [GhlWebhookController::class, 'whatsApp'])
     ->withoutMiddleware(ThrottleRequests::class)
     ->middleware('throttle:120,1')
     ->name('ghl.whatsapp');
 
 /* GoHighLevel → Liberu: the common clock of the nurture (WhatsApp sent by Liberu, App\Acquisition\NurturePlan). */
-Route::post('v1/ghl/nutricion', [\App\Http\Controllers\GhlWebhookController::class, 'nurture'])
+Route::post('v1/ghl/nutricion', [GhlWebhookController::class, 'nurture'])
     ->withoutMiddleware(ThrottleRequests::class)
     ->middleware('throttle:300,1')
     ->name('ghl.nutricion');
@@ -54,7 +68,7 @@ Route::post('v1/ghl/nutricion', [\App\Http\Controllers\GhlWebhookController::cla
  * WAHA → Liberu: WhatsApp events of the company line, from the internal network only, HMAC-signed
  * (App\Http\Controllers\WhatsAppWebhookController). Idempotent per event and per message.
  */
-Route::post('v1/whatsapp/webhook', \App\Http\Controllers\WhatsAppWebhookController::class)
+Route::post('v1/whatsapp/webhook', WhatsAppWebhookController::class)
     ->withoutMiddleware(ThrottleRequests::class)
     ->middleware('throttle:600,1')
     ->name('whatsapp.webhook');
@@ -63,7 +77,7 @@ Route::post('v1/whatsapp/webhook', \App\Http\Controllers\WhatsAppWebhookControll
  * DocuSeal → CLARTO: signing events. HMAC-signed body, then reconciled with the DocuSeal API
  * (App\Signing\Signing). Idempotent per event; a duplicated delivery does nothing.
  */
-Route::post('v1/firma/docuseal', \App\Http\Controllers\DocusealWebhookController::class)
+Route::post('v1/firma/docuseal', DocusealWebhookController::class)
     ->withoutMiddleware(ThrottleRequests::class)
     ->middleware('throttle:600,1')
     ->name('firma.docuseal.webhook');
@@ -72,7 +86,7 @@ Route::post('v1/firma/docuseal', \App\Http\Controllers\DocusealWebhookController
  * WAHA ↔ HighLevel connector → Liberu: whether a phone belongs to a collaborator (they never go to GHL).
  * Internal network only, X-Conector-Clave (App\Http\Controllers\ConnectorExclusionController).
  */
-Route::post('v1/conector/excluido', \App\Http\Controllers\ConnectorExclusionController::class)
+Route::post('v1/conector/excluido', ConnectorExclusionController::class)
     ->withoutMiddleware(ThrottleRequests::class)
     ->middleware('throttle:600,1')
     ->name('conector.excluido');
