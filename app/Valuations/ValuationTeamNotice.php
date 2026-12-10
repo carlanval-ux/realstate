@@ -38,7 +38,7 @@ final class ValuationTeamNotice
         }
 
         $failed = $run->status !== 'estimada';
-        $place = mb_convert_case((string) ($request->catastro['municipio'] ?? $request->property['municipio'] ?? ''), MB_CASE_TITLE);
+        $place = $request->municipality();
         $name = (string) ($request->contact['nombre'] ?? '');
         $limited = ! $failed && ! empty($run->result['fiabilidad_limitada']);   // sent as a «first orientation» (scarce data)
         $price = number_format((float) ($run->result['precio_central'] ?? 0), 0, ',', '.').' €';
@@ -59,7 +59,7 @@ final class ValuationTeamNotice
             },
             ValuationDossier::confirmed($request) ? null : 'IMPORTANTE · '.ValuationDossier::SIN_CATASTRO.'.',
             'Cliente: '.implode(' · ', array_filter([$name, $request->contact['telefono'] ?? null, $request->contact['email'] ?? null, $request->contact['franja'] ?? null])),
-            'Inmueble: '.$request->address().(filled($request->property['municipio_ine'] ?? null) ? ' · '.$request->property['municipio'].' (INE '.$request->property['municipio_ine'].')' : '')
+            'Inmueble: '.$request->address().(filled($request->property['municipio_ine'] ?? null) ? ' · '.Municipalities::label($request->property['municipio'] ?? '', $request->property['municipio_ine']).' (INE '.$request->property['municipio_ine'].')' : '')
                 .(filled($request->property['municipio_escrito'] ?? null) ? ' · el cliente escribió «'.$request->property['municipio_escrito'].'»' : ''),
             $failed ? 'Motivo (interno): '.($run->message ?: $request->last_error ?: '—') : null,
             $sent !== '' ? "Lo que se le ha enviado al cliente:\n".$sent : 'Al cliente todavía no se le ha enviado nada.',

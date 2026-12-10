@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Valuations\Catastro;
+use App\Valuations\Municipalities;
 use App\Valuations\Provinces;
 use App\Valuations\Xls;
 use Illuminate\Console\Command;
@@ -24,6 +25,7 @@ use RuntimeException;
  * calibration) are preserved. Without --guardar it only prints what would change.
  *
  *   php artisan clarto:valoraciones-datos [--dir=/tmp/fuentes] [--guardar] [--etiqueta=2027-02-15]
+ *   php artisan clarto:valoraciones-datos --municipios [--ine=diccionario27.xlsx]   (yearly: names of municipios-ine.json)
  */
 final class ImportValuationPrices extends Command
 {
@@ -32,6 +34,7 @@ final class ImportValuationPrices extends Command
         {--guardar : Write resources/valoraciones/precios.json; without it only the summary is printed}
         {--etiqueta= : Version label of the snapshot (default: today)}
         {--ine= : URL or path of the INE list of municipalities (default: diccionarioAA.xlsx of this year, else the last)}
+        {--municipios : Only rewrite resources/valoraciones/municipios-ine.json (official names, once a year) from the INE list}
         {--registradores= : URL or path of the Registradores CSV (its name changes every quarter: take it from the dataset page)}';
 
     protected $description = 'Refresh the nationwide price snapshot of the valuations (MIVAU, INE IPV, Registradores)';
@@ -56,6 +59,9 @@ final class ImportValuationPrices extends Command
 
     public function handle(): int
     {
+        if ($this->option('municipios')) {
+            return $this->writeMunicipalities();
+        }
         try {
             $ine = $this->ineMunicipalities($this->source('ine_municipios'));
             [$period, $rows] = $this->municipalSeries(Xls::read($this->source('mivau_municipios')));
@@ -100,6 +106,31 @@ final class ImportValuationPrices extends Command
 
         file_put_contents($path, self::json($new));
         $this->info("Guardado {$path} (versión {$new['version']}). Revise el diff y súbalo con la rama (docs/clarto/valoraciones.md).");
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * --municipios: the INE list as {"03059": "Crevillent", …}, names in reading order («Vila Joiosa, la/Villajoyosa» →
+     * «La Vila Joiosa/Villajoyosa»), one per line so the yearly diff shows what changed. Read by Municipalities.
+     */
+    private function writeMunicipalities(): int
+    {
+        try {
+            $ine = $this->ineMunicipalities($this->source('ine_municipios'));
+        } catch (\Throwable $e) {
+            // ine.es does not send its intermediate certificate: where curl cannot complete the chain, download
+            // diccionarioAA.xlsx with the browser and pass --ine=<file>.
+            $this->error('No se pudo leer la lista del INE: '.$e->getMessage().'. Descárguela con el navegador y use --ine=<fichero>.');
+
+            return self::FAILURE;
+        }
+        ksort($ine, SORT_STRING);
+        $lines = array_map(fn (string $name, int|string $code): string => json_encode(sprintf('%05d', (int) $code), JSON_THROW_ON_ERROR).': '
+            .json_encode(Municipalities::officialName($name), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), $ine, array_keys($ine));
+        $path = resource_path('valoraciones/municipios-ine.json');
+        file_put_contents($path, "{\n".implode(",\n", $lines)."\n}\n");
+        $this->info('Guardado '.$path.' ('.count($ine).' municipios). Revise el diff y súbalo con la rama.');
 
         return self::SUCCESS;
     }

@@ -205,7 +205,7 @@ final class ValuationDelivery
     {
         $name = strtok(trim((string) ($request->contact['nombre'] ?? '')), ' ') ?: '';
         $hello = $name !== '' ? "Hola, {$name}." : 'Hola.';
-        $zone = mb_convert_case((string) ($request->catastro['municipio'] ?? $request->property['municipio'] ?? ''), MB_CASE_TITLE);
+        $zone = $request->municipality();
         if ($run->status !== 'estimada') {
             $slot = Str::lower(Str::ascii((string) ($request->contact['franja'] ?? '')));
             $question = match (true) {

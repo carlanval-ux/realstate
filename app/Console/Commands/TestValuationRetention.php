@@ -137,8 +137,8 @@ final class TestValuationRetention extends Command
         $this->check('A: sin nombre, email, teléfono ni comentario; sin consentimiento, atribución, IP, Catastro, ids de GHL ni clave de inmueble',
             $a->contact === [] && $a->consent === null && $a->attribution === null && $a->client_ip === null && $a->catastro === null
             && $a->ghl_contact_id === null && $a->ghl_opportunity_id === null && $a->property_key === null && $a->delivery === null && $a->anonymized_at !== null);
-        $this->check('A: del inmueble queda solo municipio, provincia, tipo y superficie (sin dirección, referencia catastral ni planta)',
-            array_diff(array_keys((array) $a->property), Retention::PROPERTY_KEEP) === [] && $a->property['municipio'] === 'VALENCIA'
+        $this->check('A: del inmueble queda solo municipio (el nombre legible, «Valencia» y no «VALENCIA» de Catastro), provincia, tipo y superficie (sin dirección, referencia catastral ni planta)',
+            array_diff(array_keys((array) $a->property), Retention::PROPERTY_KEEP) === [] && $a->property['municipio'] === 'Valencia'
             && $a->property['tipo'] === 'piso' && (float) $a->property['superficie_construida_m2'] === 85.0);
         $this->check('A: el cálculo conserva estimación, intervalo y fecha; sin resumen, mensaje, sujeto ni ruta de PDF',
             $run->result['precio_central'] === 165000 && $run->result['intervalo'] === ['min' => 150000, 'max' => 180000] && (float) ($run->result['superficie_m2'] ?? 0) === 85.0

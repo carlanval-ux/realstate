@@ -233,7 +233,7 @@ final class Retention
                 $run->forceFill(['result' => $result, 'message' => null, 'summary' => null, 'provider_errors' => null, 'pdf_path' => null, 'pdf_pages' => null])->save();
             }
             $property = array_intersect_key((array) $r->property, array_flip(self::PROPERTY_KEEP));
-            $property['municipio'] = $r->catastro['municipio'] ?? $property['municipio'] ?? null;
+            $property['municipio'] = $r->municipality() ?: null;
             $r->forceFill([
                 'property' => $property, 'contact' => [], 'consent' => null, 'attribution' => null, 'catastro' => null, 'client_ip' => null,
                 'ghl_contact_id' => null, 'ghl_opportunity_id' => null, 'ghl_error' => null, 'last_error' => null, 'delivery' => null,

@@ -7,12 +7,13 @@ namespace App\Valuations;
 /**
  * The official municipality of a request, one criterion for everything: the web's autocomplete
  * (GET /api/v1/valoraciones/municipios), the server's check of the POST and the Catastro address search use the same
- * list and the same matching, so «puerto sagunto» or «Crevillente» end as Sagunto/Sagunt (46220) or Crevillent (03059).
+ * list and the same matching, so «puerto sagunto» or «Crevillente» end as Sagunt/Sagunto (46220) or Crevillent (03059).
  *
- * List: Catastro's municipalities of the province (ObtenerMunicipios, cached like every Catastro call) with their INE
- * code. If Catastro does not answer, the price areas of precios.json stand in («parcial»); the foral provinces (not in
- * the OVC) only have those («foral»). Name: the official one of precios.json when the municipality has a price area,
- * else Catastro's in title case (Catastro writes without accents and cuts at 30 characters).
+ * List and name: the INE's official list (resources/valoraciones/municipios-ine.json, every municipality of Spain with
+ * accents and articles, foral provinces included; refreshed yearly with clarto:valoraciones-datos --municipios).
+ * Catastro (ObtenerMunicipios, cached like every Catastro call) only adds its own spelling to match against and the
+ * municipalities the INE file does not have yet, in title case (Catastro writes without accents and cuts at 30
+ * characters). «foral» stays in the answer for the web, but the list is complete.
  *
  * Matching without accents, case, articles or «de» (InHouseEstimator::placeKey()) against every «/» part of both names,
  * the aliases of precios.json («Crevillente», «Alcira»), Catastro::MUNICIPALITY_ALIASES and the towns inside a
@@ -27,7 +28,42 @@ final class Municipalities
         'El Saler' => '46250', 'El Palmar' => '46250', 'El Perellonet' => '46250', 'Pinedo' => '46250',
     ];
 
+    /** @var array<string, string>|null INE code => official name */
+    private static ?array $ine = null;
+
     public function __construct(private readonly Catastro $catastro = new Catastro) {}
+
+    /**
+     * The INE's list: code (5 digits) => official name («Sagunt/Sagunto», «El Poble Nou de Benitatxell/Benitachell»).
+     *
+     * @return array<string, string>
+     */
+    public static function ine(): array
+    {
+        if (self::$ine === null) {
+            $path = resource_path('valoraciones/municipios-ine.json');
+            self::$ine = is_file($path) ? (array) json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR) : [];
+        }
+
+        return self::$ine;
+    }
+
+    /** The official name of an INE code, or null. */
+    public static function name(?string $ine): ?string
+    {
+        return filled($ine) ? (self::ine()[(string) $ine] ?? null) : null;
+    }
+
+    /**
+     * The name to show: the INE's when the code is known; else Catastro's capitals in title case; else as written.
+     * For records saved before the INE list (Catastro's «BENITACHELL/EL POBLE NOU DE BE»).
+     */
+    public static function label(?string $name, ?string $ine = null): string
+    {
+        $name = trim((string) $name);
+
+        return self::name($ine) ?? ($name !== '' && $name === mb_strtoupper($name) && $name !== mb_strtolower($name) ? self::titleCase($name) : $name);
+    }
 
     /**
      * Municipalities of a province (INE code).
@@ -37,20 +73,29 @@ final class Municipalities
     public function all(string $province): array
     {
         $foral = Provinces::foral($province);
-        if (! $foral && Provinces::catastroName($province) !== null) {
-            try {
-                $list = self::entries($this->catastro->municipalities($province));
-                if ($list !== []) {
-                    return ['municipios' => $list];
-                }
-            } catch (CatastroUnavailable) {
-                // the price areas below, marked «parcial»
+        $list = [];
+        foreach (self::ine() as $code => $name) {
+            if (str_starts_with((string) $code, $province)) {
+                $list[(string) $code] = ['nombre' => $name, 'ine' => (string) $code, 'catastro' => null];
             }
         }
-        $areas = collect((array) (InHouseEstimator::data()['ambitos'] ?? []))->filter(fn (array $a, int|string $ine): bool => str_starts_with((string) $ine, $province))
-            ->map(fn (array $a, int|string $ine): array => ['nombre' => self::officialName((string) $a['nombre']), 'ine' => (string) $ine, 'catastro' => null])->values()->all();
+        if (! $foral && Provinces::catastroName($province) !== null) {
+            try {
+                foreach (self::entries($this->catastro->municipalities($province)) as $e) {
+                    $list[$e['ine']] = isset($list[$e['ine']]) ? [...$list[$e['ine']], 'catastro' => $e['catastro']] : $e;
+                }
+            } catch (CatastroUnavailable) {
+                // the INE's list alone is complete
+            }
+        }
+        if ($list === []) {   // no INE file and no Catastro: the price areas, marked «parcial»
+            $list = collect((array) (InHouseEstimator::data()['ambitos'] ?? []))->filter(fn (array $a, int|string $ine): bool => str_starts_with((string) $ine, $province))
+                ->map(fn (array $a, int|string $ine): array => ['nombre' => self::officialName((string) $a['nombre']), 'ine' => (string) $ine, 'catastro' => null])->all();
 
-        return ['municipios' => $areas, ($foral ? 'foral' : 'parcial') => true];
+            return ['municipios' => array_values($list), 'parcial' => true] + ($foral ? ['foral' => true] : []);
+        }
+
+        return ['municipios' => array_values($list)] + ($foral ? ['foral' => true] : []);
     }
 
     /**
@@ -72,7 +117,7 @@ final class Municipalities
      * The POST's municipality (ValoracionesController::store). With «municipio_ine» it must be a municipality of the
      * province; without it, the written name is resolved with the same matching. Saves municipio (official name),
      * municipio_ine and municipio_escrito (the client's text, if different). Error null = go on: when the list could not
-     * be read whole (Catastro down, foral province) nothing is blocked and an unknown name is kept as written.
+     * be read whole («parcial»: no INE file and Catastro down) nothing is blocked and an unknown name is kept as written.
      *
      * @param  array<string, mixed>  $property
      * @return array{0: array<string, mixed>, 1: array{campo: string, mensaje: string, sugerencias: list<string>}|null}
@@ -90,7 +135,7 @@ final class Municipalities
             $province = substr($ine, 0, 2);
             $list = Provinces::name($province) === null || ($chosen !== null && $chosen !== $province) ? null : $this->all($province);
             $found = collect($list['municipios'] ?? [])->firstWhere('ine', $ine);
-            if ($list === null || ($found === null && ! isset($list['parcial']) && ! isset($list['foral']))) {
+            if ($list === null || ($found === null && ! isset($list['parcial']))) {
                 return [$property, ['campo' => 'inmueble.municipio_ine', 'sugerencias' => [],
                     'mensaje' => __('clarto.valoraciones.municipio_fuera_de_provincia', ['provincia' => Provinces::name($chosen ?? $province) ?? $province])]];
             }
@@ -105,7 +150,7 @@ final class Municipalities
         if ($one !== null) {
             return [self::keep($property, $written, $one['nombre'], $one['ine']), null];
         }
-        if (isset($list['parcial']) || isset($list['foral'])) {
+        if (isset($list['parcial'])) {
             return [$property, null];
         }
 
@@ -175,7 +220,7 @@ final class Municipalities
     }
 
     /**
-     * Catastro's list as entries with the official name.
+     * Catastro's list as entries with the official name: the INE's, else precios.json's, else Catastro's in title case.
      *
      * @param  list<array{nm: string, ine: string}>  $catastro
      * @return list<array{nombre: string, ine: string, catastro: string}>
@@ -185,7 +230,7 @@ final class Municipalities
         $areas = (array) (InHouseEstimator::data()['ambitos'] ?? []);
 
         return array_map(fn (array $m): array => [
-            'nombre' => isset($areas[$m['ine']]['nombre']) ? self::officialName((string) $areas[$m['ine']]['nombre']) : self::titleCase($m['nm']),
+            'nombre' => self::name($m['ine']) ?? (isset($areas[$m['ine']]['nombre']) ? self::officialName((string) $areas[$m['ine']]['nombre']) : self::titleCase($m['nm'])),
             'ine' => $m['ine'],
             'catastro' => $m['nm'],
         ], $catastro);

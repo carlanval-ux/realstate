@@ -187,7 +187,7 @@ final class InHouseEstimator implements ValuationProvider
         $allowPending = (bool) config('valoraciones.fuentes_pendientes_licencia', false);
         $prepare = fn (array $series, int $level, string $scope): array => array_map(fn (array $x): array => [...$x, 'nivel' => $level, 'ambito' => $scope,
             'tipo' => self::source($x['fuente'])['tipo'], 'uso' => self::source($x['fuente'])['uso'], 'fin' => self::periodEnd((string) ($x['periodo'] ?? ''))], $series);
-        $all = collect([...$prepare((array) ($postcode['series'] ?? []), 0, (string) ($postcode['nombre'] ?? '')), ...$prepare((array) ($area['series'] ?? []), 1, (string) ($area['nombre'] ?? ''))])
+        $all = collect([...$prepare((array) ($postcode['series'] ?? []), 0, (string) ($postcode['nombre'] ?? '')), ...$prepare((array) ($area['series'] ?? []), 1, Municipalities::name($code) ?? Municipalities::officialName((string) ($area['nombre'] ?? '')))])
             ->filter(fn (array $x): bool => (float) ($x['eur_m2'] ?? 0) > 0);
         $minimum = fn (array $x): bool => ! isset($x['muestras']) || (int) $x['muestras'] >= (int) ($x['nivel'] === 0 ? ($thresholds['muestra_cp_min'] ?? 30) : ($thresholds['muestra_municipio_min'] ?? 20));
         $series = $all->filter(fn (array $x): bool => ($x['uso'] === 'autorizado' || $allowPending) && $minimum($x))->values();
@@ -206,7 +206,7 @@ final class InHouseEstimator implements ValuationProvider
             return $revision('zona_no_representativa', ['motivo' => $postcode['excepcion']['motivo'] ?? '']);
         }
         if ($base === null) {
-            $municipality = mb_convert_case((string) ($area['nombre'] ?? $s['municipio'] ?? '') ?: '—', MB_CASE_TITLE);
+            $municipality = Municipalities::label($s['municipio'] ?? '', $code) ?: '—';
             $message = match (true) {
                 $all->isNotEmpty() || $notarial->isNotEmpty() => 'sin_datos_autorizados',
                 $province !== null => 'sin_datos_zona',
