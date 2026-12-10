@@ -17,8 +17,12 @@ final class ValuationDossier
         'franja' => 'Franja horaria', 'plazo_venta' => 'Plazo de venta', 'relacion' => 'Relación con el inmueble', 'comentario' => 'Comentario',
     ];
 
+    /** First line of the dwelling (and of the notice to the person in charge) when Catastro did not confirm it. */
+    public const SIN_CATASTRO = 'Sin confirmar en Catastro: pedirle la referencia catastral al llamar';
+
     private const PROPERTY = [
-        'direccion_confirmada' => 'Dirección', 'municipio' => 'Municipio', 'codigo_postal' => 'Código postal', 'provincia' => 'Provincia',
+        'direccion_confirmada' => 'Dirección', 'municipio' => 'Municipio', 'municipio_ine' => 'Municipio oficial (INE)', 'municipio_escrito' => 'Escrito por el cliente',
+        'codigo_postal' => 'Código postal', 'provincia' => 'Provincia',
         'rc' => 'Referencia catastral', 'confirmado_por_usuario' => 'Dirección confirmada por el cliente', 'tipo' => 'Tipo',
         'superficie_construida_m2' => 'Superficie construida (m²)', 'superficie_util_m2' => 'Superficie útil (m²)',
         'incluye_elementos_comunes' => 'La construida incluye zonas comunes', 'dormitorios' => 'Dormitorios', 'banos' => 'Baños',
@@ -47,6 +51,10 @@ final class ValuationDossier
     {
         $contact = (array) $request->contact;
         $property = (array) $request->property;
+        if (filled($property['municipio_ine'] ?? null)) {   // «Sagunto/Sagunt (46220)» in place of the bare name
+            $property['municipio_ine'] = trim(($property['municipio'] ?? '').' ('.$property['municipio_ine'].')');
+            unset($property['municipio']);
+        }
         $run = $request->currentRun;
         $result = (array) ($run?->result ?? []);
         $eur = fn ($v): string => $v === null ? '—' : number_format((float) $v, 0, ',', '.').' €';
@@ -66,7 +74,7 @@ final class ValuationDossier
 
         return array_filter([
             'Cliente' => self::rows($contact, self::CONTACT),
-            'Inmueble' => self::rows($property, self::PROPERTY),
+            'Inmueble' => [...(self::confirmed($request) ? [] : [['Aviso', self::SIN_CATASTRO]]), ...self::rows($property, self::PROPERTY)],
             'Catastro' => $catastro,
             'Consentimientos y origen' => array_values(array_filter([
                 $consent !== [] ? ['Comunicaciones comerciales', 'correo: '.(($consent['email'] ?? false) ? 'sí' : 'no').' · WhatsApp: '.(($consent['whatsapp'] ?? false) ? 'sí' : 'no')] : null,
@@ -77,6 +85,12 @@ final class ValuationDossier
             ])),
             'Resultado del cálculo' => $resultRows,
         ]);
+    }
+
+    /** The dwelling was found in Catastro (confirmed reference looked up). */
+    public static function confirmed(ValuationRequest $request): bool
+    {
+        return is_array($request->catastro) && isset($request->catastro['rc']);
     }
 
     /** The internal PDF (A4): CLARTO header, one block per section, every page numbered. */
@@ -96,6 +110,9 @@ final class ValuationDossier
         $page();
         $pdf->text($left, $y + 18, 'Solicitud de valoración', 'display', 20, ReportChrome::GREEN);
         $y = $pdf->paragraph($left, $y + 30, $right - $left, $request->address().' · '.($request->contact['nombre'] ?? ''), 'text', 10.5, ReportChrome::SECONDARY) + 10;
+        if (! self::confirmed($request)) {
+            $y = $pdf->paragraph($left, $y + 4, $right - $left, mb_strtoupper(self::SIN_CATASTRO), 'heading', 10.5, ReportChrome::ORANGE_TEXT) + 10;
+        }
 
         foreach (self::sections($request) as $title => $rows) {
             if ($y + 60 > $bottom) {

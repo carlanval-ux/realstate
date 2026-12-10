@@ -7,8 +7,10 @@ namespace App\Http\Controllers;
 use App\Modules\ClartoModules;
 use App\Valuations\Catastro;
 use App\Valuations\GhlValuationSync;
+use App\Valuations\Municipalities;
 use App\Valuations\ProcessSellerLead;
 use App\Valuations\ProcessValuation;
+use App\Valuations\Provinces;
 use App\Valuations\SellerLead;
 use App\Valuations\ValuationDelivery;
 use App\Valuations\ValuationEngine;
@@ -36,16 +38,41 @@ final class ValoracionesController
         if (($refusal = ClartoModules::refusal(self::MODULE)) !== null) {
             return response()->json(['message' => $refusal, 'estado' => 'desactivado'], 403);
         }
+        $parcel = $request->input('modo') === 'parcela';   // rustic land («partidas»): polígono + parcela
         $data = $request->validate([
+            'modo' => ['nullable', Rule::in(['direccion', 'parcela'])],
             'rc' => ['nullable', 'string', 'max:25'],
-            'direccion' => ['required_without:rc', 'nullable', 'string', 'max:200'],
-            'municipio' => ['required_without:rc', 'nullable', 'string', 'max:120'],
+            'direccion' => [Rule::requiredIf(! $parcel && blank($request->input('rc'))), 'nullable', 'string', 'max:200'],
+            'municipio' => ['required_without_all:rc,municipio_ine', 'nullable', 'string', 'max:120'],
+            'municipio_ine' => [Rule::requiredIf($parcel), 'nullable', 'regex:/^\d{5}$/'],
+            'poligono' => [Rule::requiredIf($parcel), 'nullable', 'integer', 'min:1', 'max:9999'],
+            'parcela' => [Rule::requiredIf($parcel), 'nullable', 'integer', 'min:1', 'max:99999'],
             'provincia' => ['nullable', 'string', 'max:60'],
         ]);
 
-        return response()->json(filled($data['rc'] ?? null)
-            ? $catastro->byReference((string) $data['rc'])
-            : $catastro->search($data['direccion'] ?? null, $data['municipio'] ?? null, $data['provincia'] ?? null));
+        return response()->json(match (true) {
+            $parcel => $catastro->byParcel((string) $data['municipio_ine'], (int) $data['poligono'], (int) $data['parcela']),
+            filled($data['rc'] ?? null) => $catastro->byReference((string) $data['rc']),
+            default => $catastro->search($data['direccion'] ?? null, $data['municipio'] ?? null, $data['provincia'] ?? null, $data['municipio_ine'] ?? null),
+        });
+    }
+
+    /** Autocomplete of the form's municipality: official list of the province with INE codes (Municipalities). */
+    public function municipalities(Request $request, Catastro $catastro): JsonResponse
+    {
+        if (($refusal = ClartoModules::refusal(self::MODULE)) !== null) {
+            return response()->json(['message' => $refusal, 'estado' => 'desactivado'], 403);
+        }
+        $data = $request->validate([
+            'provincia' => ['required', 'string', 'max:60', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (Provinces::code((string) $value) === null) {
+                    $fail(__('clarto.valoraciones.provincia_no_valida'));
+                }
+            }],
+            'q' => ['required', 'string', 'min:2', 'max:80'],
+        ]);
+
+        return response()->json((new Municipalities($catastro))->search((string) Provinces::code($data['provincia']), $data['q']));
     }
 
     public function store(Request $request, ValuationEngine $engine): JsonResponse
@@ -55,6 +82,13 @@ final class ValoracionesController
         $existing = ValuationRequest::query()->where('request_id', $data['request_id'])->first();
         if ($existing === null && ($refusal = ClartoModules::refusal(self::MODULE)) !== null) {
             return response()->json(['message' => $refusal, 'estado' => 'desactivado'], 403);
+        }
+        if ($existing === null) {
+            // Official municipality (INE): chosen from the list, or resolved here for clients that still send free text.
+            [$data['inmueble'], $error] = app(Municipalities::class)->apply($data['inmueble']);
+            if ($error !== null) {
+                return response()->json(['message' => $error['mensaje'], 'errors' => [$error['campo'] => [$error['mensaje']]], 'sugerencias' => $error['sugerencias']], 422);
+            }
         }
 
         $valuation = Cache::lock('clarto:valoracion-alta:'.$data['request_id'], 30)->block(25, function () use ($data, $request): ValuationRequest {
@@ -213,6 +247,7 @@ final class ValoracionesController
             'inmueble.rc' => ['nullable', 'string', 'regex:/^[0-9A-Za-z]{20}$/'],
             'inmueble.direccion_confirmada' => ['required', 'string', 'max:255'],
             'inmueble.municipio' => ['required', 'string', 'max:120'],
+            'inmueble.municipio_ine' => ['nullable', 'regex:/^\d{5}$/'],   // chosen from GET municipios (Municipalities)
             'inmueble.codigo_postal' => ['nullable', 'regex:/^\d{5}$/'],
             'inmueble.provincia' => ['nullable', 'string', 'max:60'],   // any province, Ceuta or Melilla (App\Valuations\Provinces)
             'inmueble.confirmado_por_usuario' => ['required', 'boolean'],

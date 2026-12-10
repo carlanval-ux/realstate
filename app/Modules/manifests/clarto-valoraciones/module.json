@@ -20,6 +20,6 @@
         "key": "valoraciones",
         "implementation": "host",
         "branch": "feat/valoraciones-auto",
-        "gates": ["GET /api/v1/valoraciones/catastro", "POST /api/v1/valoraciones/solicitudes", "Recalcular"]
+        "gates": ["GET /api/v1/valoraciones/catastro", "GET /api/v1/valoraciones/municipios", "POST /api/v1/valoraciones/solicitudes", "Recalcular"]
     }
 }
