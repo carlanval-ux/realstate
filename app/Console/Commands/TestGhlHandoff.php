@@ -404,6 +404,31 @@ final class TestGhlHandoff extends Command
         $r2b = $request('prueba.general2@example.com', '+34600111302', [...$both, 'general' => false]);
         $sync->sync($r2b);
         $this->check('(b) · otra solicitud de la misma persona sin (b): el «Sí» se mantiene (nunca se pisa)', $field($c2, 'consentimiento_comercial_general') === 'Sí');
+
+        // «BAJA» revokes (b) too (owner, 10/12/2026); only a newer request ticking (b) says «Sí» again.
+        \Illuminate\Support\Carbon::setTestNow(now()->addMinute());
+        \App\Acquisition\GhlWhatsApp::optOut((int) $team->getKey(), '+34600111302', $c2);
+        $this->check('(b) · «BAJA»: consentimiento_comercial_general «Revocado» con fecha en GHL; en Liberu general = false y la ficha dice «revocada (BAJA)»',
+            $field($c2, 'consentimiento_comercial_general') === 'Revocado' && filled($field($c2, 'consentimiento_comercial_general_fecha'))
+            && ($r2->refresh()->consent['comercial']['general'] ?? null) === false && filled($r2->consent['comercial']['general_revocado'] ?? null)
+            && str_starts_with((string) (collect(\App\Valuations\ValuationDossier::sections($r2)['Consentimientos y origen'])->firstWhere(0, 'Otra información comercial')[1] ?? ''), 'revocada (BAJA)'));
+        $stale = (array) $r2->consent;   // a «BAJA» Liberu never saw (e-mail link or advisor, WF-06): the old request still says yes
+        $stale['comercial']['general'] = true;
+        $r2->forceFill(['consent' => $stale])->save();
+        $sync->sync($r2);
+        $this->check('(b) · tras la BAJA, volver a sincronizar una solicitud anterior no pone «Sí»: sigue «Revocado» (también correo/WhatsApp revocados)',
+            $field($c2, 'consentimiento_comercial_general') === 'Revocado' && $field($c2, 'consentimiento_comercial_whatsapp') === 'Revocado');
+        \Illuminate\Support\Carbon::setTestNow(now()->addMinute());
+        $r2c = $request('prueba.general2@example.com', '+34600111302', $both);
+        $sync->sync($r2c);
+        $this->check('(b) · una solicitud nueva que marca (b) después de la BAJA: «Sí» otra vez con la fecha nueva',
+            $field($c2, 'consentimiento_comercial_general') === 'Sí' && $field($c2, 'consentimiento_comercial_general_fecha') === $r2c->consent['fecha']);
+        \Illuminate\Support\Carbon::setTestNow();
+        $after = [\App\Valuations\GhlValuationSync::class, 'revokedAfter'];
+        $this->check('(b) · fecha de baja sin hora (WF-06 escribe {{right_now.date}}): cuenta todo ese día; un consentimiento del día siguiente vuelve a valer',
+            $after('Revocado', '2026-12-10', '2026-12-10T18:00:00+01:00') && $after('Revocado', 'Dec 10, 2026', '2026-12-10T18:00:00+01:00')
+            && ! $after('Revocado', '2026-12-10', '2026-12-11T09:00:00+01:00') && ! $after('Sí', '2026-12-10', '2026-12-01T09:00:00+01:00')
+            && $after('Revocado', null, '2026-12-11T09:00:00+01:00'));
         $r3 = $request('prueba.general3@example.com', '+34600111303', ['email' => true, 'whatsapp' => true]);
         $sync->sync($r3);
         $this->check('(b) · solicitud antigua sin el campo general: «No» en un contacto nuevo; correo y WhatsApp «Sí» como siempre',

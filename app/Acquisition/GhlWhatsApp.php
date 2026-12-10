@@ -232,9 +232,19 @@ final class GhlWhatsApp extends Model
             'dndSettings' => ['WhatsApp' => ['status' => 'active', 'message' => 'BAJA por WhatsApp', 'code' => '']],
             'customFields' => $ghl->fieldsPayload('contact', [
                 'consentimiento_comercial_whatsapp' => 'Revocado', 'consentimiento_comercial_whatsapp_fecha' => $now,
+                // Box (b) too (owner, 10/12/2026: after a «BAJA» no more commercial information of any kind).
+                'consentimiento_comercial_general' => 'Revocado', 'consentimiento_comercial_general_fecha' => $now,
                 'baja_fecha' => $now, 'baja_canal' => 'WhatsApp', 'baja_origen' => 'WhatsApp BAJA',
             ]),
         ]);
+        // Locally as well, so the dossier says so; GhlValuationSync never turns a «Revocado» back into «Sí» for an older request.
+        ValuationRequest::query()->where('team_id', $teamId)->where(fn ($q) => $q->where('ghl_contact_id', $contactId)->orWhere('contact->telefono', $phone))
+            ->get()->filter(fn (ValuationRequest $r): bool => ($r->consent['comercial']['general'] ?? false) === true)
+            ->each(function (ValuationRequest $r) use ($now): void {
+                $consent = (array) $r->consent;
+                $consent['comercial'] = ['general' => false, 'general_revocado' => $now] + (array) $consent['comercial'];
+                $r->forceFill(['consent' => $consent])->save();
+            });
         $ghl->addTags($contactId, ['baja-whatsapp']);
         $ghl->note($contactId, "Baja de WhatsApp el {$now} (respondió «BAJA» desde {$phone}).");
         try {

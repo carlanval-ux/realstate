@@ -139,7 +139,13 @@ pantalla final (`enlace_cita` + `oficina_nombre`, `gracias`, L-13). Aperturas de
   marcarla; «No» solo en un campo vacío; nunca sobre «Sí»/«Revocado»). `consentimiento_comercial_texto` lleva el texto de
   (a) una vez y el de (b) si se marcó. Si el campo aún no existe en GHL se omite sin error; se busca por clave o se fija
   con `GHL_CONTACT_FIELD_CONSENTIMIENTO_COMERCIAL_GENERAL` (y `…_GENERAL_FECHA`). Creados en CLARTO el 10/12/2026
-  (carpeta «Preferencias y consentimiento»): `fl1UEXPiV4QGZKebD4Ct` (Sí/No) y `VZZI2yX2KRAEWoCKcCav` (fecha, texto). La caducidad de 12 meses
+  (carpeta «Preferencias y consentimiento»): `fl1UEXPiV4QGZKebD4Ct` (Sí/No/Revocado) y `VZZI2yX2KRAEWoCKcCav` (fecha,
+  texto). **Toda BAJA revoca también (b)** (propietario, 10/12/2026): la de WhatsApp la escribe Liberu
+  (`GhlWhatsApp::optOut`: «Revocado» + fecha en GHL, `general` = false y `general_revocado` en la solicitud); la del
+  enlace del correo y la del asesor (WF-12 → DND) las escribe WF-06 («Registrar baja de WhatsApp» y «… de correo»
+  ponen «Revocado» + `{{right_now.date}}`). Al sincronizar, un «Revocado» con fecha igual o posterior al
+  consentimiento de la solicitud no se pisa (`GhlValuationSync::revokedAfter`, también correo y WhatsApp): solo una
+  solicitud nueva que marque la casilla vuelve a poner «Sí». La caducidad de 12 meses
   (`Retention`) también lo pone a `false`. **Pendiente en GHL**: workflows que usen (b) para la información general a
   largo plazo, y que la BAJA lo pase a «Revocado» (hoy solo pasa el de WhatsApp).
 * **Conservación de los datos de valoración: 24 meses** (política de privacidad). Las búsquedas de Liberu por teléfono

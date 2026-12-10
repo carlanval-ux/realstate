@@ -463,6 +463,10 @@ final class GhlValuationSync
         // general: box (b) «any other commercial information» (web form of 10/12/2026); a field not created in GHL is skipped.
         $channels = ['email', 'whatsapp', 'general'];
         foreach ($channels as $channel) {
+            if (self::revokedAfter($this->ghl->value($contact, 'contact', "consentimiento_comercial_{$channel}"),
+                $this->ghl->value($contact, 'contact', "consentimiento_comercial_{$channel}_fecha"), $now)) {
+                continue;   // a «BAJA» newer than this request's consent: only a newer request can say «Sí» again
+            }
             if (($commercial[$channel] ?? false) === true) {
                 $values["consentimiento_comercial_{$channel}"] = 'Sí';
                 $values["consentimiento_comercial_{$channel}_fecha"] = $now;
@@ -520,6 +524,25 @@ final class GhlValuationSync
             $code === 'catastro_foral' => 'Foral',
             default => 'Otro',
         };
+    }
+
+    /**
+     * A consent revoked in GHL («BAJA» by WhatsApp, the e-mail link or the advisor, WF-06) after $consentAt. A date-only
+     * value counts as the end of that day; no readable date counts as revoked after (the advisor can fix it by hand).
+     */
+    public static function revokedAfter(mixed $value, mixed $date, string $consentAt): bool
+    {
+        if ($value !== 'Revocado') {
+            return false;
+        }
+        try {
+            $at = Carbon::parse((string) $date);
+        } catch (\Throwable) {
+            return true;
+        }
+
+        // WF-06 writes {{right_now.date}} (no time): that whole day counts as after.
+        return blank($date) || (str_contains((string) $date, ':') ? $at : $at->endOfDay())->gte(Carbon::parse($consentAt));
     }
 
     /** L-14 (captacion.md §6): Caliente / Templado / Frío from the selling horizon and the market situation. */
