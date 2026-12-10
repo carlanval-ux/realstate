@@ -1,12 +1,10 @@
 @php
     /** Public report page on valoraciones.clarto.es (InformeEnlaceController). No external resources: inline CSS (nonce), logo as data URI. */
-    $titles = [
-        'activo' => 'Informe de valoración',
-        'caducado' => 'Este enlace ha caducado',
-        'revocado' => 'Este enlace ya no está disponible',
-        'desconocido' => 'Enlace no válido',
-        'limite' => 'Demasiadas peticiones',
-    ];
+    // In the client's language when the link is known (App\Valuations\ClientLanguage); Spanish otherwise.
+    $language = isset($link) ? \App\Valuations\ClientLanguage::of($link->request) : 'es';
+    $tr = fn (string $key, array $replace = []): string => (string) __('valoracion_cliente.enlace.'.$key, $replace, $language);
+    $titles = collect(['activo', 'caducado', 'revocado', 'desconocido', 'limite'])->mapWithKeys(fn (string $k): array => [$k => $tr('titulos.'.$k)])->all();
+    $madrid = fn ($date): string => \App\Valuations\ClientLanguage::use($language, fn (): string => \App\Valuations\ClientLanguage::date($date));
     $wa = 'https://wa.me/34'.preg_replace('/\D/', '', $whatsapp);
     $tel = 'tel:+34'.preg_replace('/\D/', '', $phone);
     if ($estado === 'activo') {
@@ -14,18 +12,18 @@
         $run = $link->run;
         $r = (array) $run->result;
         $zone = mb_convert_case((string) ($valuation->catastro['municipio'] ?? $valuation->property['municipio'] ?? ''), MB_CASE_TITLE);
-        $madrid = fn ($date) => $date->copy()->timezone('Europe/Madrid')->format('d/m/Y');
+        $range = isset($r['intervalo']['min'], $r['intervalo']['max']) ? \App\Valuations\ClientLanguage::use($language, fn (): string => $tr('intervalo_cifras', ['min' => \App\Valuations\ReportData::eur($r['intervalo']['min']), 'max' => \App\Valuations\ReportData::eur($r['intervalo']['max'])])) : null;
     }
 @endphp
 <!DOCTYPE html>
-<html lang="es">
+<html lang="{{ $language === 'va' ? 'ca-ES-valencia' : $language }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
-<meta property="og:title" content="Informe de valoración · CLARTO">
-<meta property="og:description" content="Valoración orientativa de tu inmueble.">
+<meta property="og:title" content="{{ $tr('titulos.activo') }} · CLARTO">
+<meta property="og:description" content="{{ $tr('og') }}">
 <title>{{ $titles[$estado] }} · CLARTO</title>
 <style nonce="{{ $nonce }}">
     *{box-sizing:border-box}
@@ -54,33 +52,33 @@
 <main>
     <div class="card">
     @if ($estado === 'activo')
-        <p class="eyebrow">Valoración orientativa</p>
+        <p class="eyebrow">{{ $tr('etiqueta') }}</p>
         <h1>{{ $titles['activo'] }}</h1>
-        <p>Inmueble en {{ $zone }} · Ref. {{ $valuation->reference }}</p>
-        @if (isset($r['intervalo']['min'], $r['intervalo']['max']))
-        <div class="range"><span class="muted">Intervalo estimado</span><strong>entre {{ \App\Valuations\ReportData::eur($r['intervalo']['min']) }} y {{ \App\Valuations\ReportData::eur($r['intervalo']['max']) }}</strong></div>
+        <p>{{ $tr('inmueble', ['zona' => $zone, 'ref' => $valuation->reference]) }}</p>
+        @if ($range !== null)
+        <div class="range"><span class="muted">{{ $tr('intervalo') }}</span><strong>{{ $range }}</strong></div>
         @endif
-        <a class="btn btn-main" href="/r/{{ $codigo }}/informe.pdf">Ver el informe</a>
-        <a class="btn btn-alt" href="/r/{{ $codigo }}/informe.pdf?descargar=1">Descargar el PDF</a>
-        <p class="muted">Cálculo del {{ $madrid($run->created_at) }}. Puedes consultar y descargar el informe hasta el {{ $madrid($link->expires_at) }}.</p>
-        <p class="muted">Es una estimación informativa, no una tasación oficial. Si estás pensando en vender, podemos revisar contigo las características de la vivienda y preparar una valoración personalizada.</p>
+        <a class="btn btn-main" href="/r/{{ $codigo }}/informe.pdf">{{ $tr('ver') }}</a>
+        <a class="btn btn-alt" href="/r/{{ $codigo }}/informe.pdf?descargar=1">{{ $tr('descargar') }}</a>
+        <p class="muted">{{ $tr('fechas', ['calculo' => $madrid($run->created_at), 'hasta' => $madrid($link->expires_at)]) }}</p>
+        <p class="muted">{{ $tr('informativa') }}</p>
     @elseif ($estado === 'caducado')
         <h1>{{ $titles['caducado'] }}</h1>
-        <p>El enlace del informe estaba disponible hasta el {{ $link->expires_at->copy()->timezone('Europe/Madrid')->format('d/m/Y') }}.</p>
-        <p>Escríbenos por WhatsApp o llámanos y te enviamos uno nuevo.</p>
+        <p>{{ $tr('caducado', ['fecha' => $madrid($link->expires_at)]) }}</p>
+        <p>{{ $tr('caducado_ayuda') }}</p>
     @elseif ($estado === 'revocado')
         <h1>{{ $titles['revocado'] }}</h1>
-        <p>Este enlace se ha desactivado. Si necesitas el informe, escríbenos por WhatsApp o llámanos y te ayudamos.</p>
+        <p>{{ $tr('revocado') }}</p>
     @elseif ($estado === 'limite')
         <h1>{{ $titles['limite'] }}</h1>
-        <p>Espera un minuto y vuelve a intentarlo.</p>
+        <p>{{ $tr('limite') }}</p>
     @else
         <h1>{{ $titles['desconocido'] }}</h1>
-        <p>Comprueba que el enlace esté completo, tal como te llegó por WhatsApp o correo. Si sigue sin funcionar, escríbenos y te enviamos uno nuevo.</p>
+        <p>{{ $tr('desconocido') }}</p>
     @endif
-        <p class="contact">Teléfono <a href="{{ $tel }}">{{ $phone }}</a> · WhatsApp <a href="{{ $wa }}">{{ $whatsapp }}</a> · Email <a href="mailto:{{ $email }}">{{ $email }}</a></p>
+        <p class="contact">{{ $tr('telefono') }} <a href="{{ $tel }}">{{ $phone }}</a> · WhatsApp <a href="{{ $wa }}">{{ $whatsapp }}</a> · {{ $tr('email') }} <a href="mailto:{{ $email }}">{{ $email }}</a></p>
     </div>
 </main>
-<footer>CLARTO · Lo complejo, claro.</footer>
+<footer>CLARTO · {{ $tr('lema') }}</footer>
 </body>
 </html>

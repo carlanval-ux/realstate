@@ -70,6 +70,9 @@ final class BrandPdf
     /** @var array<int, list<string>> link annotations per page index */
     private array $links = [];
 
+    /** $sans: the whole document in Liberation Sans (see fallback()), for texts with ğ, ş and İ everywhere. */
+    public function __construct(private readonly bool $sans = false) {}
+
     /** Clickable area on the current page (top-left coordinates) opening $url. */
     public function link(float $x, float $y, float $w, float $h, string $url): void
     {
@@ -172,7 +175,7 @@ final class BrandPdf
     /** $y is the text baseline. $font: regular|bold|italic (Helvetica) or a BRAND_FONTS key. */
     public function text(float $x, float $y, string $text, string $font = 'regular', float $size = 10, string $hex = '132A27', float $spacing = 0): void
     {
-        $font = self::fallback($font, $text);
+        $font = $this->fallback($font, $text);
         $this->out(sprintf("BT /%s %.2F Tf %s rg %.2F Tc %.2F %.2F Td (%s) Tj ET\n", $this->fontRef($font), $size, self::rgb($hex), $spacing, $x, self::H - $y, self::escape($text)));
     }
 
@@ -220,8 +223,8 @@ final class BrandPdf
 
     public function width(string $text, string $font = 'regular', float $size = 10, float $spacing = 0): float
     {
-        $font = self::fallback($font, $text);
-        $chars = mb_str_split($text);
+        $font = $this->fallback($font, $text);
+        $chars =mb_str_split($text);
         $spacingTotal = $spacing * max(0, count($chars) - 1);
         if (isset(self::BRAND_FONTS[$font])) {
             $widths = self::ttf($font)['widths'];
@@ -472,12 +475,13 @@ final class BrandPdf
     /**
      * The brand fonts have no ğ, ş or İ, and PDF viewers' built-in Helvetica draws them blank (Chrome, Edge): a text with
      * them is set in Liberation Sans, embedded. Without that file in the image, Helvetica (the letters still copy right).
+     * A document built with $sans (a Turkish valuation report) is set in Liberation Sans throughout: one typeface.
      *
      * ponytail: Liberation is embedded whole (~0,5 MB more per PDF that needs it); subset it if that ever matters.
      */
-    private static function fallback(string $font, string $text): string
+    private function fallback(string $font, string $text): string
     {
-        if (str_starts_with($font, 'sans') || ! preg_match('/[ğĞşŞİ]/u', $text)) {
+        if (str_starts_with($font, 'sans') || (! $this->sans && ! preg_match('/[ğĞşŞİ]/u', $text))) {
             return $font;
         }
         $style = in_array($font, ['italic', 'serif-italic'], true) ? 'italic' : (in_array($font, ['regular', 'text'], true) ? 'regular' : 'bold');

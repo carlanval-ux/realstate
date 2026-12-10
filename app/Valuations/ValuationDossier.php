@@ -73,7 +73,8 @@ final class ValuationDossier
         ]));
 
         return array_filter([
-            'Cliente' => self::rows($contact, self::CONTACT),
+            // The language everything sent to the client goes out in (ClientLanguage), first: the team calls in it.
+            'Cliente' => [['Idioma', ucfirst(ClientLanguage::teamName(ClientLanguage::of($request))).' · lo que recibe el cliente va en este idioma'], ...self::rows($contact, self::CONTACT)],
             'Inmueble' => [...(self::confirmed($request) ? [] : [['Aviso', self::SIN_CATASTRO]]), ...self::rows($property, self::PROPERTY)],
             'Catastro' => $catastro,
             'Consentimientos y origen' => array_values(array_filter([

@@ -343,6 +343,12 @@ Contrato: `orquestacion/valoraciones-api.md`. Base `https://panel.clarto.es/api/
   muestra): `{estado: recibida|revision|error|procesando, referencia, envio: {email, whatsapp}, mensaje, motivo, motivo_codigo, datos_simulados}`.
   `inmueble.provincia` (opcional, cualquier provincia, Ceuta o Melilla) y `motivo_codigo` (solo en `revision`, §5) son
   aditivos: lo anterior no cambia.
+  **`idioma`** (opcional, 10/12/2026): el idioma que elige el cliente al empezar el formulario: `es` (por defecto), `ca`
+  o `va` (valenciano; se guarda `va`), `en` o `tr`; otro valor → 422. La respuesta lo devuelve (`idioma`) y `mensaje` y
+  `motivo` van en ese idioma. Todo lo que recibe el cliente sale en él: informe PDF (de usted), correo y WhatsApp (de tú),
+  página del enlace corto, resumen (IA o plantilla) y textos del cálculo; textos en `lang/{es,va,en,tr}/valoracion_cliente.php`
+  (`App\Valuations\ClientLanguage`). Lo interno (panel, ficha, aviso al equipo, GHL salvo el campo `idioma` «tr · Türkçe»)
+  sigue en castellano y muestra el idioma del cliente. Las fuentes estadísticas guardan su nombre y su licencia oficiales.
 * `GET /solicitudes/{request_id}` → la misma forma; reintenta lo pendiente (GHL, envíos).
 * `GET /informes/{request_id}/{n}?expires&signature` — PDF con enlace firmado, **heredado**: ya no se envía; los enviados siguen sirviendo hasta caducar o hasta que el equipo revoque los enlaces de la solicitud (entonces 410). Los enlaces nuevos son los cortos de `valoraciones.clarto.es` (abajo).
 * Panel: `/filament/clarto/valoraciones/{id}/informe/{n?}` para el personal autorizado.

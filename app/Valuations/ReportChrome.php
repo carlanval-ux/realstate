@@ -55,7 +55,7 @@ final class ReportChrome
         $pdf->rect(self::LEFT, 58, 52, 4, self::ORANGE);
     }
 
-    /** Footer: Teléfono · WhatsApp · Email (once, labelled), the web, the standing notice and the motto. */
+    /** Footer: Teléfono · WhatsApp · Email (once, labelled), the web, the standing notice and the motto, in the language in use. */
     public static function footer(BrandPdf $pdf, ReportData $data, string $page = ''): void
     {
         $pdf->rect(0, self::FOOTER_TOP, BrandPdf::W, BrandPdf::H - self::FOOTER_TOP, self::SAND);
@@ -63,9 +63,9 @@ final class ReportChrome
         $links = $data->links();
         $x = self::LEFT;
         foreach ([
-            ['Teléfono', ReportData::PHONE, $links['tel']],
-            ['WhatsApp', ReportData::WHATSAPP, $links['whatsapp']],
-            ['Email', ReportData::EMAIL, 'mailto:'.ReportData::EMAIL],
+            [ClientLanguage::t('pdf.pie.telefono'), ReportData::PHONE, $links['tel']],
+            [ClientLanguage::t('pdf.pie.whatsapp'), ReportData::WHATSAPP, $links['whatsapp']],
+            [ClientLanguage::t('pdf.pie.email'), ReportData::EMAIL, 'mailto:'.ReportData::EMAIL],
         ] as [$label, $value, $url]) {
             $labelWidth = $pdf->width($label.' ', 'heading', 9);
             $width = $labelWidth + $pdf->width($value, 'text-bold', 9);
@@ -75,8 +75,8 @@ final class ReportChrome
             $x += $width + 22;
         }
         $pdf->textRight(self::RIGHT, 808, ReportData::WEB, 'heading', 9, self::DARK);
-        $pdf->text(self::LEFT, 826, 'Estimación orientativa · no es una tasación oficial'.($page !== '' ? ' · '.$page : ''), 'text', 7.8, self::SECONDARY);
-        $pdf->textRight(self::RIGHT, 826, 'Lo complejo, claro.', 'heading', 8.5, self::ORANGE_TEXT);
+        $pdf->text(self::LEFT, 826, ClientLanguage::t('pdf.pie.aviso').($page !== '' ? ' · '.$page : ''), 'text', 7.8, self::SECONDARY);
+        $pdf->textRight(self::RIGHT, 826, ClientLanguage::t('pdf.pie.lema'), 'heading', 8.5, self::ORANGE_TEXT);
     }
 
     /** Section title: green headline with a short rounded orange rule. */
@@ -91,7 +91,7 @@ final class ReportChrome
     {
         $r = $data->r;
         $pdf->roundRect($x, $y, $w, $h, 10, self::DARK);
-        $pdf->text($x + 14, $y + 15, 'INTERVALO ORIENTATIVO', 'heading', 7.5, self::ORANGE_LIGHT, 1.3);
+        $pdf->text($x + 14, $y + 15, ClientLanguage::t('pdf.intervalo'), 'heading', 7.5, self::ORANGE_LIGHT, 1.3);
         $pdf->text($x + 14, $y + $h - 11, ReportData::eur($r['intervalo']['min']).' – '.ReportData::eur($r['intervalo']['max']), 'display', $size, 'FFFFFF');
     }
 }

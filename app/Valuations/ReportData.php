@@ -6,12 +6,12 @@ namespace App\Valuations;
 
 /**
  * What every report format prints, computed once from a request and one of its runs: price, interval, confirmed
- * property data (with an icon name each), calculation rows, sources and observations (Spanish, as the reports).
+ * property data (with an icon name each), calculation rows, sources and observations. Texts and formats come in the
+ * language in use (ClientLanguage::use(), set by ValuationReport::render to the client's); the result's own texts
+ * (limitations, adjustments, sources) in that language when the run kept them (ValuationEngine::clientTexts()).
  */
 final class ReportData
 {
-    public const DISCLAIMER = 'Estimación orientativa: no es una tasación oficial (Orden ECO/805/2003) ni sustituye la visita de un profesional.';
-
     public const PHONE = '960 30 31 31';
 
     public const WHATSAPP = '623 22 97 79';
@@ -20,27 +20,36 @@ final class ReportData
 
     public const WEB = 'clarto.es';
 
-    /** Sales invitation (owner's copy, 21/11/2026), the same in every report format and in the e-mail. */
-    public const SALES_EYEBROW = 'VENDA CON CLARTO';
+    /** Sales invitation (owner's copy, 21/11/2026): icons of its three pillars; texts in valoracion_cliente.venta. */
+    public const SALES_ICONS = ['tecnologia', 'video', 'equipo'];
 
-    public const SALES_TITLE = 'Vendemos su vivienda con lo último en tecnología.';
-
-    public const SALES_LEAD = 'Cerramos operaciones de más calidad en menos tiempo: tecnología de última generación, vídeos profesionales de su inmueble y estrategias de venta de vanguardia, con un equipo de abogados, asesores y gestores a su lado en cada paso.';
-
-    /** @var list<array{0: string, 1: string, 2: string}> [icon, title, text] */
-    public const SALES_PILLARS = [
-        ['tecnologia', 'Lo último en tecnología', 'Valoración con datos oficiales, difusión digital, firma electrónica y seguimiento por WhatsApp para llegar antes al comprador adecuado.'],
-        ['video', 'Vídeo y estrategia de vanguardia', 'Vídeos de su inmueble y una estrategia de precio y comercialización pensada para vender más rápido y en mejores condiciones.'],
-        ['equipo', 'Un equipo a su lado en cada paso', 'Abogados, asesores fiscales y gestores de CLARTO: contratos, impuestos de la venta, documentación y firma ante notario. En toda España.'],
-    ];
-
-    public const SALES_CTA = 'Solicitar una valoración personalizada con CLARTO';
-
-    /** Photos owned by CLARTO's website (Unsplash License, docs/design/asset-manifest.md of the web). */
+    /** Photos owned by CLARTO's website (Unsplash License, docs/design/asset-manifest.md of the web); caption in pdf.foto. */
     public const PHOTOS = [
-        'valencia' => ['img/valencia-wide-1600.jpg', 'Imagen ilustrativa de València · Foto: DaYsO / Unsplash', 0.5, 0.35],
-        'mediterranea' => ['img/inmobiliaria-tall-720.jpg', 'Imagen ilustrativa · Foto: Stefan Vibes / Unsplash', 0.5, 0.45],
+        'valencia' => ['img/valencia-wide-1600.jpg', 0.5, 0.35],
+        'mediterranea' => ['img/inmobiliaria-tall-720.jpg', 0.5, 0.45],
     ];
+
+    /** The standing notice, first of the observations. */
+    public static function disclaimer(): string
+    {
+        return ClientLanguage::t('pdf.aviso_legal');
+    }
+
+    /**
+     * The sales invitation in the PDF's «usted» ($register 'usted') or the e-mail's «tú» ('tu').
+     *
+     * @return array{eyebrow: string, title: string, lead: string, pillars: list<array{0: string, 1: string, 2: string}>, cta: string}
+     */
+    public static function sales(string $register = 'usted'): array
+    {
+        $texts = ClientLanguage::group('venta.'.$register);
+
+        return [
+            'eyebrow' => (string) $texts['eyebrow'], 'title' => (string) $texts['titulo'], 'lead' => (string) $texts['entrada'],
+            'pillars' => array_map(fn (string $icon): array => [$icon, (string) $texts['pilares'][$icon]['titulo'], (string) $texts['pilares'][$icon]['texto']], self::SALES_ICONS),
+            'cta' => (string) ClientLanguage::t('venta.boton'),
+        ];
+    }
 
     /** @var array<string, mixed> */
     public array $r;
@@ -58,11 +67,41 @@ final class ReportData
 
     public function __construct(public readonly ValuationRequest $request, public readonly ValuationRun $run)
     {
-        $this->r = (array) $run->result;
+        $this->r = self::clientResult((array) $run->result, ClientLanguage::current());
         $this->calc = (array) ($this->r['calculo'] ?? []);
         $this->p = (array) $request->property;
         $this->cat = is_array($request->catastro) && isset($request->catastro['rc']) ? $request->catastro : null;
-        $this->date = $run->created_at?->timezone(config('app.timezone'))->format('d/m/Y') ?? now()->format('d/m/Y');
+        $this->date = ClientLanguage::date($run->created_at ?? now());
+    }
+
+    /**
+     * The result with its texts (limitations, sources, calculation concepts, reason) in $language when the run kept
+     * them (ValuationEngine::clientTexts()); the Spanish ones otherwise. Figures are the same in every language.
+     *
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>
+     */
+    public static function clientResult(array $result, string $language): array
+    {
+        $own = (array) ($result['textos_cliente'][$language] ?? []);
+        foreach (['limitaciones', 'fuentes', 'motivo'] as $key) {
+            if (array_key_exists($key, $own)) {
+                $result[$key] = $own[$key];
+            }
+        }
+        if (isset($own['calculo'])) {
+            $result['calculo'] = [...(array) ($result['calculo'] ?? []), ...(array) $own['calculo']];
+        }
+
+        return $result;
+    }
+
+    /** «alta» → «high»: the sufficiency level in the language in use. */
+    public function level(): string
+    {
+        $level = (string) ($this->r['suficiencia'] ?? '');
+
+        return $level !== '' ? ClientLanguage::t('nivel.'.$level) : '—';
     }
 
     /**
@@ -75,18 +114,19 @@ final class ReportData
         return [
             'cita' => $this->request->visitUrl('pdf'),
             'tel' => 'tel:+34'.preg_replace('/\D/', '', self::PHONE),
-            'whatsapp' => 'https://wa.me/34'.preg_replace('/\D/', '', self::WHATSAPP).'?text='.rawurlencode('Hola, quisiera hablar sobre mi valoración '.$this->request->reference),
+            'whatsapp' => 'https://wa.me/34'.preg_replace('/\D/', '', self::WHATSAPP).'?text='.rawurlencode(ClientLanguage::t('whatsapp_cliente.hablar', ['ref' => (string) $this->request->reference])),
         ];
     }
 
+    /** «152.000 €» (€152,000 in English): formats of the language in use (ClientLanguage). */
     public static function eur(mixed $value): string
     {
-        return number_format((float) $value, 0, ',', '.').' €';
+        return ClientLanguage::eur(is_numeric($value) ? $value : 0);
     }
 
     public static function n(float $value): string
     {
-        return rtrim(rtrim(number_format($value, 1, ',', '.'), '0'), ',');
+        return ClientLanguage::decimal($value);
     }
 
     public function address(): string
@@ -118,9 +158,9 @@ final class ReportData
         $street = mb_convert_case(mb_strtolower($name), MB_CASE_TITLE);
         $street = (string) preg_replace_callback('/\b(De|Del|La|Las|Los|El|Els|Les|I|Y)\b/u', fn (array $w): string => mb_strtolower($w[1]), $street);
         $parts = [];
-        foreach ([['Esc', 'Escalera'], ['Pl', 'Planta'], ['Pt', 'Puerta']] as [$code, $label]) {
+        foreach ([['Esc', 'escalera'], ['Pl', 'planta'], ['Pt', 'puerta']] as [$code, $label]) {
             if (preg_match('/\b'.$code.'\s+(\w+)/u', $m[3] ?? '', $p)) {
-                $parts[] = $label.' '.(ctype_digit($p[1]) ? (string) (int) $p[1] : ltrim($p[1], '0'));
+                $parts[] = ClientLanguage::t('direccion.'.$label, ['n' => ctype_digit($p[1]) ? (string) (int) $p[1] : ltrim($p[1], '0')]);
             }
         }
 
@@ -145,10 +185,10 @@ final class ReportData
     /** @return array{0: string, 1: string, 2: float, 3: float} photo path, caption, focus x, focus y */
     public function photo(): array
     {
-        [$file, $caption, $fx, $fy] = str_contains(Catastro::normalize($this->municipality()), 'VALENCIA') && ! str_contains(Catastro::normalize($this->municipality()), 'GANDIA')
-            ? self::PHOTOS['valencia'] : self::PHOTOS['mediterranea'];
+        $key = str_contains(Catastro::normalize($this->municipality()), 'VALENCIA') && ! str_contains(Catastro::normalize($this->municipality()), 'GANDIA') ? 'valencia' : 'mediterranea';
+        [$file, $fx, $fy] = self::PHOTOS[$key];
 
-        return [resource_path('valoraciones/'.$file), $caption, $fx, $fy];
+        return [resource_path('valoraciones/'.$file), ClientLanguage::t('pdf.foto.'.$key), $fx, $fy];
     }
 
     /** Version of the calculation and data, for the PDF metadata (not printed). */
@@ -162,19 +202,26 @@ final class ReportData
     {
         $p = $this->p;
         $cat = $this->cat;
-        $yes = fn ($v): string => $v === null ? 'no indicado' : ($v ? 'sí' : 'no');
-        $plural = fn ($n, string $one, string $many): string => $n.' '.((int) $n === 1 ? $one : $many);
+        $t = ClientLanguage::t(...);
+        $yes = fn ($v): string => $t($v === null ? 'inmueble.no_indicado' : ($v ? 'inmueble.si' : 'inmueble.no'));
+        $known = fn (string $group, mixed $value): string => ClientLanguage::group('inmueble.'.$group)[(string) $value] ?? mb_ucfirst(str_replace('_', ' ', (string) $value));
+        // Catastro's typology is Spanish: printed only in the Spanish report.
+        $typology = ClientLanguage::current() === 'es' && filled($cat['tipologia'] ?? null) ? ' · '.$cat['tipologia'] : '';
+        $rooms = trim((isset($p['dormitorios']) ? ClientLanguage::choice('inmueble.dormitorios', (int) $p['dormitorios'], ['n' => $p['dormitorios']]) : '')
+            .(isset($p['banos']) ? ' · '.ClientLanguage::choice('inmueble.banos', (int) $p['banos'], ['n' => $p['banos']]) : ''), ' ·');
 
         return [
-            ['documento', 'Referencia catastral', (string) ($cat['rc'] ?? ($p['rc'] ?? 'No confirmada en Catastro'))],
-            ['superficie', 'Superficie de cálculo', isset($this->calc['superficie_m2']) ? self::n((float) $this->calc['superficie_m2']).' m² construidos con comunes, sin anexos' : '—'],
-            ['casa', 'Tipo', ucfirst(str_replace('_', ' ', (string) ($p['tipo'] ?? '—'))).(filled($cat['tipologia'] ?? null) ? ' · '.$cat['tipologia'] : '')],
-            ['calendario', 'Año de construcción', (string) ($cat['ano_construccion'] ?? $p['ano_construccion'] ?? 'No indicado')],
-            ['planta', 'Planta y ascensor', trim(($p['planta'] ?? $cat['planta'] ?? '—').' · ascensor: '.$yes($p['ascensor'] ?? null))],
-            ['estado', 'Estado de conservación', isset($p['conservacion']) ? ucfirst(str_replace('_', ' ', (string) $p['conservacion'])) : 'No indicado'],
-            ['dormitorio', 'Distribución', trim((isset($p['dormitorios']) ? $plural($p['dormitorios'], 'dormitorio', 'dormitorios') : '').(isset($p['banos']) ? ' · '.$plural($p['banos'], 'baño', 'baños') : ''), ' ·') ?: 'No indicada'],
-            ['sol', 'Exterior y terraza', ucfirst($yes($p['exterior'] ?? null)).' · terraza '.(isset($p['terraza_m2']) && $p['terraza_m2'] ? self::n((float) $p['terraza_m2']).' m²' : 'no')],
-            ['coche', 'Garaje y trastero', 'Garaje: '.str_replace('_', ' ', (string) ($p['garaje'] ?? 'no indicado')).' · trastero: '.$yes($p['trastero'] ?? null)],
+            ['documento', $t('inmueble.rc'), (string) ($cat['rc'] ?? ($p['rc'] ?? $t('inmueble.rc_no_confirmada')))],
+            ['superficie', $t('inmueble.superficie'), isset($this->calc['superficie_m2']) ? $t('inmueble.superficie_valor', ['m2' => self::n((float) $this->calc['superficie_m2'])]) : '—'],
+            ['casa', $t('inmueble.tipo'), (isset($p['tipo']) ? $known('tipos', $p['tipo']) : '—').$typology],
+            ['calendario', $t('inmueble.ano'), (string) ($cat['ano_construccion'] ?? $p['ano_construccion'] ?? mb_ucfirst($t('inmueble.no_indicado')))],
+            ['planta', $t('inmueble.planta'), $t('inmueble.planta_valor', ['planta' => (string) ($p['planta'] ?? $cat['planta'] ?? '—'), 'ascensor' => $yes($p['ascensor'] ?? null)])],
+            ['estado', $t('inmueble.estado'), isset($p['conservacion']) ? $known('conservacion', $p['conservacion']) : mb_ucfirst($t('inmueble.no_indicado'))],
+            ['dormitorio', $t('inmueble.distribucion'), $rooms ?: $t('inmueble.no_indicada')],
+            ['sol', $t('inmueble.exterior'), $t('inmueble.exterior_valor', ['exterior' => mb_ucfirst($yes($p['exterior'] ?? null)),
+                'terraza' => isset($p['terraza_m2']) && $p['terraza_m2'] ? self::n((float) $p['terraza_m2']).' m²' : $t('inmueble.no')])],
+            ['coche', $t('inmueble.garaje'), $t('inmueble.garaje_valor', ['garaje' => isset($p['garaje']) ? mb_strtolower($known('garajes', $p['garaje'])) : $t('inmueble.no_indicado'),
+                'trastero' => $yes($p['trastero'] ?? null)])],
         ];
     }
 
@@ -183,61 +230,79 @@ final class ReportData
     {
         $p = $this->p;
         $cat = $this->cat;
-        $declared = trim((isset($p['superficie_util_m2']) ? 'útil '.self::n((float) $p['superficie_util_m2']).' m²' : '')
-            .(isset($p['superficie_construida_m2']) ? ' · construida '.self::n((float) $p['superficie_construida_m2']).' m²'.(($p['incluye_elementos_comunes'] ?? false) ? ' con comunes' : '') : ''), ' ·');
-        $catastro = $cat === null ? '' : 'Catastro: '.(($cat['superficie_vivienda_m2'] ?? null) ? 'vivienda '.self::n((float) $cat['superficie_vivienda_m2']).' m²' : 'total '.self::n((float) $cat['superficie_total_catastro_m2']).' m²')
-            .(($cat['superficie_elementos_comunes_m2'] ?? null) ? ' · comunes '.self::n((float) $cat['superficie_elementos_comunes_m2']).' m²' : '')
-            .implode('', array_map(fn (array $a): string => ' · '.mb_strtolower($a['descripcion']).' '.self::n((float) $a['superficie_m2']).' m²', (array) ($cat['anexos'] ?? [])))
-            .' · uso '.mb_strtolower((string) $cat['uso']);
+        $t = ClientLanguage::t(...);
+        $m2 = fn (mixed $v): string => self::n((float) $v).' m²';
+        $declared = trim((isset($p['superficie_util_m2']) ? $t('superficies.util', ['m2' => $m2($p['superficie_util_m2'])]) : '')
+            .(isset($p['superficie_construida_m2']) ? ' · '.$t(($p['incluye_elementos_comunes'] ?? false) ? 'superficies.construida_comunes' : 'superficies.construida', ['m2' => $m2($p['superficie_construida_m2'])]) : ''), ' ·');
+        $annexes = ClientLanguage::group('superficies.anexos');
+        $uses = ClientLanguage::group('superficies.usos');
+        $catastro = $cat === null ? '' : $t('superficies.catastro').': '.(($cat['superficie_vivienda_m2'] ?? null) ? $t('superficies.vivienda', ['m2' => $m2($cat['superficie_vivienda_m2'])]) : $t('superficies.total', ['m2' => $m2($cat['superficie_total_catastro_m2'])]))
+            .(($cat['superficie_elementos_comunes_m2'] ?? null) ? ' · '.$t('superficies.comunes', ['m2' => $m2($cat['superficie_elementos_comunes_m2'])]) : '')
+            .implode('', array_map(fn (array $a): string => ' · '.($annexes[Catastro::normalize((string) $a['descripcion'])] ?? mb_strtolower((string) $a['descripcion'])).' '.$m2($a['superficie_m2']), (array) ($cat['anexos'] ?? [])))
+            .' · '.$t('superficies.uso', ['uso' => $uses[Catastro::normalize((string) $cat['uso'])] ?? mb_strtolower((string) $cat['uso'])]);
 
-        return implode('. ', array_filter([$declared !== '' ? 'Superficies indicadas: '.$declared : null, $catastro ?: null])).'.';
+        return implode('. ', array_filter([$declared !== '' ? $t('superficies.indicadas').': '.$declared : null, $catastro ?: null])).'.';
     }
 
     /** @return list<array{0: string, 1: string}> [label, value] */
     public function calculationRows(int $maxAdjustments = 9): array
     {
         $s = $this->calc;
+        $t = ClientLanguage::t(...);
         if (! isset($s['base_eur_m2'])) {
-            return [['Método', (string) ($s['metodo'] ?? '—')]];
+            return [[$t('calculo.metodo'), (string) ($s['metodo'] ?? '—')]];
         }
-        $published = self::eur($s['base_eur_m2_publicado'] ?? $s['base_eur_m2']).'/m²';
+        $published = ClientLanguage::eurPerM2($s['base_eur_m2_publicado'] ?? $s['base_eur_m2']);
         $factor = (float) ($s['factor_tasacion_cierre'] ?? 1);
-        $column = ['hasta_5_anos' => ' (viviendas de hasta 5 años)', 'mas_5_anos' => ' (viviendas de más de 5 años)'][$s['base_columna'] ?? ''] ?? '';
-        $rows = [['Precio base de la zona', self::eur($s['base_eur_m2']).'/m² · '.match ($s['base_tipo']) {
-            'tasacion' => 'valor tasado medio '.$published.$column.($factor != 1.0 ? ' × '.number_format($factor, 3, ',', '.') : ', tomado como precio de cierre'),
-            'oferta' => 'oferta '.$published.' − '.self::n(-InHouseEstimator::OFFER_TO_CLOSING * 100).' % (de oferta a cierre)',
-            default => 'compraventas '.$published,
-        }.' · '.($s['base_ambito'] ?? '').', '.$s['base_periodo'].(isset($s['base_muestras']) ? ', '.number_format((float) $s['base_muestras'], 0, ',', '.').' operaciones' : '')]];
+        $column = isset($s['base_columna']) && in_array($s['base_columna'], ['hasta_5_anos', 'mas_5_anos'], true) ? ' '.$t('calculo.columna.'.$s['base_columna']) : '';
+        $base = match ($s['base_tipo']) {
+            'tasacion' => $t('calculo.base_tasacion', ['valor' => $published.$column]).($factor != 1.0 ? ' × '.ClientLanguage::number($factor, 3) : $t('calculo.tomado_cierre')),
+            'oferta' => $t('calculo.base_oferta', ['valor' => $published, 'pct' => ClientLanguage::pct(-InHouseEstimator::OFFER_TO_CLOSING, false)]),
+            default => $t('calculo.base_compraventas', ['valor' => $published]),
+        };
+        $rows = [[$t('calculo.base'), ClientLanguage::eurPerM2($s['base_eur_m2']).' · '.$base.' · '.($s['base_ambito'] ?? '').', '.self::period((string) $s['base_periodo'])
+            .(isset($s['base_muestras']) ? ', '.ClientLanguage::choice('calculo.operaciones', (int) $s['base_muestras'], ['n' => ClientLanguage::number($s['base_muestras'])]) : '')]];
         if ($s['contraste_eur_m2'] ?? null) {
-            $rows[] = ['Contraste', self::eur($s['contraste_eur_m2']).'/m² (otra fuente estadística)'];
+            $rows[] = [$t('calculo.contraste'), $t('calculo.contraste_valor', ['valor' => ClientLanguage::eurPerM2($s['contraste_eur_m2'])])];
         }
         foreach (array_slice((array) ($s['ajustes'] ?? []), 0, $maxAdjustments) as $adj) {
-            $rows[] = ['Ajuste', $adj['concepto'].': '.($adj['valor'] > 0 ? '+' : '').self::n(round($adj['valor'] * 100, 1)).' %'];
+            $rows[] = [$t('calculo.ajuste'), $adj['concepto'].': '.ClientLanguage::pct((float) $adj['valor'])];
         }
         foreach ((array) ($s['anexos'] ?? []) as $annex) {
-            $rows[] = ['Anexo', $annex['concepto'].': '.self::eur($annex['importe'])];
+            $rows[] = [$t('calculo.anexo'), $annex['concepto'].': '.self::eur($annex['importe'])];
         }
-        $rows[] = ['Resultado', self::eur($s['base_eur_m2']).'/m² × '.self::n((float) $s['superficie_m2']).' m² × '.number_format((float) ($s['factor_ajustes'] ?? 1), 3, ',', '.').' = '.self::eur($this->r['precio_central']).' (redondeado a 1.000 €)'];
+        $rows[] = [$t('calculo.resultado'), ClientLanguage::eurPerM2($s['base_eur_m2']).' × '.self::n((float) $s['superficie_m2']).' m² × '.ClientLanguage::number((float) ($s['factor_ajustes'] ?? 1), 3)
+            .' = '.self::eur($this->r['precio_central']).' '.$t('calculo.redondeado', ['mil' => self::eur(1000)])];
         if (isset($s['suficiencia_puntos'])) {
-            $rows[] = ['Suficiencia', $this->r['suficiencia'].' ('.$s['suficiencia_puntos'].' puntos: '.implode('; ', array_map(fn (array $p): string => $p['concepto'].' +'.$p['puntos'], (array) $s['suficiencia_detalle'])).'); intervalo ±'.self::n(round(((float) $s['margen']) * 100, 1)).' %'];
+            $rows[] = [$t('calculo.suficiencia'), $t('calculo.suficiencia_valor', [
+                'nivel' => $this->level(), 'puntos' => $s['suficiencia_puntos'],
+                'detalle' => implode('; ', array_map(fn (array $p): string => $p['concepto'].' +'.$p['puntos'], (array) $s['suficiencia_detalle'])),
+                'margen' => ClientLanguage::pct((float) $s['margen'], false),
+            ])];
         }
 
         return $rows;
     }
 
+    /** «2026T2» → «2026T2» (es, va), «Q2 2026» (en), «2026 2. çeyrek» (tr); other periods as published. */
+    public static function period(string $period): string
+    {
+        return preg_match('/^(\d{4})T([1-4])$/', $period, $m) ? ClientLanguage::t('calculo.trimestre', ['y' => $m[1], 'q' => $m[2]]) : $period;
+    }
+
     /** @return list<string> */
     public function sourceLines(int $max = 6): array
     {
-        $kind = fn (string $type): string => ['compraventa' => 'precios de compraventa (cierre)', 'tasacion' => 'valores de tasación', 'oferta' => 'precios de oferta', 'referencia_fiscal' => 'referencia fiscal', 'catastro' => 'datos catastrales', 'avm' => 'modelo automático de valoración'][$type] ?? $type;
+        $kinds = ClientLanguage::group('fuentes.tipos');
 
-        return array_map(fn (array $f): string => $f['nombre'].' — '.$kind((string) $f['tipo']).(filled($f['ambito'] ?? null) ? ', '.$f['ambito'] : '').(filled($f['valor'] ?? null) ? ', '.$f['valor'] : '')
-            .'. Datos: '.($f['fecha_datos'] ?? '—').'. Licencia: '.($f['licencia'] ?? '—'), array_slice((array) ($this->r['fuentes'] ?? []), 0, $max));
+        return array_map(fn (array $f): string => $f['nombre'].' — '.($kinds[(string) $f['tipo']] ?? $f['tipo']).(filled($f['ambito'] ?? null) ? ', '.$f['ambito'] : '').(filled($f['valor'] ?? null) ? ', '.$f['valor'] : '')
+            .'. '.ClientLanguage::t('fuentes.datos').': '.($f['fecha_datos'] ?? '—').'. '.ClientLanguage::t('fuentes.licencia').': '.($f['licencia'] ?? '—'), array_slice((array) ($this->r['fuentes'] ?? []), 0, $max));
     }
 
     /** @return list<string> */
     public function observations(int $max = 8): array
     {
-        return array_slice([self::DISCLAIMER, ...(array) ($this->r['limitaciones'] ?? [])], 0, $max);
+        return array_slice([self::disclaimer(), ...(array) ($this->r['limitaciones'] ?? [])], 0, $max);
     }
 
     /** 1–3 for the sufficiency dots. */

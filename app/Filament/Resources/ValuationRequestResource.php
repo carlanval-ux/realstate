@@ -6,6 +6,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\ValuationRequestResource\Pages\ManageValuationRequests;
 use App\Modules\ClartoModules;
+use App\Valuations\ClientLanguage;
 use App\Valuations\GhlValuationSync;
 use App\Valuations\ProcessValuation;
 use App\Valuations\ReportLinks;
@@ -142,9 +143,12 @@ final class ValuationRequestResource extends Resource
                         ]),
                         \Filament\Forms\Components\Select::make('suficiencia')->label('Fiabilidad')->required()->default('media')->selectablePlaceholder(false)
                             ->options(['alta' => 'Alta', 'media' => 'Media', 'baja' => 'Baja']),
-                        \Filament\Forms\Components\Textarea::make('resumen')->label('Texto para el cliente (resumen del informe)')->required()->rows(5)->maxLength(1500),
+                        // The report goes out in the client's language: the team's own texts must be written in it.
+                        \Filament\Forms\Components\Textarea::make('resumen')->label('Texto para el cliente (resumen del informe)')->required()->rows(5)->maxLength(1500)
+                            ->helperText(fn (ValuationRequest $record): string => 'Escríbelo en '.ClientLanguage::teamName(ClientLanguage::of($record)).': el informe sale en el idioma del cliente y este texto se imprime tal cual.'),
                         \Filament\Forms\Components\Textarea::make('metodo')->label('Método y fuentes (sale en el informe)')->rows(3)->maxLength(600)
-                            ->placeholder('Valoración del equipo de CLARTO a partir de los datos aportados y de operaciones comparables de la zona.'),
+                            ->placeholder(fn (ValuationRequest $record): string => ClientLanguage::use(ClientLanguage::of($record), fn (): string => ClientLanguage::t('manual.metodo')))
+                            ->helperText(fn (ValuationRequest $record): string => 'Vacío: el texto de ejemplo, en '.ClientLanguage::teamName(ClientLanguage::of($record)).'.'),
                         \Filament\Forms\Components\Toggle::make('enviar')->label('Enviarlo ya al cliente (correo con el PDF y WhatsApp)')->default(false),
                     ])
                     ->action(function (ValuationRequest $record, array $data): void {
@@ -265,6 +269,9 @@ final class ValuationRequestResource extends Resource
                     TextEntry::make('created_at')->label(__('clarto.valoraciones.campos.fecha'))->dateTime('d/m/Y H:i'),
                     TextEntry::make('direccion')->label(__('clarto.valoraciones.campos.direccion'))->state(fn (ValuationRequest $record): string => $record->address())->columnSpan(2),
                     TextEntry::make('catastro.rc')->label(__('clarto.valoraciones.campos.rc'))->placeholder(fn (ValuationRequest $record): string => (string) ($record->catastro['error'] ?? '—')),
+                    // What the client receives goes out in this language (ClientLanguage).
+                    TextEntry::make('language')->label('Idioma del cliente')->badge()->color(fn (ValuationRequest $record): string => ClientLanguage::of($record) === 'es' ? 'gray' : 'info')
+                        ->state(fn (ValuationRequest $record): string => ucfirst(ClientLanguage::teamName(ClientLanguage::of($record)))),
                     TextEntry::make('last_error')->label(__('clarto.valoraciones.campos.error'))->columnSpanFull()->color('danger')->visible(fn (ValuationRequest $record): bool => filled($record->last_error)),
                 ]),
                 Section::make('Cliente')->schema([TextEntry::make('cliente')->hiddenLabel()->html()->state($rows('Cliente'))
