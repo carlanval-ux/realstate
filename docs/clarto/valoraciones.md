@@ -322,7 +322,22 @@ Contrato: `orquestacion/valoraciones-api.md`. Base `https://panel.clarto.es/api/
 
 * `GET /catastro?direccion=&municipio=&provincia=` o `GET /catastro?rc=` → `ok | varias | no_encontrada | catastro_no_disponible`.
   Cualquier provincia en cualquier grafía usual; en Álava, Gipuzkoa, Bizkaia y Navarra: `no_encontrada` con
-  `motivo: "catastro_foral"` (no se consulta la Sede).
+  `motivo: "catastro_foral"` (no se consulta la Sede). También `municipio_ine` en lugar de `municipio`, y fincas
+  rústicas o «partidas» por polígono y parcela: `GET /catastro?modo=parcela&municipio_ine=03059&poligono=12&parcela=20`
+  (`Consulta_DNPPP`), con la misma respuesta.
+* `GET /municipios?provincia=<nombre o código>&q=<mínimo 2 caracteres>` → autocompletado del municipio:
+  `{"municipios": [{"nombre": "Sagunto/Sagunt", "ine": "46220", "texto": "Sagunto/Sagunt (Puerto de Sagunto)", "nucleo": "Puerto de Sagunto"}]}`,
+  máximo 15, primero los que empiezan por el texto y luego los que lo contienen (sin acentos, mayúsculas ni artículos;
+  castellano y valenciano; núcleos de `Municipalities::NUCLEOS` y alias de `precios.json`). Lista de Catastro por
+  provincia (`ObtenerMunicipios`, en caché); si Catastro no responde, los ámbitos de `precios.json` con `"parcial": true`;
+  en provincias forales, esos ámbitos (o `[]`) con `"foral": true`. Nombre: el oficial de `precios.json` si el municipio
+  tiene serie; si no, el de Catastro en minúsculas (sin acentos y cortado a 30 caracteres, como lo da Catastro).
+* `POST /solicitudes` acepta `inmueble.municipio_ine` (5 dígitos, de `GET /municipios`): debe ser de la provincia (422
+  en `inmueble.municipio_ine` si no). Sin él, el servidor resuelve el texto con la misma búsqueda. Si hay una coincidencia
+  clara se guarda `municipio` (nombre oficial), `municipio_ine` y `municipio_escrito` (lo que escribió el cliente, si
+  era distinto); si no la hay → 422 `{"message", "errors": {"inmueble.municipio": [...]}, "sugerencias": [hasta 5 nombres]}`;
+  si Catastro no responde (o provincia foral) se acepta tal cual. Sin provincia se busca en la del código postal o, si
+  tampoco, en Valencia.
 * `POST /solicitudes` (idempotente por `request_id`; 201 nueva, 200 existente; 422 datos no válidos —el teléfono es
   **obligatorio** y se normaliza a E.164—; 403 módulo desactivado). Responde **sin resultado** (el navegador no lo
   muestra): `{estado: recibida|revision|error|procesando, referencia, envio: {email, whatsapp}, mensaje, motivo, motivo_codigo, datos_simulados}`.

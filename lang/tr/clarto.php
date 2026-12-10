@@ -251,6 +251,8 @@ return [
             'rc_no_valida' => 'Kadastro referansı 14 veya 20 karakter olmalıdır.',
             'rc_no_encontrada' => 'Kadastro bu referansı bulamıyor.',
             'foral' => ':provincia bölgesinde kadastro bölgeseldir (foral) ve Kadastro hizmetinde yer almaz: konutu doğrulamadan devam edebilirsiniz; değerlemeyi ekip hazırlayacak.',
+            'sin_municipio' => 'Kadastro bu belediyeyi bulamıyor. Listeden seçin.',
+            'parcela_no_encontrada' => 'Kadastro bu belediyede bu pafta ve parseli bulamıyor. Kontrol edin veya kadastro referansını girin.',
         ],
         'revision' => [
             'no_vivienda' => 'Otomatik tahmin yalnızca konutları kapsar; bu mülkü ekip değerlendirecek.',
@@ -316,6 +318,9 @@ return [
         ],
         'modulo' => ['falta' => 'CLARTO tahmincisiyle çalışır; eksik: :que.'],
         'telefono_no_valido' => 'Geçerli bir telefon numarası girin (İspanyol cep telefonu veya uluslararası önekle): raporu WhatsApp ile göndermek için gerekli.',
+        'municipio_no_encontrado' => '«:municipio» :provincia belediyeleri arasında bulunamadı. Belediyenizi listeden seçin.',
+        'municipio_fuera_de_provincia' => 'Bu belediye :provincia ilinde değil. Belediyenizi listeden seçin.',
+        'provincia_no_valida' => 'Bu ili tanımıyoruz.',
         'envio' => [
             'titulo' => 'Müşteriye gönderim', 'correo' => 'E-posta', 'whatsapp' => 'WhatsApp', 'calculo' => 'Gönderilen hesaplama', 'historial' => 'Gönderim geçmişi',
             'estados' => ['pendiente' => 'Beklemede', 'enviado' => 'Gönderildi', 'error' => 'Hata', 'linea_no_vinculada' => 'Hat bağlı değil'],

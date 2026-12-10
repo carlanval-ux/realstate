@@ -251,6 +251,8 @@ return [
             'rc_no_valida' => 'The cadastral reference must have 14 or 20 characters.',
             'rc_no_encontrada' => 'The Cadastre does not find that cadastral reference.',
             'foral' => 'In :provincia the cadastre is foral and not in the Cadastre service: you can go on without confirming the dwelling; the team will prepare the valuation.',
+            'sin_municipio' => 'The Cadastre does not have that municipality. Choose it from the list.',
+            'parcela_no_encontrada' => 'The Cadastre does not find that polygon and plot in the municipality. Check them or enter the cadastral reference.',
         ],
         'revision' => [
             'no_vivienda' => 'The automatic estimate only covers dwellings; the team will value this property.',
@@ -318,6 +320,9 @@ return [
         ],
         'modulo' => ['falta' => 'Works with the CLARTO estimator; missing: :que.'],
         'telefono_no_valido' => 'Enter a valid phone number (Spanish mobile or with international prefix): we need it to send you the report by WhatsApp.',
+        'municipio_no_encontrado' => 'We cannot find «:municipio» among the municipalities of :provincia. Choose yours from the list.',
+        'municipio_fuera_de_provincia' => 'That municipality is not in the province of :provincia. Choose yours from the list.',
+        'provincia_no_valida' => 'We do not recognise that province.',
         'envio' => [
             'titulo' => 'Delivery to the client', 'correo' => 'E-mail', 'whatsapp' => 'WhatsApp', 'calculo' => 'Calculation sent', 'historial' => 'Delivery history',
             'estados' => ['pendiente' => 'Pending', 'enviado' => 'Sent', 'error' => 'Error', 'linea_no_vinculada' => 'Line not linked'],

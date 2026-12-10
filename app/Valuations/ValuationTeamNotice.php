@@ -57,8 +57,10 @@ final class ValuationTeamNotice
                 $limited => 'Se le ha enviado al cliente la estimación como «primera orientación» (su localidad tiene pocos datos) y se le ofrece una valoración precisa sin compromiso. Conviene llamarle para afinarla (si hace falta, «Valorar a mano» en la ficha) y captar el inmueble.',
                 default => 'Ha llegado una solicitud de valoración nueva y se le ha enviado la estimación al cliente.',
             },
+            ValuationDossier::confirmed($request) ? null : 'IMPORTANTE · '.ValuationDossier::SIN_CATASTRO.'.',
             'Cliente: '.implode(' · ', array_filter([$name, $request->contact['telefono'] ?? null, $request->contact['email'] ?? null, $request->contact['franja'] ?? null])),
-            'Inmueble: '.$request->address(),
+            'Inmueble: '.$request->address().(filled($request->property['municipio_ine'] ?? null) ? ' · '.$request->property['municipio'].' (INE '.$request->property['municipio_ine'].')' : '')
+                .(filled($request->property['municipio_escrito'] ?? null) ? ' · el cliente escribió «'.$request->property['municipio_escrito'].'»' : ''),
             $failed ? 'Motivo (interno): '.($run->message ?: $request->last_error ?: '—') : null,
             $sent !== '' ? "Lo que se le ha enviado al cliente:\n".$sent : 'Al cliente todavía no se le ha enviado nada.',
             'Ficha en el panel: '.$url,
@@ -73,7 +75,9 @@ final class ValuationTeamNotice
 
             return true;
         }, false, report: true);
-        rescue(fn () => Notification::make()->title($title)->body($failed ? 'No se ha podido valorar: prepárala a mano y contacta con el cliente.' : ($limited ? 'Enviada como primera orientación: llama al cliente para afinarla.' : 'Estimación enviada al cliente.'))
+        $panelText = ($failed ? 'No se ha podido valorar: prepárala a mano y contacta con el cliente.' : ($limited ? 'Enviada como primera orientación: llama al cliente para afinarla.' : 'Estimación enviada al cliente.'))
+            .(ValuationDossier::confirmed($request) ? '' : ' '.ValuationDossier::SIN_CATASTRO.'.');
+        rescue(fn () => Notification::make()->title($title)->body($panelText)
             ->icon('heroicon-o-calculator')->{$failed || $limited ? 'warning' : 'success'}()
             ->actions([Action::make('abrir')->label('Abrir la ficha')->url($url)])->sendToDatabase($user), report: true);
 

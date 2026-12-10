@@ -33,8 +33,8 @@ final class Catastro
         'UR' => ['URBANIZACION', 'URB'],
     ];
 
-    /** Visitor spellings → the name Catastro uses for the municipality search. */
-    private const MUNICIPALITY_ALIASES = [
+    /** Visitor spellings → the name Catastro uses for the municipality (read by Municipalities). */
+    public const MUNICIPALITY_ALIASES = [
         'PUERTO DE SAGUNTO' => 'SAGUNT', 'PORT DE SAGUNT' => 'SAGUNT', 'PUERTO SAGUNTO' => 'SAGUNT', 'SAGUNTO' => 'SAGUNT',
         'GRAO DE GANDIA' => 'GANDIA', 'PLAYA DE GANDIA' => 'GANDIA', 'PLATJA DE GANDIA' => 'GANDIA',
         'VALENCIA' => 'VALENCIA', 'VALENCIA CIUDAD' => 'VALENCIA',
@@ -48,16 +48,18 @@ final class Catastro
     /**
      * @return array{estado: string, candidatos: list<array<string, mixed>>, fuente: array<string, string>, mensaje?: string, sugerencias?: list<string>}
      */
-    public function search(?string $address, ?string $municipality, ?string $province): array
+    public function search(?string $address, ?string $municipality, ?string $province, ?string $ine = null): array
     {
-        $code = Provinces::code($province);
+        // The municipality by its INE code (chosen from the web's list) or by name; no province = Valencia, as always.
+        $code = filled($ine) ? substr((string) $ine, 0, 2) : (blank($province) ? '46' : Provinces::code($province));
         if (Provinces::foral($code)) {
             // Álava, Gipuzkoa, Bizkaia, Navarra: foral cadastres, not in the OVC. The visitor goes on without Catastro.
             return $this->answer('no_encontrada', [], __('clarto.valoraciones.catastro.foral', ['provincia' => Provinces::name($code)]), motivo: 'catastro_foral');
         }
         try {
-            $province = self::province($province);
-            $municipality = $this->municipality($province, (string) $municipality);
+            $province = (string) Provinces::catastroName($code);
+            $list = $code === null ? [] : Municipalities::entries($this->municipalities($code));
+            $municipality = (filled($ine) ? collect($list)->firstWhere('ine', $ine) : Municipalities::best($list, (string) $municipality))['catastro'] ?? null;
             $parts = self::parseAddress((string) $address);
             if ($municipality === null || $parts['nombre'] === '' || $parts['numero'] === null) {
                 return $this->answer('no_encontrada', [], __('clarto.valoraciones.catastro.sin_direccion'));
@@ -82,6 +84,51 @@ final class Catastro
         } catch (CatastroUnavailable) {
             return $this->answer('catastro_no_disponible', [], __('clarto.valoraciones.catastro.no_disponible'));
         }
+    }
+
+    /**
+     * Rustic land («partidas»): polígono and parcela of a municipality (INE code), answered like an address search.
+     *
+     * @return array{estado: string, candidatos: list<array<string, mixed>>, fuente: array<string, string>, mensaje?: string}
+     */
+    public function byParcel(string $ine, int $polygon, int $parcel): array
+    {
+        $code = substr($ine, 0, 2);
+        if (Provinces::foral($code)) {
+            return $this->answer('no_encontrada', [], __('clarto.valoraciones.catastro.foral', ['provincia' => Provinces::name($code)]), motivo: 'catastro_foral');
+        }
+        try {
+            $name = Provinces::catastroName($code) === null ? null : (collect($this->municipalities($code))->firstWhere('ine', $ine)['nm'] ?? null);
+            if ($name === null) {
+                return $this->answer('no_encontrada', [], __('clarto.valoraciones.catastro.sin_municipio'));
+            }
+            $candidates = $this->candidates($this->call('COVCCallejero', 'Consulta_DNPPP', [
+                'Provincia' => (string) Provinces::catastroName($code), 'Municipio' => $name, 'Poligono' => (string) $polygon, 'Parcela' => (string) $parcel,
+            ])['consulta_dnpppResult'] ?? []);
+
+            return $candidates === []
+                ? $this->answer('no_encontrada', [], __('clarto.valoraciones.catastro.parcela_no_encontrada'))
+                : $this->choose($candidates, []);
+        } catch (CatastroUnavailable) {
+            return $this->answer('catastro_no_disponible', [], __('clarto.valoraciones.catastro.no_disponible'));
+        }
+    }
+
+    /**
+     * Every municipality of a province (INE code) as Catastro names it, with its INE code: one call, cached like the rest.
+     *
+     * @return list<array{nm: string, ine: string}>
+     *
+     * @throws CatastroUnavailable
+     */
+    public function municipalities(string $province): array
+    {
+        $list = self::items($this->call('COVCCallejero', 'ObtenerMunicipios', ['Provincia' => (string) Provinces::catastroName($province), 'Municipio' => ''])['consulta_municipieroResult']['municipiero']['muni'] ?? []);
+
+        return array_values(array_filter(array_map(fn (array $m): array => [
+            'nm' => (string) ($m['nm'] ?? ''),
+            'ine' => sprintf('%02d%03d', (int) ($m['loine']['cp'] ?? 0), (int) ($m['loine']['cm'] ?? 0)),
+        ], $list), fn (array $m): bool => $m['nm'] !== ''));
     }
 
     /** @return array{estado: string, candidatos: list<array<string, mixed>>, fuente: array<string, string>, mensaje?: string} */
@@ -156,7 +203,9 @@ final class Catastro
     private function candidate(array $rc, array $bi, ?array $units): array
     {
         $dt = (array) ($bi['dt'] ?? []);
-        $lourb = (array) ($dt['locs']['lous']['lourb'] ?? []);
+        // Urban (lous) or rustic (lors: polígono / parcela, sometimes with a «partida» address too).
+        $lourb = (array) ($dt['locs']['lous']['lourb'] ?? $dt['locs']['lors']['lourb'] ?? []);
+        $rustic = (array) ($dt['locs']['lors']['lorus'] ?? $dt['locs']['lous']['lorus'] ?? []);
         $dir = (array) ($lourb['dir'] ?? []);
         $in = (array) ($lourb['loint'] ?? []);
         $whole = in_array($in['es'] ?? '', ['T', ''], true) && in_array($in['pt'] ?? '', ['OD', ''], true);   // the whole building
@@ -164,6 +213,9 @@ final class Catastro
         $total = self::number($bi['debi']['sfc'] ?? null);
 
         $address = trim(($dir['tv'] ?? '').' '.($dir['nv'] ?? '').' '.ltrim((string) ($dir['pnp'] ?? ''), '0'));
+        if ($address === '' && isset($rustic['cpp']['cpo'])) {
+            $address = trim('Polígono '.$rustic['cpp']['cpo'].' Parcela '.($rustic['cpp']['cpa'] ?? '').' '.($rustic['npa'] ?? ''));
+        }
         if (! $whole) {
             $address .= implode('', array_map(fn ($label, $value): string => filled($value) ? ", {$label} {$value}" : '', ['Esc', 'Pl', 'Pt'], [$in['es'] ?? null, $in['pt'] ?? null, $in['pu'] ?? null]));
         }
@@ -261,25 +313,6 @@ final class Catastro
         return is_numeric($geo['ycen'] ?? null) ? ['lat' => round((float) $geo['ycen'], 6), 'lon' => round((float) $geo['xcen'], 6)] : null;
     }
 
-    /** @throws CatastroUnavailable */
-    private function municipality(string $province, string $name): ?string
-    {
-        $wanted = self::normalize($name);
-        $wanted = self::MUNICIPALITY_ALIASES[$wanted] ?? $wanted;
-        if ($wanted === '') {
-            return null;
-        }
-        $list = self::items($this->call('COVCCallejero', 'ObtenerMunicipios', ['Provincia' => $province, 'Municipio' => $wanted])['consulta_municipieroResult']['municipiero']['muni'] ?? []);
-        $names = array_map(fn (array $m): string => (string) ($m['nm'] ?? ''), $list);
-        foreach ($names as $nm) {
-            if (in_array($wanted, array_map('trim', explode('/', self::normalize($nm))), true) || self::normalize($nm) === $wanted) {
-                return $nm;
-            }
-        }
-
-        return count($names) === 1 ? $names[0] : null;
-    }
-
     /**
      * @return array{tv: string, nv: string}|null
      *
@@ -328,14 +361,6 @@ final class Catastro
     private static function streetName(string $name): string
     {
         return trim((string) preg_replace('/^(DE LA|DE LES|DE LOS|DE LAS|DELS|DEL|DE|D)\s+/', '', trim($name)));
-    }
-
-    /** Any usual spelling («Alicante», «Illes Balears», «Santa Cruz de Tenerife») → the OVC's («ALACANT», «S.C. TENERIFE»). */
-    private static function province(?string $province): string
-    {
-        $p = self::normalize((string) $province);
-
-        return $p === '' ? 'VALENCIA' : (Provinces::catastroName(Provinces::code($province)) ?? $p);
     }
 
     public static function normalize(string $text): string

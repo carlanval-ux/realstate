@@ -251,6 +251,8 @@ return [
             'rc_no_valida' => 'La referencia catastral debe tener 14 o 20 caracteres.',
             'rc_no_encontrada' => 'Catastro no encuentra esa referencia catastral.',
             'foral' => 'En :provincia el catastro es foral y no está en la Sede del Catastro: puedes seguir sin confirmar la vivienda; el equipo preparará la valoración.',
+            'sin_municipio' => 'No encontramos ese municipio en Catastro. Elígelo de la lista.',
+            'parcela_no_encontrada' => 'Catastro no encuentra ese polígono y parcela en el municipio. Revísalos o escribe la referencia catastral.',
         ],
         'revision' => [
             'no_vivienda' => 'La estimación automática solo cubre viviendas; este inmueble lo valorará el equipo.',
@@ -318,6 +320,9 @@ return [
         ],
         'modulo' => ['falta' => 'Funciona con el Estimador CLARTO; falta: :que.'],
         'telefono_no_valido' => 'Indique un teléfono válido (móvil español o con prefijo internacional): lo necesitamos para enviarle el informe por WhatsApp.',
+        'municipio_no_encontrado' => 'No encontramos «:municipio» entre los municipios de :provincia. Elige tu municipio de la lista.',
+        'municipio_fuera_de_provincia' => 'Ese municipio no es de la provincia de :provincia. Elige tu municipio de la lista.',
+        'provincia_no_valida' => 'No reconocemos esa provincia.',
         'envio' => [
             'titulo' => 'Envío al cliente', 'correo' => 'Correo', 'whatsapp' => 'WhatsApp', 'calculo' => 'Cálculo enviado', 'historial' => 'Historial de envíos',
             'estados' => ['pendiente' => 'Pendiente', 'enviado' => 'Enviado', 'error' => 'Error', 'linea_no_vinculada' => 'Línea no vinculada'],

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('api/v1/valoraciones')->middleware('api')->withoutMiddleware(ThrottleRequests::class)->group(function (): void {
     Route::middleware([RequireValoracionesKey::class, 'throttle:valoraciones'])->group(function (): void {
         Route::get('catastro', [ValoracionesController::class, 'catastro'])->name('valoraciones.catastro');
+        Route::get('municipios', [ValoracionesController::class, 'municipalities'])->name('valoraciones.municipios');
         Route::post('solicitudes', [ValoracionesController::class, 'store'])->name('valoraciones.store');
         Route::get('solicitudes/{requestId}', [ValoracionesController::class, 'show'])->whereUuid('requestId')->name('valoraciones.show');
         Route::post('vendedores', [ValoracionesController::class, 'seller'])->name('valoraciones.vendedores');
