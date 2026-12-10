@@ -41,6 +41,7 @@ final class TestGhlHandoff extends Command
         try {
             $this->scenarios();
             $this->captacion();
+            $this->generalConsent();
         } finally {
             DB::rollBack();
         }
@@ -360,6 +361,54 @@ final class TestGhlHandoff extends Command
         config(['ghl.alta_desde' => null]);
 
         $this->nutricion($team, $closures, $in);
+    }
+
+    /**
+     * Box (b) of the valuation form (10/12/2026) → contact field consentimiento_comercial_general (Sí/No + date). Runs
+     * after captacion() (same simulated GHL and settings) with other people, so its counts are untouched. The simulated
+     * GHL does not list the field: first as today (field not created yet), then with its id configured.
+     */
+    private function generalConsent(): void
+    {
+        $team = \Liberu\Foundation\Organizations\Models\Team::query()->oldest()->firstOrFail();
+        $sync = new \App\Valuations\GhlValuationSync;
+        $field = fn (?string $contactId, string $key) => collect($this->contacts[$contactId]['customFields'] ?? [])->firstWhere('id', 'cf-'.$key)['value'] ?? null;
+        $property = ['direccion_confirmada' => 'Calle de Cuba 24', 'municipio' => 'VALENCIA', 'codigo_postal' => '46006', 'tipo' => 'piso', 'superficie_construida_m2' => 70];
+        $catastro = ['municipio' => 'VALENCIA', 'codigo_postal' => '46006'];
+        $followUp = 'Acepto las condiciones de la valoración gratuita, que incluye el seguimiento de mi solicitud por un asesor de CLARTO por correo y WhatsApp. Puedo darme de baja en cualquier momento.';
+        $general = 'Acepto recibir cualquier otra información comercial de CLARTO.';
+        $request = function (string $email, string $phone, array $commercial) use ($team, $property, $catastro, $followUp, $general): \App\Valuations\ValuationRequest {
+            $r = $this->valuationRequest($team, $property, ['plazo_venta' => '6_12m', 'email' => $email, 'telefono' => $phone], $catastro, $commercial);
+            $consent = (array) $r->consent;
+            $consent['comercial'] = [...$consent['comercial'], 'texto_email' => $followUp, 'texto_whatsapp' => $followUp, 'texto_solicitud' => $followUp, 'texto_general' => $general];
+
+            $r->forceFill(['consent' => $consent])->save();
+
+            return $r;
+        };
+        $both = ['email' => true, 'whatsapp' => true, 'solicitud' => true, 'general' => true];
+
+        $r1 = $request('prueba.general1@example.com', '+34600111301', $both);
+        $sync->sync($r1);
+        $this->check('(b) · campo aún sin crear en GHL: la sincronización no falla, (a) queda en correo y WhatsApp «Sí» y no se envía consentimiento_comercial_general',
+            filled($r1->refresh()->ghl_contact_id) && $field($r1->ghl_contact_id, 'consentimiento_comercial_email') === 'Sí' && $field($r1->ghl_contact_id, 'consentimiento_comercial_whatsapp') === 'Sí'
+            && ! collect($this->contacts[$r1->ghl_contact_id]['customFields'] ?? [])->contains(fn (array $f): bool => str_contains((string) $f['id'], 'general')));
+
+        config(['ghl.contact_fields' => ['consentimiento_comercial_general' => 'cf-consentimiento_comercial_general', 'consentimiento_comercial_general_fecha' => 'cf-consentimiento_comercial_general_fecha']]);
+        $r2 = $request('prueba.general2@example.com', '+34600111302', $both);
+        $sync->sync($r2);
+        $c2 = $r2->refresh()->ghl_contact_id;
+        $this->check('(b) · con el campo configurado (GHL_CONTACT_FIELD_CONSENTIMIENTO_COMERCIAL_GENERAL): «Sí» con fecha; texto de (a) una sola vez más el de (b)',
+            $field($c2, 'consentimiento_comercial_general') === 'Sí' && filled($field($c2, 'consentimiento_comercial_general_fecha'))
+            && $field($c2, 'consentimiento_comercial_texto') === $followUp."\n".$general && $field($c2, 'consentimiento_comercial_email') === 'Sí');
+        $r2b = $request('prueba.general2@example.com', '+34600111302', [...$both, 'general' => false]);
+        $sync->sync($r2b);
+        $this->check('(b) · otra solicitud de la misma persona sin (b): el «Sí» se mantiene (nunca se pisa)', $field($c2, 'consentimiento_comercial_general') === 'Sí');
+        $r3 = $request('prueba.general3@example.com', '+34600111303', ['email' => true, 'whatsapp' => true]);
+        $sync->sync($r3);
+        $this->check('(b) · solicitud antigua sin el campo general: «No» en un contacto nuevo; correo y WhatsApp «Sí» como siempre',
+            $field($r3->refresh()->ghl_contact_id, 'consentimiento_comercial_general') === 'No' && $field($r3->ghl_contact_id, 'consentimiento_comercial_whatsapp') === 'Sí');
+        config(['ghl.contact_fields' => []]);
     }
 
     /**

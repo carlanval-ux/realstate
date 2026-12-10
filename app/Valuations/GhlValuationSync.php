@@ -460,7 +460,9 @@ final class GhlValuationSync
         if (! $has('idioma')) {
             $values['idioma'] = 'es · Español';
         }
-        foreach (['email', 'whatsapp'] as $channel) {
+        // general: box (b) «any other commercial information» (web form of 10/12/2026); a field not created in GHL is skipped.
+        $channels = ['email', 'whatsapp', 'general'];
+        foreach ($channels as $channel) {
             if (($commercial[$channel] ?? false) === true) {
                 $values["consentimiento_comercial_{$channel}"] = 'Sí';
                 $values["consentimiento_comercial_{$channel}_fecha"] = $now;
@@ -468,12 +470,12 @@ final class GhlValuationSync
                 $values["consentimiento_comercial_{$channel}"] = 'No';
             }
         }
-        if (in_array(true, [$commercial['email'] ?? false, $commercial['whatsapp'] ?? false], true)) {
+        $given = array_filter($channels, fn (string $channel): bool => ($commercial[$channel] ?? false) === true);
+        if ($given !== []) {
             $values['consentimiento_comercial_version'] = $commercial['version'] ?? $consent['version'] ?? null;
-            $values['consentimiento_comercial_texto'] = trim(implode("\n", array_filter([
-                ($commercial['email'] ?? false) ? ($commercial['texto_email'] ?? null) : null,
-                ($commercial['whatsapp'] ?? false) ? ($commercial['texto_whatsapp'] ?? null) : null,
-            ]))) ?: null;
+            // Box (a) is sent as e-mail and WhatsApp with the same text: once.
+            $values['consentimiento_comercial_texto'] = trim(implode("\n", array_unique(array_filter(
+                array_map(fn (string $channel): ?string => $commercial["texto_{$channel}"] ?? null, $given))))) ?: null;
             $values['consentimiento_comercial_origen'] = $origin;
         }
 

@@ -78,6 +78,7 @@ final class ValuationDossier
             'Catastro' => $catastro,
             'Consentimientos y origen' => array_values(array_filter([
                 $consent !== [] ? ['Comunicaciones comerciales', 'correo: '.(($consent['email'] ?? false) ? 'sí' : 'no').' · WhatsApp: '.(($consent['whatsapp'] ?? false) ? 'sí' : 'no')] : null,
+                array_key_exists('general', $consent) ? ['Otra información comercial', ($consent['general'] ?? false) ? 'sí' : 'no'] : null,
                 filled($origin['origen'] ?? null) ? ['Origen', (string) $origin['origen']] : null,
                 filled($origin['landing'] ?? null) ? ['Página de entrada', (string) $origin['landing']] : null,
                 filled($origin['cta'] ?? null) ? ['Botón', is_array($origin['cta']) ? json_encode($origin['cta'], JSON_UNESCAPED_UNICODE) : (string) $origin['cta']] : null,
