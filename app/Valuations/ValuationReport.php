@@ -78,7 +78,7 @@ final class ValuationReport
     {
         $t = ClientLanguage::t(...);
         $sales = ReportData::sales();
-        $this->pdf = new BrandPdf;
+        $this->pdf = new BrandPdf(sans: ClientLanguage::current() === 'tr');   // the brand fonts lack ğ, ş and İ: one typeface, not a mix
         $d = $this->d;
         $r = $d->r;
 

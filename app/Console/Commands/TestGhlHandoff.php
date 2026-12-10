@@ -274,7 +274,11 @@ final class TestGhlHandoff extends Command
             ($contact['dndSettings']['WhatsApp']['status'] ?? '') === 'active' && in_array('baja-whatsapp', $contact['tags'], true)
             && $field($contact, 'consentimiento_comercial_whatsapp') === 'Revocado' && $field($contact, 'baja_canal') === 'WhatsApp'
             && \App\Acquisition\GhlWhatsApp::optedOut($team->getKey(), $phone) && $wa('No le enviaremos más mensajes') === 1);
-        $post = fn (array $body, string $secret = 'secreto-webhook') => app(Kernel::class)->handle(Request::create('/api/v1/ghl/whatsapp', 'POST', [], [], [], [
+        $isOptOut = \App\Acquisition\GhlWhatsApp::isOptOut(...);
+        $this->check('5c · palabra de baja del idioma del cliente: BAJA (es), BAIXA (va) y STOP (en, tr), con o sin mayúsculas ni puntuación; un mensaje normal no es baja',
+            $isOptOut('BAJA') && $isOptOut('BAIXA') && $isOptOut('Baixa.') && $isOptOut('STOP') && $isOptOut(' stop! ')
+            && ! $isOptOut('No pares, quiero vender') && ! $isOptOut('Planta baixa'));
+        $post =fn (array $body, string $secret = 'secreto-webhook') => app(Kernel::class)->handle(Request::create('/api/v1/ghl/whatsapp', 'POST', [], [], [], [
             'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], json_encode($body + ['customData' => []])));
         $order = fn (string $contactId, string $tipo, string $clave, array $extra = []) => $post(['contact_id' => $contactId, 'customData' => ['clarto_secreto' => 'secreto-webhook', 'tipo' => $tipo, 'texto' => "Mensaje {$tipo} {$clave}", 'clave' => $clave, ...$extra]]);
         $r = json_decode((string) $order($r1->ghl_contact_id, 'a3', 'k-baja')->getContent(), true);

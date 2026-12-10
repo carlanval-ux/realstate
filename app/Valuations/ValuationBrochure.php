@@ -67,7 +67,7 @@ final class ValuationBrochure
 
     private function draw(): string
     {
-        $this->pdf = new BrandPdf;
+        $this->pdf = new BrandPdf(sans: ClientLanguage::current() === 'tr');   // the brand fonts lack ğ, ş and İ: one typeface, not a mix
         if ($this->cover) {
             $this->coverPage();
         }

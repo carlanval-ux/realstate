@@ -26,7 +26,7 @@ use Throwable;
  *   opt-out, sends once per «clave», keeps it queued while the line is not
  *   linked until «caduca», and tags «whatsapp-error» in GHL if it could not go out.
  * - inbound(): a WhatsApp received from a valuation contact becomes a note in GHL plus the tag «respondio-whatsapp»
- *   (removed and added again so the workflow fires), grouped every 10 minutes; «BAJA»/«STOP»/«no me escriban» is an
+ *   (removed and added again so the workflow fires), grouped every 10 minutes; «BAJA»/«BAIXA»/«STOP»/«no me escriban» is an
  *   opt-out instead (DND WhatsApp, «baja-whatsapp», consent «Revocado», local block, one confirmation).
  */
 final class GhlWhatsApp extends Model
@@ -195,7 +195,7 @@ final class GhlWhatsApp extends Model
     {
         $t = trim((string) preg_replace('/[^a-z ]+/', ' ', Str::lower(Str::ascii($text))));
 
-        return in_array(preg_replace('/\s+/', ' ', $t), ['baja', 'stop', 'no me escriban', 'darme de baja', 'de baja'], true);
+        return in_array(preg_replace('/\s+/', ' ', $t), ['baja', 'baixa', 'stop', 'no me escriban', 'darme de baja', 'de baja'], true);
     }
 
     public static function isLater(string $text): bool

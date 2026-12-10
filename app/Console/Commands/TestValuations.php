@@ -461,9 +461,9 @@ final class TestValuations extends Command
             'ca' => ['ca', 'va', 'Vicent Prova Fictici', ['ESTIMACIÓ ORIENTATIVA', 'VENGA AMB CLARTO', 'REFERÈNCIA CADASTRAL', 'Com s\'ha calculat', 'Dades estadístiques agregades'],
                 'La teua valoració de ', 'Interval estimat', 'Hola, Vicent. T\'acabem d\'enviar', 'En uns minuts rebràs', 'Descarregar el PDF', 'Estimem que'],
             'en' => ['en', 'en', 'Emily Test Fictional', ['INDICATIVE ESTIMATE', 'SELL WITH CLARTO', 'CADASTRAL REFERENCE', 'How it was calculated', 'Aggregated statistical data'],
-                'Your valuation of ', 'Estimated range', 'Hi Emily. We have just e-mailed you', 'In a few minutes you will receive', 'View the report', 'We estimate that'],
-            'tr' => ['tr', 'tr', 'Ayşe Deneme Kurgusal', ['FİKİR VERME AMAÇLI TAHMİN', 'CLARTO İLE SATIN', 'KADASTRO REFERANSI (İSPANYA)', 'ODA DÜZENİ', 'Nasıl hesaplandı', 'Toplu istatistik veriler'],
-                '', 'Tahmini aralık', 'Merhaba Ayşe. ', 'Birkaç dakika içinde rapor', 'Raporu görüntüle', 'Tahminimize göre'],
+                'Your valuation of ', 'Estimated range', 'Hi Emily. We have just emailed you', 'In a few minutes you will receive', 'View the report', 'We estimate that'],
+            'tr' => ['tr', 'tr', 'Ayşe Deneme Kurgusal', ['BİLGİ AMAÇLI TAHMİN', 'CLARTO İLE SATIŞ', 'KADASTRO REFERANS NUMARASI', 'ODA DÜZENİ', 'Nasıl hesaplandı', 'Toplu istatistik veriler'],
+                'Değerlemeniz hazır: ', 'Tahmini aralık', 'Merhaba Ayşe. ', 'Raporunuz birkaç dakika içinde', 'Raporu görüntüle', 'Tahminimize göre'],
         ];
         $spanish = ['ESTIMACIÓN ORIENTATIVA', 'VENDA CON CLARTO', 'Cómo se ha calculado', 'Observaciones', 'Precio base de la zona', 'construidos', 'Preparado para', 'Datos estadísticos agregados'];
         $questionMarks = null;
@@ -495,7 +495,7 @@ final class TestValuations extends Command
                 .($missing !== [] ? ' — falla: '.implode(', ', $missing) : '').($foreign !== [] ? ' — restos en castellano: '.implode(', ', $foreign) : '').($marks !== $questionMarks ? " — {$marks} «?» en el PDF (castellano {$questionMarks})" : ''),
                 $missing === [] && $foreign === [] && $marks === $questionMarks);
             $this->check(self::SIM, "idioma {$stored}: correo (asunto, cuerpo, texto plano, adjunto), WhatsApp y página del enlace en {$stored}; precio con el formato del idioma",
-                $mail !== null && ($subject === '' ? str_ends_with($mail->subjectLine(), ' için değerlemen hazır') : str_starts_with($mail->subjectLine(), $subject))
+                $mail !== null && str_starts_with($mail->subjectLine(), $subject)
                 && str_contains($html, $mailPhrase) && str_contains($html, 'lang="'.($stored === 'va' ? 'ca-ES-valencia' : $stored).'"') && str_contains($html, __('valoracion_cliente.correo.saludo', [], $stored))
                 && str_contains($mail->plainText(), __('valoracion_cliente.correo.firma', [], $stored)) && str_contains($html, __('valoracion_cliente.venta.tu.eyebrow', [], $stored))
                 && str_contains((string) $mail->attachments()[0]->as, __('valoracion_cliente.correo.archivo', ['ref' => $model->reference], $stored))
@@ -505,9 +505,13 @@ final class TestValuations extends Command
             if ($stored === 'tr') {
                 $prompt = (string) json_encode($this->aiRequests[array_key_last($this->aiRequests)] ?? [], JSON_UNESCAPED_UNICODE);
                 $fields = (new \ReflectionMethod(GhlValuationSync::class, 'contactValues'))->invoke(new GhlValuationSync, $model, []);
-                $this->check(self::SIM, 'idioma tr · interno en castellano: ficha «Idioma: Turco (tr)», GHL idioma «tr · Türkçe», prompt de la IA en turco con «siz»; ninguna letra turca sin glifo (ğ, ş, ı, İ)',
+                // One typeface: every embedded font is Liberation Sans (it has ğ, ş, ı and İ) and no text uses the built-in Helvetica (F1–F3).
+                preg_match_all('#/Subtype /TrueType /BaseFont /([\w-]+)#', $pdf, $faces);
+                $streams = implode('', array_map(fn (string $s): string => (string) @gzuncompress($s), preg_match_all('/stream\n(.*?)\nendstream/s', $pdf, $m) ? $m[1] : []));
+                $this->check(self::SIM, 'idioma tr · interno en castellano: ficha «Idioma: Turco (tr)», GHL idioma «tr · Türkçe», prompt de la IA en turco con «siz»; ninguna letra turca sin glifo (ğ, ş, ı, İ) y el PDF en una sola tipografía (Liberation Sans)',
                     str_starts_with((string) (\App\Valuations\ValuationDossier::sections($model)['Cliente'][0][1] ?? ''), 'Turco (tr)') && ($fields['idioma'] ?? null) === 'tr · Türkçe'
-                    && str_contains($prompt, 'en turco') && str_contains($prompt, '«siz»') && preg_match('/[ğşıİ]/u', $text) === 1);
+                    && str_contains($prompt, 'en turco') && str_contains($prompt, '«siz»') && preg_match('/[ğşıİ]/u', $text) === 1
+                    && $faces[1] !== [] && collect($faces[1])->every(fn (string $f): bool => str_starts_with($f, 'LiberationSans')) && ! preg_match('#BT /F[123] #', $streams));
             }
             $this->examples["informe-{$file}"] = $pdf;
         }
@@ -710,6 +714,14 @@ final class TestValuations extends Command
                 $http['estado'] === 'revision' && $http['motivo_codigo'] === 'catastro_foral' && str_contains((string) $http['motivo'], $province) && $this->outcome($posted)['resultado'] === null
                 && $posted['model']->refresh()->ghl_status === 'sincronizada');
         }
+        // The «motivo» of a review reaches the client in their language through the API; the run keeps the Spanish one for the team.
+        $body = ['idioma' => 'tr'] + $this->body(['rc' => null, 'confirmado_por_usuario' => false, 'direccion_confirmada' => 'Calle Prueba 3, 1º', 'municipio' => 'Bilbao', 'provincia' => 'Bizkaia',
+            'codigo_postal' => '48001', 'tipo' => 'piso', 'superficie_construida_m2' => 85, 'planta' => '1', 'ascensor' => true, 'conservacion' => 'buen_estado'], ['nombre' => 'Ayşe Deneme Kurgusal', 'email' => 'motivo-tr@example.com']);
+        $http = $this->json($this->api('POST', '/api/v1/valoraciones/solicitudes', $body));
+        $run = ValuationRequest::query()->where('request_id', $body['request_id'])->firstOrFail()->currentRun;
+        $this->check(self::PRICES, 'Bilbao en turco · la API da el «motivo» de la revisión en turco (motivo_codigo «catastro_foral»); la ejecución lo guarda en castellano para el equipo',
+            ($http['estado'] ?? null) === 'revision' && ($http['idioma'] ?? null) === 'tr' && ($http['motivo_codigo'] ?? null) === 'catastro_foral'
+            && str_contains((string) $http['motivo'], 'Bizkaia') && str_contains((string) $http['motivo'], 'kadastro bölgesel') && str_contains((string) $run?->message, 'el catastro es foral'));
         $this->check(self::SIM, 'aviso al cliente: Sigüenza («sin_datos_zona») recibe «no hay datos oficiales para su zona»; un foral (hay datos, falta Catastro) recibe el aviso general de revisión',
             ValuationDelivery::noOfficialData($siguenza['model']->refresh()->currentRun) && ! ValuationDelivery::noOfficialData($posted['model']->refresh()->currentRun));
 
