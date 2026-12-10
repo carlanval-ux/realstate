@@ -10,6 +10,7 @@ use App\Models\WhatsAppLine;
 use App\Modules\ClartoModules;
 use App\Valuations\ValuationRequest;
 use App\WhatsApp\Phone;
+use App\WhatsApp\Waha;
 use App\WhatsApp\WhatsApp;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -51,6 +52,9 @@ final class NurturePlan extends Model
     public const EMAIL_CODES = ['c2', 'c3', 'c4', 'c5', 'r1', 'r2', 'r3', 'r4'];
 
     /** GHL tags that stop the sequence (B.3 v2 §5.2 rule 9). */
+    /** Slot «omitido» reason: WAHA said the number has no WhatsApp (owner, 10/12/2026). */
+    public const NO_WHATSAPP = 'Sin WhatsApp: el número no tiene WhatsApp';
+
     public const STOP_TAGS = ['respondio', 'cita-agendada', 'visita-realizada', 'propietario-cliente', 'cliente-clarto', 'seguimiento-largo', 'baja-whatsapp', 'baja-email', 'no-contactar'];
 
     private const BAJA = "\nSi no desea recibir más mensajes, responda BAJA.";
@@ -389,6 +393,10 @@ final class NurturePlan extends Model
         if (self::isClient($plan, $request)) {
             return $cancel('Cliente de CLARTO en Liberu', client: true);
         }
+        // 7b. A number WAHA already said has no WhatsApp (delivery or nurture): never tried again.
+        if (Communication::query()->where('channel', 'whatsapp')->where('phone', $plan->phone)->where('status', 'error')->where('error', 'like', '%not on WhatsApp%')->exists()) {
+            return $skip(self::NO_WHATSAPP);
+        }
         // 8–10. The GHL contact: still in the sequence, no stop tag, no DND, consent «Sí».
         try {
             $contact = $ghl->contact($plan->contact_id);
@@ -415,6 +423,9 @@ final class NurturePlan extends Model
             ]);
         } catch (Throwable $e) {
             return $skip(mb_strimwidth('No enviado: '.$e->getMessage(), 0, 250, '…'));
+        }
+        if ($c->status !== 'enviado' && Waha::notOnWhatsApp($c->error)) {
+            return $skip(self::NO_WHATSAPP);
         }
         if ($c->status !== 'enviado') {
             return $wait(mb_strimwidth('Línea: '.($c->error ?: 'WAHA no lo aceptó'), 0, 250, '…'));

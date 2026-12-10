@@ -17,6 +17,7 @@ use App\SearchRequests\SearchRequest;
 use App\SearchRequests\SearchRequestRecipient;
 use App\SearchRequests\SearchRequests;
 use App\Tarmio\TarmioTask;
+use App\Valuations\DeliveryBounce;
 use App\Valuations\ValuationRequest;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -189,6 +190,10 @@ final class InboundMails
         }
         $mail->forceFill(['attachments' => $files ?: null])->save();
 
+        // A bounce of a valuation e-mail: marks the request «rebotado» and is archived (never a client's message).
+        if (rescue(fn (): bool => DeliveryBounce::handle($mail, $msg, $raw), false, report: true)) {
+            return $mail;
+        }
         try {
             self::triage($mail, $msg);
         } catch (Throwable $e) {

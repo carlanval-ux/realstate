@@ -202,7 +202,7 @@ final class TestReportLinks extends Command
         $mail = Mail::sent(ValuationReportMail::class)->first();
         $this->check('correo: el mismo enlace corto que el WhatsApp, en «tú», con la fecha de caducidad y la misma invitación',
             $mail !== null && $mail->link === $waUrl && str_starts_with($mail->subjectLine(), 'Tu valoración de ')
-            && str_contains($mail->plainText(), 'puedes consultarlo y descargarlo hasta el '.$waLink->expires_at->copy()->timezone('Europe/Madrid')->format('d/m/Y'))
+            && str_contains($mail->plainText(), 'Puedes ver y descargar el informe completo hasta el '.$waLink->expires_at->copy()->timezone('Europe/Madrid')->format('d/m/Y'))
             && str_contains($mail->plainText(), 'Si estás pensando en vender, podemos revisar contigo') && ! preg_match('/\b(usted|Le enviamos|su inmueble)\b/u', $mail->plainText())
             && str_contains($mail->render(), $waUrl) && str_contains($mail->render(), 'Vendemos tu vivienda'));
         $register = Communication::query()->where('related_id', (string) $v->getKey())->where('source', 'valoraciones')->pluck('body')->implode("\n");
@@ -219,8 +219,8 @@ final class TestReportLinks extends Command
         // 6. Expiry.
         Carbon::setTestNow(now()->addDays(31));
         $expired = $this->get('/r/'.$code);
-        $this->check('caducado: 410 con página clara («ha caducado» y la fecha), el PDF también 410', $expired->getStatusCode() === 410
-            && str_contains((string) $expired->getContent(), 'ha caducado') && str_contains((string) $expired->getContent(), $link->expires_at->copy()->timezone('Europe/Madrid')->format('d/m/Y'))
+        $this->check('caducado: 410 con página clara («ha caducado», la fecha y cómo pedir uno nuevo: WhatsApp o teléfono), el PDF también 410', $expired->getStatusCode() === 410
+            && str_contains((string) $expired->getContent(), 'ha caducado') && str_contains((string) $expired->getContent(), 'te enviamos uno nuevo') && str_contains((string) $expired->getContent(), 'wa.me/') && str_contains((string) $expired->getContent(), $link->expires_at->copy()->timezone('Europe/Madrid')->format('d/m/Y'))
             && $this->get('/r/'.$code.'/informe.pdf')->getStatusCode() === 410 && $this->safeHeaders($expired));
         Carbon::setTestNow();
 

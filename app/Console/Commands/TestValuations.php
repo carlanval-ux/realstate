@@ -91,6 +91,12 @@ final class TestValuations extends Command
     /** @var list<array<string, mixed>> WhatsApp messages sent through the simulated WAHA */
     private array $wahaSends = [];
 
+    /** chatId => what the simulated WAHA answers with HTTP 500: «not on WhatsApp» or a generic failure. */
+    private const WAHA_500 = ['34600000099@c.us' => 'sin_whatsapp', '34600000098@c.us' => 'generico'];
+
+    /** @var array<string, int> sendText attempts that got a 500, by chatId */
+    private array $wahaFailures = [];
+
     private string $aiAnswer = '';
 
     /** @var array<string, string> example PDFs by area */
@@ -109,7 +115,8 @@ final class TestValuations extends Command
             'ghl.token' => 'pit-prueba', 'ghl.location_id' => 'LOC-CLARTO', 'ghl.pipeline_id' => 'PIPE-CAPTACION', 'ghl.api_url' => 'https://services.leadconnectorhq.com',
             'ghl.fields' => ['solicitud_id' => 'f-sol', 'municipio' => 'f-mun', 'superficie_m2' => 'f-m2'],
             'valoraciones.ghl.stage_id' => 'STAGE-NUEVO',
-            'valoraciones.ghl.fields' => ['precio_estimado' => 'f-precio', 'version_calculo' => 'f-version', 'informe_url' => 'f-informe', 'referencia_valoracion' => 'f-ref'],
+            'valoraciones.ghl.fields' => ['precio_estimado' => 'f-precio', 'version_calculo' => 'f-version', 'informe_url' => 'f-informe', 'referencia_valoracion' => 'f-ref',
+                'entrega_email_estado' => 'f-email-estado', 'entrega_whatsapp_estado' => 'f-wa-estado'],
             'valoraciones.citas' => ['cita_valencia' => 'https://citas.prueba.test/valencia', 'cita_sagunto' => 'https://citas.prueba.test/sagunto', 'cita_bellreguard' => 'https://citas.prueba.test/bellreguard'],
             // Independent of the server's real GHL settings: no «Valoración entregada» stage and no go-live date here.
             'ghl.stage_entregada' => null, 'ghl.alta_desde' => null,
@@ -129,6 +136,12 @@ final class TestValuations extends Command
             default => Http::response(['message' => 'no simulado: '.$request->url()], 599),
         });
 
+        // SIMULATED DNS for the e-mail domain rule: every domain takes mail except these two.
+        \App\Http\Controllers\ValoracionesController::$dnsLookup = fn (string $host, int $type): array|false => match (rtrim($host, '.')) {
+            'dominio-sin-correo.test' => [],
+            'dns-caido.test' => false,
+            default => $type === DNS_MX ? [['host' => $host, 'type' => 'MX', 'pri' => 10, 'target' => 'mx.'.$host]] : [],
+        };
         DB::beginTransaction();
         try {
             AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'sk-prueba', 'opencode_api_key' => null, 'opencode_model' => null, 'writing_model' => 'prueba/modelo'])->save();
@@ -137,6 +150,7 @@ final class TestValuations extends Command
             $this->check(self::SIM, 'sin excepciones: '.$e->getMessage().' @ '.basename($e->getFile()).':'.$e->getLine(), false);
         } finally {
             DB::rollBack();
+            \App\Http\Controllers\ValoracionesController::$dnsLookup = null;
         }
 
         if (($dir = $this->option('ejemplos')) !== null) {
@@ -219,8 +233,10 @@ final class TestValuations extends Command
         $mails = Mail::sent(ValuationReportMail::class, fn (ValuationReportMail $m): bool => $m->valuation->is($valencia['model']));
         $mail = $mails->first();
         $html = $mail?->render() ?? '';
-        $this->check(self::SIM, 'correo 1 (B.1, L-9): 1 envío con el PDF adjunto («Con portada», 3 págs.), intervalo en el cuerpo, enlace corto /r/ de texto y UN botón a la visita de la oficina de Valencia',
-            $mails->count() === 1 && $mail->hasTo('lucia.prueba@example.com') && count($mail->attachments()) === 1
+        $this->check(self::SIM, 'correo 1 (B.1, L-9): 1 envío SIN PDF adjunto (propietario, 10/12/2026), intervalo en el cuerpo, botón «Ver mi valoración» con el enlace corto /r/ (sin «adjunto») y UN botón a la visita de la oficina de Valencia',
+            $mails->count() === 1 && $mail->hasTo('lucia.prueba@example.com') && $mail->attachments === [] && $mail->rawAttachments === []
+            && str_contains($html, '>Ver mi valoración</a>') && preg_match('#href="'.preg_quote((string) $mail->link, '#').'"#', $html) === 1 && str_contains($mail->plainText(), 'Ver mi valoración: '.$mail->link)
+            && ! str_contains(Str::lower($html.$mail->plainText()), 'adjunt')
             && str_contains($html, '/r/') && ! str_contains($html, 'signature=') && str_contains($html, number_format((float) $answer['resultado']['intervalo']['min'], 0, ',', '.'))
             && str_contains($html, 'Solicitar valoración personalizada') && str_contains($html, 'https://citas.prueba.test/valencia?utm_content=correo1')
             && str_starts_with($mail->subjectLine(), 'Tu valoración de ') && str_contains($mail->plainText(), 'Responsable: Carlos Miguel Landaeta Valdivia') && str_contains($mail->plainText(), 'Equipo CLARTO · 960 30 31 31 · info@clarto.es') && $mail->envelope()->from?->name === 'CLARTO');
@@ -236,7 +252,7 @@ final class TestValuations extends Command
             && str_contains($wa(null), 'solo tienes que contestar a este mensaje') && str_ends_with($wa(null), "\n\nEquipo CLARTO") && ! str_contains($wa(null), 'Te llamaremos') && ! str_contains($wa(null), 'oficina') && str_contains($wa(null), '/r/'));
         $calendars = config('valoraciones.citas');
         config(['valoraciones.citas' => ['cita_valencia' => null, 'cita_sagunto' => null, 'cita_bellreguard' => null]]);
-        $noCalendar = new ValuationReportMail($m, $m->currentRun, 'pdf', 'https://enlace.prueba');
+        $noCalendar = new ValuationReportMail($m, $m->currentRun, true, 'https://enlace.prueba');
         $this->check(self::SIM, 'Sin calendarios (decisión del propietario): el botón del correo y el PDF llevan a WhatsApp con la referencia; el WhatsApp 1 invita a contestar; la API no da enlace_cita',
             str_starts_with((string) $noCalendar->vars()['booking'], 'https://wa.me/34623229779?text=') && str_contains(rawurldecode((string) $noCalendar->vars()['booking']), (string) $m->reference)
             && str_starts_with($m->visitUrl('pdf'), 'https://wa.me/') && ! str_contains($wa('menos_3m'), 'utm_content=') && $m->apiResponse()['enlace_cita'] === null);
@@ -374,10 +390,11 @@ final class TestValuations extends Command
         $noneMail = Mail::sent(ValuationReportMail::class, fn (ValuationReportMail $m): bool => $m->valuation->is($none['model']))->first();
         $noneText = (string) ($noneSends[0]['text'] ?? '');
         $this->check(self::SIM, 'sin datos oficiales (Castielfabib): correo y WhatsApp dicen que no hay datos oficiales para su zona y que el equipo puede preparar la valoración y le contactará; sin plazo, precio, PDF ni enlace; «Equipo CLARTO»',
-            $noneMail !== null && $noneMail->attachments() === [] && str_contains($noneMail->subjectLine(), 'Hemos recibido') && count($noneSends) === 1
+            $noneMail !== null && $noneMail->attachments === [] && $noneMail->rawAttachments === [] && str_contains($noneMail->subjectLine(), 'Hemos recibido') && count($noneSends) === 1
             && str_contains($noneText, ValuationDelivery::NO_DATA_NOTICE) && str_contains($noneMail->plainText(), ValuationDelivery::NO_DATA_NOTICE) && str_contains($noneMail->render(), 'no hay datos oficiales de precios para tu zona')
             && ! str_contains($noneText.$noneMail->plainText(), 'en breve') && ! str_contains($noneText.$noneMail->plainText(), '/r/') && ! str_contains($noneText, '€') && str_ends_with($noneText, "\n\nEquipo CLARTO"));
         $this->teamNoticeAndManual($none['model']->refresh(), $valencia['model']->refresh(), $responsible);
+        $this->undeliverable($valencia['body']['inmueble'], $team, $responsible);
         $legacy = ValuationRequest::query()->create(['request_id' => (string) Str::uuid(), 'team_id' => $team->id, 'property' => $valencia['body']['inmueble'],
             'contact' => ['nombre' => 'Solicitud anterior', 'email' => 'anterior@example.com']]);
         app(ValuationEngine::class)->run($legacy);
@@ -436,6 +453,124 @@ final class TestValuations extends Command
             $this->api('POST', '/api/v1/valoraciones/solicitudes', $this->body(['rc' => null, 'direccion_confirmada' => 'x', 'municipio' => 'Gandia', 'tipo' => 'piso', 'superficie_construida_m2' => 80]))->getStatusCode() === 403
             && $this->api('GET', '/api/v1/valoraciones/solicitudes/'.$valencia['model']->request_id)->getStatusCode() === 200);
         ClartoModules::enable('valoraciones');
+    }
+
+    /**
+     * Channels that cannot deliver (owner, 10/12/2026): WAHA «not on WhatsApp» (VAL-000019), generic WAHA 500, bounced
+     * e-mail (DSN read by «Correo entrante»), report opened through its link, and the e-mail domain rule of the API.
+     *
+     * @param  array<string, mixed>  $property
+     */
+    private function undeliverable(array $property, Team $team, User $responsible): void
+    {
+        $post = function (string $email, string $phone) use ($property): ValuationRequest {
+            $body = $this->body($property, ['nombre' => 'Prueba Ficticia Entrega', 'email' => $email, 'telefono' => $phone]);
+            $this->api('POST', '/api/v1/valoraciones/solicitudes', $body);
+
+            return ValuationRequest::query()->where('request_id', $body['request_id'])->firstOrFail();
+        };
+        $calls = fn (ValuationRequest $r, string $method, string $suffix): array => array_values(array_filter($this->ghlContactCalls, fn (array $c): bool => $c[0] === $method && $c[1] === '/contacts/'.$r->ghl_contact_id.$suffix));
+        $tags = fn (ValuationRequest $r): array => array_merge([], ...array_map(fn (array $c): array => (array) ($c[2]['tags'] ?? []), $calls($r->refresh(), 'POST', '/tags')));
+        $notes = fn (ValuationRequest $r): string => implode("\n", array_map(fn (array $c): string => (string) ($c[2]['body'] ?? ''), $calls($r->refresh(), 'POST', '/notes')));
+        $field = fn (ValuationRequest $r, string $id): ?string => collect($this->opportunities[$r->refresh()->ghl_opportunity_id]['customFields'] ?? [])->firstWhere('id', $id)['field_value'] ?? null;
+        $notice = fn (ValuationRequest $r, string $title): int => Mail::sent(\App\Valuations\ValuationTeamNoticeMail::class, fn ($m): bool => $m->valuation->is($r) && str_starts_with($m->title, $title))->count();
+        $links = fn (ValuationRequest $r, ?string $origin = null): int => \App\Valuations\ReportLink::query()->where('valuation_request_id', $r->getKey())->when($origin, fn ($q) => $q->where('origin', $origin))->count();
+        $wa = fn (ValuationRequest $r): array => ValuationDelivery::state($r->refresh())['whatsapp'];
+        $email = fn (ValuationRequest $r): array => ValuationDelivery::state($r->refresh())['email'];
+
+        // 1. The number has no WhatsApp; the e-mail went out.
+        $noWa = $post('sin.whatsapp@clarto-prueba.test', '600 00 00 99');
+        \App\Valuations\ReportLinks::forget();   // as a new worker would
+        (new ValuationDelivery)->deliver($noWa->refresh());
+        Artisan::call('clarto:valoraciones-reenviar');
+        $state = $wa($noWa);
+        $this->check(self::SIM, 'Sin WhatsApp · WAHA 500 «2 UNKNOWN: recipient is not on WhatsApp» (más allá de los 120 caracteres que guarda el error HTTP): estado definitivo «sin_whatsapp», UN intento; ni el reintento ni «clarto:valoraciones-reenviar» lo repiten',
+            ($this->wahaFailures['34600000099@c.us'] ?? 0) === 1 && $state['estado'] === ValuationDelivery::NO_WHATSAPP && $state['intentos'] === 1
+            && ! ValuationDelivery::pending($noWa) && $email($noWa)['estado'] === ValuationDelivery::SENT);
+        $this->check(self::SIM, 'Sin WhatsApp · la ficha del panel dice «Sin WhatsApp: el número no tiene WhatsApp»',
+            __('clarto.valoraciones.envio.estados.'.$state['estado'], [], 'es') === 'Sin WhatsApp: el número no tiene WhatsApp');
+        $this->check(self::SIM, 'Sin WhatsApp con el correo enviado: NO «entrega-error»; etiqueta informativa «sin-whatsapp», nota en GHL y entrega_whatsapp_estado = sin_whatsapp',
+            in_array('sin-whatsapp', $tags($noWa), true) && ! in_array('entrega-error', $tags($noWa), true) && str_contains($notes($noWa), 'no tiene WhatsApp') && $field($noWa, 'f-wa-estado') === 'sin_whatsapp');
+        $this->check(self::SIM, 'Sin WhatsApp con el correo enviado: aviso a la responsable para llamar al cliente (correo + campana del panel), una sola vez',
+            $notice($noWa, 'Sin WhatsApp '.$noWa->reference) === 1 && $responsible->notifications()->where('data->title', 'like', 'Sin WhatsApp '.$noWa->reference.'%')->count() === 1);
+
+        // 2. Same, but the e-mail did not arrive either: «entrega-error» at once (the request is minutes old).
+        $noWa2 = $post('sin.whatsapp.dos@clarto-prueba.test', '600 00 00 99');
+        $before = in_array('entrega-error', $tags($noWa2), true);
+        $s = ValuationDelivery::state($noWa2);
+        $s['email'] = ['estado' => ValuationDelivery::ERROR, 'error' => 'SMTP simulado: 554'] + $s['email'];
+        $noWa2->forceFill(['delivery' => $s, 'ghl_delivery_reported' => null])->save();
+        (new GhlValuationSync)->reportDelivery($noWa2);
+        $this->check(self::SIM, 'Sin WhatsApp y el correo tampoco salió: «entrega-error» al momento, sin esperar las 2 horas',
+            ! $before && in_array('entrega-error', $tags($noWa2), true) && $noWa2->created_at->gt(now()->subHours(2)));
+
+        // 3. Any other WAHA 500: retried as before; and a failed WhatsApp leaves no short link behind.
+        $generic = $post('error.generico@clarto-prueba.test', '600 00 00 98');
+        $linksBefore = $links($generic);
+        foreach ([1, 2] as $retry) {
+            \App\Valuations\ReportLinks::forget();
+            (new ValuationDelivery)->deliver($generic->refresh());
+        }
+        $g = $wa($generic);
+        $this->check(self::SIM, 'WAHA 500 genérico: sigue en «error» y se reintenta (3 intentos), sin «entrega-error» antes de 2 horas',
+            $g['estado'] === ValuationDelivery::ERROR && $g['intentos'] === 3 && ($this->wahaFailures['34600000098@c.us'] ?? 0) === 3 && ValuationDelivery::pending($generic) && ! in_array('entrega-error', $tags($generic), true));
+        $this->check(self::SIM, 'Enlaces (VAL-000019 dejó uno por reintento): los WhatsApp que no salen no crean enlace; el del correo sigue',
+            $linksBefore >= 1 && $links($generic) === $linksBefore && $links($generic, 'whatsapp') === 0 && $links($noWa, 'whatsapp') === 0);
+
+        // 4. Opened = the client opened «Ver mi valoración» (no tracking pixel).
+        $link = (string) Mail::sent(ValuationReportMail::class, fn (ValuationReportMail $m): bool => $m->valuation->is($generic))->first()?->link;
+        $was = ValuationDelivery::emailStatus($generic->refresh());
+        $this->api('GET', $link, key: null, ip: '198.51.100.40');
+        (new GhlValuationSync)->reportOpens($generic->refresh());   // the controller queues it after the response
+        $this->check(self::SIM, 'Abierto: al abrir el enlace del correo pasa de «enviado» a «abierto»; la ficha dice «Informe abierto el dd/mm hh:mm (1 vez)» y GHL entrega_email_estado = abierto',
+            $was === ValuationDelivery::SENT && ValuationDelivery::emailStatus($generic) === ValuationDelivery::OPENED && ValuationDelivery::summary($generic)['email'] === 'abierto'
+            && preg_match('#^Informe abierto el \d\d/\d\d \d\d:\d\d \(1 vez\)$#', (string) ValuationDelivery::openedLine($generic)) === 1 && $field($generic, 'f-email-estado') === 'abierto');
+
+        // 5. Bounces read from the sender's mailbox.
+        $inbound = fn (string $raw) => \App\InboundMail\InboundMails::ingest($team->id, $raw);
+        $bounced = $post('rebote.id@clarto-prueba.test', '600 00 00 97');
+        $in = $inbound($this->dsn('rebote.id@clarto-prueba.test', 'failed', '5.1.1', '550 5.1.1 <rebote.id@clarto-prueba.test>: Recipient address rejected: User unknown in virtual mailbox table', 'clarto-val-'.$bounced->reference.'.ab12cd34ef56@clarto.es'));
+        $e = $email($bounced);
+        $this->check(self::SIM, 'Rebote (DSN) emparejado por Message-ID: correo «rebotado», motivo «la dirección no existe (5.1.1)», no se reintenta',
+            $e['estado'] === ValuationDelivery::BOUNCED && $e['error'] === 'la dirección no existe (5.1.1)' && ! ValuationDelivery::pending($bounced));
+        $this->check(self::SIM, 'Rebote: archivado como automático («rebote»), vinculado a la solicitud; no queda en la bandeja como correo de un cliente',
+            $in->status === 'archivado' && $in->route === 'rebote' && $in->category === 'automatico' && $in->related_id === (string) $bounced->getKey() && $in->communication_id === null);
+        $this->check(self::SIM, 'Rebote con el WhatsApp entregado: NO «entrega-error»; etiqueta «correo-rebotado», nota, aviso a la responsable y entrega_email_estado = rebotado',
+            $wa($bounced)['estado'] === ValuationDelivery::SENT && in_array('correo-rebotado', $tags($bounced), true) && ! in_array('entrega-error', $tags($bounced), true)
+            && str_contains($notes($bounced), 'el correo ha rebotado') && $notice($bounced, 'Correo rebotado '.$bounced->reference) === 1 && $field($bounced, 'f-email-estado') === 'rebotado');
+        $inbound($this->dsn('sin.whatsapp@clarto-prueba.test', 'failed', '5.2.2', '552 5.2.2 Mailbox full', 'clarto-val-'.$noWa->reference.'.ff00ff00ff00@clarto.es'));
+        $this->check(self::SIM, 'Rebote + sin WhatsApp (los dos canales fallan para siempre): «entrega-error» al momento; motivo «buzón lleno (5.2.2)»',
+            in_array('entrega-error', $tags($noWa), true) && $email($noWa)['error'] === 'buzón lleno (5.2.2)');
+
+        $byAddress = $post('rebote.direccion@clarto-prueba.test', '600 00 00 96');
+        $reply = $inbound("From: Prueba Ficticia <rebote.direccion@clarto-prueba.test>\r\nTo: info@clarto.es\r\nSubject: Re: Tu valoración ya está lista\r\nMessage-ID: <respuesta-".Str::random(10)."@clarto-prueba.test>\r\nDate: ".now()->toRfc2822String()."\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nGracias. ¿Podemos hablar mañana?\r\n");
+        $delayed = $inbound($this->dsn('rebote.direccion@clarto-prueba.test', 'delayed', '4.4.1', '451 4.4.1 Connection timed out', null));
+        $this->check(self::SIM, 'No son rebotes: la respuesta de un cliente y un aviso «retrasado» (Action: delayed) no cambian el correo',
+            $email($byAddress)['estado'] === ValuationDelivery::SENT && $reply->route !== 'rebote' && $delayed->route !== 'rebote');
+        $inbound($this->dsn('rebote.direccion@clarto-prueba.test', 'failed', '5.1.1', '550 5.1.1 User unknown', null));
+        $this->check(self::SIM, 'Rebote sin Message-ID: emparejado por la dirección de destino y la fecha del envío', $email($byAddress)['estado'] === ValuationDelivery::BOUNCED);
+
+        // 6. The API refuses an e-mail whose domain takes no mail; a DNS that does not answer never blocks.
+        $bad = $this->api('POST', '/api/v1/valoraciones/solicitudes', $this->body($property, ['email' => 'lucia@dominio-sin-correo.test']));
+        $down = $this->api('POST', '/api/v1/valoraciones/solicitudes', $this->body($property, ['email' => 'lucia@dns-caido.test', 'telefono' => '600 00 00 95']));
+        $this->check(self::SIM, 'API: correo de un dominio sin MX (ni A) → 422 con mensaje claro; DNS caído → se acepta (201)',
+            $bad->getStatusCode() === 422 && ($this->json($bad)['errors']['contacto.email'][0] ?? '') === __('clarto.valoraciones.email_sin_dominio') && $down->getStatusCode() === 201);
+    }
+
+    /** A delivery status notification as Hostinger's MTA sends it (multipart/report). */
+    private function dsn(string $to, string $action, string $status, string $diagnostic, ?string $messageId): string
+    {
+        $b = 'dsn-'.Str::random(12);
+
+        return "From: Mail Delivery System <MAILER-DAEMON@smtp.hostinger.com>\r\nTo: info@clarto.es\r\n"
+            .'Subject: '.($action === 'delayed' ? 'Delayed Mail (still being retried)' : 'Undelivered Mail Returned to Sender')."\r\n"
+            .'Message-ID: <'.Str::random(16)."@smtp.hostinger.com>\r\nDate: ".now()->toRfc2822String()."\r\nAuto-Submitted: auto-replied\r\nMIME-Version: 1.0\r\n"
+            ."Content-Type: multipart/report; report-type=delivery-status; boundary=\"{$b}\"\r\n\r\n"
+            ."--{$b}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nThis is the mail system at host smtp.hostinger.com.\r\n\r\n<{$to}>: {$diagnostic}\r\n"
+            ."--{$b}\r\nContent-Type: message/delivery-status\r\n\r\nReporting-MTA: dns; smtp.hostinger.com\r\n\r\nFinal-Recipient: rfc822; {$to}\r\nOriginal-Recipient: rfc822;{$to}\r\n"
+            ."Action: {$action}\r\nStatus: {$status}\r\nDiagnostic-Code: smtp; {$diagnostic}\r\n"
+            ."--{$b}\r\nContent-Type: text/rfc822-headers\r\n\r\nFrom: CLARTO <info@clarto.es>\r\nTo: {$to}\r\nSubject: Tu valoración ya está lista\r\n"
+            .($messageId !== null ? "Message-ID: <{$messageId}>\r\n" : '')."\r\n--{$b}--\r\n";
     }
 
     /** «¿Quieres vender tu casa en menos de 30 días?» from the website: GHL, WhatsApp to the person, notice to the team. */
@@ -979,6 +1114,14 @@ final class TestValuations extends Command
         $path = (string) parse_url($request->url(), PHP_URL_PATH);
         if ($request->method() === 'GET' && str_starts_with($path, '/api/sessions/')) {
             return $this->wahaLinked ? Http::response(['name' => 'default', 'status' => 'WORKING', 'me' => ['id' => '34960303131@c.us', 'pushName' => 'CLARTO']]) : Http::response(['message' => 'not found'], 404);
+        }
+        $chat = (string) (((array) $request->data())['chatId'] ?? '');
+        if ($request->method() === 'POST' && $path === '/api/sendText' && $this->wahaLinked && isset(self::WAHA_500[$chat])) {
+            $this->wahaFailures[$chat] = ($this->wahaFailures[$chat] ?? 0) + 1;
+            // As WAHA answers (VAL-000019, 10/12/2026); the text is past the 120 characters RequestException keeps.
+            return Http::response(self::WAHA_500[$chat] === 'sin_whatsapp'
+                ? ['statusCode' => 500, 'timestamp' => '2026-12-10T09:15:42.123Z', 'path' => '/api/sendText', 'error' => 'Internal Server Error', 'exception' => ['message' => '2 UNKNOWN: recipient is not on WhatsApp', 'name' => 'Error', 'stack' => 'Error: 2 UNKNOWN']]
+                : ['statusCode' => 500, 'timestamp' => '2026-12-10T09:15:42.123Z', 'exception' => ['message' => 'Internal server error', 'name' => 'Error']], 500);
         }
         if ($request->method() === 'POST' && $path === '/api/sendText' && $this->wahaLinked) {
             $this->wahaSends[] = (array) $request->data();

@@ -25,7 +25,9 @@ use Throwable;
  *   one the contact's opportunities are searched (this request, then this property); 400 OPPORTUNITY_NO_DUPLICATE
  *   reuses meta.existingId.
  * - After delivering, reportDelivery() writes the channel states, moves «Solicitud recibida» → «Valoración entregada»
- *   and tags «entrega-error» when a channel still fails after 2 hours (L-3).
+ *   and tags «entrega-error» when a channel still fails after 2 hours (L-3), or at once when one channel failed for
+ *   good (no WhatsApp, bounced e-mail) and the other did not deliver either; with the other delivered: «sin-whatsapp» /
+ *   «correo-rebotado» and a note instead.
  *
  * Won in GHL → the existing GhlHandoff flow (owner, draft property, TARMIO task).
  */
@@ -173,18 +175,27 @@ final class GhlValuationSync
         if ($state['run'] === null) {
             return;   // nothing attempted yet
         }
-        $email = (string) $state['email']['estado'];
+        $email = ValuationDelivery::emailStatus($request);   // «abierto» once the report link was opened
         $whatsApp = (string) $state['whatsapp']['estado'];
-        $anySent = in_array(ValuationDelivery::SENT, [$email, $whatsApp], true);
-        $failing = array_intersect([$email, $whatsApp], [ValuationDelivery::ERROR, ValuationDelivery::NO_LINE]) !== [];
-        $overdue = $failing && $request->created_at !== null && $request->created_at->lte(now()->subHours(2));
+        $emailOk = in_array($email, [ValuationDelivery::SENT, ValuationDelivery::OPENED], true);
+        $anySent = $emailOk || $whatsApp === ValuationDelivery::SENT;
+        // Final failures (owner, 10/12/2026): no WhatsApp account, bounced e-mail. With the other channel delivered the
+        // team calls the client (ValuationTeamNotice::callClient, a note and an informative tag here); with nothing
+        // delivered it is «entrega-error» at once — retrying will not help, so no 2-hour wait.
+        $deadChannel = match (true) {
+            $whatsApp === ValuationDelivery::NO_WHATSAPP => [$emailOk, 'sin-whatsapp'],
+            $email === ValuationDelivery::BOUNCED => [$whatsApp === ValuationDelivery::SENT, 'correo-rebotado'],
+            default => null,
+        };
+        $failing = array_intersect([$email, $whatsApp], [ValuationDelivery::ERROR, ValuationDelivery::NO_LINE]) !== [] || ($deadChannel !== null && ! $deadChannel[0]);
+        $overdue = $failing && (($deadChannel !== null && ! $deadChannel[0]) || ($request->created_at !== null && $request->created_at->lte(now()->subHours(2))));
         $hash = md5(json_encode([$state['run'], $email, $whatsApp, $overdue]) ?: '');
         if ($request->ghl_delivery_reported === $hash) {
             return;
         }
 
         try {
-            $sentAt = collect([$state['email'], $state['whatsapp']])->where('estado', ValuationDelivery::SENT)->pluck('fecha')->filter()->sort()->first();
+            $sentAt = collect([$emailOk ? $state['email'] : [], $state['whatsapp']])->where('estado', ValuationDelivery::SENT)->pluck('fecha')->filter()->sort()->first();
             $body = ['customFields' => $this->ghl->fieldsPayload('opportunity', [
                 'entrega_email_estado' => $email, 'entrega_whatsapp_estado' => $whatsApp, 'informe_enviado_at' => $sentAt,
             ])];
@@ -197,6 +208,14 @@ final class GhlValuationSync
             $this->ghl->call('PUT', '/opportunities/'.rawurlencode((string) $request->ghl_opportunity_id), $body);
             if ($anySent) {
                 $this->ghl->note((string) $request->ghl_contact_id, "Valoración {$request->reference} entregada · correo: {$email} · WhatsApp: {$whatsApp}");
+            }
+            if ($deadChannel !== null) {
+                $this->ghl->addTags((string) $request->ghl_contact_id, [$deadChannel[1]]);   // informative
+                if ($deadChannel[0]) {
+                    $this->ghl->note((string) $request->ghl_contact_id, $deadChannel[1] === 'sin-whatsapp'
+                        ? "Valoración {$request->reference}: el número no tiene WhatsApp; el informe se envió por correo. La responsable de valoraciones llamará al cliente."
+                        : "Valoración {$request->reference}: el correo ha rebotado (".($state['email']['error'] ?? '—').'); el WhatsApp sí llegó. La responsable de valoraciones llamará al cliente.');
+                }
             }
             if ($overdue) {
                 $this->ghl->addTags((string) $request->ghl_contact_id, ['entrega-error']);
@@ -217,7 +236,10 @@ final class GhlValuationSync
             return;
         }
         try {
-            $this->update((string) $request->ghl_opportunity_id, ['informe_aperturas' => $request->report_opens]);
+            $this->update((string) $request->ghl_opportunity_id, array_filter([
+                'informe_aperturas' => $request->report_opens,
+                'entrega_email_estado' => ValuationDelivery::emailStatus($request) === ValuationDelivery::OPENED ? ValuationDelivery::OPENED : null,
+            ], fn ($v): bool => $v !== null));
             if ((int) $request->report_opens === 2 && filled($request->ghl_contact_id)) {
                 $current = $this->ghl->value($this->ghl->contact((string) $request->ghl_contact_id), 'contact', 'temperatura');
                 $next = ['Frío' => 'Templado', 'Templado' => 'Caliente'][$current] ?? null;

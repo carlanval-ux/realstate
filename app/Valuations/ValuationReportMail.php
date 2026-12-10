@@ -7,14 +7,14 @@ namespace App\Valuations;
 use App\Communications\Communications;
 use Carbon\CarbonInterface;
 use Illuminate\Mail\Mailable;
-use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Mail\Mailables\Headers;
 
 /**
- * E-mail 1 to the person who asked for the valuation (GHL strategy annex B.1 / B.1-R, L-9): the report attached, the
- * interval in the body, the short link to consult and download it (ReportLinks) and ONE button: «Solicitar valoración
+ * E-mail 1 to the person who asked for the valuation (GHL strategy annex B.1 / B.1-R, L-9): the interval in the body,
+ * the «Ver mi valoración» button with the short link to the report (ReportLinks) — no PDF attached (owner, 10/12/2026:
+ * opening the link is opening the report, the only open signal without a tracking pixel) — and «Solicitar valoración
  * personalizada». Same tone («tú») and the same invitation as WhatsApp 1 (owner, 21/11/2026); the PDF and the website
  * keep «usted» for now. A «revision» or «error» result sends the notice variant (no figure, no PDF).
  * Replies to this mailbox do not reach GHL, so the text invites to answer the WhatsApp or call.
@@ -44,14 +44,14 @@ final class ValuationReportMail extends Mailable
     public function __construct(
         public readonly ValuationRequest $valuation,
         public readonly ValuationRun $run,
-        private readonly ?string $pdf,
+        private readonly bool $hasReport,
         public readonly ?string $link,
         public readonly ?CarbonInterface $linkExpires = null,
     ) {}
 
     public function subjectLine(): string
     {
-        return $this->pdf !== null
+        return $this->hasReport
             ? 'Tu valoración de '.$this->valuation->shortAddress().' ya está lista'
             : 'Hemos recibido tu solicitud de valoración de '.$this->valuation->shortAddress();
     }
@@ -62,7 +62,7 @@ final class ValuationReportMail extends Mailable
         $v = $this->vars();
         $booking = $v['booking'] !== null ? "\n\nSolicitar valoración personalizada: {$v['booking']}" : '';
         $footer = "\n\nUn saludo,\n".self::SIGNATURE."\n\n".self::footer($this->valuation->reference);
-        if ($this->pdf === null) {
+        if (! $this->hasReport) {
             return "Hola, {$v['name']}:\n\nHemos recibido tu solicitud de valoración del inmueble en {$v['address']} (ref. {$this->valuation->reference}).\n\n"
                 .($v['no_data'] ? ValuationDelivery::NO_DATA_NOTICE."\n\n"
                     : ($v['reason'] !== '' ? $v['reason']."\n\n" : '')."Por eso, el equipo de CLARTO la revisará personalmente y te contactará en breve.\n\n")
@@ -72,9 +72,7 @@ final class ValuationReportMail extends Mailable
 
         return "Hola, {$v['name']}:\n\nYa tienes disponible la valoración orientativa de tu inmueble en {$v['address']} (ref. {$this->valuation->reference}).\n\n"
             ."Con los datos de Catastro, las estadísticas oficiales de precios y las características que nos has indicado, estimamos que el precio de venta se sitúa entre {$v['min']} y {$v['max']}.\n\n"
-            .($this->link !== null
-                ? "Tienes el informe completo adjunto en PDF. También puedes consultarlo y descargarlo hasta el {$v['until']}:\n{$this->link}\n\n"
-                : "Tienes el informe completo adjunto en PDF.\n\n")
+            .($this->link !== null ? "Puedes ver y descargar el informe completo hasta el {$v['until']}.\n\nVer mi valoración: {$this->link}\n\n" : '')
             .($v['limited'] ? self::LIMITED."\n\n" : ($v['low'] ? "En tu zona hay pocos datos de operaciones recientes, por eso el intervalo es amplio.\n\n" : ''))
             ."Es una estimación informativa, no una tasación oficial. El estado real de la vivienda, las reformas, la altura, la orientación y la luz, las vistas o la situación de la comunidad pueden cambiar el precio al que conviene ofrecerla.\n\n"
             .'Si estás pensando en vender, podemos revisar contigo las características de la vivienda y preparar una valoración personalizada.'.$booking."\n\n"
@@ -127,17 +125,9 @@ final class ValuationReportMail extends Mailable
         return new Content(view: 'mail.clarto-valoracion', text: 'mail.clarto-valoracion-texto', with: [
             'r' => (array) $this->run->result,
             'data' => new ReportData($this->valuation, $this->run),
-            'hasReport' => $this->pdf !== null,
+            'hasReport' => $this->hasReport,
             'v' => $this->vars(),
             'plain' => $this->plainText(),
         ]);
-    }
-
-    /** @return list<Attachment> */
-    public function attachments(): array
-    {
-        return $this->pdf === null ? [] : [
-            Attachment::fromData(fn (): string => (string) $this->pdf, 'CLARTO-estimacion-'.$this->valuation->reference.'.pdf')->withMime('application/pdf'),
-        ];
     }
 }

@@ -34,9 +34,9 @@
     </td></tr>
     <tr><td style="padding:4px 32px 8px;font-size:15px;line-height:1.6;">
         @if ($link !== null)
-        <p style="margin:0 0 14px;">Tienes el informe completo adjunto en PDF. También puedes <a href="{{ $link }}" style="color:#108474;">consultarlo y descargarlo aquí</a> hasta el {{ $v['until'] }}:<br><a href="{{ $link }}" style="color:#108474;word-break:break-all;">{{ $link }}</a></p>
-        @else
-        <p style="margin:0 0 14px;">Tienes el informe completo adjunto en PDF.</p>
+        <p style="margin:0 0 14px;">Puedes ver y descargar el informe completo hasta el {{ $v['until'] }}:</p>
+        <p style="margin:0 0 14px;"><a href="{{ $link }}" style="display:inline-block;background:#B84A00;border-radius:999px;color:#FFFFFF;text-decoration:none;padding:14px 24px;font-weight:bold;font-size:15px;">Ver mi valoración</a></p>
+        <p style="margin:0 0 14px;font-size:13px;color:#3B5B66;">Si el botón no funciona, copia este enlace en el navegador:<br><a href="{{ $link }}" style="color:#108474;word-break:break-all;">{{ $link }}</a></p>
         @endif
         @if ($v['limited'])
         <p style="margin:0 0 14px;padding:12px 14px;background:#FFF4E5;border-radius:8px;">{{ \App\Valuations\ValuationReportMail::LIMITED }}</p>

@@ -7,6 +7,7 @@ namespace App\WhatsApp;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 
 /**
  * WAHA HTTP API (internal service, X-Api-Key). Only the calls the panel needs: session lifecycle, QR, send text,
@@ -77,12 +78,29 @@ final class Waha
         return 'data:'.($response->json('mimetype') ?: 'image/png').';base64,'.$response->json('data');
     }
 
-    /** @return array<string, mixed> the message WAHA created */
+    /**
+     * @return array<string, mixed> the message WAHA created
+     *
+     * @throws RuntimeException «…not on WhatsApp»: the number has no WhatsApp (WAHA answers 500 «2 UNKNOWN: recipient
+     *                          is not on WhatsApp»); a retry will not fix it (notOnWhatsApp())
+     */
     public function sendText(string $session, string $phone, string $text): array
     {
-        return (array) $this->http()->post('/api/sendText', [
+        $response = $this->http()->post('/api/sendText', [
             'session' => $session, 'chatId' => ltrim($phone, '+').'@c.us', 'text' => $text,
-        ])->throw()->json();
+        ]);
+        // The whole body, not RequestException's message: that one is cut at 120 characters.
+        if ($response->failed() && self::notOnWhatsApp($response->body())) {
+            throw new RuntimeException('El número no tiene WhatsApp (WAHA: recipient is not on WhatsApp).');
+        }
+
+        return (array) $response->throw()->json();
+    }
+
+    /** A send error saying the recipient has no WhatsApp account (any letter case). */
+    public static function notOnWhatsApp(?string $error): bool
+    {
+        return $error !== null && stripos($error, 'not on WhatsApp') !== false;
     }
 
     /** Phone (E.164) behind a WhatsApp LID ("123@lid"), when WAHA knows it. */
