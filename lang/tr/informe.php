@@ -175,6 +175,22 @@ return [
         'reescribe' => '[Göndermeden önce bu özeti 3-4 satırda yeniden yaz.]',
     ],
 
+    'pdf' => [
+        'idioma' => 'PDF dili',
+        'ayuda' => 'Bu haftanın raporu kaydedildiği hâliyle indirilir (henüz yoksa otomatik taslak). İngilizce veya Türkçe seçilirse metni Sağlayıcılar → Yapay zekâ bölümünde ayarlı ücretsiz yapay zekâ (harici bir hizmet) çevirir ve PDF bunu belirtir.',
+        'eyebrow' => 'HAFTALIK ORTAKLAR RAPORU',
+        'detalle' => ':semana haftası',
+        'titulo' => 'Haftalık ortaklar raporu',
+        'enviado' => 'Ortaklara :fecha tarihinde gönderildi',
+        'guardado' => 'Kaydedilmiş taslak, henüz gönderilmedi',
+        'automatico' => 'Gözden geçirilmemiş otomatik taslak: henüz kaydedilmiş rapor yok',
+        'resumen' => 'Genel özet',
+        'traducido' => 'İspanyolca orijinalden yapay zekâ ile otomatik çeviri. Şüphe durumunda orijinal geçerlidir.',
+        'sin_traducir' => 'Otomatik çeviri yapılamadı: rapor metni orijinal dili olan İspanyolca kaldı.',
+        'interno' => 'Ortakların verilerini içeren CLARTO iç belgesi: ekip dışına iletmeyin.',
+        'pagina' => 'Sayfa :n',
+    ],
+
     'texto' => [
         'titulo' => 'Ortakların haftalık raporu · :semana haftası',
         'resumen' => 'GENEL ÖZET',

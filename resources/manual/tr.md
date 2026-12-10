@@ -404,9 +404,15 @@ las novedades** düğmesine basın. Şunlar doldurulur:
   önerileriyle birlikte **perşembe için kararlar** listesi; ve geçen haftanın **kararlarının takibi** (ne, kim, ne zamana
   kadar ve durum), artı hâlâ açık olan eski kararlar.
 
-Metnin tamamı düzenlenebilir. **Guardar** kaydeder, **Descargar PDF** raporu PDF olarak verir ve **Enviar a los socios**
+Metnin tamamı düzenlenebilir. **Guardar** kaydeder ve **Enviar a los socios**
 raporu tüm ortaklara e-postayla (rapor e-postanın içinde) ve WhatsApp bildirimiyle gönderir. Zaten metin varken taslağı
 yeniden oluşturduğunuzda veya gönderirken tarayıcı onay ister: yeniden oluşturmak elle yazdıklarınızın yerine geçer.
+
+**Descargar PDF** (üstte, üç görünümün hepsinde) haftanın raporunu CLARTO markalı PDF olarak, seçtiğiniz dilde verir:
+Castellano, English veya Türkçe (varsayılan olarak sizin diliniz). Kaydedilmiş hâli iner («2. Informe»de düzenleme
+yapıyorsanız önce kaydedilir); henüz rapor yoksa otomatik taslak. İngilizce veya Türkçede metni Sağlayıcılar → Yapay
+zekâ bölümündeki ücretsiz yapay zekâ çevirir ve PDF bunu belirtir; yapay zekâ kullanılamıyorsa İspanyolca çıkar ve bunu
+da belirtir. İç belgedir: ekip dışına iletmeyin.
 
 ### Perşembe: toplantı kararları
 

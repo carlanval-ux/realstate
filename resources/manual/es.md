@@ -1102,10 +1102,16 @@ módulo WhatsApp desactivado, línea desconectada…). Si un canal falla, el otr
   lista de **decisiones para el jueves** con su propuesta; y el **seguimiento de los acuerdos** de la semana anterior
   (qué, quién, para cuándo y estado), más los más antiguos que sigan abiertos.
 
-Todo el texto se puede editar. **Guardar** lo guarda, **Descargar PDF** te da el informe en PDF y **Enviar a los
+Todo el texto se puede editar. **Guardar** lo guarda y **Enviar a los
 socios** lo manda por correo a todos los socios (con el informe dentro del correo) y un aviso por WhatsApp. Si vuelves
 a generar el borrador cuando ya hay texto, o al enviar, el navegador te pide confirmación: generar de nuevo sustituye
 lo que hayas escrito a mano.
+
+**Descargar PDF** (arriba, en cualquiera de las tres vistas) te da el informe de la semana en PDF con la marca CLARTO, en
+el idioma que elijas: Castellano, English o Türkçe (por defecto, el tuyo). Sale lo guardado (si estás editando en
+«2. Informe», se guarda antes); si aún no hay informe, el borrador automático. En inglés o turco, el texto lo traduce la
+IA gratuita de Proveedores → IA y el PDF lo dice; si la IA no está disponible, sale en castellano y también lo dice. Es
+un documento interno: no lo reenvíes fuera del equipo.
 
 ### Jueves: los acuerdos de la reunión
 

@@ -176,6 +176,22 @@ return [
         'reescribe' => '[Reescribe este resumen en 3 o 4 líneas antes de enviarlo.]',
     ],
 
+    'pdf' => [
+        'idioma' => 'Idioma del PDF',
+        'ayuda' => 'Se descarga el informe de esta semana tal como está guardado (si aún no hay, el borrador automático). En inglés o en turco, el texto lo traduce la IA gratuita configurada en Proveedores → IA (un servicio externo) y el PDF lo indica.',
+        'eyebrow' => 'INFORME SEMANAL DE SOCIOS',
+        'detalle' => 'Semana del :semana',
+        'titulo' => 'Informe semanal de socios',
+        'enviado' => 'Enviado a los socios el :fecha',
+        'guardado' => 'Borrador guardado, todavía sin enviar',
+        'automatico' => 'Borrador automático sin revisar: todavía no hay informe guardado',
+        'resumen' => 'Resumen general',
+        'traducido' => 'Traducción automática con IA del original en castellano. Si hay dudas, vale el original.',
+        'sin_traducir' => 'No se ha podido traducir automáticamente: el texto del informe va en castellano, el original.',
+        'interno' => 'Documento interno de CLARTO con datos de los socios: no reenviar fuera del equipo.',
+        'pagina' => 'Página :n',
+    ],
+
     'texto' => [
         'titulo' => 'Informe semanal de socios · semana del :semana',
         'resumen' => 'RESUMEN GENERAL',

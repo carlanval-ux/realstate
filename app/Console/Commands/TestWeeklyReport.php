@@ -12,6 +12,7 @@ use App\Models\Communication;
 use App\Models\User;
 use App\Models\WhatsAppLine;
 use App\Modules\ClartoModules;
+use App\Valuations\BrandPdf;
 use App\WeeklyReport\VoiceNotes;
 use App\WeeklyReport\WeeklyAgreement;
 use App\WeeklyReport\WeeklyChat;
@@ -324,8 +325,8 @@ final class TestWeeklyReport extends Command
         $report->set('data.summary', 'Semana ficticia tranquila: dos áreas al día y una decisión de precio.')->set('data.body', $body."\n\nNota añadida a mano por quien prepara el informe.")->call('save');
         $saved = WeeklyReport::query()->where(['team_id' => $teamId, 'week' => $week])->first();
         $this->check('informe editable y guardado', $saved?->summary === 'Semana ficticia tranquila: dos áreas al día y una decisión de precio.' && str_contains((string) $saved->body, 'Nota añadida a mano'));
-        $pdf = WeeklyReports::pdf($saved);
-        $this->check('exportar a PDF', str_starts_with($pdf, '%PDF-') && str_contains($pdf, 'RESUMEN GENERAL') && str_contains($pdf, 'Comercial'));
+        $pdf = $this->pdfText(WeeklyReports::pdf($saved));
+        $this->check('exportar a PDF', str_contains($pdf, '(Semana ficticia tranquila') && str_contains($pdf, '(Comercial') && str_contains($pdf, '(INFORME SEMANAL DE SOCIOS)'), $pdf);
 
         $n = $mails()->count();
         $w = count($this->whatsapp);
@@ -397,6 +398,7 @@ final class TestWeeklyReport extends Command
         $this->check('pantallas: el administrador abre los ajustes', $this->get($path(WeeklyReportSettingsPage::getUrl(panel: 'admin', tenant: $team)), $owner) === 200);
 
         $this->agent($team, $owner, $ana, $bruno, $session);
+        $this->pdfDownloads($team, $ana, $week);
     }
 
     /** Phase 1: the partners fill the five steps by WhatsApp, with and without the (fake) free AI. */
@@ -875,6 +877,80 @@ final class TestWeeklyReport extends Command
         $at = CarbonImmutable::parse($madrid, WeeklyReports::TZ);
         Carbon::setTestNow($at);
         CarbonImmutable::setTestNow($at);
+    }
+
+    /** «Descargar PDF» in Castellano, English and Türkçe: CLARTO header, the AI translation said on it, the page's button and default language. */
+    private function pdfDownloads(Team $team, User $ana, string $week): void
+    {
+        $teamId = (int) $team->id;
+        $report = WeeklyReport::query()->where(['team_id' => $teamId, 'week' => $week])->firstOrFail();
+        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'sk-or-prueba-ficticia', 'opencode_api_key' => null, 'opencode_model' => null,
+            'writing_model' => 'prueba/modelo-ficticio:free', 'paid_fallback_model' => 'prueba/modelo-de-pago', 'paid_fallback_authorized' => true])->save();
+
+        $calls = count($this->ai);
+        $raw = WeeklyReports::pdf($report, 'es');
+        $es = $this->pdfText($raw);
+        $this->check('PDF en castellano: cabecera CLARTO, estado, resumen y áreas, sin IA', str_starts_with($raw, '%PDF-') && BrandPdf::countPages($raw) >= 1
+            && str_contains($es, '(INFORME SEMANAL DE SOCIOS)') && str_contains($es, '(Semana del 07/12/2026)') && str_contains($es, '(Enviado a los socios el ')
+            && str_contains($es, '(Semana ficticia tranquila') && str_contains($es, '(Comercial — Ana Ficticia)') && str_contains($es, '(Documento interno de CLARTO')
+            && ! str_contains($es, 'Traducción automática') && count($this->ai) === $calls, $es);
+
+        $this->aiReply = "```json\n".json_encode(['summary' => 'Quiet fictitious week: two areas up to date and one price decision.',
+            'body' => "BY AREAS\n\n## Comercial — Ana Ficticia\n- Signed the fictitious reservation"], JSON_UNESCAPED_UNICODE)."\n```";
+        $en = $this->pdfText(WeeklyReports::pdf($report, 'en'));
+        $req = $this->ai[$calls] ?? [];
+        $prompt = json_encode($req['messages'] ?? [], JSON_UNESCAPED_UNICODE);
+        $this->check('PDF en inglés: traducido por la IA gratuita (una petición, nunca la de pago) y dicho en el PDF', count($this->ai) === $calls + 1
+            && ($req['model'] ?? '') === 'prueba/modelo-ficticio:free' && str_contains($prompt, 'into English') && str_contains($prompt, 'Semana ficticia tranquila')
+            && str_contains($en, '(WEEKLY PARTNERS REPORT)') && str_contains($en, '(Week of 07/12/2026)') && str_contains($en, '(Quiet fictitious week')
+            && str_contains($en, '(- Signed the fictitious reservation)') && str_contains($en, '(Automatic AI translation of the Spanish original') && ! str_contains($en, 'Semana ficticia'), $en);
+        WeeklyReports::pdf($report, 'en');
+        $this->check('PDF en inglés otra vez: la traducción guardada, sin volver a llamar a la IA', count($this->ai) === $calls + 1);
+
+        $this->aiReply = json_encode(['summary' => 'Sakin geçen kurgusal hafta: iki alan güncel ve bir fiyat kararı.',
+            'body' => "ALANLARA GÖRE\n\n## Comercial — Ana Ficticia\n- Kurgusal rezervasyon imzalandı, İzmir'deki şube için değerlendirme"], JSON_UNESCAPED_UNICODE);
+        $raw = WeeklyReports::pdf($report, 'tr');
+        $tr = $this->pdfText($raw);
+        $this->check('PDF en turco: traducido, con ğ, ş, ı e İ (no «?») con Liberation Sans incrustada, que las tiene', str_contains($tr, '(HAFTALIK ORTAKLAR RAPORU)') && str_contains($tr, '(07/12/2026 haftası)')
+            && str_contains($tr, '(Sakin geçen kurgusal hafta: iki alan güncel ve bir fiyat kararı.)') && str_contains($tr, "İzmir'deki şube için değerlendirme")
+            && str_contains($tr, '(İspanyolca orijinalden yapay zekâ ile otomatik çeviri') && str_contains($tr, '/F1 ') && ! str_contains($tr, 'ge?en') && str_contains($raw, '/BaseFont /LiberationSans ')
+            && str_contains($raw, '/Differences [127 /dotlessi 129 /gbreve 141 /Gbreve 143 /scedilla 144 /Scedilla 157 /Idotaccent]'), $tr);
+
+        $this->aiReply = 429;
+        $calls = count($this->ai);
+        $draft = new WeeklyReport(['team_id' => $teamId, 'week' => '2026-12-14'] + WeeklyReports::draft($teamId, '2026-12-14'));
+        $tr = $this->pdfText(WeeklyReports::pdf($draft, 'tr'));
+        $this->check('PDF en turco sin IA disponible: sale igual, con el original en castellano y dicho', count($this->ai) === $calls + 1
+            && str_contains($tr, '(Otomatik çeviri yapılamadı') && str_contains($tr, '(Gözden geçirilmemiş otomatik taslak') && str_contains($tr, '(Han enviado sus novedades'), $tr);
+
+        // The page: a header button, every view; the user's language by default; unsaved edits in «2. Informe» saved first.
+        $this->panel($ana, $team);
+        $page = Livewire::withQueryParams(['semana' => $week])->test(WeeklyReportPage::class)->call('mountAction', 'pdf');
+        $this->check('botón «Descargar PDF»: por defecto el idioma de quien lo pulsa', $page->get('mountedActions.0.data.idioma') === 'es', json_encode($page->get('mountedActions')));
+        $ana->forceFill(['locale' => 'tr'])->saveQuietly();
+        $page = Livewire::withQueryParams(['semana' => $week])->test(WeeklyReportPage::class)->call('mountAction', 'pdf');
+        $this->check('botón «Descargar PDF»: con el perfil en turco, turco', $page->get('mountedActions.0.data.idioma') === 'tr', json_encode($page->get('mountedActions')));
+        $ana->forceFill(['locale' => 'es'])->saveQuietly();
+        $page = Livewire::withQueryParams(['semana' => $week, 'vista' => 'informe'])->test(WeeklyReportPage::class)
+            ->set('data.summary', 'Resumen ficticio retocado justo antes de descargar.')
+            ->call('mountAction', 'pdf')->set('mountedActions.0.data.idioma', 'es')->call('callMountedAction');
+        $download = (array) data_get($page->effects, 'download');
+        $this->check('botón «Descargar PDF»: descarga el PDF del idioma elegido, con lo editado guardado antes', ($download['name'] ?? '') === 'informe-semanal-'.$week.'-es.pdf'
+            && ($download['contentType'] ?? '') === 'application/pdf' && str_contains($this->pdfText((string) base64_decode((string) ($download['content'] ?? ''))), '(Resumen ficticio retocado')
+            && WeeklyReport::query()->whereKey($report->id)->value('summary') === 'Resumen ficticio retocado justo antes de descargar.', json_encode(array_diff_key($download, ['content' => 1])));
+        $response = (fn () => $this->downloadPdf('xx'))->call($page->instance());
+        $this->check('descarga directa como adjunto; un idioma desconocido es castellano', str_contains((string) $response->headers->get('Content-Disposition'), 'attachment; filename=informe-semanal-'.$week.'-es.pdf'),
+            (string) $response->headers->get('Content-Disposition'));
+    }
+
+    /** The text drawn on a BrandPdf's pages, back in UTF-8 (WinAnsi plus the Turkish letters of its /Differences). */
+    private function pdfText(string $pdf): string
+    {
+        $turkish = ["\x7F" => 'ı', "\x81" => 'ğ', "\x8D" => 'Ğ', "\x8F" => 'ş', "\x90" => 'Ş', "\x9D" => 'İ'];
+        preg_match_all("/stream\n(.*?)\nendstream/s", $pdf, $m);
+        $pages = array_filter(array_map(fn (string $s): string => (string) @gzuncompress($s), $m[1]), fn (string $s): bool => str_contains($s, ' Tj ET'));
+
+        return implode('', array_map(fn (string $b): string => $turkish[$b] ?? (string) mb_convert_encoding($b, 'UTF-8', 'Windows-1252'), str_split(implode("\n", $pages))));
     }
 
     private function whatsappModule(bool $on): void

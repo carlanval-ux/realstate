@@ -4,18 +4,22 @@ declare(strict_types=1);
 
 namespace App\WeeklyReport;
 
+use App\Ai\AiClient;
+use App\Ai\AiUnavailable;
 use App\Communications\Communications;
 use App\Filament\Pages\WeeklyReportPage;
 use App\Filament\Pages\WeeklyUpdateForm;
 use App\Models\ImprovementRequest;
 use App\Models\User;
 use App\Modules\ClartoModules;
-use App\Signing\SimplePdf;
+use App\Valuations\BrandPdf;
+use App\Valuations\ReportChrome;
 use App\WhatsApp\Phone;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Liberu\Foundation\Organizations\Models\Team;
 use RuntimeException;
@@ -40,6 +44,14 @@ final class WeeklyReports
     public const TZ = 'Europe/Madrid';
 
     public const SOURCE = 'informe-semanal';
+
+    private const TRANSLATE = <<<'TXT'
+        You translate the internal weekly report of the partners of a Spanish real-estate company from Spanish into %s.
+        You receive JSON {"summary": "...", "body": "..."}. Answer ONLY with that JSON, same two keys, each text translated.
+        Keep every line break and every line's marker exactly as it is: lines starting with "## ", "- " or "1. ", and lines
+        in capital letters stay in capital letters. Keep people's and companies' names, addresses, amounts, dates and
+        references unchanged. Do not add, remove or summarise anything.
+        TXT;
 
     /** Monday (date) of the week that contains $at, Madrid time. */
     public static function week(CarbonInterface|string|null $at = null): CarbonImmutable
@@ -323,9 +335,121 @@ final class WeeklyReports
         return ['summary' => implode("\n", $summary), 'body' => implode("\n", $body)];
     }
 
-    public static function pdf(WeeklyReport $report): string
+    /**
+     * The report as a CLARTO PDF in $lang (es|en|tr): saved or sent, or an unsaved automatic draft (a new WeeklyReport).
+     * The report is written in Spanish: in English or Turkish its text is the AI translation, said on the first page,
+     * or the Spanish original, also said, when the translation fails. Headings, dates and notices are in $lang.
+     */
+    public static function pdf(WeeklyReport $report, string $lang = 'es'): string
     {
-        return SimplePdf::make(self::t('texto.titulo', ['semana' => self::date($report->week)]), $report->fullText());
+        $lang = isset(WeeklySettings::LANGUAGES[$lang]) ? $lang : 'es';
+        $t = fn (string $key, array $replace = []): string => self::t('pdf.'.$key, $replace, $lang);
+        $texts = ['summary' => trim((string) $report->summary), 'body' => trim((string) $report->body)];
+        $note = null;
+        if ($lang !== 'es') {
+            $translated = self::translateReport($texts, $lang);
+            $note = $t($translated === null ? 'sin_traducir' : 'traducido');
+            $texts = $translated ?? $texts;
+        }
+        $status = $report->sent_at ? $t('enviado', ['fecha' => $report->sent_at->timezone(self::TZ)->format('d/m/Y H:i')]) : $t($report->exists ? 'guardado' : 'automatico');
+        $week = self::date($report->week);
+        // The brand fonts have no ğ, ş or İ: a report with them is set in Helvetica throughout, not a line here and there.
+        $plain = (bool) preg_match('/[ğĞşŞİ]/u', implode(' ', [...$texts, $note, $status, $t('titulo'), $t('resumen'), $t('interno'), $t('pagina')]));
+        $f = $plain ? ['title' => 'bold', 'heading' => 'bold', 'text' => 'regular'] : ['title' => 'display', 'heading' => 'heading', 'text' => 'text'];
+
+        $pdf = new BrandPdf;
+        [$left, $width, $bottom] = [48.0, 499.0, 770.0];
+        $y = 0.0;
+        $page = function () use ($pdf, $t, $f, $week, &$y): void {
+            $n = $pdf->addPage();
+            ReportChrome::header($pdf, $t('eyebrow'), $t('detalle', ['semana' => $week]));
+            $pdf->rect(0, 806, BrandPdf::W, 36, ReportChrome::SAND);
+            $pdf->rect(0, 806, BrandPdf::W, 2, ReportChrome::ORANGE);
+            $pdf->text(48, 826, $t('interno'), $f['text'], 7.8, ReportChrome::SECONDARY);
+            $pdf->textRight(547, 826, $t('pagina', ['n' => $n]), $f['text'], 7.8, ReportChrome::SECONDARY);
+            $y = 84.0;
+        };
+        $write = function (string $text, string $font, float $size, string $hex, float $gap = 0) use ($pdf, $page, &$y, $left, $width, $bottom): void {
+            $y += $gap;
+            foreach ($pdf->wrap($text, $font, $size, $width) as $line) {
+                if ($y + $size * 1.4 > $bottom) {
+                    $page();
+                }
+                $y += $size * 1.4;
+                $pdf->text($left, $y - $size * 0.28, $line, $font, $size, $hex);
+            }
+        };
+        $heading = function (string $title) use ($pdf, $page, $write, $f, &$y, $left, $bottom): void {
+            if ($y + 60 > $bottom) {
+                $page();
+            }
+            $write($title, $f['title'], 13.5, ReportChrome::GREEN, 14);
+            $pdf->roundRect($left, $y + 3, 30, 3, 1.5, ReportChrome::ORANGE);
+            $y += 10;
+        };
+
+        $page();
+        $write($t('titulo'), $f['title'], 20, ReportChrome::GREEN);
+        $write($status, $f['text'], 10, ReportChrome::SECONDARY, 4);
+        if ($note !== null) {
+            $write($note, $f['heading'], 9.5, ReportChrome::ORANGE_TEXT, 6);
+        }
+        $heading($t('resumen'));
+        $write($texts['summary'] !== '' ? $texts['summary'] : '—', $f['text'], 10, ReportChrome::NAVY);
+        foreach (preg_split('/\R/u', $texts['body']) ?: [] as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                $y += 4;
+            } elseif (str_starts_with($line, '## ')) {
+                $write(substr($line, 3), $f['heading'], 11, ReportChrome::DARK, 6);
+            } elseif (preg_match('/\p{L}/u', $line) && $line === mb_strtoupper($line) && mb_strlen($line) < 90) {
+                $heading($line);
+            } else {
+                $write($line, $f['text'], 9.8, ReportChrome::NAVY, 1);
+            }
+        }
+
+        return $pdf->output($t('titulo').' · '.$week, $t('eyebrow'));
+    }
+
+    /**
+     * The report's texts translated by the free AI model (one attempt, never the paid one, as the WhatsApp agent):
+     * null when the AI is not set up, fails or answers something unusable. A good translation is kept two weeks, so
+     * downloading again does not ask again while the texts stay the same.
+     *
+     * @param  array{summary: string, body: string}  $texts
+     * @return array{summary: string, body: string}|null
+     */
+    public static function translateReport(array $texts, string $lang): ?array
+    {
+        $cacheKey = 'clarto.informe-pdf.'.$lang.'.'.sha1((string) json_encode($texts));
+        if (is_array($cached = Cache::get($cacheKey))) {
+            return $cached;
+        }
+        try {
+            $reply = AiClient::forReading()->complete('writing', sprintf(self::TRANSLATE, ['en' => 'English', 'tr' => 'Turkish'][$lang]),
+                (string) json_encode($texts, JSON_UNESCAPED_UNICODE), paidFallback: false, timeout: 60)['content'];
+        } catch (AiUnavailable) {
+            return null;   // no key or model: nothing to report
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
+        if (! preg_match('/\{.*\}/s', $reply, $m) || ! is_array($data = json_decode($m[0], true))) {
+            return null;
+        }
+        $out = [];
+        foreach ($texts as $key => $was) {
+            $now = is_string($data[$key] ?? null) ? trim($data[$key]) : '';
+            if (($was !== '' && $now === '') || mb_strlen($now) > 3 * mb_strlen($was) + 200) {
+                return null;
+            }
+            $out[$key] = $now;
+        }
+        Cache::put($cacheKey, $out, now()->addWeeks(2));
+
+        return $out;
     }
 
     /**
