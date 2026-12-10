@@ -133,7 +133,7 @@ final class ValuationRequestResource extends Resource
                 Action::make('valorar_mano')->label('Valorar a mano')->icon('heroicon-o-pencil-square')->color('warning')
                     ->visible(fn (ValuationRequest $record): bool => self::canManage($record) && $record->anonymized_at === null)
                     ->modalHeading(fn (ValuationRequest $record): string => 'Valoración del equipo · '.$record->reference)
-                    ->modalDescription('Crea un cálculo nuevo con el precio del equipo y su informe PDF (el historial se conserva). No se envía nada al cliente salvo que lo marques; también puedes enviarlo después con «Enviar este cálculo al cliente».')
+                    ->modalDescription('Crea un cálculo nuevo con el precio del equipo y su informe PDF (el historial se conserva). No se envía nada al cliente salvo que lo marques; también puedes enviarlo después con «Enviar este cálculo al cliente». Si la herramienta no tenía datos de la zona, consulta a mano el precio medio de compraventa del municipio en el Portal Estadístico del Notariado (penotariado.com) y cítalo en «Método».')
                     ->schema([
                         \Filament\Schemas\Components\Grid::make(3)->schema([
                             \Filament\Forms\Components\TextInput::make('minimo')->label('Mínimo (€)')->numeric()->required()->minValue(1000),
