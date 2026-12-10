@@ -75,7 +75,7 @@ final class ValuationBrochure
         $this->detailPage();
         $this->overflow = $this->overflow || $this->contentPages > 2;
 
-        return $this->pdf->output('Estimación orientativa '.$this->d->reference(), $this->d->trace());
+        return $this->pdf->output(ClientLanguage::t('pdf.titulo_documento', ['ref' => $this->d->reference()]), $this->d->trace());
     }
 
     // ── Cover ────────────────────────────────────────────────────────────────────────────────────────────
@@ -84,19 +84,20 @@ final class ValuationBrochure
     {
         $d = $this->d;
         $r = $d->r;
+        $t = ClientLanguage::t(...);
         $pdf = $this->pdf;
         $pdf->addPage();
         $pdf->rect(0, 0, BrandPdf::W, BrandPdf::H, ReportChrome::CREAM);
         $pdf->vector(Brand::LOGO_REPORT, self::LEFT, 26, 38);
-        $pdf->textRight(self::RIGHT, 40, 'INFORME DE ESTIMACIÓN', 'heading', 8.5, self::ORANGE_TEXT, 1.6);
-        $pdf->textRight(self::RIGHT, 56, 'Ref. '.$d->reference().' · '.$d->date, 'text', 9, self::MUTED);
+        $pdf->textRight(self::RIGHT, 40, $t('pdf.informe'), 'heading', 8.5, self::ORANGE_TEXT, 1.6);
+        $pdf->textRight(self::RIGHT, 56, $t('pdf.ref', ['ref' => $d->reference(), 'fecha' => $d->date]), 'text', 9, self::MUTED);
 
         [$photo, $caption, $fx, $fy] = $d->photo();
         $pdf->jpegCover($photo, self::LEFT, 84, self::RIGHT - self::LEFT, 324, $fx, $fy, 18);
         $pdf->textRight(self::RIGHT, 419, $caption, 'text', 6.5, self::MUTED);
 
         $pdf->roundRect(self::LEFT, 434, 48, 4, 2, self::ORANGE);
-        $pdf->text(self::LEFT, 460, 'ESTIMACIÓN ORIENTATIVA DEL PRECIO DE VENTA', 'heading', 9, self::ORANGE_TEXT, 1.4);
+        $pdf->text(self::LEFT, 460, $t('pdf.portada_titulo'), 'heading', 9, self::ORANGE_TEXT, 1.4);
         [$street, $unit] = $d->addressParts();
         $size = $pdf->width($street, 'display', 30) <= self::RIGHT - self::LEFT ? 30 : 23;
         $y = 466;
@@ -107,16 +108,16 @@ final class ValuationBrochure
         $y += 24;
         $pdf->text(self::LEFT, $y, ($unit !== '' ? $unit.'  ·  ' : '').mb_convert_case($d->municipality(), MB_CASE_TITLE), 'heading', 12.5, self::INK);
         if ($d->contactName() !== '') {
-            $pdf->text(self::LEFT, $y + 20, 'Preparado para '.$d->contactName(), 'text', 9.5, self::MUTED);
+            $pdf->text(self::LEFT, $y + 20, $t('pdf.preparado_para', ['nombre' => $d->contactName()]), 'text', 9.5, self::MUTED);
         }
 
         $top = 612;
         $pdf->roundRect(self::LEFT, $top, self::RIGHT - self::LEFT, 156, 18, self::MINT);
-        $pdf->text(self::LEFT + 22, $top + 26, 'PRECIO ESTIMADO DE CIERRE', 'heading', 8.5, self::ORANGE_TEXT, 1.4);
+        $pdf->text(self::LEFT + 22, $top + 26, $t('pdf.precio_cierre'), 'heading', 8.5, self::ORANGE_TEXT, 1.4);
         $pdf->text(self::LEFT + 22, $top + 66, ReportData::eur($r['precio_central']), 'display', 36, self::DARK);
-        $pdf->textRight(self::RIGHT - 22, $top + 30, number_format((float) $r['eur_m2'], 0, ',', '.').' €/m²', 'heading', 12, self::DARK);
-        $pdf->textRight(self::RIGHT - 22, $top + 48, 'Suficiencia de los datos: '.$r['suficiencia'], 'text', 9, self::INK);
-        $pdf->textRight(self::RIGHT - 22, $top + 64, 'Fecha de la estimación: '.$d->date, 'text', 9, self::INK);
+        $pdf->textRight(self::RIGHT - 22, $top + 30, ClientLanguage::eurPerM2($r['eur_m2']), 'heading', 12, self::DARK);
+        $pdf->textRight(self::RIGHT - 22, $top + 48, $t('pdf.suficiencia_datos_valor', ['nivel' => $d->level()]), 'text', 9, self::INK);
+        $pdf->textRight(self::RIGHT - 22, $top + 64, $t('pdf.fecha_estimacion', ['fecha' => $d->date]), 'text', 9, self::INK);
         ReportChrome::range($pdf, self::LEFT + 12, $top + 84, self::RIGHT - self::LEFT - 24, 60, $d, 24);
 
         ReportChrome::footer($pdf, $d);
@@ -128,6 +129,7 @@ final class ValuationBrochure
     {
         $d = $this->d;
         $r = $d->r;
+        $t = ClientLanguage::t(...);
         $pdf = $this->pdf;
         $this->contentPage();
 
@@ -135,12 +137,12 @@ final class ValuationBrochure
             [$photo, $caption, $fx, $fy] = $d->photo();
             $pdf->jpegCover($photo, self::LEFT, 70, self::RIGHT - self::LEFT, 112, $fx, $fy, 14);
             $pdf->textRight(self::RIGHT, 192, $caption, 'text', 6, self::MUTED);
-            $pdf->text(self::LEFT, 214, 'Estimación del precio de venta', 'display', 22, self::GREEN);
+            $pdf->text(self::LEFT, 214, $t('pdf.titulo'), 'display', 22, self::GREEN);
             $pdf->text(self::LEFT, 232, $this->fit($d->displayAddress().' · '.mb_convert_case($d->municipality(), MB_CASE_TITLE), 'text-bold', 10.5, self::RIGHT - self::LEFT), 'text-bold', 10.5, self::INK);
             $this->y = 244;
         } else {
-            $pdf->text(self::LEFT, $this->y + 10, 'SU ESTIMACIÓN', 'heading', 8.5, self::ORANGE_TEXT, 1.5);
-            $pdf->text(self::LEFT, $this->y + 38, 'Estimación del precio de venta', 'display', 22, self::GREEN);
+            $pdf->text(self::LEFT, $this->y + 10, $t('pdf.su_estimacion'), 'heading', 8.5, self::ORANGE_TEXT, 1.5);
+            $pdf->text(self::LEFT, $this->y + 38, $t('pdf.titulo'), 'display', 22, self::GREEN);
             $this->y = $pdf->paragraph(self::LEFT, $this->y + 44, self::RIGHT - self::LEFT, $d->displayAddress().' · '.mb_convert_case($d->municipality(), MB_CASE_TITLE), 'text', 10.5, self::MUTED) + 12;
         }
 
@@ -149,25 +151,25 @@ final class ValuationBrochure
         $pdf->roundRect(self::LEFT, $top, self::RIGHT - self::LEFT, 156, 16, self::SAND);
         $this->gauge(self::LEFT + 104, $top + 98, 62);
         $x = self::LEFT + 216;
-        $pdf->text($x, $top + 24, 'PRECIO ESTIMADO DE CIERRE', 'heading', 8, self::ORANGE_TEXT, 1.4);
+        $pdf->text($x, $top + 24, $t('pdf.precio_cierre'), 'heading', 8, self::ORANGE_TEXT, 1.4);
         $pdf->text($x, $top + 56, ReportData::eur($r['precio_central']), 'display', 30, self::DARK);
         ReportChrome::range($pdf, $x, $top + 66, self::RIGHT - 14 - $x, 46, $d, 16);
-        $pdf->text($x, $top + 128, number_format((float) $r['eur_m2'], 0, ',', '.').' €/m² · fecha '.$d->date.' · precio de cierre, no de oferta', 'text', 8.5, self::INK);
-        $pdf->text($x, $top + 144, 'Suficiencia de los datos', 'text', 8.5, self::INK);
-        $dots = $x + $pdf->width('Suficiencia de los datos', 'text', 8.5) + 12;
+        $pdf->text($x, $top + 128, $t('pdf.linea_precio', ['eur_m2' => ClientLanguage::eurPerM2($r['eur_m2']), 'fecha' => $d->date]), 'text', 8.5, self::INK);
+        $pdf->text($x, $top + 144, $t('pdf.suficiencia_datos'), 'text', 8.5, self::INK);
+        $dots = $x + $pdf->width($t('pdf.suficiencia_datos'), 'text', 8.5) + 12;
         for ($i = 1; $i <= 3; $i++) {
             $i <= $d->sufficiencyLevel()
                 ? $pdf->circle($dots + ($i - 1) * 13, $top + 141, 4.2, self::DARK)
                 : $pdf->circle($dots + ($i - 1) * 13, $top + 141, 4.2, self::DARK, false, 0.9);
         }
-        $pdf->text($dots + 38, $top + 144, (string) $r['suficiencia'], 'text-bold', 8.5, self::DARK);
+        $pdf->text($dots + 38, $top + 144, $d->level(), 'text-bold', 8.5, self::DARK);
         $this->y = $top + 170;
         if (! empty($r['fiabilidad_limitada'])) {   // scarce data: the note right under the price
-            $this->y = $pdf->paragraph(self::LEFT, $this->y - 4, self::RIGHT - self::LEFT, InHouseEstimator::LIMITED_NOTICE, 'text-bold', 9.5, self::DARK) + 12;
+            $this->y = $pdf->paragraph(self::LEFT, $this->y - 4, self::RIGHT - self::LEFT, InHouseEstimator::limitedNotice(), 'text-bold', 9.5, self::DARK) + 12;
         }
 
         // Property data with icons.
-        $this->heading('Datos del inmueble');
+        $this->heading($t('pdf.secciones.datos'));
         $rows = $d->propertyRows();
         $cell = $this->tight ? 36 : 40;
         $col = (self::RIGHT - self::LEFT) / 2;
@@ -177,7 +179,7 @@ final class ValuationBrochure
                 $cy = $this->y + $cell / 2;
                 $pdf->withAlpha(0.12, fn () => $pdf->circle($cx + 14, $cy, 13, self::GREEN));
                 $this->icon($icon, $cx + 14, $cy, 6.5, self::GREEN);
-                $pdf->text($cx + 36, $cy - 3, mb_strtoupper($label), 'heading', 6.8, self::MUTED, 0.6);
+                $pdf->text($cx + 36, $cy - 3, ClientLanguage::upper($label), 'heading', 6.8, self::MUTED, 0.6);
                 $pdf->text($cx + 36, $cy + 10, $this->fit($value, 'text-bold', 9.5, $col - 44), 'text-bold', 9.5, self::INK);
             }
             $this->y += $cell;
@@ -185,7 +187,7 @@ final class ValuationBrochure
         $this->y = $pdf->paragraph(self::LEFT, $this->y + 2, self::RIGHT - self::LEFT, $d->surfacesLine(), 'text', 8, self::MUTED) + 12;
 
         // Summary.
-        $this->heading('Resumen');
+        $this->heading($t('pdf.secciones.resumen'));
         $pdf->text(self::LEFT - 2, $this->y + 32, '“', 'display', 40, self::ORANGE);
         // The summary takes the room left on the page (cut with «…» if needed: the full text is in the panel).
         $notes = ($d->run->summary_source === 'ia' ? 14 : 0) + ($d->run->simulated ? 30 : 0);
@@ -208,10 +210,10 @@ final class ValuationBrochure
         }
         $this->y += 4;
         if ($d->run->summary_source === 'ia') {
-            $this->y = $pdf->paragraph(self::LEFT + 26, $this->y, self::RIGHT - self::LEFT - 26, 'Resumen generado automáticamente a partir de los datos calculados.', 'text', 8.5, self::MUTED);
+            $this->y = $pdf->paragraph(self::LEFT + 26, $this->y, self::RIGHT - self::LEFT - 26, $t('pdf.resumen_ia'), 'text', 8.5, self::MUTED);
         }
         if ($d->run->simulated) {
-            $this->y = $pdf->paragraph(self::LEFT, $this->y + 6, self::RIGHT - self::LEFT, 'ATENCIÓN: este informe usa datos SIMULADOS de un proveedor (entorno de pruebas). No es una estimación real.', 'text-bold', 9, self::ORANGE_TEXT);
+            $this->y = $pdf->paragraph(self::LEFT, $this->y + 6, self::RIGHT - self::LEFT, $t('pdf.simulado'), 'text-bold', 9, self::ORANGE_TEXT);
         }
         $this->overflow = $this->overflow || $this->y > self::BOTTOM;
     }
@@ -221,10 +223,11 @@ final class ValuationBrochure
     private function detailPage(): void
     {
         $d = $this->d;
+        $t = ClientLanguage::t(...);
         $pdf = $this->pdf;
         $this->contentPage();
 
-        $this->heading('Cómo se ha calculado');
+        $this->heading($t('pdf.secciones.calculo'));
         foreach ($d->calculationRows($this->tight ? 5 : 8) as $row => [$label, $value]) {
             $lines = $pdf->wrap($value, 'text', 9, self::RIGHT - self::LEFT - 136);
             $height = count($lines) * 12.5 + 6;
@@ -239,12 +242,12 @@ final class ValuationBrochure
         }
         $this->y += 12;
 
-        $this->heading('Fuentes');
+        $this->heading($t('pdf.secciones.fuentes'));
         foreach ($d->sourceLines($this->tight ? 3 : 4) as $line) {
             $this->bullet($line);
         }
         $this->y += 8;
-        $this->heading('Observaciones');
+        $this->heading($t('pdf.secciones.observaciones'));
         foreach ($d->observations($this->tight ? 5 : 7) as $line) {
             $this->bullet($line);
         }
@@ -253,18 +256,19 @@ final class ValuationBrochure
         $this->salesBlock(max($this->y + 14, self::BOTTOM - 2 - $height), true);
     }
 
-    /** The sales invitation (ReportData::SALES_*). Returns its height; draws it only with $draw. */
+    /** The sales invitation (ReportData::sales()). Returns its height; draws it only with $draw. */
     private function salesBlock(float $top, bool $draw): float
     {
         $pdf = $this->pdf;
+        $sales = ReportData::sales();
         $x = self::LEFT + 24;
         $width = self::RIGHT - self::LEFT - 48;
-        $titleSize = $pdf->width(ReportData::SALES_TITLE, 'display', 17) <= $width ? 17 : 15;
-        $titleLines = $pdf->wrap(ReportData::SALES_TITLE, 'display', $titleSize, $width);
-        $leadLines = $pdf->wrap(ReportData::SALES_LEAD, 'text', 9.5, $width);
+        $titleSize = $pdf->width($sales['title'], 'display', 17) <= $width ? 17 : 15;
+        $titleLines = $pdf->wrap($sales['title'], 'display', $titleSize, $width);
+        $leadLines = $pdf->wrap($sales['lead'], 'text', 9.5, $width);
         $colWidth = $width / 3;
         $pillarHeight = 0;
-        foreach (ReportData::SALES_PILLARS as [, $title, $text]) {
+        foreach ($sales['pillars'] as [, $title, $text]) {
             $pillarHeight = max($pillarHeight, max(26, count($pdf->wrap($title, 'heading', 9.3, $colWidth - 40)) * 11.5 + 4) + count($pdf->wrap($text, 'text', 7.9, $colWidth - 12)) * 10.3);
         }
         $titleTop = $top + 44;
@@ -280,14 +284,14 @@ final class ValuationBrochure
         }
 
         $pdf->roundRect(self::LEFT, $top, self::RIGHT - self::LEFT, $height, 18, self::MINT);
-        $pdf->text($x, $top + 24, ReportData::SALES_EYEBROW, 'heading', 8, self::ORANGE_TEXT, 1.6);
+        $pdf->text($x, $top + 24, $sales['eyebrow'], 'heading', 8, self::ORANGE_TEXT, 1.6);
         foreach ($titleLines as $i => $line) {
             $pdf->text($x, $titleTop + $i * 19, $line, 'display', $titleSize, self::DARK);
         }
         foreach ($leadLines as $i => $line) {
             $pdf->text($x, $leadTop + 11 + $i * 13.2, $line, 'text', 9.5, self::INK);
         }
-        foreach (ReportData::SALES_PILLARS as $i => [$icon, $title, $text]) {
+        foreach ($sales['pillars'] as $i => [$icon, $title, $text]) {
             $px = $x + $i * $colWidth;
             $pdf->circle($px + 11, $pillarsTop + 11, 11, self::GREEN);
             $this->icon($icon, $px + 11, $pillarsTop + 11, 5.6, 'FFFFFF');
@@ -299,7 +303,7 @@ final class ValuationBrochure
         }
         // White on orange only large and bold. L-17: the bar opens the visit calendar; the contact links are in the footer.
         $pdf->roundRect($x - 10, $bar, $width + 20, 40, 20, self::ORANGE);
-        $pdf->textCenter(BrandPdf::W / 2, $bar + 25, ReportData::SALES_CTA, 'display', 14, 'FFFFFF');
+        $pdf->textCenter(BrandPdf::W / 2, $bar + 25, $sales['cta'], 'display', 14, 'FFFFFF');
         $cita = $this->d->links()['cita'];
         if ($cita !== null) {
             $pdf->link($x - 10, $bar, $width + 20, 40, $cita);
@@ -316,8 +320,8 @@ final class ValuationBrochure
         $pdf = $this->pdf;
         $pdf->addPage();
         $this->contentPages++;
-        ReportChrome::header($pdf, 'ESTIMACIÓN ORIENTATIVA', 'Ref. '.$this->d->reference().' · '.$this->d->date);
-        ReportChrome::footer($pdf, $this->d, 'página '.$pdf->pageCount().' de '.($this->cover ? 3 : 2));
+        ReportChrome::header($pdf, ClientLanguage::t('pdf.estimacion_orientativa'), ClientLanguage::t('pdf.ref', ['ref' => $this->d->reference(), 'fecha' => $this->d->date]));
+        ReportChrome::footer($pdf, $this->d, ClientLanguage::t('pdf.pagina', ['n' => $pdf->pageCount(), 'total' => $this->cover ? 3 : 2]));
         $this->y = 80;
     }
 
@@ -349,13 +353,13 @@ final class ValuationBrochure
         $pdf->circle($cx, $cy, 5.5, self::NEEDLE);
         $pdf->textCenter($cx - $radius, $cy + 18, $this->short($min), 'text-bold', 8, self::MUTED);
         $pdf->textCenter($cx + $radius, $cy + 18, $this->short($max), 'text-bold', 8, self::MUTED);
-        $pdf->textCenter($cx, $cy + 34, 'Intervalo orientativo', 'text', 7.5, self::MUTED);
+        $pdf->textCenter($cx, $cy + 34, ClientLanguage::t('pdf.intervalo_corto'), 'text', 7.5, self::MUTED);
     }
 
     /** «152.000 €» → «152 mil €» for the gauge ends. */
     private function short(float $value): string
     {
-        return number_format(round($value / 1000), 0, ',', '.').' mil €';
+        return ClientLanguage::t('pdf.miles', ['n' => ClientLanguage::number(round($value / 1000))]);
     }
 
     /** The text, shortened with «…» to fit the width. */

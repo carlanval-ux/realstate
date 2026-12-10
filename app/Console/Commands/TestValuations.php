@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Modules\ClartoModules;
 use App\Valuations\BrandPdf;
 use App\Valuations\Catastro;
+use App\Valuations\ClientLanguage;
 use App\Valuations\GhlValuationSync;
 use App\Valuations\InHouseEstimator;
 use App\Valuations\ProcessValuation;
@@ -93,6 +94,9 @@ final class TestValuations extends Command
 
     private string $aiAnswer = '';
 
+    /** @var list<array<string, mixed>> bodies sent to the AI (simulated) */
+    private array $aiRequests = [];
+
     /** @var array<string, string> example PDFs by area */
     private array $examples = [];
 
@@ -122,7 +126,7 @@ final class TestValuations extends Command
             str_contains($request->url(), 'ovc.catastro.meh.es') => $this->catastro($request),
             str_contains($request->url(), 'waha-prueba.test') => $this->waha($request),
             str_contains($request->url(), 'leadconnectorhq') => $this->ghl($request),
-            str_contains($request->url(), 'openrouter.ai') => Http::response(['model' => 'prueba/modelo', 'choices' => [['message' => ['content' => $this->aiAnswer]]]]),
+            str_contains($request->url(), 'openrouter.ai') => tap(Http::response(['model' => 'prueba/modelo', 'choices' => [['message' => ['content' => $this->aiAnswer]]]]), fn () => $this->aiRequests[] = (array) $request->data()),
             str_contains($request->url(), 'avm-prueba.tinsa.test') => Http::response(['error' => 'Service Unavailable'], 503),
             str_contains($request->url(), 'notariado-prueba.test') => Http::response(self::NOTARIAL_CSV, 200, ['Content-Type' => 'text/csv']),
             str_contains($request->url(), 'notariado-caido.test') => Http::response('Service Unavailable', 503),
@@ -375,7 +379,7 @@ final class TestValuations extends Command
         $noneText = (string) ($noneSends[0]['text'] ?? '');
         $this->check(self::SIM, 'sin datos oficiales (Castielfabib): correo y WhatsApp dicen que no hay datos oficiales para su zona y que el equipo puede preparar la valoración y le contactará; sin plazo, precio, PDF ni enlace; «Equipo CLARTO»',
             $noneMail !== null && $noneMail->attachments() === [] && str_contains($noneMail->subjectLine(), 'Hemos recibido') && count($noneSends) === 1
-            && str_contains($noneText, ValuationDelivery::NO_DATA_NOTICE) && str_contains($noneMail->plainText(), ValuationDelivery::NO_DATA_NOTICE) && str_contains($noneMail->render(), 'no hay datos oficiales de precios para tu zona')
+            && str_contains($noneText, ValuationDelivery::noDataNotice()) && str_contains($noneMail->plainText(), ValuationDelivery::noDataNotice()) && str_contains($noneMail->render(), 'no hay datos oficiales de precios para tu zona')
             && ! str_contains($noneText.$noneMail->plainText(), 'en breve') && ! str_contains($noneText.$noneMail->plainText(), '/r/') && ! str_contains($noneText, '€') && str_ends_with($noneText, "\n\nEquipo CLARTO"));
         $this->teamNoticeAndManual($none['model']->refresh(), $valencia['model']->refresh(), $responsible);
         $legacy = ValuationRequest::query()->create(['request_id' => (string) Str::uuid(), 'team_id' => $team->id, 'property' => $valencia['body']['inmueble'],
@@ -429,6 +433,7 @@ final class TestValuations extends Command
             && $gandia['model']->refresh()->property_id === $property->getKey());
 
         $this->sellers();
+        $this->languages($valencia['body']['inmueble']);
 
         // 11. Module switched off: no new requests, existing ones still answer.
         ClartoModules::disable('valoraciones');
@@ -436,6 +441,76 @@ final class TestValuations extends Command
             $this->api('POST', '/api/v1/valoraciones/solicitudes', $this->body(['rc' => null, 'direccion_confirmada' => 'x', 'municipio' => 'Gandia', 'tipo' => 'piso', 'superficie_construida_m2' => 80]))->getStatusCode() === 403
             && $this->api('GET', '/api/v1/valoraciones/solicitudes/'.$valencia['model']->request_id)->getStatusCode() === 200);
         ClartoModules::enable('valoraciones');
+    }
+
+    /**
+     * Owner (10/12/2026): the client picks the language in the form and gets everything in it (es, va via «ca», en, tr):
+     * API message, PDF, e-mail, WhatsApp, link page and summary; the team keeps Spanish and sees the language.
+     * --ejemplos writes informe-{es,ca,en,tr}.pdf («Con portada», fictitious client).
+     *
+     * @param  array<string, mixed>  $property  the Valencia flat (recorded Catastro answer)
+     */
+    private function languages(array $property): void
+    {
+        $this->check(self::SIM, 'idioma: «fr» → 422',
+            $this->api('POST', '/api/v1/valoraciones/solicitudes', ['idioma' => 'fr'] + $this->body($property))->getStatusCode() === 422);
+        // Per language: [sent, stored, client name, PDF phrases, e-mail subject start, e-mail phrase, WhatsApp start, API phrase, link page phrase, summary phrase].
+        $cases = [
+            'es' => ['', 'es', 'Lucía Prueba Ficticia', ['ESTIMACIÓN ORIENTATIVA', 'VENDA CON CLARTO', 'REFERENCIA CATASTRAL', 'Cómo se ha calculado', 'Datos estadísticos agregados'],
+                'Tu valoración de ', 'Intervalo estimado', 'Hola, Lucía. Te acabamos de enviar', 'En unos minutos recibirá', 'Ver el informe', 'Estimamos que'],
+            'ca' => ['ca', 'va', 'Vicent Prova Fictici', ['ESTIMACIÓ ORIENTATIVA', 'VENGA AMB CLARTO', 'REFERÈNCIA CADASTRAL', 'Com s\'ha calculat', 'Dades estadístiques agregades'],
+                'La teua valoració de ', 'Interval estimat', 'Hola, Vicent. T\'acabem d\'enviar', 'En uns minuts rebràs', 'Descarregar el PDF', 'Estimem que'],
+            'en' => ['en', 'en', 'Emily Test Fictional', ['INDICATIVE ESTIMATE', 'SELL WITH CLARTO', 'CADASTRAL REFERENCE', 'How it was calculated', 'Aggregated statistical data'],
+                'Your valuation of ', 'Estimated range', 'Hi Emily. We have just e-mailed you', 'In a few minutes you will receive', 'View the report', 'We estimate that'],
+            'tr' => ['tr', 'tr', 'Ayşe Deneme Kurgusal', ['FİKİR VERME AMAÇLI TAHMİN', 'CLARTO İLE SATIN', 'KADASTRO REFERANSI (İSPANYA)', 'ODA DÜZENİ', 'Nasıl hesaplandı', 'Toplu istatistik veriler'],
+                '', 'Tahmini aralık', 'Merhaba Ayşe. ', 'Birkaç dakika içinde rapor', 'Raporu görüntüle', 'Tahminimize göre'],
+        ];
+        $spanish = ['ESTIMACIÓN ORIENTATIVA', 'VENDA CON CLARTO', 'Cómo se ha calculado', 'Observaciones', 'Precio base de la zona', 'construidos', 'Preparado para', 'Datos estadísticos agregados'];
+        $questionMarks = null;
+        foreach ($cases as $file => [$sent, $stored, $name, $phrases, $subject, $mailPhrase, $waStart, $apiPhrase, $pagePhrase, $summaryPhrase]) {
+            $body = ($sent !== '' ? ['idioma' => $sent] : []) + $this->body($property, ['nombre' => $name, 'email' => "idioma-{$file}@example.com"]);
+            $response = $this->api('POST', '/api/v1/valoraciones/solicitudes', $body);
+            $model = ValuationRequest::query()->where('request_id', $body['request_id'])->firstOrFail();
+            $run = $model->currentRun;
+            $pdf = $run?->pdf_path ? (string) Storage::disk(ValuationEngine::DISK)->get($run->pdf_path) : '';
+            $text = $this->pdfText($pdf);
+            $mail = Mail::sent(ValuationReportMail::class, fn (ValuationReportMail $m): bool => $m->valuation->is($model))->first();
+            $html = (string) $mail?->render();
+            $wa = ValuationDelivery::whatsAppText($model, $run);
+            $link = \App\Valuations\ReportLinks::issue($model, \App\Valuations\ReportLinks::PANEL);
+            $page = $link !== null ? (string) \App\Http\Controllers\InformeEnlaceController::page('activo', 200, [], ['link' => $link['link'], 'codigo' => 'prueba'])->getContent() : '';
+            $foreign = $stored !== 'es' ? collect($spanish)->filter(fn (string $s): bool => str_contains($text, $s))->values()->all() : [];
+            // A missing glyph prints «?»: count them in the text operators only (Spanish first, as the baseline).
+            $marks = substr_count(implode('', array_map(fn (string $s): string => preg_match_all('/Td \((.*?)(?<!\\\\)\) Tj ET/', (string) @gzuncompress($s), $t) ? implode('', $t[1]) : '',
+                preg_match_all('/stream\n(.*?)\nendstream/s', $pdf, $m) ? $m[1] : [])), '?');
+            $questionMarks ??= $marks;
+            $json = $this->json($response);
+            $missing = array_keys(array_filter([
+                'API 201' => $response->getStatusCode() !== 201, 'idioma guardado' => $model->language !== $stored, 'idioma en la API' => ($json['idioma'] ?? null) !== $stored,
+                'mensaje de la API' => ! str_contains((string) ($json['mensaje'] ?? ''), $apiPhrase), 'estimada con 3 págs.' => $run?->status !== 'estimada' || $run->pdf_pages !== 3,
+                'nombre en el PDF' => ! str_contains($text, $name), 'resumen' => ! str_contains((string) $run?->summary, $summaryPhrase) || ! str_contains($text, $summaryPhrase),
+                ...collect($phrases)->mapWithKeys(fn (string $p): array => ["«{$p}»" => ! str_contains($text, $p)])->all(),
+            ]));
+            $this->check(self::SIM, 'idioma '.($sent ?: 'sin indicar')." → {$stored}: API 201 con el mensaje y «idioma» en su idioma; PDF con portada (3 págs.) en {$stored}"
+                .($missing !== [] ? ' — falla: '.implode(', ', $missing) : '').($foreign !== [] ? ' — restos en castellano: '.implode(', ', $foreign) : '').($marks !== $questionMarks ? " — {$marks} «?» en el PDF (castellano {$questionMarks})" : ''),
+                $missing === [] && $foreign === [] && $marks === $questionMarks);
+            $this->check(self::SIM, "idioma {$stored}: correo (asunto, cuerpo, texto plano, adjunto), WhatsApp y página del enlace en {$stored}; precio con el formato del idioma",
+                $mail !== null && ($subject === '' ? str_ends_with($mail->subjectLine(), ' için değerlemen hazır') : str_starts_with($mail->subjectLine(), $subject))
+                && str_contains($html, $mailPhrase) && str_contains($html, 'lang="'.($stored === 'va' ? 'ca-ES-valencia' : $stored).'"') && str_contains($html, __('valoracion_cliente.correo.saludo', [], $stored))
+                && str_contains($mail->plainText(), __('valoracion_cliente.correo.firma', [], $stored)) && str_contains($html, __('valoracion_cliente.venta.tu.eyebrow', [], $stored))
+                && str_contains((string) $mail->attachments()[0]->as, __('valoracion_cliente.correo.archivo', ['ref' => $model->reference], $stored))
+                && str_contains($html, ClientLanguage::use($stored, fn (): string => ClientLanguage::eur($run->result['intervalo']['min'])))
+                && str_starts_with($wa, $waStart) && str_contains($wa, __('valoracion_cliente.whatsapp.contestar', [], $stored)) && str_contains($wa, '/r/')
+                && str_contains($page, $pagePhrase));
+            if ($stored === 'tr') {
+                $prompt = (string) json_encode($this->aiRequests[array_key_last($this->aiRequests)] ?? [], JSON_UNESCAPED_UNICODE);
+                $fields = (new \ReflectionMethod(GhlValuationSync::class, 'contactValues'))->invoke(new GhlValuationSync, $model, []);
+                $this->check(self::SIM, 'idioma tr · interno en castellano: ficha «Idioma: Turco (tr)», GHL idioma «tr · Türkçe», prompt de la IA en turco con «siz»; ninguna letra turca sin glifo (ğ, ş, ı, İ)',
+                    str_starts_with((string) (\App\Valuations\ValuationDossier::sections($model)['Cliente'][0][1] ?? ''), 'Turco (tr)') && ($fields['idioma'] ?? null) === 'tr · Türkçe'
+                    && str_contains($prompt, 'en turco') && str_contains($prompt, '«siz»') && preg_match('/[ğşıİ]/u', $text) === 1);
+            }
+            $this->examples["informe-{$file}"] = $pdf;
+        }
     }
 
     /** «¿Quieres vender tu casa en menos de 30 días?» from the website: GHL, WhatsApp to the person, notice to the team. */
@@ -671,13 +746,13 @@ final class TestValuations extends Command
         $this->check(self::PRICES, 'VAL-000018 · casa en «Crevillente» (sin Catastro): serie MIVAU de Crevillent (88 tasaciones); con pocos datos (25 puntos) se emite igual (decisión del propietario 10/12/2026): «estimada», fiabilidad baja, intervalo ±25 % y el aviso de «primera orientación» el primero'
             .(isset($run['precio_central']) ? ' → '.number_format((float) $run['precio_central'], 0, ',', '.').' €' : ''),
             $this->outcome($posted)['estado'] === 'estimada' && ($run['suficiencia'] ?? '') === 'baja' && ($run['fiabilidad_limitada'] ?? false) === true
-            && ($run['limitaciones'][0] ?? '') === \App\Valuations\InHouseEstimator::LIMITED_NOTICE && $run['intervalo']['max'] > $run['precio_central'] * 1.2);
+            && ($run['limitaciones'][0] ?? '') === \App\Valuations\InHouseEstimator::limitedNotice() && $run['intervalo']['max'] > $run['precio_central'] * 1.2);
         $limitedMail = Mail::sent(ValuationReportMail::class, fn (ValuationReportMail $m): bool => $m->valuation->is($posted['model']))->first();
         $pdf = (string) Storage::disk(ValuationEngine::DISK)->get((string) $posted['model']->currentRun->pdf_path);
         $this->examples['crevillent-poco-fiable'] = $pdf;
         $this->check(self::SIM, 'poco fiable: el correo, el WhatsApp y la primera página del informe llevan el aviso; el aviso a la responsable pide llamar',
-            $limitedMail !== null && str_contains($limitedMail->plainText(), ValuationReportMail::LIMITED) && str_contains($limitedMail->render(), 'primera orientación')
-            && str_contains(ValuationDelivery::whatsAppText($posted['model'], $posted['model']->currentRun), ValuationReportMail::LIMITED)
+            $limitedMail !== null && str_contains($limitedMail->plainText(), ValuationReportMail::limited()) && str_contains($limitedMail->render(), 'primera orientación')
+            && str_contains(ValuationDelivery::whatsAppText($posted['model'], $posted['model']->currentRun), ValuationReportMail::limited())
             && str_contains($this->pdfText($pdf), 'primera orientación')
             && Mail::sent(\App\Valuations\ValuationTeamNoticeMail::class, fn ($m): bool => $m->valuation->is($posted['model']) && str_starts_with($m->title, 'Valoración poco fiable '))->count() === 1);
 
@@ -872,7 +947,9 @@ final class TestValuations extends Command
         foreach ($m[1] as $stream) {
             $plain = @gzuncompress($stream);
             if ($plain !== false && preg_match_all('/\((.*?)(?<!\\\\)\) Tj/s', $plain, $t)) {
-                $text .= ' '.implode(' ', array_map(fn (string $s): string => (string) mb_convert_encoding(stripslashes($s), 'UTF-8', 'Windows-1252'), $t[1]));
+                // WinAnsi, plus the Turkish letters BrandPdf puts on codes WinAnsi leaves empty.
+                $text .= ' '.implode(' ', array_map(fn (string $s): string => (string) preg_replace_callback('/[\x7F\x81\x8D\x8F\x90\x9D]|[^\x7F\x81\x8D\x8F\x90\x9D]+/',
+                    fn (array $b): string => ["\x7F" => 'ı', "\x81" => 'ğ', "\x8D" => 'Ğ', "\x8F" => 'ş', "\x90" => 'Ş', "\x9D" => 'İ'][$b[0]] ?? (string) mb_convert_encoding($b[0], 'UTF-8', 'Windows-1252'), stripslashes($s)), $t[1]));
             }
         }
 

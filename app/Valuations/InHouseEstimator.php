@@ -63,8 +63,14 @@ final class InHouseEstimator implements ValuationProvider
 
     public const MARGIN_MAX = 0.25;
 
-    /** First line of the limitations (and under the price in the report) when the data behind the figure is scarce. */
-    public const LIMITED_NOTICE = 'Tómelo como una primera orientación: en su localidad se publican pocas operaciones, así que esta cifra es más aproximada de lo habitual. Si lo desea, un asesor de CLARTO revisará su vivienda con usted y le dará una valoración precisa, sin compromiso.';
+    /**
+     * First line of the limitations (and under the price in the report) when the data behind the figure is scarce, in
+     * the report's «usted» and the language in use (ClientLanguage).
+     */
+    public static function limitedNotice(): string
+    {
+        return ClientLanguage::t('pdf.primera_orientacion');
+    }
 
     public const MAX_M2 = 300;
 
@@ -156,7 +162,9 @@ final class InHouseEstimator implements ValuationProvider
     {
         $s = $subject;
         // «codigo» is the stable reason for the web, the delivery texts and GHL; the message may be more specific.
-        $revision = fn (string $code, array $extra = [], ?string $message = null): array => ['estado' => 'revision', 'motivo' => __('clarto.valoraciones.revision.'.($message ?? $code), $extra), 'codigo' => $code];
+        $revision = fn (string $code, array $extra = [], ?string $message = null): array => ['estado' => 'revision', 'motivo' => __('clarto.valoraciones.revision.'.($message ?? $code), $extra, ClientLanguage::current()), 'codigo' => $code];
+        $t = ClientLanguage::t(...);
+        $eurM2 = ClientLanguage::eurPerM2(...);
         $limits = [];
         $province = Provinces::code($s['provincia'] ?? null);
 
@@ -257,53 +265,53 @@ final class InHouseEstimator implements ValuationProvider
         $margin = $limited ? self::MARGIN_MAX : min(self::MARGIN_MAX, max($margin, $spread / 2));
 
         // Limitations shown in the report.
+        // Texts in the language in use (ClientLanguage): Spanish for the run the team reads, the client's for the report.
         if ($limited) {
-            $limits[] = self::LIMITED_NOTICE;
+            $limits[] = self::limitedNotice();
         }
         if (! ($s['catastro'] ?? false)) {
-            $limits[] = 'No se ha podido confirmar el inmueble en Catastro: superficie y año según los datos aportados.';
+            $limits[] = $t('estimador.sin_catastro');
         }
         if ($base['tipo'] === 'tasacion') {
-            $limits[] = 'El precio base es el valor tasado medio de '.$base['ambito'].' ('.($column === 'hasta_5_anos' ? 'viviendas de hasta 5 años' : ($column === 'mas_5_anos' ? 'viviendas de más de 5 años' : 'total')).'), tomado como aproximación del precio de cierre. '.self::closingContext($province);
+            $limits[] = $t('estimador.base_tasacion', ['ambito' => $base['ambito'], 'columna' => $t('estimador.columna.'.(in_array($column, ['hasta_5_anos', 'mas_5_anos'], true) ? $column : 'total'))])
+                .rtrim(' '.self::closingContext($province));
         }
         if ($base['fuente'] === NotarialPrices::SOURCE) {
-            $limits[] = 'El precio base es el precio medio de compraventa de vivienda escriturada ante notario (Consejo General del Notariado) de '.$base['ambito'].', '.$base['periodo']
-                .': el Ministerio de Vivienda no publica valor tasado para este municipio (solo para los de más de 25.000 habitantes).';
+            $limits[] = $t('estimador.base_notariado', ['ambito' => $base['ambito'], 'periodo' => $base['periodo']]);
         }
         if ($contrast !== null && ($contrast['uso'] === 'autorizado' || $allowPending)) {
-            $limits[] = ($contrast['uso'] === 'autorizado' ? '' : 'PRUEBA INTERNA: ').'Contraste, sin efecto en el cálculo: el precio medio de compraventa ante notario (Consejo General del Notariado) en '
-                .$contrast['ambito'].', '.$contrast['periodo'].', es de '.number_format((float) $contrast['eur_m2'], 0, ',', '.').' €/m²'
-                .(isset($contrast['muestras']) ? ' ('.number_format((float) $contrast['muestras'], 0, ',', '.').' compraventas)' : '').'.';
+            $limits[] = ($contrast['uso'] === 'autorizado' ? '' : 'PRUEBA INTERNA: ').$t('estimador.contraste_notariado', ['ambito' => $contrast['ambito'], 'periodo' => $contrast['periodo'], 'valor' => $eurM2($contrast['eur_m2'])])
+                .(isset($contrast['muestras']) ? ' '.$t('estimador.compraventas', ['n' => ClientLanguage::number($contrast['muestras'])]) : '').'.';
         }
         if ($ipv !== null) {
-            $limits[] = "Precio base actualizado de {$ipv['desde']} a {$ipv['hasta']} con el Índice de Precios de Vivienda del INE de {$ipv['ccaa']} (× ".number_format($ipv['factor'], 3, ',', '.').').';
+            $limits[] = $t('estimador.ipv', ['desde' => ReportData::period($ipv['desde']), 'hasta' => ReportData::period($ipv['hasta']), 'ccaa' => $ipv['ccaa'], 'factor' => ClientLanguage::number($ipv['factor'], 3)]);
         }
         if ($base['nivel'] === 1) {
-            $limits[] = 'Precio medio de todo el municipio: '.($postcode !== null ? 'hay datos por código postal ('.$s['codigo_postal'].') más precisos, pendientes de licencia.' : 'no hay datos autorizados por barrio o código postal.');
+            $limits[] = $postcode !== null ? $t('estimador.media_municipio_cp', ['cp' => $s['codigo_postal']]) : $t('estimador.media_municipio');
         }
         if ($base['fin'] === null) {
-            $limits[] = "La fuente no publica la fecha exacta del periodo ({$base['periodo']}).";
+            $limits[] = $t('estimador.sin_fecha', ['periodo' => $base['periodo']]);
         }
         if ($base['tipo'] === 'oferta') {
-            $limits[] = 'Solo hay precios de oferta para esta zona: se han convertido a cierre con un '.self::pct(self::OFFER_TO_CLOSING).'.';
+            $limits[] = $t('estimador.solo_oferta', ['pct' => ClientLanguage::pct(self::OFFER_TO_CLOSING)]);
         }
         foreach ($series->whereIn('fuente', array_filter([$base['fuente'], $other['fuente'] ?? null]))->where('uso', '!=', 'autorizado')->pluck('fuente')->unique() as $pending) {
-            $limits[] = 'PRUEBA INTERNA: incluye datos de '.self::source($pending)['nombre'].' cuyo uso comercial requiere licencia.';
+            $limits[] = 'PRUEBA INTERNA: incluye datos de '.self::source($pending)['nombre'].' cuyo uso comercial requiere licencia.';   // internal tests only, never to a client
         }
         if (filled($s['superficie_nota'] ?? null)) {
             $limits[] = $s['superficie_nota'];
         }
         if ($spread > 0.15) {
-            $limits[] = 'Las fuentes estadísticas difieren un '.self::pct($spread).' entre sí: el intervalo se ha ampliado.';
+            $limits[] = $t('estimador.fuentes_difieren', ['pct' => ClientLanguage::pct($spread, false)]);
         }
         if (($s['conservacion'] ?? null) === null) {
-            $limits[] = 'No se ha indicado el estado de conservación: se supone «buen estado».';
+            $limits[] = $t('estimador.sin_conservacion');
         }
-        if (collect($adj)->contains(fn (array $a): bool => str_contains($a['concepto'], 'provisional'))) {
-            $limits[] = 'Garaje y trastero se valoran con un ajuste porcentual provisional hasta que CLARTO fije importes por municipio.';
+        if (collect($adj)->contains(fn (array $a): bool => in_array($a['codigo'] ?? null, ['garaje', 'trastero'], true))) {
+            $limits[] = $t('estimador.anexos_provisionales');
         }
-        $limits[] = 'Las fuentes de precio publican €/m² «construido» sin aclarar si incluye elementos comunes; aquí se aplica a la superficie construida con comunes, como la da Catastro.';
-        $limits[] = 'Datos estadísticos agregados: calidades, orientación, vistas, eficiencia energética y cargas no se valoran sin visitar el inmueble. No es el valor de referencia del Catastro ni sirve como base de impuestos.';
+        $limits[] = $t('estimador.construido_con_comunes');
+        $limits[] = $t('estimador.datos_agregados');
 
         return [
             'estado' => 'estimada',
@@ -320,7 +328,7 @@ final class InHouseEstimator implements ValuationProvider
             'fuentes' => self::sources($s, $base, $other),
             'limitaciones' => $limits,
             'calculo' => [
-                'metodo' => 'Precio medio estadístico de la zona ajustado (Estimador CLARTO '.self::VERSION.')',
+                'metodo' => $t('estimador.metodo', ['version' => self::VERSION]),
                 'formula' => '€/m² base × m² construidos con comunes × Π(1 + ajuste) + anexos',
                 'base_eur_m2' => (int) round($baseM2),
                 'base_tipo' => $base['tipo'],
@@ -375,14 +383,15 @@ final class InHouseEstimator implements ValuationProvider
     {
         $p = (array) (self::data()['provincias'][(string) $province] ?? []);
         if (! isset($p['registradores']['eur_m2'], $p['mivau']['eur_m2'])) {
-            return (string) (self::data()['calibracion']['tasacion_a_cierre']['contexto'] ?? '');
+            // precios.json's own note is Spanish: only in the Spanish texts.
+            return ClientLanguage::current() === 'es' ? (string) (self::data()['calibracion']['tasacion_a_cierre']['contexto'] ?? '') : '';
         }
-        $eur = fn (float $v): string => number_format($v, 0, ',', '.').' €/m²';
         $ratio = (float) $p['registradores']['eur_m2'] / (float) $p['mivau']['eur_m2'] - 1;
 
-        return 'Contexto: en la provincia de '.$p['nombre'].' las compraventas registradas declaran de media '.$eur((float) $p['registradores']['eur_m2'])
-            .' (Colegio de Registradores, Open Data ODbL, '.$p['registradores']['periodo'].') frente a '.$eur((float) $p['mivau']['eur_m2'])
-            .' de valor tasado medio (MIVAU, '.$p['mivau']['periodo'].'): '.self::pct($ratio).'.';
+        return ClientLanguage::t('estimador.contexto_cierre', [
+            'provincia' => $p['nombre'], 'registradores' => ClientLanguage::eurPerM2($p['registradores']['eur_m2']), 'periodo_registradores' => ReportData::period((string) $p['registradores']['periodo']),
+            'mivau' => ClientLanguage::eurPerM2($p['mivau']['eur_m2']), 'periodo_mivau' => ReportData::period((string) $p['mivau']['periodo']), 'pct' => ClientLanguage::pct($ratio),
+        ]);
     }
 
     /**
@@ -407,25 +416,26 @@ final class InHouseEstimator implements ValuationProvider
      */
     public static function sufficiency(array $s, array $base): array
     {
+        $t = ClientLanguage::t(...);
         $rows = [];
         if ($s['catastro'] ?? false) {
-            $rows[] = ['concepto' => 'Inmueble identificado en Catastro y confirmado', 'puntos' => 30];
+            $rows[] = ['concepto' => $t('suficiencia.catastro'), 'puntos' => 30];
             if (($s['discrepancia'] ?? null) !== 'superficie') {
-                $rows[] = ['concepto' => 'Superficies coherentes (diferencia hasta 15 %)', 'puntos' => 10];
+                $rows[] = ['concepto' => $t('suficiencia.superficies', ['pct' => ClientLanguage::pct(0.15, false)]), 'puntos' => 10];
             }
         }
         $n = (int) ($base['muestras'] ?? 0);
-        $count = number_format($n, 0, ',', '.');
+        $count = ClientLanguage::number($n);
         $rows[] = match (true) {
-            $base['nivel'] === 0 => ['concepto' => "Precio del código postal ({$count} operaciones)", 'puntos' => 30],
-            $n >= (int) (self::data()['umbrales']['muestra_municipio_alta'] ?? 100) => ['concepto' => "Precio municipal ({$count} operaciones)", 'puntos' => 20],
-            default => ['concepto' => "Precio municipal con muestra pequeña ({$count})", 'puntos' => 10],
+            $base['nivel'] === 0 => ['concepto' => $t('suficiencia.codigo_postal', ['n' => $count]), 'puntos' => 30],
+            $n >= (int) (self::data()['umbrales']['muestra_municipio_alta'] ?? 100) => ['concepto' => $t('suficiencia.municipal', ['n' => $count]), 'puntos' => 20],
+            default => ['concepto' => $t('suficiencia.municipal_pequena', ['n' => $count]), 'puntos' => 10],
         };
         $months = $base['fin'] === null ? null : (int) $base['fin']->diffInMonths(CarbonImmutable::now(), true);
         if ($months !== null && $months <= 6) {
-            $rows[] = ['concepto' => "Dato de hace {$months} meses (hasta 6)", 'puntos' => 15];
+            $rows[] = ['concepto' => $t('suficiencia.reciente', ['meses' => $months, 'max' => 6]), 'puntos' => 15];
         } elseif ($months !== null && $months <= 12) {
-            $rows[] = ['concepto' => "Dato de hace {$months} meses (hasta 12)", 'puntos' => 8];
+            $rows[] = ['concepto' => $t('suficiencia.reciente', ['meses' => $months, 'max' => 12]), 'puntos' => 8];
         }
 
         return [array_sum(array_column($rows, 'puntos')), $rows];
@@ -433,56 +443,57 @@ final class InHouseEstimator implements ValuationProvider
 
     /**
      * @param  array<string, mixed>  $s
-     * @return list<array{concepto: string, valor: float}>
+     * @return list<array{concepto: string, valor: float, codigo: string}> concept in the language in use, stable «codigo»
      */
     public static function adjustments(array $s, bool $coast = false): array
     {
         $a = self::ADJUSTMENTS;
+        $t = ClientLanguage::t(...);
         $out = [];
-        $add = function (string $concept, float $value) use (&$out): void {
+        $add = function (string $code, string $concept, float $value) use (&$out): void {
             if ($value != 0.0) {
-                $out[] = ['concepto' => $concept, 'valor' => $value];
+                $out[] = ['concepto' => $concept, 'valor' => $value, 'codigo' => $code];
             }
         };
         $state = $s['conservacion'] ?? null;
         if ($state !== null && isset($a['conservacion'][$state])) {
-            $add('Estado: '.str_replace('_', ' ', (string) $state), $a['conservacion'][$state]);
+            $add('conservacion', $t('ajustes.estado', ['estado' => mb_strtolower(ClientLanguage::group('inmueble.conservacion')[$state] ?? str_replace('_', ' ', (string) $state))]), $a['conservacion'][$state]);
         }
 
         $flat = in_array($s['tipo'], ['piso', 'atico', 'duplex', 'estudio'], true);   // houses: no floor adjustment
         $floor = $s['planta'] ?? null;
         if ($flat && $floor !== null) {
             if ($floor <= 0) {
-                $add('Planta baja', $a['bajo']);
+                $add('bajo', $t('ajustes.bajo'), $a['bajo']);
             } elseif (($s['ascensor'] ?? null) === false) {
-                $add("Planta {$floor} sin ascensor", $floor <= 2 ? $a['sin_ascensor_1_2'] : $a['sin_ascensor_3'] + ($floor - 3) * $a['sin_ascensor_por_planta_extra']);
+                $add('sin_ascensor', $t('ajustes.sin_ascensor', ['planta' => $floor]), $floor <= 2 ? $a['sin_ascensor_1_2'] : $a['sin_ascensor_3'] + ($floor - 3) * $a['sin_ascensor_por_planta_extra']);
             }
         }
         if ($s['tipo'] === 'atico' && ($s['ascensor'] ?? null) === true) {
-            $add('Ático con ascensor', $a['atico_con_ascensor']);
+            $add('atico_con_ascensor', $t('ajustes.atico_con_ascensor'), $a['atico_con_ascensor']);
         }
         if (($s['exterior'] ?? null) === false) {
-            $add('Vivienda interior', $a['interior']);
+            $add('interior', $t('ajustes.interior'), $a['interior']);
         }
         if ((float) ($s['terraza_m2'] ?? 0) > 10) {
-            $add('Terraza de más de 10 m²'.($coast ? ' (zona de costa)' : ''), $coast ? $a['terraza_10_costa'] : $a['terraza_10']);
+            $add('terraza', $t($coast ? 'ajustes.terraza_costa' : 'ajustes.terraza', ['m2' => 10]), $coast ? $a['terraza_10_costa'] : $a['terraza_10']);
         }
 
         $year = is_numeric($s['ano'] ?? null) ? (int) $s['ano'] : null;
         if ($year !== null && ! in_array($state, ['reformado', 'obra_nueva'], true)) {
             $band = $year < 1960 ? 'antes_1960' : ($year <= 1980 ? '1960_1980' : ($year <= 2005 ? '1981_2005' : 'desde_2006'));
-            $add("Año de construcción {$year}", $a['antiguedad'][$band]);
+            $add('antiguedad', $t('ajustes.antiguedad', ['ano' => $year]), $a['antiguedad'][$band]);
         }
         $m2 = (float) ($s['superficie_m2'] ?? 0);
-        $add('Tamaño ('.self::n($m2).' m²)', $m2 < 50 ? $a['tamano']['menos_50'] : ($m2 > 180 ? $a['tamano']['mas_180'] : ($m2 > 120 ? $a['tamano']['mas_120'] : 0.0)));
+        $add('tamano', $t('ajustes.tamano', ['m2' => ClientLanguage::decimal($m2)]), $m2 < 50 ? $a['tamano']['menos_50'] : ($m2 > 180 ? $a['tamano']['mas_180'] : ($m2 > 120 ? $a['tamano']['mas_120'] : 0.0)));
 
         $inArea = (bool) ($s['anexos_en_superficie'] ?? false);   // a house: garage and storage are in its built area
         $amounts = (array) (self::data()['anexos']['importes'][(string) ($s['ine'] ?? '')] ?? []);
         if (! $inArea && ($s['garaje'] ?? null) === 'incluido' && ! isset($amounts['garaje'])) {
-            $add('Plaza de garaje incluida (ajuste provisional)', $a['garaje']);
+            $add('garaje', $t('ajustes.garaje'), $a['garaje']);
         }
         if (! $inArea && ($s['trastero'] ?? false) === true && ! isset($amounts['trastero'])) {
-            $add('Trastero incluido (ajuste provisional)', $a['trastero']);
+            $add('trastero', $t('ajustes.trastero'), $a['trastero']);
         }
 
         return $out;
@@ -499,10 +510,10 @@ final class InHouseEstimator implements ValuationProvider
         $amounts = (array) (self::data()['anexos']['importes'][(string) ($s['ine'] ?? '')] ?? []);
         $out = [];
         if (! ($s['anexos_en_superficie'] ?? false) && ($s['garaje'] ?? null) === 'incluido' && isset($amounts['garaje'])) {
-            $out[] = ['concepto' => 'Plaza de garaje', 'importe' => (float) $amounts['garaje']];
+            $out[] = ['concepto' => ClientLanguage::t('ajustes.plaza_garaje'), 'importe' => (float) $amounts['garaje']];
         }
         if (! ($s['anexos_en_superficie'] ?? false) && ($s['trastero'] ?? false) === true && isset($amounts['trastero'])) {
-            $out[] = ['concepto' => 'Trastero', 'importe' => (float) $amounts['trastero']];
+            $out[] = ['concepto' => ClientLanguage::t('ajustes.trastero_importe'), 'importe' => (float) $amounts['trastero']];
         }
 
         return $out;
@@ -519,15 +530,16 @@ final class InHouseEstimator implements ValuationProvider
         $sources = [];
         if (($s['catastro'] ?? false) && is_array($s['catastro_fuente'] ?? null)) {
             $f = $s['catastro_fuente'];
-            $sources[] = ['nombre' => 'Dirección General del Catastro (Sede Electrónica, referencia '.$s['rc'].')', 'tipo' => 'catastro', 'ambito' => 'Inmueble',
-                'fecha_datos' => 'consulta '.CarbonImmutable::parse((string) $f['consultado'])->format('d/m/Y'), 'licencia' => $f['licencia'], 'url' => $f['url']];
+            $sources[] = ['nombre' => ClientLanguage::t('fuentes.catastro', ['rc' => $s['rc']]), 'tipo' => 'catastro', 'ambito' => ClientLanguage::t('fuentes.inmueble'),
+                'fecha_datos' => ClientLanguage::t('fuentes.consulta', ['fecha' => ClientLanguage::date(CarbonImmutable::parse((string) $f['consultado']))]), 'licencia' => $f['licencia'], 'url' => $f['url']];
         }
         foreach (array_filter([$base, $other]) as $x) {
             $src = self::source($x['fuente']);
             $sources[] = [
                 'nombre' => $src['nombre'], 'tipo' => $src['tipo'], 'ambito' => $x['ambito'],
-                'fecha_datos' => $x['periodo'].(isset($x['importado']) ? ' (importado el '.$x['importado'].')' : ' (instantánea '.(self::data()['version'] ?? '').')'), 'licencia' => $src['licencia'], 'url' => $src['url'],
-                'valor' => number_format((float) $x['eur_m2'], 0, ',', '.').' €/m²'.(isset($x['muestras']) ? ' · '.number_format((float) $x['muestras'], 0, ',', '.').' operaciones' : ''),
+                'fecha_datos' => ReportData::period((string) $x['periodo']).' '.(isset($x['importado']) ? ClientLanguage::t('fuentes.importado', ['fecha' => $x['importado']]) : ClientLanguage::t('fuentes.instantanea', ['version' => self::data()['version'] ?? ''])),
+                'licencia' => $src['licencia'], 'url' => $src['url'],
+                'valor' => ClientLanguage::eurPerM2($x['eur_m2']).(isset($x['muestras']) ? ' · '.ClientLanguage::choice('calculo.operaciones', (int) $x['muestras'], ['n' => ClientLanguage::number($x['muestras'])]) : ''),
             ];
         }
 
@@ -563,11 +575,11 @@ final class InHouseEstimator implements ValuationProvider
 
     private static function n(float $value): string
     {
-        return rtrim(rtrim(number_format($value, 1, ',', '.'), '0'), ',');
+        return ClientLanguage::decimal($value);
     }
 
     private static function pct(float $fraction): string
     {
-        return ($fraction > 0 ? '+' : '').self::n(round($fraction * 100, 1)).' %';
+        return ClientLanguage::pct($fraction);
     }
 }

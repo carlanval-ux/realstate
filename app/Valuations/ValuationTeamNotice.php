@@ -59,6 +59,8 @@ final class ValuationTeamNotice
             },
             ValuationDossier::confirmed($request) ? null : 'IMPORTANTE · '.ValuationDossier::SIN_CATASTRO.'.',
             'Cliente: '.implode(' · ', array_filter([$name, $request->contact['telefono'] ?? null, $request->contact['email'] ?? null, $request->contact['franja'] ?? null])),
+            'Idioma del cliente: '.ClientLanguage::teamName(ClientLanguage::of($request)).' (el informe, el correo y el WhatsApp le llegan en este idioma'
+                .(ClientLanguage::of($request) === 'es' ? ').' : '; si se valora a mano, escribe el resumen en este idioma).'),
             'Inmueble: '.$request->address().(filled($request->property['municipio_ine'] ?? null) ? ' · '.$request->property['municipio'].' (INE '.$request->property['municipio_ine'].')' : '')
                 .(filled($request->property['municipio_escrito'] ?? null) ? ' · el cliente escribió «'.$request->property['municipio_escrito'].'»' : ''),
             $failed ? 'Motivo (interno): '.($run->message ?: $request->last_error ?: '—') : null,

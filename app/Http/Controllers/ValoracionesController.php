@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Modules\ClartoModules;
 use App\Valuations\Catastro;
+use App\Valuations\ClientLanguage;
 use App\Valuations\GhlValuationSync;
 use App\Valuations\Municipalities;
 use App\Valuations\ProcessSellerLead;
@@ -110,6 +111,7 @@ final class ValoracionesController
                 'attribution' => $data['atribucion'] ?? null,
                 'client_ip' => (string) ($request->header('X-Cliente-Ip') ?: $request->ip()),
                 'delivery' => ValuationDelivery::initial(),
+                'language' => ClientLanguage::normalize($data['idioma'] ?? null),   // what the client receives goes out in it
             ]);
             $valuation->forceFill(['reference' => 'VAL-'.str_pad((string) $valuation->getKey(), 6, '0', STR_PAD_LEFT)])->save();
 
@@ -243,6 +245,12 @@ final class ValoracionesController
         return [
             'request_id' => ['required', 'uuid'],
             'operacion' => ['required', Rule::in(['venta'])],
+            // Language of the report, e-mail and WhatsApp (ClientLanguage): es, ca or va (Valencian), en, tr; none → es.
+            'idioma' => ['nullable', 'string', 'max:20', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! ClientLanguage::accepted($value)) {
+                    $fail('El idioma debe ser es, ca (o va), en o tr.');
+                }
+            }],
             'inmueble' => ['required', 'array'],
             'inmueble.rc' => ['nullable', 'string', 'regex:/^[0-9A-Za-z]{20}$/'],
             'inmueble.direccion_confirmada' => ['required', 'string', 'max:255'],

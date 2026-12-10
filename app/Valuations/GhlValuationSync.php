@@ -457,8 +457,9 @@ final class GhlValuationSync
         if (! $has('primera_valoracion_fecha')) {
             $values['primera_valoracion_fecha'] = $request->created_at?->format('Y-m-d');
         }
-        if (! $has('idioma')) {
-            $values['idioma'] = 'es · Español';
+        // The language chosen in the form («en · English»); a Spanish request does not overwrite one set before.
+        if (! $has('idioma') || ClientLanguage::of($request) !== 'es') {
+            $values['idioma'] = ClientLanguage::label(ClientLanguage::of($request));
         }
         foreach (['email', 'whatsapp'] as $channel) {
             if (($commercial[$channel] ?? false) === true) {

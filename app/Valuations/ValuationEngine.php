@@ -40,8 +40,9 @@ final class ValuationEngine
 
             try {
                 $this->refreshCatastro($request, $trigger !== 'api');
-                $subject = $this->subject($request);
-                [$result, $provider, $errors] = $this->estimate($subject);
+                // The run's texts in Spanish (what the team reads); the client's language is added by clientTexts().
+                [$subject, [$result, $provider, $errors]] = ClientLanguage::use('es', fn (): array => [$s = $this->subject($request), $this->estimate($s)]);
+                $result = $this->clientTexts($request, $result, $provider, $errors);
                 $run->fill([
                     'status' => $result['estado'],
                     'provider' => $provider?->key(),
@@ -50,7 +51,9 @@ final class ValuationEngine
                     'version' => $result['version_calculo'] ?? InHouseEstimator::VERSION,
                 ]);
                 if ($result['estado'] === 'estimada') {
-                    $result['resumen'] = $this->templateSummary($request, $result, $subject);
+                    // The summary is what the client reads in the report: in their language.
+                    $language = ClientLanguage::of($request);
+                    $result['resumen'] = ClientLanguage::use($language, fn (): string => $this->templateSummary($request, ReportData::clientResult($result, $language), $subject));
                     $run->fill(['result' => $result, 'summary' => $result['resumen'], 'summary_source' => 'plantilla']);
                 } else {
                     $run->fill(['result' => ['subject' => $subject] + $result, 'message' => $result['motivo']]);
@@ -106,24 +109,24 @@ final class ValuationEngine
         };
         $origin = $built !== null ? 'construida_declarada' : ($useful !== null ? 'util_convertida' : null);
         $m2 = $declared;
-        $note = $origin === 'util_convertida' ? 'Superficie construida estimada a partir de la útil indicada ('.self::n($useful).' m² × '.self::n(self::USEFUL_TO_BUILT).').' : null;
+        $note = $origin === 'util_convertida' ? ClientLanguage::t('superficie_nota.util', ['util' => self::n($useful), 'factor' => self::n(self::USEFUL_TO_BUILT)]) : null;
         $discrepancy = null;
 
         if ($catBuilt !== null) {
             $diff = $declared === null ? 0 : abs($declared - $catBuilt) / $catBuilt;
-            [$m2, $origin, $note] = [$catBuilt, 'catastro', $singleFamily && $cat['anexos'] !== [] ? 'Vivienda unifamiliar: se calcula con toda la superficie construida de Catastro ('.self::n($catBuilt).' m²), que incluye garaje y almacenes; por eso no se añaden ajustes por ellos.' : null];
+            [$m2, $origin, $note] = [$catBuilt, 'catastro', $singleFamily && $cat['anexos'] !== [] ? ClientLanguage::t('superficie_nota.unifamiliar', ['m2' => self::n($catBuilt)]) : null];
             if ($declared !== null && $diff > 0.15) {
                 if ($annexes > 0 && $catTotal !== null && abs($declared - $catTotal) / $catTotal <= 0.08) {
-                    $note = 'La superficie indicada ('.self::n($declared).' m²) coincide con el total de Catastro, que incluye anexos ('.self::n($annexes).' m² de garaje, trastero u otros). Se calcula con la vivienda y su parte de elementos comunes ('.self::n($catBuilt).' m²); los anexos se valoran aparte y no se suman dos veces.';
+                    $note = ClientLanguage::t('superficie_nota.anexos', ['declarada' => self::n($declared), 'anexos' => self::n($annexes), 'catastro' => self::n($catBuilt)]);
                     $discrepancy = 'anexos';
                 } elseif ($diff > 0.30) {
                     $discrepancy = 'excesiva';
                 } else {
-                    $note = 'La superficie indicada ('.self::n($declared).' m²) difiere un '.self::n(round($diff * 100)).' % de la de Catastro ('.self::n($catBuilt).' m² con elementos comunes). Se usa la de Catastro; el equipo puede revisarla si hay obras o ampliaciones no inscritas.';
+                    $note = ClientLanguage::t('superficie_nota.difiere', ['declarada' => self::n($declared), 'pct' => ClientLanguage::pct($diff, false, 0), 'catastro' => self::n($catBuilt)]);
                     $discrepancy = 'superficie';
                 }
             } elseif ($declared === null) {
-                $note = 'Superficie según Catastro: '.self::n($catBuilt).' m² construidos con elementos comunes'.($annexes > 0 ? ', sin anexos ('.self::n($annexes).' m², valorados aparte).' : '.');
+                $note = ($annexes > 0 ? ClientLanguage::t('superficie_nota.catastro_sin_anexos', ['m2' => self::n($catBuilt), 'anexos' => self::n($annexes)]) : ClientLanguage::t('superficie_nota.catastro', ['m2' => self::n($catBuilt)]));
             }
         }
         // A house whose Catastro «VIVIENDA» is less than half of its built total (e.g. Bellreguard CL MAJOR 10: 36 of
@@ -216,7 +219,7 @@ final class ValuationEngine
             }
             if (($answer['estado'] ?? null) === 'estimada') {
                 foreach ($errors as $error) {
-                    $answer['limitaciones'][] = __('clarto.valoraciones.proveedor.respaldo', ['p' => $error['nombre'], 'usado' => $provider->name()]);
+                    $answer['limitaciones'][] = __('clarto.valoraciones.proveedor.respaldo', ['p' => $error['nombre'], 'usado' => $provider->name()], ClientLanguage::current());
                 }
                 $answer['proveedor'] = $provider->key();
 
@@ -225,7 +228,42 @@ final class ValuationEngine
             $revision ??= $answer;
         }
 
-        return [$revision ?? ['estado' => 'revision', 'motivo' => __('clarto.valoraciones.revision.insuficiente'), 'codigo' => 'insuficiente'], null, $errors];
+        return [$revision ?? ['estado' => 'revision', 'motivo' => __('clarto.valoraciones.revision.insuficiente', [], ClientLanguage::current()), 'codigo' => 'insuficiente'], null, $errors];
+    }
+
+    /**
+     * The result's texts in the client's language (ClientLanguage::of()), kept in the run under «textos_cliente» so the
+     * report, the e-mail and the WhatsApp can use them (ReportData::clientResult()); the run's own texts stay Spanish
+     * for the team. Only CLARTO's estimator is asked again, in that language (it is local and deterministic): an
+     * external AVM is never called twice, so its texts stay as it gave them.
+     *
+     * @param  array<string, mixed>  $result
+     * @param  list<array<string, string>>  $errors
+     * @return array<string, mixed>
+     */
+    public function clientTexts(ValuationRequest $request, array $result, ?ValuationProvider $provider, array $errors = []): array
+    {
+        $language = ClientLanguage::of($request);
+        if ($language === 'es' || ($provider !== null && ! $provider instanceof InHouseEstimator)) {
+            return $result;
+        }
+        $again = ClientLanguage::use($language, function () use ($request, $errors): array {
+            $answer = (new InHouseEstimator)->estimate($this->subject($request));
+            foreach ($errors as $error) {
+                $answer['limitaciones'][] = __('clarto.valoraciones.proveedor.respaldo', ['p' => $error['nombre'], 'usado' => (new InHouseEstimator)->name()], ClientLanguage::current());
+            }
+
+            return $answer;
+        });
+        if (($again['estado'] ?? null) !== $result['estado'] || ($again['codigo'] ?? null) !== ($result['codigo'] ?? null)) {
+            return $result;
+        }
+        $result['textos_cliente'][$language] = $result['estado'] === 'estimada'
+            ? ['limitaciones' => $again['limitaciones'], 'fuentes' => $again['fuentes'],
+                'calculo' => array_intersect_key((array) $again['calculo'], array_flip(['metodo', 'ajustes', 'anexos', 'suficiencia_detalle']))]
+            : ['motivo' => $again['motivo']];
+
+        return $result;
     }
 
     /**
@@ -244,15 +282,26 @@ final class ValuationEngine
             $max = (int) round((float) $data['maximo'], -3);
             throw_unless($price > 0 && $min > 0 && $min <= $price && $price <= $max, new \InvalidArgumentException('El precio debe estar dentro del intervalo (mínimo ≤ precio ≤ máximo).'));
             $surface = (float) ($request->catastro['superficie_total_catastro_m2'] ?? $request->property['superficie_construida_m2'] ?? 0);
-            $method = trim((string) ($data['metodo'] ?? '')) ?: 'Valoración del equipo de CLARTO a partir de los datos aportados y de operaciones comparables de la zona.';
+            // Standing texts in Spanish for the team and in the client's language for the report; «resumen» and «metodo»
+            // are the team's own words, printed as written (the form asks for them in the client's language).
+            $written = trim((string) ($data['metodo'] ?? ''));
+            $texts = fn (): array => [
+                'metodo' => $written ?: ClientLanguage::t('manual.metodo'),
+                'fuentes' => [['nombre' => ClientLanguage::t('manual.fuente'), 'tipo' => 'equipo', 'fecha_datos' => ClientLanguage::date(now()), 'licencia' => ClientLanguage::t('manual.licencia')]],
+                'limitaciones' => [ClientLanguage::t('manual.limitacion')],
+            ];
+            $spanish = ClientLanguage::use('es', $texts);
             $result = [
                 'estado' => 'estimada', 'precio_central' => $price, 'intervalo' => ['min' => $min, 'max' => $max],
                 'eur_m2' => $surface > 0 ? (int) round($price / $surface) : null, 'suficiencia' => $data['suficiencia'],
-                'tipo_precio' => 'cierre', 'calculo' => ['metodo' => $method, 'superficie_m2' => $surface ?: null],
-                'fuentes' => [['nombre' => 'Equipo de CLARTO', 'tipo' => 'valoración profesional', 'fecha_datos' => now()->timezone('Europe/Madrid')->format('d/m/Y'), 'licencia' => 'propia']],
-                'limitaciones' => ['Valoración orientativa preparada por el equipo de CLARTO sin visita al inmueble; no es una tasación oficial.'],
+                'tipo_precio' => 'cierre', 'calculo' => ['metodo' => $spanish['metodo'], 'superficie_m2' => $surface ?: null],
+                'fuentes' => $spanish['fuentes'], 'limitaciones' => $spanish['limitaciones'],
                 'resumen' => trim($data['resumen']), 'version_calculo' => 'manual',
             ];
+            if (($language = ClientLanguage::of($request)) !== 'es') {
+                $own = ClientLanguage::use($language, $texts);
+                $result['textos_cliente'][$language] = ['fuentes' => $own['fuentes'], 'limitaciones' => $own['limitaciones'], 'calculo' => ['metodo' => $own['metodo']]];
+            }
             $run = new ValuationRun([
                 'valuation_request_id' => $request->getKey(), 'number' => (int) $request->runs()->max('number') + 1, 'version' => 'manual',
                 'trigger' => 'manual', 'user_id' => $userId, 'status' => 'estimada', 'provider' => 'manual', 'simulated' => false,
@@ -276,25 +325,26 @@ final class ValuationEngine
             return;
         }
         $result = (array) $run->result;
+        // The summary goes in the report: the client's language, from the result's texts in that language.
+        $language = ClientLanguage::of($run->request);
+        $own = ReportData::clientResult($result, $language);
         $facts = array_filter([
             'precio_central_eur' => $result['precio_central'] ?? null, 'intervalo_eur' => $result['intervalo'] ?? null, 'eur_m2' => $result['eur_m2'] ?? null,
             'tipo_precio' => $result['tipo_precio'] ?? null, 'suficiencia' => $result['suficiencia'] ?? null, 'municipio' => $run->request->catastro['municipio'] ?? $run->request->property['municipio'] ?? null,
-            'calculo' => $result['calculo'] ?? null, 'fuentes' => array_map(fn (array $f): array => array_intersect_key($f, array_flip(['nombre', 'tipo', 'fecha_datos'])), (array) ($result['fuentes'] ?? [])),
-            'limitaciones' => $result['limitaciones'] ?? null,
+            'calculo' => $own['calculo'] ?? null, 'fuentes' => array_map(fn (array $f): array => array_intersect_key($f, array_flip(['nombre', 'tipo', 'fecha_datos'])), (array) ($own['fuentes'] ?? [])),
+            'limitaciones' => $own['limitaciones'] ?? null,
         ]);
         $json = json_encode($facts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         try {
-            $text = trim(AiClient::make()->complete('writing',
-                'Eres redactor de CLARTO, agencia inmobiliaria. Escribe en español de España un resumen de 3 o 4 frases (máximo 110 palabras) de una estimación automática de precio de venta para su propietario. Usa SOLO los datos del JSON: no inventes cifras, fuentes ni características. Di que es una estimación orientativa, explica en una frase de qué se ha partido y menciona el intervalo. Sin saludos, sin títulos, sin listas, sin markdown.',
-                (string) $json)['content']);
+            $text = trim(AiClient::make()->complete('writing', self::summaryPrompt($language), (string) $json)['content']);
         } catch (Throwable $e) {
             Log::info('Valoraciones: resumen IA no disponible, se mantiene la plantilla', ['run' => $run->getKey(), 'error' => $e->getMessage()]);
 
             return;
         }
 
-        if (! self::onlyKnownNumbers($text, (string) $json) || mb_strlen($text) < 120 || mb_strlen($text) > 1000 || str_contains($text, '#')) {
+        if (! self::onlyKnownNumbers($text, (string) $json, $language) || mb_strlen($text) < 120 || mb_strlen($text) > 1000 || str_contains($text, '#')) {
             Log::info('Valoraciones: resumen IA descartado (cifras no presentes en el cálculo o formato)', ['run' => $run->getKey()]);
 
             return;
@@ -304,18 +354,42 @@ final class ValuationEngine
         $this->storePdf($run->request, $run);
     }
 
+    /**
+     * Instructions for the AI summary in the client's language. Spanish: the owner's original prompt, unchanged. Others:
+     * the same rules plus the language, the report's formal register and the number format.
+     */
+    public static function summaryPrompt(string $language): string
+    {
+        $rules = 'Usa SOLO los datos del JSON: no inventes cifras, fuentes ni características. Di que es una estimación orientativa, explica en una frase de qué se ha partido y menciona el intervalo. Sin saludos, sin títulos, sin listas, sin markdown.';
+        if ($language === 'es') {
+            return 'Eres redactor de CLARTO, agencia inmobiliaria. Escribe en español de España un resumen de 3 o 4 frases (máximo 110 palabras) de una estimación automática de precio de venta para su propietario. '.$rules;
+        }
+        [$tongue, $register, $format] = match ($language) {
+            'va' => ['en valenciano (normativa de l\'Acadèmia Valenciana de la Llengua, formas valencianas como «este», «eixir», «vivenda»)', 'Trata al lector de vostè.', '152.000 € y 85,5 m²'],
+            'en' => ['en inglés británico', 'Tono formal y cercano, sin tutear ni coloquialismos.', '€152,000 y 85.5 m²'],
+            default => ['en turco', 'Dirígete al lector con «siz» (registro formal).', '152.000 € y 85,5 m²'],
+        };
+
+        return "Eres redactor de CLARTO, agencia inmobiliaria en España. Escribe {$tongue} un resumen de 3 o 4 frases (máximo 110 palabras) de una estimación automática de precio de venta para su propietario. {$register} "
+            ."Redacción nativa y profesional, no una traducción literal, con los términos inmobiliarios propios del idioma. Escribe las cifras así: {$format}. ".$rules;
+    }
+
     public function storePdf(ValuationRequest $request, ValuationRun $run): void
     {
-        $pdf = ValuationReport::render($request, $run);
+        $pdf = ValuationReport::render($request, $run);   // in the client's language (ValuationReport::render)
         $path = 'valoraciones/'.($request->reference ?: $request->request_id).'/informe-'.$run->number.'.pdf';
         Storage::disk(self::DISK)->put($path, $pdf);
         $run->forceFill(['pdf_path' => $path, 'pdf_pages' => BrandPdf::countPages($pdf)])->save();
     }
 
-    /** Every number of 3+ digits in the text appears in the facts (thousand dots and decimals normalised). */
-    public static function onlyKnownNumbers(string $text, string $facts): bool
+    /**
+     * Every number of 3+ digits in the text appears in the facts (thousand dots and decimals normalised). English
+     * writes «152,000» and «85.5»: commas are thousands there.
+     */
+    public static function onlyKnownNumbers(string $text, string $facts, string $language = 'es'): bool
     {
-        $numbers = fn (string $s): array => array_map(fn (string $n): string => ltrim(str_replace(['.', ','], ['', '.'], $n), '0'), preg_match_all('/\d[\d.,]*\d|\d/', $s, $m) ? $m[0] : []);
+        $normalize = $language === 'en' ? fn (string $n): string => ltrim(str_replace(',', '', $n), '0') : fn (string $n): string => ltrim(str_replace(['.', ','], ['', '.'], $n), '0');
+        $numbers = fn (string $s): array => array_map($normalize, preg_match_all('/\d[\d.,]*\d|\d/', $s, $m) ? $m[0] : []);
         $known = array_flip(array_merge($numbers($facts), array_map(fn ($n) => (string) (int) $n, $numbers($facts))));
         foreach ($numbers($text) as $n) {
             if (strlen((string) (int) $n) >= 3 && ! isset($known[$n]) && ! isset($known[(string) (int) $n])) {
@@ -327,29 +401,33 @@ final class ValuationEngine
     }
 
     /**
-     * Deterministic summary (also the fallback when the AI is off or fails).
+     * Deterministic summary (also the fallback when the AI is off or fails), in the language in use (ClientLanguage):
+     * run() asks for it in the client's.
      *
      * @param  array<string, mixed>  $r
      * @param  array<string, mixed>  $s
      */
     public function templateSummary(ValuationRequest $request, array $r, array $s): string
     {
-        $eur = fn ($v): string => number_format((float) $v, 0, ',', '.').' €';
+        $t = ClientLanguage::t(...);
+        $eur = ClientLanguage::eur(...);
         $calc = (array) ($r['calculo'] ?? []);
         $street = implode(', ', array_filter(ReportData::readable((string) $s['direccion'])));
-        $where = trim(($street !== '' ? 'la vivienda de '.$street : 'la vivienda').($s['municipio'] ? ' ('.mb_convert_case((string) $s['municipio'], MB_CASE_TITLE).')' : ''));
-        $level = ['alta' => 'alta: hay datos recientes de la zona y el inmueble está identificado en Catastro', 'media' => 'media: el resultado es razonable, pero conviene revisarlo con el equipo', 'baja' => 'baja: los datos disponibles son limitados y el intervalo es amplio'][$r['suficiencia']] ?? $r['suficiencia'];
+        $town = $s['municipio'] ? mb_convert_case((string) $s['municipio'], MB_CASE_TITLE) : '';
+        $where = $t('resumen.donde'.($street !== '' ? '_calle' : '').($town !== '' ? '_municipio' : ''), ['calle' => $street, 'municipio' => $town]);
+        $level = in_array($r['suficiencia'] ?? null, ['alta', 'media', 'baja'], true) ? $t('resumen.nivel.'.$r['suficiencia']) : (string) ($r['suficiencia'] ?? '');
 
-        $text = "Estimamos que {$where} podría venderse en torno a {$eur($r['precio_central'])} (precio de cierre), con un intervalo orientativo entre {$eur($r['intervalo']['min'])} y {$eur($r['intervalo']['max'])}. ";
+        $text = $t('resumen.precio', ['donde' => $where, 'precio' => $eur($r['precio_central']), 'min' => $eur($r['intervalo']['min']), 'max' => $eur($r['intervalo']['max'])]).' ';
         if (isset($calc['base_eur_m2'])) {
             $adj = (float) ($calc['factor_ajustes'] ?? 1) - 1;
-            $text .= 'El cálculo parte de '.$eur($calc['base_eur_m2']).'/m² en '.($calc['base_ambito'] ?? 'la zona').' ('.($calc['base_fuente'] ?? '').', '.($calc['base_periodo'] ?? '').') aplicado a '.self::n((float) $calc['superficie_m2']).' m² construidos'
-                .($adj != 0.0 ? ', con un ajuste total del '.($adj > 0 ? '+' : '').self::n(round($adj * 100, 1)).' % por las características indicadas' : '').'. ';
+            $text .= $t('resumen.base', ['base' => ClientLanguage::eurPerM2($calc['base_eur_m2']), 'ambito' => $calc['base_ambito'] ?? $t('resumen.la_zona'),
+                'fuente' => $calc['base_fuente'] ?? '', 'periodo' => ReportData::period((string) ($calc['base_periodo'] ?? '')), 'm2' => self::n((float) $calc['superficie_m2'])])
+                .($adj != 0.0 ? $t('resumen.ajuste', ['pct' => ClientLanguage::pct($adj)]) : '').'. ';
         } else {
-            $text .= 'El valor procede del modelo automático '.($r['calculo']['metodo'] ?? '').'. ';
+            $text .= $t('resumen.modelo', ['metodo' => $r['calculo']['metodo'] ?? '']).' ';
         }
 
-        return $text."La suficiencia de los datos es {$level}. Es una estimación orientativa: el equipo de CLARTO puede revisar el inmueble para ajustar el resultado.";
+        return $text.$t('resumen.cierre', ['nivel' => $level]);
     }
 
     private function refreshCatastro(ValuationRequest $request, bool $force): void
@@ -372,6 +450,6 @@ final class ValuationEngine
 
     private static function n(float $value): string
     {
-        return rtrim(rtrim(number_format($value, 2, ',', '.'), '0'), ',');
+        return ClientLanguage::decimal($value, 2);
     }
 }

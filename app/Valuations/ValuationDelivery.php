@@ -43,8 +43,14 @@ final class ValuationDelivery
      */
     public const NO_DATA_CODES = ['sin_datos_zona', 'sin_datos', 'sin_datos_autorizados', 'zona_no_representativa'];
 
-    /** Owner (21/11/2026): no official data → say so; the team can prepare a valuation and will get in touch (no timing). */
-    public const NO_DATA_NOTICE = 'Ahora mismo no hay datos oficiales de precios para tu zona, así que no podemos darte una estimación automática. Pero el equipo de CLARTO puede preparar una valoración para ti y te contactaremos.';
+    /**
+     * Owner (21/11/2026): no official data → say so; the team can prepare a valuation and will get in touch (no timing).
+     * In the language in use (ClientLanguage), «tú».
+     */
+    public static function noDataNotice(): string
+    {
+        return ClientLanguage::t('whatsapp.sin_datos');
+    }
 
     public static function noOfficialData(ValuationRun $run): bool
     {
@@ -203,29 +209,35 @@ final class ValuationDelivery
      */
     public static function whatsAppText(ValuationRequest $request, ValuationRun $run, ?array $link = null): string
     {
-        $name = strtok(trim((string) ($request->contact['nombre'] ?? '')), ' ') ?: '';
-        $hello = $name !== '' ? "Hola, {$name}." : 'Hola.';
-        $zone = mb_convert_case((string) ($request->catastro['municipio'] ?? $request->property['municipio'] ?? ''), MB_CASE_TITLE);
-        if ($run->status !== 'estimada') {
-            $slot = Str::lower(Str::ascii((string) ($request->contact['franja'] ?? '')));
-            $question = match (true) {
-                str_starts_with($slot, 'man') => 'Te llamaremos por la mañana. Si te viene mejor otro momento, respóndenos a este mensaje.',
-                str_starts_with($slot, 'tar') => 'Te llamaremos por la tarde. Si te viene mejor otro momento, respóndenos a este mensaje.',
-                default => '¿Te viene mejor que te llamemos por la mañana o por la tarde?',
-            };
+        $link ??= $run->status === 'estimada' ? ReportLinks::issue($request, ReportLinks::WHATSAPP) : null;
 
-            return "{$hello} Hemos recibido tu solicitud de valoración de tu inmueble en {$zone} (ref. {$request->reference}).\n\n"
-                .(self::noOfficialData($run) ? self::NO_DATA_NOTICE : 'Para darte una cifra fiable, el equipo la revisará personalmente y te contactará en breve.')."\n\n"
-                ."{$question}\n\nEquipo CLARTO";
-        }
-        $link ??= ReportLinks::issue($request, ReportLinks::WHATSAPP);
-        $until = $link !== null ? $link['expires_at']->copy()->timezone('Europe/Madrid')->format('d/m/Y') : '';
+        // In the client's language (ClientLanguage), «tú» or its natural equivalent.
+        return ClientLanguage::use(ClientLanguage::of($request), function () use ($request, $run, $link): string {
+            $t = ClientLanguage::t(...);
+            $name = strtok(trim((string) ($request->contact['nombre'] ?? '')), ' ') ?: '';
+            $hello = $name !== '' ? $t('whatsapp.hola_nombre', ['nombre' => $name]) : $t('whatsapp.hola');
+            $zone = mb_convert_case((string) ($request->catastro['municipio'] ?? $request->property['municipio'] ?? ''), MB_CASE_TITLE);
+            $signature = $t('correo.firma');
+            if ($run->status !== 'estimada') {
+                $slot = Str::lower(Str::ascii((string) ($request->contact['franja'] ?? '')));
+                $question = match (true) {
+                    str_starts_with($slot, 'man') => $t('whatsapp.manana'),
+                    str_starts_with($slot, 'tar') => $t('whatsapp.tarde'),
+                    default => $t('whatsapp.franja'),
+                };
 
-        return "{$hello} Te acabamos de enviar por correo electrónico tu valoración gratuita".($zone !== '' ? " de tu inmueble en {$zone}" : '').".\n\n"
-            ."También puedes verla y descargarla aquí hasta el {$until}:\n".($link['url'] ?? '')."\n\n"
-            .(! empty($run->result['fiabilidad_limitada']) ? ValuationReportMail::LIMITED."\n\n" : "Es una estimación informativa.\n\n")
-            ."Si quieres más información o quieres vender tu inmueble con nosotros, solo tienes que contestar a este mensaje y una persona del equipo te contactará.\n\n"
-            .'Equipo CLARTO';
+                return $hello.' '.$t('whatsapp.recibida', ['zona' => $zone, 'ref' => (string) $request->reference])."\n\n"
+                    .(self::noOfficialData($run) ? self::noDataNotice() : $t('whatsapp.revisaremos'))."\n\n"
+                    ."{$question}\n\n{$signature}";
+            }
+            $until = $link !== null ? ClientLanguage::date($link['expires_at']) : '';
+
+            return $hello.' '.$t($zone !== '' ? 'whatsapp.enviada_zona' : 'whatsapp.enviada', ['zona' => $zone])."\n\n"
+                .$t('whatsapp.enlace', ['fecha' => $until]).":\n".($link['url'] ?? '')."\n\n"
+                .(! empty($run->result['fiabilidad_limitada']) ? ValuationReportMail::limited()."\n\n" : $t('whatsapp.informativa')."\n\n")
+                .$t('whatsapp.contestar')."\n\n"
+                .$signature;
+        });
     }
 
     /**

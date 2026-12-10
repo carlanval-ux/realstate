@@ -103,8 +103,9 @@ final class ValuationRequest extends Model
             'referencia' => $this->reference,
             'envio' => ValuationDelivery::summary($this),
             'datos_simulados' => (bool) $run?->simulated,
-            'mensaje' => __('clarto.valoraciones.mensajes.'.$estado),
-            'motivo' => $estado === 'revision' ? $run->message : null,
+            'mensaje' => ClientLanguage::use(ClientLanguage::of($this), fn (): string => ClientLanguage::t('api.'.$estado)),
+            'idioma' => ClientLanguage::of($this),
+            'motivo' => $estado === 'revision' ? ($run->result['textos_cliente'][ClientLanguage::of($this)]['motivo'] ?? $run->message) : null,
             // Stable reason code of a review (sin_datos_zona, catastro_foral, zona_no_representativa, no_vivienda…).
             'motivo_codigo' => $estado === 'revision' ? ($run->result['codigo'] ?? null) : null,
             'oficina_nombre' => $this->office(),           // L-13: the web's final screen offers the visit
@@ -143,6 +144,7 @@ final class ValuationRequest extends Model
     public function visitUrl(string $source): string
     {
         return $this->bookingUrl($source)
-            ?? 'https://wa.me/34'.preg_replace('/\D/', '', ReportData::WHATSAPP).'?text='.rawurlencode('Hola, quisiera solicitar la valoración personalizada de mi inmueble (ref. '.$this->reference.').');
+            ?? 'https://wa.me/34'.preg_replace('/\D/', '', ReportData::WHATSAPP).'?text='.rawurlencode(ClientLanguage::use(ClientLanguage::of($this),
+                fn (): string => ClientLanguage::t('whatsapp_cliente.personalizada', ['ref' => (string) $this->reference])));
     }
 }
