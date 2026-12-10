@@ -53,7 +53,7 @@ final class ValuationTeamNotice
             .($m['asunto'] !== '' ? ': «'.$m['asunto'].'»' : ''))->implode("\n");
         $body = implode("\n\n", array_filter([
             match (true) {
-                $failed => 'La herramienta no ha podido valorar esta solicitud. Hay que preparar la valoración a mano (botón «Valorar a mano» en la ficha), enviarla y contactar con el cliente para captar el inmueble.',
+                $failed => 'La herramienta no ha podido valorar esta solicitud. Hay que preparar la valoración a mano (botón «Valorar a mano» en la ficha), enviarla y contactar con el cliente para captar el inmueble. Si faltan datos de precios de la zona, consulta a mano el precio medio de compraventa del municipio en el Portal Estadístico del Notariado (penotariado.com) y anótalo como fuente en «Método».',
                 $limited => 'Se le ha enviado al cliente la estimación como «primera orientación» (su localidad tiene pocos datos) y se le ofrece una valoración precisa sin compromiso. Conviene llamarle para afinarla (si hace falta, «Valorar a mano» en la ficha) y captar el inmueble.',
                 default => 'Ha llegado una solicitud de valoración nueva y se le ha enviado la estimación al cliente.',
             },

@@ -30,6 +30,11 @@ final class BrandPdf
     /** Widths of the non-ASCII characters (Helvetica) the reports use (others: the width of their ASCII base letter). */
     private const EXTRA = ['€' => 556, '·' => 278, '«' => 556, '»' => 556, '–' => 556, '—' => 1000, '’' => 222, '“' => 333, '”' => 333, 'º' => 365, 'ª' => 370, '²' => 333];
 
+    /** Turkish letters WinAnsi lacks, on codes it leaves empty (the fonts' /Differences). The brand fonts only have ı. */
+    private const TURKISH = ['ı' => "\x7F", 'ğ' => "\x81", 'Ğ' => "\x8D", 'ş' => "\x8F", 'Ş' => "\x90", 'İ' => "\x9D"];
+
+    private const ENCODING = '<< /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [127 /dotlessi 129 /gbreve 141 /Gbreve 143 /scedilla 144 /Scedilla 157 /Idotaccent] >>';
+
     private const STANDARD = ['regular' => ['F1', 'Helvetica'], 'bold' => ['F2', 'Helvetica-Bold'], 'italic' => ['F3', 'Helvetica-Oblique']];
 
     /** CLARTO fonts: name => [file, PostScript name, italic]. */
@@ -39,7 +44,13 @@ final class BrandPdf
         'text' => ['dmsans-400.ttf', 'DMSans-Regular', false],
         'text-bold' => ['dmsans-700.ttf', 'DMSans-Bold', false],
         'serif-italic' => ['serif-400i.ttf', 'SourceSerif4-Italic', true],
+        // Liberation Sans (OFL, Helvetica's metrics; in the image with LibreOffice): for the ğ, ş and İ the other fonts lack.
+        'sans' => [self::LIBERATION.'LiberationSans-Regular.ttf', 'LiberationSans', false],
+        'sans-bold' => [self::LIBERATION.'LiberationSans-Bold.ttf', 'LiberationSans-Bold', false],
+        'sans-italic' => [self::LIBERATION.'LiberationSans-Italic.ttf', 'LiberationSans-Italic', true],
     ];
+
+    private const LIBERATION = '/usr/share/fonts/truetype/liberation/';
 
     /** @var list<string> content stream of each page */
     private array $pages = [];
@@ -161,6 +172,7 @@ final class BrandPdf
     /** $y is the text baseline. $font: regular|bold|italic (Helvetica) or a BRAND_FONTS key. */
     public function text(float $x, float $y, string $text, string $font = 'regular', float $size = 10, string $hex = '132A27', float $spacing = 0): void
     {
+        $font = self::fallback($font, $text);
         $this->out(sprintf("BT /%s %.2F Tf %s rg %.2F Tc %.2F %.2F Td (%s) Tj ET\n", $this->fontRef($font), $size, self::rgb($hex), $spacing, $x, self::H - $y, self::escape($text)));
     }
 
@@ -208,11 +220,12 @@ final class BrandPdf
 
     public function width(string $text, string $font = 'regular', float $size = 10, float $spacing = 0): float
     {
+        $font = self::fallback($font, $text);
         $chars = mb_str_split($text);
         $spacingTotal = $spacing * max(0, count($chars) - 1);
         if (isset(self::BRAND_FONTS[$font])) {
             $widths = self::ttf($font)['widths'];
-            $bytes = (string) mb_convert_encoding(str_replace('−', '–', $text), 'Windows-1252', 'UTF-8');
+            $bytes = self::winAnsi($text);
             $units = 0;
             for ($i = 0, $n = strlen($bytes); $i < $n; $i++) {
                 $units += $widths[ord($bytes[$i])] ?? 500;
@@ -268,9 +281,9 @@ final class BrandPdf
     {
         $objects = [
             1 => '<< /Type /Catalog /Pages 2 0 R >>',
-            3 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-            4 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
-            5 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>',
+            3 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding '.self::ENCODING.' >>',
+            4 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding '.self::ENCODING.' >>',
+            5 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding '.self::ENCODING.' >>',
             6 => '<< /Title ('.self::escape($title).') /Subject ('.self::escape($subject).') /Producer (CLARTO Gestion Inmobiliaria) >>',
         ];
         $n = 7;
@@ -285,7 +298,7 @@ final class BrandPdf
             $objects[$n] = '<< /Length '.strlen($compressed).' /Length1 '.strlen($f['data'])." /Filter /FlateDecode >>\nstream\n".$compressed."\nendstream";
             $objects[$n + 1] = '<< /Type /FontDescriptor /FontName /'.$f['ps'].' /Flags '.($f['italic'] ? 96 : 32).' /FontBBox ['.implode(' ', $f['bbox']).'] /ItalicAngle '.($f['italic'] ? -12 : 0)
                 .' /Ascent '.$f['ascent'].' /Descent '.$f['descent'].' /CapHeight '.$f['cap'].' /StemV 80 /FontFile2 '.$n.' 0 R >>';
-            $objects[$n + 2] = '<< /Type /Font /Subtype /TrueType /BaseFont /'.$f['ps'].' /FirstChar 32 /LastChar 255 /Widths ['.implode(' ', $widths).'] /FontDescriptor '.($n + 1).' 0 R /Encoding /WinAnsiEncoding >>';
+            $objects[$n + 2] = '<< /Type /Font /Subtype /TrueType /BaseFont /'.$f['ps'].' /FirstChar 32 /LastChar 255 /Widths ['.implode(' ', $widths).'] /FontDescriptor '.($n + 1).' 0 R /Encoding '.self::ENCODING.' >>';
             $fonts[] = '/'.$f['ref'].' '.($n + 2).' 0 R';
             $n += 3;
         }
@@ -353,7 +366,7 @@ final class BrandPdf
             return self::$ttf[$font];
         }
         [$file, $ps, $italic] = self::BRAND_FONTS[$font];
-        $data = (string) file_get_contents(resource_path('valoraciones/fonts/'.$file));
+        $data = (string) file_get_contents(self::fontPath($file));
         $tables = [];
         $count = unpack('n', $data, 4)[1];
         for ($i = 0; $i < $count; $i++) {
@@ -410,7 +423,7 @@ final class BrandPdf
         };
         $widths = [];
         for ($c = 32; $c <= 255; $c++) {
-            $char = (string) mb_convert_encoding(chr($c), 'UTF-8', 'Windows-1252');
+            $char = array_search(chr($c), self::TURKISH, true) ?: (string) mb_convert_encoding(chr($c), 'UTF-8', 'Windows-1252');
             $widths[$c] = $scale($advance($glyphFor(mb_ord($char) ?: 32)));
         }
         $os2 = $tables['OS/2'] ?? null;
@@ -449,9 +462,37 @@ final class BrandPdf
         return sprintf('%.3F %.3F %.3F', hexdec(substr($hex, 0, 2)) / 255, hexdec(substr($hex, 2, 2)) / 255, hexdec(substr($hex, 4, 2)) / 255);
     }
 
+    /** UTF-8 to the bytes of ENCODING: WinAnsi plus the Turkish letters (WinAnsi has no minus sign: an en dash instead). */
+    private static function winAnsi(string $text): string
+    {
+        return (string) preg_replace_callback('/[ıİğĞşŞ]|[^ıİğĞşŞ]+/u',
+            fn (array $m): string => self::TURKISH[$m[0]] ?? (string) mb_convert_encoding($m[0], 'Windows-1252', 'UTF-8'), str_replace('−', '–', $text));
+    }
+
+    /**
+     * The brand fonts have no ğ, ş or İ, and PDF viewers' built-in Helvetica draws them blank (Chrome, Edge): a text with
+     * them is set in Liberation Sans, embedded. Without that file in the image, Helvetica (the letters still copy right).
+     *
+     * ponytail: Liberation is embedded whole (~0,5 MB more per PDF that needs it); subset it if that ever matters.
+     */
+    private static function fallback(string $font, string $text): string
+    {
+        if (str_starts_with($font, 'sans') || ! preg_match('/[ğĞşŞİ]/u', $text)) {
+            return $font;
+        }
+        $style = in_array($font, ['italic', 'serif-italic'], true) ? 'italic' : (in_array($font, ['regular', 'text'], true) ? 'regular' : 'bold');
+
+        return is_file(self::fontPath(self::BRAND_FONTS['sans'][0])) ? ['regular' => 'sans', 'bold' => 'sans-bold', 'italic' => 'sans-italic'][$style] : $style;
+    }
+
+    private static function fontPath(string $file): string
+    {
+        return str_starts_with($file, '/') ? $file : resource_path('valoraciones/fonts/'.$file);
+    }
+
     private static function escape(string $text): string
     {
-        $text = (string) mb_convert_encoding(str_replace('−', '–', $text), 'Windows-1252', 'UTF-8');   // WinAnsi has no minus sign
+        $text = self::winAnsi($text);
 
         return strtr($text, ['\\' => '\\\\', '(' => '\\(', ')' => '\\)', "\r" => '', "\n" => ' ']);
     }

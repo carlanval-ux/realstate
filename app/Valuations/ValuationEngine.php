@@ -262,6 +262,7 @@ final class ValuationEngine
                 $run->save();
                 $this->storePdf($request, $run);
                 $request->forceFill(['current_run_id' => $run->getKey(), 'status' => 'estimada', 'last_error' => null])->save();
+                \App\Acquisition\NurturePlan::valuedByHand($request);   // no more «sigue pendiente» WhatsApp
             });
 
             return $run->refresh();

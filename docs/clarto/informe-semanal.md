@@ -139,8 +139,12 @@ lo prepare esa semana usa estas acciones y su nombre figura en las aclaraciones 
     antiguos que sigan abiertos.
 
   Antes de generarlo, actualiza el estado de esos acuerdos en el apartado 3. Todo el texto se puede editar.
-  *Descargar PDF* y *Enviar a los socios* (por correo, con el informe en el propio correo, a todos los socios y,
+  *Enviar a los socios* (por correo, con el informe en el propio correo, a todos los socios y,
   si se ha elegido, a quien coordina; aviso por WhatsApp). Generar de nuevo y enviar piden confirmación.
+- **Descargar PDF** (cabecera, las tres vistas): selector Castellano / English / Türkçe (por defecto el idioma del usuario),
+  PDF con `BrandPdf` + `ReportChrome::header`; en inglés o turco, traducción con la IA gratuita (`WeeklyReports::translateReport`,
+  un intento, nunca el modelo de pago, guardada 2 semanas en caché) y aviso en el PDF, solo con el interruptor «Pulir y ordenar con la IA gratuita»
+  (`whatsapp_ai`) encendido (decisión del propietario); apagado o sin IA, original en castellano y aviso (también en el selector).
 - **3. Acuerdos del jueves**: qué, quién y para cuándo.
 
 ## IA

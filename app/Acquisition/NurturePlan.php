@@ -28,20 +28,34 @@ use Throwable;
  * today, consent and no opt-out, no WhatsApp received, not a CLARTO client, and the GHL contact (tags, DND, consent).
  * A missed window is skipped, never sent late. Stops Liberu sees itself (a WhatsApp received, «BAJA», the phone becoming
  * a client) cancel the plan at once and are told to GHL.
+ * The revision_* branches (WF-14, «nutrición sin valoración», orquestacion/nutricion-sin-valoracion.md §5.3 and §6) use
+ * the same clock and checks (commercial WhatsApp consent included), except: «inicio» plans WR1 and the GHL tag is
+ * «nutricion-revision».
  */
 final class NurturePlan extends Model
 {
-    /** rama => e-mail code => [WhatsApp code, working days after the e-mail] */
+    /**
+     * rama => event («inicio» or the e-mail code) => [WhatsApp code, working days after it]. The revision_* branches are
+     * the «nutrición sin valoración» (WF-14, requests left in «Revisión del equipo»): there «inicio» plans WR1 too.
+     */
     public const SLOTS = [
         'activa' => ['c2' => ['wa1', 2], 'c3' => ['wa2', 2], 'c4' => ['wa3', 2], 'c5' => ['wa4', 2]],
         'templada' => ['c2' => ['wa_t1', 3], 'c4' => ['wa_t2', 2]],
         'fria' => ['c3' => ['wa_f1', 2]],
+        'revision_activa' => ['inicio' => ['wr1', 2], 'r1' => ['wr2', 2], 'r2' => ['wr3', 2], 'r3' => ['wr4', 2]],
+        'revision_templada' => ['inicio' => ['wr1', 2], 'r2' => ['wr3_t', 3]],
+        'revision_fria' => ['inicio' => ['wr1', 2], 'r2' => ['wr_f', 3]],
     ];
+
+    /** E-mail codes GHL reports: c2…c5 (WF-03 v2) and r1…r4 (WF-14). */
+    public const EMAIL_CODES = ['c2', 'c3', 'c4', 'c5', 'r1', 'r2', 'r3', 'r4'];
 
     /** GHL tags that stop the sequence (B.3 v2 §5.2 rule 9). */
     public const STOP_TAGS = ['respondio', 'cita-agendada', 'visita-realizada', 'propietario-cliente', 'cliente-clarto', 'seguimiento-largo', 'baja-whatsapp', 'baja-email', 'no-contactar'];
 
     private const BAJA = "\nSi no desea recibir más mensajes, responda BAJA.";
+
+    private const FIRMA_TU = "\nEquipo CLARTO\nSi prefieres que no te escribamos, responde BAJA.";
 
     /**
      * Texts of annex B.3 v2 §4, approved by the owner on 21/11/2026: automated, so «Le escribimos desde CLARTO», first
@@ -56,6 +70,20 @@ final class NurturePlan extends Model
         'wa_t1' => "Hola, {nombre}. Le escribimos desde CLARTO. Como la venta de su vivienda en {zona} no es inmediata, tiene una ventaja: tiempo para saber cuánto le quedará neto. La plusvalía municipal (la paga quien vende), el IRPF si hay ganancia o la cancelación de una hipoteca se pueden calcular antes, y en algunos casos la ganancia queda exenta.\n¿Quiere que nuestro equipo de abogados y gestores le diga qué le aplicaría? Responda SÍ.".self::BAJA,
         'wa_t2' => "Hola, {nombre}. Le escribimos desde CLARTO. Para no escribirle antes de tiempo: ¿en qué mes cree que podría plantearse vender su vivienda en {zona}? Le avisaremos unas semanas antes para actualizar la valoración y preparar los papeles con calma.\nResponda con el mes (por ejemplo, «marzo») o «no lo sé».".self::BAJA,
         'wa_f1' => "Hola, {nombre}. Le escribimos desde CLARTO. Una nota sobre la valoración de su vivienda en {zona}: es una foto de hoy. Los precios se mueven, así que si algún día piensa vender, conviene actualizarla; puede pedirla de nuevo en clarto.es cuando quiera.\n¿Le surgió alguna duda al leer el informe? Escríbanos y se la resolvemos.".self::BAJA,
+
+        // Nutrición sin valoración (nutricion-sin-valoracion.md §3.1, de tú). «code:motivo_codigo» is the variant for that
+        // review reason (no_vivienda, catastro_foral); otherwise the base text. Visit offered everywhere (owner, 10/12/2026).
+        'wr1' => "Hola, {nombre}. Te escribimos desde CLARTO por la valoración de tu inmueble en {zona} (ref. {referencia}).\nPara prepararla a mano nos ayudan dos cosas: la referencia catastral (viene en el recibo del IBI; basta con copiar el número, no hace falta el recibo) y 4 o 5 fotos de la vivienda.\n¿Nos las mandas por aquí cuando puedas?".self::FIRMA_TU,
+        'wr1:no_vivienda' => "Hola, {nombre}. Te escribimos desde CLARTO por la valoración de tu inmueble en {zona} (ref. {referencia}).\nUn local o un terreno no se valora como un piso. Para hacerlo a mano nos ayudan la referencia catastral (viene en el recibo del IBI; basta con el número), los metros aproximados y unas fotos.\n¿Nos lo mandas por aquí cuando puedas?".self::FIRMA_TU,
+        'wr1:catastro_foral' => "Hola, {nombre}. Te escribimos desde CLARTO por la valoración de tu inmueble en {zona} (ref. {referencia}).\nTu zona tiene catastro foral y no podemos consultarlo de forma automática. Nos ayudan la referencia del inmueble que aparece en el recibo de la contribución (basta con el número) y 4 o 5 fotos.\n¿Nos las mandas por aquí cuando puedas?".self::FIRMA_TU,
+        'wr2' => "Hola, {nombre}. Te escribimos desde CLARTO. La forma más fiable de tener la cifra de tu vivienda en {zona} es que un asesor nuestro vaya a verla: mira el estado real, la luz y el edificio, y después recibes la valoración por escrito. Es gratis y no te compromete a nada.\nSi te encaja, elige día aquí: {enlace_cita}".self::FIRMA_TU,
+        'wr2:no_vivienda' => "Hola, {nombre}. Te escribimos desde CLARTO. La forma más fiable de tener la cifra de tu inmueble en {zona} es que un asesor nuestro vaya a verlo: mira el estado real, el acceso y la superficie útil, y después recibes la valoración por escrito. Es gratis y no te compromete a nada.\nSi te encaja, elige día aquí: {enlace_cita}".self::FIRMA_TU,
+        'wr3' => "Hola, {nombre}. Te escribimos desde CLARTO. Tu valoración en {zona} sigue pendiente y no queremos dejarla a medias. ¿Qué te viene mejor?\n1. Que te llamemos.\n2. Que vayamos a ver la vivienda.\nResponde 1 o 2. Y si ahora no es el momento, responde MÁS ADELANTE.".self::FIRMA_TU,
+        'wr3:no_vivienda' => "Hola, {nombre}. Te escribimos desde CLARTO. Tu valoración en {zona} sigue pendiente y no queremos dejarla a medias. ¿Qué te viene mejor?\n1. Que te llamemos.\n2. Que vayamos a ver el inmueble.\nResponde 1 o 2. Y si ahora no es el momento, responde MÁS ADELANTE.".self::FIRMA_TU,
+        'wr3_t' => "Hola, {nombre}. Te escribimos desde CLARTO. Como no tienes prisa por vender tu inmueble en {zona}, podemos preparar tu valoración cuando mejor te venga, para que esté al día cuando vayas a decidir.\n¿En qué mes crees que te lo plantearás? Responde con el mes (por ejemplo, «marzo») o «no lo sé».".self::FIRMA_TU,
+        'wr4' => "Hola, {nombre}. Te escribimos desde CLARTO. No queremos insistir: si ahora no es momento de vender tu vivienda en {zona}, lo entendemos. Guardamos tu solicitud (ref. {referencia}) y la retomamos cuando nos digas.\n¿Qué prefieres? Responde VISITA si quieres que la veamos ya, o MÁS ADELANTE.".self::FIRMA_TU,
+        'wr4:no_vivienda' => "Hola, {nombre}. Te escribimos desde CLARTO. No queremos insistir: si ahora no es momento de vender tu inmueble en {zona}, lo entendemos. Guardamos tu solicitud (ref. {referencia}) y la retomamos cuando nos digas.\n¿Qué prefieres? Responde VISITA si quieres que lo veamos ya, o MÁS ADELANTE.".self::FIRMA_TU,
+        'wr_f' => "Hola, {nombre}. Te escribimos desde CLARTO. Sabemos que de momento solo quieres conocer el valor de tu inmueble en {zona}. Para eso no hace falta visita: con la referencia catastral (está en el recibo del IBI) y unas fotos podemos prepararla a mano.\n¿Nos las mandas por aquí cuando te venga bien?".self::FIRMA_TU,
     ];
 
     protected $table = 'clarto_whatsapp_nurture_plans';
@@ -82,7 +110,7 @@ final class NurturePlan extends Model
     /**
      * Webhook from GHL (L-18): inicio | correo | parada.
      *
-     * @param  array{contact_id: string, evento: string, codigo?: ?string, estado?: ?string, rama?: ?string, asesor_nombre?: ?string}  $o
+     * @param  array{contact_id: string, evento: string, codigo?: ?string, estado?: ?string, rama?: ?string, asesor_nombre?: ?string, ambito?: ?string}  $o
      * @return array{estado: string, motivo: ?string, http: int, fecha?: string}
      */
     public static function event(array $o): array
@@ -92,11 +120,18 @@ final class NurturePlan extends Model
         return Cache::lock('nutricion-wa:'.$contactId, 30)->block(10, function () use ($o, $contactId): array {
             $plan = self::query()->where('contact_id', $contactId)->where('estado', 'activo')->latest('id')->first();
             if ($o['evento'] === 'parada') {
-                $n = self::cancelFor($contactId, null, 'Parada en GHL');
+                // «nutricion-revision» removed (WF-13, ambito=revision): only the revision plan, never the normal nurture.
+                $revision = ($o['ambito'] ?? null) === 'revision' || self::isRevision($o['rama'] ?? null);
+                $n = self::cancelFor($contactId, null, 'Parada en GHL', revisionOnly: $revision);
 
                 return ['estado' => $n > 0 ? 'cancelado' : 'ignorado', 'motivo' => $n > 0 ? null : 'Sin plan activo', 'http' => 200];
             }
             if ($o['evento'] === 'inicio') {
+                // The normal nurture (valuation delivered) replaces the revision one (nutricion-sin-valoracion.md §5.5).
+                if ($plan !== null && self::isRevision($plan->rama) && ! self::isRevision($o['rama'])) {
+                    self::cancelFor($contactId, null, 'Pasa a nutrición normal', revisionOnly: true);
+                    $plan = null;
+                }
                 if ($plan !== null) {
                     return ['estado' => 'ignorado', 'motivo' => 'Ya hay un plan activo (segunda vivienda: no se reinicia)', 'http' => 200];
                 }
@@ -105,13 +140,14 @@ final class NurturePlan extends Model
                 if ($request === null || $phone === null) {
                     return ['estado' => 'rechazado', 'motivo' => 'El contacto no tiene una solicitud de valoración con móvil en Liberu', 'http' => 422];
                 }
-                self::query()->create([
+                $plan = self::query()->create([
                     'team_id' => $request->team_id, 'contact_id' => $contactId, 'valuation_request_id' => $request->getKey(), 'phone' => $phone,
                     'rama' => $o['rama'], 'asesor_nombre' => filled($o['asesor_nombre'] ?? null) ? mb_substr(trim((string) $o['asesor_nombre']), 0, 80) : null,
                     'estado' => 'activo', 'started_at' => now(), 'eventos' => [['evento' => 'inicio', 'rama' => $o['rama'], 'fecha' => now()->toIso8601String()]],
                 ]);
+                $slot = self::schedule($plan, 'inicio');   // revision_*: WR1 two working days later
 
-                return ['estado' => 'programado', 'motivo' => null, 'http' => 200];
+                return ['estado' => 'programado', 'motivo' => null, 'http' => 200] + ($slot ? ['fecha' => $slot->send_after->timezone(self::tz())->format('Y-m-d H:i')] : []);
             }
             // correo
             if ($plan === null) {
@@ -122,37 +158,70 @@ final class NurturePlan extends Model
                 $plan->eventos = [...(array) $plan->eventos, ['evento' => 'correo', 'codigo' => $codigo, 'estado' => $o['estado'] ?? 'enviado', 'fecha' => now()->toIso8601String()]];
                 $plan->save();
             }
-            [$wa, $days] = self::SLOTS[$plan->rama][$codigo] ?? [null, 0];
-            if ($wa === null) {
+            $slot = self::schedule($plan, $codigo);
+            if ($slot === null) {
                 return ['estado' => 'ignorado', 'motivo' => "Sin WhatsApp tras {$codigo} en la rama {$plan->rama}", 'http' => 200];
             }
-            $when = self::isTestPhone($plan->phone)   // test mode: one «working day» = N minutes, no window
-                ? ['send_after' => now()->addMinutes($days * max(1, (int) config('valoraciones.nutricion_whatsapp.prueba_minutos', 2))), 'window_end' => now()->addMinutes($days * max(1, (int) config('valoraciones.nutricion_whatsapp.prueba_minutos', 2)) + 30)]
-                : self::window(self::workingDaysAfter(self::today(), $days));
-            $slot = $plan->slots()->where('codigo', $wa)->first() ?? $plan->slots()->create(['codigo' => $wa, 'evento' => $codigo, 'estado' => 'programado'] + $when);
 
             return ['estado' => 'programado', 'motivo' => null, 'http' => 200, 'fecha' => $slot->send_after->timezone(self::tz())->format('Y-m-d H:i')];
         });
     }
 
+    /** The WhatsApp that follows $event in the plan's branch (once), or null when none does. */
+    private static function schedule(self $plan, string $event): ?NurtureSlot
+    {
+        [$wa, $days] = self::SLOTS[$plan->rama][$event] ?? [null, 0];
+        if ($wa === null) {
+            return null;
+        }
+        $when = self::isTestPhone($plan->phone)   // test mode: one «working day» = N minutes, no window
+            ? ['send_after' => now()->addMinutes($days * max(1, (int) config('valoraciones.nutricion_whatsapp.prueba_minutos', 2))), 'window_end' => now()->addMinutes($days * max(1, (int) config('valoraciones.nutricion_whatsapp.prueba_minutos', 2)) + 30)]
+            : self::window(self::workingDaysAfter(self::today(), $days));
+
+        return $plan->slots()->where('codigo', $wa)->first() ?? $plan->slots()->create(['codigo' => $wa, 'evento' => $event, 'estado' => 'programado'] + $when);
+    }
+
+    /** «Nutrición sin valoración» branch (revision_activa|revision_templada|revision_fria). */
+    public static function isRevision(?string $rama): bool
+    {
+        return str_starts_with((string) $rama, 'revision_');
+    }
+
     /** Cancels the active plans of a GHL contact and/or phone. Returns how many. Tags «cliente-clarto» when asked (L-20). */
-    public static function cancelFor(?string $contactId, ?string $phone, string $reason, bool $tagClient = false): int
+    public static function cancelFor(?string $contactId, ?string $phone, string $reason, bool $tagClient = false, bool $revisionOnly = false): int
     {
         if ($contactId === null && $phone === null) {
             return 0;
         }
         $plans = self::query()->where('estado', 'activo')->where(fn ($q) => $q
             ->when($contactId !== null, fn ($q) => $q->orWhere('contact_id', $contactId))
-            ->when($phone !== null, fn ($q) => $q->orWhere('phone', $phone)))->get();
+            ->when($phone !== null, fn ($q) => $q->orWhere('phone', $phone)))
+            ->when($revisionOnly, fn ($q) => $q->whereIn('rama', array_filter(array_keys(self::SLOTS), self::isRevision(...))))->get();
         foreach ($plans as $plan) {
-            $plan->fill(['estado' => 'cancelado', 'motivo' => $reason, 'ended_at' => now()])->save();
-            $plan->slots()->where('estado', 'programado')->update(['estado' => 'cancelado', 'motivo' => $reason, 'updated_at' => now()]);
+            $plan->cancel($reason);
             if ($tagClient) {
                 self::tagClient($plan->contact_id);
             }
         }
 
         return $plans->count();
+    }
+
+    /** «Valorar a mano» (nutricion-sin-valoracion.md §5.3.7): the request has a figure, its revision plan stops at once. */
+    public static function valuedByHand(ValuationRequest $request): int
+    {
+        $plans = self::query()->where('valuation_request_id', $request->getKey())->where('estado', 'activo')->get()->filter(fn (self $p): bool => self::isRevision($p->rama));
+        foreach ($plans as $plan) {
+            $plan->cancel('Valorada a mano por el equipo');
+        }
+
+        return $plans->count();
+    }
+
+    private function cancel(string $reason): void
+    {
+        $this->fill(['estado' => 'cancelado', 'motivo' => $reason, 'ended_at' => now()])->save();
+        $this->slots()->where('estado', 'programado')->update(['estado' => 'cancelado', 'motivo' => $reason, 'updated_at' => now()]);
     }
 
     /**
@@ -298,7 +367,9 @@ final class NurturePlan extends Model
                 return $skip('Ya hay tres mensajes esta semana');
             }
         }
-        // 5. Consent and opt-out.
+        // 5. Consent and opt-out. Revision branches too (owner, 10/12/2026, second decision): the box «comunicaciones
+        // comerciales vinculadas a esta solicitud» is stored in the same commercial consent fields and is required.
+        $revision = self::isRevision($plan->rama);
         if (($request->consent['comercial']['whatsapp'] ?? false) !== true) {
             return $cancel('Sin consentimiento comercial por WhatsApp');
         }
@@ -328,7 +399,7 @@ final class NurturePlan extends Model
         }
         $tags = array_map('strval', (array) ($contact['tags'] ?? []));
         $stop = match (true) {
-            ! in_array('nutricion-activa', $tags, true) || ! in_array('valoracion-gratuita', $tags, true) => 'Ya no está en la nutrición (GHL)',
+            ! in_array($revision ? 'nutricion-revision' : 'nutricion-activa', $tags, true) || ! in_array('valoracion-gratuita', $tags, true) => 'Ya no está en la nutrición (GHL)',
             array_intersect(self::STOP_TAGS, $tags) !== [] => 'Parada en GHL: '.implode(', ', array_intersect(self::STOP_TAGS, $tags)),
             ($contact['dnd'] ?? false) === true || ($contact['dndSettings']['WhatsApp']['status'] ?? null) === 'active' => 'No molestar en GHL',
             $ghl->value($contact, 'contact', 'consentimiento_comercial_whatsapp') !== 'Sí' => 'Sin consentimiento comercial por WhatsApp en GHL',
@@ -359,15 +430,22 @@ final class NurturePlan extends Model
 
     public static function text(string $code, self $plan, ValuationRequest $request): string
     {
-        $template = (string) (config('valoraciones.nutricion_whatsapp.textos.'.$code) ?: self::TEXTS[$code]);
+        // A variant for the review reason («wr1:no_vivienda») wins over the base text; config overrides either by key.
+        $variant = $code.':'.(((array) $request->currentRun?->result)['codigo'] ?? '');
+        $template = (string) (config('valoraciones.nutricion_whatsapp.textos.'.$variant) ?: (self::TEXTS[$variant] ?? null)
+            ?: config('valoraciones.nutricion_whatsapp.textos.'.$code) ?: self::TEXTS[$code]);
+        // The calendar behind val_enlace_cita; without one (owner, 21/11/2026) the visit is arranged in this same chat.
         $booking = $request->bookingUrl('whatsapp-nutricion');
-        if ($booking === null) {   // no calendars (owner, 21/11/2026): the visit is arranged in this same chat
-            $template = str_replace('Si le encaja, elija día aquí: {enlace_cita}', 'Si le encaja, responda VISITA y acordamos el día con usted.', $template);
+        if ($booking === null) {
+            $template = str_replace(
+                ['Si le encaja, elija día aquí: {enlace_cita}', 'Si te encaja, elige día aquí: {enlace_cita}'],
+                ['Si le encaja, responda VISITA y acordamos el día con usted.', 'Si te encaja, responde VISITA y acordamos el día contigo.'], $template);
         }
 
         return strtr($template, [
             '{nombre}' => strtok(trim((string) ($request->contact['nombre'] ?? '')), ' ') ?: '',
             '{zona}' => $request->municipality(),
+            '{referencia}' => (string) $request->reference,
             '{enlace_cita}' => (string) $booking,
         ]);
     }

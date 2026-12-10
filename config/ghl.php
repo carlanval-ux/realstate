@@ -43,6 +43,8 @@ return [
         'nif' => env('GHL_CONTACT_FIELD_NIF'),
         'idioma' => env('GHL_CONTACT_FIELD_IDIOMA'),
         'canal_preferido' => env('GHL_CONTACT_FIELD_CANAL'),
+        // Found by its key «contact.val_motivo» once created in GHL; the id here only if the key differs.
+        'val_motivo' => env('GHL_CONTACT_FIELD_VAL_MOTIVO'),
     ]),
 
     // Hours the key → id map of custom fields is cached.

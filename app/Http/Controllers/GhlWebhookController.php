@@ -96,8 +96,9 @@ final class GhlWebhookController
     }
 
     /**
-     * L-18 (B.3 v2 §5.5): WF-03 v2 / WF-13 drive the WhatsApp nurture Liberu sends. Custom data: evento
-     * (inicio|correo|parada), codigo (c2…c5), estado (enviado|sin_correo), rama (activa|templada|fria), asesor_nombre.
+     * L-18 (B.3 v2 §5.5): WF-03 v2 / WF-14 / WF-13 drive the WhatsApp nurture Liberu sends. Custom data: evento
+     * (inicio|correo|parada), codigo (c2…c5, r1…r4), estado (enviado|sin_correo), rama (activa|templada|fria|
+     * revision_activa|revision_templada|revision_fria), asesor_nombre, ambito (revision: a «parada» for the revision plan only).
      */
     public function nurture(Request $request): JsonResponse
     {
@@ -108,14 +109,16 @@ final class GhlWebhookController
         $data = [
             'contact_id' => (string) ($request->input('contact_id') ?? $request->input('contactId') ?? $request->input('contact.id') ?? $in('contact_id') ?? ''),
             'evento' => (string) $in('evento'), 'codigo' => $in('codigo'), 'estado' => $in('estado'), 'rama' => $in('rama'), 'asesor_nombre' => $in('asesor_nombre'),
+            'ambito' => $in('ambito'),
         ];
         $validator = Validator::make($data, [
             'contact_id' => ['required', 'regex:/^[A-Za-z0-9_-]{6,64}$/'],
             'evento' => ['required', Rule::in(['inicio', 'correo', 'parada'])],
             'rama' => ['required_if:evento,inicio', 'nullable', Rule::in(array_keys(\App\Acquisition\NurturePlan::SLOTS))],
-            'codigo' => ['required_if:evento,correo', 'nullable', Rule::in(['c2', 'c3', 'c4', 'c5'])],
+            'codigo' => ['required_if:evento,correo', 'nullable', Rule::in(\App\Acquisition\NurturePlan::EMAIL_CODES)],
             'estado' => ['nullable', Rule::in(['enviado', 'sin_correo'])],
             'asesor_nombre' => ['nullable', 'string', 'max:80'],
+            'ambito' => ['nullable', Rule::in(['revision'])],
         ]);
         if ($validator->fails()) {
             return response()->json(['estado' => 'rechazado', 'motivo' => $validator->errors()->first()], 422);
