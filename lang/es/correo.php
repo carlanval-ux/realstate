@@ -8,6 +8,7 @@ return [
     'confirmar_texto' => 'Se enviará como «:c».',
     'ver_html' => 'Ver la versión con formato',
     'adjunto_omitido' => 'no guardado (más de 20 MB)',
+    'adjunto' => ['ver' => 'Ver aquí', 'descargar' => 'Descargar'],
     'bandeja' => ['revisar' => 'Pendiente de revisar', 'entrada' => 'Entrada', 'enrutado' => 'Enrutados', 'archivo' => 'Archivo', 'mios' => 'Asignados a mí', 'papelera' => 'Papelera'],
     'categoria' => [
         'solicitud' => 'Respuesta a solicitud de inmueble', 'propietario' => 'Propietario / valoración', 'colaborador' => 'Colaborador',

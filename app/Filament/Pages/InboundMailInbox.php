@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Http\Controllers\InboundMailAttachmentController;
 use App\InboundMail\InboundMail;
 use App\InboundMail\InboundMailAccess;
 use App\InboundMail\InboundMailRule;
@@ -397,16 +398,41 @@ final class InboundMailInbox extends Page implements HasTable
         }
     }
 
+    /**
+     * One attachment: a PDF or an image opens in the panel when its row is unfolded (loaded only then); everything can
+     * also be downloaded. One not stored (over the size limit) is only named.
+     *
+     * @param  array{name: string, type?: string|null, size: int, path: ?string}  $file
+     */
+    private static function attachment(InboundMail $mail, array $file, int $index): string
+    {
+        $e = fn (?string $s) => e((string) $s);
+        $label = '📎 '.$e($file['name']).' ('.number_format($file['size'] / 1024, 0, ',', '.').' KB)';
+        if (! $file['path']) {
+            return '<p>'.$label.' — '.__('correo.adjunto_omitido').'</p>';
+        }
+        $url = route('clarto.correo.adjunto', ['mail' => $mail->getKey(), 'index' => $index]);
+        $download = '<a class="underline" href="'.$e($url.'?descargar=1').'">'.__('correo.adjunto.descargar').'</a>';
+        $type = InboundMailAttachmentController::inlineType($file);
+        if ($type === null) {
+            return '<p>'.$label.' · '.$download.'</p>';
+        }
+        $view = $type === 'application/pdf'
+            ? '<iframe src="'.$e($url).'" title="'.$e($file['name']).'" loading="lazy" style="width:100%;height:75vh;border:0;background:#fff"></iframe>'
+            : '<img src="'.$e($url).'" alt="'.$e($file['name']).'" loading="lazy" style="max-width:100%;height:auto;margin:auto">';
+
+        return '<details class="rounded border"><summary class="cursor-pointer p-2">'.$label.' · <span class="underline">'.__('correo.adjunto.ver').'</span></summary>'
+            .'<div class="border-t p-2 space-y-2">'.$view.'<p class="text-right">'.$download.'</p></div></details>';
+    }
+
     /** Body and attachments: text, and the sanitised HTML in a sandboxed frame (no scripts, no remote images). */
     private static function preview(InboundMail $mail): HtmlString
     {
         $e = fn (?string $s) => e((string) $s);
-        $files = collect((array) $mail->attachments)->map(fn (array $a, int $i) => $a['path']
-            ? '<a class="underline" href="'.$e(route('clarto.correo.adjunto', ['mail' => $mail->getKey(), 'index' => $i])).'">'.$e($a['name']).'</a> ('.number_format($a['size'] / 1024, 0, ',', '.').' KB)'
-            : $e($a['name']).' — '.__('correo.adjunto_omitido'))->implode(' · ');
+        $files = collect((array) $mail->attachments)->map(fn (array $a, int $i) => self::attachment($mail, $a, $i))->implode('');
         $html = '<div class="text-sm space-y-3"><p><strong>'.__('correo.campo.de').':</strong> '.$e($mail->sender()).'<br><strong>'.__('correo.campo.para').':</strong> '.$e($mail->to)
             .'<br><strong>'.__('correo.campo.fecha').':</strong> '.$e($mail->sent_at?->timezone('Europe/Madrid')->format('d/m/Y H:i')).'</p>'
-            .($files !== '' ? '<p><strong>'.__('correo.campo.adjuntos').':</strong> '.$files.'</p>' : '')
+            .($files !== '' ? '<div class="space-y-2"><p><strong>'.__('correo.campo.adjuntos').':</strong></p>'.$files.'</div>' : '')
             .($mail->assigned_to ? '<p><strong>'.__('correo.campo.asignado').':</strong> '.$e($mail->assignee?->name)
                 .' · '.$e($mail->assigned_at?->timezone('Europe/Madrid')->format('d/m/Y H:i')).($mail->assignment_note ? ' — «'.$e($mail->assignment_note).'»' : '').'</p>' : '')
             .'<pre style="white-space:pre-wrap;font-family:inherit" class="rounded border p-3">'.$e($mail->text_body).'</pre>';

@@ -10,6 +10,7 @@ use App\Filament\Pages\InboundMailInbox;
 use App\Filament\Pages\InboundMailSettingsPage;
 use App\Filament\Widgets\InboundMailPendingStats;
 use App\Filament\Widgets\InboundMailPendingTable;
+use App\Http\Controllers\InboundMailAttachmentController;
 use App\InboundMail\ImapMailbox;
 use App\InboundMail\InboundMail;
 use App\InboundMail\InboundMailAccess;
@@ -336,6 +337,7 @@ final class TestInboundMail extends Command
         $outsider = $this->user('Admin Ajeno Ficticio', $other, 'admin');
         $this->check('otra empresa no ve el correo entrante ni sus adjuntos', ! InboundMailAccess::canView($outsider, $teamId) && $this->get(route('clarto.correo.adjunto', ['mail' => $amb->getKey(), 'index' => 0], false), $outsider) === 404);
         $this->check('el equipo con permiso descarga el adjunto', InboundMailAccess::canReadContent($staff, $teamId) && $this->get(route('clarto.correo.adjunto', ['mail' => $amb->getKey(), 'index' => 0], false), $staff) === 200);
+        $this->attachmentViewer($amb, $staff);
         $viewer = $this->user('Recepción Ficticia', $team, 'staff');
         // The real «staff» role may already hold correo.* (granted from the panel): start it without them (rolled back).
         $staffRole = DB::table('roles')->where(['team_id' => $teamId, 'name' => 'staff'])->value('id');
@@ -813,6 +815,31 @@ final class TestInboundMail extends Command
             'name' => $name, 'email' => 'prueba-correo-'.bin2hex(random_bytes(5)).'@example.com', 'password' => bcrypt(bin2hex(random_bytes(16))),
             'locale' => 'es', 'email_verified_at' => now(),
         ]));
+    }
+
+    /** A PDF or an image opens inside the panel; anything else (whatever the sender declares) is only downloaded. */
+    private function attachmentViewer(InboundMail $mail, User $staff): void
+    {
+        $url = route('clarto.correo.adjunto', ['mail' => $mail->getKey(), 'index' => 0], false);
+        Auth::login($staff);
+        $inline = app(HttpKernel::class)->handle(Request::create($url, 'GET'));
+        $download = app(HttpKernel::class)->handle(Request::create($url.'?descargar=1', 'GET'));
+        $preview = (string) (new \ReflectionMethod(InboundMailInbox::class, 'preview'))->invoke(null, $mail);
+        Auth::logout();
+        $this->check('adjunto PDF: se ve dentro del panel (en línea, enmarcable solo por el panel) y se puede descargar',
+            $inline->getStatusCode() === 200 && str_starts_with((string) $inline->headers->get('Content-Disposition'), 'inline')
+            && $inline->headers->get('Content-Type') === 'application/pdf' && $inline->headers->get('X-Frame-Options') === 'SAMEORIGIN'
+            && str_starts_with((string) $download->headers->get('Content-Disposition'), 'attachment') && $download->headers->get('Content-Type') === 'application/octet-stream',
+            json_encode([$inline->headers->get('Content-Disposition'), $inline->headers->get('Content-Type'), $inline->headers->get('X-Frame-Options'), $download->headers->get('Content-Disposition')]));
+        $this->check('al ver el correo, el PDF sale en un visor desplegable y con enlace de descarga',
+            str_contains($preview, '<iframe src="'.e(url($url)).'"') && str_contains($preview, e(url($url).'?descargar=1')), $preview);
+        $this->check('solo PDF e imágenes se muestran: HTML, SVG o un tipo genérico con otra extensión se descargan',
+            InboundMailAttachmentController::inlineType(['name' => 'foto.JPG', 'type' => 'image/jpeg; name=foto.JPG']) === 'image/jpeg'
+            && InboundMailAttachmentController::inlineType(['name' => 'plano.pdf', 'type' => 'application/octet-stream']) === 'application/pdf'
+            && InboundMailAttachmentController::inlineType(['name' => 'factura.pdf', 'type' => 'text/html']) === null
+            && InboundMailAttachmentController::inlineType(['name' => 'logo.svg', 'type' => 'image/svg+xml']) === null
+            && InboundMailAttachmentController::inlineType(['name' => 'pagina.html', 'type' => 'application/octet-stream']) === null
+            && InboundMailAttachmentController::inlineType(['name' => 'contrato.docx', 'type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']) === null);
     }
 
     private function get(string $uri, User $user): int

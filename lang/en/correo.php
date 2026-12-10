@@ -8,6 +8,7 @@ return [
     'confirmar_texto' => 'It will be routed as «:c».',
     'ver_html' => 'Show the formatted version',
     'adjunto_omitido' => 'not stored (over 20 MB)',
+    'adjunto' => ['ver' => 'View here', 'descargar' => 'Download'],
     'bandeja' => ['revisar' => 'To review', 'entrada' => 'Inbox', 'enrutado' => 'Routed', 'archivo' => 'Archive', 'mios' => 'Assigned to me', 'papelera' => 'Trash'],
     'categoria' => [
         'solicitud' => 'Reply to a property request', 'propietario' => 'Owner / valuation', 'colaborador' => 'Collaborator',
