@@ -495,10 +495,31 @@ final class GhlValuationSync
                 'val_informe_url' => $this->reportLink['url'] ?? null,
                 'val_informe_caduca' => $this->reportLink['caduca'] ?? null,
                 'val_enlace_cita' => $request->visitUrl('correo1'),
+                'val_motivo' => self::motivo($request),
             ];
         }
 
         return $values;
+    }
+
+    /**
+     * val_motivo (nutrición sin valoración §5.2, WF-14: R2 paragraph and R1 foral variant): Zona | No vivienda | Foral |
+     * Otro for a request in review or error; '' clears it once the request has a figure.
+     */
+    public static function motivo(ValuationRequest $request): string
+    {
+        $run = $request->currentRun;
+        if (! in_array($run?->status ?? $request->status, ['revision', 'error'], true)) {
+            return '';
+        }
+        $code = ((array) $run?->result)['codigo'] ?? null;
+
+        return match (true) {
+            in_array($code, ValuationDelivery::NO_DATA_CODES, true) => 'Zona',   // sin_datos_zona, zona_no_representativa, sin_datos, sin_datos_autorizados
+            $code === 'no_vivienda' => 'No vivienda',
+            $code === 'catastro_foral' => 'Foral',
+            default => 'Otro',
+        };
     }
 
     /** L-14 (captacion.md §6): Caliente / Templado / Frío from the selling horizon and the market situation. */

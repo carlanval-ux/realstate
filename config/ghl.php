@@ -43,6 +43,8 @@ return [
         'nif' => env('GHL_CONTACT_FIELD_NIF'),
         'idioma' => env('GHL_CONTACT_FIELD_IDIOMA'),
         'canal_preferido' => env('GHL_CONTACT_FIELD_CANAL'),
+        // Found by its key «contact.val_motivo» once created in GHL; the id here only if the key differs.
+        'val_motivo' => env('GHL_CONTACT_FIELD_VAL_MOTIVO'),
         // Box (b) of the valuation form (10/12/2026). Found by key like the rest; until it exists in GHL it is skipped.
         'consentimiento_comercial_general' => env('GHL_CONTACT_FIELD_CONSENTIMIENTO_COMERCIAL_GENERAL'),
         'consentimiento_comercial_general_fecha' => env('GHL_CONTACT_FIELD_CONSENTIMIENTO_COMERCIAL_GENERAL_FECHA'),

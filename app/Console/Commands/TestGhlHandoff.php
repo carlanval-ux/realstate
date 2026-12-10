@@ -580,6 +580,161 @@ final class TestGhlHandoff extends Command
             $early === 0 && $sent($testPhone) === 1 && str_starts_with((string) ($real['fecha'] ?? ''), '2027-01-05 1'));
         config(['valoraciones.nutricion_whatsapp.prueba_telefonos' => []]);
         \Illuminate\Support\Carbon::setTestNow();
+
+        $this->nutricionRevision($team, $closures);
+    }
+
+    /**
+     * Nutrición sin valoración (orquestacion/nutricion-sin-valoracion.md §5.3, §6): revision_* branches started by WF-14,
+     * WR1 planned by «inicio», sent without commercial consent, opt-outs and pace rules kept, variants by review reason,
+     * and no clash with the normal nurture.
+     */
+    private function nutricionRevision(\Liberu\Foundation\Organizations\Models\Team $team, \Closure $closures): void
+    {
+        $P = \App\Acquisition\NurturePlan::class;
+        $tz = 'Europe/Madrid';
+        $at = fn (string $local) => \Illuminate\Support\Carbon::setTestNow(\Illuminate\Support\Carbon::parse($local, $tz)->timezone(config('app.timezone')));
+        $hook = fn (string $contactId, array $data) => json_decode((string) app(Kernel::class)->handle(Request::create('/api/v1/ghl/nutricion', 'POST', [], [], [], [
+            'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], json_encode(['contact_id' => $contactId, 'customData' => ['clarto_secreto' => 'secreto-webhook', ...$data]])))->getContent(), true);
+        $run = function (int $times = 12) use ($P): void {
+            for ($i = 0; $i < $times; $i++) {
+                $P::runDue();
+            }
+        };
+        $n = 10;
+        // A request left in review with that reason code; WF-14 tags the contact «nutricion-revision».
+        $lead = function (string $codigo = 'discrepancia', array $commercial = ['email' => true, 'whatsapp' => true]) use ($team, &$n): array {
+            $n++;
+            $phone = '+346002000'.$n;
+            $r = $this->valuationRequest($team, ['direccion_confirmada' => 'CL REVISION '.$n, 'municipio' => 'SAGUNTO / SAGUNT', 'codigo_postal' => '46520', 'tipo' => 'piso'],
+                ['plazo_venta' => 'menos_3m', 'email' => "prueba.revision{$n}@example.com", 'telefono' => $phone], [], $commercial, 'revision');
+            $r->currentRun->forceFill(['result' => ['codigo' => $codigo]])->save();
+            (new \App\Valuations\GhlValuationSync)->sync($r->refresh());
+            $id = (string) $r->refresh()->ghl_contact_id;
+            $this->contacts[$id]['tags'][] = 'nutricion-revision';
+
+            return [$id, $phone, $r];
+        };
+        $slot = fn (string $contactId, string $code) => \App\Acquisition\NurtureSlot::query()->whereHas('plan', fn ($q) => $q->where('contact_id', $contactId))->where('codigo', $code)->latest('id')->first();
+        $plan = fn (string $id) => $P::query()->where('contact_id', $id)->latest('id')->first();
+        $texts = fn (string $phone): array => array_values(array_map(fn (array $b): string => (string) ($b['text'] ?? ''), array_filter($this->wahaSends, fn (array $b): bool => ($b['chatId'] ?? '') === ltrim($phone, '+').'@c.us')));
+        $field = fn (string $id, string $key) => collect($this->contacts[$id]['customFields'] ?? [])->firstWhere('id', 'cf-'.$key)['value'] ?? null;
+        $in = fn (string $phone, string $body) => \App\Models\Communication::query()->create(['team_id' => $team->getKey(), 'channel' => 'whatsapp', 'direction' => \App\Models\Communication::IN,
+            'phone' => $phone, 'body' => $body, 'status' => 'recibido', 'idempotency_key' => 'in:prueba:'.\Illuminate\Support\Str::uuid(), 'provider_id' => (string) \Illuminate\Support\Str::uuid(), 'sent_at' => now()]);
+
+        // Monday 1/2/2027: WF-14 starts each branch.
+        $at('2027-02-01 10:31');
+        [$a, $phoneA, $ra] = $lead();
+        [$nv, $nvPhone] = $lead('no_vivienda');
+        [$tm, $tmPhone] = $lead('sin_datos_zona');
+        [$fr] = $lead('catastro_foral');
+        $ia = $hook($a, ['evento' => 'inicio', 'rama' => 'revision_activa']);
+        $hook($nv, ['evento' => 'inicio', 'rama' => 'revision_activa']);
+        $it = $hook($tm, ['evento' => 'inicio', 'rama' => 'revision_templada']);
+        $if = $hook($fr, ['evento' => 'inicio', 'rama' => 'revision_fria']);
+        $window = '/^2027-02-03 (17:[3-5][0-9]|18:[0-2][0-9])$/';
+        $this->check('Sin valoración · inicio de revision_activa, revision_templada y revision_fria: plan creado y WR1 a +2 DL (miércoles 3/2, 17:30–18:30)',
+            preg_match($window, (string) ($ia['fecha'] ?? '')) === 1 && preg_match($window, (string) ($it['fecha'] ?? '')) === 1 && preg_match($window, (string) ($if['fecha'] ?? '')) === 1
+            && $plan($a)?->rama === 'revision_activa' && $plan($tm)?->rama === 'revision_templada' && $plan($fr)?->rama === 'revision_fria' && $slot($fr, 'wr1')?->evento === 'inicio');
+        $this->check('Sin valoración · val_motivo en GHL según motivo_codigo: Otro, No vivienda, Zona, Foral',
+            [$field($a, 'val_motivo'), $field($nv, 'val_motivo'), $field($tm, 'val_motivo'), $field($fr, 'val_motivo')] === ['Otro', 'No vivienda', 'Zona', 'Foral']);
+        $rt = $hook($tm, ['evento' => 'correo', 'codigo' => 'r1', 'estado' => 'enviado']);
+        $t2 = $hook($tm, ['evento' => 'correo', 'codigo' => 'r2', 'estado' => 'enviado']);
+        $f2 = $hook($fr, ['evento' => 'correo', 'codigo' => 'r2', 'estado' => 'enviado']);
+        $this->check('Sin valoración · Templada: R1 sin WhatsApp, R2 → WR3-T a +3 DL; Fría: R2 → WR-F a +3 DL',
+            ($rt['estado'] ?? '') === 'ignorado' && str_starts_with((string) ($t2['fecha'] ?? ''), '2027-02-04 1') && $slot($tm, 'wr3_t') !== null
+            && str_starts_with((string) ($f2['fecha'] ?? ''), '2027-02-04 1') && $slot($fr, 'wr_f') !== null);
+
+        // Opt-outs: «BAJA» before WF-14 starts, «BAJA» after, DND in GHL. Pace: another message that day.
+        [$bj, $bjPhone] = $lead();
+        $in($bjPhone, 'BAJA');
+        $closures();   // the opt-out runs after commit (local block + DND in GHL)
+        $at('2027-02-01 10:35');
+        $hook($bj, ['evento' => 'inicio', 'rama' => 'revision_activa']);
+        [$bj2, $bj2Phone] = $lead();
+        $hook($bj2, ['evento' => 'inicio', 'rama' => 'revision_activa']);
+        $in($bj2Phone, 'Baja');
+        $closures();
+        [$dn, $dnPhone] = $lead();
+        $hook($dn, ['evento' => 'inicio', 'rama' => 'revision_activa']);
+        $this->contacts[$dn]['dndSettings']['WhatsApp'] = ['status' => 'active', 'message' => 'Puesto a mano'];
+        [$busy, $busyPhone] = $lead();
+        $hook($busy, ['evento' => 'inicio', 'rama' => 'revision_activa']);
+        [$nc, $ncPhone] = $lead('discrepancia', ['email' => true, 'whatsapp' => false]);
+        $ncStart = $hook($nc, ['evento' => 'inicio', 'rama' => 'revision_activa']);
+        $at('2027-02-03 12:00');
+        $run();
+        $early = count($texts($phoneA));
+        \App\Communications\Communications::record($team->getKey(), 'whatsapp', \App\Models\Communication::OUT, ['phone' => $busyPhone, 'body' => 'Aviso del asesor', 'source' => 'panel']);
+        $at('2027-02-03 18:29');
+        $run();
+        $wr1 = $slot($a, 'wr1');
+        $text = $texts($phoneA)[0] ?? '';
+        $this->check('Sin valoración · WR1 sale en su ventana (no antes) con consentimiento comercial de WhatsApp: de tú, referencia, zona, firma y BAJA',
+            $early === 0 && count($texts($phoneA)) === 1 && $wr1?->estado === 'enviado' && $field($a, 'consentimiento_comercial_whatsapp') === 'Sí'
+            && str_contains($text, '. Te escribimos desde CLARTO por la valoración de tu inmueble en Sagunto') && str_contains($text, "(ref. {$ra->reference}).\n")
+            && str_contains($text, '4 o 5 fotos de la vivienda') && str_ends_with($text, "Equipo CLARTO\nSi prefieres que no te escribamos, responde BAJA.")
+            && \App\Models\Communication::query()->whereKey($wr1->communication_id)->value('purpose') === 'marketing');
+        $this->check('Sin valoración · sin consentimiento comercial de WhatsApp (decisión 2.ª del propietario): el plan se crea pero se cancela al ir a enviar; nada enviado',
+            ($ncStart['estado'] ?? '') === 'programado' && $plan($nc)?->estado === 'cancelado' && $plan($nc)?->motivo === 'Sin consentimiento comercial por WhatsApp' && $texts($ncPhone) === []);
+        $this->check('Sin valoración · variante no_vivienda enviada (local o terreno)', str_contains($texts($nvPhone)[0] ?? '', 'Un local o un terreno no se valora como un piso'));
+        $nurtured = fn (string $phone): bool => str_contains(implode("\n", $texts($phone)), 'Te escribimos desde CLARTO');   // the BAJA confirmation is not nurture
+        $this->check('Sin valoración · BAJA antes del inicio: el plan se cancela al ir a enviar; BAJA después: cancelado al instante; ningún mensaje de nutrición',
+            $plan($bj)?->estado === 'cancelado' && $plan($bj)?->motivo === 'Baja de WhatsApp' && ! $nurtured($bjPhone)
+            && $plan($bj2)?->estado === 'cancelado' && $plan($bj2)?->motivo === 'Baja de WhatsApp' && ! $nurtured($bj2Phone));
+        $this->check('Sin valoración · DND de WhatsApp en GHL: cancelado, nada enviado', $plan($dn)?->estado === 'cancelado' && $plan($dn)?->motivo === 'No molestar en GHL' && $texts($dnPhone) === []);
+        $this->check('Sin valoración · ya hubo otro mensaje hoy a ese número: WR1 omitido', $slot($busy, 'wr1')?->estado === 'omitido' && $texts($busyPhone) === []);
+
+        // Activa: R1 → WR2 (visit), R2 → WR3 missed window, R3 on a Friday → WR4 after the weekend.
+        $at('2027-02-04 10:40');
+        $hook($a, ['evento' => 'correo', 'codigo' => 'r1', 'estado' => 'enviado']);   // → WR2 Monday 8/2
+        $at('2027-02-08 18:29');
+        $run();
+        $wr2 = $texts($phoneA)[1] ?? '';
+        $this->check('Sin valoración · WR2: «un asesor nuestro», con el calendario o, sin él, «responde VISITA y acordamos el día contigo»',
+            $slot($a, 'wr2')?->estado === 'enviado' && str_contains($wr2, 'un asesor nuestro vaya a verla') && ! str_contains($wr2, '{')
+            && (str_contains($wr2, 'elige día aquí: http') || str_contains($wr2, 'Si te encaja, responde VISITA y acordamos el día contigo.')));
+        $at('2027-02-10 10:40');
+        $hook($a, ['evento' => 'correo', 'codigo' => 'r2', 'estado' => 'enviado']);   // → WR3 Friday 12/2
+        $at('2027-02-12 18:35');
+        $run();
+        $this->check('Sin valoración · ventana perdida (18:35): WR3 omitido, nunca se manda tarde', $slot($a, 'wr3')?->estado === 'omitido' && $slot($a, 'wr3')?->motivo === 'Ventana perdida' && count($texts($phoneA)) === 2);
+        $r3 = $hook($a, ['evento' => 'correo', 'codigo' => 'r3', 'estado' => 'enviado']);
+        $this->check('Sin valoración · R3 un viernes → WR4 el martes 16/2 (fin de semana no cuenta)', str_starts_with((string) ($r3['fecha'] ?? ''), '2027-02-16 1'));
+
+        // Variants by review reason (texts only).
+        $req = fn (string $codigo) => $lead($codigo)[2];
+        $t = fn (string $code, string $codigo): string => $P::text($code, new $P, $req($codigo));
+        $this->check('Sin valoración · variantes: foral (catastro foral, con visita igualmente), no_vivienda en WR2-WR4 («inmueble»), base para zona',
+            str_contains($t('wr1', 'catastro_foral'), 'catastro foral') && str_contains($t('wr2', 'catastro_foral'), 'un asesor nuestro vaya a verla')
+            && str_contains($t('wr2', 'no_vivienda'), 'la cifra de tu inmueble en Sagunto') && str_contains($t('wr2', 'no_vivienda'), 'un asesor nuestro vaya a verlo') && str_contains($t('wr3', 'no_vivienda'), 'ver el inmueble')
+            && str_contains($t('wr4', 'no_vivienda'), 'vender tu inmueble') && str_contains($t('wr1', 'sin_datos_zona'), 'fotos de la vivienda')
+            && ! str_contains($t('wr3_t', 'discrepancia').$t('wr_f', 'discrepancia'), '{'));
+
+        // The normal nurture replaces the revision one; a revision «parada» only stops revision plans.
+        $at('2027-02-15 10:31');
+        [$sw] = $lead('discrepancia', ['email' => true, 'whatsapp' => true]);
+        $hook($sw, ['evento' => 'inicio', 'rama' => 'revision_activa']);
+        $old = $plan($sw);
+        $second = $hook($sw, ['evento' => 'inicio', 'rama' => 'revision_fria']);
+        $this->contacts[$sw]['tags'][] = 'nutricion-activa';
+        $normal = $hook($sw, ['evento' => 'inicio', 'rama' => 'activa']);
+        $back = $hook($sw, ['evento' => 'inicio', 'rama' => 'revision_activa']);
+        $this->check('Sin valoración · inicio normal sustituye al de revisión («Pasa a nutrición normal», su WR1 cancelado); otro inicio de revisión se ignora',
+            ($second['estado'] ?? '') === 'ignorado' && ($normal['estado'] ?? '') === 'programado' && $old?->refresh()->estado === 'cancelado' && $old->motivo === 'Pasa a nutrición normal'
+            && $slot($sw, 'wr1')?->estado === 'cancelado' && $plan($sw)?->rama === 'activa' && $plan($sw)?->estado === 'activo' && ($back['estado'] ?? '') === 'ignorado');
+        $kept = $hook($sw, ['evento' => 'parada', 'ambito' => 'revision']);
+        [$pv] = $lead();
+        $hook($pv, ['evento' => 'inicio', 'rama' => 'revision_templada']);
+        $stopA = $hook($pv, ['evento' => 'parada', 'ambito' => 'revision']);
+        [$pv2] = $lead();
+        $hook($pv2, ['evento' => 'inicio', 'rama' => 'revision_fria']);
+        $stopR = $hook($pv2, ['evento' => 'parada', 'rama' => 'revision_fria']);
+        $this->check('Sin valoración · parada de revisión (ambito=revision o rama revision_*): cancela solo el plan de revisión; la nutrición normal sigue',
+            ($kept['estado'] ?? '') === 'ignorado' && $plan($sw)?->estado === 'activo' && ($stopA['estado'] ?? '') === 'cancelado' && $plan($pv)?->estado === 'cancelado'
+            && ($stopR['estado'] ?? '') === 'cancelado' && $plan($pv2)?->estado === 'cancelado');
+        $this->check('Sin valoración · el webhook rechaza un código de correo desconocido (422)', ($hook($sw, ['evento' => 'correo', 'codigo' => 'r9'])['estado'] ?? '') === 'rechazado');
+        \Illuminate\Support\Carbon::setTestNow();
     }
 
     /**
@@ -636,7 +791,7 @@ final class TestGhlHandoff extends Command
                 'consentimiento_tratamiento_version', 'consentimiento_tratamiento_fecha', 'consentimiento_origen', 'consentimiento_comercial_email', 'consentimiento_comercial_email_fecha',
                 'consentimiento_comercial_whatsapp', 'consentimiento_comercial_whatsapp_fecha', 'consentimiento_comercial_version', 'consentimiento_comercial_texto', 'consentimiento_comercial_origen',
                 'baja_fecha', 'baja_canal', 'baja_origen', 'val_referencia', 'val_direccion_resumida', 'val_zona', 'val_oficina', 'val_precio_minimo_txt', 'val_precio_maximo_txt', 'val_estado',
-                'val_plazo_venta', 'val_informe_url', 'val_informe_caduca', 'val_enlace_cita'];
+                'val_plazo_venta', 'val_informe_url', 'val_informe_caduca', 'val_enlace_cita', 'val_motivo'];
 
             return Http::response(['customFields' => [...array_map(fn ($k) => ['id' => 'of-'.$k, 'fieldKey' => 'opportunity.'.$k], $opportunity), ...array_map(fn ($k) => ['id' => 'cf-'.$k, 'fieldKey' => 'contact.'.$k], $contact)]]);
         }

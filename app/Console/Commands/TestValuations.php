@@ -528,6 +528,12 @@ final class TestValuations extends Command
             $bad = true;
         }
         $this->check(self::SIM, 'valorar a mano: un precio fuera del intervalo se rechaza', $bad);
+        // Nutrición sin valoración (§5.3.7): a revision plan of this request stops when the team values it by hand; a normal one does not.
+        $nurture = fn (string $rama) => \App\Acquisition\NurturePlan::query()->create(['team_id' => $failed->team_id, 'contact_id' => 'ghl-prueba-mano-'.$rama,
+            'valuation_request_id' => $failed->getKey(), 'phone' => '+34600999555', 'rama' => $rama, 'estado' => 'activo', 'started_at' => now(), 'eventos' => []]);
+        $revisionPlan = $nurture('revision_activa');
+        $wr1 = $revisionPlan->slots()->create(['codigo' => 'wr1', 'evento' => 'inicio', 'send_after' => now()->addDays(2), 'window_end' => now()->addDays(2)->addHour(), 'estado' => 'programado']);
+        $normalPlan = $nurture('activa');
         $runs = $failed->runs()->count();
         $run = $engine->manual($failed, ['precio' => 151400, 'minimo' => 140000, 'maximo' => 162000, 'suficiencia' => 'media',
             'resumen' => 'Valoración preparada por el equipo con operaciones comparables de la comarca.'], (int) $responsible->getKey());
@@ -537,6 +543,9 @@ final class TestValuations extends Command
             $failed->runs()->count() === $runs + 1 && $run->status === 'estimada' && $run->provider === 'manual' && $run->trigger === 'manual' && $run->summary_source === 'equipo'
             && $run->result['precio_central'] === 151000 && $run->pdf_path !== null && Storage::disk(ValuationEngine::DISK)->exists($run->pdf_path)
             && $failed->refresh()->status === 'estimada' && $failed->current_run_id === $run->getKey());
+        $this->check(self::SIM, 'valorar a mano: el plan de nutrición sin valoración de esa solicitud se cancela («Valorada a mano por el equipo», su WR1 también); un plan de nutrición normal sigue',
+            $revisionPlan->refresh()->estado === 'cancelado' && $revisionPlan->motivo === 'Valorada a mano por el equipo' && $wr1->refresh()->estado === 'cancelado'
+            && $normalPlan->refresh()->estado === 'activo');
         $report = (string) Storage::disk(ValuationEngine::DISK)->get((string) $run->pdf_path);
         $this->examples['informe-valoracion-manual'] = $report;
         $this->check(self::SIM, 'valorar a mano: el informe lleva el precio, el texto y el método del equipo', str_contains($this->pdfText($report), '151.000')
