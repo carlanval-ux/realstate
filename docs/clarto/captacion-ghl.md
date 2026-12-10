@@ -138,7 +138,8 @@ pantalla final (`enlace_cita` + `oficina_nombre`, `gracias`, L-13). Aperturas de
   `consentimiento_comercial_general` (Sí/No, mismas reglas §7.3: «Sí» + `consentimiento_comercial_general_fecha` al
   marcarla; «No» solo en un campo vacío; nunca sobre «Sí»/«Revocado»). `consentimiento_comercial_texto` lleva el texto de
   (a) una vez y el de (b) si se marcó. Si el campo aún no existe en GHL se omite sin error; se busca por clave o se fija
-  con `GHL_CONTACT_FIELD_CONSENTIMIENTO_COMERCIAL_GENERAL` (y `…_GENERAL_FECHA`). La caducidad de 12 meses
+  con `GHL_CONTACT_FIELD_CONSENTIMIENTO_COMERCIAL_GENERAL` (y `…_GENERAL_FECHA`). Creados en CLARTO el 10/12/2026
+  (carpeta «Preferencias y consentimiento»): `fl1UEXPiV4QGZKebD4Ct` (Sí/No) y `VZZI2yX2KRAEWoCKcCav` (fecha, texto). La caducidad de 12 meses
   (`Retention`) también lo pone a `false`. **Pendiente en GHL**: workflows que usen (b) para la información general a
   largo plazo, y que la BAJA lo pase a «Revocado» (hoy solo pasa el de WhatsApp).
 * **Conservación de los datos de valoración: 24 meses** (política de privacidad). Las búsquedas de Liberu por teléfono
