@@ -158,7 +158,7 @@ final class WeeklyReportPage extends Page implements HasTable
             return $schema->components([Text::make(__('informe.coord.envios_ayuda')), EmbeddedTable::make()]);
         }
         $actions = $this->vista === 'informe'
-            ? [Action::make('save')->label(__('informe.coord.guardar'))->submit('save'), $this->generateAction(), $this->pdfAction(), $this->sendAction()]
+            ? [Action::make('save')->label(__('informe.coord.guardar'))->submit('save'), $this->generateAction(), $this->sendAction()]
             : [Action::make('save')->label(__('informe.coord.guardar_acuerdos'))->submit('save')];
 
         return $schema->components([
@@ -178,6 +178,7 @@ final class WeeklyReportPage extends Page implements HasTable
             ->url(self::getUrl(['semana' => $week->subWeek()->toDateString(), 'vista' => $this->vista]));
         $actions[] = Action::make('siguiente')->label(__('informe.coord.semana_siguiente'))->icon('heroicon-m-chevron-right')->iconPosition(IconPosition::After)->color('gray')
             ->url(self::getUrl(['semana' => $week->addWeek()->toDateString(), 'vista' => $this->vista]));
+        $actions[] = $this->pdfAction();
         if (WeeklyReports::isPartner(auth()->user(), $this->teamId())) {
             $actions[] = Action::make('mias')->label(__('informe.menu.socio'))->color('gray')->url(WeeklyUpdateForm::getUrl(['semana' => $this->semana]));
         }
@@ -310,18 +311,40 @@ final class WeeklyReportPage extends Page implements HasTable
         }
     }
 
+    /** «Descargar PDF» in the header (every view), in Castellano, English or Türkçe: the user's language by default. */
     private function pdfAction(): Action
     {
         return Action::make('pdf')->label(__('informe.coord.pdf'))->icon('heroicon-m-document-arrow-down')->color('gray')
-            ->action(function (): ?StreamedResponse {
-                $this->save();
-                $report = $this->report();
+            ->modalHeading(__('informe.coord.pdf'))->modalDescription(__('informe.pdf.ayuda'))->modalSubmitActionLabel(__('informe.coord.pdf'))
+            ->schema([
+                Select::make('idioma')->label(__('informe.pdf.idioma'))->options(fn (): array => self::pdfLanguages($this->teamId()))->required()->selectablePlaceholder(false)
+                    ->default(fn (): string => WeeklySettings::forTeam($this->teamId())->language((int) auth()->id())),
+            ])
+            ->action(fn (array $data): StreamedResponse => $this->downloadPdf((string) $data['idioma']));
+    }
 
-                return $report === null ? null : response()->streamDownload(function () use ($report): void {
-                    echo WeeklyReports::pdf($report);
-                },
-                    'informe-semanal-'.$this->semana.'.pdf', ['Content-Type' => 'application/pdf']);
-            });
+    /** @return array<string, string> the selector's languages; English and Turkish say why they come out in Spanish with the AI switch off */
+    public static function pdfLanguages(int|string|null $teamId): array
+    {
+        $on = WeeklyReports::canTranslate($teamId);
+
+        return collect(WeeklySettings::LANGUAGES)->map(fn (string $name, string $lang): string => $lang === 'es' || $on ? $name : __('informe.pdf.opcion_sin_ia', ['idioma' => $name]))->all();
+    }
+
+    /** Internal (the partners' data): only who sees the panel, downloaded as an attachment. Unsaved edits in «2. Informe» are saved first. */
+    private function downloadPdf(string $lang): StreamedResponse
+    {
+        abort_unless(self::canAccess(), 403);
+        if ($this->vista === 'informe' && filled($this->data['summary'] ?? null) && filled($this->data['body'] ?? null)) {
+            $this->save();
+        }
+        $report = $this->report() ?? new WeeklyReport(['team_id' => $this->teamId(), 'week' => $this->semana] + WeeklyReports::draft($this->teamId(), $this->semana));
+        $lang = isset(WeeklySettings::LANGUAGES[$lang]) ? $lang : 'es';
+        $pdf = WeeklyReports::pdf($report, $lang);   // built before answering: a failure is an error message, not a broken file
+
+        return response()->streamDownload(function () use ($pdf): void {
+            echo $pdf;
+        }, 'informe-semanal-'.$this->semana.'-'.$lang.'.pdf', ['Content-Type' => 'application/pdf']);
     }
 
     private function sendAction(): Action

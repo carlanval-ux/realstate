@@ -175,6 +175,24 @@ return [
         'reescribe' => '[Rewrite this summary in 3 or 4 lines before sending it.]',
     ],
 
+    'pdf' => [
+        'idioma' => 'PDF language',
+        'ayuda' => 'Downloads this week\'s report as it is saved (or the automatic draft, if there is none yet). In English or Turkish, the text is translated by the free AI (an external service) only if «Polish and organise with the free AI» is on in the weekly report settings; otherwise it comes out in Spanish. The PDF says which.',
+        'eyebrow' => 'WEEKLY PARTNERS REPORT',
+        'detalle' => 'Week of :semana',
+        'titulo' => 'Weekly partners report',
+        'enviado' => 'Sent to the partners on :fecha',
+        'guardado' => 'Saved draft, not sent yet',
+        'automatico' => 'Automatic draft, not reviewed: no report has been saved yet',
+        'resumen' => 'Summary',
+        'traducido' => 'Automatic AI translation of the Spanish original. If in doubt, the original prevails.',
+        'sin_traducir' => 'The automatic translation was not possible: the report text is in Spanish, the original.',
+        'ia_apagada' => 'Automatic translation switched off: the weekly report\'s AI switch is off. The report text is in Spanish, the original.',
+        'opcion_sin_ia' => ':idioma — automatic translation switched off: the AI switch is off (it will come out in Spanish)',
+        'interno' => 'CLARTO internal document with the partners\' data: do not forward outside the team.',
+        'pagina' => 'Page :n',
+    ],
+
     'texto' => [
         'titulo' => 'Partners\' weekly report · week of :semana',
         'resumen' => 'OVERALL SUMMARY',
