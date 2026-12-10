@@ -103,6 +103,13 @@ return [
         'revision_legal' => array_filter(explode(',', (string) env('NUTRICION_WA_REVISION_LEGAL', ''))),
     ],
 
+    // Cierre automático de leads (App\Acquisition\LeadClosing, orquestacion/cierre-automatico-leads.md). OFF until the
+    // owner says yes: nothing is sent and nothing is written to GHL. Window, pace and test phones: nutricion_whatsapp.
+    'cierre' => [
+        'activo' => (bool) env('CIERRE_LEADS_ACTIVO', false),
+        'max_dia' => (int) env('CIERRE_LEADS_MAX_DIA', 10),   // new closings a day (§9.1, D5)
+    ],
+
     // Retention (App\Valuations\Retention, docs/clarto/conservacion-valoraciones.md): references on legal hold (claim,
     // inspection, court order), comma-separated, e.g. «VAL-000123,VAL-000456». They are never anonymised.
     'conservacion' => [

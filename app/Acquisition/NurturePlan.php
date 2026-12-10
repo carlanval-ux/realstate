@@ -29,8 +29,8 @@ use Throwable;
  * A missed window is skipped, never sent late. Stops Liberu sees itself (a WhatsApp received, «BAJA», the phone becoming
  * a client) cancel the plan at once and are told to GHL.
  * The revision_* branches (WF-14, «nutrición sin valoración», orquestacion/nutricion-sin-valoracion.md §5.3 and §6) use
- * the same clock and checks (commercial WhatsApp consent included), except: «inicio» plans WR1 and the GHL tag is
- * «nutricion-revision».
+ * the same clock and checks, except: «inicio» plans WR1, the GHL tag is «nutricion-revision», and they are service
+ * (follow-up of the client's own request): no commercial WhatsApp consent is required.
  */
 final class NurturePlan extends Model
 {
@@ -361,20 +361,21 @@ final class NurturePlan extends Model
             }
             // At most three automatic messages per calendar week (Monday–Sunday), both channels together (B.3 v2 §1).
             $week = now()->timezone(self::tz())->startOfWeek()->timezone(config('app.timezone'));
-            $thisWeek = Communication::query()->where('phone', $plan->phone)->where('direction', Communication::OUT)->whereIn('source', ['nutricion', 'valoraciones'])->where('created_at', '>=', $week)->count()
+            $thisWeek = Communication::query()->where('phone', $plan->phone)->where('direction', Communication::OUT)->whereIn('source', ['nutricion', 'valoraciones', 'cierre'])->where('created_at', '>=', $week)->count()
                 + collect((array) $plan->eventos)->filter(fn (array $e): bool => ($e['evento'] ?? '') === 'correo' && ($e['estado'] ?? '') === 'enviado' && Carbon::parse($e['fecha'])->gte($week))->count();
             if ($thisWeek >= 3) {
                 return $skip('Ya hay tres mensajes esta semana');
             }
         }
-        // 5. Consent and opt-out. Revision branches too (owner, 10/12/2026, second decision): the box «comunicaciones
-        // comerciales vinculadas a esta solicitud» is stored in the same commercial consent fields and is required.
+        // 5. Consent and opt-out. The revision branches are the follow-up of the client's own request (service: owner,
+        // nutricion-sin-valoracion.md §6 decision 1; cierre-automatico-leads.md §5): no commercial consent nor its
+        // 12 months, only BAJA, DND and the stops below.
         $revision = self::isRevision($plan->rama);
-        if (($request->consent['comercial']['whatsapp'] ?? false) !== true) {
+        if (! $revision && ($request->consent['comercial']['whatsapp'] ?? false) !== true) {
             return $cancel('Sin consentimiento comercial por WhatsApp');
         }
         $given = $request->consent['comercial']['fecha'] ?? $request->consent['fecha'] ?? null;
-        if ($given !== null && Carbon::parse((string) $given)->lt(now()->subMonths(12))) {   // commercial consent lasts 12 months (privacy policy)
+        if (! $revision && $given !== null && Carbon::parse((string) $given)->lt(now()->subMonths(12))) {   // commercial consent lasts 12 months (privacy policy)
             return $cancel('Consentimiento comercial caducado (12 meses)');
         }
         if (GhlWhatsApp::optedOut($plan->team_id, $plan->phone)) {
@@ -402,7 +403,7 @@ final class NurturePlan extends Model
             ! in_array($revision ? 'nutricion-revision' : 'nutricion-activa', $tags, true) || ! in_array('valoracion-gratuita', $tags, true) => 'Ya no está en la nutrición (GHL)',
             array_intersect(self::STOP_TAGS, $tags) !== [] => 'Parada en GHL: '.implode(', ', array_intersect(self::STOP_TAGS, $tags)),
             ($contact['dnd'] ?? false) === true || ($contact['dndSettings']['WhatsApp']['status'] ?? null) === 'active' => 'No molestar en GHL',
-            $ghl->value($contact, 'contact', 'consentimiento_comercial_whatsapp') !== 'Sí' => 'Sin consentimiento comercial por WhatsApp en GHL',
+            ! $revision && $ghl->value($contact, 'contact', 'consentimiento_comercial_whatsapp') !== 'Sí' => 'Sin consentimiento comercial por WhatsApp en GHL',
             default => null,
         };
         if ($stop !== null) {
@@ -411,7 +412,7 @@ final class NurturePlan extends Model
         // Send (3. idempotent per contact, plan and code).
         try {
             $c = Communications::send($plan->team_id, null, 'whatsapp', $plan->phone, self::text($slot->codigo, $plan, $request), [
-                'key' => $key, 'source' => 'nutricion', 'purpose' => 'marketing', 'consent_verified' => true, 'related' => $request,
+                'key' => $key, 'source' => 'nutricion', 'purpose' => $revision ? 'servicio' : 'marketing', 'consent_verified' => true, 'related' => $request,
             ]);
         } catch (Throwable $e) {
             return $skip(mb_strimwidth('No enviado: '.$e->getMessage(), 0, 250, '…'));
@@ -496,7 +497,7 @@ final class NurturePlan extends Model
     }
 
     /** @return array{send_after: Carbon, window_end: Carbon} the day's window, random minute, stored in the app timezone */
-    private static function window(Carbon $day): array
+    public static function window(Carbon $day): array
     {
         [$from, $to] = (array) config('valoraciones.nutricion_whatsapp.ventana', ['17:30', '18:30']);
         $start = Carbon::parse($day->format('Y-m-d').' '.$from, self::tz());
