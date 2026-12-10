@@ -63,7 +63,7 @@ final class ValuationSettings extends Page
         $settings = ValuationSetting::current();
         $this->form->fill(collect(ValuationSetting::PROVIDERS)->flatMap(fn (string $p): array => [
             "{$p}_driver" => $settings->getAttribute("{$p}_driver"), "{$p}_url" => $settings->getAttribute("{$p}_url"), "{$p}_token_url" => $settings->getAttribute("{$p}_token_url"),
-        ])->all() + ['report_format' => $settings->reportFormat()]
+        ])->all() + ['report_format' => $settings->reportFormat(), 'responsible_user_id' => $settings->responsible_user_id]
             + collect(Office::CALENDARS)->mapWithKeys(fn (string $column): array => [$column => $settings->getAttribute($column)])->all());
     }
 
@@ -88,6 +88,9 @@ final class ValuationSettings extends Page
 
         array_unshift($sections, Section::make(__('clarto.valoraciones.formato.etiqueta'))->description(__('clarto.valoraciones.formato.ayuda'))->schema([
             Select::make('report_format')->hiddenLabel()->required()->selectablePlaceholder(false)->options(\App\Valuations\ValuationReport::FORMATS),
+        ]), Section::make(__('clarto.valoraciones.ajustes.responsable'))->description(__('clarto.valoraciones.ajustes.responsable_ayuda'))->schema([
+            Select::make('responsible_user_id')->hiddenLabel()->searchable()
+                ->options(fn (): array => \App\InboundMail\InboundMailAccess::assignableUsers(\Filament\Facades\Filament::getTenant()?->getKey() ?? 0)),
         ]));
 
         $sections[] = Section::make(__('clarto.valoraciones.ajustes.citas'))->description(__('clarto.valoraciones.ajustes.citas_ayuda'))->schema(
@@ -127,6 +130,8 @@ final class ValuationSettings extends Page
                 }
             }
         }
+        $staff = \App\InboundMail\InboundMailAccess::assignableUsers(\Filament\Facades\Filament::getTenant()?->getKey() ?? 0);
+        $settings->setAttribute('responsible_user_id', isset($staff[(int) ($state['responsible_user_id'] ?? 0)]) ? (int) $state['responsible_user_id'] : null);
         $settings->setAttribute('report_format', array_key_exists((string) ($state['report_format'] ?? ''), \App\Valuations\ValuationReport::FORMATS) ? $state['report_format'] : \App\Valuations\ValuationReport::DEFAULT_FORMAT);
         foreach (Office::CALENDARS as $column) {
             $settings->setAttribute($column, filled($state[$column] ?? null) ? $state[$column] : null);

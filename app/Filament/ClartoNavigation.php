@@ -61,9 +61,10 @@ final class ClartoNavigation
      * Package pages replaced by a CLARTO page, hidden from everyone's menu: the package's «Modules» (…/modules) is
      * superseded by App\Filament\Pages\Modules (…/modulos), which lists the same official modules plus CLARTO's.
      * Its ability is denied too, but Shield's super-administrator intercept grants every ability, so the menu entry
-     * is hidden here as well.
+     * is hidden here as well. The package's «Valoraciones» (…/valuations, Real Estate) is unused and empty: the
+     * valuations are CLARTO's «Valoraciones automáticas» (…/valoraciones).
      */
-    public const REPLACED_PATHS = ['/modules'];
+    public const REPLACED_PATHS = ['/modules', '/valuations'];
 
     /** CSS that hides the technical entries (and the groups made only of them) for everyone but super administrators. */
     public static function technicalNavigationCss(): string

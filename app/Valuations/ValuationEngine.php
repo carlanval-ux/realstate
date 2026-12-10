@@ -227,10 +227,50 @@ final class ValuationEngine
         return [$revision ?? ['estado' => 'revision', 'motivo' => __('clarto.valoraciones.revision.insuficiente'), 'codigo' => 'insuficiente'], null, $errors];
     }
 
+    /**
+     * «Valorar a mano»: the team's own valuation when the tool could not estimate (or to correct it). A new run (history
+     * kept) with provider «manual», the same report PDF the client would get, and the text written by the team (never
+     * rewritten by the AI). Sending it to the client is a separate, explicit step.
+     *
+     * @param  array{precio: int|float, minimo: int|float, maximo: int|float, suficiencia: string, resumen: string, metodo?: ?string}  $data
+     */
+    public function manual(ValuationRequest $request, array $data, int $userId): ValuationRun
+    {
+        return Cache::lock('clarto:valoracion:'.$request->request_id, 120)->block(30, function () use ($request, $data, $userId): ValuationRun {
+            $request->refresh();
+            $price = (int) round((float) $data['precio'], -3);
+            $min = (int) round((float) $data['minimo'], -3);
+            $max = (int) round((float) $data['maximo'], -3);
+            throw_unless($price > 0 && $min > 0 && $min <= $price && $price <= $max, new \InvalidArgumentException('El precio debe estar dentro del intervalo (mínimo ≤ precio ≤ máximo).'));
+            $surface = (float) ($request->catastro['superficie_total_catastro_m2'] ?? $request->property['superficie_construida_m2'] ?? 0);
+            $method = trim((string) ($data['metodo'] ?? '')) ?: 'Valoración del equipo de CLARTO a partir de los datos aportados y de operaciones comparables de la zona.';
+            $result = [
+                'estado' => 'estimada', 'precio_central' => $price, 'intervalo' => ['min' => $min, 'max' => $max],
+                'eur_m2' => $surface > 0 ? (int) round($price / $surface) : null, 'suficiencia' => $data['suficiencia'],
+                'tipo_precio' => 'cierre', 'calculo' => ['metodo' => $method, 'superficie_m2' => $surface ?: null],
+                'fuentes' => [['nombre' => 'Equipo de CLARTO', 'tipo' => 'valoración profesional', 'fecha_datos' => now()->timezone('Europe/Madrid')->format('d/m/Y'), 'licencia' => 'propia']],
+                'limitaciones' => ['Valoración orientativa preparada por el equipo de CLARTO sin visita al inmueble; no es una tasación oficial.'],
+                'resumen' => trim($data['resumen']), 'version_calculo' => 'manual',
+            ];
+            $run = new ValuationRun([
+                'valuation_request_id' => $request->getKey(), 'number' => (int) $request->runs()->max('number') + 1, 'version' => 'manual',
+                'trigger' => 'manual', 'user_id' => $userId, 'status' => 'estimada', 'provider' => 'manual', 'simulated' => false,
+                'result' => $result, 'summary' => $result['resumen'], 'summary_source' => 'equipo',
+            ]);
+            DB::transaction(function () use ($run, $request): void {
+                $run->save();
+                $this->storePdf($request, $run);
+                $request->forceFill(['current_run_id' => $run->getKey(), 'status' => 'estimada', 'last_error' => null])->save();
+            });
+
+            return $run->refresh();
+        });
+    }
+
     /** AI summary from the computed result only; replaces the template and the PDF. Silent when it cannot. */
     public function improveSummary(ValuationRun $run): void
     {
-        if (! config('valoraciones.resumen_ia', true) || $run->status !== 'estimada' || $run->summary_source === 'ia') {
+        if (! config('valoraciones.resumen_ia', true) || $run->status !== 'estimada' || in_array($run->summary_source, ['ia', 'equipo'], true)) {
             return;
         }
         $result = (array) $run->result;
