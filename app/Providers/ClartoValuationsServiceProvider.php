@@ -132,7 +132,8 @@ final class ClartoValuationsServiceProvider extends ServiceProvider
 
         if ($this->app->runningInConsole()) {
             $this->commands([TestValuations::class, \App\Console\Commands\TestReportLinks::class, \App\Console\Commands\ImportValuationPrices::class, \App\Console\Commands\RetryValuationDeliveries::class, \App\Console\Commands\ReconcileGhlWonOpportunities::class,
-                \App\Console\Commands\SendWhatsAppNurture::class, \App\Console\Commands\ValuationRetention::class, \App\Console\Commands\TestValuationRetention::class]);
+                \App\Console\Commands\SendWhatsAppNurture::class, \App\Console\Commands\ValuationRetention::class, \App\Console\Commands\TestValuationRetention::class,
+                \App\Console\Commands\ImportNotarialPrices::class]);
         }
         // Pending deliveries (e.g. WhatsApp before the line is linked), GHL syncs and WhatsApp asked by GHL are retried
         // every 15 minutes; won opportunities whose webhook never arrived are reconciled daily (L-8).
@@ -144,6 +145,10 @@ final class ClartoValuationsServiceProvider extends ServiceProvider
             // Retention (privacy policy): 24 months without contact → anonymised; commercial consent lasts 12 months.
             $schedule->command('clarto:valoraciones-conservacion')->name('clarto-valoraciones-conservacion')->dailyAt('03:40')->onOneServer()->withoutOverlapping();
             $schedule->command('clarto:nutricion-whatsapp')->name('clarto-nutricion-whatsapp')->everyMinute()->onOneServer()->withoutOverlapping();
+            // Notariado prices: only once the CGN delivers an authorised file (VALORACIONES_NOTARIADO_URL); monthly, as it publishes.
+            if (filled(config('valoraciones.notariado.url'))) {
+                $schedule->command('clarto:notariado-importar')->name('clarto-notariado-importar')->monthlyOn(10, '04:20')->onOneServer()->withoutOverlapping();
+            }
         });
     }
 }
