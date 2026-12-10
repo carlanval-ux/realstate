@@ -198,14 +198,30 @@ final class NurturePlan extends Model
             ->when($phone !== null, fn ($q) => $q->orWhere('phone', $phone)))
             ->when($revisionOnly, fn ($q) => $q->whereIn('rama', array_filter(array_keys(self::SLOTS), self::isRevision(...))))->get();
         foreach ($plans as $plan) {
-            $plan->fill(['estado' => 'cancelado', 'motivo' => $reason, 'ended_at' => now()])->save();
-            $plan->slots()->where('estado', 'programado')->update(['estado' => 'cancelado', 'motivo' => $reason, 'updated_at' => now()]);
+            $plan->cancel($reason);
             if ($tagClient) {
                 self::tagClient($plan->contact_id);
             }
         }
 
         return $plans->count();
+    }
+
+    /** «Valorar a mano» (nutricion-sin-valoracion.md §5.3.7): the request has a figure, its revision plan stops at once. */
+    public static function valuedByHand(ValuationRequest $request): int
+    {
+        $plans = self::query()->where('valuation_request_id', $request->getKey())->where('estado', 'activo')->get()->filter(fn (self $p): bool => self::isRevision($p->rama));
+        foreach ($plans as $plan) {
+            $plan->cancel('Valorada a mano por el equipo');
+        }
+
+        return $plans->count();
+    }
+
+    private function cancel(string $reason): void
+    {
+        $this->fill(['estado' => 'cancelado', 'motivo' => $reason, 'ended_at' => now()])->save();
+        $this->slots()->where('estado', 'programado')->update(['estado' => 'cancelado', 'motivo' => $reason, 'updated_at' => now()]);
     }
 
     /**

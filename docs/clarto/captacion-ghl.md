@@ -85,6 +85,8 @@ mismas comprobaciones, con estas diferencias:
 * **Choques:** un `inicio` de la nutrición normal (activa|templada|fria) **sustituye** al plan `revision_*` activo
   (cancelado con «Pasa a nutrición normal»); un `inicio` de revisión con un plan normal activo se ignora. Una `parada`
   con `ambito = revision` (o `rama = revision_*`) solo cancela planes `revision_*`; sin ámbito cancela todo, como antes.
+  «Valorar a mano» (`ValuationEngine::manual`) cancela al momento el plan `revision_*` de esa solicitud («Valorada a
+  mano por el equipo»), sin esperar a GHL.
 * **`val_motivo`** (campo de contacto, desplegable Zona | No vivienda | Foral | Otro): Liberu lo escribe desde el
   `codigo` del cálculo cuando la solicitud está en `revision` o `error` (`sin_datos_zona`, `zona_no_representativa`,
   `sin_datos`, `sin_datos_autorizados` → Zona; `no_vivienda`; `catastro_foral` → Foral; el resto → Otro) y lo vacía
