@@ -41,6 +41,7 @@ use Throwable;
  * Valoraciones automáticas end to end, in a rolled-back transaction with Http::fake:
  *  - Catastro: REAL answers recorded on 2026-11-21 (resources/valoraciones/pruebas/catastro: Valencia, Sagunto, Gandia,
  *    Bellreguard, Madrid, Sigüenza, Las Palmas de Gran Canaria), replayed; Bilbao and Pamplona (foral) never reach it;
+ *    the municipality lists of 7 provinces and Crevillent's polígono/parcela recorded on 2026-12-10;
  *  - prices: the REAL public data of resources/valoraciones/precios.json;
  *  - GoHighLevel, OpenRouter and the AVM providers (idealista/data, Tinsa): SIMULATED.
  * Each check says which ones it used. --ejemplos=<dir> also writes the three example reports there.
@@ -319,6 +320,7 @@ final class TestValuations extends Command
 
         $this->spain();
         $this->notarial();
+        $this->municipalities();
 
         // 5. No comparables → revision, request kept and still sent to GHL as a lead; the person in charge is told (with the client's data).
         $responsible = $this->user('Responsable valoraciones', $team, 'admin');
@@ -726,6 +728,104 @@ final class TestValuations extends Command
         DB::table(\App\Valuations\NotarialPrices::TABLE)->delete();
     }
 
+    /** Official municipality (INE): autocomplete, the POST's check, polígono/parcela and the foral provinces. */
+    private function municipalities(): void
+    {
+        $list = fn (string $province, string $q): array => $this->json($this->api('GET', '/api/v1/valoraciones/municipios?'.http_build_query(['provincia' => $province, 'q' => $q])));
+        $url = '/api/v1/valoraciones/municipios?';
+        $this->check(self::SIM, 'municipios · sin clave 401; «q» de una letra 422; provincia desconocida 422',
+            $this->api('GET', $url.'provincia=Valencia&q=sa', key: '')->getStatusCode() === 401 && $this->api('GET', $url.'provincia=Valencia&q=s')->getStatusCode() === 422
+            && $this->api('GET', $url.'provincia=Narnia&q=sa')->getStatusCode() === 422);
+        $crev = $list('Alicante', 'crevillente');
+        $this->check(self::REAL, 'municipios · «crevillente» (Alicante) → {nombre: Crevillent, ine: 03059, texto: Crevillent} el primero, sin núcleo, lista completa de Catastro',
+            ($crev['municipios'][0] ?? null) === ['nombre' => 'Crevillent', 'ine' => '03059', 'texto' => 'Crevillent'] && ! isset($crev['parcial']) && ! isset($crev['foral']));
+        $port = $list('Valencia', 'puerto sagunto');
+        $this->check(self::REAL, 'municipios · «puerto sagunto» (Valencia) → Sagunto/Sagunt 46220, texto «Sagunto/Sagunt (Puerto de Sagunto)», núcleo «Puerto de Sagunto»',
+            ($port['municipios'][0] ?? null) === ['nombre' => 'Sagunto/Sagunt', 'ine' => '46220', 'texto' => 'Sagunto/Sagunt (Puerto de Sagunto)', 'nucleo' => 'Puerto de Sagunto']);
+        $gandia = array_column($list('46', 'GANDÍA')['municipios'], 'nombre');
+        $this->check(self::REAL, 'municipios · sin acentos ni mayúsculas, provincia por código: «GANDÍA» → Gandia el primero y luego El Real de Gandia y Palma de Gandia; castellano y valenciano (Alicante/Alacant, Elche/Elx, Jávea/Xàbia)',
+            ($gandia[0] ?? '') === 'Gandia' && in_array('El Real de Gandia', $gandia, true) && in_array('Palma de Gandia', $gandia, true)
+            && ($list('Alacant', 'alicante')['municipios'][0]['ine'] ?? '') === '03014' && ($list('03', 'elche')['municipios'][0]['nombre'] ?? '') === 'Elx/Elche'
+            && ($list('Alicante', 'jávea')['municipios'][0]['nombre'] ?? '') === 'Xàbia/Jávea');
+        $an = $list('Valencia', 'an')['municipios'];
+        $starts = array_map(fn (array $m): bool => collect(explode('/', $m['nombre']))->contains(fn (string $p): bool => str_starts_with(InHouseEstimator::placeKey($p), 'AN')), $an);
+        $sorted = $starts;
+        rsort($sorted);
+        $this->check(self::REAL, 'municipios · como máximo 15, primero los que empiezan por el texto y luego los que lo contienen', count($an) === 15 && $starts === $sorted && in_array(false, $starts, true));
+        $names = array_column(\App\Valuations\Municipalities::entries([['nm' => "CANET D'EN BERENGUER", 'ine' => '46999'], ['nm' => "L'ALCUDIA", 'ine' => '46998'], ['nm' => 'EL REAL DE GANDIA', 'ine' => '46997'], ['nm' => 'SAGUNTO / SAGUNT', 'ine' => '46220']]), 'nombre');
+        $this->check(self::SIM, 'municipios · nombres: los de Catastro en minúsculas legibles y el oficial de precios.json cuando lo hay («Puerto de Santa María, El» → «El Puerto de Santa María»)',
+            $names === ["Canet d'En Berenguer", "L'Alcudia", 'El Real de Gandia', 'Sagunto/Sagunt'] && \App\Valuations\Municipalities::officialName('Puerto de Santa María, El') === 'El Puerto de Santa María'
+            && \App\Valuations\Municipalities::officialName('Vila Joiosa, la/Villajoyosa') === 'La Vila Joiosa/Villajoyosa');
+
+        // Foral provinces: not in the OVC; only the price areas of precios.json.
+        $bilbao = $list('Bizkaia', 'bilbao');
+        $none = $list('Navarra', 'zzz');
+        $this->check(self::PRICES, 'municipios · foral: Bizkaia «bilbao» → Bilbao 48020 de precios.json con «foral»: true; sin coincidencias → [] con «foral»: true',
+            ($bilbao['municipios'][0]['ine'] ?? '') === '48020' && ($bilbao['foral'] ?? false) === true && $none['municipios'] === [] && ($none['foral'] ?? false) === true);
+
+        // POST with municipio_ine (chosen from the list).
+        $posted = $this->request(['rc' => null, 'confirmado_por_usuario' => false, 'direccion_confirmada' => 'Calle Prueba 3', 'municipio' => 'Crevillente', 'municipio_ine' => '03059',
+            'provincia' => 'Alicante', 'tipo' => 'piso', 'superficie_construida_m2' => 90]);
+        $p = (array) $posted['model']->refresh()->property;
+        $calc = (array) ($posted['model']->currentRun?->result['calculo'] ?? []);
+        $this->check(self::PRICES, 'POST con municipio_ine 03059: 201, se guarda municipio «Crevillent», municipio_ine y lo escrito («Crevillente»); el cálculo usa la serie de Crevillent',
+            $posted['response']->getStatusCode() === 201 && $p['municipio'] === 'Crevillent' && $p['municipio_ine'] === '03059' && ($p['municipio_escrito'] ?? '') === 'Crevillente'
+            && ($calc['base_ambito'] ?? '') === 'Crevillent');
+        $other = $this->api('POST', '/api/v1/valoraciones/solicitudes', $this->body(['rc' => null, 'direccion_confirmada' => 'x', 'municipio' => 'Sagunto', 'municipio_ine' => '46220', 'provincia' => 'Alicante', 'tipo' => 'piso']));
+        $this->check(self::SIM, 'POST con municipio_ine de otra provincia (46220 con Alicante): 422 en inmueble.municipio_ine',
+            $other->getStatusCode() === 422 && isset($this->json($other)['errors']['inmueble.municipio_ine']));
+        $subject = app(ValuationEngine::class)->subject((new ValuationRequest)->forceFill(['property' => ['municipio' => 'Nombre que no existe', 'municipio_ine' => '46220', 'tipo' => 'piso']]));
+        $this->check(self::PRICES, 'estimador: sin Catastro usa municipio_ine (segunda prioridad tras el INE de Catastro) aunque el nombre no se reconozca',
+            $subject['ine'] === '46220' && $subject['provincia'] === '46' && (InHouseEstimator::area($subject['ine'], $subject['municipio'])['nombre'] ?? '') === 'Sagunto/Sagunt');
+
+        // POST without it (old clients): resolved on the server.
+        $port = $this->request(['rc' => null, 'confirmado_por_usuario' => false, 'direccion_confirmada' => 'avenida 9 octubre 67', 'municipio' => 'puerto sagunto', 'provincia' => 'Valencia',
+            'tipo' => 'piso', 'superficie_construida_m2' => 100]);
+        $model = $port['model']->refresh();
+        $p = (array) $model->property;
+        $this->check(self::REAL, 'POST sin municipio_ine, «puerto sagunto»: se resuelve en el servidor → Sagunto/Sagunt 46220, escrito «puerto sagunto»',
+            $port['response']->getStatusCode() === 201 && $p['municipio'] === 'Sagunto/Sagunt' && $p['municipio_ine'] === '46220' && ($p['municipio_escrito'] ?? '') === 'puerto sagunto');
+        $sections = \App\Valuations\ValuationDossier::sections($model);
+        $notice = Mail::sent(\App\Valuations\ValuationTeamNoticeMail::class, fn ($m): bool => $m->valuation->is($model))->first()?->build();
+        $this->check(self::SIM, 'ficha y aviso: «Municipio oficial (INE)», «Escrito por el cliente» y, sin Catastro, «'.\App\Valuations\ValuationDossier::SIN_CATASTRO.'» en la ficha (primera línea y PDF) y en el aviso a la responsable',
+            ($sections['Inmueble'][0] ?? null) === ['Aviso', \App\Valuations\ValuationDossier::SIN_CATASTRO]
+            && in_array(['Municipio oficial (INE)', 'Sagunto/Sagunt (46220)'], $sections['Inmueble'], true) && in_array(['Escrito por el cliente', 'puerto sagunto'], $sections['Inmueble'], true)
+            && str_contains($this->pdfText(\App\Valuations\ValuationDossier::pdf($model)), 'SIN CONFIRMAR EN CATASTRO') && $notice !== null && str_contains($notice->text, \App\Valuations\ValuationDossier::SIN_CATASTRO));
+        $typo = $this->api('POST', '/api/v1/valoraciones/solicitudes', $this->body(['rc' => null, 'direccion_confirmada' => 'x', 'municipio' => 'Crevilente', 'provincia' => 'Alicante', 'tipo' => 'piso']));
+        $error = $this->json($typo);
+        $this->check(self::REAL, 'POST con un municipio que no está en la lista («Crevilente»): 422 {message, errors: {inmueble.municipio: [...]}, sugerencias: [Crevillent]} en castellano; no se guarda',
+            $typo->getStatusCode() === 422 && array_keys($error) === ['message', 'errors', 'sugerencias'] && array_keys($error['errors']) === ['inmueble.municipio']
+            && str_contains((string) $error['message'], 'Elige tu municipio') && in_array('Crevillent', $error['sugerencias'], true) && count($error['sugerencias']) <= 5);
+
+        // Catastro down: the autocomplete falls back to precios.json, the POST is never blocked.
+        $this->catastroDown = true;
+        \Illuminate\Support\Facades\Cache::flush();
+        $down = $list('Valencia', 'sagunt');
+        $kept = $this->request(['rc' => null, 'confirmado_por_usuario' => false, 'direccion_confirmada' => 'Calle Prueba 4', 'municipio' => 'Pueblo Inventado', 'provincia' => 'Valencia', 'tipo' => 'piso', 'superficie_construida_m2' => 80]);
+        $p = (array) $kept['model']->refresh()->property;
+        $this->catastroDown = false;
+        $this->check(self::SIM, 'Catastro caído: municipios con «parcial»: true desde precios.json (Sagunto/Sagunt); el POST con un nombre desconocido se acepta tal cual (201, sin INE)',
+            ($down['parcial'] ?? false) === true && ($down['municipios'][0]['nombre'] ?? '') === 'Sagunto/Sagunt'
+            && $kept['response']->getStatusCode() === 201 && $p['municipio'] === 'Pueblo Inventado' && ! isset($p['municipio_ine']));
+
+        // Polígono / parcela (rustic land, «partidas») and the address search by INE code.
+        $parcel = $this->json($this->api('GET', '/api/v1/valoraciones/catastro?'.http_build_query(['modo' => 'parcela', 'municipio_ine' => '03059', 'poligono' => 12, 'parcela' => 20])));
+        $home = $parcel['candidatos'][0] ?? [];
+        $this->check(self::REAL, 'Catastro por polígono y parcela (Crevillent 12/20, partida El Boch): «varias», la vivienda primero (PD BOCH, EL 97, Residencial, 280 m², CP 03330, coordenadas) y después la parte agraria',
+            ($parcel['estado'] ?? '') === 'varias' && count($parcel['candidatos']) === 2 && ($home['rc'] ?? '') === '03059A012000200001OO' && $home['uso'] === 'Residencial'
+            && $home['direccion'] === 'PD BOCH, EL 97' && $home['municipio_ine'] === '03059' && $home['superficie_construida_m2'] == 280 && $home['codigo_postal'] === '03330'
+            && isset($home['coordenadas']['lat']) && $parcel['candidatos'][1]['uso'] === 'Agrario' && isset($parcel['fuente']['nombre']));
+        $field = $this->json($this->api('GET', '/api/v1/valoraciones/catastro?'.http_build_query(['modo' => 'parcela', 'municipio_ine' => '03059', 'poligono' => 10, 'parcela' => 50])));
+        $none = $this->json($this->api('GET', '/api/v1/valoraciones/catastro?'.http_build_query(['modo' => 'parcela', 'municipio_ine' => '03059', 'poligono' => 3, 'parcela' => 100])));
+        $this->check(self::REAL, 'Catastro por polígono y parcela sin dirección (Crevillent 10/50): «ok», dirección «Polígono 10 Parcela 50 BOCH», 212 m², coordenadas; una parcela inexistente: «no_encontrada»',
+            ($field['estado'] ?? '') === 'ok' && ($field['candidatos'][0]['direccion'] ?? '') === 'Polígono 10 Parcela 50 BOCH' && $field['candidatos'][0]['superficie_construida_m2'] == 212
+            && isset($field['candidatos'][0]['coordenadas']['lat']) && ($none['estado'] ?? '') === 'no_encontrada');
+        $this->check(self::SIM, 'Catastro por parcela sin polígono: 422',
+            $this->api('GET', '/api/v1/valoraciones/catastro?'.http_build_query(['modo' => 'parcela', 'municipio_ine' => '03059', 'parcela' => 20]))->getStatusCode() === 422);
+        $byIne = $this->json($this->api('GET', '/api/v1/valoraciones/catastro?'.http_build_query(['direccion' => 'C/ Castellón 2', 'municipio_ine' => '46220'])));
+        $this->check(self::REAL, 'Catastro por dirección con municipio_ine 46220 (sin nombre): «varias» con las 26 viviendas', ($byIne['estado'] ?? '') === 'varias' && count($byIne['candidatos']) === 26);
+    }
+
     private function pdfChecks(string $area, ValuationRequest $request, string $example): void
     {
         $run = $request->refresh()->currentRun;
@@ -873,7 +973,8 @@ final class TestValuations extends Command
         $method = basename((string) parse_url($request->url(), PHP_URL_PATH));
         parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $q);
         $file = match ($method) {
-            'ObtenerMunicipios' => 'municipios-'.Str::slug((string) $q['Provincia']).'-'.Str::slug((string) $q['Municipio']),
+            'ObtenerMunicipios' => 'municipios-'.Str::slug((string) $q['Provincia']).'-todos',   // the whole province (Municipalities)
+            'Consulta_DNPPP' => 'dnppp-'.Str::slug((string) $q['Municipio']).'-'.$q['Poligono'].'-'.$q['Parcela'],
             'ObtenerCallejero' => ['VALENCIA|CUBA' => 'callejero-valencia-cuba', 'SAGUNTO / SAGUNT|CASTELLON' => 'callejero-sagunto-castellon', 'GANDIA|MARITIM NEPTU' => 'callejero-gandia-neptu', 'GANDIA|REPUBLICA ARGENTINA' => 'callejero-gandia-argentina', 'BELLREGUARD|MAJOR' => 'callejero-bellreguard-major',
                 'MADRID|IBIZA' => 'callejero-madrid-ibiza', 'SIGUENZA|MAYOR' => 'callejero-guadalajara-siguenza-mayor', 'LAS PALMAS DE GRAN CANARIA|LEON Y CASTILLO' => 'callejero-laspalmas-leon-castillo'][$q['Municipio'].'|'.$q['NomVia']] ?? null,
             'Consulta_DNPLOC' => ['VALENCIA|CUBA|22' => 'dnploc-valencia-cuba22', 'SAGUNTO / SAGUNT|CASTELLON|2' => 'dnploc-sagunto-castellon2', 'GANDIA|MARITIM NEPTU|40' => 'dnploc-gandia-neptu40', 'GANDIA|REPUBLICA ARGENTINA DE LA|30' => 'dnploc-gandia-argentina30', 'BELLREGUARD|MAJOR|10' => 'dnploc-bellreguard-major10',
