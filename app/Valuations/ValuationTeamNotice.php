@@ -40,15 +40,23 @@ final class ValuationTeamNotice
         $failed = $run->status !== 'estimada';
         $place = mb_convert_case((string) ($request->catastro['municipio'] ?? $request->property['municipio'] ?? ''), MB_CASE_TITLE);
         $name = (string) ($request->contact['nombre'] ?? '');
-        $title = $failed
-            ? "Valoración sin estimar {$request->reference} · {$place}: hay que prepararla y llamar a {$name}"
-            : "Nueva valoración {$request->reference} · {$place} · ".number_format((float) ($run->result['precio_central'] ?? 0), 0, ',', '.').' €';
+        $limited = ! $failed && ! empty($run->result['fiabilidad_limitada']);   // sent as a «first orientation» (scarce data)
+        $price = number_format((float) ($run->result['precio_central'] ?? 0), 0, ',', '.').' €';
+        $title = match (true) {
+            $failed => "Valoración sin estimar {$request->reference} · {$place}: hay que prepararla y llamar a {$name}",
+            $limited => "Valoración poco fiable {$request->reference} · {$place} · {$price}: llamar a {$name} para afinarla",
+            default => "Nueva valoración {$request->reference} · {$place} · {$price}",
+        };
         $url = rescue(fn () => ValuationRequestResource::getUrl('index', panel: 'admin', tenant: Team::query()->find($request->team_id)), url('/admin'), report: false);
 
         $sent = collect(ValuationRequestResource::sentMessages($request))->map(fn (array $m): string => '- '.$m['canal'].' a '.$m['a'].' ('.$m['fecha'].', '.$m['estado'].')'
             .($m['asunto'] !== '' ? ': «'.$m['asunto'].'»' : ''))->implode("\n");
         $body = implode("\n\n", array_filter([
-            $failed ? 'La herramienta no ha podido valorar esta solicitud. Hay que preparar la valoración a mano (botón «Valorar a mano» en la ficha), enviarla y contactar con el cliente para captar el inmueble.' : 'Ha llegado una solicitud de valoración nueva y se le ha enviado la estimación al cliente.',
+            match (true) {
+                $failed => 'La herramienta no ha podido valorar esta solicitud. Hay que preparar la valoración a mano (botón «Valorar a mano» en la ficha), enviarla y contactar con el cliente para captar el inmueble.',
+                $limited => 'Se le ha enviado al cliente la estimación como «primera orientación» (su localidad tiene pocos datos) y se le ofrece una valoración precisa sin compromiso. Conviene llamarle para afinarla (si hace falta, «Valorar a mano» en la ficha) y captar el inmueble.',
+                default => 'Ha llegado una solicitud de valoración nueva y se le ha enviado la estimación al cliente.',
+            },
             'Cliente: '.implode(' · ', array_filter([$name, $request->contact['telefono'] ?? null, $request->contact['email'] ?? null, $request->contact['franja'] ?? null])),
             'Inmueble: '.$request->address(),
             $failed ? 'Motivo (interno): '.($run->message ?: $request->last_error ?: '—') : null,
@@ -65,8 +73,8 @@ final class ValuationTeamNotice
 
             return true;
         }, false, report: true);
-        rescue(fn () => Notification::make()->title($title)->body($failed ? 'No se ha podido valorar: prepárala a mano y contacta con el cliente.' : 'Estimación enviada al cliente.')
-            ->icon('heroicon-o-calculator')->{$failed ? 'warning' : 'success'}()
+        rescue(fn () => Notification::make()->title($title)->body($failed ? 'No se ha podido valorar: prepárala a mano y contacta con el cliente.' : ($limited ? 'Enviada como primera orientación: llama al cliente para afinarla.' : 'Estimación enviada al cliente.'))
+            ->icon('heroicon-o-calculator')->{$failed || $limited ? 'warning' : 'success'}()
             ->actions([Action::make('abrir')->label('Abrir la ficha')->url($url)])->sendToDatabase($user), report: true);
 
         $request->forceFill(['team_notified_at' => now()])->saveQuietly();

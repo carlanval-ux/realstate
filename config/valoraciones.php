@@ -63,6 +63,16 @@ return [
     // Price sources whose commercial reuse needs a licence (Notariado, portals): never in production. Internal tests only.
     'fuentes_pendientes_licencia' => (bool) env('VALORACIONES_FUENTES_PENDIENTES_LICENCIA', false),
 
+    // Notariado sale prices kept in the panel (clarto:notariado-importar, App\Valuations\NotarialPrices). penotariado.com
+    // allows personal, non-commercial use only: until the CGN authorises CLARTO in writing they never price a valuation,
+    // they are a reference for the team. «licencia»: wording of the authorisation, cited in «Fuentes»; «url»: the CSV
+    // delivered under it (then imported monthly).
+    'notariado' => [
+        'autorizado' => (bool) env('VALORACIONES_NOTARIADO_AUTORIZADO', false),
+        'licencia' => env('VALORACIONES_NOTARIADO_LICENCIA'),
+        'url' => env('VALORACIONES_NOTARIADO_URL'),
+    ],
+
     // Résumé written by the AI (App\Ai\AiClient) from the computed result; a template when it fails or is off.
     'resumen_ia' => (bool) env('VALORACIONES_RESUMEN_IA', true),
 

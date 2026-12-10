@@ -61,6 +61,14 @@ final class TestValuations extends Command
 
     private const SIM = '[simulado]';
 
+    /** Notariado prices as the CGN's authorised file would carry them: SIMULATED figures (never downloaded from penotariado.com). */
+    private const NOTARIAL_CSV = "\u{FEFF}provincia;municipio;codigo_postal;tipo_vivienda;eur_m2;compraventas;periodo;periodo_fin\r\n"
+        ."Valencia;Canet d'En Berenguer;46529;Todas;1.850;64;12 meses (sep 2025 - ago 2026);2026-08\r\n"
+        ."Valencia;Canet d'En Berenguer;;Todas;1.790,5;85;12 meses (sep 2025 - ago 2026);2026-08\r\n"
+        ."Valencia;Sagunto/Sagunt;46520;Todas;1.530;884;12 meses (sep 2025 - ago 2026);08/2026\r\n"
+        ."Valencia;Sagunto/Sagunt;;Todas;1.450;1.315;12 meses (sep 2025 - ago 2026);31/08/2026\r\n"
+        ."Valencia;Municipio con error;46999;Todas;abc;10;12 meses;2026-08\r\n";
+
     private int $pass = 0;
 
     private int $fail = 0;
@@ -115,6 +123,8 @@ final class TestValuations extends Command
             str_contains($request->url(), 'leadconnectorhq') => $this->ghl($request),
             str_contains($request->url(), 'openrouter.ai') => Http::response(['model' => 'prueba/modelo', 'choices' => [['message' => ['content' => $this->aiAnswer]]]]),
             str_contains($request->url(), 'avm-prueba.tinsa.test') => Http::response(['error' => 'Service Unavailable'], 503),
+            str_contains($request->url(), 'notariado-prueba.test') => Http::response(self::NOTARIAL_CSV, 200, ['Content-Type' => 'text/csv']),
+            str_contains($request->url(), 'notariado-caido.test') => Http::response('Service Unavailable', 503),
             default => Http::response(['message' => 'no simulado: '.$request->url()], 599),
         });
 
@@ -308,6 +318,7 @@ final class TestValuations extends Command
         config(['valoraciones.fuentes_pendientes_licencia' => false]);
 
         $this->spain();
+        $this->notarial();
 
         // 5. No comparables → revision, request kept and still sent to GHL as a lead; the person in charge is told (with the client's data).
         $responsible = $this->user('Responsable valoraciones', $team, 'admin');
@@ -622,6 +633,97 @@ final class TestValuations extends Command
             $ceuta['estado'] === 'estimada' && $ceuta['resultado']['calculo']['base_eur_m2_publicado'] == 2209.5 && $ceuta['resultado']['suficiencia'] === 'baja');
         $puerto = $this->outcome($this->request(['rc' => null, 'confirmado_por_usuario' => false, 'direccion_confirmada' => 'Calle Larga 3', 'municipio' => 'El Puerto de Santa María', 'provincia' => 'Cádiz', 'tipo' => 'piso', 'superficie_construida_m2' => 90]));
         $this->check(self::PRICES, '«El Puerto de Santa María» (INE: «Puerto de Santa María, El»): se encuentra su serie municipal', $puerto['estado'] === 'estimada' && $puerto['resultado']['calculo']['base_eur_m2_publicado'] == 2555);
+    }
+
+    /** Towns inside a municipality (VAL-000017, VAL-000018) and the Notariado as the panel's knowledge source. */
+    private function notarial(): void
+    {
+        // Puerto de Sagunto is a town of Sagunto (> 60.000 inhabitants, MIVAU series); Crevillente is Crevillent's Spanish name.
+        $sagunt = InHouseEstimator::area(null, 'Sagunto');
+        $variants = ['puerto sagunto', 'Puerto de Sagunto', 'PUERTO DE SAGUNTO', 'el puerto de sagunto', 'El Puerto de Sagunto', 'Port de Sagunt', 'Puerto Sagunto', 'Sagunto/Sagunt', 'Grau de Sagunt'];
+        $wrong = array_filter($variants, fn (string $v): bool => InHouseEstimator::area(null, $v, '46') !== $sagunt || InHouseEstimator::area(null, $v) !== $sagunt);
+        $this->check(self::PRICES, 'municipio para los precios: Puerto de Sagunto en cualquier grafía ('.count($variants).') → Sagunto/Sagunt; «Crevillente» → Crevillent; el código INE de Catastro manda sobre el nombre'.($wrong === [] ? '' : ': fallan '.implode(', ', $wrong)),
+            ($sagunt['nombre'] ?? '') === 'Sagunto/Sagunt' && $wrong === [] && (InHouseEstimator::area(null, 'Crevillente', '03')['nombre'] ?? '') === 'Crevillent'
+            && InHouseEstimator::municipalityCode('46220', 'Otro municipio') === '46220' && InHouseEstimator::area(null, 'Municipio inexistente') === null);
+        // The two real cases, with the data the visitors gave (no Catastro reference in either).
+        $val17 = $this->outcome($this->request(['rc' => null, 'confirmado_por_usuario' => false, 'direccion_confirmada' => 'avenida 9 octubre 67', 'municipio' => 'puerto sagunto', 'provincia' => 'Valencia',
+            'tipo' => 'piso', 'superficie_construida_m2' => 100, 'incluye_elementos_comunes' => false, 'planta' => '2', 'ascensor' => true, 'exterior' => true, 'terraza_m2' => 10,
+            'garaje' => 'incluido', 'trastero' => true, 'conservacion' => 'reformado']));
+        $r = (array) $val17['resultado'];
+        $this->check(self::PRICES, 'VAL-000017 · «avenida 9 octubre 67», municipio «puerto sagunto» (sin Catastro): estimada con la serie MIVAU de Sagunto, no «sin_datos_zona»'
+            .(isset($r['precio_central']) ? ' → '.number_format((float) $r['precio_central'], 0, ',', '.').' € ('.number_format((float) $r['intervalo']['min'], 0, ',', '.').'–'.number_format((float) $r['intervalo']['max'], 0, ',', '.').' €, suficiencia '.$r['suficiencia'].')' : ''),
+            $val17['estado'] === 'estimada' && ($r['calculo']['base_ambito'] ?? '') === 'Sagunto/Sagunt' && $r['calculo']['base_tipo'] === 'tasacion');
+        $posted = $this->request(['rc' => null, 'confirmado_por_usuario' => false, 'direccion_confirmada' => 'Calle Prueba 1', 'municipio' => 'Crevillente', 'provincia' => 'Alicante',
+            'codigo_postal' => '03330', 'tipo' => 'casa', 'superficie_construida_m2' => 120, 'incluye_elementos_comunes' => false, 'exterior' => true, 'garaje' => 'no', 'trastero' => false,
+            'conservacion' => 'buen_estado', 'ano_construccion' => 1940]);
+        $run = (array) $posted['model']->refresh()->currentRun?->result;
+        $this->check(self::PRICES, 'VAL-000018 · casa en «Crevillente» (sin Catastro): serie MIVAU de Crevillent (88 tasaciones); con pocos datos (25 puntos) se emite igual (decisión del propietario 10/12/2026): «estimada», fiabilidad baja, intervalo ±25 % y el aviso de «primera orientación» el primero'
+            .(isset($run['precio_central']) ? ' → '.number_format((float) $run['precio_central'], 0, ',', '.').' €' : ''),
+            $this->outcome($posted)['estado'] === 'estimada' && ($run['suficiencia'] ?? '') === 'baja' && ($run['fiabilidad_limitada'] ?? false) === true
+            && ($run['limitaciones'][0] ?? '') === \App\Valuations\InHouseEstimator::LIMITED_NOTICE && $run['intervalo']['max'] > $run['precio_central'] * 1.2);
+        $limitedMail = Mail::sent(ValuationReportMail::class, fn (ValuationReportMail $m): bool => $m->valuation->is($posted['model']))->first();
+        $pdf = (string) Storage::disk(ValuationEngine::DISK)->get((string) $posted['model']->currentRun->pdf_path);
+        $this->examples['crevillent-poco-fiable'] = $pdf;
+        $this->check(self::SIM, 'poco fiable: el correo, el WhatsApp y la primera página del informe llevan el aviso; el aviso a la responsable pide llamar',
+            $limitedMail !== null && str_contains($limitedMail->plainText(), ValuationReportMail::LIMITED) && str_contains($limitedMail->render(), 'primera orientación')
+            && str_contains(ValuationDelivery::whatsAppText($posted['model'], $posted['model']->currentRun), ValuationReportMail::LIMITED)
+            && str_contains($this->pdfText($pdf), 'primera orientación')
+            && Mail::sent(\App\Valuations\ValuationTeamNoticeMail::class, fn ($m): bool => $m->valuation->is($posted['model']) && str_starts_with($m->title, 'Valoración poco fiable '))->count() === 1);
+
+        // Import: never from penotariado.com; a source that does not answer changes nothing; invalid rows are skipped.
+        $table = fn (): int => DB::table(\App\Valuations\NotarialPrices::TABLE)->count();
+        $before = $table();
+        $portal = Artisan::call('clarto:notariado-importar', ['--url' => 'https://penotariado.com/inmobiliario/buscador-precio-vivienda']);
+        $down = Artisan::call('clarto:notariado-importar', ['--url' => 'https://notariado-caido.test/precios.csv']);
+        $none = Artisan::call('clarto:notariado-importar');
+        $this->check(self::SIM, 'clarto:notariado-importar · rechaza penotariado.com, la fuente caída (503 simulado) no cambia nada y sin fuente configurada no hace nada',
+            $portal === self::FAILURE && $down === self::FAILURE && $none === self::SUCCESS && $table() === $before);
+        $ok = Artisan::call('clarto:notariado-importar', ['--url' => 'https://notariado-prueba.test/precios.csv']);
+        $output = Artisan::output();
+        $sagRow = DB::table(\App\Valuations\NotarialPrices::TABLE)->where('codigo_postal', '46520')->where('periodo_fin', '2026-08-31')->first();
+        $canet = DB::table(\App\Valuations\NotarialPrices::TABLE)->where('municipio_clave', 'CANET EN BERENGUER')->where('codigo_postal', '')->first();
+        $this->check(self::SIM, 'clarto:notariado-importar (CSV simulado con «;», miles con punto y decimales con coma): 4 filas, 1 omitida, con provincia, periodo, fin de periodo, origen y fecha',
+            $ok === self::SUCCESS && $table() === $before + 4 && str_contains($output, '1 omitidas') && $sagRow !== null && (float) $sagRow->eur_m2 === 1530.0 && (int) $sagRow->operaciones === 884
+            && $sagRow->provincia === '46' && $canet !== null && (float) $canet->eur_m2 === 1790.5 && str_contains((string) $canet->origen, 'notariado-prueba.test') && filled($canet->importado_at));
+        Artisan::call('clarto:notariado-importar', ['--url' => 'https://notariado-prueba.test/precios.csv']);
+        $this->check(self::SIM, 'clarto:notariado-importar · repetir la importación no duplica filas', $table() === $before + 4);
+
+        // A small municipality (no MIVAU series) with Notariado data: without the CGN's authorisation, a reference for the team.
+        $small = ['rc' => null, 'confirmado_por_usuario' => false, 'direccion_confirmada' => 'Calle Prueba 2', 'municipio' => "Canet d'En Berenguer", 'provincia' => 'Valencia',
+            'codigo_postal' => '46529', 'tipo' => 'piso', 'superficie_construida_m2' => 90];
+        $posted = $this->request($small);
+        $review = $this->outcome($posted);
+        $http = $this->json($posted['response']);
+        $reference = (array) ($posted['model']->refresh()->currentRun?->result['contexto']['notariado'] ?? []);
+        $this->check(self::SIM, 'Canet d\'En Berenguer · con datos del Notariado sin autorización del CGN: «revision» («sin_datos_zona»), y el equipo tiene la referencia (CP 46529: 1.850 €/m² × 90 m² ≈ 167.000 €, y el municipio)',
+            $review['estado'] === 'revision' && $review['resultado'] === null && $http['motivo_codigo'] === 'sin_datos_zona' && count($reference) === 2
+            && $reference[0]['eur_m2'] == 1850 && $reference[0]['orientativo_eur'] === 167000 && str_contains((string) $reference[0]['texto'], 'autorización') && $reference[1]['eur_m2'] == 1790.5);
+
+        config(['valoraciones.notariado.autorizado' => true]);
+        $posted = $this->request($small);
+        $answer = $this->outcome($posted);
+        $calc = $answer['resultado']['calculo'] ?? [];
+        $source = collect($answer['resultado']['fuentes'] ?? [])->first(fn (array $f): bool => str_contains((string) $f['nombre'], 'Notariado'));
+        $pdf = $answer['estado'] === 'estimada' ? $this->pdfText((string) Storage::disk(ValuationEngine::DISK)->get((string) $posted['model']->refresh()->currentRun->pdf_path)) : '';
+        $this->check(self::SIM, 'Canet d\'En Berenguer · con autorización: estimada con el Notariado del CP 46529 (compraventas 1.850 €/m² × 90 m² = 167.000 €), y «Fuentes» y observaciones dicen Notariado, ámbito, periodo y que es compraventa notarial',
+            $answer['estado'] === 'estimada' && $answer['resultado']['precio_central'] === 167000 && $calc['base_tipo'] === 'compraventa' && $calc['base_nivel'] === 'codigo_postal'
+            && str_contains((string) $calc['base_fuente'], 'Notariado') && $calc['base_periodo'] === '12 meses (sep 2025 - ago 2026)'
+            && $source !== null && $source['tipo'] === 'compraventa' && str_contains((string) $source['ambito'], '46529') && str_contains((string) $source['fecha_datos'], 'ago 2026') && str_contains((string) $source['fecha_datos'], 'importado')
+            && collect($answer['resultado']['limitaciones'])->contains(fn (string $l): bool => str_contains($l, 'compraventa de vivienda escriturada ante notario') && str_contains($l, '46529'))
+            && ! collect($answer['resultado']['limitaciones'])->contains(fn (string $l): bool => str_contains($l, 'PRUEBA INTERNA'))
+            && str_contains($pdf, 'Notariado'));
+        $example = $this->outcome($this->request(['rc' => '9342915YJ3994S0002ZR', 'direccion_confirmada' => 'CL CASTELLON 2, Esc 1, Pl 01, Pt 02', 'municipio' => 'Sagunto', 'tipo' => 'piso',
+            'planta' => '1', 'ascensor' => true, 'exterior' => true, 'conservacion' => 'buen_estado']));
+        $this->check(self::REAL, 'Puerto de Sagunto con datos de Vivienda: el Notariado (CP 46520 1.530 €/m² o municipio 1.450, simulados) no cambia el cálculo (MIVAU, 170.000 €, ±10 %), solo una línea de contraste',
+            $example['estado'] === 'estimada' && $example['resultado']['precio_central'] === 170000 && $example['resultado']['intervalo'] === ['min' => 153000, 'max' => 187000]
+            && $example['resultado']['calculo']['base_tipo'] === 'tasacion' && in_array($example['resultado']['calculo']['contraste_notariado']['eur_m2'] ?? null, [1530, 1450])
+            && collect($example['resultado']['limitaciones'])->contains(fn (string $l): bool => str_contains($l, 'Contraste, sin efecto en el cálculo') && str_contains($l, 'Sagunt')));
+        $nothing = $this->request(['rc' => null, 'confirmado_por_usuario' => false, 'direccion_confirmada' => 'Calle Mayor 3', 'municipio' => 'Castielfabib', 'provincia' => 'Valencia', 'tipo' => 'casa', 'superficie_construida_m2' => 120]);
+        $http = $this->json($nothing['response']);
+        $this->check(self::PRICES, 'sin datos de ninguna fuente (Castielfabib, ni Vivienda ni Notariado), aun con autorización: sigue en «revision» «sin_datos_zona», sin referencia del Notariado',
+            $this->outcome($nothing)['estado'] === 'revision' && $http['motivo_codigo'] === 'sin_datos_zona' && ! isset($nothing['model']->refresh()->currentRun?->result['contexto']['notariado']));
+        config(['valoraciones.notariado.autorizado' => false]);
+        DB::table(\App\Valuations\NotarialPrices::TABLE)->delete();
     }
 
     private function pdfChecks(string $area, ValuationRequest $request, string $example): void

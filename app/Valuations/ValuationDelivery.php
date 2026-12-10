@@ -223,7 +223,7 @@ final class ValuationDelivery
 
         return "{$hello} Te acabamos de enviar por correo electrónico tu valoración gratuita".($zone !== '' ? " de tu inmueble en {$zone}" : '').".\n\n"
             ."También puedes verla y descargarla aquí hasta el {$until}:\n".($link['url'] ?? '')."\n\n"
-            ."Es una estimación informativa.\n\n"
+            .(! empty($run->result['fiabilidad_limitada']) ? ValuationReportMail::LIMITED."\n\n" : "Es una estimación informativa.\n\n")
             ."Si quieres más información o quieres vender tu inmueble con nosotros, solo tienes que contestar a este mensaje y una persona del equipo te contactará.\n\n"
             .'Equipo CLARTO';
     }

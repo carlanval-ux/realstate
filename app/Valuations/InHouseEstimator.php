@@ -14,7 +14,8 @@ use Carbon\CarbonImmutable;
  *  0. Foral cadastre (Álava, Gipuzkoa, Bizkaia, Navarra: not in the State Catastro) → review («catastro_foral»).
  *  1. Zone, anywhere in Spain: postcode series (≥ muestra_cp_min operations) → municipal series (≥ muestra_municipio_min)
  *     → province: context only, never a price (the provincial mean is pulled up by the large towns and does not represent
- *     a small municipality) → review «sin_datos_zona» with the provincial figures for the team. Only sources whose
+ *     a small municipality) → Notariado sale prices kept in the panel (NotarialPrices; only without a snapshot series,
+ *     and with the CGN's authorisation) → review «sin_datos_zona» with the provincial and Notariado figures for the team. Only sources whose
  *     automated reuse is permitted (precios.json «uso: autorizado»); the others only with
  *     valoraciones.fuentes_pendientes_licencia (internal tests, flagged). A postcode marked «excepcion» (the municipal
  *     mean does not represent it) goes to review unless it has its own usable series.
@@ -62,6 +63,9 @@ final class InHouseEstimator implements ValuationProvider
 
     public const MARGIN_MAX = 0.25;
 
+    /** First line of the limitations (and under the price in the report) when the data behind the figure is scarce. */
+    public const LIMITED_NOTICE = 'Tómelo como una primera orientación: en su localidad se publican pocas operaciones, así que esta cifra es más aproximada de lo habitual. Si lo desea, un asesor de CLARTO revisará su vivienda con usted y le dará una valoración precisa, sin compromiso.';
+
     public const MAX_M2 = 300;
 
     private const RESIDENTIAL = ['piso', 'casa', 'atico', 'duplex', 'estudio'];
@@ -91,44 +95,56 @@ final class InHouseEstimator implements ValuationProvider
     }
 
     /**
-     * The price area of a municipality: by INE code (Catastro), else by alias or by name — any official spelling
-     * («Alacant/Alicante», «Puerto de Santa María, El» = «El Puerto de Santa María») — within the province when known.
+     * The price area of a municipality (see municipalityCode()).
      *
      * @return array<string, mixed>|null
      */
     public static function area(?string $ine, ?string $municipality, ?string $province = null): ?array
     {
-        $areas = (array) (self::data()['ambitos'] ?? []);
-        if ($ine !== null && isset($areas[$ine])) {
-            return $areas[$ine];
-        }
-        if ($ine !== null && $ine !== '') {
-            return null;   // Catastro said which municipality it is: no name guessing
-        }
-        $name = Catastro::normalize((string) $municipality);
-        $code = self::data()['alias'][$name] ?? null;
-        if ($code === null && $name !== '') {
-            $hits = collect($areas)->filter(fn (array $a, int|string $c): bool => ($province === null || str_starts_with((string) $c, $province))
-                && in_array($name, self::spellings((string) ($a['nombre'] ?? '')), true));
-            $code = $hits->count() === 1 ? $hits->keys()->first() : null;
-        }
+        $code = self::municipalityCode($ine, $municipality, $province);
 
-        return $code !== null ? ($areas[$code] ?? null) : null;
+        return $code !== null ? (self::data()['ambitos'][$code] ?? null) : null;
     }
 
-    /** @return list<string> normalised spellings of an official name */
-    private static function spellings(string $name): array
+    /**
+     * INE code of the municipality whose prices apply: Catastro's when it gave one (no name guessing then); else the
+     * hand-kept aliases of precios.json — towns inside a municipality («Puerto de Sagunto», «el Puerto de Sagunto», «Port
+     * de Sagunt» → Sagunto) and the Spanish form of a Valencian official name («Crevillente» → Crevillent) —; else any
+     * official spelling («Alacant/Alicante», «Puerto de Santa María, El»), within the province when known. Spellings are
+     * compared without accents, case, articles or «de» (placeKey()).
+     */
+    public static function municipalityCode(?string $ine, ?string $municipality, ?string $province = null): ?string
     {
-        $out = [];
-        foreach ([$name, ...explode('/', $name)] as $part) {
-            $part = trim($part);
-            $out[] = Catastro::normalize($part);
-            if (preg_match("/^(.*),\s*(el|la|los|las|l'|els|les|es|sa|ses|a|o|os|as)$/iu", $part, $m)) {
-                $out[] = Catastro::normalize($m[2].' '.$m[1]);
+        if ($ine !== null && $ine !== '') {
+            return $ine;
+        }
+        $key = self::placeKey((string) $municipality);
+        if ($key === '') {
+            return null;
+        }
+        foreach ((array) (self::data()['alias'] ?? []) as $name => $code) {
+            if (self::placeKey((string) $name) === $key) {
+                return (string) $code;
             }
         }
+        $hits = collect((array) (self::data()['ambitos'] ?? []))->filter(fn (array $a, int|string $c): bool => ($province === null || str_starts_with((string) $c, $province))
+            && in_array($key, self::spellings((string) ($a['nombre'] ?? '')), true));
 
-        return array_values(array_unique($out));
+        return $hits->count() === 1 ? (string) $hits->keys()->first() : null;
+    }
+
+    /** «El Puerto de Sagunto», «puerto sagunto», «Vall d'Uixó, la» → «PUERTO SAGUNTO», «VALL UIXO»: no accents, case, articles or «de». */
+    public static function placeKey(string $name): string
+    {
+        $words = explode(' ', str_replace(['/', '-'], ' ', Catastro::normalize($name)));
+
+        return implode(' ', array_diff(array_filter($words), ['EL', 'LA', 'LOS', 'LAS', 'L', 'ELS', 'LES', 'ES', 'SA', 'SES', 'DE', 'DEL', 'DELS', 'D']));
+    }
+
+    /** @return list<string> keys of an official name and of each of its «/» parts */
+    private static function spellings(string $name): array
+    {
+        return array_values(array_unique(array_map(self::placeKey(...), [$name, ...explode('/', $name)])));
     }
 
     public static function appraisalToClosing(): float
@@ -165,7 +181,8 @@ final class InHouseEstimator implements ValuationProvider
 
         // 1. Zone: postcode → municipality, usable series only; the province is context, never the price.
         $thresholds = (array) (self::data()['umbrales'] ?? []);
-        $area = self::area($s['ine'] ?? null, $s['municipio'] ?? null, $province);
+        $code = self::municipalityCode($s['ine'] ?? null, $s['municipio'] ?? null, $province);
+        $area = $code !== null ? (self::data()['ambitos'][$code] ?? null) : null;
         $postcode = $area['codigos_postales'][(string) ($s['codigo_postal'] ?? '')] ?? null;
         $allowPending = (bool) config('valoraciones.fuentes_pendientes_licencia', false);
         $prepare = fn (array $series, int $level, string $scope): array => array_map(fn (array $x): array => [...$x, 'nivel' => $level, 'ambito' => $scope,
@@ -177,19 +194,29 @@ final class InHouseEstimator implements ValuationProvider
 
         $rank = ['compraventa' => 0, 'tasacion' => 1, 'oferta' => 2];
         $base = $series->sortBy(fn (array $x): array => [$x['nivel'], $rank[$x['tipo']] ?? 9])->first();
+        // 1b. The panel's knowledge source: Notariado sale prices (clarto:notariado-importar), postcode then municipality.
+        // Only where the snapshot has no usable series (the MIVAU covers municipalities > 25.000 inhabitants): it never
+        // displaces it, it is a contrast then. Automatic use only with the CGN's authorisation (NotarialPrices::authorized()).
+        $notarial = collect(NotarialPrices::forSubject($s, $code, $province))->filter($minimum)->values();
+        if ($base === null) {
+            $base = $notarial->first(fn (array $x): bool => $x['uso'] === 'autorizado' || $allowPending);
+            $series = $base === null ? $series : collect([$base]);
+        }
         if ($base !== null && $base['nivel'] === 1 && is_array($postcode['excepcion'] ?? null)) {
             return $revision('zona_no_representativa', ['motivo' => $postcode['excepcion']['motivo'] ?? '']);
         }
         if ($base === null) {
             $municipality = mb_convert_case((string) ($area['nombre'] ?? $s['municipio'] ?? '') ?: '—', MB_CASE_TITLE);
             $message = match (true) {
-                $all->isNotEmpty() => 'sin_datos_autorizados',
+                $all->isNotEmpty() || $notarial->isNotEmpty() => 'sin_datos_autorizados',
                 $province !== null => 'sin_datos_zona',
                 default => 'sin_datos',
             };
+            $context = [...(self::provinceContext($province) ?? []), ...($notarial->isEmpty() ? [] : ['notariado' => NotarialPrices::reference($notarial->all(), $m2)])];
 
-            return [...$revision('sin_datos_zona', ['municipio' => $municipality, 'provincia' => Provinces::name($province) ?? '—'], $message), 'contexto' => self::provinceContext($province)];
+            return [...$revision('sin_datos_zona', ['municipio' => $municipality, 'provincia' => Provinces::name($province) ?? '—'], $message), 'contexto' => $context ?: null];
         }
+        $contrast = $base['fuente'] === NotarialPrices::SOURCE ? null : $notarial->first();
 
         // 2. €/m² of closing price. Appraisals: the column by building age when its own sample reaches the minimum.
         $age = is_numeric($s['ano'] ?? null) ? (int) date('Y') - (int) $s['ano'] : null;
@@ -220,20 +247,33 @@ final class InHouseEstimator implements ValuationProvider
         $central = self::round($baseM2 * $factor * $m2 + array_sum(array_column($annexAmounts, 'importe')));
 
         // 4. Sufficiency (points) and interval.
+        // Owner's decision (10/12/2026): when there is a figure it is given, never withheld for a small sample. Below the
+        // old minimum (30 points) it goes out «baja» with the widest interval and LIMITED_NOTICE first; the person in
+        // charge of valuations is told to call (ValuationTeamNotice).
         [$points, $breakdown] = self::sufficiency($s, $base);
-        if ($points < 30) {
-            return $revision('insuficiente');
-        }
+        $limited = $points < 30;
         $level = $points >= 70 ? 'alta' : ($points >= 45 ? 'media' : 'baja');
         $margin = self::MARGIN[$level] + ($base['nivel'] === 1 ? self::MARGIN_MUNICIPAL : 0) + (($s['discrepancia'] ?? null) === 'superficie' ? self::MARGIN_DISCREPANCY : 0);
-        $margin = min(self::MARGIN_MAX, max($margin, $spread / 2));
+        $margin = $limited ? self::MARGIN_MAX : min(self::MARGIN_MAX, max($margin, $spread / 2));
 
         // Limitations shown in the report.
+        if ($limited) {
+            $limits[] = self::LIMITED_NOTICE;
+        }
         if (! ($s['catastro'] ?? false)) {
             $limits[] = 'No se ha podido confirmar el inmueble en Catastro: superficie y año según los datos aportados.';
         }
         if ($base['tipo'] === 'tasacion') {
             $limits[] = 'El precio base es el valor tasado medio de '.$base['ambito'].' ('.($column === 'hasta_5_anos' ? 'viviendas de hasta 5 años' : ($column === 'mas_5_anos' ? 'viviendas de más de 5 años' : 'total')).'), tomado como aproximación del precio de cierre. '.self::closingContext($province);
+        }
+        if ($base['fuente'] === NotarialPrices::SOURCE) {
+            $limits[] = 'El precio base es el precio medio de compraventa de vivienda escriturada ante notario (Consejo General del Notariado) de '.$base['ambito'].', '.$base['periodo']
+                .': el Ministerio de Vivienda no publica valor tasado para este municipio (solo para los de más de 25.000 habitantes).';
+        }
+        if ($contrast !== null && ($contrast['uso'] === 'autorizado' || $allowPending)) {
+            $limits[] = ($contrast['uso'] === 'autorizado' ? '' : 'PRUEBA INTERNA: ').'Contraste, sin efecto en el cálculo: el precio medio de compraventa ante notario (Consejo General del Notariado) en '
+                .$contrast['ambito'].', '.$contrast['periodo'].', es de '.number_format((float) $contrast['eur_m2'], 0, ',', '.').' €/m²'
+                .(isset($contrast['muestras']) ? ' ('.number_format((float) $contrast['muestras'], 0, ',', '.').' compraventas)' : '').'.';
         }
         if ($ipv !== null) {
             $limits[] = "Precio base actualizado de {$ipv['desde']} a {$ipv['hasta']} con el Índice de Precios de Vivienda del INE de {$ipv['ccaa']} (× ".number_format($ipv['factor'], 3, ',', '.').').';
@@ -273,6 +313,7 @@ final class InHouseEstimator implements ValuationProvider
             'moneda' => 'EUR',
             'eur_m2' => (int) round($central / $m2),
             'suficiencia' => $level,
+            'fiabilidad_limitada' => $limited,
             'fecha' => now()->toIso8601String(),
             'version_calculo' => self::VERSION,
             'version_datos' => (string) (self::data()['version'] ?? ''),
@@ -294,6 +335,8 @@ final class InHouseEstimator implements ValuationProvider
                 'indexacion_ipv' => $ipv,
                 'provincia' => Provinces::name($province),
                 'contraste_eur_m2' => $otherM2 === null ? null : (int) round($otherM2),
+                // For the team (not in the report unless authorised): Notariado figure of the zone next to the base.
+                'contraste_notariado' => $contrast === null ? null : NotarialPrices::reference([$contrast], $m2)[0],
                 'superficie_m2' => round($m2, 1),
                 'superficie_origen' => $s['superficie_origen'],
                 'ajustes' => $adj,
@@ -483,7 +526,7 @@ final class InHouseEstimator implements ValuationProvider
             $src = self::source($x['fuente']);
             $sources[] = [
                 'nombre' => $src['nombre'], 'tipo' => $src['tipo'], 'ambito' => $x['ambito'],
-                'fecha_datos' => $x['periodo'].' (instantánea '.(self::data()['version'] ?? '').')', 'licencia' => $src['licencia'], 'url' => $src['url'],
+                'fecha_datos' => $x['periodo'].(isset($x['importado']) ? ' (importado el '.$x['importado'].')' : ' (instantánea '.(self::data()['version'] ?? '').')'), 'licencia' => $src['licencia'], 'url' => $src['url'],
                 'valor' => number_format((float) $x['eur_m2'], 0, ',', '.').' €/m²'.(isset($x['muestras']) ? ' · '.number_format((float) $x['muestras'], 0, ',', '.').' operaciones' : ''),
             ];
         }
@@ -494,6 +537,9 @@ final class InHouseEstimator implements ValuationProvider
     /** @return array{nombre: string, tipo: string, uso: string, licencia: string, url: string} */
     public static function source(string $key): array
     {
+        if ($key === NotarialPrices::SOURCE) {
+            return NotarialPrices::source();
+        }
         $src = (array) (self::data()['fuentes'][$key] ?? []);
 
         return ['nombre' => (string) ($src['nombre'] ?? $key), 'tipo' => (string) ($src['tipo'] ?? 'oferta'), 'uso' => (string) ($src['uso'] ?? 'pendiente_licencia'), 'licencia' => (string) ($src['licencia'] ?? '—'), 'url' => (string) ($src['url'] ?? '')];

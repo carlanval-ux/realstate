@@ -59,6 +59,7 @@ final class ValuationDossier
         $resultRows = $run === null ? [['Estado', 'Sin calcular']] : array_values(array_filter([
             ['Estado', __('clarto.valoraciones.estados.'.$run->status).' · cálculo n.º '.$run->number.' · '.$run->created_at?->timezone('Europe/Madrid')->format('d/m/Y H:i')],
             $run->status === 'estimada' ? ['Precio estimado', $eur($result['precio_central'] ?? null).' ('.$eur($result['intervalo']['min'] ?? null).' – '.$eur($result['intervalo']['max'] ?? null).')'] : null,
+            ! empty($result['fiabilidad_limitada']) ? ['Aviso al cliente', 'Primera orientación: su localidad tiene pocos datos; se le ofrece una valoración precisa sin compromiso.'] : null,
             filled($run->message) ? ['Motivo', (string) $run->message] : null,
             filled($request->last_error) ? ['Error', (string) $request->last_error] : null,
         ]));

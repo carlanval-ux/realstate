@@ -21,6 +21,9 @@ use Illuminate\Mail\Mailables\Headers;
  */
 final class ValuationReportMail extends Mailable
 {
+    /** Scarce data (InHouseEstimator::LIMITED_NOTICE) in the «tú» of the e-mail and the WhatsApp. */
+    public const LIMITED = 'Tómala como una primera orientación: en tu localidad se publican pocas operaciones, así que esta cifra es más aproximada de lo habitual. Si quieres, un asesor de CLARTO revisa tu vivienda contigo y te da una valoración precisa, sin compromiso: solo tienes que contestarnos.';
+
     /** Automated message: signed by the team, never by an advisor (owner, 21/11/2026). Sender name «CLARTO». */
     public const SIGNATURE = 'Equipo CLARTO · '.ReportData::PHONE.' · '.ReportData::EMAIL;
 
@@ -72,7 +75,7 @@ final class ValuationReportMail extends Mailable
             .($this->link !== null
                 ? "Tienes el informe completo adjunto en PDF. También puedes consultarlo y descargarlo hasta el {$v['until']}:\n{$this->link}\n\n"
                 : "Tienes el informe completo adjunto en PDF.\n\n")
-            .($v['low'] ? "En tu zona hay pocos datos de operaciones recientes, por eso el intervalo es amplio.\n\n" : '')
+            .($v['limited'] ? self::LIMITED."\n\n" : ($v['low'] ? "En tu zona hay pocos datos de operaciones recientes, por eso el intervalo es amplio.\n\n" : ''))
             ."Es una estimación informativa, no una tasación oficial. El estado real de la vivienda, las reformas, la altura, la orientación y la luz, las vistas o la situación de la comunidad pueden cambiar el precio al que conviene ofrecerla.\n\n"
             .'Si estás pensando en vender, podemos revisar contigo las características de la vivienda y preparar una valoración personalizada.'.$booking."\n\n"
             .'¿Te viene mejor que te llamemos por la mañana o por la tarde? Responde al WhatsApp que te hemos enviado o llámanos al '.ReportData::PHONE.'.'.$footer;
@@ -101,6 +104,7 @@ final class ValuationReportMail extends Mailable
             'min' => isset($r['intervalo']['min']) ? ReportData::eur($r['intervalo']['min']) : '',
             'max' => isset($r['intervalo']['max']) ? ReportData::eur($r['intervalo']['max']) : '',
             'low' => ($r['suficiencia'] ?? null) === 'baja',
+            'limited' => ! empty($r['fiabilidad_limitada']),
             'reason' => trim((string) $this->run->message),
             'no_data' => ValuationDelivery::noOfficialData($this->run),
         ];

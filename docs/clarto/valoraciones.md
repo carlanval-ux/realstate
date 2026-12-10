@@ -72,7 +72,9 @@ Con la referencia catastral que el usuario confirma se consulta `Consulta_DNPRC`
 ### 2. Zona y €/m² base
 
 Cadena de ámbitos, en toda España: **código postal** (serie con ≥ 30 operaciones) → **municipio** (≥ 20 tasaciones)
-→ **provincia: solo contexto, nunca precio** → **revisión** (`sin_datos_zona`). Solo entran las series de fuentes cuya
+→ **Notariado guardado en el panel** (solo si no hay serie de la instantánea y con autorización del CGN; ver
+«Notariado: fuente de conocimiento del panel») → **provincia: solo contexto, nunca precio** → **revisión**
+(`sin_datos_zona`). Solo entran las series de fuentes cuya
 **reutilización automatizada está permitida** (`precios.json`, `uso: autorizado`); el resto, solo con
 `VALORACIONES_FUENTES_PENDIENTES_LICENCIA=true` y marcadas «PRUEBA INTERNA» en el informe. La comunidad autónoma no da
 precio (solo su IPV, para actualizar).
@@ -202,6 +204,7 @@ y `version_datos` (versión de la instantánea `precios.json`).
 | INE, Relación de municipios y códigos (`diccionario26.xlsx`) | códigos | 8.132 municipios a 1/1/2026 | — | CC BY 4.0 | sí (nombre MIVAU → código INE que da Catastro) |
 | Registradores Open Data, compraventas residencial por provincia | compraventa | 52 provincias, 12 meses a 2026T2 | construida | ODbL 1.0 | solo contexto (limitación por provincia) |
 | Consejo General del Notariado, Portal Estadístico | compraventa | municipio y CP, últimos 12 meses | construida | sin fines comerciales ni bases de datos sin autorización del CGN | **no** (solo prueba interna, marcada) |
+| Notariado guardado en el panel (`clarto_notarial_prices`) | compraventa | municipio y CP, por periodo | construida | la del fichero autorizado por el CGN | solo con `VALORACIONES_NOTARIADO_AUTORIZADO=true`; si no, referencia para el equipo |
 | Fotocasa, índice de precios | oferta | municipio, 2026-10 | construida (anuncio) | términos no verificados | **no** (ídem) |
 
 Las cifras se cargan desde una **instantánea fechada** (`resources/valoraciones/precios.json`, versión `2026-11-21`,
@@ -229,6 +232,77 @@ Con cada trimestre nuevo del MIVAU (el 3T 2026 está aplazado por el MIVAU «por
 Las tablas del MIVAU solo existen en Excel 97-2003 (`.xls`): las lee `App\Valuations\Xls` (lector BIFF8 mínimo, sin
 dependencias; comprobado celda a celda contra SheetJS en las tres tablas: 173.280 celdas iguales; ignora las celdas de
 error).
+
+### Municipio de los precios: núcleos y nombres en castellano
+
+El municipio con el que se buscan los precios (`InHouseEstimator::municipalityCode()`) es, por orden: el código INE
+que da Catastro (si hay referencia catastral, manda siempre); si no, la tabla `alias` de `precios.json` (mantenida a
+mano, el importador la conserva); si no, cualquier grafía oficial del municipio en la provincia. Se compara sin
+acentos, mayúsculas, artículos ni «de» (`placeKey()`): «puerto sagunto», «El Puerto de Sagunto» y «Port de Sagunt» son
+la misma clave. Hoy la tabla lleva los núcleos de Sagunto (Puerto/Port, Grao/Grau) y de Gandia (Grao, Playa/Platja) y
+la forma castellana de municipios valencianos con nombre oficial solo en valenciano (Crevillente, Calpe, Almazora,
+Vall de Uxó, Villarreal, Vinaroz, Alcira, Burjasot, Chirivella, Játiva, Onteniente, Torrente). Casos reales:
+VAL-000017 («puerto sagunto», sin Catastro) se estimaba como municipio sin datos; ahora usa Sagunto. VAL-000018
+(«Crevillente», sin Catastro) se trataba igual aunque Crevillent sí tiene serie MIVAU (88 tasaciones); ahora la
+encuentra, pero sin Catastro y con menos de 100 tasaciones la suficiencia es 25 puntos → revisión `insuficiente`.
+Para otro núcleo o nombre: añadir `"NOMBRE": "código INE"` a `alias`.
+
+### Notariado: fuente de conocimiento del panel
+
+El Consejo General del Notariado publica el precio medio de compraventa (€/m², nº de compraventas, importe y superficie
+medios) por municipio y código postal en el **Portal Estadístico del Notariado** (penotariado.com), actualizado cada
+mes. Situación comprobada el 10/12/2026:
+
+* **No hay datos abiertos ni API pública documentada** (ni en el portal ni en datos.gob.es); el visor web usa
+  llamadas internas sin documentar, y el 10/12/2026 el portal estaba cerrado «por tareas de mantenimiento».
+* **Términos y condiciones** (penotariado.com/inmobiliario/terminos-y-condiciones): uso «exclusivo personal», no
+  comercial; prohíbe incorporar los datos «a bases de datos o ficheros informatizados» consultables con fines
+  comerciales, aunque se cite la procedencia, y su reproducción o puesta a disposición del público sin autorización
+  expresa del CGN. Las autorizaciones se piden a `soporte.penotariado@notariado.org`.
+
+Por eso **el panel no descarga nada de penotariado.com** (el importador rechaza esa dirección) y, mientras el CGN no
+autorice a CLARTO por escrito, sus cifras **no ponen precio** a ninguna valoración automática. Queda preparado:
+
+* **Tabla** `clarto_notarial_prices`: provincia, código INE del municipio (si se conoce), municipio, código postal
+  (vacío = todo el municipio), tipo (`todas`, `piso`, `casa`), €/m², nº de compraventas, periodo (texto), fin del
+  periodo, origen y fecha de importación. Guarda el histórico; se usa el periodo más reciente.
+* **Importación**: `php artisan clarto:notariado-importar fichero.csv` o `--url=<dirección del CSV autorizado>` (por
+  defecto `VALORACIONES_NOTARIADO_URL`; si está definida, se ejecuta sola el día 10 de cada mes, ya que el Notariado
+  publica mensualmente). Si la fuente no responde o el fichero no trae ninguna fila válida, no cambia nada. Repetir la
+  importación actualiza las filas (no duplica). CSV con cabecera, separado por `;` o `,` (decimales con coma o punto):
+
+  | Columna | Obligatoria | Ejemplo |
+  |---|---|---|
+  | `provincia` (nombre o código; o se deduce del CP o del INE) | sí | `Valencia` |
+  | `municipio`, `ine` | una de las dos, o `codigo_postal` | `Sagunto/Sagunt`, `46220` |
+  | `codigo_postal` | no (vacío = municipio) | `46520` |
+  | `tipo_vivienda` | no (`todas`) | `Todas`, `Pisos`, `Casas` |
+  | `eur_m2` | sí | `1.530` |
+  | `compraventas` (u `operaciones`) | no | `884` |
+  | `periodo` | no | `12 meses (sep 2025 - ago 2026)` |
+  | `periodo_fin` | sí | `2026-08`, `08/2026`, `31/08/2026` |
+
+* **En la valoración** (`NotarialPrices::forSubject()`): código postal de la vivienda y, si no, su municipio (por INE
+  o por nombre, con los alias de arriba); el tipo de la vivienda antes que «todas»; las mismas muestras mínimas (30 en
+  CP, 20 en municipio).
+  * **Sin serie de Vivienda** (municipio < 25.000 hab.) y con `VALORACIONES_NOTARIADO_AUTORIZADO=true`: se estima con
+    el Notariado como precio de cierre (compraventa). El cálculo lo dice (`base_fuente`, `base_ambito`,
+    `base_periodo`), «Fuentes» lleva «Consejo General del Notariado · precio medio de compraventa de vivienda ante
+    notario», el ámbito (municipio o CP), el periodo, la fecha de importación y la licencia
+    (`VALORACIONES_NOTARIADO_LICENCIA`), y las observaciones explican que es compraventa ante notario y por qué no hay
+    dato de Vivienda.
+  * **Sin autorización**: revisión `sin_datos_zona` como hasta ahora (al cliente no cambia nada), y el cálculo
+    guardado lleva en `contexto.notariado` la referencia para el equipo: ámbito, €/m², compraventas, periodo, origen y
+    un texto listo («Notariado …: 1.850 €/m² (64 compraventas) × 90 m² ≈ 167.000 € sin ajustes …»).
+  * **Con serie de Vivienda**: el cálculo no cambia; `calculo.contraste_notariado` guarda la cifra del Notariado para
+    el equipo y, solo con autorización, el informe añade una línea «Contraste, sin efecto en el cálculo».
+  * Sin datos de ninguna fuente: revisión `sin_datos_zona`, como siempre.
+* `VALORACIONES_FUENTES_PENDIENTES_LICENCIA=true` (pruebas internas) también permite usarlo, marcado «PRUEBA INTERNA».
+* Las series del Notariado copiadas a mano en `precios.json` (2026-11-21) siguen como estaban: solo prueba interna.
+
+Pendiente de decidir: pedir al CGN autorización (o licencia de datos) para el uso en las valoraciones automáticas y en
+el informe con marca CLARTO, y que entregue un fichero con este formato. Mientras tanto, cargar en el panel cifras
+copiadas del portal sería también incorporarlas a una base de datos, que sus términos reservan a la autorización.
 
 ## Lo que hay que contratar para completar la valoración automática
 

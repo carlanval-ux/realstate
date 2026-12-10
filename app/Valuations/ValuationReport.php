@@ -92,6 +92,9 @@ final class ValuationReport
         $this->pdf->textRight(self::RIGHT - 20, $top + 60, 'Fecha: '.$d->date.' · precio de cierre, no de oferta', 'text', 9, self::INK);
         ReportChrome::range($this->pdf, self::LEFT + 12, $top + 72, self::RIGHT - self::LEFT - 24, 50, $d, 19);
         $this->y = $top + 134 + 20;
+        if (! empty($r['fiabilidad_limitada'])) {   // scarce data: the note right under the price
+            $this->y = $this->pdf->paragraph(self::LEFT, $this->y - 6, self::RIGHT - self::LEFT, InHouseEstimator::LIMITED_NOTICE, 'text-bold', 9.5, self::DARK) + 14;
+        }
 
         $this->heading('Datos del inmueble');
         foreach ($d->propertyRows() as [, $label, $value]) {
