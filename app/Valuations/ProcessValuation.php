@@ -12,7 +12,8 @@ use Illuminate\Queue\SerializesModels;
 use Throwable;
 
 /**
- * After the API has answered: AI summary (and PDF again), GoHighLevel, and delivery to the client (e-mail + WhatsApp).
+ * After the API has answered: AI summary (and PDF again), GoHighLevel, delivery to the client (e-mail + WhatsApp) and
+ * the notice to the person in charge of valuations (ValuationTeamNotice).
  * Every step is idempotent, so the job can run again (retry, scheduled «clarto:valoraciones-reenviar», panel).
  */
 final class ProcessValuation implements ShouldQueue
@@ -43,5 +44,6 @@ final class ProcessValuation implements ShouldQueue
         }
         (new ValuationDelivery)->deliver($request->refresh(), $this->resend);
         (new GhlValuationSync)->reportDelivery($request);
+        rescue(fn () => ValuationTeamNotice::notify($request->refresh()), report: true);   // once per request
     }
 }
