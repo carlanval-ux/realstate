@@ -162,6 +162,9 @@ final class ValuationBrochure
         }
         $pdf->text($dots + 38, $top + 144, (string) $r['suficiencia'], 'text-bold', 8.5, self::DARK);
         $this->y = $top + 170;
+        if (! empty($r['fiabilidad_limitada'])) {   // scarce data: the note right under the price
+            $this->y = $pdf->paragraph(self::LEFT, $this->y - 4, self::RIGHT - self::LEFT, InHouseEstimator::LIMITED_NOTICE, 'text-bold', 9.5, self::DARK) + 12;
+        }
 
         // Property data with icons.
         $this->heading('Datos del inmueble');

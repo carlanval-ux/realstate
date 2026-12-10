@@ -63,6 +63,9 @@ final class InHouseEstimator implements ValuationProvider
 
     public const MARGIN_MAX = 0.25;
 
+    /** First line of the limitations (and under the price in the report) when the data behind the figure is scarce. */
+    public const LIMITED_NOTICE = 'Tómelo como una primera orientación: en su localidad se publican pocas operaciones, así que esta cifra es más aproximada de lo habitual. Si lo desea, un asesor de CLARTO revisará su vivienda con usted y le dará una valoración precisa, sin compromiso.';
+
     public const MAX_M2 = 300;
 
     private const RESIDENTIAL = ['piso', 'casa', 'atico', 'duplex', 'estudio'];
@@ -244,15 +247,19 @@ final class InHouseEstimator implements ValuationProvider
         $central = self::round($baseM2 * $factor * $m2 + array_sum(array_column($annexAmounts, 'importe')));
 
         // 4. Sufficiency (points) and interval.
+        // Owner's decision (10/12/2026): when there is a figure it is given, never withheld for a small sample. Below the
+        // old minimum (30 points) it goes out «baja» with the widest interval and LIMITED_NOTICE first; the person in
+        // charge of valuations is told to call (ValuationTeamNotice).
         [$points, $breakdown] = self::sufficiency($s, $base);
-        if ($points < 30) {
-            return $revision('insuficiente');
-        }
+        $limited = $points < 30;
         $level = $points >= 70 ? 'alta' : ($points >= 45 ? 'media' : 'baja');
         $margin = self::MARGIN[$level] + ($base['nivel'] === 1 ? self::MARGIN_MUNICIPAL : 0) + (($s['discrepancia'] ?? null) === 'superficie' ? self::MARGIN_DISCREPANCY : 0);
-        $margin = min(self::MARGIN_MAX, max($margin, $spread / 2));
+        $margin = $limited ? self::MARGIN_MAX : min(self::MARGIN_MAX, max($margin, $spread / 2));
 
         // Limitations shown in the report.
+        if ($limited) {
+            $limits[] = self::LIMITED_NOTICE;
+        }
         if (! ($s['catastro'] ?? false)) {
             $limits[] = 'No se ha podido confirmar el inmueble en Catastro: superficie y año según los datos aportados.';
         }
@@ -306,6 +313,7 @@ final class InHouseEstimator implements ValuationProvider
             'moneda' => 'EUR',
             'eur_m2' => (int) round($central / $m2),
             'suficiencia' => $level,
+            'fiabilidad_limitada' => $limited,
             'fecha' => now()->toIso8601String(),
             'version_calculo' => self::VERSION,
             'version_datos' => (string) (self::data()['version'] ?? ''),

@@ -657,8 +657,18 @@ final class TestValuations extends Command
             'codigo_postal' => '03330', 'tipo' => 'casa', 'superficie_construida_m2' => 120, 'incluye_elementos_comunes' => false, 'exterior' => true, 'garaje' => 'no', 'trastero' => false,
             'conservacion' => 'buen_estado', 'ano_construccion' => 1940]);
         $run = (array) $posted['model']->refresh()->currentRun?->result;
-        $this->check(self::PRICES, 'VAL-000018 · casa en «Crevillente» (sin Catastro): se encuentra la serie MIVAU de Crevillent (88 tasaciones), ya no «sin_datos_zona»; sin Catastro y con muestra < 100 la suficiencia no llega (25 puntos) → «revision» «insuficiente»',
-            $this->outcome($posted)['estado'] === 'revision' && ($run['codigo'] ?? '') === 'insuficiente');
+        $this->check(self::PRICES, 'VAL-000018 · casa en «Crevillente» (sin Catastro): serie MIVAU de Crevillent (88 tasaciones); con pocos datos (25 puntos) se emite igual (decisión del propietario 10/12/2026): «estimada», fiabilidad baja, intervalo ±25 % y el aviso de «primera orientación» el primero'
+            .(isset($run['precio_central']) ? ' → '.number_format((float) $run['precio_central'], 0, ',', '.').' €' : ''),
+            $this->outcome($posted)['estado'] === 'estimada' && ($run['suficiencia'] ?? '') === 'baja' && ($run['fiabilidad_limitada'] ?? false) === true
+            && ($run['limitaciones'][0] ?? '') === \App\Valuations\InHouseEstimator::LIMITED_NOTICE && $run['intervalo']['max'] > $run['precio_central'] * 1.2);
+        $limitedMail = Mail::sent(ValuationReportMail::class, fn (ValuationReportMail $m): bool => $m->valuation->is($posted['model']))->first();
+        $pdf = (string) Storage::disk(ValuationEngine::DISK)->get((string) $posted['model']->currentRun->pdf_path);
+        $this->examples['crevillent-poco-fiable'] = $pdf;
+        $this->check(self::SIM, 'poco fiable: el correo, el WhatsApp y la primera página del informe llevan el aviso; el aviso a la responsable pide llamar',
+            $limitedMail !== null && str_contains($limitedMail->plainText(), ValuationReportMail::LIMITED) && str_contains($limitedMail->render(), 'primera orientación')
+            && str_contains(ValuationDelivery::whatsAppText($posted['model'], $posted['model']->currentRun), ValuationReportMail::LIMITED)
+            && str_contains($this->pdfText($pdf), 'primera orientación')
+            && Mail::sent(\App\Valuations\ValuationTeamNoticeMail::class, fn ($m): bool => $m->valuation->is($posted['model']) && str_starts_with($m->title, 'Valoración poco fiable '))->count() === 1);
 
         // Import: never from penotariado.com; a source that does not answer changes nothing; invalid rows are skipped.
         $table = fn (): int => DB::table(\App\Valuations\NotarialPrices::TABLE)->count();

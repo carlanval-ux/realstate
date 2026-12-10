@@ -38,7 +38,9 @@
         @else
         <p style="margin:0 0 14px;">Tienes el informe completo adjunto en PDF.</p>
         @endif
-        @if ($v['low'])
+        @if ($v['limited'])
+        <p style="margin:0 0 14px;padding:12px 14px;background:#FFF4E5;border-radius:8px;">{{ \App\Valuations\ValuationReportMail::LIMITED }}</p>
+        @elseif ($v['low'])
         <p style="margin:0 0 14px;">En tu zona hay pocos datos de operaciones recientes, por eso el intervalo es amplio.</p>
         @endif
         <p style="margin:0 0 14px;color:#3B5B66;font-size:14px;">Es una estimación informativa, no una tasación oficial. El estado real de la vivienda, las reformas, la altura, la orientación y la luz, las vistas o la situación de la comunidad pueden cambiar el precio al que conviene ofrecerla.</p>
