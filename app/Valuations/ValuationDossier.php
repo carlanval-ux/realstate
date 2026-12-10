@@ -52,14 +52,18 @@ final class ValuationDossier
         $contact = (array) $request->contact;
         $property = (array) $request->property;
         if (filled($property['municipio_ine'] ?? null)) {   // «Sagunto/Sagunt (46220)» in place of the bare name
-            $property['municipio_ine'] = trim(($property['municipio'] ?? '').' ('.$property['municipio_ine'].')');
+            $property['municipio_ine'] = trim(Municipalities::label($property['municipio'] ?? '', $property['municipio_ine']).' ('.$property['municipio_ine'].')');
             unset($property['municipio']);
         }
         $run = $request->currentRun;
         $result = (array) ($run?->result ?? []);
         $eur = fn ($v): string => $v === null ? '—' : number_format((float) $v, 0, ',', '.').' €';
 
-        $catastro = collect((array) $request->catastro)->except(['subject'])->filter(fn ($v) => $v !== null && $v !== '' && ! is_array($v))
+        $catastro = (array) $request->catastro;
+        if (filled($catastro['municipio'] ?? null)) {   // the INE's name, also for requests saved with Catastro's capitals
+            $catastro['municipio'] = Municipalities::label($catastro['municipio'], $catastro['municipio_ine'] ?? null);
+        }
+        $catastro = collect($catastro)->except(['subject'])->filter(fn ($v) => $v !== null && $v !== '' && ! is_array($v))
             ->map(fn ($v, $k): array => [ucfirst(str_replace('_', ' ', (string) $k)), self::value((string) $k, $v)])->values()->all();
         $consent = (array) ($request->consent['comercial'] ?? []);
         $origin = (array) $request->attribution;

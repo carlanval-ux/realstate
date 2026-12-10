@@ -129,7 +129,7 @@ final class ReportData
 
     public function municipality(): string
     {
-        return (string) ($this->cat['municipio'] ?? $this->p['municipio'] ?? '');
+        return Municipalities::label($this->cat['municipio'] ?? $this->p['municipio'] ?? '', $this->cat['municipio_ine'] ?? $this->p['municipio_ine'] ?? null);
     }
 
     public function reference(): string

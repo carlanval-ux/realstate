@@ -105,7 +105,7 @@ final class ValuationBrochure
             $pdf->text(self::LEFT, $y, $line, 'display', $size, self::GREEN);
         }
         $y += 24;
-        $pdf->text(self::LEFT, $y, ($unit !== '' ? $unit.'  ·  ' : '').mb_convert_case($d->municipality(), MB_CASE_TITLE), 'heading', 12.5, self::INK);
+        $pdf->text(self::LEFT, $y, ($unit !== '' ? $unit.'  ·  ' : '').$d->municipality(), 'heading', 12.5, self::INK);
         if ($d->contactName() !== '') {
             $pdf->text(self::LEFT, $y + 20, 'Preparado para '.$d->contactName(), 'text', 9.5, self::MUTED);
         }
@@ -136,12 +136,12 @@ final class ValuationBrochure
             $pdf->jpegCover($photo, self::LEFT, 70, self::RIGHT - self::LEFT, 112, $fx, $fy, 14);
             $pdf->textRight(self::RIGHT, 192, $caption, 'text', 6, self::MUTED);
             $pdf->text(self::LEFT, 214, 'Estimación del precio de venta', 'display', 22, self::GREEN);
-            $pdf->text(self::LEFT, 232, $this->fit($d->displayAddress().' · '.mb_convert_case($d->municipality(), MB_CASE_TITLE), 'text-bold', 10.5, self::RIGHT - self::LEFT), 'text-bold', 10.5, self::INK);
+            $pdf->text(self::LEFT, 232, $this->fit($d->displayAddress().' · '.$d->municipality(),'text-bold', 10.5, self::RIGHT - self::LEFT), 'text-bold', 10.5, self::INK);
             $this->y = 244;
         } else {
             $pdf->text(self::LEFT, $this->y + 10, 'SU ESTIMACIÓN', 'heading', 8.5, self::ORANGE_TEXT, 1.5);
             $pdf->text(self::LEFT, $this->y + 38, 'Estimación del precio de venta', 'display', 22, self::GREEN);
-            $this->y = $pdf->paragraph(self::LEFT, $this->y + 44, self::RIGHT - self::LEFT, $d->displayAddress().' · '.mb_convert_case($d->municipality(), MB_CASE_TITLE), 'text', 10.5, self::MUTED) + 12;
+            $this->y = $pdf->paragraph(self::LEFT, $this->y + 44, self::RIGHT - self::LEFT, $d->displayAddress().' · '.$d->municipality(), 'text', 10.5, self::MUTED) + 12;
         }
 
         // Price card with the gauge.

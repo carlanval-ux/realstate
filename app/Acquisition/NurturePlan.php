@@ -367,7 +367,7 @@ final class NurturePlan extends Model
 
         return strtr($template, [
             '{nombre}' => strtok(trim((string) ($request->contact['nombre'] ?? '')), ' ') ?: '',
-            '{zona}' => mb_convert_case((string) ($request->catastro['municipio'] ?? $request->property['municipio'] ?? ''), MB_CASE_TITLE),
+            '{zona}' => $request->municipality(),
             '{enlace_cita}' => (string) $booking,
         ]);
     }

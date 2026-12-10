@@ -220,12 +220,13 @@ final class Catastro
             $address .= implode('', array_map(fn ($label, $value): string => filled($value) ? ", {$label} {$value}" : '', ['Esc', 'Pl', 'Pt'], [$in['es'] ?? null, $in['pt'] ?? null, $in['pu'] ?? null]));
         }
 
+        $ine = isset($dt['loine']['cp'], $dt['loine']['cm']) ? sprintf('%02d%03d', (int) $dt['loine']['cp'], (int) $dt['loine']['cm']) : null;
         $out = [
             'rc' => $parcel.($rc['car'] ?? '').($rc['cc1'] ?? '').($rc['cc2'] ?? ''),
             'direccion' => $address,
-            'municipio' => (string) ($dt['nm'] ?? ''),
+            'municipio' => Municipalities::label((string) ($dt['nm'] ?? ''), $ine),   // the INE's name, not Catastro's capitals
             'provincia' => (string) ($dt['np'] ?? ''),
-            'municipio_ine' => isset($dt['loine']['cp'], $dt['loine']['cm']) ? sprintf('%02d%03d', (int) $dt['loine']['cp'], (int) $dt['loine']['cm']) : null,
+            'municipio_ine' => $ine,
             'codigo_postal' => filled($lourb['dp'] ?? null) ? (string) $lourb['dp'] : null,
             'uso' => (string) ($bi['debi']['luso'] ?? ''),
             'planta' => $whole ? null : ($in['pt'] ?? null),

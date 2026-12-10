@@ -151,7 +151,7 @@ final class ValuationEngine
             'tipo' => (string) ($p['tipo'] ?? 'piso'),
             'rc' => $cat['rc'] ?? ($p['rc'] ?? null),
             'direccion' => (string) ($p['direccion_confirmada'] ?? $cat['direccion'] ?? ''),
-            'municipio' => (string) ($cat['municipio'] ?? $p['municipio'] ?? ''),
+            'municipio' => Municipalities::label($cat['municipio'] ?? $p['municipio'] ?? '', $cat['municipio_ine'] ?? $p['municipio_ine'] ?? null),
             // INE municipality: Catastro's, else the official one chosen in the form or resolved on arrival (Municipalities).
             'ine' => $cat['municipio_ine'] ?? $p['municipio_ine'] ?? null,
             // INE province code: from those, else the province the visitor chose, else the postcode.
@@ -277,7 +277,7 @@ final class ValuationEngine
         $result = (array) $run->result;
         $facts = array_filter([
             'precio_central_eur' => $result['precio_central'] ?? null, 'intervalo_eur' => $result['intervalo'] ?? null, 'eur_m2' => $result['eur_m2'] ?? null,
-            'tipo_precio' => $result['tipo_precio'] ?? null, 'suficiencia' => $result['suficiencia'] ?? null, 'municipio' => $run->request->catastro['municipio'] ?? $run->request->property['municipio'] ?? null,
+            'tipo_precio' => $result['tipo_precio'] ?? null, 'suficiencia' => $result['suficiencia'] ?? null, 'municipio' => $run->request->municipality() ?: null,
             'calculo' => $result['calculo'] ?? null, 'fuentes' => array_map(fn (array $f): array => array_intersect_key($f, array_flip(['nombre', 'tipo', 'fecha_datos'])), (array) ($result['fuentes'] ?? [])),
             'limitaciones' => $result['limitaciones'] ?? null,
         ]);
@@ -336,7 +336,7 @@ final class ValuationEngine
         $eur = fn ($v): string => number_format((float) $v, 0, ',', '.').' €';
         $calc = (array) ($r['calculo'] ?? []);
         $street = implode(', ', array_filter(ReportData::readable((string) $s['direccion'])));
-        $where = trim(($street !== '' ? 'la vivienda de '.$street : 'la vivienda').($s['municipio'] ? ' ('.mb_convert_case((string) $s['municipio'], MB_CASE_TITLE).')' : ''));
+        $where = trim(($street !== '' ? 'la vivienda de '.$street : 'la vivienda').($s['municipio'] ? ' ('.$s['municipio'].')' : ''));
         $level = ['alta' => 'alta: hay datos recientes de la zona y el inmueble está identificado en Catastro', 'media' => 'media: el resultado es razonable, pero conviene revisarlo con el equipo', 'baja' => 'baja: los datos disponibles son limitados y el intervalo es amplio'][$r['suficiencia']] ?? $r['suficiencia'];
 
         $text = "Estimamos que {$where} podría venderse en torno a {$eur($r['precio_central'])} (precio de cierre), con un intervalo orientativo entre {$eur($r['intervalo']['min'])} y {$eur($r['intervalo']['max'])}. ";

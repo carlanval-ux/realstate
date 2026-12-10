@@ -201,7 +201,7 @@ y `version_datos` (versión de la instantánea `precios.json`).
 | MIVAU, valor tasado de vivienda libre, municipios > 25.000 hab. (35103500) | tasación | 306 municipios de toda España, 2026T2, por antigüedad y con nº de tasaciones | construida | reutilización autorizada (Ley 37/2007), citar MIVAU | **sí**, desde instantánea fechada |
 | MIVAU, valor tasado por provincia (35101000) y nº de tasaciones (35103000) | tasación | 50 provincias, Ceuta y Melilla, 2026T2 | construida | ídem | solo contexto (revisión `sin_datos_zona`, limitación) |
 | INE, Índice de Precios de Vivienda (tabla 80270) | índice de cierre | 19 comunidades, 8 trimestres hasta 2026T2 | — | CC BY 4.0 | sí, para actualizar la base si hay trimestre posterior (hoy no) |
-| INE, Relación de municipios y códigos (`diccionario26.xlsx`) | códigos | 8.132 municipios a 1/1/2026 | — | CC BY 4.0 | sí (nombre MIVAU → código INE que da Catastro) |
+| INE, Relación de municipios y códigos (`diccionario26.xlsx`) | códigos | 8.132 municipios a 1/1/2026 | — | CC BY 4.0 | sí (nombre MIVAU → código INE que da Catastro; nombres oficiales en `municipios-ine.json`) |
 | Registradores Open Data, compraventas residencial por provincia | compraventa | 52 provincias, 12 meses a 2026T2 | construida | ODbL 1.0 | solo contexto (limitación por provincia) |
 | Consejo General del Notariado, Portal Estadístico | compraventa | municipio y CP, últimos 12 meses | construida | sin fines comerciales ni bases de datos sin autorización del CGN | **no** (solo prueba interna, marcada) |
 | Notariado guardado en el panel (`clarto_notarial_prices`) | compraventa | municipio y CP, por periodo | construida | la del fichero autorizado por el CGN | solo con `VALORACIONES_NOTARIADO_AUTORIZADO=true`; si no, referencia para el equipo |
@@ -326,17 +326,21 @@ Contrato: `orquestacion/valoraciones-api.md`. Base `https://panel.clarto.es/api/
   rústicas o «partidas» por polígono y parcela: `GET /catastro?modo=parcela&municipio_ine=03059&poligono=12&parcela=20`
   (`Consulta_DNPPP`), con la misma respuesta.
 * `GET /municipios?provincia=<nombre o código>&q=<mínimo 2 caracteres>` → autocompletado del municipio:
-  `{"municipios": [{"nombre": "Sagunto/Sagunt", "ine": "46220", "texto": "Sagunto/Sagunt (Puerto de Sagunto)", "nucleo": "Puerto de Sagunto"}]}`,
+  `{"municipios": [{"nombre": "Sagunt/Sagunto", "ine": "46220", "texto": "Sagunt/Sagunto (Puerto de Sagunto)", "nucleo": "Puerto de Sagunto"}]}`,
   máximo 15, primero los que empiezan por el texto y luego los que lo contienen (sin acentos, mayúsculas ni artículos;
-  castellano y valenciano; núcleos de `Municipalities::NUCLEOS` y alias de `precios.json`). Lista de Catastro por
-  provincia (`ObtenerMunicipios`, en caché); si Catastro no responde, los ámbitos de `precios.json` con `"parcial": true`;
-  en provincias forales, esos ámbitos (o `[]`) con `"foral": true`. Nombre: el oficial de `precios.json` si el municipio
-  tiene serie; si no, el de Catastro en minúsculas (sin acentos y cortado a 30 caracteres, como lo da Catastro).
+  castellano y valenciano; núcleos de `Municipalities::NUCLEOS` y alias de `precios.json`). Lista y nombre: los del INE
+  (`resources/valoraciones/municipios-ine.json`, 8.132 municipios con tildes y artículos, forales incluidos). Catastro
+  (`ObtenerMunicipios`, en caché) solo añade su grafía para la búsqueda y los municipios que aún no estén en el fichero.
+  En provincias forales la lista es completa y la respuesta sigue llevando `"foral": true`; `"parcial": true` solo si
+  faltan a la vez el fichero y Catastro (entonces, los ámbitos de `precios.json`). El mismo nombre del INE sale en la
+  ficha, los informes, los avisos y GHL, también en solicitudes guardadas antes con el de Catastro.
+  Cada año: `php artisan clarto:valoraciones-datos --municipios` (descarga `diccionarioAA.xlsx`; si el certificado de
+  ine.es falla, descargarlo con el navegador y pasar `--ine=<fichero>`), revisar el diff y subirlo con una rama.
 * `POST /solicitudes` acepta `inmueble.municipio_ine` (5 dígitos, de `GET /municipios`): debe ser de la provincia (422
   en `inmueble.municipio_ine` si no). Sin él, el servidor resuelve el texto con la misma búsqueda. Si hay una coincidencia
   clara se guarda `municipio` (nombre oficial), `municipio_ine` y `municipio_escrito` (lo que escribió el cliente, si
   era distinto); si no la hay → 422 `{"message", "errors": {"inmueble.municipio": [...]}, "sugerencias": [hasta 5 nombres]}`;
-  si Catastro no responde (o provincia foral) se acepta tal cual. Sin provincia se busca en la del código postal o, si
+  solo con `"parcial"` (sin fichero del INE ni Catastro) se acepta tal cual. Sin provincia se busca en la del código postal o, si
   tampoco, en Valencia.
 * `POST /solicitudes` (idempotente por `request_id`; 201 nueva, 200 existente; 422 datos no válidos —el teléfono es
   **obligatorio** y se normaliza a E.164—; 403 módulo desactivado). Responde **sin resultado** (el navegador no lo

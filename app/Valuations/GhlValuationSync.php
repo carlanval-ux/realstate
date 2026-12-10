@@ -347,7 +347,7 @@ final class GhlValuationSync
     {
         $p = (array) $request->property;
 
-        return trim((string) preg_replace('/\s+/', ' ', 'Valoración · '.($request->catastro['municipio'] ?? $p['municipio'] ?? '').' · '.($p['tipo'] ?? '').' '.self::tag($request->request_id)));
+        return trim((string) preg_replace('/\s+/', ' ', 'Valoración · '.$request->municipality().' · '.($p['tipo'] ?? '').' '.self::tag($request->request_id)));
     }
 
     /** @return array<string, mixed> annex A §A.2 */
@@ -370,8 +370,8 @@ final class GhlValuationSync
             'tipo_inmueble' => $p['tipo'] ?? null,
             'direccion' => $request->address(),
             'direccion_resumida' => $request->shortAddress(),
-            'zona' => mb_convert_case((string) ($request->catastro['municipio'] ?? $p['municipio'] ?? ''), MB_CASE_TITLE),
-            'municipio' => $request->catastro['municipio'] ?? $p['municipio'] ?? null,
+            'zona' => $request->municipality(),
+            'municipio' => $request->municipality() ?: null,
             'codigo_postal' => $p['codigo_postal'] ?? $request->catastro['codigo_postal'] ?? null,
             'referencia_catastral' => $request->catastro['rc'] ?? null,
             'oficina' => $request->office(),
@@ -484,7 +484,7 @@ final class GhlValuationSync
             $values += [
                 'val_referencia' => $request->reference,
                 'val_direccion_resumida' => $request->shortAddress(),
-                'val_zona' => mb_convert_case((string) ($request->catastro['municipio'] ?? $request->property['municipio'] ?? ''), MB_CASE_TITLE),
+                'val_zona' => $request->municipality(),
                 'val_oficina' => $office,
                 'val_precio_minimo_txt' => isset($r['intervalo']) ? ReportData::eur($r['intervalo']['min']) : '',   // '' clears the previous one
                 'val_precio_maximo_txt' => isset($r['intervalo']) ? ReportData::eur($r['intervalo']['max']) : '',

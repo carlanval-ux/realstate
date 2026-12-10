@@ -80,7 +80,7 @@ final class ValuationReport
         $this->y += 20;
         $this->pdf->text(self::LEFT, $this->y + 20, 'Estimación del precio de venta', 'display', 21, self::GREEN);
         $this->y += 30;
-        $this->y = $this->pdf->paragraph(self::LEFT, $this->y, self::RIGHT - self::LEFT, $d->address().($d->cat ? ' · '.$d->cat['municipio'] : ''), 'text', 10.5, self::MUTED) + 12;
+        $this->y = $this->pdf->paragraph(self::LEFT, $this->y, self::RIGHT - self::LEFT, $d->address().($d->cat ? ' · '.$d->municipality() : ''), 'text', 10.5, self::MUTED) + 12;
 
         // Price card with the highlighted range.
         $top = $this->y;

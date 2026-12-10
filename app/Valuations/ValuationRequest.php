@@ -117,10 +117,16 @@ final class ValuationRequest extends Model
         return (string) ($this->property['direccion_confirmada'] ?? $this->catastro['direccion'] ?? '—');
     }
 
+    /** The municipality's official name (INE), for every text, PDF and GHL field: «Sagunto/Sagunt», not «SAGUNTO / SAGUNT». */
+    public function municipality(): string
+    {
+        return Municipalities::label($this->catastro['municipio'] ?? $this->property['municipio'] ?? '', $this->catastro['municipio_ine'] ?? $this->property['municipio_ine'] ?? null);
+    }
+
     /** «Calle Castellón 2, Puerto de Sagunto»: street and number + municipality, without floor or door (texts to the client, GHL). */
     public function shortAddress(): string
     {
-        $municipality = mb_convert_case((string) ($this->catastro['municipio'] ?? $this->property['municipio'] ?? ''), MB_CASE_TITLE);
+        $municipality = $this->municipality();
 
         return trim(ReportData::readable($this->address())[0].($municipality !== '' ? ', '.$municipality : ''), ', ');
     }
