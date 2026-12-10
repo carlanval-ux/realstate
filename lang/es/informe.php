@@ -178,7 +178,7 @@ return [
 
     'pdf' => [
         'idioma' => 'Idioma del PDF',
-        'ayuda' => 'Se descarga el informe de esta semana tal como está guardado (si aún no hay, el borrador automático). En inglés o en turco, el texto lo traduce la IA gratuita configurada en Proveedores → IA (un servicio externo) y el PDF lo indica.',
+        'ayuda' => 'Se descarga el informe de esta semana tal como está guardado (si aún no hay, el borrador automático). En inglés o en turco, el texto lo traduce la IA gratuita (un servicio externo) solo si está encendido «Pulir y ordenar con la IA gratuita» en Ajustes del informe semanal; si no, sale en castellano. El PDF lo indica.',
         'eyebrow' => 'INFORME SEMANAL DE SOCIOS',
         'detalle' => 'Semana del :semana',
         'titulo' => 'Informe semanal de socios',
@@ -188,6 +188,8 @@ return [
         'resumen' => 'Resumen general',
         'traducido' => 'Traducción automática con IA del original en castellano. Si hay dudas, vale el original.',
         'sin_traducir' => 'No se ha podido traducir automáticamente: el texto del informe va en castellano, el original.',
+        'ia_apagada' => 'Traducción automática desactivada: el interruptor de IA del informe semanal está apagado. El texto del informe va en castellano, el original.',
+        'opcion_sin_ia' => ':idioma — traducción automática desactivada: el interruptor de IA está apagado (saldrá en castellano)',
         'interno' => 'Documento interno de CLARTO con datos de los socios: no reenviar fuera del equipo.',
         'pagina' => 'Página :n',
     ],

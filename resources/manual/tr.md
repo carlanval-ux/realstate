@@ -410,9 +410,9 @@ yeniden oluşturduğunuzda veya gönderirken tarayıcı onay ister: yeniden olu�
 
 **Descargar PDF** (üstte, üç görünümün hepsinde) haftanın raporunu CLARTO markalı PDF olarak, seçtiğiniz dilde verir:
 Castellano, English veya Türkçe (varsayılan olarak sizin diliniz). Kaydedilmiş hâli iner («2. Informe»de düzenleme
-yapıyorsanız önce kaydedilir); henüz rapor yoksa otomatik taslak. İngilizce veya Türkçede metni Sağlayıcılar → Yapay
-zekâ bölümündeki ücretsiz yapay zekâ çevirir ve PDF bunu belirtir; yapay zekâ kullanılamıyorsa İspanyolca çıkar ve bunu
-da belirtir. İç belgedir: ekip dışına iletmeyin.
+yapıyorsanız önce kaydedilir); henüz rapor yoksa otomatik taslak. İngilizce veya Türkçede metni ücretsiz yapay
+zekâ yalnızca **haftalık rapor ayarlarında** **Ücretsiz yapay zekâ ile düzelt ve düzenle** açıksa çevirir; anahtar kapalıysa
+(seçici bunu belirtir) veya yapay zekâ kullanılamıyorsa İspanyolca çıkar ve PDF bunu belirtir. İç belgedir: ekip dışına iletmeyin.
 
 ### Perşembe: toplantı kararları
 

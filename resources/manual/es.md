@@ -1110,7 +1110,8 @@ lo que hayas escrito a mano.
 **Descargar PDF** (arriba, en cualquiera de las tres vistas) te da el informe de la semana en PDF con la marca CLARTO, en
 el idioma que elijas: Castellano, English o Türkçe (por defecto, el tuyo). Sale lo guardado (si estás editando en
 «2. Informe», se guarda antes); si aún no hay informe, el borrador automático. En inglés o turco, el texto lo traduce la
-IA gratuita de Proveedores → IA y el PDF lo dice; si la IA no está disponible, sale en castellano y también lo dice. Es
+IA gratuita solo si en **Ajustes del informe semanal** está encendido **Pulir y ordenar con la IA gratuita**; con el
+interruptor apagado (el selector lo avisa) o si la IA no está disponible, sale en castellano y el PDF lo dice. Es
 un documento interno: no lo reenvíes fuera del equipo.
 
 ### Jueves: los acuerdos de la reunión

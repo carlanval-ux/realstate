@@ -886,6 +886,7 @@ final class TestWeeklyReport extends Command
         $report = WeeklyReport::query()->where(['team_id' => $teamId, 'week' => $week])->firstOrFail();
         AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'sk-or-prueba-ficticia', 'opencode_api_key' => null, 'opencode_model' => null,
             'writing_model' => 'prueba/modelo-ficticio:free', 'paid_fallback_model' => 'prueba/modelo-de-pago', 'paid_fallback_authorized' => true])->save();
+        WeeklySettings::forTeam($teamId)->forceFill(['whatsapp_ai' => true])->save();   // the owner's switch: translation only with it on
 
         $calls = count($this->ai);
         $raw = WeeklyReports::pdf($report, 'es');
@@ -922,6 +923,21 @@ final class TestWeeklyReport extends Command
         $tr = $this->pdfText(WeeklyReports::pdf($draft, 'tr'));
         $this->check('PDF en turco sin IA disponible: sale igual, con el original en castellano y dicho', count($this->ai) === $calls + 1
             && str_contains($tr, '(Otomatik çeviri yapılamadı') && str_contains($tr, '(Gözden geçirilmemiş otomatik taslak') && str_contains($tr, '(Han enviado sus novedades'), $tr);
+
+        // AI switch off (decision of the owner): no translation, not even the one kept in the cache; the PDF and the selector say why.
+        $this->check('selector con la IA encendida: los tres idiomas, sin avisos', WeeklyReportPage::pdfLanguages($teamId) === WeeklySettings::LANGUAGES);
+        WeeklySettings::forTeam($teamId)->forceFill(['whatsapp_ai' => false])->save();
+        $calls = count($this->ai);
+        $en = $this->pdfText(WeeklyReports::pdf($report, 'en'));
+        $this->check('IA apagada: el PDF en inglés no llama a la IA, va en castellano y lo dice', count($this->ai) === $calls && str_contains($en, '(Semana ficticia tranquila')
+            && str_contains($en, '(Automatic translation switched off: the weekly report\'s AI switch is off.') && str_contains($en, '(WEEKLY PARTNERS REPORT)') && ! str_contains($en, 'Quiet fictitious'), $en);
+        $tr = $this->pdfText(WeeklyReports::pdf($report, 'tr'));
+        $this->check('IA apagada: también en turco', count($this->ai) === $calls && str_contains($tr, '(Otomatik çeviri kapalı: haftalık raporun yapay zekâ anahtarı kapalı.') && str_contains($tr, '(Semana ficticia tranquila'), $tr);
+        app()->setLocale('es');   // the selector speaks the user's language
+        $options = WeeklyReportPage::pdfLanguages($teamId);
+        $this->check('IA apagada: en el selector, inglés y turco dicen el motivo; castellano no', $options['es'] === 'Castellano'
+            && str_contains($options['en'], 'English — traducción automática desactivada: el interruptor de IA está apagado') && str_contains($options['tr'], 'Türkçe — traducción automática desactivada'), json_encode($options, JSON_UNESCAPED_UNICODE));
+        WeeklySettings::forTeam($teamId)->forceFill(['whatsapp_ai' => true])->save();
 
         // The page: a header button, every view; the user's language by default; unsaved edits in «2. Informe» saved first.
         $this->panel($ana, $team);

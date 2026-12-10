@@ -338,7 +338,7 @@ final class WeeklyReports
     /**
      * The report as a CLARTO PDF in $lang (es|en|tr): saved or sent, or an unsaved automatic draft (a new WeeklyReport).
      * The report is written in Spanish: in English or Turkish its text is the AI translation, said on the first page,
-     * or the Spanish original, also said, when the translation fails. Headings, dates and notices are in $lang.
+     * or the Spanish original, also said, when the AI switch is off or the translation fails. Headings, dates and notices are in $lang.
      */
     public static function pdf(WeeklyReport $report, string $lang = 'es'): string
     {
@@ -346,7 +346,9 @@ final class WeeklyReports
         $t = fn (string $key, array $replace = []): string => self::t('pdf.'.$key, $replace, $lang);
         $texts = ['summary' => trim((string) $report->summary), 'body' => trim((string) $report->body)];
         $note = null;
-        if ($lang !== 'es') {
+        if ($lang !== 'es' && ! self::canTranslate($report->team_id)) {
+            $note = $t('ia_apagada');   // the owner's switch: with it off, nothing of the report leaves for the AI
+        } elseif ($lang !== 'es') {
             $translated = self::translateReport($texts, $lang);
             $note = $t($translated === null ? 'sin_traducir' : 'traducido');
             $texts = $translated ?? $texts;
@@ -410,6 +412,12 @@ final class WeeklyReports
         }
 
         return $pdf->output($t('titulo').' · '.$week, $t('eyebrow'));
+    }
+
+    /** The PDF is translated only with the weekly report's AI switch on («Pulir y ordenar con la IA gratuita»), the owner's decision. */
+    public static function canTranslate(int|string|null $teamId): bool
+    {
+        return $teamId !== null && WeeklySettings::forTeam($teamId)->whatsapp_ai;
     }
 
     /**

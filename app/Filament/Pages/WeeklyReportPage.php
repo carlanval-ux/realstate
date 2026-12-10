@@ -317,10 +317,18 @@ final class WeeklyReportPage extends Page implements HasTable
         return Action::make('pdf')->label(__('informe.coord.pdf'))->icon('heroicon-m-document-arrow-down')->color('gray')
             ->modalHeading(__('informe.coord.pdf'))->modalDescription(__('informe.pdf.ayuda'))->modalSubmitActionLabel(__('informe.coord.pdf'))
             ->schema([
-                Select::make('idioma')->label(__('informe.pdf.idioma'))->options(WeeklySettings::LANGUAGES)->required()->selectablePlaceholder(false)
+                Select::make('idioma')->label(__('informe.pdf.idioma'))->options(fn (): array => self::pdfLanguages($this->teamId()))->required()->selectablePlaceholder(false)
                     ->default(fn (): string => WeeklySettings::forTeam($this->teamId())->language((int) auth()->id())),
             ])
             ->action(fn (array $data): StreamedResponse => $this->downloadPdf((string) $data['idioma']));
+    }
+
+    /** @return array<string, string> the selector's languages; English and Turkish say why they come out in Spanish with the AI switch off */
+    public static function pdfLanguages(int|string|null $teamId): array
+    {
+        $on = WeeklyReports::canTranslate($teamId);
+
+        return collect(WeeklySettings::LANGUAGES)->map(fn (string $name, string $lang): string => $lang === 'es' || $on ? $name : __('informe.pdf.opcion_sin_ia', ['idioma' => $name]))->all();
     }
 
     /** Internal (the partners' data): only who sees the panel, downloaded as an attachment. Unsaved edits in «2. Informe» are saved first. */

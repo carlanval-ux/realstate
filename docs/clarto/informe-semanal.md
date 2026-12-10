@@ -143,7 +143,8 @@ lo prepare esa semana usa estas acciones y su nombre figura en las aclaraciones 
   si se ha elegido, a quien coordina; aviso por WhatsApp). Generar de nuevo y enviar piden confirmación.
 - **Descargar PDF** (cabecera, las tres vistas): selector Castellano / English / Türkçe (por defecto el idioma del usuario),
   PDF con `BrandPdf` + `ReportChrome::header`; en inglés o turco, traducción con la IA gratuita (`WeeklyReports::translateReport`,
-  un intento, nunca el modelo de pago, guardada 2 semanas en caché) y aviso en el PDF; sin IA, original en castellano y aviso.
+  un intento, nunca el modelo de pago, guardada 2 semanas en caché) y aviso en el PDF, solo con el interruptor «Pulir y ordenar con la IA gratuita»
+  (`whatsapp_ai`) encendido (decisión del propietario); apagado o sin IA, original en castellano y aviso (también en el selector).
 - **3. Acuerdos del jueves**: qué, quién y para cuándo.
 
 ## IA

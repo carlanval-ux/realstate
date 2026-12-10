@@ -413,8 +413,8 @@ replaces whatever you typed.
 **Descargar PDF** (at the top, in any of the three views) gives you the week's report as a CLARTO-branded PDF in the
 language you choose: Castellano, English or Türkçe (yours by default). It is what is saved (if you are editing in
 «2. Informe», it is saved first); if there is no report yet, the automatic draft. In English or Turkish the text is
-translated by the free AI of Providers → AI and the PDF says so; if the AI is not available, it comes out in Spanish and
-says that too. It is an internal document: do not forward it outside the team.
+translated by the free AI only if **Polish and organise with the free AI** is on in the **weekly report settings**; with
+that switch off (the selector says so) or if the AI is not available, it comes out in Spanish and the PDF says so. It is an internal document: do not forward it outside the team.
 
 ### Thursday: the meeting's agreements
 

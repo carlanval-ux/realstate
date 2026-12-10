@@ -177,7 +177,7 @@ return [
 
     'pdf' => [
         'idioma' => 'PDF dili',
-        'ayuda' => 'Bu haftanın raporu kaydedildiği hâliyle indirilir (henüz yoksa otomatik taslak). İngilizce veya Türkçe seçilirse metni Sağlayıcılar → Yapay zekâ bölümünde ayarlı ücretsiz yapay zekâ (harici bir hizmet) çevirir ve PDF bunu belirtir.',
+        'ayuda' => 'Bu haftanın raporu kaydedildiği hâliyle indirilir (henüz yoksa otomatik taslak). İngilizce veya Türkçe seçilirse metni ücretsiz yapay zekâ (harici bir hizmet) yalnızca haftalık rapor ayarlarında «Ücretsiz yapay zekâ ile düzelt ve düzenle» açıksa çevirir; değilse İspanyolca çıkar. PDF bunu belirtir.',
         'eyebrow' => 'HAFTALIK ORTAKLAR RAPORU',
         'detalle' => ':semana haftası',
         'titulo' => 'Haftalık ortaklar raporu',
@@ -187,6 +187,8 @@ return [
         'resumen' => 'Genel özet',
         'traducido' => 'İspanyolca orijinalden yapay zekâ ile otomatik çeviri. Şüphe durumunda orijinal geçerlidir.',
         'sin_traducir' => 'Otomatik çeviri yapılamadı: rapor metni orijinal dili olan İspanyolca kaldı.',
+        'ia_apagada' => 'Otomatik çeviri kapalı: haftalık raporun yapay zekâ anahtarı kapalı. Rapor metni orijinal dili olan İspanyolca kaldı.',
+        'opcion_sin_ia' => ':idioma — otomatik çeviri kapalı: yapay zekâ anahtarı kapalı (İspanyolca çıkacak)',
         'interno' => 'Ortakların verilerini içeren CLARTO iç belgesi: ekip dışına iletmeyin.',
         'pagina' => 'Sayfa :n',
     ],
