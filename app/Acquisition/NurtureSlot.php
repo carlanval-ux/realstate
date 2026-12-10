@@ -7,7 +7,7 @@ namespace App\Acquisition;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** One planned nurture WhatsApp (wa1…wa4, wa_t1, wa_t2, wa_f1): programado → enviado | cancelado | omitido. */
+/** One planned nurture WhatsApp (wa1…wa4, wa_t1, wa_t2, wa_f1; wr1…wr4, wr3_t, wr_f): programado → enviado | cancelado | omitido. */
 final class NurtureSlot extends Model
 {
     protected $table = 'clarto_whatsapp_nurture_slots';

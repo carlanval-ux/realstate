@@ -38,8 +38,9 @@ vinculada; al caducar, `whatsapp-error` + nota.
 ## Nutrición por WhatsApp (L-18…L-21, anexo B.3 v2 §5)
 
 Decisión del propietario: los WhatsApp de nutrición los envía Liberu por WAHA, fuera de GHL. GHL lleva los correos y el
-reloj: `POST /api/v1/ghl/nutricion` (mismo secreto) con `evento` = `inicio` (`rama` activa|templada|fria;
-`asesor_nombre` ya no se usa) | `correo` (`codigo` c2…c5, `estado` enviado|sin_correo) | `parada` (WF-13). Cada correo programa su
+reloj: `POST /api/v1/ghl/nutricion` (mismo secreto) con `evento` = `inicio` (`rama` activa|templada|fria, o
+revision_* abajo; `asesor_nombre` ya no se usa) | `correo` (`codigo` c2…c5 o r1…r4, `estado` enviado|sin_correo) |
+`parada` (WF-13; `ambito` = revision opcional). Cada correo programa su
 WhatsApp 2 días laborables después (WA-T1: 3), L–V 17:30–18:30 Europe/Madrid con minuto aleatorio
 (`NurturePlan::SLOTS`); festivos en `NUTRICION_WA_FESTIVOS` (lista a revisar con BOE/DOGV y los tres ayuntamientos;
 faltan los locales). `clarto:nutricion-whatsapp` (cada minuto en la ventana) envía como mucho uno por ejecución y 30 por
@@ -54,6 +55,40 @@ Comunicaciones (`source = nutricion`). Además: como mucho tres mensajes automá
 correos de nutrición, WhatsApp). Textos: `NurturePlan::TEXTS` (B.3 v2 §4 aprobado; automáticos: «Le escribimos desde CLARTO», plural, sin nombre del asesor; WA3 sin duración, D7,
 y «visita gratuita», D3). WA2 y WA-T1 (contenido fiscal): revisión legal aprobada (21/11/2026); la retención sigue disponible con
 `NUTRICION_WA_REVISION_LEGAL` (vacía por defecto). El W2 por webhook queda retirado.
+
+### Nutrición sin valoración (WF-14, solicitudes en «Revisión del equipo»)
+
+Especificación: `orquestacion/nutricion-sin-valoracion.md` (§3.1 textos, §5.3 contrato). Mismo webhook, mismo reloj y
+mismas comprobaciones, con estas diferencias:
+
+* **Ramas** `revision_activa`, `revision_templada`, `revision_fria`. El `inicio` ya programa un WhatsApp (WR1):
+
+  | Rama | WhatsApp tras el evento |
+  |---|---|
+  | `revision_activa` | `inicio` → `wr1` +2 DL · `r1` → `wr2` +2 · `r2` → `wr3` +2 · `r3` → `wr4` +2 |
+  | `revision_templada` | `inicio` → `wr1` +2 · `r2` → `wr3_t` +3 |
+  | `revision_fria` | `inicio` → `wr1` +2 · `r2` → `wr_f` +3 |
+
+  Los demás correos (`r1` en Templada y Fría, `r3`, `r4`) se registran sin WhatsApp.
+* **Etiqueta exigida en GHL:** `nutricion-revision` (en lugar de `nutricion-activa`), además de `valoracion-gratuita`.
+* **Consentimiento:** se exige el consentimiento comercial de WhatsApp igual que en la nutrición normal (en la
+  solicitud y `consentimiento_comercial_whatsapp = Sí` en GHL). La casilla «comunicaciones comerciales vinculadas a esta
+  solicitud» se guarda en esos mismos campos (decisión del propietario, 10/12/2026). Se respetan BAJA, DND,
+  `baja-whatsapp`, WhatsApp recibido, `cliente-clarto`, etiquetas de parada, ventana, uno al día, tres por semana y
+  días laborables.
+* **Textos** de tú, con «Equipo CLARTO» y la línea «Si prefieres que no te escribamos, responde BAJA.»; variables
+  `{nombre}`, `{zona}`, `{referencia}` (VAL-…) y `{enlace_cita}` (calendario de la oficina, el mismo de
+  `val_enlace_cita`; sin calendario: «Si te encaja, responde VISITA y acordamos el día contigo.»). Variantes por el
+  `codigo` del cálculo: `wr1:no_vivienda`, `wr1:catastro_foral`, `wr2|wr3|wr4:no_vivienda` (locales y terrenos). La
+  visita se ofrece también en zonas forales. `valoraciones.nutricion_whatsapp.textos` admite la clave `código` o
+  `código:motivo`.
+* **Choques:** un `inicio` de la nutrición normal (activa|templada|fria) **sustituye** al plan `revision_*` activo
+  (cancelado con «Pasa a nutrición normal»); un `inicio` de revisión con un plan normal activo se ignora. Una `parada`
+  con `ambito = revision` (o `rama = revision_*`) solo cancela planes `revision_*`; sin ámbito cancela todo, como antes.
+* **`val_motivo`** (campo de contacto, desplegable Zona | No vivienda | Foral | Otro): Liberu lo escribe desde el
+  `codigo` del cálculo cuando la solicitud está en `revision` o `error` (`sin_datos_zona`, `zona_no_representativa`,
+  `sin_datos`, `sin_datos_autorizados` → Zona; `no_vivienda`; `catastro_foral` → Foral; el resto → Otro) y lo vacía
+  cuando hay cifra. Se encuentra por su clave `contact.val_motivo`; `GHL_CONTACT_FIELD_VAL_MOTIVO` solo si la clave es otra.
 
 ## Variables de entorno (sin secretos aquí)
 
