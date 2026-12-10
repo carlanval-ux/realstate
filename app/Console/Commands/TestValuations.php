@@ -320,7 +320,9 @@ final class TestValuations extends Command
         $this->spain();
         $this->notarial();
 
-        // 5. No comparables → revision, request kept and still sent to GHL as a lead.
+        // 5. No comparables → revision, request kept and still sent to GHL as a lead; the person in charge is told (with the client's data).
+        $responsible = $this->user('Responsable valoraciones', $team, 'admin');
+        \App\Valuations\ValuationSetting::current()->forceFill(['responsible_user_id' => $responsible->getKey()])->save();
         $none = $this->request(['rc' => null, 'direccion_confirmada' => 'Calle Mayor 3', 'municipio' => 'Castielfabib', 'tipo' => 'casa', 'superficie_construida_m2' => 120, 'confirmado_por_usuario' => false]);
         $answer = $this->outcome($none);
         $this->check(self::PRICES, 'sin datos de precios (Castielfabib): «revision», mensaje claro, sin precio ni informe; solicitud guardada',
@@ -373,6 +375,7 @@ final class TestValuations extends Command
             $noneMail !== null && $noneMail->attachments() === [] && str_contains($noneMail->subjectLine(), 'Hemos recibido') && count($noneSends) === 1
             && str_contains($noneText, ValuationDelivery::NO_DATA_NOTICE) && str_contains($noneMail->plainText(), ValuationDelivery::NO_DATA_NOTICE) && str_contains($noneMail->render(), 'no hay datos oficiales de precios para tu zona')
             && ! str_contains($noneText.$noneMail->plainText(), 'en breve') && ! str_contains($noneText.$noneMail->plainText(), '/r/') && ! str_contains($noneText, '€') && str_ends_with($noneText, "\n\nEquipo CLARTO"));
+        $this->teamNoticeAndManual($none['model']->refresh(), $valencia['model']->refresh(), $responsible);
         $legacy = ValuationRequest::query()->create(['request_id' => (string) Str::uuid(), 'team_id' => $team->id, 'property' => $valencia['body']['inmueble'],
             'contact' => ['nombre' => 'Solicitud anterior', 'email' => 'anterior@example.com']]);
         app(ValuationEngine::class)->run($legacy);
@@ -434,6 +437,65 @@ final class TestValuations extends Command
     }
 
     /** «¿Quieres vender tu casa en menos de 30 días?» from the website: GHL, WhatsApp to the person, notice to the team. */
+    /** Notice to the person in charge, internal client file (PDF), «Valorar a mano», «Lo enviado» and the menu. */
+    private function teamNoticeAndManual(ValuationRequest $failed, ValuationRequest $estimated, User $responsible): void
+    {
+        $notices = Mail::sent(\App\Valuations\ValuationTeamNoticeMail::class, fn ($m): bool => $m->valuation->is($failed));
+        $notice = $notices->first()?->build();
+        $this->check(self::SIM, 'aviso a la responsable (sin valorar): 1 correo a la persona de los ajustes, asunto «Valoración sin estimar…», motivo, lo enviado al cliente y la ficha interna en PDF',
+            $notices->count() === 1 && $notice->hasTo((string) $responsible->email) && str_starts_with($notice->title, 'Valoración sin estimar '.$failed->reference)
+            && str_contains($notice->text, 'Castielfabib') && str_contains($notice->text, 'Lo que se le ha enviado al cliente') && array_key_exists('ficha-'.$failed->reference.'.pdf', $notice->pdfs)
+            && $failed->team_notified_at !== null);
+        $this->check(self::SIM, 'aviso a la responsable: también en el panel (campana), con enlace a la ficha',
+            $responsible->notifications()->where('data->title', 'like', 'Valoración sin estimar '.$failed->reference.'%')->exists());
+        $this->check(self::SIM, 'aviso a la responsable: una sola vez por solicitud (los reintentos no lo repiten); a mano se puede repetir',
+            \App\Valuations\ValuationTeamNotice::notify($failed->refresh()) === false && \App\Valuations\ValuationTeamNotice::notify($failed, force: true) === true
+            && Mail::sent(\App\Valuations\ValuationTeamNoticeMail::class, fn ($m): bool => $m->valuation->is($failed))->count() === 2);
+        $estimatedNotice = Mail::sent(\App\Valuations\ValuationTeamNoticeMail::class, fn ($m): bool => $m->valuation->is($estimated))->first()?->build();
+        $this->check(self::SIM, 'aviso con estimación: asunto «Nueva valoración…» con el precio; adjunta ficha e informe',
+            $estimatedNotice !== null && str_starts_with($estimatedNotice->title, 'Nueva valoración '.$estimated->reference) && count($estimatedNotice->pdfs) === 2);
+
+        $pdf = \App\Valuations\ValuationDossier::pdf($failed);
+        $text = $this->pdfText($pdf);
+        $this->check(self::SIM, 'ficha interna (PDF): referencia, cliente (nombre, teléfono, correo), inmueble, motivo y aviso de documento interno',
+            str_starts_with($pdf, '%PDF') && str_contains($text, $failed->reference) && str_contains($text, (string) $failed->contact['nombre']) && str_contains($text, (string) $failed->contact['email'])
+            && str_contains($text, 'Castielfabib') && str_contains($text, 'Motivo') && str_contains($text, 'no reenviar'));
+        $this->examples['ficha-interna-sin-valorar'] = $pdf;
+        $sections = \App\Valuations\ValuationDossier::sections($failed);
+        $this->check(self::SIM, 'ficha: secciones Cliente, Inmueble y Resultado con valores legibles (Casa, no «casa»)',
+            isset($sections['Cliente'], $sections['Inmueble'], $sections['Resultado del cálculo']) && collect($sections['Inmueble'])->contains(fn (array $r): bool => $r === ['Tipo', 'Casa']));
+
+        $sent = \App\Filament\Resources\ValuationRequestResource::sentMessages($estimated);
+        $this->check(self::SIM, '«Lo enviado al cliente»: el correo con su asunto y texto exactos (enlace acortado)',
+            collect($sent)->contains(fn (array $m): bool => $m['canal'] === 'Correo' && str_starts_with($m['asunto'], 'Tu valoración de ') && $m['texto'] !== '' && ! str_contains($m['texto'], 'signature=')));
+
+        $engine = app(ValuationEngine::class);
+        $bad = false;
+        try {
+            $engine->manual($failed, ['precio' => 200000, 'minimo' => 210000, 'maximo' => 230000, 'suficiencia' => 'media', 'resumen' => 'x'], (int) $responsible->getKey());
+        } catch (\InvalidArgumentException) {
+            $bad = true;
+        }
+        $this->check(self::SIM, 'valorar a mano: un precio fuera del intervalo se rechaza', $bad);
+        $runs = $failed->runs()->count();
+        $run = $engine->manual($failed, ['precio' => 151400, 'minimo' => 140000, 'maximo' => 162000, 'suficiencia' => 'media',
+            'resumen' => 'Valoración preparada por el equipo con operaciones comparables de la comarca.'], (int) $responsible->getKey());
+        $engine->improveSummary($run);
+        $run->refresh();
+        $this->check(self::SIM, 'valorar a mano: cálculo nuevo (historial conservado) «estimada», proveedor manual, precio redondeado (151.000 €), texto del equipo y PDF del informe; la solicitud pasa a estimada',
+            $failed->runs()->count() === $runs + 1 && $run->status === 'estimada' && $run->provider === 'manual' && $run->trigger === 'manual' && $run->summary_source === 'equipo'
+            && $run->result['precio_central'] === 151000 && $run->pdf_path !== null && Storage::disk(ValuationEngine::DISK)->exists($run->pdf_path)
+            && $failed->refresh()->status === 'estimada' && $failed->current_run_id === $run->getKey());
+        $report = (string) Storage::disk(ValuationEngine::DISK)->get((string) $run->pdf_path);
+        $this->examples['informe-valoracion-manual'] = $report;
+        $this->check(self::SIM, 'valorar a mano: el informe lleva el precio, el texto y el método del equipo', str_contains($this->pdfText($report), '151.000')
+            && str_contains($this->pdfText($report), 'Valoración preparada por el equipo'));
+        $this->check(self::SIM, 'valorar a mano: no se envía nada al cliente hasta pedirlo («Enviar este cálculo al cliente» queda disponible)',
+            ValuationDelivery::state($failed)['run'] !== $run->number);
+
+        $this->check(self::SIM, 'menú: «Valoraciones» vacía del paquete (…/valuations) oculta; «Valoraciones automáticas» (…/valoraciones) visible',
+            \App\Filament\ClartoNavigation::hiddenFromMenu('https://panel.test/admin/1/valuations') && ! \App\Filament\ClartoNavigation::hiddenFromMenu('https://panel.test/admin/1/valoraciones'));
+    }
     private function sellers(): void
     {
         $owner = User::query()->find(Team::query()->oldest()->value('user_id'));
