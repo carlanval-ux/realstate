@@ -71,9 +71,9 @@ mismas comprobaciones, con estas diferencias:
 
   Los demás correos (`r1` en Templada y Fría, `r3`, `r4`) se registran sin WhatsApp.
 * **Etiqueta exigida en GHL:** `nutricion-revision` (en lugar de `nutricion-activa`), además de `valoracion-gratuita`.
-* **Consentimiento:** se exige el consentimiento comercial de WhatsApp igual que en la nutrición normal (en la
-  solicitud y `consentimiento_comercial_whatsapp = Sí` en GHL). La casilla «comunicaciones comerciales vinculadas a esta
-  solicitud» se guarda en esos mismos campos (decisión del propietario, 10/12/2026). Se respetan BAJA, DND,
+* **Consentimiento:** son servicio (seguimiento de la propia solicitud: decisión 1 del propietario en
+  `nutricion-sin-valoracion.md` §6 y `cierre-automatico-leads.md` §5), así que **no** se exige el consentimiento
+  comercial ni su caducidad de 12 meses, y se registran con `purpose = servicio`. Se respetan BAJA, DND,
   `baja-whatsapp`, WhatsApp recibido, `cliente-clarto`, etiquetas de parada, ventana, uno al día, tres por semana y
   días laborables.
 * **Textos** de tú, con «Equipo CLARTO» y la línea «Si prefieres que no te escribamos, responde BAJA.»; variables
@@ -92,6 +92,34 @@ mismas comprobaciones, con estas diferencias:
   `sin_datos`, `sin_datos_autorizados` → Zona; `no_vivienda`; `catastro_foral` → Foral; el resto → Otro) y lo vacía
   cuando hay cifra. Se encuentra por su clave `contact.val_motivo`; `GHL_CONTACT_FIELD_VAL_MOTIVO` solo si la clave es otra.
 
+## Cierre automático de leads (`LeadClosing`, `orquestacion/cierre-automatico-leads.md`)
+
+D1–D5 aprobadas el 10/12/2026. **Apagado por defecto** (`CIERRE_LEADS_ACTIVO=false`): Liberu guarda la fecha de cierre
+de cada oportunidad, pero no escribe en GHL ni envía nada hasta que se active.
+
+* **Fecha** (`clarto_lead_closings`, una fila por oportunidad): solicitud + plazo (<3 m → 3 meses; 3–6 → 6; 6–12 y >12
+  → 12; solo valor → 60 días; no indicado → 6). La escribe `GhlValuationSync` (una solicitud nueva sobre el inmueble
+  la recalcula y pone las rondas a 0) en `cierre_fecha`; si en GHL cambia a mano, manda la de GHL.
+* **`clarto:cierre-leads`** (días laborables, 9:00): archiva Ganadas/Perdidas, aplica la respuesta que elija Susel en
+  `cierre_respuesta`, y para cada fecha cumplida recorre el árbol de §3: `no-contactar` o sin canal → Baja; nutrición →
+  +7 días; WhatsApp recibido o enviado a mano desde el panel, `ultimo_contacto_fecha` o cambio de etapa en los últimos 21
+  días → esa fecha + 21; etapas 5–7, `cita-agendada` o idioma sin textos → `cierre-revisar` y +14 (si nada cambia, se
+  envía); otro cierre en curso del mismo contacto → espera; tope (2 rondas o 24 meses) → `cierre-revisar` 7 días antes
+  y «No quiere vender» sin mensaje; si no, WhatsApp planificado en la ventana 17:30–18:30 (máx.
+  `CIERRE_LEADS_MAX_DIA`=10 cierres nuevos al día) o, sin WhatsApp, `cierre-correo` el día 0. Sin respuesta: correo a
+  los 3 DL y «Sin respuesta» a los 7 días del último mensaje.
+* **`clarto:cierre-leads --enviar`** (cada minuto): las mismas reglas de envío que la nutrición salvo el consentimiento
+  (servicio): módulo WhatsApp, línea, uno al día, tres por semana, `max_por_hora`, BAJA/DND; antes vacía
+  `cierre_respuesta`, escribe `cierre_inmueble` y pone `cierre-en-curso`. Clave `cierre:{oportunidad}:{ronda}:{solicitud}`.
+* **Respuestas** (`GhlWhatsApp::inbound`): 1–4 al principio («1.», «opción 2», «la 3», «1️⃣»), «más adelante» = 3,
+  A/B tras el 1; se escribe `cierre_respuesta` y se contesta (A1–A4, U2 si es urgente) sin `respondio-whatsapp`. Texto
+  libre → «Sin clasificar» + A0 y el camino de siempre. BAJA → «Baja».
+* **D5:** `clarto:cierre-puesta-en-marcha --simular` lista las oportunidades abiertas (lee GHL, no escribe nada) y el
+  reparto de las vencidas: desde mañana, la más antigua primero, `ceil(n/20)` al día (máx. 10) en días laborables. Sin
+  `--simular` (exige el interruptor encendido) crea los registros y escribe las fechas.
+* **Modo prueba:** con `NUTRICION_WA_PRUEBA_TELEFONOS`, la lógica diaria corre cada minuto y los plazos de 3 DL y 7
+  días son minutos; para lanzar el cierre basta con poner hoy en `cierre_fecha`.
+
 ## Variables de entorno (sin secretos aquí)
 
 | Variable | Uso |
@@ -103,6 +131,7 @@ mismas comprobaciones, con estas diferencias:
 | `GHL_ALTA_DESDE` | `AAAA-MM-DD`: solicitudes anteriores = `web_valoracion_previa` (L-7) |
 | `GHL_ASESORES` | ids de usuario de GHL de los asesores de captación, separados por comas: la oportunidad nace asignada a uno; cada persona nueva va al siguiente asesor (alternancia) y un mismo propietario conserva el suyo en sus otros inmuebles (WF-01 no puede asignar oportunidades). El **contacto** se asigna al mismo asesor que su oportunidad (las tareas y avisos de los workflows van al «usuario asignado del contacto»), salvo que ya tenga usuario en GHL. Por eso WF-01 no debe asignar el contacto: su paso «Asignar a Carlos» se quita al activar. Hoy Carlos `iDQeh2pQX6EhtYpxkW8d` y Jorge `ZmuJVfPRkXqUeO21GFUx` |
 | `VALORACIONES_CITA_VALENCIA` / `_SAGUNTO` / `_BELLREGUARD` | enlaces de reserva de «Visita de valoración»; mejor en el panel (Valoraciones automáticas → Visita de valoración), que manda |
+| `CIERRE_LEADS_ACTIVO` / `CIERRE_LEADS_MAX_DIA` | cierre automático de leads: interruptor (`false`) y cierres nuevos al día (10) |
 | `GHL_FIELD_*`, `GHL_CONTACT_FIELD_*` | opcionales, solo para forzar un id |
 
 Permisos del token (§14 de la estrategia): `contacts.readonly`, `contacts.write`, `opportunities.readonly`,
@@ -122,6 +151,8 @@ pantalla final (`enlace_cita` + `oficina_nombre`, `gracias`, L-13). Aperturas de
   Ganada y el circuito de captación (validaciones 1–7: contacto + oportunidad + entrega, reenvío sin duplicados, dos
   inmuebles y el mismo inmueble dos veces, respuestas por WhatsApp, BAJA, webhook de WhatsApp, fallo y recuperación de
   la línea, Ganada con consentimientos y conciliación diaria, L-7).
+* `php artisan clarto:cierre-prueba` — cierre automático con GHL y WAHA simulados (fechas por plazo, aplazamiento de 21 días,
+  cada respuesta, sin respuesta, topes, excepciones y reparto D5).
 * `php artisan clarto:valoraciones-prueba` — incluye correo B.1, `enlace_cita`, enlaces del PDF, WhatsApp según plazo.
 
 ## Decisiones del propietario (21/11/2026) que afectan a Liberu

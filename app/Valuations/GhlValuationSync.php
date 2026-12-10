@@ -143,6 +143,8 @@ final class GhlValuationSync
                 $request->forceFill(['ghl_contact_id' => $contactId])->save();
                 $this->ghl->addTags($contactId, self::TAGS);
                 $this->syncOpportunity($request, $contactId);
+                // Cierre automático (§6.1): the closing date of the property, restarted by a new request on it.
+                rescue(fn () => \App\Acquisition\LeadClosing::register($request, (string) $request->ghl_opportunity_id, $contactId, $this->ghl), report: true);
                 $contact = $this->ghl->contact($contactId);
                 $body = ['customFields' => $this->ghl->fieldsPayload('contact', $this->contactValues($request, $contact))];
                 // The workflows' tasks and notices go to the contact's user: same advisor as the opportunity (owner D6).

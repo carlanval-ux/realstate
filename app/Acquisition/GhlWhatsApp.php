@@ -33,7 +33,7 @@ final class GhlWhatsApp extends Model
 {
     public const TYPES = ['a3', 'a4', 'a5'];   // W2 withdrawn (B.3 v2): nurture WhatsApp are planned by Liberu
 
-    public const OPT_OUT_REPLY = 'Hecho. No le enviaremos más mensajes por WhatsApp. CLARTO';
+    public const OPT_OUT_REPLY = 'Hecho. No te enviaremos más mensajes por WhatsApp. Equipo CLARTO';
 
     protected $table = 'clarto_ghl_whatsapp_orders';
 
@@ -181,6 +181,10 @@ final class GhlWhatsApp extends Model
 
             return;
         }
+        // Cierre automático (§7.4.5): a numbered answer to the closing goes to «cierre_respuesta» (WF-15), not to WF-04/WF-12.
+        if (LeadClosing::inbound($c, $contactId)) {
+            return;
+        }
         if (self::isLater((string) $c->body)) {   // L-21: «MÁS ADELANTE» → WF-12 (long-term follow-up)
             dispatch(fn () => (new GhlClient())->addTags($contactId, ['retomar-mas-adelante']))->afterCommit();
         }
@@ -237,6 +241,7 @@ final class GhlWhatsApp extends Model
         ]);
         $ghl->addTags($contactId, ['baja-whatsapp']);
         $ghl->note($contactId, "Baja de WhatsApp el {$now} (respondió «BAJA» desde {$phone}).");
+        rescue(fn () => LeadClosing::onOptOut($teamId, $phone, $ghl), report: true);   // a closing in course ends as «Baja» (§7.4.6)
         try {
             $partyId = Communications::partyFor($teamId, $phone);
             Communications::send($teamId, $partyId ? Party::query()->find($partyId) : null, 'whatsapp', $phone, self::OPT_OUT_REPLY,

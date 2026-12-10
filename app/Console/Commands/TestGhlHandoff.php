@@ -276,7 +276,7 @@ final class TestGhlHandoff extends Command
         $this->check('5b · «BAJA»: DND WhatsApp, etiqueta baja-whatsapp, consentimiento WhatsApp Revocado con fecha, bloqueo local y una sola confirmación',
             ($contact['dndSettings']['WhatsApp']['status'] ?? '') === 'active' && in_array('baja-whatsapp', $contact['tags'], true)
             && $field($contact, 'consentimiento_comercial_whatsapp') === 'Revocado' && $field($contact, 'baja_canal') === 'WhatsApp'
-            && \App\Acquisition\GhlWhatsApp::optedOut($team->getKey(), $phone) && $wa('No le enviaremos más mensajes') === 1);
+            && \App\Acquisition\GhlWhatsApp::optedOut($team->getKey(), $phone) && $wa('No te enviaremos más mensajes por WhatsApp. Equipo CLARTO') === 1);
         $post = fn (array $body, string $secret = 'secreto-webhook') => app(Kernel::class)->handle(Request::create('/api/v1/ghl/whatsapp', 'POST', [], [], [], [
             'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], json_encode($body + ['customData' => []])));
         $order = fn (string $contactId, string $tipo, string $clave, array $extra = []) => $post(['contact_id' => $contactId, 'customData' => ['clarto_secreto' => 'secreto-webhook', 'tipo' => $tipo, 'texto' => "Mensaje {$tipo} {$clave}", 'clave' => $clave, ...$extra]]);
@@ -633,13 +633,13 @@ final class TestGhlHandoff extends Command
         $run();
         $wr1 = $slot($a, 'wr1');
         $text = $texts($phoneA)[0] ?? '';
-        $this->check('Sin valoración · WR1 sale en su ventana (no antes) con consentimiento comercial de WhatsApp: de tú, referencia, zona, firma y BAJA',
+        $this->check('Sin valoración · WR1 sale en su ventana (no antes): de tú, referencia, zona, firma y BAJA, registrado como servicio',
             $early === 0 && count($texts($phoneA)) === 1 && $wr1?->estado === 'enviado' && $field($a, 'consentimiento_comercial_whatsapp') === 'Sí'
             && str_contains($text, '. Te escribimos desde CLARTO por la valoración de tu inmueble en Sagunto') && str_contains($text, "(ref. {$ra->reference}).\n")
             && str_contains($text, '4 o 5 fotos de la vivienda') && str_ends_with($text, "Equipo CLARTO\nSi prefieres que no te escribamos, responde BAJA.")
-            && \App\Models\Communication::query()->whereKey($wr1->communication_id)->value('purpose') === 'marketing');
-        $this->check('Sin valoración · sin consentimiento comercial de WhatsApp (decisión 2.ª del propietario): el plan se crea pero se cancela al ir a enviar; nada enviado',
-            ($ncStart['estado'] ?? '') === 'programado' && $plan($nc)?->estado === 'cancelado' && $plan($nc)?->motivo === 'Sin consentimiento comercial por WhatsApp' && $texts($ncPhone) === []);
+            && \App\Models\Communication::query()->whereKey($wr1->communication_id)->value('purpose') === 'servicio');
+        $this->check('Sin valoración · sin consentimiento comercial de WhatsApp: WR1 sale igual (servicio, decisión 1 del propietario y cierre §5)',
+            ($ncStart['estado'] ?? '') === 'programado' && $slot($nc, 'wr1')?->estado === 'enviado' && count($texts($ncPhone)) === 1);
         $this->check('Sin valoración · variante no_vivienda enviada (local o terreno)', str_contains($texts($nvPhone)[0] ?? '', 'Un local o un terreno no se valora como un piso'));
         $nurtured = fn (string $phone): bool => str_contains(implode("\n", $texts($phone)), 'Te escribimos desde CLARTO');   // the BAJA confirmation is not nurture
         $this->check('Sin valoración · BAJA antes del inicio: el plan se cancela al ir a enviar; BAJA después: cancelado al instante; ningún mensaje de nutrición',
