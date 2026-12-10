@@ -85,4 +85,28 @@ final class ValuationTeamNotice
 
         return $mailed;
     }
+
+    /**
+     * One channel failed for good but the other delivered the report (owner, 10/12/2026): the person in charge calls the
+     * client — panel notice and e-mail. $why: ValuationDelivery::NO_WHATSAPP or ::BOUNCED. GHL gets a note and a tag
+     * (GhlValuationSync::reportDelivery), never «entrega-error».
+     */
+    public static function callClient(ValuationRequest $request, string $why): void
+    {
+        $user = self::responsible($request->team_id);
+        if ($user === null || $request->anonymized_at !== null) {
+            return;
+        }
+        $c = (array) $request->contact;
+        $name = (string) ($c['nombre'] ?? '');
+        [$title, $body] = $why === ValuationDelivery::BOUNCED
+            ? ["Correo rebotado {$request->reference}: llamar a {$name}",
+                'El correo con el informe a '.($c['email'] ?? '—').' ha rebotado ('.(ValuationDelivery::state($request)['email']['error'] ?? 'sin motivo').'). El WhatsApp sí le llegó. Llámale al '.($c['telefono'] ?? '—').' para confirmar su correo y ofrecerle la valoración personalizada.']
+            : ["Sin WhatsApp {$request->reference}: llamar a {$name}",
+                'El número '.($c['telefono'] ?? '—').' no tiene WhatsApp, así que no se le ha enviado el WhatsApp. El informe sí le llegó por correo ('.($c['email'] ?? '—').'). Llámale para confirmar que lo ha recibido y ofrecerle la valoración personalizada.'];
+        $url = rescue(fn () => ValuationRequestResource::getUrl('index', panel: 'admin', tenant: Team::query()->find($request->team_id)), url('/admin'), report: false);
+        rescue(fn () => Mail::to((string) $user->email)->send(new ValuationTeamNoticeMail($request, $title, $body."\n\nFicha en el panel: ".$url, [])), report: true);
+        rescue(fn () => Notification::make()->title($title)->body($body)->icon('heroicon-o-phone')->warning()
+            ->actions([Action::make('abrir')->label('Abrir la ficha')->url($url)])->sendToDatabase($user), report: true);
+    }
 }

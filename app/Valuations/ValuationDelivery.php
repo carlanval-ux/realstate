@@ -8,16 +8,17 @@ use App\Communications\Communications;
 use App\Models\Communication;
 use App\Models\WhatsAppLine;
 use App\WhatsApp\Waha;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Liberu\RealEstate\Parties\Models\Party;
 use Throwable;
 
 /**
- * Sends the result to the person who asked: e-mail (the panel's mailbox) with the PDF attached and the short report
- * link (ReportLinks), and then a WhatsApp (company line, App\Communications) telling them the e-mail has been sent, with the
+ * Sends the result to the person who asked: e-mail (the panel's mailbox) with the short report link (ReportLinks, «Ver
+ * mi valoración»; no PDF attached since 10/12/2026), and then a WhatsApp (company line, App\Communications) telling them the e-mail has been sent, with the
  * same link, and inviting a reply; it waits until that e-mail has gone out. A «revision» or «error» result sends a short
  * notice instead (the team will review it and get in touch). Each channel is sent once per calculation: a retry only
  * sends what is still «pendiente», «error» or «linea_no_vinculada». Both sends go to the communications log (on the
@@ -32,6 +33,18 @@ final class ValuationDelivery
     public const ERROR = 'error';
 
     public const NO_LINE = 'linea_no_vinculada';
+
+    /** WAHA: «recipient is not on WhatsApp». Final: never retried (only «Enviar al cliente» tries again). */
+    public const NO_WHATSAPP = 'sin_whatsapp';
+
+    /** The e-mail came back (DSN in the sender's mailbox, DeliveryBounce). Final, like NO_WHATSAPP. */
+    public const BOUNCED = 'rebotado';
+
+    /** Not a stored state: an e-mail «enviado» whose report link the client has opened (emailStatus()). */
+    public const OPENED = 'abierto';
+
+    /** States the scheduled retry leaves alone. */
+    public const FINAL = [self::SENT, self::NO_WHATSAPP, self::BOUNCED];
 
     public const CHANNELS = ['email', 'whatsapp'];
 
@@ -77,7 +90,7 @@ final class ValuationDelivery
             $delivery['run'] = $run->number;
 
             foreach (self::CHANNELS as $channel) {
-                if (! config("valoraciones.envio.{$channel}", true) || $delivery[$channel]['estado'] === self::SENT) {
+                if (! config("valoraciones.envio.{$channel}", true) || in_array($delivery[$channel]['estado'], self::FINAL, true)) {
                     continue;
                 }
                 if ($channel === 'whatsapp' && $run->status === 'estimada' && $delivery['email']['estado'] !== self::SENT) {
@@ -90,6 +103,9 @@ final class ValuationDelivery
                 ];
                 $delivery['historial'][] = ['canal' => $channel, 'estado' => $status, 'fecha' => now()->toIso8601String(), 'calculo' => $run->number, 'error' => $error];
                 $request->forceFill(['delivery' => $delivery])->save();
+                if ($status === self::NO_WHATSAPP && $delivery['email']['estado'] === self::SENT) {
+                    rescue(fn () => ValuationTeamNotice::callClient($request, self::NO_WHATSAPP), report: true);   // the report did arrive by e-mail
+                }
             }
         });
     }
@@ -115,7 +131,52 @@ final class ValuationDelivery
     {
         $state = self::state($request);
 
-        return ['email' => (string) $state['email']['estado'], 'whatsapp' => (string) $state['whatsapp']['estado']];
+        return ['email' => self::emailStatus($request), 'whatsapp' => (string) $state['whatsapp']['estado']];
+    }
+
+    /**
+     * The e-mail as the team and GHL see it: «abierto» once the client has opened the report link (any of the
+     * request's links; previews and scanners do not count). No tracking pixel: it would need consent (LSSI 22.2).
+     */
+    public static function emailStatus(ValuationRequest $request): string
+    {
+        $status = (string) self::state($request)['email']['estado'];
+
+        return $status === self::SENT && (int) $request->report_opens > 0 ? self::OPENED : $status;
+    }
+
+    /** «Informe abierto el dd/mm hh:mm (n veces)», or null when never opened. */
+    public static function openedLine(ValuationRequest $request): ?string
+    {
+        $last = ReportLink::query()->where('valuation_request_id', $request->getKey())->max('last_opened_at');
+        if ((int) $request->report_opens < 1 || $last === null) {
+            return null;
+        }
+        $n = (int) $request->report_opens;
+
+        return 'Informe abierto el '.Carbon::parse($last)->timezone('Europe/Madrid')->format('d/m H:i').' ('.$n.($n === 1 ? ' vez)' : ' veces)');
+    }
+
+    /**
+     * A bounce (DSN) of the delivery e-mail: the channel becomes «rebotado» with the reason, never retried. The team is
+     * told to call when the WhatsApp did arrive (GHL: reportDelivery()).
+     */
+    public static function bounced(ValuationRequest $request, string $reason, ?CarbonInterface $at = null): void
+    {
+        Cache::lock('clarto:valoracion-envio:'.$request->request_id, 120)->block(30, function () use ($request, $reason, $at): void {
+            $request->refresh();
+            $state = self::state($request);
+            if (! in_array($state['email']['estado'], [self::SENT, self::ERROR], true)) {
+                return;   // nothing went out, or already marked
+            }
+            $date = ($at ?? now())->toIso8601String();
+            $state['email'] = ['estado' => self::BOUNCED, 'fecha' => $date, 'error' => $reason] + $state['email'];
+            $state['historial'][] = ['canal' => 'email', 'estado' => self::BOUNCED, 'fecha' => $date, 'calculo' => $state['run'], 'error' => $reason];
+            $request->forceFill(['delivery' => $state])->save();
+            if ($state['whatsapp']['estado'] === self::SENT) {
+                rescue(fn () => ValuationTeamNotice::callClient($request, self::BOUNCED), report: true);
+            }
+        });
     }
 
     /** Something to retry (scheduled command, panel, a later API call)? */
@@ -124,7 +185,7 @@ final class ValuationDelivery
         $state = self::state($request);
 
         return $request->current_run_id !== null && $request->delivery !== null
-            && ($state['run'] === null || collect(self::CHANNELS)->contains(fn (string $c): bool => $state[$c]['estado'] !== self::SENT));
+            && ($state['run'] === null || collect(self::CHANNELS)->contains(fn (string $c): bool => ! in_array($state[$c]['estado'], self::FINAL, true)));
     }
 
     /** Delivery state of a new request (set when the API creates it: only those are sent automatically). */
@@ -143,14 +204,18 @@ final class ValuationDelivery
     private function email(ValuationRequest $request, ValuationRun $run): array
     {
         $to = (string) ($request->contact['email'] ?? '');
-        $pdf = $run->status === 'estimada' && $run->pdf_path !== null ? Storage::disk(ValuationEngine::DISK)->get($run->pdf_path) : null;
-        $link = $pdf !== null ? ReportLinks::issue($request, ReportLinks::EMAIL) : null;
-        $mail = new ValuationReportMail($request, $run, $pdf, $link['url'] ?? null, $link['expires_at'] ?? null);
+        $hasReport = $run->status === 'estimada' && $run->pdf_path !== null;
+        $link = $hasReport ? ReportLinks::issue($request, ReportLinks::EMAIL) : null;
+        if ($hasReport && $link === null) {   // no PDF attached any more: without the link the e-mail would carry no report
+            return [self::ERROR, 'Enlaces del informe revocados: crea uno nuevo en el panel («Nuevo enlace del informe»).', null];
+        }
+        $mail = new ValuationReportMail($request, $run, $hasReport, $link['url'] ?? null, $link['expires_at'] ?? null);
         try {
             Mail::to($to)->send($mail);
             [$status, $error] = [self::SENT, null];
         } catch (Throwable $e) {
             report($e);
+            ReportLinks::discard($link);
             [$status, $error] = [self::ERROR, mb_strimwidth($e->getMessage(), 0, 250, '…')];
         }
         $logged = Communications::record($request->team_id, 'email', Communication::OUT, [
@@ -180,12 +245,17 @@ final class ValuationDelivery
             ], $this->waha);
         } catch (Throwable $e) {
             report($e);
+            ReportLinks::discard($link);
 
             return [self::ERROR, mb_strimwidth($e->getMessage(), 0, 250, '…'), null];
         }
         $c->forceFill(['body' => ReportLinks::redact((string) $c->body)])->saveQuietly();   // the register keeps «…/r/AbCd…», never the whole code
         if ($c->status === 'enviado') {
             return [self::SENT, null, $c->getKey()];
+        }
+        ReportLinks::discard($link);   // not sent: no link left behind (each retry used to leave one)
+        if (Waha::notOnWhatsApp($c->error)) {
+            return [self::NO_WHATSAPP, null, $c->getKey()];   // the panel reads «Sin WhatsApp: el número no tiene WhatsApp»
         }
         $line = WhatsAppLine::forTeam($request->team_id);
 

@@ -145,6 +145,9 @@ final class TestGhlHandoff extends Command
     /** @var list<array<string, mixed>> */
     private array $wahaSends = [];
 
+    /** @var list<string> chatIds the simulated WAHA answers 500 «recipient is not on WhatsApp» */
+    private array $notOnWhatsApp = [];
+
     /**
      * The GHL acquisition circuit (validations 1–7 of the brief, the Liberu side) with a stateful simulated GHL:
      * contact + one opportunity per property, retries without duplicates, two properties, replies and «BAJA» by
@@ -458,7 +461,12 @@ final class TestGhlHandoff extends Command
         [$parada] = $plan();
         [$later, $laterPhone] = $plan();
         [$fria] = $plan('fria');
+        [$noWa, $noWaPhone] = $plan();    // the delivery WhatsApp already failed: «not on WhatsApp»
+        [$noWa2, $noWaPhone2] = $plan();  // WAHA says so at the nurture send itself
+        $this->notOnWhatsApp[] = ltrim($noWaPhone2, '+').'@c.us';
         $at('2026-12-18 12:00');
+        \App\Communications\Communications::record($team->getKey(), 'whatsapp', \App\Models\Communication::OUT, ['phone' => $noWaPhone, 'body' => 'Entrega de la valoración', 'source' => 'valoraciones',
+            'status' => 'error', 'error' => 'HTTP request returned status code 500: {"statusCode":500,"exception":{"message":"2 UNKNOWN: recipient is not on WhatsApp"}}']);
         \App\Communications\Communications::record($team->getKey(), 'whatsapp', \App\Models\Communication::IN, ['phone' => $replyPhone, 'body' => 'Esperaba algo más', 'status' => 'recibido']);
         $in2 = fn (string $phone, string $body) => \App\Models\Communication::query()->create(['team_id' => $team->getKey(), 'channel' => 'whatsapp', 'direction' => \App\Models\Communication::IN,
             'phone' => $phone, 'body' => $body, 'status' => 'recibido', 'idempotency_key' => 'in:prueba:'.\Illuminate\Support\Str::uuid(), 'provider_id' => (string) \Illuminate\Support\Str::uuid(), 'sent_at' => now()]);
@@ -479,6 +487,10 @@ final class TestGhlHandoff extends Command
         $this->check('L-19 · cita reservada en GHL (etiqueta vista antes de enviar): cancelado, nada enviado', $state($ghlStop) === 'cancelado' && $sent($ghlStopPhone) === 0);
         $this->check('L-18 · «parada» de GHL (WF-13): plan cancelado', ($stopped['estado'] ?? '') === 'cancelado' && $state($parada) === 'cancelado');
         $this->check('L-21 · «más adelante» por WhatsApp: etiqueta retomar-mas-adelante en GHL y plan cancelado', in_array('retomar-mas-adelante', $this->contacts[$later]['tags'], true) && $state($later) === 'cancelado');
+        $this->check('Sin WhatsApp · número que WAHA ya dio como «not on WhatsApp» (entrega): WA1 «omitido: Sin WhatsApp…», sin intentarlo',
+            $slot($noWa, 'wa1')?->estado === 'omitido' && $slot($noWa, 'wa1')?->motivo === \App\Acquisition\NurturePlan::NO_WHATSAPP && $sent($noWaPhone) === 0);
+        $this->check('Sin WhatsApp · WAHA responde 500 «not on WhatsApp» al enviar la nutrición: WA1 «omitido» (no se reintenta en la ventana)',
+            $slot($noWa2, 'wa1')?->estado === 'omitido' && $slot($noWa2, 'wa1')?->motivo === \App\Acquisition\NurturePlan::NO_WHATSAPP && $sent($noWaPhone2) === 0);
         $this->check('L-18 · rama Fría: c2 no programa WhatsApp, c3 programa WA-F1', $slot($fria, 'wa1') === null && str_starts_with((string) ($fc2['fecha'] ?? ''), '2026-12-22 1'));   // c3 sent on Friday 18
         $at('2026-12-22 18:29');
         $run();
@@ -816,6 +828,9 @@ final class TestGhlHandoff extends Command
         if ($request->method() === 'GET' && str_starts_with($path, '/api/sessions/')) {
             return $this->wahaLinked ? Http::response(['name' => 'default', 'status' => 'WORKING']) : Http::response(['message' => 'not found'], 404);
         }
+        if ($request->method() === 'POST' && $path === '/api/sendText' && in_array(((array) $request->data())['chatId'] ?? '', $this->notOnWhatsApp, true)) {
+            return Http::response(['statusCode' => 500, 'timestamp' => now()->toIso8601ZuluString('millisecond'), 'exception' => ['message' => '2 UNKNOWN: recipient is not on WhatsApp', 'name' => 'Error']], 500);
+        }
         if ($request->method() === 'POST' && $path === '/api/sendText' && $this->wahaLinked) {
             $this->wahaSends[] = (array) $request->data();
 
@@ -824,6 +839,7 @@ final class TestGhlHandoff extends Command
 
         return Http::response(['message' => 'WAHA simulado: no disponible'], 422);
     }
+
     private function check(string $label, bool $ok): void
     {
         $ok ? $this->pass++ : $this->fail++;

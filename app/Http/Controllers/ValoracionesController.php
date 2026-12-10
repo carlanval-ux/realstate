@@ -237,6 +237,32 @@ final class ValoracionesController
         }
     }
 
+    /** @var (\Closure(string, int): (array<int, array<string, mixed>>|false))|null tests only: stands in for dns_get_record() */
+    public static ?\Closure $dnsLookup = null;
+
+    /**
+     * Laravel's «email:dns», minus its one flaw here: a DNS that does not answer must never block a request. True only
+     * when DNS answered that the domain takes no mail: no MX and no A/AAAA (RFC 5321 implicit MX), or a null MX (RFC 7505).
+     */
+    public static function mailDomainMissing(string $email): bool
+    {
+        $domain = strtolower(trim(substr((string) strrchr($email, '@'), 1), " .\t"));
+        if ($domain === '') {
+            return false;   // the «email» rule already refuses it
+        }
+        $lookup = self::$dnsLookup ?? fn (string $host, int $type): array|false => @dns_get_record($host, $type);
+        $mx = $lookup($domain.'.', DNS_MX);
+        if ($mx === false) {
+            return false;   // timeout / SERVFAIL: accept
+        }
+        if ($mx !== []) {
+            return ! collect($mx)->contains(fn (array $r): bool => ! in_array(trim((string) ($r['target'] ?? '')), ['', '.'], true));
+        }
+        $address = $lookup($domain.'.', DNS_A | DNS_AAAA);
+
+        return $address === [];
+    }
+
     /** @return array<string, mixed> */
     public static function rules(): array
     {
@@ -267,7 +293,11 @@ final class ValoracionesController
             'inmueble.ano_construccion' => ['nullable', 'integer', 'min:1700', 'max:2100'],
             'contacto' => ['required', 'array'],
             'contacto.nombre' => ['required', 'string', 'max:120'],
-            'contacto.email' => ['required', 'email', 'max:190'],
+            'contacto.email' => ['required', 'email', 'max:190', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (self::mailDomainMissing((string) $value)) {
+                    $fail(__('clarto.valoraciones.email_sin_dominio'));   // «gmial.con»: the report would bounce
+                }
+            }],
             'contacto.telefono' => ['required', 'string', 'max:30', function (string $attribute, mixed $value, \Closure $fail): void {
                 // E.164 (Spain by default: 9 digits starting 6, 7, 8 or 9; other countries with «+»), needed for WhatsApp.
                 $e164 = \App\WhatsApp\Phone::e164((string) $value);

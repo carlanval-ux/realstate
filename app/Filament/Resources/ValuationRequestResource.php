@@ -118,7 +118,7 @@ final class ValuationRequestResource extends Resource
                 TextColumn::make('currentRun.result.precio_central')->label(__('clarto.valoraciones.campos.precio'))->formatStateUsing(fn ($state): string => $eur($state)),
                 IconColumn::make('currentRun.simulated')->label(__('clarto.valoraciones.campos.simulado'))->boolean(),
                 TextColumn::make('envio_email')->label(__('clarto.valoraciones.envio.correo'))->badge()
-                    ->state(fn (ValuationRequest $record): string => ValuationDelivery::state($record)['email']['estado'])
+                    ->state(fn (ValuationRequest $record): string => ValuationDelivery::emailStatus($record))
                     ->formatStateUsing(fn (string $state): string => __('clarto.valoraciones.envio.estados.'.$state))->color(fn (string $state): string => self::deliveryColor($state)),
                 TextColumn::make('envio_whatsapp')->label(__('clarto.valoraciones.envio.whatsapp'))->badge()
                     ->state(fn (ValuationRequest $record): string => ValuationDelivery::state($record)['whatsapp']['estado'])
@@ -296,7 +296,8 @@ final class ValuationRequestResource extends Resource
             Tab::make(__('clarto.valoraciones.secciones.enviado'))->icon('heroicon-m-paper-airplane')->schema([
                 Section::make(__('clarto.valoraciones.envio.titulo'))->columns(3)->schema([
                     TextEntry::make('envio_correo')->label(__('clarto.valoraciones.envio.correo'))
-                        ->state(fn (ValuationRequest $record): string => self::deliveryLine(ValuationDelivery::state($record)['email'])),
+                        ->state(fn (ValuationRequest $record): string => self::deliveryLine(ValuationDelivery::state($record)['email'])
+                            .(($opened = ValuationDelivery::openedLine($record)) !== null ? ' · '.$opened : '')),
                     TextEntry::make('envio_whatsapp')->label(__('clarto.valoraciones.envio.whatsapp'))
                         ->state(fn (ValuationRequest $record): string => self::deliveryLine(ValuationDelivery::state($record)['whatsapp'])),
                     TextEntry::make('envio_calculo')->label(__('clarto.valoraciones.envio.calculo'))->state(fn (ValuationRequest $record): string => (string) (ValuationDelivery::state($record)['run'] ?? '—')),
@@ -362,7 +363,7 @@ final class ValuationRequestResource extends Resource
 
     private static function deliveryColor(string $status): string
     {
-        return ['enviado' => 'success', 'error' => 'danger', 'linea_no_vinculada' => 'warning'][$status] ?? 'gray';
+        return ['enviado' => 'success', 'abierto' => 'success', 'error' => 'danger', 'rebotado' => 'danger', 'linea_no_vinculada' => 'warning', 'sin_whatsapp' => 'warning'][$status] ?? 'gray';
     }
 
     /** @param array<string, mixed> $channel */

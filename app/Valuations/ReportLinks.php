@@ -95,6 +95,22 @@ final class ReportLinks
     }
 
     /**
+     * A message that did not go out keeps no link: the one issue() has just created for it is deleted (a link
+     * reused from another producer stays). Otherwise every failed WhatsApp retry left a new unused link.
+     *
+     * @param  array{url: string, expires_at: CarbonInterface, link: ReportLink}|null  $issued
+     */
+    public static function discard(?array $issued): void
+    {
+        $link = $issued['link'] ?? null;
+        if ($link === null || ! $link->wasRecentlyCreated) {
+            return;
+        }
+        self::$issued = array_filter(self::$issued, fn (string $code): bool => self::hash($code) !== $link->code_hash);
+        $link->delete();
+    }
+
+    /**
      * GoHighLevel's informe_url / informe_caduca: null = leave the fields as they are (GHL already holds a live link
      * of this calculation, written by an earlier sync), '' = clear them (no report, or links revoked).
      *
