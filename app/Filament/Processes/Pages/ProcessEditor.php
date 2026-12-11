@@ -289,7 +289,7 @@ final class ProcessEditor extends Page
             Form::make([EmbeddedSchema::make('form')])->id('form')->livewireSubmitHandler('save')
                 ->footer([Actions::make([
                     Action::make('save')->label(__('procesos.editor.guardar'))->submit('save'),
-                    Action::make('saveAndSubmit')->label(__('procesos.editor.guardar_enviar'))->color('success')->action('saveAndSubmit'),
+                    Action::make('saveAndSubmit')->label(fn (): string => __(ProcessAccess::isAdmin(ProcessUi::user(), ProcessUi::team()) ? 'procesos.editor.guardar_publicar' : 'procesos.editor.guardar_enviar'))->color('success')->action('saveAndSubmit'),
                     Action::make('ver')->label(__('procesos.editor.vista_previa'))->color('gray')->url(fn (): string => ProcessLinks::version($this->draft())),
                 ])]),
         ]);
@@ -306,14 +306,14 @@ final class ProcessEditor extends Page
     {
         $this->persist();
         try {
-            Processes::submit(ProcessUi::user(), $this->draft());
+            $published = Processes::submitOrPublish(ProcessUi::user(), $this->draft());
         } catch (ValidationException $e) {
             Notification::make()->title(__('procesos.editor.no_enviado'))->body(implode("\n", array_merge(...array_values($e->errors()))))->warning()->persistent()->send();
             $this->fillForm();
 
             return;
         }
-        Notification::make()->title(__('procesos.ver.enviado'))->success()->send();
+        Notification::make()->title(__($published ? 'procesos.ver.publicado' : 'procesos.ver.enviado'))->success()->send();
         $this->redirect(ProcessLinks::process($this->draft()->process));
     }
 
