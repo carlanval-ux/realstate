@@ -44,6 +44,8 @@ final class FormTemplateResource extends Resource
     public const SOURCES = [
         'propietario.name', 'propietario.email', 'propietario.phone', 'propietario.perfil.tax_id', 'propietario.perfil.fiscal_address',
         'propietario.perfil.fiscal_city', 'propietario.perfil.representative_name', 'propietario.metadata.documento',
+        'propietario.perfil.rent_mode', 'propietario.perfil.renta_fija', 'propietario.perfil.renta_negociable', 'propietario.perfil.renta_mensual',
+        'propietario.perfil.renta_minima', 'propietario.perfil.renta_maxima',
         'inmueble.referencia', 'inmueble.address', 'inmueble.postal_code', 'inmueble.municipio', 'inmueble.area_sqft', 'inmueble.bedrooms',
         'inmueble.bathrooms', 'inmueble.price', 'inmueble.operacion', 'encargo.subject', 'hoy',
         'colaborador.name', 'colaborador.legal_name', 'colaborador.tax_id', 'colaborador.email', 'colaborador.whatsapp', 'colaborador.address',

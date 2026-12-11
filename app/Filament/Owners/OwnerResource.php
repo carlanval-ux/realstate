@@ -205,6 +205,25 @@ final class OwnerResource extends Resource
                         TextInput::make('bic')->label('BIC')->maxLength(11)
                             ->rule(fn (): Closure => self::check([SpanishIds::class, 'isValidBic'], 'propietarios.validation.bic')),
                     ]),
+                    Section::make(__('propietarios.sections.rent'))->columns(3)->schema([
+                        Select::make('rent_mode')->label(__('propietarios.fields.rent_mode'))->live()
+                            ->options(self::options(OwnerProfile::RENT_MODES, 'propietarios.rent_modes.'))
+                            ->helperText(__('propietarios.rent_mode_help')),
+                        TextInput::make('rent_fixed')->label(__('propietarios.fields.rent_fixed'))->numeric()->minValue(0)->maxValue(99999999)->suffix('€')
+                            ->required(fn (Get $get): bool => $get('rent_mode') === 'fija')
+                            ->visible(fn (Get $get): bool => $get('rent_mode') === 'fija'),
+                        TextInput::make('rent_min')->label(__('propietarios.fields.rent_min'))->numeric()->minValue(0)->maxValue(99999999)->suffix('€')
+                            ->required(fn (Get $get): bool => $get('rent_mode') === 'negociable')
+                            ->visible(fn (Get $get): bool => $get('rent_mode') === 'negociable')
+                            ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                                if (is_numeric($value) && is_numeric($get('rent_max')) && (float) $value > (float) $get('rent_max')) {
+                                    $fail(__('propietarios.validation.rent_range'));
+                                }
+                            }),
+                        TextInput::make('rent_max')->label(__('propietarios.fields.rent_max'))->numeric()->minValue(0)->maxValue(99999999)->suffix('€')
+                            ->required(fn (Get $get): bool => $get('rent_mode') === 'negociable')
+                            ->visible(fn (Get $get): bool => $get('rent_mode') === 'negociable'),
+                    ]),
                     Section::make(__('propietarios.sections.notes'))->columns(1)->schema([
                         TagsInput::make('tags')->label(__('propietarios.fields.tags')),
                         Textarea::make('notes')->label(__('propietarios.fields.notes'))->rows(4),

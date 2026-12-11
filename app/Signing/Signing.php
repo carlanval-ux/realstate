@@ -56,10 +56,11 @@ final class Signing
             'operacion' => in_array($property->deal_type?->value ?? $property->deal_type, ['rent', 'daily'], true) ? 'alquiler' : 'venta',
         ] : [];
 
-        // Owner 360 profile (Propietarios: NIF, fiscal address, representative…) when that feature is installed; never the IBAN.
-        $profile = $party && class_exists(\App\Owners\OwnerProfile::class)
-            ? \App\Owners\OwnerProfile::query()->where('party_id', $party->getKey())->first()?->makeHidden(['iban'])->attributesToArray()
+        // Owner 360 profile (Propietarios: NIF, fiscal address, representative, rent terms…) when that feature is installed; never the IBAN.
+        $owner = $party && class_exists(\App\Owners\OwnerProfile::class)
+            ? \App\Owners\OwnerProfile::query()->where('party_id', $party->getKey())->first()
             : null;
+        $profile = $owner ? $owner->makeHidden(['iban'])->attributesToArray() + $owner->rentTerms() : null;
 
         return [
             'propietario' => ($party?->attributesToArray() ?? []) + ($profile ? ['perfil' => array_diff_key($profile, ['iban' => 1])] : []),

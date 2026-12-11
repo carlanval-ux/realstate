@@ -171,6 +171,18 @@ final class OwnerTabs
                 self::entry('b_bic', 'BIC', fn (Party $record) => $p($record)->bic),
                 self::entry('b_tax_address', 'propietarios.sections.fiscal_address', fn (Party $record) => self::address($p($record), 'fiscal'))->columnSpan(2),
             ]),
+            Section::make(__('propietarios.sections.rent'))->columns(3)->schema([
+                self::entry('b_rent', 'propietarios.fields.rent_mode', function (Party $record) use ($p): ?string {
+                    $rent = $p($record)->rentTerms();
+                    $euros = fn (?string $v): string => number_format((float) $v, floor((float) $v) == (float) $v ? 0 : 2, ',', '.').' €';
+
+                    return match (true) {
+                        $rent['renta_fija'] !== null => $rent['renta_fija'].': '.$euros($rent['renta_mensual']),
+                        $rent['renta_negociable'] !== null => $rent['renta_negociable'].': '.$euros($rent['renta_minima']).' – '.$euros($rent['renta_maxima']),
+                        default => null,
+                    };
+                })->columnSpan(3),
+            ]),
         ]);
     }
 

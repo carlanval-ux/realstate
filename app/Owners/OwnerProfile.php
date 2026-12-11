@@ -42,6 +42,9 @@ final class OwnerProfile extends Model
 
     public const PAYMENT_METHODS = ['direct_debit', 'bank_transfer'];
 
+    /** Rent of the letting mandate: one fixed monthly amount, or CLARTO negotiates it between a minimum and a maximum. */
+    public const RENT_MODES = ['fija', 'negociable'];
+
     protected function casts(): array
     {
         return [
@@ -51,6 +54,9 @@ final class OwnerProfile extends Model
             'birth_date' => 'date',
             'privacy_consent_at' => 'datetime',
             'marketing_consent_at' => 'datetime',
+            'rent_fixed' => 'decimal:2',
+            'rent_min' => 'decimal:2',
+            'rent_max' => 'decimal:2',
         ];
     }
 
@@ -68,6 +74,13 @@ final class OwnerProfile extends Model
                 $profile->tax_id_type = $detected;
             } elseif (filled($profile->tax_id) && blank($profile->tax_id_type)) {
                 $profile->tax_id_type = 'other';
+            }
+            // Only the amounts of the chosen rent mode are kept (no stale range behind a fixed rent, or the other way round).
+            if ($profile->rent_mode !== 'fija') {
+                $profile->rent_fixed = null;
+            }
+            if ($profile->rent_mode !== 'negociable') {
+                $profile->rent_min = $profile->rent_max = null;
             }
             foreach (['bic', 'nationality', 'fiscal_country', 'postal_country'] as $field) {
                 if (filled($profile->{$field})) {
@@ -115,6 +128,27 @@ final class OwnerProfile extends Model
     public function displayIban(): ?string
     {
         return self::canSeeSensitive() ? SpanishIds::formatIban($this->iban) : SpanishIds::maskIban($this->iban);
+    }
+
+    /**
+     * The rent keys of a signing document (propietario.perfil.renta_*): «renta_fija» is filled only for a fixed rent
+     * and «renta_negociable» only for a negotiable one, so the Word template's {{#renta_fija}}…{{/renta_fija}} and
+     * {{#renta_negociable}}…{{/renta_negociable}} blocks show just the clause that applies.
+     *
+     * @return array{renta_fija: ?string, renta_negociable: ?string, renta_mensual: ?string, renta_minima: ?string, renta_maxima: ?string}
+     */
+    public function rentTerms(): array
+    {
+        $fixed = $this->rent_mode === 'fija';
+        $negotiable = $this->rent_mode === 'negociable';
+
+        return [
+            'renta_fija' => $fixed ? __('propietarios.rent_modes.fija') : null,
+            'renta_negociable' => $negotiable ? __('propietarios.rent_modes.negociable') : null,
+            'renta_mensual' => $fixed ? $this->rent_fixed : null,
+            'renta_minima' => $negotiable ? $this->rent_min : null,
+            'renta_maxima' => $negotiable ? $this->rent_max : null,
+        ];
     }
 
     /** Owner code, like CRM001's "CL-000001". */
