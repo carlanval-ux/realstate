@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Filament\Owners;
 
 use App\Acquisition\GhlHandoff;
+use App\Filament\Pages\SendForSignature;
 use App\Owners\OwnerProfile;
 use App\Owners\OwnerProfileSections;
 use App\Owners\SpanishIds;
 use BackedEnum;
 use Carbon\CarbonInterface;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
@@ -22,6 +24,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Liberu\RealEstate\Instructions\Models\Instruction;
 use Liberu\RealEstate\Parties\Models\Party;
+use Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource;
 use Liberu\RealEstate\Properties\Models\Property;
 use Liberu\RealEstate\Valuations\Models\Valuation;
 use Throwable;
@@ -171,18 +174,6 @@ final class OwnerTabs
                 self::entry('b_bic', 'BIC', fn (Party $record) => $p($record)->bic),
                 self::entry('b_tax_address', 'propietarios.sections.fiscal_address', fn (Party $record) => self::address($p($record), 'fiscal'))->columnSpan(2),
             ]),
-            Section::make(__('propietarios.sections.rent'))->columns(3)->schema([
-                self::entry('b_rent', 'propietarios.fields.rent_mode', function (Party $record) use ($p): ?string {
-                    $rent = $p($record)->rentTerms();
-                    $euros = fn (?string $v): string => number_format((float) $v, floor((float) $v) == (float) $v ? 0 : 2, ',', '.').' €';
-
-                    return match (true) {
-                        $rent['renta_fija'] !== null => $rent['renta_fija'].': '.$euros($rent['renta_mensual']),
-                        $rent['renta_negociable'] !== null => $rent['renta_negociable'].': '.$euros($rent['renta_minima']).' – '.$euros($rent['renta_maxima']),
-                        default => null,
-                    };
-                })->columnSpan(3),
-            ]),
         ]);
     }
 
@@ -190,16 +181,25 @@ final class OwnerTabs
     {
         return Tab::make(__('propietarios.tabs.properties'))->icon('heroicon-o-home')
             ->badge(fn (Party $record): int => OwnerProfile::propertyIds($record)->count())
-            ->schema([Html::make(function (Party $record): string {
-                $rows = Property::query()->whereIn('id', OwnerProfile::propertyIds($record))->latest()->get()->map(fn (Property $p): array => [
-                    [$p->reference(), self::url('Liberu\\RealEstate\\PropertiesFilament\\Resources\\PropertyResource', $p)],
-                    $p->address,
-                    __('clarto.property_statuses.'.self::value($p->status)),
-                    self::date($p->created_at),
-                ])->all();
+            ->schema([
+                Actions::make([OwnerPropertyAction::make()])->key('owner_property_actions'),
+                Html::make(function (Party $record): string {
+                    $properties = Property::query()->with('clartoTerms')->whereIn('id', OwnerProfile::propertyIds($record))->latest()->get();
+                    $edit = fn (Property $p): ?string => rescue(fn () => PropertyResource::canEdit($p) ? PropertyResource::getUrl('edit', ['record' => $p]) : null, null, false);
+                    $sign = fn (Property $p): ?string => rescue(fn () => SendForSignature::canAccess()
+                        ? SendForSignature::getUrl(['propietario' => $record->getKey(), 'inmueble' => $p->getKey()]) : null, null, false);
+                    $rows = $properties->map(fn (Property $p): array => [
+                        [$p->reference(), self::url(PropertyResource::class, $p)],
+                        $p->address,
+                        [$p->clartoTerms?->rentSummary() ?? __('propietarios.rent_not_set'), $edit($p)],
+                        __('clarto.property_statuses.'.self::value($p->status)),
+                        self::date($p->created_at),
+                        $sign($p) !== null ? [__('Prepare document for signature'), $sign($p)] : '—',
+                    ])->all();
 
-                return self::table(['propietarios.cols.reference', 'propietarios.cols.address', 'propietarios.cols.status', 'propietarios.cols.created'], $rows);
-            })]);
+                    return self::table(['propietarios.cols.reference', 'propietarios.cols.address', 'propietarios.cols.rent', 'propietarios.cols.status', 'propietarios.cols.created', 'propietarios.cols.signature'], $rows);
+                }),
+            ]);
     }
 
     private static function mandates(): Tab
@@ -346,14 +346,7 @@ final class OwnerTabs
 
     private static function address(OwnerProfile $p, string $prefix): ?string
     {
-        $line = implode(', ', array_filter([
-            $p->{$prefix.'_address'},
-            trim($p->{$prefix.'_postal_code'}.' '.$p->{$prefix.'_city'}),
-            $p->{$prefix.'_province'},
-            $p->{$prefix.'_country'} !== 'ES' ? $p->{$prefix.'_country'} : null,
-        ]));
-
-        return $line !== '' ? $line : null;
+        return $p->addressLine($prefix);
     }
 
     /**

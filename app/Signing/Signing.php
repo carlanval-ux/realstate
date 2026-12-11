@@ -56,14 +56,31 @@ final class Signing
             'operacion' => in_array($property->deal_type?->value ?? $property->deal_type, ['rent', 'daily'], true) ? 'alquiler' : 'venta',
         ] : [];
 
-        // Owner 360 profile (Propietarios: NIF, fiscal address, representative, rent terms…) when that feature is installed; never the IBAN.
+        // The property's mandate data (cadastral reference, rent: fixed or negotiable) and its full address line.
+        if ($property !== null) {
+            $terms = $property->clartoTerms;
+            $municipio = (string) $property->city?->name;
+            $address = (string) $property->address;
+            $inmueble += ['referencia_catastral' => $terms?->cadastral_reference, 'domicilio' => implode(', ', array_filter([
+                $address,
+                trim(implode(' ', array_filter([
+                    str_contains($address, (string) $property->postal_code) ? null : $property->postal_code,
+                    $municipio !== '' && ! str_contains(mb_strtolower($address), mb_strtolower($municipio)) ? $municipio : null,
+                ]))),
+            ]))] + ($terms?->rentTerms() ?? []);
+        }
+
+        // Owner 360 profile (Propietarios: NIF, fiscal address, representative…) when that feature is installed; never the IBAN.
         $owner = $party && class_exists(\App\Owners\OwnerProfile::class)
             ? \App\Owners\OwnerProfile::query()->where('party_id', $party->getKey())->first()
             : null;
-        $profile = $owner ? $owner->makeHidden(['iban'])->attributesToArray() + $owner->rentTerms() : null;
+        $profile = $owner?->makeHidden(['iban'])->attributesToArray();
+        // «domicilio»: the full line as the owner file shows it (postal address when it differs from the fiscal one).
+        $address = $owner ? ['domicilio' => $owner->noticeAddressLine(), 'domicilio_fiscal' => $owner->addressLine('fiscal'),
+            'domicilio_postal' => ($owner->postal_same_as_fiscal ?? true) ? $owner->addressLine('fiscal') : $owner->addressLine('postal')] : [];
 
         return [
-            'propietario' => ($party?->attributesToArray() ?? []) + ($profile ? ['perfil' => array_diff_key($profile, ['iban' => 1])] : []),
+            'propietario' => ($party?->attributesToArray() ?? []) + $address + ($profile ? ['perfil' => array_diff_key($profile, ['iban' => 1])] : []),
             'inmueble' => $inmueble,
             'encargo' => $instruction?->attributesToArray() ?? [],
             'colaborador' => $collaborator?->only(self::COLLABORATOR_DATA) ?? [],

@@ -4,29 +4,35 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Filament\Owners\Pages\EditOwner;
 use App\Filament\Owners\Pages\ViewOwner;
 use App\Filament\Resources\FormTemplateResource;
+use App\Models\PropertyTerms;
 use App\Models\User;
 use App\Owners\OwnerProfile;
 use App\Signing\DocxPdf;
 use App\Signing\FormTemplate;
 use App\Signing\Signing;
 use Filament\Facades\Filament;
+use Filament\Schemas\Components\Actions;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Liberu\Foundation\Organizations\Models\Team;
+use Liberu\RealEstate\Instructions\Models\Instruction;
 use Liberu\RealEstate\Parties\Application\CreateParty;
+use Liberu\RealEstate\Properties\Models\City;
+use Liberu\RealEstate\Properties\Models\Property;
+use Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\EditProperty;
 use Livewire\Livewire;
 use Throwable;
 use ZipArchive;
 
 /**
- * Owner file → «Renta del alquiler»: fixed price or negotiable between a minimum and a maximum, saved from the owner
- * form as a person would, and its keys in the signing context and in a Word template's conditional blocks. A
- * fictitious owner and user in a rolled-back transaction: nothing is kept, nothing is sent.
+ * Owner contract data: the owner's full address, «Añadir inmueble» from the owner file (property + cadastral
+ * reference + rent + mandate), the rent selector (fixed / negotiable) in the property form, and the keys the owner
+ * contract's Word template reads. A fictitious owner, user and property in a rolled-back transaction: nothing is
+ * kept, nothing is sent.
  *
  *   php artisan clarto:propietario-renta-prueba
  */
@@ -34,11 +40,22 @@ final class TestOwnerRent extends Command
 {
     protected $signature = 'clarto:propietario-renta-prueba';
 
-    protected $description = 'Test the owner rent selector (fixed / negotiable) and its signing keys (nothing is kept)';
+    protected $description = 'Test the owner contract data: address, add property, cadastral reference and rent (nothing is kept)';
 
-    /** The rent clause of the owner contract model (v0.3), as the Word template carries it. */
-    private const CLAUSE = '{{#renta_fija}}La renta solicitada será de {{renta_mensual}} € mensuales.{{/renta_fija}}'
+    /** Parts of the owner contract model (v0.3) that read these keys, as the Word template carries them. */
+    private const CLAUSE = 'Domicilio: {{propietario_domicilio}}. Inmueble: {{direccion_inmueble}}, referencia catastral {{referencia_catastral}}. '
+        .'{{#renta_fija}}La renta solicitada será de {{renta_mensual}} € mensuales.{{/renta_fija}}'
         .'{{#renta_negociable}}La PROPIEDAD autoriza a CLARTO a negociar la renta entre un mínimo de {{renta_minima}} € y un máximo de {{renta_maxima}} € mensuales.{{/renta_negociable}}';
+
+    /** Template field => data source, as the form will be set up in «Formularios». */
+    private const FIELDS = ['propietario_domicilio' => 'propietario.domicilio', 'direccion_inmueble' => 'inmueble.domicilio', 'referencia_catastral' => 'inmueble.referencia_catastral',
+        'renta_fija' => 'inmueble.renta_fija', 'renta_negociable' => 'inmueble.renta_negociable', 'renta_mensual' => 'inmueble.renta_mensual',
+        'renta_minima' => 'inmueble.renta_minima', 'renta_maxima' => 'inmueble.renta_maxima'];
+
+    /** Real-format references (control letters checked by hand against the Catastro algorithm). */
+    private const RC = '9872023VH5797S0001WX';
+
+    private const RC2 = '2749704YJ0624N0001DI';
 
     private int $pass = 0;
 
@@ -46,9 +63,11 @@ final class TestOwnerRent extends Command
 
     public function handle(): int
     {
-        $this->check('columnas de la renta en clarto_owner_profiles', Schema::hasColumns('clarto_owner_profiles', ['rent_mode', 'rent_fixed', 'rent_min', 'rent_max']));
-        $this->check('las 6 rutas de la renta se ofrecen en los formularios de firma', array_diff(['propietario.perfil.rent_mode', 'propietario.perfil.renta_fija',
-            'propietario.perfil.renta_negociable', 'propietario.perfil.renta_mensual', 'propietario.perfil.renta_minima', 'propietario.perfil.renta_maxima'], FormTemplateResource::SOURCES) === []);
+        $this->check('tabla clarto_property_terms con catastro y renta', Schema::hasColumns('clarto_property_terms', ['property_id', 'cadastral_reference', 'rent_mode', 'rent_fixed', 'rent_min', 'rent_max']));
+        $this->check('las rutas nuevas se ofrecen en los formularios de firma', array_diff(array_values(self::FIELDS) + ['x' => 'propietario.domicilio_fiscal', 'y' => 'propietario.domicilio_postal'], FormTemplateResource::SOURCES) === []);
+        $this->check('referencia catastral: 20 caracteres con sus letras de control', PropertyTerms::isValidCadastral(self::RC) && PropertyTerms::isValidCadastral(self::RC2)
+            && PropertyTerms::isValidCadastral('9872023 vh5797s 0001 wx') && ! PropertyTerms::isValidCadastral('9872023VH5797S0001WY')
+            && ! PropertyTerms::isValidCadastral('9872023VH5797S0001W') && ! PropertyTerms::isValidCadastral('9872023VH5797S0001WX1'));
 
         DB::beginTransaction();
         try {
@@ -59,7 +78,7 @@ final class TestOwnerRent extends Command
             DB::rollBack();
         }
 
-        $this->line(sprintf('RESULT: %d passed, %d failed (fictitious owner and user; database rolled back)', $this->pass, $this->fail));
+        $this->line(sprintf('RESULT: %d passed, %d failed (fictitious owner, user and property; database rolled back)', $this->pass, $this->fail));
 
         return $this->fail === 0 ? self::SUCCESS : self::FAILURE;
     }
@@ -69,71 +88,93 @@ final class TestOwnerRent extends Command
         $team = Team::query()->oldest()->firstOrFail();
         $user = $this->superAdmin($team);
         $owner = app(CreateParty::class)->handle($team->getKey(), (int) $user->getKey(), ['type' => 'vendor', 'name' => 'Rosa Ficticia Renta', 'email' => null, 'phone' => null]);
-        OwnerProfile::for($owner)->fill(['first_name' => 'Rosa', 'last_name' => 'Ficticia'])->save();
-        $profile = fn (): OwnerProfile => OwnerProfile::query()->where('party_id', $owner->getKey())->firstOrFail();
+        OwnerProfile::for($owner)->fill(['first_name' => 'Rosa', 'last_name' => 'Ficticia', 'fiscal_address' => 'Calle Ficticia 7, 3.º', 'fiscal_postal_code' => '46500',
+            'fiscal_city' => 'Sagunto', 'fiscal_province' => 'Valencia/València', 'fiscal_country' => 'ES', 'postal_same_as_fiscal' => true])->save();
+        $profile = OwnerProfile::query()->where('party_id', $owner->getKey())->firstOrFail();
 
-        // ── Model: only the amounts of the chosen mode are kept ────────────────────────────────────────────────
-        $p = $profile();
-        $this->check('sin modo elegido: ninguna clave de renta', array_filter($p->rentTerms()) === []);
-        $p->fill(['rent_mode' => 'negociable', 'rent_fixed' => 900, 'rent_min' => 650, 'rent_max' => 750])->save();
-        $this->check('negociable: se guardan mínimo y máximo, no la renta fija', $profile()->rent_fixed === null && (float) $profile()->rent_min === 650.0 && (float) $profile()->rent_max === 750.0);
-        $p->fill(['rent_mode' => 'fija', 'rent_fixed' => 700])->save();
-        $this->check('pasar a precio fijo borra la horquilla', (float) $profile()->rent_fixed === 700.0 && $profile()->rent_min === null && $profile()->rent_max === null);
+        // ── 1. The owner's full address ───────────────────────────────────────────────────────────────────────
+        $ctx = Signing::context($owner->fresh(), null, null);
+        $this->check('propietario.domicilio: calle, CP, población y provincia (no solo la calle)', data_get($ctx, 'propietario.domicilio') === 'Calle Ficticia 7, 3.º, 46500 Sagunto, Valencia/València'
+            && data_get($ctx, 'propietario.domicilio_fiscal') === data_get($ctx, 'propietario.domicilio'), (string) data_get($ctx, 'propietario.domicilio'));
+        $profile->fill(['postal_same_as_fiscal' => false, 'postal_address' => 'Apartado 12', 'postal_postal_code' => '28001', 'postal_city' => 'Madrid', 'postal_province' => 'Madrid', 'postal_country' => 'ES'])->save();
+        $ctx = Signing::context($owner->fresh(), null, null);
+        $this->check('con dirección postal distinta: domicilio = la postal; domicilio_fiscal sigue siendo la fiscal', data_get($ctx, 'propietario.domicilio') === 'Apartado 12, 28001 Madrid, Madrid'
+            && str_starts_with((string) data_get($ctx, 'propietario.domicilio_fiscal'), 'Calle Ficticia 7') && data_get($ctx, 'propietario.domicilio_postal') === 'Apartado 12, 28001 Madrid, Madrid');
+        $profile->fill(['postal_same_as_fiscal' => true])->save();
 
-        // ── Owner form, as a person would ──────────────────────────────────────────────────────────────────────
+        // ── 2. «Añadir inmueble» from the owner file ──────────────────────────────────────────────────────────
         Auth::guard('web')->setUser($user);
         setPermissionsTeamId($team->getKey());
         Filament::setCurrentPanel('admin');
         Filament::setTenant($team, isQuiet: true);
-        $form = fn () => Livewire::test(EditOwner::class, ['record' => $owner->getKey()]);
+        $page = Livewire::test(ViewOwner::class, ['record' => $owner->getKey()]);
+        $this->check('la pestaña Inmuebles tiene «Añadir inmueble»', str_contains((string) $page->html(), e(__('propietarios.add_property'))));
+        $key = $page->instance()->getSchema('infolist')?->getComponent(fn (mixed $c): bool => $c instanceof Actions && $c->getKey(isAbsolute: false) === 'owner_property_actions')?->getKey();
+        $city = City::query()->where('name', 'like', 'Sagunt%')->value('id') ?? City::query()->value('id');
+        $add = function (array $data) use ($owner, $key) {
+            $p = Livewire::test(ViewOwner::class, ['record' => $owner->getKey()])->call('mountAction', 'add_property', [], ['schemaComponent' => $key]);
+            foreach ($data as $field => $value) {
+                $p->set('mountedActions.0.data.'.$field, $value);
+            }
 
-        $html = (string) $form()->html();
-        $this->check('la ficha enseña el selector con «Precio fijo» y «Negociable»', str_contains($html, e(__('propietarios.sections.rent')))
-            && str_contains($html, e(__('propietarios.rent_modes.fija'))) && str_contains($html, e(__('propietarios.rent_modes.negociable'))));
+            return $p->call('callMountedAction');
+        };
+        $base = ['property_type' => 'apartment', 'deal_type' => 'rent', 'address' => 'Calle Ficticia Renta 5, 2.º B', 'postal_code' => '46500', 'city_id' => $city];
+        $count = fn (): int => OwnerProfile::propertyIds($owner)->count();
+        $before = $count();
+
+        $p = $add($base + ['cadastral_reference' => '9872023VH5797S0001WY', 'rent_mode' => 'fija', 'rent_fixed' => 800]);
+        $this->check('referencia catastral con letras de control erróneas: no se crea nada', $p->errors()->has('mountedActions.0.data.cadastral_reference') && $count() === $before,
+            json_encode($p->errors()->toArray(), JSON_UNESCAPED_UNICODE));
+        $p = $add($base + ['cadastral_reference' => self::RC, 'rent_mode' => 'negociable', 'rent_min' => 900, 'rent_max' => 800]);
+        $this->check('renta mínima mayor que la máxima: no se crea nada y lo explica', in_array(__('propietarios.validation.rent_range'), $p->errors()->get('mountedActions.0.data.rent_min'), true) && $count() === $before,
+            json_encode($p->errors()->toArray(), JSON_UNESCAPED_UNICODE));
+        $p = $add($base + ['cadastral_reference' => '9872023 vh5797s 0001 wx', 'rent_mode' => 'negociable', 'rent_min' => 1100, 'rent_max' => 1250.5]);
+        $property = Property::query()->whereIn('id', OwnerProfile::propertyIds($owner))->latest('id')->first();
+        $instruction = $property ? Instruction::query()->where('property_id', $property->getKey())->where('party_id', $owner->getKey())->first() : null;
+        $this->check('alta correcta: inmueble en alquiler + encargo que lo une al propietario', $p->errors()->isEmpty() && $count() === $before + 1 && $property?->address === 'Calle Ficticia Renta 5, 2.º B'
+            && ($property->deal_type?->value ?? $property->deal_type) === 'rent' && (int) $property->city_id === (int) $city && $instruction !== null
+            && str_contains((string) $instruction->subject, $property->reference()), json_encode($p->errors()->toArray(), JSON_UNESCAPED_UNICODE));
+        $terms = $property?->clartoTerms()->first();
+        $this->check('catastro normalizado y horquilla 1.100–1.250,50 € guardados con el inmueble', $terms?->cadastral_reference === self::RC && $terms->rent_mode === 'negociable'
+            && (float) $terms->rent_min === 1100.0 && (float) $terms->rent_max === 1250.5 && $terms->rent_fixed === null);
+
+        $html = (string) Livewire::test(ViewOwner::class, ['record' => $owner->getKey()])->html();
+        $sign = e(\App\Filament\Pages\SendForSignature::getUrl(['propietario' => $owner->getKey(), 'inmueble' => $property?->getKey()]));
+        $this->check('la ficha lista el inmueble con su renta, acceso a editarlo y «Preparar documento para firma» con propietario e inmueble',
+            str_contains($html, e('Negociable: 1.100 € – 1.250,50 €')) && str_contains($html, $sign) && str_contains($html, e(\Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource::getUrl('edit', ['record' => $property]))));
+
+        // ── 3. The rent selector in the property form ─────────────────────────────────────────────────────────
+        $form = fn () => Livewire::test(EditProperty::class, ['record' => $property->getKey()]);
         $f = $form();
-        $this->check('precio fijo: solo se pide la renta mensual', $f->get('data.clartoOwnerProfile.rent_mode') === 'fija'
-            && str_contains((string) $f->html(), e(__('propietarios.fields.rent_fixed'))) && ! str_contains((string) $f->html(), e(__('propietarios.fields.rent_min'))));
+        $this->check('el inmueble enseña catastro y renta en su ficha', str_contains((string) $f->html(), e(__('propietarios.sections.mandate_terms')))
+            && $f->get('data.clartoTerms.cadastral_reference') === self::RC && $f->get('data.clartoTerms.rent_mode') === 'negociable');
+        $propertyHtml = (string) $f->html();
+        $this->check('«Preparar documento para firma» del inmueble abre con su propietario', str_contains($propertyHtml, 'inmueble='.$property->getKey().'&amp;propietario='.$owner->getKey()));
+        $f->set('data.clartoTerms.rent_min', 1300)->call('save');
+        $this->check('ficha del inmueble: mínimo mayor que el máximo, no se guarda', $f->errors()->has('data.clartoTerms.rent_min') && (float) $property->clartoTerms()->first()->rent_min === 1100.0);
+        $f = $form()->set('data.clartoTerms.rent_mode', 'fija')->set('data.clartoTerms.rent_fixed', 850)->set('data.clartoTerms.cadastral_reference', self::RC2)->call('save');
+        $terms = $property->clartoTerms()->first();
+        $this->check('ficha del inmueble: pasar a precio fijo 850 € borra la horquilla', $f->errors()->isEmpty() && $terms->rent_mode === 'fija' && (float) $terms->rent_fixed === 850.0
+            && $terms->rent_min === null && $terms->rent_max === null && $terms->cadastral_reference === self::RC2, json_encode($f->errors()->toArray(), JSON_UNESCAPED_UNICODE));
 
-        $f = $form()->set('data.clartoOwnerProfile.rent_mode', 'negociable');
-        $this->check('negociable: se piden mínimo y máximo, no la renta mensual', str_contains((string) $f->html(), e(__('propietarios.fields.rent_min')))
-            && str_contains((string) $f->html(), e(__('propietarios.fields.rent_max'))) && ! str_contains((string) $f->html(), e(__('propietarios.fields.rent_fixed'))));
-        $f->set('data.clartoOwnerProfile.rent_min', 800)->set('data.clartoOwnerProfile.rent_max', 700)->call('save');
-        $this->check('mínimo mayor que el máximo: no se guarda y lo explica', $f->errors()->has('data.clartoOwnerProfile.rent_min')
-            && in_array(__('propietarios.validation.rent_range'), $f->errors()->get('data.clartoOwnerProfile.rent_min'), true) && $profile()->rent_mode === 'fija',
-            json_encode($f->errors()->toArray(), JSON_UNESCAPED_UNICODE));
-
-        $f = $form()->set('data.clartoOwnerProfile.rent_mode', 'negociable')->set('data.clartoOwnerProfile.rent_max', null)->call('save');
-        $this->check('negociable sin máximo: obligatorio', $f->errors()->has('data.clartoOwnerProfile.rent_max') && $profile()->rent_mode === 'fija');
-
-        $f = $form()->set('data.clartoOwnerProfile.rent_mode', 'negociable')->set('data.clartoOwnerProfile.rent_min', 750)->set('data.clartoOwnerProfile.rent_max', 750)->call('save');
-        $this->check('mínimo igual al máximo: se acepta', $f->errors()->isEmpty() && $profile()->rent_mode === 'negociable' && (float) $profile()->rent_min === 750.0,
-            json_encode($f->errors()->toArray(), JSON_UNESCAPED_UNICODE));
-
-        $f = $form()->set('data.clartoOwnerProfile.rent_mode', 'negociable')->set('data.clartoOwnerProfile.rent_min', 1100)->set('data.clartoOwnerProfile.rent_max', 1250.5)->call('save');
-        $this->check('negociable 1.100–1.250,50 € guardado desde la ficha', $f->errors()->isEmpty() && (float) $profile()->rent_min === 1100.0 && (float) $profile()->rent_max === 1250.5
-            && $profile()->rent_fixed === null, json_encode($f->errors()->toArray(), JSON_UNESCAPED_UNICODE));
-
-        // ── Signing context and the Word template's blocks ─────────────────────────────────────────────────────
-        $template = new FormTemplate(['fields' => array_map(fn (string $k): array => ['key' => $k, 'label' => $k, 'source' => 'propietario.perfil.'.$k, 'required' => false],
-            ['renta_fija', 'renta_negociable', 'renta_mensual', 'renta_minima', 'renta_maxima'])]);
-        $values = Signing::prefill($template, Signing::context($owner->fresh(), null, null))['values'];
-        $this->check('firma (negociable): renta_negociable, mínimo y máximo; renta_fija y renta_mensual vacías', $values['renta_fija'] === null && $values['renta_mensual'] === null
-            && $values['renta_negociable'] === __('propietarios.rent_modes.negociable') && $values['renta_minima'] === '1.100' && $values['renta_maxima'] === '1.250,50',
+        // ── 4. Signing keys and the Word template's blocks ────────────────────────────────────────────────────
+        $template = new FormTemplate(['fields' => collect(self::FIELDS)->map(fn (string $source, string $key): array => ['key' => $key, 'label' => $key, 'source' => $source, 'required' => false])->values()->all()]);
+        $values = Signing::prefill($template, Signing::context($owner->fresh(), $property->fresh(), null))['values'];
+        $this->check('firma (precio fijo): domicilio, dirección completa del inmueble, catastro y renta mensual', $values['propietario_domicilio'] === 'Calle Ficticia 7, 3.º, 46500 Sagunto, Valencia/València'
+            && str_starts_with((string) $values['direccion_inmueble'], 'Calle Ficticia Renta 5, 2.º B, 46500') && $values['referencia_catastral'] === self::RC2
+            && $values['renta_fija'] === __('propietarios.rent_modes.fija') && $values['renta_mensual'] === '850' && $values['renta_negociable'] === null && $values['renta_minima'] === null,
             json_encode($values, JSON_UNESCAPED_UNICODE));
         $text = DocxPdf::text(DocxPdf::fill($this->docx(self::CLAUSE), $values, [], []));
-        $this->check('Word (negociable): solo el párrafo de la horquilla', str_contains($text, 'entre un mínimo de 1.100 € y un máximo de 1.250,50 €') && ! str_contains($text, 'renta solicitada')
-            && ! str_contains($text, '{{'), $text);
+        $this->check('Word (precio fijo): solo el párrafo de la renta fija y sin huecos', str_contains($text, 'La renta solicitada será de 850 € mensuales.') && ! str_contains($text, 'negociar')
+            && str_contains($text, 'referencia catastral '.self::RC2) && ! str_contains($text, '{{'), $text);
 
-        $f = $form()->set('data.clartoOwnerProfile.rent_mode', 'fija')->set('data.clartoOwnerProfile.rent_fixed', 850)->call('save');
-        $values = Signing::prefill($template, Signing::context($owner->fresh(), null, null))['values'];
-        $this->check('firma (precio fijo): renta_fija y renta_mensual; la horquilla vacía', $f->errors()->isEmpty() && $values['renta_fija'] === __('propietarios.rent_modes.fija')
-            && $values['renta_mensual'] === '850' && $values['renta_negociable'] === null && $values['renta_minima'] === null && $values['renta_maxima'] === null,
-            json_encode($values, JSON_UNESCAPED_UNICODE));
+        // Signing from the property alone: the owner comes from its mandate.
+        $form()->set('data.clartoTerms.rent_mode', 'negociable')->set('data.clartoTerms.rent_min', 700)->set('data.clartoTerms.rent_max', 750)->call('save');
+        $values = Signing::prefill($template, Signing::context(null, $property->fresh(), null))['values'];
         $text = DocxPdf::text(DocxPdf::fill($this->docx(self::CLAUSE), $values, [], []));
-        $this->check('Word (precio fijo): solo el párrafo de la renta fija', str_contains($text, 'La renta solicitada será de 850 € mensuales.') && ! str_contains($text, 'negociar')
-            && ! str_contains($text, '{{'), $text);
-        $view = (string) Livewire::test(ViewOwner::class, ['record' => $owner->getKey()])->html();
-        $this->check('la vista de la ficha resume la renta («Precio fijo: 850 €»)', str_contains($view, e(__('propietarios.rent_modes.fija').': 850 €')));
+        $this->check('Word (negociable, desde el inmueble): el propietario sale de su encargo y solo queda la horquilla', $values['propietario_domicilio'] !== null
+            && str_contains($text, 'entre un mínimo de 700 € y un máximo de 750 €') && ! str_contains($text, 'renta solicitada') && ! str_contains($text, '{{'), $text);
         $this->check('el contexto de firma nunca lleva el IBAN', ! array_key_exists('iban', (array) data_get(Signing::context($owner->fresh(), null, null), 'propietario.perfil')));
     }
 

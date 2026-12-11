@@ -167,6 +167,7 @@ final class ClartoServiceProvider extends ServiceProvider
         Party::resolveRelationUsing('clartoOwnerProfile', fn (Party $party) => $party->hasOne(OwnerProfile::class));
 
         Property::resolveRelationUsing('clartoTexts', fn (Property $property) => $property->hasMany(PropertyText::class));
+        Property::resolveRelationUsing('clartoTerms', fn (Property $property) => $property->hasOne(\App\Models\PropertyTerms::class));
 
         foreach (array_keys(PropertyText::LOCALES) as $locale) {
             Property::resolveRelationUsing(
