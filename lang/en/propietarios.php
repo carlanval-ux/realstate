@@ -154,7 +154,7 @@ return [
     'channels' => ['email' => 'E-mail', 'phone' => 'Phone', 'whatsapp' => 'WhatsApp', 'sms' => 'SMS', 'post' => 'Post'],
     'languages' => ['es' => 'Spanish', 'ca' => 'Valencian', 'en' => 'English', 'tr' => 'Turkish', 'fr' => 'French', 'de' => 'German'],
     'consent_evidence_locked' => 'Each acceptance is added below the earlier ones; it is not edited by hand.',
-    'consent_sources' => ['web' => 'Web form', 'formulario' => 'Owner form (personal link)', 'ghl' => 'GoHighLevel', 'papel' => 'Signed paper document', 'email' => 'E-mail', 'telefono' => 'Phone (recorded)'],
+    'consent_sources' => ['web' => 'Web form', 'formulario' => 'Owner form (personal link)', 'ghl' => 'GoHighLevel', 'firma' => 'Electronically signed document', 'papel' => 'Signed paper document', 'email' => 'E-mail', 'telefono' => 'Phone (recorded)'],
     'sources' => ['ghl' => 'GoHighLevel acquisition', 'panel' => 'Created in the panel'],
     'legal_forms' => ['sl' => 'S.L.', 'slu' => 'S.L.U.', 'sa' => 'S.A.', 'sau' => 'S.A.U.', 'cooperativa' => 'Cooperative', 'cb' => 'Joint ownership (CB)',
         'sc' => 'Civil partnership', 'asociacion' => 'Association or foundation', 'otra' => 'Other'],
@@ -269,6 +269,39 @@ return [
         'name_differs' => 'The contact matches, but the name is different',
         'other_ghl_contact' => 'The matching owner is already linked to another GoHighLevel contact',
         'tax_id_differs' => 'The contact matches, but the owner has another tax id',
+    ],
+
+    'rgpd' => [
+        'generar' => 'Generate consent document',
+        'generar_ayuda' => 'Filled in with the file\'s data and version :version of the privacy policy. Print it to sign on paper or send it to be signed on the mobile.',
+        'datos' => 'Data on the document',
+        'faltan' => 'Data missing in the file: :fields. Complete them before printing or sending.',
+        'sin_plantilla' => 'There is no active RGPD consent form (Forms → consentimiento-rgpd-propietario).',
+        'imprimir' => 'Print (PDF)',
+        'enviar' => 'Send for signature',
+        'enviar_por' => 'Send the signing link by',
+        'enviado' => 'Consent document sent for signature',
+        'enviado_simulado' => 'Send simulated (real sends are OFF)',
+        'enviado_sin_mensaje' => 'The signing e-mail will reach them; the link could not be sent by :channel.',
+        'no_enviado' => 'Not sent',
+        'asunto' => 'Your data protection consent with CLARTO',
+        'mensaje' => 'Hello, :name. Here is CLARTO\'s data protection consent document for you to sign on your mobile (you will get a code by SMS):
+:link
+
+You can also tick whether you want to receive commercial communications. Thank you.',
+        'subir' => 'Upload the paper-signed copy',
+        'subir_ayuda' => 'The signed document, scanned (PDF or photo). It is filed in Documents and fills in the file\'s consent; the evidence is added below the earlier one.',
+        'archivo' => 'Signed document, scanned',
+        'fecha_firma' => 'Date signed',
+        'comerciales' => 'Commercial communications (what they ticked on paper)',
+        'comerciales_si' => 'commercial communications: Yes',
+        'comerciales_no' => 'commercial communications: No',
+        'comerciales_sin_marcar' => 'commercial communications: not ticked',
+        'subido' => 'Paper-signed consent saved',
+        'titulo_escaneado' => 'RGPD consent signed on paper (:date)',
+        'evidencia_firma' => ':at · signed the RGPD consent document (policy version :version) electronically: signature request no. :id «:title», document SHA-256 :hash · :marketing.',
+        'evidencia_papel' => ':date · signed the RGPD consent document on paper (policy version :version); scan uploaded by :by on :at as document no. :id, SHA-256 :hash · :marketing.',
+        'evento' => 'RGPD consent signed (:source) · :marketing',
     ],
 
     'formulario' => [

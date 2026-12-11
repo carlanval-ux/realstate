@@ -121,6 +121,10 @@ final class DocusealProvider implements SignatureProvider
             'declined_at' => $x['declined_at'] ?? null,
             'decline_reason' => $x['decline_reason'] ?? null,   // [NOT VERIFIED with the real account] present in form.declined
             'otp_verified_at' => isset($x['id']) ? ($verified[(string) $x['id']] ?? null) : null,
+            // What the signer filled in or ticked (field name => value), e.g. the RGPD document's Sí/No. Never stored as is.
+            // [NOT VERIFIED with the real account] submitters[].values = [{field, value}] per DocuSeal's API reference.
+            'values' => collect((array) ($x['values'] ?? []))->filter(fn ($v): bool => is_array($v) && isset($v['field']))
+                ->mapWithKeys(fn (array $v): array => [(string) $v['field'] => is_scalar($v['value'] ?? null) ? (string) $v['value'] : null])->all(),
         ], (array) ($s['submitters'] ?? []));
 
         $all = array_column($submitters, 'status');

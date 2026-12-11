@@ -35,6 +35,7 @@ return [
         'escritura' => 'Deed',
         'contrato' => 'Contract',
         'poder' => 'Power of attorney',
+        'consentimiento_rgpd' => 'Signed RGPD consent',
         'tarjeta_cif' => 'Company CIF card',
         'escritura_constitucion' => 'Deed of incorporation',
         'nombramiento_poderes' => 'Director appointment or power of attorney',

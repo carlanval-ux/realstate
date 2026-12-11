@@ -162,7 +162,7 @@ return [
     'representative_title_director' => 'nombramiento inscrito en el Registro Mercantil',
     'representative_title_power' => 'escritura de poder otorgada el :date ante el notario :notary, con el número :protocol de su protocolo',
     'consent_evidence_locked' => 'Cada aceptación se añade debajo de las anteriores; no se edita a mano.',
-    'consent_sources' => ['web' => 'Formulario web', 'formulario' => 'Formulario del propietario (enlace personal)', 'ghl' => 'GoHighLevel', 'papel' => 'Documento firmado en papel', 'email' => 'Correo electrónico', 'telefono' => 'Teléfono (grabación)'],
+    'consent_sources' => ['web' => 'Formulario web', 'formulario' => 'Formulario del propietario (enlace personal)', 'ghl' => 'GoHighLevel', 'firma' => 'Documento firmado electrónicamente', 'papel' => 'Documento firmado en papel', 'email' => 'Correo electrónico', 'telefono' => 'Teléfono (grabación)'],
     'sources' => ['ghl' => 'Captación en GoHighLevel', 'panel' => 'Alta en el panel'],
 
     'filters' => [
@@ -273,6 +273,39 @@ return [
         'name_differs' => 'Coincide el contacto, pero el nombre es distinto',
         'other_ghl_contact' => 'El propietario que coincide ya está vinculado a otro contacto de GoHighLevel',
         'tax_id_differs' => 'Coincide el contacto, pero el NIF del propietario es otro',
+    ],
+
+    'rgpd' => [
+        'generar' => 'Generar documento de consentimiento',
+        'generar_ayuda' => 'Se rellena con los datos de la ficha y la versión :version de la política de privacidad. Imprímelo para firmarlo en papel o envíalo para firmar desde el móvil.',
+        'datos' => 'Datos que lleva el documento',
+        'faltan' => 'Faltan datos en la ficha: :fields. Complétalos antes de imprimir o enviar.',
+        'sin_plantilla' => 'No hay una plantilla activa de consentimiento RGPD (Formularios → consentimiento-rgpd-propietario).',
+        'imprimir' => 'Imprimir (PDF)',
+        'enviar' => 'Enviar para firmar',
+        'enviar_por' => 'Enviar el enlace de firma por',
+        'enviado' => 'Documento de consentimiento enviado para firmar',
+        'enviado_simulado' => 'Envío simulado (los envíos reales están apagados)',
+        'enviado_sin_mensaje' => 'Le llegará el correo de firma; el enlace no se ha podido enviar por :channel.',
+        'no_enviado' => 'No se ha enviado',
+        'asunto' => 'Tu consentimiento de protección de datos con CLARTO',
+        'mensaje' => 'Hola, :name. Te enviamos el documento de consentimiento de protección de datos de CLARTO para que lo firmes desde el móvil (te llegará un código por SMS):
+:link
+
+En él puedes marcar también si quieres recibir comunicaciones comerciales. Gracias.',
+        'subir' => 'Subir el firmado en papel',
+        'subir_ayuda' => 'El documento firmado escaneado (PDF o foto). Se guarda en Documentos y rellena el consentimiento de la ficha; la prueba se añade debajo de la anterior.',
+        'archivo' => 'Documento firmado escaneado',
+        'fecha_firma' => 'Fecha de la firma',
+        'comerciales' => 'Comunicaciones comerciales (lo que marcó en el papel)',
+        'comerciales_si' => 'comunicaciones comerciales: Sí',
+        'comerciales_no' => 'comunicaciones comerciales: No',
+        'comerciales_sin_marcar' => 'comunicaciones comerciales: sin marcar',
+        'subido' => 'Consentimiento firmado en papel guardado',
+        'titulo_escaneado' => 'Consentimiento RGPD firmado en papel (:date)',
+        'evidencia_firma' => ':at · firmó el documento de consentimiento RGPD (política versión :version) por firma electrónica: solicitud de firma n.º :id «:title», documento SHA-256 :hash · :marketing.',
+        'evidencia_papel' => ':date · firmó en papel el documento de consentimiento RGPD (política versión :version); escaneado subido por :by el :at como documento n.º :id, SHA-256 :hash · :marketing.',
+        'evento' => 'Consentimiento RGPD firmado (:source) · :marketing',
     ],
 
     'formulario' => [
