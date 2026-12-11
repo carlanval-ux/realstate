@@ -61,7 +61,7 @@ final class Signing
             $terms = $property->clartoTerms;
             $municipio = (string) $property->city?->name;
             $address = (string) $property->address;
-            $inmueble += ['referencia_catastral' => $terms?->cadastral_reference, 'domicilio' => implode(', ', array_filter([
+            $inmueble += ['referencia_catastral' => $terms?->cadastral_reference, 'gastos_incluidos' => $terms?->expenses_included, 'domicilio' => implode(', ', array_filter([
                 $address,
                 trim(implode(' ', array_filter([
                     str_contains($address, (string) $property->postal_code) ? null : $property->postal_code,

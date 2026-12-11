@@ -22,6 +22,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Liberu\RealEstate\Instructions\Models\Instruction;
 use Liberu\RealEstate\Parties\Models\Party;
 use Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource;
@@ -182,7 +183,7 @@ final class OwnerTabs
         return Tab::make(__('propietarios.tabs.properties'))->icon('heroicon-o-home')
             ->badge(fn (Party $record): int => OwnerProfile::propertyIds($record)->count())
             ->schema([
-                Actions::make([OwnerPropertyAction::make()])->key('owner_property_actions'),
+                Actions::make([OwnerPropertyAction::make(), OwnerIntakeAction::make()])->key('owner_property_actions'),
                 Html::make(function (Party $record): string {
                     $properties = Property::query()->with('clartoTerms')->whereIn('id', OwnerProfile::propertyIds($record))->latest()->get();
                     $edit = fn (Property $p): ?string => rescue(fn () => PropertyResource::canEdit($p) ? PropertyResource::getUrl('edit', ['record' => $p]) : null, null, false);
@@ -299,6 +300,8 @@ final class OwnerTabs
             ))]),
             'ghl_linked' => __(($properties['new_owner'] ?? false) ? 'propietarios.events.ghl_linked_new' : 'propietarios.events.ghl_linked', ['opportunity' => $properties['opportunity_id'] ?? '—']),
             'owner_created' => __('propietarios.events.owner_created'),
+            'owner_form_completed' => __('propietarios.events.owner_form_completed', ['property' => $properties['property'] ?? '—', 'fields' => implode(', ', array_map(fn (string $f): string => (($t = __('propietarios.fields.'.Str::after($f, '.'))) !== 'propietarios.fields.'.Str::after($f, '.') ? $t : $f), (array) ($properties['fields'] ?? [])))])
+                .(($properties['early_start'] ?? false) ? ' · '.__('propietarios.events.early_start') : ''),
             default => (string) $a->description,
         };
 

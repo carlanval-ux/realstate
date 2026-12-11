@@ -79,6 +79,7 @@ return [
         'rent_min' => 'Minimum rent',
         'rent_max' => 'Maximum rent',
         'cadastral_reference' => 'Cadastral reference',
+        'expenses_included' => 'Expenses included in the rent',
         'bic' => 'BIC',
         'legal_name' => 'Company name',
         'representative_name' => 'Legal representative',
@@ -121,7 +122,7 @@ return [
 
     'channels' => ['email' => 'E-mail', 'phone' => 'Phone', 'whatsapp' => 'WhatsApp', 'sms' => 'SMS', 'post' => 'Post'],
     'languages' => ['es' => 'Spanish', 'ca' => 'Valencian', 'en' => 'English', 'tr' => 'Turkish', 'fr' => 'French', 'de' => 'German'],
-    'consent_sources' => ['web' => 'Web form', 'ghl' => 'GoHighLevel', 'papel' => 'Signed paper document', 'email' => 'E-mail', 'telefono' => 'Phone (recorded)'],
+    'consent_sources' => ['web' => 'Web form', 'formulario' => 'Owner form (personal link)', 'ghl' => 'GoHighLevel', 'papel' => 'Signed paper document', 'email' => 'E-mail', 'telefono' => 'Phone (recorded)'],
     'sources' => ['ghl' => 'GoHighLevel acquisition', 'panel' => 'Created in the panel'],
 
     'filters' => [
@@ -193,6 +194,8 @@ return [
     'events' => [
         'owner_since' => 'Owner created',
         'owner_created' => 'Profile created in the panel',
+        'owner_form_completed' => 'Owner form received · property :property · changes: :fields',
+        'early_start' => 'asks to start before the 14 days',
         'ghl_won' => 'Acquisition won in GoHighLevel (opportunity :opportunity) · property :property',
         'deliveries' => 'notice received :count times (not duplicated)',
         'mandate_created' => 'Mandate created: :subject',
@@ -230,5 +233,20 @@ return [
         'name_differs' => 'The contact matches, but the name is different',
         'other_ghl_contact' => 'The matching owner is already linked to another GoHighLevel contact',
         'tax_id_differs' => 'The contact matches, but the owner has another tax id',
+    ],
+
+    'formulario' => [
+        'accion' => 'Send form to the owner',
+        'accion_ayuda' => 'The owner gets a personal link (expires in :days days, single use) to fill in their data and the property\'s and accept the privacy policy. On sending, their file is updated and the contract goes out for signature.',
+        'accion_enviar' => 'Send link',
+        'inmueble_nuevo' => 'New property (the owner will give it)',
+        'mensaje_ayuda' => '{enlace} is replaced by the personal link when sending. If you remove it, the link is added at the end.',
+        'aviso_sin_plantilla_titulo' => ':name filled in the form',
+        'aviso_sin_plantilla' => 'Their file and the property are updated, but the contract was not sent: there is no active «contrato-propietario» form. When there is, prepare it from «Prepare document for signature».',
+        'aviso_enviado_titulo' => ':name filled in the form',
+        'aviso_enviado' => 'Their file and the property are updated and the contract was sent for signature.',
+        'aviso_error_titulo' => ':name filled in the form: the contract still has to be sent',
+        'aviso_error' => 'Their file and the property are updated, but the contract could not be sent: :error',
+        'abrir_ficha' => 'Open the file',
     ],
 ];

@@ -80,6 +80,7 @@ final class PropertyDetailsTab
                     }
                 }),
             $euros('rent_max', 'propietarios.fields.rent_max', 'negociable'),
+            TextInput::make('expenses_included')->label(__('propietarios.fields.expenses_included'))->maxLength(500)->columnSpanFull(),
         ];
     }
 

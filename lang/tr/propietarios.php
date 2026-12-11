@@ -79,6 +79,7 @@ return [
         'rent_min' => 'Asgari kira',
         'rent_max' => 'Azami kira',
         'cadastral_reference' => 'Kadastro referansı',
+        'expenses_included' => 'Kiraya dahil giderler',
         'bic' => 'BIC',
         'legal_name' => 'Şirket unvanı',
         'representative_name' => 'Yasal temsilci',
@@ -121,7 +122,7 @@ return [
 
     'channels' => ['email' => 'E-posta', 'phone' => 'Telefon', 'whatsapp' => 'WhatsApp', 'sms' => 'SMS', 'post' => 'Posta'],
     'languages' => ['es' => 'İspanyolca', 'ca' => 'Valensiyaca', 'en' => 'İngilizce', 'tr' => 'Türkçe', 'fr' => 'Fransızca', 'de' => 'Almanca'],
-    'consent_sources' => ['web' => 'Web formu', 'ghl' => 'GoHighLevel', 'papel' => 'İmzalı kâğıt belge', 'email' => 'E-posta', 'telefono' => 'Telefon (kayıtlı)'],
+    'consent_sources' => ['web' => 'Web formu', 'formulario' => 'Mülk sahibi formu (kişisel bağlantı)', 'ghl' => 'GoHighLevel', 'papel' => 'İmzalı kâğıt belge', 'email' => 'E-posta', 'telefono' => 'Telefon (kayıtlı)'],
     'sources' => ['ghl' => 'GoHighLevel portföy kaydı', 'panel' => 'Panelde oluşturuldu'],
 
     'filters' => [
@@ -193,6 +194,8 @@ return [
     'events' => [
         'owner_since' => 'Mülk sahibi kaydı',
         'owner_created' => 'Kart panelde oluşturuldu',
+        'owner_form_completed' => 'Owner form received · property :property · changes: :fields',
+        'early_start' => 'asks to start before the 14 days',
         'ghl_won' => 'GoHighLevel’de kazanılan portföy (fırsat :opportunity) · mülk :property',
         'deliveries' => 'bildirim :count kez alındı (çoğaltılmadı)',
         'mandate_created' => 'Yetki oluşturuldu: :subject',

@@ -133,6 +133,13 @@ final class ClartoServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/../../routes/clarto-mejoras.php');
         // ── Solicitud de mejoras (end) ──
 
+        // «Formulario del propietario»: personal links /p/{codigo}, own limiter (per IP and global).
+        \Illuminate\Support\Facades\RateLimiter::for('propietario-formulario', fn (\Illuminate\Http\Request $request): array => [
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(20)->by('propietario-formulario:ip:'.$request->ip()),
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(300)->by('propietario-formulario:global'),
+        ]);
+        $this->loadRoutesFrom(__DIR__.'/../../routes/clarto-propietarios.php');
+
         // After every module provider: CLARTO's rules for "Continue with Google" replace Socialstream's defaults.
         $this->app->booted(function (): void {
             Socialstream::authenticatesOAuthCallbackUsing(GoogleSignIn::class);
@@ -262,7 +269,7 @@ final class ClartoServiceProvider extends ServiceProvider
         }
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CheckPropertyTextLanguages::class, CompareAiModels::class, TestPisosConnector::class, TestGoogleSignIn::class, UserAccess::class, \App\Console\Commands\TestGhlHandoff::class, \App\Console\Commands\TestOwnerProfiles::class, \App\Console\Commands\TestOwnerRent::class, \App\Console\Commands\TestAlbaranes::class, \App\Console\Commands\TestTarmioTasks::class, \App\Console\Commands\TestWhatsApp::class, \App\Console\Commands\TestSigning::class, \App\Console\Commands\CheckDocuseal::class, \App\Console\Commands\TestCommunications::class, \App\Console\Commands\TestProviderSettings::class]);
+            $this->commands([CheckPropertyTextLanguages::class, CompareAiModels::class, TestPisosConnector::class, TestGoogleSignIn::class, UserAccess::class, \App\Console\Commands\TestGhlHandoff::class, \App\Console\Commands\TestOwnerProfiles::class, \App\Console\Commands\TestOwnerRent::class, \App\Console\Commands\TestOwnerForm::class, \App\Console\Commands\TestAlbaranes::class, \App\Console\Commands\TestTarmioTasks::class, \App\Console\Commands\TestWhatsApp::class, \App\Console\Commands\TestSigning::class, \App\Console\Commands\CheckDocuseal::class, \App\Console\Commands\TestCommunications::class, \App\Console\Commands\TestProviderSettings::class]);
             $this->commands([\App\Console\Commands\TestImprovementRequests::class]); // Solicitud de mejoras
             $this->commands([\App\Console\Commands\ReconcileSignatures::class]); // Firmas: seguimiento
             $this->commands([\App\Console\Commands\TranslateListings::class, \App\Console\Commands\RewriteListings::class]); // Anuncios en es · en · tr · va

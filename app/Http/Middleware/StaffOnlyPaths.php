@@ -27,6 +27,7 @@ final class StaffOnlyPaths
         'api/*', 'up', '_auth/check', 'sanctum/*',
         'r/*', // public valuation report links: only on valoraciones.clarto.es, 404 on any other host (InformeEnlaceController)
         's/*', // private answer links of collaborators to property requests: the code is the credential (SearchRequestLinkController)
+        'p/*', // «Formulario del propietario»: personal link, the code is the credential (OwnerIntakeController)
         'livewire/*', 'livewire-*/*', 'filament/*',
         'oauth/*', // RequireStaffLogin only lets Google through, and only when its client is configured
         'login', 'logout', 'forgot-password', 'reset-password', 'reset-password/*',
