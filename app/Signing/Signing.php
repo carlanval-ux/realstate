@@ -543,6 +543,11 @@ final class Signing
             }
             if ($justCompleted) {
                 self::welcomeCollaborator($request);
+                try {
+                    \App\Owners\RgpdConsentDocument::signed($request, $state);   // an owner's RGPD consent: into the file
+                } catch (Throwable $e) {
+                    report($e);
+                }
             }
             SignatureNotice::changes($request->refresh(), $before);
 

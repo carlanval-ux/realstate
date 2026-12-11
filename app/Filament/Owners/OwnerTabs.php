@@ -142,6 +142,7 @@ final class OwnerTabs
                 self::entry('d_consent_source', 'propietarios.fields.consent_source', fn (Party $record) => ($s = $p($record)->consent_source) ? __('propietarios.consent_sources.'.$s) : null),
                 self::entry('d_evidence', 'propietarios.fields.consent_evidence', fn (Party $record) => $p($record)->consent_evidence)->columnSpanFull()
                     ->formatStateUsing(fn (?string $state): string => nl2br(e((string) $state)))->html(),
+                Actions::make(RgpdConsentActions::make())->key('rgpd_consent_actions')->columnSpanFull(),
             ]),
             Section::make(__('propietarios.sections.notes'))->columns(3)->schema([
                 self::entry('d_tags', 'propietarios.fields.tags', fn (Party $record) => $p($record)->tags ?: null)->badge(),
@@ -303,6 +304,8 @@ final class OwnerTabs
             'owner_created' => __('propietarios.events.owner_created'),
             'owner_form_completed' => __('propietarios.events.owner_form_completed', ['property' => $properties['property'] ?? '—', 'fields' => implode(', ', array_map(fn (string $f): string => (($t = __('propietarios.fields.'.Str::after($f, '.'))) !== 'propietarios.fields.'.Str::after($f, '.') ? $t : $f), (array) ($properties['fields'] ?? [])))])
                 .(($properties['early_start'] ?? false) ? ' · '.__('propietarios.events.early_start') : ''),
+            'rgpd_consent' => __('propietarios.rgpd.evento', ['source' => __('propietarios.consent_sources.'.($properties['source'] ?? 'firma')),
+                'marketing' => __('propietarios.rgpd.comerciales_'.match ($properties['marketing'] ?? null) { true => 'si', false => 'no', default => 'sin_marcar' })]),
             default => (string) $a->description,
         };
 

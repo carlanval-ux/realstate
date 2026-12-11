@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Owners\OwnerIntake;
 use App\Owners\OwnerIntakes;
 use App\Owners\OwnerProfile;
+use App\Owners\RgpdConsentDocument;
 use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
@@ -27,6 +28,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Storage;
@@ -347,6 +349,7 @@ final class TestOwnerForm extends Command
             json_encode($ctx['contrato'] ?? null, JSON_UNESCAPED_UNICODE));
 
         $this->companies($team, $user, $companyTemplate, $notices);
+        $this->rgpdDocument($team, $user);
     }
 
     /**
@@ -455,6 +458,98 @@ final class TestOwnerForm extends Command
         $missing = $profile2->missingFields();
         $this->check('datos que faltan de una empresa: incluye el órgano y los representantes', ! in_array('board_type', $missing, true) && ! in_array('representative2_name', $missing, true)
             && in_array('representative2_name', (new OwnerProfile(['person_type' => 'juridica', 'board_type' => 'mancomunados']))->missingFields(new Party), true), json_encode($missing));
+    }
+
+    /**
+     * «Consentimientos (RGPD)» of the owner file: generate (data from the file), print, send for signature (simulated);
+     * signed electronically or on paper, the consent goes into the file and its evidence is added, never replaced.
+     */
+    private function rgpdDocument(Team $team, User $user): void
+    {
+        FormTemplate::query()->where('key', 'like', RgpdConsentDocument::TEMPLATE_KEY.'%')->update(['status' => 'retirado']);   // the real one, out of the way
+        $owner = app(CreateParty::class)->handle($team->getKey(), (int) $user->getKey(), ['type' => 'vendor', 'name' => 'Rocío Ficticia Prueba',
+            'email' => 'rocio.ficticia@example.com', 'phone' => '+34 600 000 107']);
+        OwnerProfile::for($owner)->forceFill(['person_type' => 'fisica', 'first_name' => 'Rocío', 'last_name' => 'Ficticia', 'second_last_name' => 'Prueba',
+            'tax_id_type' => 'nif', 'tax_id' => '87654321X', 'consent_evidence' => 'PRUEBA ANTERIOR: consentimiento por teléfono.'])->save();
+        Filament::setTenant($team, isQuiet: true);
+        $html = (string) Livewire::test(ViewOwner::class, ['record' => $owner->getKey()])->html();
+        $this->check('ficha: «Generar documento de consentimiento» y «Subir el firmado en papel» en Consentimientos (RGPD)', str_contains($html, e(__('propietarios.rgpd.generar')))
+            && str_contains($html, e(__('propietarios.rgpd.subir'))));
+        $this->check('sin plantilla activa (la real sigue en borrador): no se genera nada', RgpdConsentDocument::template() === null && $this->fails(fn () => RgpdConsentDocument::pdf($owner)));
+
+        $template = new FormTemplate;
+        $template->forceFill(['key' => RgpdConsentDocument::TEMPLATE_KEY.'-prueba', 'version' => 1, 'name' => 'PRUEBA · Consentimiento RGPD ficticio', 'status' => 'activo',
+            'signature_level' => 'simple', 'source' => 'panel', 'fictitious' => true,
+            'body' => "DOCUMENTO FICTICIO\n{{propietario_firmante}} ({{propietario_firmante_documento}}) acepta la política (versión {{politica_version}}) de {{clarto_razon_social}}."
+                ."\n{{Comunicaciones comerciales;type=radio;options=Sí,No;role=PROPIETARIO}}\n{{Firma PROPIETARIO;type=signature;role=PROPIETARIO}} {{Firma CLARTO;type=signature;role=CLARTO}}",
+            'roles' => [['key' => 'propietario', 'label' => 'Propietario', 'docuseal_role' => 'PROPIETARIO', 'from' => 'owner'],
+                ['key' => 'clarto', 'label' => 'CLARTO', 'docuseal_role' => 'CLARTO', 'from' => 'staff']],
+            'fields' => collect(['propietario_firmante' => true, 'propietario_firmante_documento' => true, 'politica_version' => true, 'clarto_razon_social' => true])
+                ->map(fn (bool $req, string $k): array => ['key' => $k, 'label' => $k, 'source' => '', 'required' => $req, 'role' => 'propietario'])->values()->all(),
+        ])->save();
+        $filled = RgpdConsentDocument::fill($template, $owner);
+        $this->check('generar: rellenado con la ficha y la versión de la política vigente, sin huecos', ($filled['values']['propietario_firmante'] ?? null) === 'Rocío Ficticia Prueba'
+            && ($filled['values']['propietario_firmante_documento'] ?? null) === 'NIF 87654321X' && ($filled['values']['politica_version'] ?? null) === OwnerProfile::CONSENT_VERSION
+            && $filled['missing'] === [], json_encode($filled['values'], JSON_UNESCAPED_UNICODE));
+        $this->check('imprimir: PDF listo para firmar en papel', str_starts_with(RgpdConsentDocument::pdf($owner), '%PDF'));
+
+        [$request, $sent] = RgpdConsentDocument::send($owner, 'whatsapp', (int) $user->getKey());
+        $signer = $request->signers()->where('role', 'propietario')->first();
+        $this->check('enviar: a firma (simulada) con su ficha, código por SMS al móvil; sin enlace simulado no se manda mensaje', $request->status === 'enviada'
+            && (int) $request->party_id === (int) $owner->getKey() && $request->template_key === $template->key && ($request->values['politica_version'] ?? null) === OwnerProfile::CONSENT_VERSION
+            && $signer?->require_phone_2fa === true && $sent === false);
+
+        // Signed by everyone: the provider's state goes through Signing::reconcile (the webhook's path).
+        $request->forceFill(['status' => 'completada', 'completed_at' => null])->save();
+        Signing::make()->reconcile($request);
+        $profile = OwnerProfile::query()->where('party_id', $owner->getKey())->first();
+        $evidence = (string) $profile?->consent_evidence;
+        $this->check('firmado: consentimiento en la ficha (fecha de la firma, versión, origen «firma electrónica»), prueba añadida debajo', $profile?->privacy_consent_at !== null
+            && $profile->privacy_consent_at->equalTo($request->refresh()->completed_at) && $profile->privacy_consent_version === OwnerProfile::CONSENT_VERSION && $profile->consent_source === 'firma'
+            && str_starts_with($evidence, 'PRUEBA ANTERIOR') && str_contains($evidence, 'n.º '.$request->getKey()) && str_contains($evidence, (string) $request->document_sha256)
+            && str_contains($evidence, __('propietarios.rgpd.comerciales_sin_marcar')) && $profile->marketing_consent_at === null, $evidence);
+        RgpdConsentDocument::signed($request, ['submitters' => [['external_id' => $signer->external_id, 'values' => [RgpdConsentDocument::MARKETING_FIELD => 'Sí']]]]);
+        $profile->refresh();
+        $this->check('marcó «Sí» a comunicaciones comerciales: queda el consentimiento comercial con fecha, versión y canal', $profile->marketing_consent_at !== null
+            && $profile->marketing_consent_version === OwnerProfile::CONSENT_VERSION && $profile->marketing_consent_channel === 'any'
+            && str_contains((string) $profile->consent_evidence, __('propietarios.rgpd.comerciales_si')) && str_starts_with((string) $profile->consent_evidence, $evidence));
+
+        // Paper: the signed scan is uploaded.
+        $disk = Storage::disk(RecordDocument::DISK);
+        $scan = 'documentos/'.$team->getKey().'/prueba-'.Str::uuid().'.pdf';
+        $bad = 'documentos/'.$team->getKey().'/prueba-'.Str::uuid().'.pdf';
+        $disk->put($scan, RgpdConsentDocument::pdf($owner));
+        $disk->put($bad, 'esto no es un PDF');
+        try {
+            $this->check('escaneado que no es PDF ni foto: rechazado y borrado', $this->fails(fn () => RgpdConsentDocument::paper($owner, $bad, 'x.pdf', 'si', now(), (int) $user->getKey()))
+                && ! $disk->exists($bad));
+            $before = (string) $profile->consent_evidence;
+            $doc = RgpdConsentDocument::paper($owner, $scan, 'consentimiento-firmado.pdf', 'no', Carbon::parse('2026-12-01', 'Europe/Madrid'), (int) $user->getKey());
+            $profile->refresh();
+            $this->check('firmado en papel: en Documentos («Consentimiento RGPD firmado»), origen «papel», y su «No» retira el consentimiento comercial', $doc->category === 'consentimiento_rgpd'
+                && (int) $doc->party_id === (int) $owner->getKey() && $doc->sha256 === hash('sha256', (string) $disk->get($scan)) && $profile->consent_source === 'papel'
+                && $profile->privacy_consent_at?->format('Y-m-d') === '2026-12-01' && $profile->marketing_consent_at === null && $profile->marketing_consent_channel === null
+                && str_starts_with((string) $profile->consent_evidence, $before) && str_contains((string) $profile->consent_evidence, 'documento n.º '.$doc->getKey())
+                && str_contains((string) $profile->consent_evidence, $doc->sha256) && str_contains((string) $profile->consent_evidence, __('propietarios.rgpd.comerciales_no')), (string) $profile->consent_evidence);
+            $this->check('el historial de la ficha recoge las tres firmas', DB::table('activity_log')->where('log_name', 'propietarios')->where('event', 'rgpd_consent')
+                ->where('subject_id', $owner->getKey())->count() === 3, (string) DB::table('activity_log')->where('event', 'rgpd_consent')->get(['subject_id', 'log_name', 'properties'])->toJson());
+            $evidence = (string) $profile->consent_evidence;
+            RgpdConsentDocument::signed($request->replicate()->forceFill(['template_key' => OwnerIntakes::TEMPLATE_KEY.'-prueba']), []);
+            $this->check('otro documento firmado (no el de consentimiento) no toca la ficha', $profile->refresh()->consent_evidence === $evidence);
+        } finally {
+            $disk->delete([$scan, $bad]);
+        }
+    }
+
+    private function fails(\Closure $run): bool
+    {
+        try {
+            $run();
+        } catch (\App\Signing\SigningFailed) {
+            return true;
+        }
+
+        return false;
     }
 
     /**

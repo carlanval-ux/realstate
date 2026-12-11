@@ -35,6 +35,7 @@ return [
         'escritura' => 'Escritura',
         'contrato' => 'Contrato',
         'poder' => 'Poder de representación',
+        'consentimiento_rgpd' => 'Consentimiento RGPD firmado',
         'tarjeta_cif' => 'Tarjeta CIF de la sociedad',
         'escritura_constitucion' => 'Escritura de constitución',
         'nombramiento_poderes' => 'Nombramiento del administrador o poderes',
