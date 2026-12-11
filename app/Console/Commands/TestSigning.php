@@ -529,6 +529,8 @@ final class TestSigning extends Command
                 && $calls['create'] === $before);
             $this->check('firmante sin campo de firma en el documento: rechazado antes de enviar', $this->refused(fn () => Signing::make()->send(['signers' => [...$signers,
                 ['role' => 'testigo', 'name' => 'Testigo Ficticio', 'email' => 'testigo@example.com']]] + $input, $actor), 'testigo') && $calls['create'] === $before);
+            $this->check('campo de firma del documento sin firmante (p. ej. el segundo mancomunado): rechazado antes de enviar',
+                $this->refused(fn () => Signing::make()->send(['signers' => [$signers[0]]] + $input, $actor), 'CLARTO') && $calls['create'] === $before);
 
             // ── Send: the data of the file wins over anything typed ─────────────────────────────────────────────
             $request = Signing::make()->send(['values' => ['colaborador_razon_social' => 'OTRA RAZON SOCIAL', 'clarto_cif' => 'X'] + $values] + $input, $actor);

@@ -163,11 +163,12 @@ final class FormTemplateResource extends Resource
                     ->helperText(__('Text with {{field_key}} where each value goes; {{#field_key}}…{{/field_key}} only when that field has a value. In a document generated in the panel, "# " starts a heading and the signature fields are DocuSeal tags, e.g. {{Firma CLARTO;type=signature;role=CLARTO}}.')),
             ]),
             Section::make(__('Signer roles'))->disabled($locked)->schema([
-                Repeater::make('roles')->hiddenLabel()->columns(4)->defaultItems(1)->minItems(1)->schema([
+                Repeater::make('roles')->hiddenLabel()->columns(5)->defaultItems(1)->minItems(1)->schema([
                     TextInput::make('key')->label(__('Key'))->required()->alphaDash(),
                     TextInput::make('label')->label(__('Label'))->required(),
                     TextInput::make('docuseal_role')->label(__('Role in DocuSeal')),
                     Select::make('from')->label(__('Filled from'))->options(fn () => ['owner' => __('Owner'), 'owner_2' => __('Owner: second representative (joint directors)'), 'collaborator' => __('Collaborator'), 'staff' => __('User sending'), 'other' => __('Typed in')])->default('other'),
+                    Toggle::make('optional')->label(__('Only if the document carries their signature'))->inline(false),
                 ]),
             ]),
             Section::make(__('Fields'))->disabled($locked)->schema([
