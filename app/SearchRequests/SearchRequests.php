@@ -538,7 +538,6 @@ final class SearchRequests
             'team_id' => $c->team_id, 'collaborator_id' => $collaborator?->getKey(), 'candidates' => $candidates,
             'reason' => $collaborator === null ? 'remitente_desconocido' : (count($candidates) > 1 ? 'varias_solicitudes' : 'sin_referencia'),
         ]);
-        self::markHandled($c, null);
 
         return 'pendiente';
     }
@@ -709,13 +708,10 @@ final class SearchRequests
         return collect($m[0])->map(fn (string $r) => Str::upper($r))->unique()->values();
     }
 
-    /** It leaves the WhatsApp «to link» queue: this module handles it (linked, or in its own queue). */
-    private static function markHandled(Communication $c, ?SearchRequestRecipient $recipient): void
+    /** The reply belongs to the request sent to this collaborator. */
+    private static function markHandled(Communication $c, SearchRequestRecipient $recipient): void
     {
-        $c->forceFill(array_filter([
-            'status' => $c->status === Communication::UNLINKED ? 'recibido' : null,
-            'related_type' => $recipient?->getMorphClass(), 'related_id' => $recipient ? (string) $recipient->getKey() : null,
-        ], fn ($v) => $v !== null))->save();
+        $c->forceFill(['related_type' => $recipient->getMorphClass(), 'related_id' => (string) $recipient->getKey()])->save();
     }
 
     private static function text(Communication $c): string

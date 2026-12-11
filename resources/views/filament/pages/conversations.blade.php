@@ -12,11 +12,6 @@
     <div class="cl-inbox" wire:poll.20s>
         <div style="display:flex;flex-direction:column;gap:.5rem">
             <input type="search" class="cl-inbox__search" wire:model.live.debounce.400ms="search" placeholder="{{ __('Search client, phone or e-mail') }}" aria-label="{{ __('Search client, phone or e-mail') }}">
-            @if (($pending = $this->unlinked()) > 0)
-                <a href="{{ \App\Filament\Pages\WhatsAppQueue::getUrl() }}" style="font-size:.8rem;color:#d97706;font-weight:600">
-                    {{ trans_choice(':count number to link|:count numbers to link', $pending, ['count' => $pending]) }} →
-                </a>
-            @endif
             <nav class="cl-inbox__list" aria-label="{{ __('Conversations') }}">
                 @forelse ($this->threads() as $t)
                     @php([$label, $icon, $color] = Communication::CHANNELS[$t->channel] ?? [$t->channel, 'heroicon-o-chat-bubble-left', '#6b7280'])
