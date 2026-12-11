@@ -62,7 +62,11 @@ final class FormTemplateResource extends Resource
         'contrato.propietario_representante_documento', 'contrato.inmueble_tipo', 'contrato.inmueble_direccion', 'contrato.inmueble_cp',
         'contrato.inmueble_municipio', 'contrato.inmueble_provincia', 'contrato.referencia_catastral', 'contrato.gastos_incluidos',
         'contrato.renta_fija', 'contrato.renta_negociable', 'contrato.renta_mensual', 'contrato.renta_minima', 'contrato.renta_maxima',
-        'contrato.fecha_firma', 'contrato.lugar_firma',
+        'contrato.fecha_firma',
+        'contrato.propietario_forma_juridica', 'contrato.propietario_domicilio_social', 'contrato.propietario_datos_registrales',
+        'contrato.representante_nombre_completo', 'contrato.representante_tipo_documento', 'contrato.representante_documento', 'contrato.representante_cargo',
+        'contrato.representante_titulo', 'contrato.representante2_nombre_completo', 'contrato.representante2_tipo_documento',
+        'contrato.representante2_documento', 'contrato.representante2_cargo', 'contrato.lugar_firma',
     ];
 
     public static function staff(): bool
@@ -163,7 +167,7 @@ final class FormTemplateResource extends Resource
                     TextInput::make('key')->label(__('Key'))->required()->alphaDash(),
                     TextInput::make('label')->label(__('Label'))->required(),
                     TextInput::make('docuseal_role')->label(__('Role in DocuSeal')),
-                    Select::make('from')->label(__('Filled from'))->options(fn () => ['owner' => __('Owner'), 'collaborator' => __('Collaborator'), 'staff' => __('User sending'), 'other' => __('Typed in')])->default('other'),
+                    Select::make('from')->label(__('Filled from'))->options(fn () => ['owner' => __('Owner'), 'owner_2' => __('Owner: second representative (joint directors)'), 'collaborator' => __('Collaborator'), 'staff' => __('User sending'), 'other' => __('Typed in')])->default('other'),
                 ]),
             ]),
             Section::make(__('Fields'))->disabled($locked)->schema([

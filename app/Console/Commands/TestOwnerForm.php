@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Documents\RecordDocument;
 use App\Filament\Owners\OwnerIntakeAction;
 use App\Filament\Owners\OwnerPropertyAction;
+use App\Filament\Owners\Pages\EditOwner;
 use App\Filament\Owners\Pages\ListOwners;
 use App\Filament\Owners\Pages\ViewOwner;
 use App\Models\Communication;
@@ -116,8 +118,8 @@ final class TestOwnerForm extends Command
         $this->check('enlace válido: formulario con lo que ya sabe el panel, sin cookies y sin indexar', $get->getStatusCode() === 200 && str_contains($html, 'lucia.ficticia@example.com')
             && str_contains($html, 'Calle Ficticia Formulario 9') && str_contains($html, OwnerIntakes::PRIVACY_URL) && $get->headers->getCookies() === []
             && str_contains((string) $get->headers->get('X-Robots-Tag'), 'noindex'));
-        $this->check('selector físico/jurídico: la jurídica se ve, desactivada y «próximamente»', str_contains($html, 'value="fisica" checked')
-            && str_contains($html, 'value="juridica" disabled') && str_contains($html, e(__('propietarios.formulario.proximamente'))));
+        $this->check('selector físico/jurídico: física marcada, jurídica disponible', str_contains($html, 'value="fisica" checked')
+            && str_contains($html, 'value="juridica"') && ! str_contains($html, 'value="juridica" disabled'));
         $this->check('no enseña las notas internas ni el IBAN entero (solo enmascarado)', ! str_contains($html, 'NOTA INTERNA') && ! str_contains($html, self::IBAN_1)
             && ! str_contains($html, '0200051332') && str_contains($html, '1332'));
         $this->check('la renta ya puesta por CLARTO no se le pregunta', ! str_contains($html, 'name="rent_mode"'));
@@ -195,19 +197,9 @@ final class TestOwnerForm extends Command
         $blocked->forceFill(['failed_attempts' => OwnerIntake::MAX_FAILED])->save();
         $this->check('enlace bloqueado tras '.OwnerIntake::MAX_FAILED.' envíos erróneos', $this->http('POST', parse_url($blockedUrl, PHP_URL_PATH), ['_token' => $blocked->formToken()] + $valid)->getStatusCode() === 410);
 
-        // A company file: the form is not for it yet; nothing is saved and nothing goes to signature.
-        $company = app(CreateParty::class)->handle($team->getKey(), (int) $user->getKey(), ['type' => 'vendor', 'name' => 'Ficticia Inversiones SL', 'email' => 'empresa.ficticia@example.com']);
-        OwnerProfile::for($company)->fill(['person_type' => 'juridica', 'legal_name' => 'Ficticia Inversiones SL'])->save();
-        [$companyIntake, $companyUrl] = OwnerIntake::issue($company, null, (int) $user->getKey());
-        $page = $this->http('GET', parse_url($companyUrl, PHP_URL_PATH));
-        $post = $this->http('POST', parse_url($companyUrl, PHP_URL_PATH), ['_token' => $companyIntake->formToken(), 'tax_id' => '87654321X', 'email' => 'otro@example.com'] + $valid);
-        $this->check('ficha de empresa: «próximamente», con el contacto; no se guarda ni se envía nada', str_contains((string) $page->getContent(), e(__('propietarios.formulario.juridica_titulo')))
-            && $post->getStatusCode() === 422 && $companyIntake->refresh()->used_at === null && OwnerProfile::query()->where('party_id', $company->getKey())->value('person_type') === 'juridica'
-            && $company->fresh()->email === 'empresa.ficticia@example.com');
-
         // ── «Link de registro» from the owners list: a new owner registers; with an active form, the contract goes out ──
         $physical = $this->template();
-        $companyTemplate = $this->template(OwnerIntakes::TEMPLATE_KEY.'-juridica-prueba');
+        $companyTemplate = $this->companyTemplate(1, false);
         $this->check('cada tipo de propietario toma su plantilla (física / jurídica)', OwnerIntakes::template('fisica')?->getKey() === $physical->getKey()
             && OwnerIntakes::template('juridica')?->getKey() === $companyTemplate->getKey());
 
@@ -250,7 +242,7 @@ final class TestOwnerForm extends Command
             && ! str_contains((string) json_encode($regIntake->answers), '0123456789') && str_contains((string) ($regIntake->answers['iban'] ?? ''), '6789'));
         $this->check('inmueble nuevo como borrador, con su encargo y la horquilla 650–750 €', $newProperty !== null && strtolower((string) ($newProperty->status instanceof \BackedEnum ? $newProperty->status->value : $newProperty->status)) === 'draft'
             && OwnerProfile::propertyIds($new)->contains($newProperty->getKey()) && PropertyTerms::query()->where('property_id', $newProperty->getKey())->value('rent_mode') === 'negociable');
-        $notice = DB::table('notifications')->where('notifiable_id', $user->getKey())->latest('created_at')->first();
+        $notice = DB::table('notifications')->where('notifiable_id', $user->getKey())->orderByDesc(DB::raw('rowid'))->first();
         $body = (string) (json_decode((string) $notice?->data, true)['body'] ?? '');
         $this->check('aviso al equipo: ficha nueva por revisar e inmueble por completar', $notices() === $before + 1
             && str_contains($body, __('propietarios.formulario.aviso_registro')) && str_contains($body, __('propietarios.formulario.aviso_borrador')), (string) $notice?->data);
@@ -280,6 +272,137 @@ final class TestOwnerForm extends Command
             && ($ctx['contrato']['propietario_fisica'] ?? null) !== null && array_key_exists('propietario_juridica', $ctx['contrato']) && $ctx['contrato']['propietario_juridica'] === null
             && ! array_key_exists('iban', $ctx['contrato']),
             json_encode($ctx['contrato'] ?? null, JSON_UNESCAPED_UNICODE));
+
+        $this->companies($team, $user, $companyTemplate, $notices);
+    }
+
+    /**
+     * Company owners: the same page with «Persona jurídica»; the representative signs (with a power of attorney here),
+     * joint directors need a second owner signer in the form, otherwise nothing is sent and the team is told.
+     */
+    private function companies(Team $team, User $user, FormTemplate $companyTemplate, \Closure $notices): void
+    {
+        $base = ['person_type' => 'juridica', 'tax_id_type' => 'cif', 'tax_id' => 'b-12345674', 'legal_name' => 'Ficticia Inversiones SL', 'legal_form' => 'sl',
+            'incorporation_date' => '2015-03-02', 'phone' => '+34 960 000 001', 'email' => 'Administracion@ficticia-inversiones.example',
+            'fiscal_address' => 'Calle Ficticia Empresa 1', 'fiscal_postal_code' => '46001', 'fiscal_city' => 'Valencia', 'fiscal_country' => 'ES',
+            'registered_address' => 'Avenida Ficticia Social 2', 'registered_postal_code' => '46002', 'registered_city' => 'Valencia', 'registered_country' => 'ES',
+            'registry_name' => 'Registro Mercantil de Valencia', 'registry_volume' => '10000', 'registry_folio' => '100', 'registry_sheet' => 'V-100000', 'registry_entry' => '1',
+            'board_type' => 'unico',
+            'representative_first_name' => 'Ana', 'representative_last_name' => 'Ficticia', 'representative_second_last_name' => 'Apoderada',
+            'representative_tax_id_type' => 'nif', 'representative_tax_id' => '11111111H', 'representative_position' => 'apoderada', 'representative_capacity' => 'apoderado',
+            'representative_appointed_at' => '2024-05-10', 'representative_notary' => 'Notario Ficticio Pérez', 'representative_power_protocol' => '1234',
+            'representative_email' => 'ana.ficticia@example.com', 'representative_phone' => '+34 600 000 201',
+            'property_type' => 'commercial', 'property_address' => 'Calle Ficticia Local 3', 'property_postal_code' => '46500', 'property_city' => 'Sagunto',
+            'cadastral_reference' => '9872023VH5797S0001WX', 'rent_mode' => 'fija', 'rent_fixed' => 1250.5, 'expenses_included' => 'Ninguno.',
+            'iban' => 'ES9121000418450200051332', 'privacy' => '1'];
+        [$intake, $url] = OwnerIntake::issue(null, null, (int) $user->getKey(), 'enlace', $team->getKey());
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        $html = (string) $this->http('GET', $path)->getContent();
+        $this->check('la página tiene «Persona jurídica» activa con los bloques de empresa', str_contains($html, 'value="juridica"') && ! str_contains($html, 'value="juridica" disabled')
+            && str_contains($html, 'name="legal_name"') && str_contains($html, 'name="representative_notary"') && str_contains($html, 'data-mancomunados'));
+        $post = fn (array $data): Response => $this->http('POST', $path, ['_token' => $intake->formToken()] + $data);
+        $this->check('empresa con un DNI en vez de CIF: no se guarda', $post(['tax_id' => '12345678Z'] + $base)->getStatusCode() === 422 && $intake->refresh()->party_id === null);
+        $r = $post(array_diff_key($base, ['representative_notary' => 1]));
+        $this->check('apoderado sin notario del poder: lo pide', $r->getStatusCode() === 422 && str_contains((string) $r->getContent(), e(__('propietarios.fields.rep_notary'))));
+        $this->check('representante sin móvil (para el código de firma): lo pide', $post(array_diff_key($base, ['representative_phone' => 1]))->getStatusCode() === 422);
+        $r = $post($base);
+        $intake->refresh();
+        $profile = OwnerProfile::query()->where('party_id', $intake->party_id)->first();
+        $this->check('empresa dada de alta: razón social, forma, CIF, domicilio social, registro y representante por partes', $r->getStatusCode() === 200
+            && $profile?->person_type === 'juridica' && $profile->legal_name === 'Ficticia Inversiones SL' && $profile->legal_form === 'sl' && $profile->tax_id === 'B12345674'
+            && $profile->tax_id_type === 'cif' && $profile->registered_same_as_fiscal === false && $profile->registered_province === 'Valencia/València'
+            && $profile->registry_sheet === 'V-100000' && $profile->representative_name === 'Ana Ficticia Apoderada' && $profile->representative_tax_id === '11111111H'
+            && $profile->representative_capacity === 'apoderado' && $profile->representative_appointed_at?->format('Y-m-d') === '2024-05-10'
+            && Party::query()->find($intake->party_id)?->name === 'Ficticia Inversiones SL', mb_substr(strip_tags((string) $r->getContent()), -500));
+        $request = SignatureRequest::query()->find($intake->signature_request_id);
+        $values = (array) $request?->values;
+        $this->check('contrato de persona jurídica enviado a firma (simulada)', $intake->outcome === 'firma_enviada' && (int) $request?->form_template_id === (int) $companyTemplate->getKey(),
+            json_encode([$intake->outcome, $intake->outcome_detail], JSON_UNESCAPED_UNICODE));
+        $this->check('claves de empresa: forma en minúsculas, domicilio social y datos registrales', ($values['propietario_forma_juridica'] ?? null) === 'sociedad limitada'
+            && ($values['propietario_documento'] ?? null) === 'B12345674' && ($values['propietario_domicilio_social'] ?? null) === 'Avenida Ficticia Social 2, 46002 Valencia, Valencia/València'
+            && ($values['propietario_datos_registrales'] ?? null) === 'Registro Mercantil de Valencia, tomo 10000, folio 100, hoja V-100000, inscripción 1.ª', json_encode($values, JSON_UNESCAPED_UNICODE));
+        $this->check('claves del representante: nombre, documento, cargo y escritura de poder', ($values['representante_nombre_completo'] ?? null) === 'Ana Ficticia Apoderada'
+            && ($values['representante_tipo_documento'] ?? null) === 'NIF' && ($values['representante_documento'] ?? null) === '11111111H' && ($values['representante_cargo'] ?? null) === 'apoderada'
+            && ($values['representante_titulo'] ?? null) === 'escritura de poder otorgada el 10/05/2024 ante el notario Notario Ficticio Pérez, con el número 1234 de su protocolo'
+            && ($values['renta_mensual'] ?? null) === '1.250,50' && array_key_exists('representante2_nombre_completo', $values) && $values['representante2_nombre_completo'] === null,
+            json_encode($values, JSON_UNESCAPED_UNICODE));
+        $signer = $request?->signers()->where('role', 'propietario')->first();
+        $this->check('firma la representante con su correo y su móvil (código por SMS)', $signer?->name === 'Ana Ficticia Apoderada' && $signer->email === 'ana.ficticia@example.com'
+            && $signer->require_phone_2fa && str_ends_with((string) $signer->phone, '600000201'), json_encode($request?->signers()->get(['role', 'name', 'email', 'phone'])));
+
+        // Joint directors: without a second owner signer in the form nothing is sent; with it, both sign.
+        $joint = ['board_type' => 'mancomunados', 'representative_capacity' => 'administrador', 'representative_position' => 'administradora mancomunada',
+            'representative2_first_name' => 'Bruno', 'representative2_last_name' => 'Ficticio', 'representative2_tax_id_type' => 'nif', 'representative2_tax_id' => '22222222J',
+            'representative2_position' => 'administrador mancomunado', 'representative2_capacity' => 'administrador',
+            'representative2_email' => 'bruno.ficticio@example.com', 'representative2_phone' => '+34 600 000 202', 'registered_same_as_fiscal' => '1'];
+        [$intake2, $url2] = OwnerIntake::issue(null, null, (int) $user->getKey(), 'enlace', $team->getKey());
+        $path2 = (string) parse_url($url2, PHP_URL_PATH);
+        $before = $notices();
+        $this->check('mancomunados sin segundo representante: lo pide', $this->http('POST', $path2, ['_token' => $intake2->formToken(), 'tax_id' => 'B87654323', 'legal_name' => 'Ficticia Dos SL']
+            + array_diff_key($joint, ['representative2_tax_id' => 1]) + $base)->getStatusCode() === 422);
+        $r = $this->http('POST', $path2, ['_token' => $intake2->formToken(), 'tax_id' => 'B87654323', 'legal_name' => 'Ficticia Dos SL'] + $joint + $base);
+        $intake2->refresh();
+        $notice = DB::table('notifications')->where('notifiable_id', $user->getKey())->orderByDesc(DB::raw('rowid'))->first();
+        $profile2 = OwnerProfile::query()->where('party_id', $intake2->party_id)->first();
+        $this->check('mancomunados y el formulario sin segundo firmante: no se envía nada y se avisa', $r->getStatusCode() === 200 && $intake2->outcome === 'sin_plantilla'
+            && $intake2->outcome_detail === 'mancomunados' && $intake2->signature_request_id === null && $notices() === $before + 1
+            && str_contains((string) (json_decode((string) $notice?->data, true)['body'] ?? ''), __('propietarios.formulario.aviso_mancomunados'))
+            && $profile2?->representative2_name === 'Bruno Ficticio' && $profile2->registered_same_as_fiscal === true && $profile2->registered_address === null);
+
+        $jointTemplate = $this->companyTemplate(2, true);
+        [$intake3, $url3] = OwnerIntake::issue(null, null, (int) $user->getKey(), 'enlace', $team->getKey());
+        $this->http('POST', (string) parse_url($url3, PHP_URL_PATH), ['_token' => $intake3->formToken(), 'tax_id' => 'B11111119', 'legal_name' => 'Ficticia Tres SL'] + $joint + $base);
+        $intake3->refresh();
+        $request3 = SignatureRequest::query()->find($intake3->signature_request_id);
+        $signers = $request3?->signers()->get()->keyBy('role');
+        $values3 = (array) $request3?->values;
+        $this->check('mancomunados con segundo firmante: firman los dos, cada uno con su móvil', $intake3->outcome === 'firma_enviada' && (int) $request3?->form_template_id === (int) $jointTemplate->getKey()
+            && $signers?->get('propietario')?->name === 'Ana Ficticia Apoderada' && $signers->get('propietario_2')?->name === 'Bruno Ficticio'
+            && $signers->get('propietario_2')->require_phone_2fa && str_ends_with((string) $signers->get('propietario_2')->phone, '600000202'),
+            json_encode([$intake3->outcome, $intake3->outcome_detail, $request3?->signers()->get(['role', 'name', 'phone'])], JSON_UNESCAPED_UNICODE));
+        $this->check('claves: nombramiento inscrito y segundo representante', ($values3['representante_titulo'] ?? null) === 'nombramiento inscrito en el Registro Mercantil'
+            && ($values3['representante2_nombre_completo'] ?? null) === 'Bruno Ficticio' && ($values3['representante2_documento'] ?? null) === '22222222J'
+            && ($values3['representante2_cargo'] ?? null) === 'administrador mancomunado' && ($values3['propietario_domicilio_social'] ?? null) === 'Calle Ficticia Empresa 1, 46001 Valencia, Valencia/València',
+            json_encode($values3, JSON_UNESCAPED_UNICODE));
+
+        // The owner file in the panel and its documents.
+        $html = (string) Livewire::test(EditOwner::class, ['record' => $intake3->party_id])->html();
+        $this->check('ficha del panel de una empresa: domicilio social, registro, representante y segundo representante', str_contains($html, e(__('propietarios.sections.registry')))
+            && str_contains($html, e(__('propietarios.sections.registered_address'))) && str_contains($html, e(__('propietarios.sections.representative2')))
+            && str_contains($html, e(__('propietarios.fields.rep_notary'))) === false);
+        $this->check('pestaña Documentos: tarjeta CIF, escritura, nombramiento o poderes y DNI del representante', count(array_intersect(['tarjeta_cif', 'escritura_constitucion', 'nombramiento_poderes', 'dni_representante'],
+            array_keys(RecordDocument::categories('party')))) === 4);
+        $missing = $profile2->missingFields();
+        $this->check('datos que faltan de una empresa: incluye el órgano y los representantes', ! in_array('board_type', $missing, true) && ! in_array('representative2_name', $missing, true)
+            && in_array('representative2_name', (new OwnerProfile(['person_type' => 'juridica', 'board_type' => 'mancomunados']))->missingFields(new Party), true), json_encode($missing));
+    }
+
+    /** A fictitious active company owner contract form (keys of the «persona jurídica» v0.1 model); $joint: second owner signer. */
+    private function companyTemplate(int $version, bool $joint): FormTemplate
+    {
+        $keys = ['propietario_razon_social', 'propietario_forma_juridica', 'propietario_documento', 'propietario_domicilio_social', 'propietario_datos_registrales',
+            'representante_nombre_completo', 'representante_tipo_documento', 'representante_documento', 'representante_cargo', 'representante_titulo',
+            'representante2_nombre_completo', 'representante2_tipo_documento', 'representante2_documento', 'representante2_cargo', 'inmueble_direccion',
+            'renta_fija', 'renta_negociable', 'renta_mensual', 'renta_minima', 'renta_maxima'];
+        $template = new FormTemplate;
+        $template->forceFill([
+            'key' => OwnerIntakes::TEMPLATE_KEY.'-juridica-prueba', 'version' => $version, 'name' => 'PRUEBA · Contrato de propietario (empresa) ficticio', 'status' => 'activo',
+            'signature_level' => 'simple', 'source' => 'panel', 'fictitious' => true,
+            'body' => "DOCUMENTO FICTICIO
+{{propietario_razon_social}}, {{propietario_forma_juridica}} con CIF {{propietario_documento}}, domicilio social en {{propietario_domicilio_social}}"
+                .'{{#propietario_datos_registrales}} e inscrita en el {{propietario_datos_registrales}}{{/propietario_datos_registrales}}. Representada por {{representante_nombre_completo}}'
+                .' ({{representante_tipo_documento}} {{representante_documento}}), {{representante_cargo}}, según {{representante_titulo}}'
+                .'{{#representante2_nombre_completo}} y por {{representante2_nombre_completo}} ({{representante2_tipo_documento}} {{representante2_documento}}), {{representante2_cargo}}{{/representante2_nombre_completo}}.'
+                ."
+{{Firma propietario;type=signature;role=Propietario}} ".($joint ? '{{Firma propietario 2;type=signature;role=PROPIETARIO_2}} ' : '').'{{Firma CLARTO;type=signature;role=CLARTO}}',
+            'roles' => array_values(array_filter([['key' => 'propietario', 'label' => 'Representante', 'docuseal_role' => 'Propietario', 'from' => 'owner'],
+                $joint ? ['key' => 'propietario_2', 'label' => 'Segundo representante', 'docuseal_role' => 'PROPIETARIO_2', 'from' => 'owner_2'] : null,
+                ['key' => 'clarto', 'label' => 'CLARTO', 'docuseal_role' => 'CLARTO', 'from' => 'staff']])),
+            'fields' => collect($keys)->map(fn (string $k): array => ['key' => $k, 'label' => $k, 'source' => '',
+                'required' => in_array($k, ['propietario_razon_social', 'propietario_documento', 'representante_nombre_completo'], true), 'role' => 'propietario'])->values()->all(),
+        ])->save();
+
+        return $template;
     }
 
     /**
