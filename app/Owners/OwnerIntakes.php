@@ -27,14 +27,14 @@ use Liberu\RealEstate\Properties\Models\Property;
 use Throwable;
 
 /**
- * «Formulario del propietario»: what the owner fills in through their short link, and what happens on sending: with a
+ * «Formulario del propietario»: what the owner (a natural person or a company) fills in through their short link, and what happens on sending: with a
  * «Link de registro» their file is created (marked for review), otherwise it is updated; the property (a new one is a
  * draft for the team to complete) and its mandate are updated too, every change recorded in the owner's history; the
  * privacy consent and the pre-contract withdrawal information are recorded, and the owner contract for a natural person
- * goes out for signature. With no active form nothing is sent: the request is left ready and the team is told.
+ * goes out for signature (a company's: signed by its representative, or by both when the directors act jointly). With
+ * no active form nothing is sent: the request is left ready and the team is told.
  *
- * One page and one form for both kinds of owner: person_type is already the final selector, but only «fisica» can be
- * sent for now (the company fields come next).
+ * One page and one form for both kinds of owner: person_type is the selector and the company fields are shown for «juridica».
  */
 final class OwnerIntakes
 {
@@ -43,11 +43,19 @@ final class OwnerIntakes
 
     public const PRIVACY_URL = 'https://clarto.es/privacidad';
 
-    /** Person types the form accepts today (the selector shows both). */
-    public const PERSON_TYPES_OPEN = ['fisica'];
+    /** Person types the form accepts (the selector shows both). */
+    public const PERSON_TYPES_OPEN = ['fisica', 'juridica'];
 
-    /** Document types of a natural person. */
-    public const PERSON_ID_TYPES = ['nif', 'nie', 'passport'];
+    /** Document types of a natural person (owner or company representative). */
+    public const PERSON_ID_TYPES = OwnerProfile::PERSON_ID_TYPES;
+
+    /** A company representative's fields, after the prefix (representative_ / representative2_). */
+    public const REPRESENTATIVE_FIELDS = ['first_name', 'last_name', 'second_last_name', 'tax_id_type', 'tax_id', 'position', 'capacity', 'appointed_at',
+        'notary', 'power_protocol', 'power_valid_until', 'email', 'phone'];
+
+    /** A company's own fields (besides tax_id, the fiscal address and the representatives). */
+    public const COMPANY_FIELDS = ['legal_name', 'legal_form', 'incorporation_date', 'registered_same_as_fiscal', 'registered_address', 'registered_postal_code',
+        'registered_city', 'registered_province', 'registered_country', 'registry_name', 'registry_volume', 'registry_folio', 'registry_sheet', 'registry_entry', 'board_type'];
 
     /** Property types an owner can choose (the panel has more; the team adjusts them in the property). */
     public const PROPERTY_TYPES = ['apartment', 'house', 'townhouse', 'villa', 'parking', 'storage', 'commercial', 'land'];
@@ -60,7 +68,16 @@ final class OwnerIntakes
     public const FIELDS = ['person_type', 'tax_id_type', 'tax_id', 'first_name', 'last_name', 'second_last_name', 'phone', 'email',
         'fiscal_address', 'fiscal_postal_code', 'fiscal_city', 'fiscal_province', 'fiscal_country',
         'property_type', 'property_address', 'property_postal_code', 'property_city', 'cadastral_reference',
-        'rent_mode', 'rent_fixed', 'rent_min', 'rent_max', 'expenses_included', 'iban', 'iban_holder', 'notes', 'privacy', 'early_start'];
+        'rent_mode', 'rent_fixed', 'rent_min', 'rent_max', 'expenses_included', 'iban', 'iban_holder', 'notes', 'privacy', 'early_start',
+        ...self::COMPANY_FIELDS, ...self::REPRESENTATIVE_INPUTS];
+
+    /** representative_first_name … representative2_phone. */
+    public const REPRESENTATIVE_INPUTS = ['representative_first_name', 'representative_last_name', 'representative_second_last_name', 'representative_tax_id_type',
+        'representative_tax_id', 'representative_position', 'representative_capacity', 'representative_appointed_at', 'representative_notary',
+        'representative_power_protocol', 'representative_power_valid_until', 'representative_email', 'representative_phone',
+        'representative2_first_name', 'representative2_last_name', 'representative2_second_last_name', 'representative2_tax_id_type',
+        'representative2_tax_id', 'representative2_position', 'representative2_capacity', 'representative2_appointed_at', 'representative2_notary',
+        'representative2_power_protocol', 'representative2_power_valid_until', 'representative2_email', 'representative2_phone'];
 
     /** @return array<string, string> code => name in Spanish («España») */
     public static function countries(): array
@@ -91,11 +108,15 @@ final class OwnerIntakes
         $profile = $party ? OwnerProfile::query()->where('party_id', $party->getKey())->first() : null;
         $property = $intake->property;
         $terms = $property?->clartoTerms;
-        $name = trim(implode(' ', array_filter([$profile?->first_name, $profile?->last_name, $profile?->second_last_name])));
+        $company = $profile?->person_type === 'juridica';
+        $name = $company ? (string) $profile->legal_name : trim(implode(' ', array_filter([$profile?->first_name, $profile?->last_name, $profile?->second_last_name])));
+        $date = fn ($d): ?string => $d instanceof \DateTimeInterface ? $d->format('Y-m-d') : null;
+        $companyData = $profile === null ? [] : collect([...self::COMPANY_FIELDS, ...self::REPRESENTATIVE_INPUTS])
+            ->mapWithKeys(fn (string $f): array => [$f => $profile->{$f} instanceof \DateTimeInterface ? $date($profile->{$f}) : $profile->{$f}])->all();
 
-        return array_filter([
+        return array_filter($companyData + [
             'person_type' => $profile?->person_type ?? 'fisica',
-            'tax_id_type' => in_array($profile?->tax_id_type, self::PERSON_ID_TYPES, true) ? $profile->tax_id_type : 'nif',
+            'tax_id_type' => in_array($profile?->tax_id_type, [...self::PERSON_ID_TYPES, 'cif'], true) ? $profile->tax_id_type : ($company ? 'cif' : 'nif'),
             'tax_id' => $profile?->tax_id, 'first_name' => $profile?->first_name, 'last_name' => $profile?->last_name, 'second_last_name' => $profile?->second_last_name,
             'phone' => $party?->phone, 'email' => $party?->email,
             'fiscal_address' => $profile?->fiscal_address, 'fiscal_postal_code' => $profile?->fiscal_postal_code, 'fiscal_city' => $profile?->fiscal_city,
@@ -166,16 +187,19 @@ final class OwnerIntakes
         };
         $spanishPostcode = $check(fn ($v): bool => SpanishIds::provinceForPostalCode($v) !== null, 'propietarios.validation.postal_code');
         $money = ['numeric', 'min:1', 'max:99999999'];
+        $company = ($input['person_type'] ?? null) === 'juridica';
+        $person = 'exclude_if:person_type,juridica';   // a natural person's own fields, dropped for a company
 
         return [
             'person_type' => ['required', 'in:'.implode(',', self::PERSON_TYPES_OPEN)],
-            'tax_id_type' => ['required', 'in:'.implode(',', self::PERSON_ID_TYPES)],
+            'tax_id_type' => ['required', 'in:'.($company ? 'cif' : implode(',', self::PERSON_ID_TYPES))],
             'tax_id' => ['required', 'string', 'max:20',
-                $check(fn ($v): bool => SpanishIds::isValidId((string) ($input['tax_id_type'] ?? ''), $v), 'propietarios.formulario.documento_invalido'),
+                $check(fn ($v): bool => SpanishIds::isValidId((string) ($input['tax_id_type'] ?? ''), $v), 'propietarios.formulario.'.($company ? 'cif_invalido' : 'documento_invalido')),
                 $check($taken, 'propietarios.formulario.nif_otro')],
-            'first_name' => ['required', 'string', 'max:200'],
-            'last_name' => ['required', 'string', 'max:200'],
-            'second_last_name' => ['nullable', 'string', 'max:200'],
+            'first_name' => [$person, 'required', 'string', 'max:200'],
+            'last_name' => [$person, 'required', 'string', 'max:200'],
+            'second_last_name' => [$person, 'nullable', 'string', 'max:200'],
+            ...($company ? self::companyRules($input, $check, $spanishPostcode) : []),
             'phone' => ['required', 'string', 'max:30', $check([SpanishIds::class, 'isValidPhone'], 'propietarios.validation.phone')],
             'email' => ['required', 'string', 'max:255', $check([SpanishIds::class, 'isValidEmail'], 'propietarios.validation.email')],
             'fiscal_address' => ['required', 'string', 'max:255'],
@@ -202,10 +226,67 @@ final class OwnerIntakes
         ];
     }
 
+    /**
+     * A company: legal name and form, registered office (when not the fiscal one), registry entry, governing body and
+     * representative(s), each with the e-mail and mobile the signing request goes to.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    private static function companyRules(array $input, \Closure $check, \Closure $spanishPostcode): array
+    {
+        $sameOffice = filter_var($input['registered_same_as_fiscal'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $officeInSpain = strtoupper((string) ($input['registered_country'] ?? 'ES')) === 'ES';
+        $rules = [
+            'legal_name' => ['required', 'string', 'max:200'],
+            'legal_form' => ['required', 'in:'.implode(',', OwnerProfile::LEGAL_FORMS)],
+            'incorporation_date' => ['nullable', 'date', 'before_or_equal:today', 'after:1800-01-01'],
+            'registered_same_as_fiscal' => ['nullable', 'boolean'],
+            'registered_address' => $sameOffice ? ['exclude'] : ['required', 'string', 'max:255'],
+            'registered_postal_code' => $sameOffice ? ['exclude'] : ($officeInSpain ? ['required', 'string', $spanishPostcode] : ['required', 'string', 'max:12']),
+            'registered_city' => $sameOffice ? ['exclude'] : ['required', 'string', 'max:120'],
+            'registered_province' => $sameOffice ? ['exclude'] : ($officeInSpain ? ['nullable', 'string', 'max:120'] : ['required', 'string', 'max:120']),
+            'registered_country' => $sameOffice ? ['exclude'] : ['required', 'in:'.implode(',', self::COUNTRIES)],
+            'registry_name' => ['nullable', 'string', 'max:150'],
+            'registry_volume' => ['nullable', 'string', 'max:20'],
+            'registry_folio' => ['nullable', 'string', 'max:20'],
+            'registry_sheet' => ['nullable', 'string', 'max:30'],
+            'registry_entry' => ['nullable', 'string', 'max:20'],
+            'board_type' => ['required', 'in:'.implode(',', OwnerProfile::BOARD_TYPES)],
+        ];
+        $prefixes = ($input['board_type'] ?? null) === 'mancomunados' ? OwnerProfile::REPRESENTATIVES : ['representative'];
+        foreach ($prefixes as $p) {
+            $attorney = ($input[$p.'_capacity'] ?? null) === 'apoderado';
+            $rules += [
+                $p.'_first_name' => ['required', 'string', 'max:200'],
+                $p.'_last_name' => ['required', 'string', 'max:200'],
+                $p.'_second_last_name' => ['nullable', 'string', 'max:200'],
+                $p.'_tax_id_type' => ['required', 'in:'.implode(',', self::PERSON_ID_TYPES)],
+                $p.'_tax_id' => ['required', 'string', 'max:20',
+                    $check(fn ($v): bool => SpanishIds::isValidId((string) ($input[$p.'_tax_id_type'] ?? ''), $v), 'propietarios.formulario.documento_invalido')],
+                $p.'_position' => ['required', 'string', 'max:100'],
+                $p.'_capacity' => ['required', 'in:'.implode(',', OwnerProfile::CAPACITIES)],
+                $p.'_appointed_at' => [$attorney ? 'required' : 'nullable', 'date', 'before_or_equal:today'],
+                $p.'_notary' => $attorney ? ['required', 'string', 'max:150'] : ['exclude'],
+                $p.'_power_protocol' => $attorney ? ['required', 'string', 'max:30'] : ['exclude'],
+                $p.'_power_valid_until' => $attorney ? ['nullable', 'date', 'after_or_equal:today'] : ['exclude'],
+                $p.'_email' => ['required', 'string', 'max:255', $check([SpanishIds::class, 'isValidEmail'], 'propietarios.validation.email')],
+                $p.'_phone' => ['required', 'string', 'max:30', $check([SpanishIds::class, 'isValidPhone'], 'propietarios.validation.phone')],
+            ];
+        }
+
+        return $rules;
+    }
+
     /** @return array<string, string> */
     private static function attributes(): array
     {
-        return collect(self::FIELDS)->mapWithKeys(fn (string $f): array => [$f => '«'.__('propietarios.formulario.campo.'.$f).'»'])->all();
+        $representative = fn (string $f): string => '«'.__('propietarios.fields.rep_'.preg_replace('/^representative2?_/', '', $f)).'»'
+            .(str_starts_with($f, 'representative2_') ? ' '.__('propietarios.formulario.del_segundo') : ' '.__('propietarios.formulario.del_representante'));
+
+        return collect(self::FIELDS)->mapWithKeys(fn (string $f): array => [$f => str_starts_with($f, 'representative')
+            ? $representative($f)
+            : (in_array($f, self::COMPANY_FIELDS, true) ? '«'.__('propietarios.fields.'.$f).'»' : '«'.__('propietarios.formulario.campo.'.$f).'»')])->all();
     }
 
     /** @param array<string, mixed> $data */
@@ -221,7 +302,9 @@ final class OwnerIntakes
             $model->save();
         };
         $t = fn (?string $v): ?string => filled($v) ? trim((string) $v) : null;
-        $fullName = implode(' ', array_filter([$t($data['first_name']), $t($data['last_name']), $t($data['second_last_name'] ?? null)]));
+        $company = $data['person_type'] === 'juridica';
+        $fullName = $company ? (string) $t($data['legal_name'])
+            : implode(' ', array_filter([$t($data['first_name'] ?? null), $t($data['last_name'] ?? null), $t($data['second_last_name'] ?? null)]));
         $actor = (int) ($intake->sent_by ?? 0);
 
         // «Link de registro»: the owner's file is created now (type vendor, like «Crear propietario»).
@@ -237,12 +320,28 @@ final class OwnerIntakes
         $country = strtoupper((string) $data['fiscal_country']);
         $profile = OwnerProfile::for($party, 'formulario');
         $profile->fill([
-            'person_type' => 'fisica', 'tax_id_type' => $data['tax_id_type'], 'tax_id' => $data['tax_id'],
-            'first_name' => $t($data['first_name']), 'last_name' => $t($data['last_name']), 'second_last_name' => $t($data['second_last_name'] ?? null),
+            'person_type' => $data['person_type'], 'tax_id_type' => $data['tax_id_type'], 'tax_id' => $data['tax_id'],
             'fiscal_address' => $t($data['fiscal_address']), 'fiscal_postal_code' => $t($data['fiscal_postal_code']), 'fiscal_city' => $t($data['fiscal_city']),
             'fiscal_province' => $country === 'ES' ? SpanishIds::provinceForPostalCode($data['fiscal_postal_code']) : $t($data['fiscal_province'] ?? null),
             'fiscal_country' => $country,
         ]);
+        if ($company) {   // the company's data; its representatives' parts compose their names (OwnerProfile::saving)
+            $profile->fill(array_map(fn ($v) => is_string($v) ? $t($v) : $v, array_intersect_key($data, array_flip([...self::COMPANY_FIELDS, ...self::REPRESENTATIVE_INPUTS]))));
+            $profile->registered_same_as_fiscal = (bool) ($data['registered_same_as_fiscal'] ?? false);
+            if ($profile->registered_same_as_fiscal) {
+                $profile->fill(['registered_address' => null, 'registered_postal_code' => null, 'registered_city' => null, 'registered_province' => null, 'registered_country' => null]);
+            } elseif (strtoupper((string) $profile->registered_country) === 'ES') {
+                $profile->registered_province = SpanishIds::provinceForPostalCode($profile->registered_postal_code);
+            }
+            if ($profile->board_type !== 'mancomunados') {   // a second representative only signs with joint directors
+                foreach (array_filter(self::REPRESENTATIVE_INPUTS, fn (string $f): bool => str_starts_with($f, 'representative2_')) as $f) {
+                    $profile->{$f} = null;
+                }
+                $profile->representative2_name = null;
+            }
+        } else {
+            $profile->fill(['first_name' => $t($data['first_name']), 'last_name' => $t($data['last_name']), 'second_last_name' => $t($data['second_last_name'] ?? null)]);
+        }
         if (filled($data['iban'] ?? null)) {
             $profile->fill(['iban' => $data['iban'], 'iban_holder' => $t($data['iban_holder'] ?? null) ?? $fullName]);
         } elseif (filled($data['iban_holder'] ?? null) && filled($profile->iban)) {
@@ -296,11 +395,19 @@ final class OwnerIntakes
     private static function sign(OwnerIntake $intake): void
     {
         $party = $intake->party()->first();
-        $personType = OwnerProfile::query()->where('party_id', $party->getKey())->value('person_type') ?? 'fisica';
+        $profile = OwnerProfile::query()->where('party_id', $party->getKey())->first();
+        $personType = $profile?->person_type ?? 'fisica';
         $template = in_array($personType, self::PERSON_TYPES_OPEN, true) ? self::template($personType) : null;
         if ($template === null) {
             $intake->forceFill(['outcome' => 'sin_plantilla', 'outcome_detail' => null])->save();
             self::notifyTeam($intake, __('propietarios.formulario.aviso_sin_plantilla_titulo', ['name' => $party->name]), __('propietarios.formulario.aviso_sin_plantilla'));
+
+            return;
+        }
+        // Joint directors sign together: the form needs a second owner signer role («from» owner_2), else nothing is sent.
+        if ($profile?->board_type === 'mancomunados' && $personType === 'juridica' && collect((array) $template->roles)->where('from', 'owner_2')->isEmpty()) {
+            $intake->forceFill(['outcome' => 'sin_plantilla', 'outcome_detail' => 'mancomunados'])->save();
+            self::notifyTeam($intake, __('propietarios.formulario.aviso_sin_plantilla_titulo', ['name' => $party->name]), __('propietarios.formulario.aviso_mancomunados'));
 
             return;
         }
@@ -309,7 +416,7 @@ final class OwnerIntakes
             $instruction = $intake->instruction()->first();
             $ctx = Signing::context($party, $property, $instruction);
             // The owner signs at a distance: the signing code goes to the mobile they gave (SMS).
-            $ownerRoles = collect((array) $template->roles)->where('from', 'owner')->pluck('key')->all();
+            $ownerRoles = collect((array) $template->roles)->whereIn('from', ['owner', 'owner_2'])->pluck('key')->all();
             $signers = array_map(fn (array $s): array => in_array($s['role'], $ownerRoles, true) && filled($s['phone'])
                 ? ['require_phone_2fa' => true] + $s : $s, Signing::defaultSigners($template, $ctx, null));
             $request = Signing::make()->send([

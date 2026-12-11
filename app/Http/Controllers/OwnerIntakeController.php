@@ -6,7 +6,6 @@ namespace App\Http\Controllers;
 
 use App\Owners\OwnerIntake;
 use App\Owners\OwnerIntakes;
-use App\Owners\OwnerProfile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
@@ -43,9 +42,6 @@ final class OwnerIntakeController
         if (! $intake->validToken($request->input('_token')) || ! $this->sameOrigin($request)) {
             return $this->render(['estado' => 'pagina_caducada'], 419);
         }
-        if ($this->isCompany($intake)) {   // not yet: nothing is saved
-            return $this->form($intake, $codigo, [], [], 422);
-        }
         $input = $request->only(OwnerIntakes::FIELDS);
         $result = OwnerIntakes::submit($intake, $input, $request->ip(), $request->userAgent());
         if (! $result['ok']) {
@@ -60,20 +56,13 @@ final class OwnerIntakeController
     }
 
     /**
-     * A company file cannot use the form yet: the page says so, with CLARTO's contact.
-     *
      * @param  array<string, mixed>  $old
      * @param  list<string>  $problems
      */
     private function form(OwnerIntake $intake, string $codigo, array $old, array $problems, int $status): Response
     {
-        return $this->render(['estado' => $this->isCompany($intake) ? 'juridica' : 'activo', 'intake' => $intake, 'old' => $old, 'problems' => $problems,
+        return $this->render(['estado' => 'activo', 'intake' => $intake, 'old' => $old, 'problems' => $problems,
             'action' => '/alta/'.strtoupper($codigo), 'token' => $intake->formToken()], $status);
-    }
-
-    private function isCompany(OwnerIntake $intake): bool
-    {
-        return $intake->party_id !== null && OwnerProfile::query()->where('party_id', $intake->party_id)->value('person_type') === 'juridica';
     }
 
     /** A form POST from another site's page carries its Origin: refused. Absent or «null» (this page sends no referrer) is allowed: the token still applies. */
