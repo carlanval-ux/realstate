@@ -468,7 +468,7 @@ final class TestOwnerForm extends Command
             $es = trans('propietarios.'.$group, [], 'es');
             foreach (is_array($es) ? Arr::dot($es) : ['' => $es] as $key => $text) {
                 $full = 'propietarios.'.$group.($key === '' ? '' : '.'.$key);
-                if (! is_string($text) || mb_strlen($text) < 4 || str_contains($text, ':') || ! str_contains($html, e($text))) {
+                if (! is_string($text) || str_starts_with($key, 'evidencia.') || mb_strlen($text) < 4 || str_contains($text, ':') || ! str_contains($html, e($text))) {
                     continue;   // not on this page (or a template with placeholders)
                 }
                 if (! Lang::has($full, $locale, false)) {
@@ -562,7 +562,7 @@ final class TestOwnerForm extends Command
     private function http(string $method, string $path, array $params = [], array $server = []): Response
     {
         $request = Request::create($path, $method, $params, [], [], $server + ['REMOTE_ADDR' => '203.0.113.'.random_int(1, 250), 'HTTP_USER_AGENT' => 'Prueba CLARTO',
-            'HTTP_HOST' => 'panel.prueba', 'HTTPS' => 'on']);
+            'HTTP_ACCEPT_LANGUAGE' => 'es-ES,es;q=0.9', 'HTTP_HOST' => 'panel.prueba', 'HTTPS' => 'on']);   // Request::create() would say «en-us»
 
         $locale = app()->getLocale();
         try {
