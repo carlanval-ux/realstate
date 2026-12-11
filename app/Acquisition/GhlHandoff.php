@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Acquisition;
 
+use App\Support\Places;
 use App\Owners\OwnerProfile;
 use App\Owners\SpanishIds;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -17,7 +18,6 @@ use Liberu\RealEstate\Instructions\Models\Instruction;
 use Liberu\RealEstate\Parties\Application\CreateParty;
 use Liberu\RealEstate\Parties\Models\Party;
 use Liberu\RealEstate\Properties\Domain\PropertyStatus;
-use Liberu\RealEstate\Properties\Models\City;
 use Liberu\RealEstate\Properties\Models\District;
 use Liberu\RealEstate\Properties\Models\Property;
 use RuntimeException;
@@ -264,7 +264,7 @@ final class GhlHandoff extends Model
     /** @param array<string, ?string> $f */
     private static function draftProperty(Team $team, int $actor, array $f, self $handoff): Property
     {
-        $city = filled($f['municipio'] ?? null) ? City::query()->whereRaw('lower(name) = ?', [Str::lower($f['municipio'])])->first() : null;
+        $city = Places::city($f['municipio'] ?? null, $f['codigo_postal'] ?? null);   // found or created under the postcode's province
         $district = filled($f['zona'] ?? null) ? District::query()->whereRaw('lower(name) = ?', [Str::lower($f['zona'])])->first() : null;
 
         $property = new Property;
