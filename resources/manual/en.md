@@ -452,9 +452,10 @@ Every client record (owner, contact, tenant, occupant or traveller) and every ma
   direction (↗ sent, ↙ received), who sent it and its status (**Sent**, **Delivered**, **Read** or **Not sent** with the
   reason). The composer with the channel selector is at the bottom.
 
-**Contacts → Conversations** is the inbox: clients with their last message and **unread** count on the left, the
-conversation on the right. WhatsApp messages from numbers that belong to no client (or to several) wait in
-**Contacts → WhatsApp to link**, where you choose the client or dismiss them.
+**Contacts → Sent WhatsApp** is the log of the WhatsApp messages the panel sends (valuation reports, nurture, lead
+closing, weekly report, client record…): date and time, recipient, origin, text and status (**Error** with the
+reason, e.g. «Not on WhatsApp»), with filters by origin, status and dates. Incoming WhatsApp messages are handled in
+**GoHighLevel**.
 
 **Purpose**: service messages (viewings, payments, contracts, incidents, signatures) can always be sent;
 **commercial** ones only to clients who gave their **consent**. Each company sees only its own conversations.

@@ -23,8 +23,9 @@ use RuntimeException;
 
 /**
  * WhatsApp conversations of the team's line with its contacts (owners of won GHL opportunities and clients the
- * team already manages). GoHighLevel keeps acquisition: unknown numbers are never turned into contacts here,
- * they wait in the resolution queue.
+ * team already manages). GoHighLevel keeps acquisition and the inbound conversation: a message from a number that is
+ * not (or not unambiguously) a contact is stored without contact, for the GHL connector and the modules that read
+ * replies by phone (closing, nurture, requests). Nothing waits for the team to link it.
  *
  * Idempotency: an outgoing message is sent once per idempotency key (the send form's key, so a double click or a
  * retried request never sends twice); a webhook event is processed once per event id and a received message is
@@ -115,7 +116,7 @@ final class WhatsApp
             return null;
         }
 
-        [$partyId, $candidates] = self::match($line->team_id, $phone);
+        $partyId = self::match($line->team_id, $phone);
         $body = trim((string) ($payload['body'] ?? ''));
         $partner = WeeklyReports::partnerByPhone($line->team_id, $phone);   // internal: never a contact, never the queue
         $voice = $partner ? VoiceNotes::body($payload) : null;              // a partner's voice note, for the weekly-report agent
@@ -123,8 +124,7 @@ final class WhatsApp
         $message = Communication::query()->create(($partner ? WeeklyReports::inboundAttributes($line->team_id, $partner) : []) + [
             'team_id' => $line->team_id, 'channel' => 'whatsapp', 'direction' => Communication::IN, 'phone' => $phone, 'party_id' => $partyId,
             'body' => $voice ?? ($body !== '' ? $body : (($payload['hasMedia'] ?? false) ? '['.__('Attachment').']' : '['.__('Message without text').']')),
-            'status' => $partyId ? 'recibido' : Communication::UNLINKED,
-            'candidates' => $partyId ? null : $candidates,
+            'status' => 'recibido',
             'provider_id' => $wahaId, 'idempotency_key' => 'in:'.$line->team_id.':'.$wahaId,
             'reply_to' => self::messageId((array) ($payload['replyTo'] ?? [])),   // quoted message (Solicitudes links replies by it)
             'sent_at' => isset($payload['timestamp']) ? now()->setTimestamp((int) $payload['timestamp']) : now(),
@@ -138,20 +138,18 @@ final class WhatsApp
 
     /**
      * The contact a phone belongs to: the link the team confirmed (or created by sending), else the only contact
-     * with that number. Several (or none) → null plus the candidates for the resolution queue.
-     *
-     * @return array{0: ?int, 1: list<int>}
+     * with that number. Several (or none) → null.
      */
-    public static function match(int|string $teamId, string $phone): array
+    public static function match(int|string $teamId, string $phone): ?int
     {
         $linked = DB::table('clarto_whatsapp_links')->where('team_id', $teamId)->where('phone', $phone)->value('party_id');
         if ($linked !== null && Party::query()->whereKey($linked)->exists()) {
-            return [(int) $linked, []];
+            return (int) $linked;
         }
 
         $candidates = self::partiesWithPhone($teamId, $phone)->modelKeys();
 
-        return count($candidates) === 1 ? [(int) $candidates[0], []] : [null, array_map('intval', $candidates)];
+        return count($candidates) === 1 ? (int) $candidates[0] : null;
     }
 
     /** @return Collection<int, Party> */
@@ -161,23 +159,6 @@ final class WhatsApp
         // add a normalised, indexed column if contacts reach the tens of thousands.
         return Party::query()->forTeam($teamId)->whereNotNull('phone')->where('phone', '!=', '')
             ->get(['id', 'team_id', 'name', 'phone', 'type'])->filter(fn (Party $p): bool => Phone::e164($p->phone) === $phone)->values();
-    }
-
-    /** Resolution queue: this phone is this contact. Links the waiting messages and future ones. */
-    public static function link(int|string $teamId, string $phone, int $partyId): int
-    {
-        abort_unless(Party::query()->forTeam($teamId)->whereKey($partyId)->exists(), 404);
-        self::rememberLink($teamId, $phone, $partyId);
-
-        return Communication::query()->where('team_id', $teamId)->where('phone', $phone)->where('status', Communication::UNLINKED)
-            ->update(['party_id' => $partyId, 'status' => 'recibido', 'candidates' => null]);
-    }
-
-    /** Resolution queue: not a contact of the team (e.g. a lead still handled in GoHighLevel). */
-    public static function dismiss(int|string $teamId, string $phone): int
-    {
-        return Communication::query()->where('team_id', $teamId)->where('phone', $phone)->where('status', Communication::UNLINKED)
-            ->update(['status' => 'descartado']);
     }
 
     /** @return Collection<int, Communication> oldest first */

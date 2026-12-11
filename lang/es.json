@@ -857,6 +857,8 @@
     "Document generated in the panel": "Documento generado en el panel",
     "Text with {{field_key}} where each value goes; {{#field_key}}…{{/field_key}} only when that field has a value. In a document generated in the panel, \"# \" starts a heading and the signature fields are DocuSeal tags, e.g. {{Firma CLARTO;type=signature;role=CLARTO}}.": "Texto con {{clave_del_campo}} donde va cada valor; {{#clave_del_campo}}…{{/clave_del_campo}} solo sale si ese campo tiene valor. En un documento generado en el panel, «# » empieza un título y los campos de firma son etiquetas de DocuSeal, por ejemplo {{Firma CLARTO;type=signature;role=CLARTO}}.",
     "The document has no signature field for the role :role.": "El documento no tiene campo de firma para el rol :role.",
+    "The document has a signature field for :role: add that signer.": "El documento tiene un campo de firma para :role: añade ese firmante.",
+    "Only if the document carries their signature": "Opcional: solo si hay datos o el documento lleva su firma",
     "This document is for a collaborator: choose one.": "Este documento es para un colaborador: elige uno.",
     "This version is for another type of collaborator: use the one for :kind.": "Esta versión es para otro tipo de colaborador: usa la de :kind.",
     "Missing in the collaborator's file (complete it there): :fields": "Falta en la ficha del colaborador (complétalo allí): :fields",

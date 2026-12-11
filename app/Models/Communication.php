@@ -6,6 +6,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Liberu\RealEstate\Parties\Models\Party;
 
 /**
  * One communication with a client, whatever the channel (WhatsApp, SMS, e-mail) and whoever sent it (the team from
@@ -16,9 +18,6 @@ final class Communication extends Model
     public const IN = 'in';
 
     public const OUT = 'out';
-
-    /** Received from a phone that is not (or not unambiguously) a contact: waits in the resolution queue. */
-    public const UNLINKED = 'sin_vincular';
 
     /** channel => [label, heroicon, colour] */
     public const CHANNELS = [
@@ -38,7 +37,7 @@ final class Communication extends Model
 
     public const STATUSES = [
         'pendiente' => 'Sending…', 'enviado' => 'Sent', 'entregado' => 'Delivered', 'leido' => 'Read', 'error' => 'Not sent',
-        'recibido' => 'Received', self::UNLINKED => 'Pending link', 'descartado' => 'Dismissed',
+        'recibido' => 'Received',
     ];
 
     protected $table = 'clarto_communications';
@@ -53,6 +52,17 @@ final class Communication extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function party(): BelongsTo
+    {
+        return $this->belongsTo(Party::class, 'party_id');
+    }
+
+    /** The record the message belongs to (valuation request, collaborator, weekly update…), when there is one. */
+    public function related(): MorphTo
+    {
+        return $this->morphTo();
     }
 
     public function statusLabel(): string

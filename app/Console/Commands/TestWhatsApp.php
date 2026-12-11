@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Filament\Communications\CommunicationsUi;
+use App\Filament\Pages\WhatsAppSentLog;
 use App\Models\WhatsAppLine;
 use App\Models\Communication;
+use App\Models\User;
 use App\WhatsApp\Phone;
 use App\WhatsApp\Waha;
 use App\WhatsApp\WhatsApp;
@@ -14,6 +16,7 @@ use Illuminate\Console\Command;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -128,18 +131,14 @@ final class TestWhatsApp extends Command
         $this->check('webhook duplicado (mismo evento y otro evento del mismo mensaje): sin duplicados',
             json_decode((string) $r1->getContent(), true)['estado'] === 'duplicado' && $r2->getStatusCode() === 200 && Communication::query()->count() === $count);
 
-        // 5. Ambiguous phone → resolution queue.
+        // 5. Ambiguous or unknown phone: stored without contact for GoHighLevel and the modules; no queue, no new contact.
         $amb = $this->inbound('34611000333@c.us', '¿Quién me escribe?');
         $amsg = Communication::query()->where('provider_id', $amb['payload']['id'])->first();
-        $this->check('teléfono de dos contactos: a la cola de resolución con ambos candidatos',
-            $amsg?->party_id === null && $amsg->status === Communication::UNLINKED && collect($amsg->candidates)->sort()->values()->all() === collect([$bea->getKey(), $carla->getKey()])->sort()->values()->all());
+        $this->check('teléfono de dos contactos: se guarda como recibido, sin contacto ni candidatos (no hay cola «por vincular»)',
+            $amsg?->party_id === null && $amsg->status === 'recibido' && $amsg->candidates === null);
         $unknown = $this->inbound('34699999999@c.us', 'Vi su anuncio');
-        $this->check('número desconocido: a la cola, sin crear contactos (la captación sigue en GHL)',
-            Communication::query()->where('provider_id', $unknown['payload']['id'])->value('status') === Communication::UNLINKED && Party::query()->where('phone', 'like', '%699999999%')->doesntExist());
-        $linked = WhatsApp::link($team->getKey(), '+34611000333', (int) $carla->getKey());
-        $next = $this->inbound('34611000333@c.us', 'Soy Carla');
-        $this->check('resuelto por el equipo: mensajes vinculados y los siguientes llegan a Carla',
-            $linked === 1 && $amsg->refresh()->party_id === $carla->getKey() && Communication::query()->where('provider_id', $next['payload']['id'])->value('party_id') === $carla->getKey());
+        $this->check('número desconocido: recibido, sin crear contactos (la conversación sigue en GHL)',
+            Communication::query()->where('provider_id', $unknown['payload']['id'])->value('status') === 'recibido' && Party::query()->where('phone', 'like', '%699999999%')->doesntExist());
 
         // 6. Disconnect, then reconnect.
         $waha->logout($line->session);
@@ -157,6 +156,36 @@ final class TestWhatsApp extends Command
         $this->webhook(['id' => 'evt_'.Str::ulid(), 'event' => 'session.status', 'session' => 'default', 'me' => ['id' => '34960000000@c.us'], 'payload' => ['status' => 'WORKING']]);
         $after = WhatsApp::send($ana, '+34600111222', 'De nuevo conectados', (string) Str::uuid(), $actor);
         $this->check('tras reconectar: se envía de nuevo', $after->status === 'enviado' && count($this->waha['sent']) === 2);
+
+        // 7. Writing from Carla's record links her number: her replies reach her even though Bea shares it.
+        WhatsApp::send($carla, '+34611000333', 'Hola Carla, te escribimos de prueba.', (string) Str::uuid(), $actor);
+        $next = $this->inbound('34611000333@c.us', 'Soy Carla');
+        $this->check('tras escribir desde la ficha de Carla, sus respuestas llegan a Carla', Communication::query()->where('provider_id', $next['payload']['id'])->value('party_id') === $carla->getKey());
+
+        // 8. «WhatsApp enviados»: the outbox of the panel; «WhatsApp por vincular» no longer exists.
+        $dani = Party::query()->create(['team_id' => $team->getKey(), 'created_by' => $actor, 'type' => 'buyer', 'name' => 'Dani Prueba Ficticia', 'phone' => '655 000 000']);
+        $noWa = false;
+        try {
+            WhatsApp::send($dani, '655000000', 'Hola Dani, prueba sin WhatsApp.', (string) Str::uuid(), $actor);
+        } catch (RuntimeException) {
+            $noWa = Communication::query()->where('party_id', $dani->getKey())->value('status') === 'error';
+        }
+        $this->check('número sin WhatsApp: queda registrado como error', $noWa);
+        $user = User::query()->findOrFail($actor);
+        $user->forceFill(['current_team_id' => $team->getKey()])->save();
+        Auth::forgetGuards();
+        Auth::guard('web')->setUser($user);
+        setPermissionsTeamId($team->getKey());
+        $url = WhatsAppSentLog::getUrl(panel: 'admin', tenant: $team);
+        $html = (string) ($page = app(Kernel::class)->handle(Request::create($url, 'GET')))->getContent();
+        $expected = ['WhatsApp enviados', 'Ana Prueba Ficticia', '+34600111222', 'Ficha del cliente', 'Hola Ana, le escribimos de prueba.', 'Entregado', 'Dani Prueba Ficticia', 'No tiene WhatsApp'];
+        $missing = array_values(array_filter($expected, fn (string $s): bool => ! str_contains($html, e($s))));
+        $this->check('«WhatsApp enviados»: fecha, destinatario, origen, texto y estado (error con motivo)'.($missing ? ' → falta: '.implode(' | ', $missing) : ''),
+            $page->getStatusCode() === 200 && $missing === []);
+        $this->check('«WhatsApp enviados»: no muestra los recibidos', ! str_contains($html, e('Vi su anuncio')) && ! str_contains($html, e('Soy Carla')));
+        $this->check('«WhatsApp por vincular» ya no existe (404)', app(Kernel::class)->handle(Request::create(str_replace('whatsapp-enviados', 'whatsapp-por-vincular', $url), 'GET'))->getStatusCode() === 404);
+        $this->check('«Conversaciones» ya no existe (404): lo entrante vive en GoHighLevel', app(Kernel::class)->handle(Request::create(str_replace('whatsapp-enviados', 'conversaciones', $url), 'GET'))->getStatusCode() === 404);
+        Auth::forgetGuards();
     }
 
     /** WAHA simulated: keeps whether the session exists, its status and what was sent. */
@@ -198,11 +227,13 @@ final class TestWhatsApp extends Command
                     : Http::response(['message' => 'not scanning'], 422),
                 $request->method() === 'POST' && $path === '/api/sendText' => $this->waha['status'] !== 'WORKING'
                     ? Http::response(['message' => 'session not working'], 422)
-                    : (function () use ($request) {
-                        $this->waha['sent'][] = $request->data();
+                    : (($request->data()['chatId'] ?? '') === '34655000000@c.us'
+                        ? Http::response('2 UNKNOWN: recipient is not on WhatsApp', 500)
+                        : (function () use ($request) {
+                            $this->waha['sent'][] = $request->data();
 
-                        return Http::response(['id' => 'true_'.$request->data()['chatId'].'_'.Str::upper(Str::random(20)), 'body' => $request->data()['text']], 201);
-                    })(),
+                            return Http::response(['id' => 'true_'.$request->data()['chatId'].'_'.Str::upper(Str::random(20)), 'body' => $request->data()['text']], 201);
+                        })()),
                 default => Http::response(['message' => 'unexpected '.$request->method().' '.$path], 500),
             };
         });

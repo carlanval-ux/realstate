@@ -23,7 +23,7 @@ pida al administrador que le envíe otro.
 **Idioma.** Arriba a la derecha está el selector **ES / EN / TR**. El panel recuerda el idioma de cada usuario.
 
 **El menú.** A la izquierda: **Venta y alquiler** (Inmuebles, Anuncios, Visitas, Ofertas, Albaranes, alquileres,
-solicitudes, correo entrante…), **Contactos** (Propietarios, Colaboradores, Conversaciones, valoraciones…),
+solicitudes, correo entrante…), **Contactos** (Propietarios, Colaboradores, WhatsApp enviados, valoraciones…),
 **Encargos y documentos** (Formularios y Firmas), **Marketing y portales**, **Procesos y conocimiento**,
 **Organización** (usuarios y roles) y **Ajustes de la plataforma** (solo administradores). Cada persona ve solo lo que
 su rol y las funciones activadas permiten. El icono de la parte superior izquierda pliega el menú.
@@ -1149,9 +1149,10 @@ Cada ficha de cliente (propietario, contacto, inquilino, ocupante o viajero) y c
   mensaje muestra el canal, la dirección (↗ enviado, ↙ recibido), quién lo envió y su estado (**Enviado**,
   **Entregado**, **Leído** o **No enviado** con el motivo). Abajo está el cuadro para escribir con el selector de canal.
 
-**Contactos → Conversaciones** es la bandeja de entrada: a la izquierda los clientes con su último mensaje y los
-**no leídos**; a la derecha la conversación. Los WhatsApp de números que no son de ningún cliente (o de varios) esperan
-en **Contactos → WhatsApp por vincular**, donde se elige el cliente o se descarta.
+**Contactos → WhatsApp enviados** es el registro de los WhatsApp que envía el panel (informes de valoración, nutrición,
+cierre de leads, informe semanal, ficha del cliente…): fecha y hora, destinatario, origen, texto y estado (**Error** con
+el motivo, p. ej. «No tiene WhatsApp»), con filtros por origen, estado y fechas. Los WhatsApp que llegan se atienden en
+**GoHighLevel**.
 
 **Finalidad**: los mensajes de servicio (visitas, cobros, contratos, incidencias, firmas) se pueden enviar siempre;
 los **comerciales** solo a clientes que hayan dado su **consentimiento**. Cada empresa ve solo sus conversaciones.

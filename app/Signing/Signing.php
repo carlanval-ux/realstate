@@ -224,7 +224,9 @@ final class Signing
 
         $ownerSigners = (array) ($context['propietario']['firmantes'] ?? []);
 
-        return array_map(function (array $role) use ($party, $c, $user, $ownerSigners): array {
+        // An optional role (e.g. the second joint administrator) is left out when its file has no one for it: it is
+        // added by hand only when the document carries its signature (checked on sending).
+        return array_values(array_filter(array_map(function (array $role) use ($party, $c, $user, $ownerSigners): ?array {
             $signer = match ($role['from'] ?? '') {
                 'owner' => $ownerSigners['owner'] ?? ['name' => $party?->name, 'email' => $party?->email, 'phone' => $party?->phone],
                 'owner_2' => $ownerSigners['owner_2'] ?? ['name' => null, 'email' => null, 'phone' => null],
@@ -234,9 +236,12 @@ final class Signing
                     : ['name' => $user?->name, 'email' => $user?->email, 'phone' => null],
                 default => ['name' => null, 'email' => null, 'phone' => null],
             };
+            if (($role['optional'] ?? false) && blank($signer['name'] ?? null)) {
+                return null;
+            }
 
             return ['role' => $role['key'], 'require_phone_2fa' => ($role['from'] ?? '') === 'collaborator' && self::phone($signer['phone']) !== null] + $signer;
-        }, $roles);
+        }, $roles)));
     }
 
     /** The document as it will be sent: the uploaded PDF, the template's PDF, or the template text with the values. */
@@ -307,10 +312,14 @@ final class Signing
             throw new SigningFailed(__('The signature provider cannot deliver an advanced signature in this environment (only DocuSeal EU, production).'));
         }
         $signers = $this->signers($input['signers'] ?? [], $template);
+        // Checked on the document as it will be sent: an optional part ({{#key}}…{{/key}}) may carry a signature,
+        // e.g. the second joint administrator's, which is only there when that field has a value.
+        $labels = collect((array) $template?->fields)->pluck('label', 'key')->all();
         if ($template?->source === 'panel') {
-            self::ensureSignatureTags((string) $template->body, $signers);
+            self::ensureSignatureTags((string) preg_replace_callback('/\{\{#([a-zA-Z0-9_]+)\}\}(.*?)\{\{\/\1\}\}/s',
+                fn (array $m): string => filled($values[$m[1]] ?? null) ? $m[2] : '', (string) $template->body), $signers);
         } elseif ($template?->source === 'docx') {
-            self::ensureSignatureTags(DocxPdf::text((string) Storage::disk(config('firma.disk'))->get((string) $template->pdf_path)), $signers);
+            self::ensureSignatureTags(DocxPdf::text(DocxPdf::fill((string) Storage::disk(config('firma.disk'))->get((string) $template->pdf_path), $values, $labels, [])), $signers);
         }
         if ($this->provider->name() === 'docuseal' && $this->provider->environment() === 'sandbox') {
             self::ensureFictitious($signers);
@@ -799,6 +808,13 @@ final class Signing
         foreach ($signers as $s) {
             if (! in_array($s['provider_role'] ?: $s['role'], $roles, true)) {
                 throw new SigningFailed(__('The document has no signature field for the role :role.', ['role' => $s['provider_role'] ?: $s['role']]));
+            }
+        }
+        // …and every signature field needs its signer, or the document could never be completed.
+        $sent = array_map(fn (array $s): string => (string) ($s['provider_role'] ?: $s['role']), $signers);
+        foreach (array_unique(array_filter($roles)) as $role) {
+            if (! in_array($role, $sent, true)) {
+                throw new SigningFailed(__('The document has a signature field for :role: add that signer.', ['role' => $role]));
             }
         }
     }

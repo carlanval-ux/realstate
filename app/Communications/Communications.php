@@ -136,7 +136,7 @@ final class Communications
     public static function partyFor(int|string $teamId, ?string $phone, ?string $email = null): ?int
     {
         if ($phone !== null) {
-            [$partyId] = WhatsApp::match($teamId, $phone);
+            $partyId = WhatsApp::match($teamId, $phone);
             if ($partyId !== null) {
                 return $partyId;
             }
@@ -161,30 +161,6 @@ final class Communications
     {
         Communication::query()->where('team_id', $party->team_id)->where('party_id', $party->getKey())
             ->where('direction', Communication::IN)->whereNull('read_at')->update(['read_at' => now()]);
-    }
-
-    /**
-     * Inbox: the team's clients with communications, most recent first, with their last message and unread count.
-     *
-     * @return Collection<int, Communication> each with party_name and unread
-     */
-    public static function inbox(int|string $teamId, ?string $search = null, int $limit = 100): Collection
-    {
-        $last = Communication::query()->selectRaw('party_id, max(id) as last_id, sum(case when direction = ? and read_at is null then 1 else 0 end) as unread', [Communication::IN])
-            ->where('team_id', $teamId)->whereNotNull('party_id')->groupBy('party_id');
-
-        return Communication::query()
-            ->joinSub($last, 'l', 'l.last_id', '=', 'clarto_communications.id')
-            ->join('real_estate_parties as p', 'p.id', '=', 'l.party_id')
-            ->where('p.team_id', $teamId)->whereNull('p.deleted_at')
-            ->when(filled($search), fn ($q) => $q->where(fn ($q) => $q->where('p.name', 'like', '%'.$search.'%')->orWhere('p.phone', 'like', '%'.$search.'%')->orWhere('p.email', 'like', '%'.$search.'%')))
-            ->orderByDesc('l.last_id')->limit($limit)
-            ->get(['clarto_communications.*', 'l.unread', 'p.name as party_name']);
-    }
-
-    public static function unreadCount(int|string $teamId): int
-    {
-        return Communication::query()->where('team_id', $teamId)->whereNotNull('party_id')->where('direction', Communication::IN)->whereNull('read_at')->count();
     }
 
     /** System e-mails (signature requests, notices…) to a client's address are logged on the client: subject only. */

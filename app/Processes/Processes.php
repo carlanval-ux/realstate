@@ -195,6 +195,18 @@ final class Processes
         self::event($draft->process, $draft, $by, 'enviado_revision');
     }
 
+    /** Submit; when $by may publish it (an administrator's own submission is the approval), publish it at once. Returns true if published. */
+    public static function submitOrPublish(User $by, ProcessVersion $draft): bool
+    {
+        self::submit($by, $draft);
+        if (! ProcessAccess::canPublish($by, $draft = $draft->fresh())) {
+            return false;
+        }
+        self::publish($by, $draft);
+
+        return true;
+    }
+
     /** Back to draft by whoever sent it, the owner or an administrator. */
     public static function withdraw(User $by, ProcessVersion $version): void
     {

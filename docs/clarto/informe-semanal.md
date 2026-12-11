@@ -32,10 +32,10 @@ semanal*:
 - El programador lo comprueba cada cinco minutos y lo envía **una sola vez por semana**, el día y desde la hora
   configurados (si el servidor estaba parado a esa hora, sale al arrancar, si sigue siendo ese día).
 - Solo se envía a los socios que aún no han enviado sus novedades.
-- El correo sale por el buzón del panel y el WhatsApp por la **línea de la empresa (WAHA)**, la misma de
-  «Conversaciones». Los dos quedan en el registro de Comunicaciones con origen `informe-semanal` (sin contacto de
+- El correo sale por el buzón del panel y el WhatsApp por la **línea de la empresa (WAHA)**, la misma que
+  usa el panel. Los dos quedan en el registro de Comunicaciones con origen `informe-semanal` (sin contacto de
   cliente).
-- **Si un socio contesta por WhatsApp**, su mensaje no va a «WhatsApp por vincular» ni a GoHighLevel (el conector
+- **Si un socio contesta por WhatsApp**, su mensaje no va a GoHighLevel (el conector
   pregunta a Liberu y los socios cuentan como excluidos, igual que los colaboradores). Se guarda en Comunicaciones con
   origen `informe-semanal`, en sus novedades de esa semana, y el panel común lo enseña: columna «WhatsApp recibidos» y
   botón *Ver*. Con *Rellenar por WhatsApp* encendido, además, el panel le contesta y le pregunta los seis pasos
