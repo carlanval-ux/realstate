@@ -265,8 +265,11 @@ final class TestOwnerForm extends Command
         $this->check('el link de registro abre el formulario vacío (sin datos de nadie) y pide renta e IBAN', str_contains($regHtml, 'name="first_name" value=""')
             && ! str_contains($regHtml, 'Lucía') && str_contains($regHtml, 'name="rent_mode"') && preg_match('/name="iban"[^>]*required/', $regHtml) === 1);
 
-        $left = [...$this->untranslated((string) $this->http('GET', $regPath.'?lang=en')->getContent(), 'en'),
-            ...$this->untranslated((string) $this->http('GET', $regPath.'?lang=tr')->getContent(), 'tr')];
+        $pages = ['es' => $regHtml, 'en' => (string) $this->http('GET', $regPath.'?lang=en')->getContent(), 'tr' => (string) $this->http('GET', $regPath.'?lang=tr')->getContent()];
+        $this->check('bajo la referencia catastral: dónde encontrarla y enlace a la consulta del Catastro (pestaña nueva) en ES/EN/TR', collect($pages)->every(fn (string $page, string $l): bool
+            => str_contains($page, 'href="'.OwnerIntakes::CATASTRO_URL.'" target="_blank" rel="noopener noreferrer">'.e(trans('propietarios.formulario.catastro_enlace', [], $l)).'</a>')
+            && str_contains($page, e(trans('propietarios.formulario.catastro_pasos', [], $l))) && str_contains($page, e(trans('propietarios.cadastral_reference_help', [], $l)))));
+        $left = [...$this->untranslated($pages['en'], 'en'), ...$this->untranslated($pages['tr'], 'tr')];
         $this->check('ningún texto de la página queda en castellano (ni sin traducir) en EN ni en TR', $left === [], implode(', ', $left));
 
         $mario = ['person_type' => 'fisica', 'tax_id_type' => 'nie', 'tax_id' => 'X1234567L', 'first_name' => 'Mario', 'last_name' => 'Ficticio', 'second_last_name' => 'Segundo',
