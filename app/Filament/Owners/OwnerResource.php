@@ -182,7 +182,7 @@ final class OwnerResource extends Resource
                             TextInput::make('privacy_consent_version')->label(__('propietarios.fields.consent_version'))->maxLength(20)
                                 ->requiredWith('privacy_consent_at')->default(OwnerProfile::CONSENT_VERSION),
                             Select::make('consent_source')->label(__('propietarios.fields.consent_source'))
-                                ->options(self::options(['web', 'ghl', 'papel', 'email', 'telefono'], 'propietarios.consent_sources.')),
+                                ->options(self::options(['web', 'formulario', 'ghl', 'papel', 'email', 'telefono'], 'propietarios.consent_sources.')),
                             DateTimePicker::make('marketing_consent_at')->label(__('propietarios.fields.marketing_consent_at'))->seconds(false)
                                 ->helperText(__('propietarios.marketing_help')),
                             TextInput::make('marketing_consent_version')->label(__('propietarios.fields.consent_version'))->maxLength(20)

@@ -13,6 +13,7 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Model;
+use Liberu\RealEstate\Instructions\Models\Instruction;
 
 /** "Signatures" tab of the property form and of the owner 360 page: documents sent for signature and a button to prepare one. */
 final class SignatureRequestsTab
@@ -35,9 +36,23 @@ final class SignatureRequestsTab
                 Html::make(fn (?Model $record): string => $record ? self::table($column, $record) : ''),
                 Actions::make([
                     Action::make('prepare_signature_'.$param)->label(__('Prepare document for signature'))->icon('heroicon-m-paper-airplane')
-                        ->url(fn (?Model $record): ?string => $record ? SendForSignature::getUrl([$param => $record->getKey()]) : null),
+                        ->url(fn (?Model $record): ?string => $record ? SendForSignature::getUrl([$param => $record->getKey()] + self::owner($param, $record)) : null),
                 ]),
             ]);
+    }
+
+    /**
+     * From a property, its owner too (the latest mandate's party), so the document opens with both.
+     *
+     * @return array<string, int>
+     */
+    private static function owner(string $param, Model $record): array
+    {
+        $party = $param === 'inmueble'
+            ? Instruction::query()->where('property_id', $record->getKey())->whereNotNull('party_id')->latest('id')->value('party_id')
+            : null;
+
+        return $party !== null ? ['propietario' => (int) $party] : [];
     }
 
     private static function table(string $column, Model $record): string

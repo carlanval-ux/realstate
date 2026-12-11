@@ -117,6 +117,25 @@ final class OwnerProfile extends Model
         return self::canSeeSensitive() ? SpanishIds::formatIban($this->iban) : SpanishIds::maskIban($this->iban);
     }
 
+    /** «Calle Mayor 1, 46500 Sagunto, Valencia/València» (+ country when not ES) of the fiscal or postal address, or null. */
+    public function addressLine(string $prefix): ?string
+    {
+        $line = implode(', ', array_filter([
+            $this->{$prefix.'_address'},
+            trim($this->{$prefix.'_postal_code'}.' '.$this->{$prefix.'_city'}),
+            $this->{$prefix.'_province'},
+            filled($this->{$prefix.'_country'}) && $this->{$prefix.'_country'} !== 'ES' ? $this->{$prefix.'_country'} : null,
+        ]));
+
+        return $line !== '' ? $line : null;
+    }
+
+    /** Where to write to the owner: the postal address when it differs from the fiscal one, else the fiscal one. */
+    public function noticeAddressLine(): ?string
+    {
+        return ($this->postal_same_as_fiscal ?? true) ? $this->addressLine('fiscal') : ($this->addressLine('postal') ?? $this->addressLine('fiscal'));
+    }
+
     /** Owner code, like CRM001's "CL-000001". */
     public function code(): ?string
     {

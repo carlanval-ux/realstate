@@ -1,0 +1,366 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Owners;
+
+use App\Filament\Owners\OwnerPropertyAction;
+use App\Filament\Owners\OwnerResource;
+use App\Filament\Pages\SendForSignature;
+use App\Models\PropertyTerms;
+use App\Models\User;
+use App\Signing\FormTemplate;
+use App\Signing\Signing;
+use App\Signing\SigningFailed;
+use App\Support\StatusLabel;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Liberu\Foundation\Organizations\Models\Team;
+use Liberu\RealEstate\Instructions\Models\Instruction;
+use Liberu\RealEstate\Parties\Application\CreateParty;
+use Liberu\RealEstate\Properties\Models\City;
+use Liberu\RealEstate\Properties\Models\Property;
+use Throwable;
+
+/**
+ * «Formulario del propietario»: what the owner fills in through their short link, and what happens on sending: with a
+ * «Link de registro» their file is created (marked for review), otherwise it is updated; the property (a new one is a
+ * draft for the team to complete) and its mandate are updated too, every change recorded in the owner's history; the
+ * privacy consent and the pre-contract withdrawal information are recorded, and the owner contract for a natural person
+ * goes out for signature. With no active form nothing is sent: the request is left ready and the team is told.
+ *
+ * One page and one form for both kinds of owner: person_type is already the final selector, but only «fisica» can be
+ * sent for now (the company fields come next).
+ */
+final class OwnerIntakes
+{
+    /** Key (prefix) of the owner contract in «Formularios»: «contrato-propietario…»; the company one, «contrato-propietario-juridica…». */
+    public const TEMPLATE_KEY = 'contrato-propietario';
+
+    public const PRIVACY_URL = 'https://clarto.es/privacidad';
+
+    /** Person types the form accepts today (the selector shows both). */
+    public const PERSON_TYPES_OPEN = ['fisica'];
+
+    /** Document types of a natural person. */
+    public const PERSON_ID_TYPES = ['nif', 'nie', 'passport'];
+
+    /** Property types an owner can choose (the panel has more; the team adjusts them in the property). */
+    public const PROPERTY_TYPES = ['apartment', 'house', 'townhouse', 'villa', 'parking', 'storage', 'commercial', 'land'];
+
+    /** ponytail: a short list of countries for the fiscal address; add more here when an owner needs one. */
+    public const COUNTRIES = ['ES', 'PT', 'FR', 'IT', 'DE', 'GB', 'IE', 'NL', 'BE', 'CH', 'AT', 'SE', 'NO', 'DK', 'FI', 'PL', 'RO', 'BG', 'UA', 'RU',
+        'US', 'MX', 'AR', 'CO', 'VE', 'EC', 'PE', 'CL', 'UY', 'CU', 'DO', 'BR', 'MA', 'DZ', 'CN'];
+
+    /** Fields the form sends (the controller takes only these). */
+    public const FIELDS = ['person_type', 'tax_id_type', 'tax_id', 'first_name', 'last_name', 'second_last_name', 'phone', 'email',
+        'fiscal_address', 'fiscal_postal_code', 'fiscal_city', 'fiscal_province', 'fiscal_country',
+        'property_type', 'property_address', 'property_postal_code', 'property_city', 'cadastral_reference',
+        'rent_mode', 'rent_fixed', 'rent_min', 'rent_max', 'expenses_included', 'iban', 'iban_holder', 'notes', 'privacy', 'early_start'];
+
+    /** @return array<string, string> code => name in Spanish («España») */
+    public static function countries(): array
+    {
+        return collect(self::COUNTRIES)->mapWithKeys(fn (string $c): array => [$c => (string) self::countryName($c)])->all();
+    }
+
+    public static function countryName(?string $code): ?string
+    {
+        return blank($code) ? null : (\Locale::getDisplayRegion('-'.strtoupper((string) $code), 'es') ?: strtoupper((string) $code));
+    }
+
+    /** @return array<string, string> */
+    public static function propertyTypes(): array
+    {
+        return collect(self::PROPERTY_TYPES)->mapWithKeys(fn (string $k): array => [$k => StatusLabel::propertyType($k, Property::TYPES[$k] ?? $k)])->all();
+    }
+
+    /**
+     * What the form shows on opening: what the panel already knows of this owner, for them to check. Never the team's
+     * notes nor the IBAN in clear (only masked, in «iban_masked»).
+     *
+     * @return array<string, mixed>
+     */
+    public static function defaults(OwnerIntake $intake): array
+    {
+        $party = $intake->party;
+        $profile = $party ? OwnerProfile::query()->where('party_id', $party->getKey())->first() : null;
+        $property = $intake->property;
+        $terms = $property?->clartoTerms;
+        $name = trim(implode(' ', array_filter([$profile?->first_name, $profile?->last_name, $profile?->second_last_name])));
+
+        return array_filter([
+            'person_type' => $profile?->person_type ?? 'fisica',
+            'tax_id_type' => in_array($profile?->tax_id_type, self::PERSON_ID_TYPES, true) ? $profile->tax_id_type : 'nif',
+            'tax_id' => $profile?->tax_id, 'first_name' => $profile?->first_name, 'last_name' => $profile?->last_name, 'second_last_name' => $profile?->second_last_name,
+            'phone' => $party?->phone, 'email' => $party?->email,
+            'fiscal_address' => $profile?->fiscal_address, 'fiscal_postal_code' => $profile?->fiscal_postal_code, 'fiscal_city' => $profile?->fiscal_city,
+            'fiscal_province' => $profile?->fiscal_province, 'fiscal_country' => $profile?->fiscal_country ?: 'ES',
+            'property_type' => in_array($property?->property_type, self::PROPERTY_TYPES, true) ? $property->property_type : null,
+            'property_address' => $property?->address, 'property_postal_code' => $property?->postal_code, 'property_city' => $property?->city?->name,
+            'cadastral_reference' => $terms?->cadastral_reference, 'expenses_included' => $terms?->expenses_included,
+            'iban_holder' => $profile?->iban_holder ?: ($name !== '' ? $name : null),
+            'iban_masked' => SpanishIds::maskIban($profile?->iban),
+        ], fn ($v): bool => filled($v));
+    }
+
+    /** CLARTO already set the rent of this property: the owner is not asked for it. */
+    public static function rentAlreadySet(OwnerIntake $intake): bool
+    {
+        return filled($intake->property?->clartoTerms?->rent_mode);
+    }
+
+    public static function hasIban(OwnerIntake $intake): bool
+    {
+        return $intake->party_id !== null && filled(OwnerProfile::query()->where('party_id', $intake->party_id)->value('iban'));
+    }
+
+    /**
+     * Validates and applies a sending. On errors nothing changes except the failed-attempts counter.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array{ok: bool, errors: list<string>}
+     */
+    public static function submit(OwnerIntake $intake, array $input, ?string $ip = null, ?string $userAgent = null): array
+    {
+        return Cache::lock('propietario-formulario:'.$intake->getKey(), 60)->block(20, function () use ($intake, $input, $ip, $userAgent): array {
+            $intake->refresh();
+            if ($intake->state() !== 'activo') {
+                return ['ok' => false, 'errors' => [__('propietarios.formulario.estado_'.$intake->state())]];
+            }
+            $validator = Validator::make($input, self::rules($intake, $input), [], self::attributes());
+            if ($validator->fails()) {
+                $intake->increment('failed_attempts');
+
+                return ['ok' => false, 'errors' => $validator->errors()->all()];
+            }
+            $data = $validator->validated();
+
+            DB::transaction(fn () => self::apply($intake, $data, $ip, $userAgent));
+            self::sign($intake->refresh());
+
+            return ['ok' => true, 'errors' => []];
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    private static function rules(OwnerIntake $intake, array $input): array
+    {
+        $rentSet = self::rentAlreadySet($intake);
+        $spain = strtoupper((string) ($input['fiscal_country'] ?? 'ES')) === 'ES';
+        // A document already on another owner's file of the team (unique): the team has to look at it, not the form.
+        $taken = fn ($v): bool => ! OwnerProfile::query()->where('team_id', $intake->team_id)
+            ->when($intake->party_id !== null, fn ($q) => $q->where('party_id', '!=', $intake->party_id))
+            ->where('tax_id', SpanishIds::normalize($v))->exists();
+        $check = fn (callable $valid, string $message): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($valid, $message): void {
+            if (filled($value) && ! $valid($value)) {
+                $fail(__($message));
+            }
+        };
+        $spanishPostcode = $check(fn ($v): bool => SpanishIds::provinceForPostalCode($v) !== null, 'propietarios.validation.postal_code');
+        $money = ['numeric', 'min:1', 'max:99999999'];
+
+        return [
+            'person_type' => ['required', 'in:'.implode(',', self::PERSON_TYPES_OPEN)],
+            'tax_id_type' => ['required', 'in:'.implode(',', self::PERSON_ID_TYPES)],
+            'tax_id' => ['required', 'string', 'max:20',
+                $check(fn ($v): bool => SpanishIds::isValidId((string) ($input['tax_id_type'] ?? ''), $v), 'propietarios.formulario.documento_invalido'),
+                $check($taken, 'propietarios.formulario.nif_otro')],
+            'first_name' => ['required', 'string', 'max:200'],
+            'last_name' => ['required', 'string', 'max:200'],
+            'second_last_name' => ['nullable', 'string', 'max:200'],
+            'phone' => ['required', 'string', 'max:30', $check([SpanishIds::class, 'isValidPhone'], 'propietarios.validation.phone')],
+            'email' => ['required', 'string', 'max:255', $check([SpanishIds::class, 'isValidEmail'], 'propietarios.validation.email')],
+            'fiscal_address' => ['required', 'string', 'max:255'],
+            'fiscal_postal_code' => $spain ? ['required', 'string', $spanishPostcode] : ['required', 'string', 'max:12'],
+            'fiscal_city' => ['required', 'string', 'max:120'],
+            'fiscal_province' => $spain ? ['nullable', 'string', 'max:120'] : ['required', 'string', 'max:120'],
+            'fiscal_country' => ['required', 'in:'.implode(',', self::COUNTRIES)],
+            'property_type' => ['required', 'in:'.implode(',', self::PROPERTY_TYPES)],
+            'property_address' => ['required', 'string', 'max:255'],
+            'property_postal_code' => ['required', 'string', $spanishPostcode],
+            'property_city' => ['required', 'string', 'max:120'],
+            'cadastral_reference' => ['required', 'string', 'max:30', $check([PropertyTerms::class, 'isValidCadastral'], 'propietarios.validation.cadastral_reference')],
+            'rent_mode' => $rentSet ? ['prohibited'] : ['required', 'in:'.implode(',', PropertyTerms::RENT_MODES)],
+            'rent_fixed' => $rentSet ? ['prohibited'] : ['nullable', 'required_if:rent_mode,fija', ...$money],
+            'rent_min' => $rentSet ? ['prohibited'] : ['nullable', 'required_if:rent_mode,negociable', ...$money, 'lte:rent_max'],
+            'rent_max' => $rentSet ? ['prohibited'] : ['nullable', 'required_if:rent_mode,negociable', ...$money],
+            'expenses_included' => ['required', 'string', 'max:500'],
+            // Where the future tenant pays the owner: asked once; with one already on file, blank keeps it.
+            'iban' => [self::hasIban($intake) ? 'nullable' : 'required', 'string', 'max:42', $check([SpanishIds::class, 'isValidIban'], 'propietarios.validation.iban')],
+            'iban_holder' => ['nullable', 'string', 'max:200'],   // blank: the owner
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'privacy' => ['accepted'],
+            'early_start' => ['nullable', 'boolean'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    private static function attributes(): array
+    {
+        return collect(self::FIELDS)->mapWithKeys(fn (string $f): array => [$f => '«'.__('propietarios.formulario.campo.'.$f).'»'])->all();
+    }
+
+    /** @param array<string, mixed> $data */
+    private static function apply(OwnerIntake $intake, array $data, ?string $ip, ?string $userAgent): void
+    {
+        $changed = [];
+        $track = function (string $prefix, Model $model) use (&$changed): void {
+            foreach (array_keys($model->getDirty()) as $field) {
+                if (! in_array($field, ['updated_at', 'created_at', 'property_id', 'team_id'], true)) {
+                    $changed[] = $prefix.'.'.$field;
+                }
+            }
+            $model->save();
+        };
+        $t = fn (?string $v): ?string => filled($v) ? trim((string) $v) : null;
+        $fullName = implode(' ', array_filter([$t($data['first_name']), $t($data['last_name']), $t($data['second_last_name'] ?? null)]));
+        $actor = (int) ($intake->sent_by ?? 0);
+
+        // «Link de registro»: the owner's file is created now (type vendor, like «Crear propietario»).
+        $party = $intake->party;
+        if ($party === null) {
+            $party = app(CreateParty::class)->handle($intake->team_id, $actor, ['name' => $fullName, 'type' => 'vendor', 'metadata' => ['origen' => 'Link de registro']]);
+            $intake->forceFill(['party_id' => $party->getKey()])->save();
+            $changed[] = 'propietario.alta';
+        }
+        $party->fill(['name' => $fullName, 'email' => strtolower((string) $t($data['email'])), 'phone' => $t($data['phone'])]);
+        $track('propietario', $party);
+
+        $country = strtoupper((string) $data['fiscal_country']);
+        $profile = OwnerProfile::for($party, 'formulario');
+        $profile->fill([
+            'person_type' => 'fisica', 'tax_id_type' => $data['tax_id_type'], 'tax_id' => $data['tax_id'],
+            'first_name' => $t($data['first_name']), 'last_name' => $t($data['last_name']), 'second_last_name' => $t($data['second_last_name'] ?? null),
+            'fiscal_address' => $t($data['fiscal_address']), 'fiscal_postal_code' => $t($data['fiscal_postal_code']), 'fiscal_city' => $t($data['fiscal_city']),
+            'fiscal_province' => $country === 'ES' ? SpanishIds::provinceForPostalCode($data['fiscal_postal_code']) : $t($data['fiscal_province'] ?? null),
+            'fiscal_country' => $country,
+        ]);
+        if (filled($data['iban'] ?? null)) {
+            $profile->fill(['iban' => $data['iban'], 'iban_holder' => $t($data['iban_holder'] ?? null) ?? $fullName]);
+        } elseif (filled($data['iban_holder'] ?? null) && filled($profile->iban)) {
+            $profile->iban_holder = $t($data['iban_holder']);
+        }
+        if (filled($data['notes'] ?? null)) {   // the owner's own words, after the team's notes, dated
+            $profile->notes = trim($profile->notes."\n".__('propietarios.formulario.nota', ['date' => now('Europe/Madrid')->format('d/m/Y'), 'text' => $t($data['notes'])]));
+        }
+        if ($intake->isRegistration() || in_array('propietario.alta', $changed, true)) {
+            $profile->tags = array_values(array_unique([...(array) $profile->tags, __('propietarios.formulario.etiqueta_revisar')]));
+        }
+        $track('perfil', $profile);
+        // Consent: separate from the data, recorded as such (date, text version, where and how).
+        $profile->forceFill([
+            'privacy_consent_at' => now(), 'privacy_consent_version' => OwnerProfile::CONSENT_VERSION, 'consent_source' => 'formulario',
+            'consent_evidence' => __('propietarios.formulario.evidencia', ['url' => self::PRIVACY_URL, 'ip' => $ip ?? '—', 'agent' => mb_strimwidth((string) $userAgent, 0, 200, '…')]),
+        ])->save();
+
+        $city = City::query()->where('name', $t($data['property_city']))->first();
+        $property = $intake->property;
+        if ($property === null) {   // a draft: the team completes photos, features and price before publishing
+            $property = OwnerPropertyAction::create($party, ['address' => $t($data['property_address']), 'postal_code' => $t($data['property_postal_code']),
+                'city_id' => $city?->getKey(), 'property_type' => $data['property_type'], 'deal_type' => 'rent'], $actor);
+            $changed[] = 'inmueble.alta';
+        } else {
+            $property->fill(['address' => $t($data['property_address']), 'postal_code' => $t($data['property_postal_code']), 'property_type' => $data['property_type']]
+                + ($city !== null ? ['city_id' => $city->getKey(), 'region_id' => $city->region_id] : []));
+            $track('inmueble', $property);
+        }
+        $terms = PropertyTerms::query()->firstOrNew(['property_id' => $property->getKey()], ['team_id' => $property->team_id]);
+        $terms->fill(['cadastral_reference' => PropertyTerms::normalizeCadastral($data['cadastral_reference']), 'expenses_included' => $t($data['expenses_included'])]
+            + (self::rentAlreadySet($intake) ? [] : array_intersect_key($data, array_flip(['rent_mode', 'rent_fixed', 'rent_min', 'rent_max']))));
+        $track('inmueble', $terms);
+
+        $instruction = $intake->instruction
+            ?? Instruction::query()->where('property_id', $property->getKey())->where('party_id', $party->getKey())->latest('id')->first();
+        $intake->forceFill([
+            'property_id' => $property->getKey(), 'instruction_id' => $instruction?->getKey(), 'used_at' => now(),
+            // Evidence of what was sent, but never the IBAN in clear (it only lives encrypted in the file).
+            'answers' => ['iban' => SpanishIds::maskIban($data['iban'] ?? null)] + array_diff_key($data, ['privacy' => 1, 'iban' => 1]),
+            'changed_fields' => array_values(array_unique($changed)),
+            'privacy_accepted_at' => now(), 'privacy_version' => OwnerProfile::CONSENT_VERSION,
+            'withdrawal_informed_at' => now(), 'early_start_requested' => (bool) ($data['early_start'] ?? false),
+        ])->save();
+
+        OwnerProfile::log($party, 'owner_form_completed', ['fields' => $intake->changed_fields, 'property' => $property->reference(),
+            'early_start' => $intake->early_start_requested]);
+    }
+
+    /** The owner contract for signature (simulated or real, as the server is set), or a notice to the team. */
+    private static function sign(OwnerIntake $intake): void
+    {
+        $party = $intake->party()->first();
+        $personType = OwnerProfile::query()->where('party_id', $party->getKey())->value('person_type') ?? 'fisica';
+        $template = in_array($personType, self::PERSON_TYPES_OPEN, true) ? self::template($personType) : null;
+        if ($template === null) {
+            $intake->forceFill(['outcome' => 'sin_plantilla', 'outcome_detail' => null])->save();
+            self::notifyTeam($intake, __('propietarios.formulario.aviso_sin_plantilla_titulo', ['name' => $party->name]), __('propietarios.formulario.aviso_sin_plantilla'));
+
+            return;
+        }
+        try {
+            $property = $intake->property()->first();
+            $instruction = $intake->instruction()->first();
+            $ctx = Signing::context($party, $property, $instruction);
+            // The owner signs at a distance: the signing code goes to the mobile they gave (SMS).
+            $ownerRoles = collect((array) $template->roles)->where('from', 'owner')->pluck('key')->all();
+            $signers = array_map(fn (array $s): array => in_array($s['role'], $ownerRoles, true) && filled($s['phone'])
+                ? ['require_phone_2fa' => true] + $s : $s, Signing::defaultSigners($template, $ctx, null));
+            $request = Signing::make()->send([
+                'template_id' => $template->getKey(), 'title' => $template->name.' · '.$property?->reference(),
+                'party_id' => $party->getKey(), 'property_id' => $property?->getKey(), 'instruction_id' => $instruction?->getKey(),
+                'values' => Signing::prefill($template, $ctx)['values'], 'signers' => $signers,
+            ], $intake->sent_by);
+            $intake->forceFill(['outcome' => 'firma_enviada', 'outcome_detail' => null, 'signature_request_id' => $request->getKey()])->save();
+            self::notifyTeam($intake, __('propietarios.formulario.aviso_enviado_titulo', ['name' => $party->name]), __('propietarios.formulario.aviso_enviado'));
+        } catch (Throwable $e) {
+            if (! $e instanceof SigningFailed) {
+                report($e);
+            }
+            $intake->forceFill(['outcome' => 'error_firma', 'outcome_detail' => mb_strimwidth($e->getMessage(), 0, 500, '…')])->save();
+            self::notifyTeam($intake, __('propietarios.formulario.aviso_error_titulo', ['name' => $party->name]), __('propietarios.formulario.aviso_error', ['error' => $e->getMessage()]));
+        }
+    }
+
+    /**
+     * The active owner contract form for this person type (latest version), if any: «contrato-propietario…» for a
+     * natural person, «contrato-propietario-juridica…» for a company.
+     */
+    public static function template(string $personType = 'fisica'): ?FormTemplate
+    {
+        $company = self::TEMPLATE_KEY.'-juridica';
+
+        return FormTemplate::query()->where('status', 'activo')
+            ->when($personType === 'juridica', fn ($q) => $q->where('key', 'like', $company.'%'),
+                fn ($q) => $q->where('key', 'like', self::TEMPLATE_KEY.'%')->where('key', 'not like', $company.'%'))
+            ->orderByDesc('version')->first();
+    }
+
+    /** Panel notice to whoever sent the link and to the team's owner, with the owner file and «Preparar documento». */
+    private static function notifyTeam(OwnerIntake $intake, string $title, string $body): void
+    {
+        $changed = (array) $intake->changed_fields;
+        $body = implode(' ', array_filter([
+            in_array('propietario.alta', $changed, true) ? __('propietarios.formulario.aviso_registro') : null,
+            $body,
+            in_array('inmueble.alta', $changed, true) ? __('propietarios.formulario.aviso_borrador') : null,
+        ]));
+        $team = Team::query()->find($intake->team_id);
+        $users = User::query()->whereIn('id', array_filter([$intake->sent_by, $team?->getAttribute('user_id')]))->get();
+        $file = rescue(fn () => OwnerResource::getUrl('view', ['record' => $intake->party_id], panel: 'admin', tenant: $team), null, false);
+        $prepare = rescue(fn () => SendForSignature::getUrl(['propietario' => $intake->party_id, 'inmueble' => $intake->property_id], panel: 'admin', tenant: $team), null, false);
+        foreach ($users as $user) {
+            rescue(fn () => Notification::make()->title($title)->body($body)->icon('heroicon-o-clipboard-document-check')->{$intake->outcome === 'firma_enviada' ? 'success' : 'warning'}()
+                ->actions(array_values(array_filter([
+                    $file ? Action::make('ficha')->label(__('propietarios.formulario.abrir_ficha'))->url($file) : null,
+                    $prepare && $intake->outcome !== 'firma_enviada' ? Action::make('preparar')->label(__('Prepare document for signature'))->url($prepare) : null,
+                ])))->sendToDatabase($user), report: true);
+        }
+    }
+}

@@ -56,20 +56,81 @@ final class Signing
             'operacion' => in_array($property->deal_type?->value ?? $property->deal_type, ['rent', 'daily'], true) ? 'alquiler' : 'venta',
         ] : [];
 
+        // The property's mandate data (cadastral reference, rent: fixed or negotiable) and its full address line.
+        if ($property !== null) {
+            $terms = $property->clartoTerms;
+            $municipio = (string) $property->city?->name;
+            $address = (string) $property->address;
+            $inmueble += ['referencia_catastral' => $terms?->cadastral_reference, 'gastos_incluidos' => $terms?->expenses_included, 'domicilio' => implode(', ', array_filter([
+                $address,
+                trim(implode(' ', array_filter([
+                    str_contains($address, (string) $property->postal_code) ? null : $property->postal_code,
+                    $municipio !== '' && ! str_contains(mb_strtolower($address), mb_strtolower($municipio)) ? $municipio : null,
+                ]))),
+            ]))] + ($terms?->rentTerms() ?? []);
+        }
+
         // Owner 360 profile (Propietarios: NIF, fiscal address, representative…) when that feature is installed; never the IBAN.
-        $profile = $party && class_exists(\App\Owners\OwnerProfile::class)
-            ? \App\Owners\OwnerProfile::query()->where('party_id', $party->getKey())->first()?->makeHidden(['iban'])->attributesToArray()
+        $owner = $party && class_exists(\App\Owners\OwnerProfile::class)
+            ? \App\Owners\OwnerProfile::query()->where('party_id', $party->getKey())->first()
             : null;
+        $profile = $owner?->makeHidden(['iban'])->attributesToArray();
+        // «domicilio»: the full line as the owner file shows it (postal address when it differs from the fiscal one).
+        $address = $owner ? ['domicilio' => $owner->noticeAddressLine(), 'domicilio_fiscal' => $owner->addressLine('fiscal'),
+            'domicilio_postal' => ($owner->postal_same_as_fiscal ?? true) ? $owner->addressLine('fiscal') : $owner->addressLine('postal')] : [];
 
         return [
-            'propietario' => ($party?->attributesToArray() ?? []) + ($profile ? ['perfil' => array_diff_key($profile, ['iban' => 1])] : []),
+            'propietario' => ($party?->attributesToArray() ?? []) + $address + ($profile ? ['perfil' => array_diff_key($profile, ['iban' => 1])] : []),
             'inmueble' => $inmueble,
             'encargo' => $instruction?->attributesToArray() ?? [],
             'colaborador' => $collaborator?->only(self::COLLABORATOR_DATA) ?? [],
             'clarto' => (array) config('clarto.empresa'),
             'hoy' => now('Europe/Madrid')->format('d/m/Y'),
+            'contrato' => self::contractKeys($party, $owner, $property, $inmueble),
             '_models' => ['party' => $party, 'property' => $property, 'instruction' => $instruction, 'collaborator' => $collaborator],
         ];
+    }
+
+    /**
+     * The owner contract's placeholders ({{propietario_nombre}}, {{inmueble_tipo}}, {{renta_mensual}}…) as one flat
+     * group: a template field with that key and no source reads it (prefill). Never the IBAN.
+     *
+     * @param  array<string, mixed>  $inmueble
+     * @return array<string, ?string>
+     */
+    private static function contractKeys(?Party $party, ?\App\Owners\OwnerProfile $owner, ?Property $property, array $inmueble): array
+    {
+        $documents = ['nif' => 'NIF', 'nie' => 'NIE', 'cif' => 'CIF', 'passport' => 'pasaporte', 'other' => 'documento'];
+        $country = fn (?string $code): ?string => blank($code) ? null : (\Locale::getDisplayRegion('-'.strtoupper($code), 'es') ?: strtoupper($code));
+        $company = $owner?->person_type === 'juridica';
+        $personName = trim(implode(' ', array_filter([$owner?->first_name, $owner?->last_name, $owner?->second_last_name])));
+        $fullName = ($company ? $owner?->legal_name : $personName) ?: $party?->name;
+        $document = $documents[$owner?->tax_id_type] ?? null;
+        $repDocument = filled($owner?->representative_tax_id) ? ($documents[\App\Owners\SpanishIds::taxIdType($owner->representative_tax_id)] ?? 'documento') : null;
+        $signer = $company ? (filled($owner?->representative_name) ? $owner->representative_name.' en representación de '.$owner->legal_name : null) : $fullName;
+        $signerDocument = $company ? ($repDocument ? $repDocument.' '.$owner->representative_tax_id : null) : ($document && filled($owner?->tax_id) ? $document.' '.$owner->tax_id : null);
+        $type = $property?->property_type instanceof \BackedEnum ? $property->property_type->value : $property?->property_type;
+        $empresa = array_filter((array) config('clarto.empresa'), 'is_scalar');
+
+        return [
+            'propietario_fisica' => $owner && ! $company ? 'Sí' : null,
+            'propietario_juridica' => $company ? 'Sí' : null,
+            'propietario_nombre' => $owner?->first_name, 'propietario_apellido1' => $owner?->last_name, 'propietario_apellido2' => $owner?->second_last_name,
+            'propietario_razon_social' => $owner?->legal_name, 'propietario_representante' => $owner?->representative_name,
+            'propietario_representante_documento' => $owner?->representative_tax_id,
+            'propietario_tipo_documento' => $document, 'propietario_documento' => $owner?->tax_id,
+            'propietario_direccion' => $owner?->fiscal_address, 'propietario_cp' => $owner?->fiscal_postal_code, 'propietario_municipio' => $owner?->fiscal_city,
+            'propietario_provincia' => $owner?->fiscal_province, 'propietario_pais' => $country($owner?->fiscal_country),
+            'propietario_email' => $party?->email, 'propietario_telefono' => $party?->phone,
+            'propietario_nombre_completo' => $fullName, 'propietario_firmante' => $signer, 'propietario_firmante_documento' => $signerDocument,
+            'inmueble_tipo' => $type ? (\Illuminate\Support\Facades\Lang::has('clarto.property_types.'.$type, 'es') ? trans('clarto.property_types.'.$type, [], 'es') : (Property::TYPES[$type] ?? $type)) : null,
+            'inmueble_direccion' => $property?->address, 'inmueble_cp' => $property?->postal_code, 'inmueble_municipio' => $property?->city?->name,
+            'inmueble_provincia' => \App\Owners\SpanishIds::provinceForPostalCode($property?->postal_code) ?? $property?->region?->name,
+            'referencia_catastral' => $inmueble['referencia_catastral'] ?? null, 'gastos_incluidos' => $inmueble['gastos_incluidos'] ?? null,
+            'renta_fija' => $inmueble['renta_fija'] ?? null, 'renta_negociable' => $inmueble['renta_negociable'] ?? null, 'renta_mensual' => $inmueble['renta_mensual'] ?? null,
+            'renta_minima' => $inmueble['renta_minima'] ?? null, 'renta_maxima' => $inmueble['renta_maxima'] ?? null,
+            'fecha_firma' => now('Europe/Madrid')->format('d/m/Y'), 'lugar_firma' => $empresa['localidad'] ?? null,
+        ] + collect($empresa)->mapWithKeys(fn ($v, string $k): array => ['clarto_'.$k => (string) $v])->all();
     }
 
     /**
@@ -83,7 +144,9 @@ final class Signing
         $values = [];
         foreach ((array) $template->fields as $field) {
             $value = null;
-            foreach (array_filter(explode('|', (string) ($field['source'] ?? ''))) as $path) {   // "a|b": first one with a value
+            // "a|b": first one with a value; no source: the contract key of the same name (contrato.propietario_nombre…)
+            $paths = array_filter(explode('|', (string) ($field['source'] ?? ''))) ?: ['contrato.'.$field['key']];
+            foreach ($paths as $path) {
                 if (filled($value = self::format(data_get($context, trim($path))))) {
                     break;
                 }

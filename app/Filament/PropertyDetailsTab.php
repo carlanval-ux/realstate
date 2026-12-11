@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace App\Filament;
 
+use App\Models\PropertyTerms;
 use App\Support\PropertyDetails;
+use Closure;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Tabs\Tab;
 use Liberu\RealEstate\Properties\Models\Property;
 
@@ -35,7 +40,48 @@ final class PropertyDetailsTab
             TextInput::make('longitude')->label(__('catalogo.longitud'))->numeric()->minValue(-180)->maxValue(180),
         ]);
 
+        $sections[] = Section::make(__('propietarios.sections.mandate_terms'))->description(__('propietarios.mandate_terms_help'))
+            ->schema([Group::make()->relationship('clartoTerms')
+                ->mutateRelationshipDataBeforeCreateUsing(fn (array $data): array => $data + ['team_id' => Filament::getTenant()?->getKey()])
+                ->columns(4)->schema(self::termsFields())]);
+
         return Tab::make(__('catalogo.detalles'))->icon('heroicon-o-list-bullet')->schema($sections);
+    }
+
+    /**
+     * Cadastral reference and «Renta del alquiler» of the owner's mandate (App\Models\PropertyTerms): here and in the
+     * owner file's «Añadir inmueble». The amounts asked depend on the mode; the minimum cannot exceed the maximum.
+     *
+     * @return list<Field>
+     */
+    public static function termsFields(): array
+    {
+        $mode = fn (Get $get): ?string => $get('rent_mode');
+        $euros = fn (string $name, string $label, string $for): TextInput => TextInput::make($name)->label(__($label))->numeric()->minValue(0)->maxValue(99999999)->suffix('€')
+            ->required(fn (Get $get): bool => $mode($get) === $for)->visible(fn (Get $get): bool => $mode($get) === $for);
+
+        return [
+            TextInput::make('cadastral_reference')->label(__('propietarios.fields.cadastral_reference'))->maxLength(30)->placeholder('9872023VH5797S0001WX')
+                ->helperText(__('propietarios.cadastral_reference_help'))
+                ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? PropertyTerms::normalizeCadastral($state) : null)
+                ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                    if (filled($value) && ! PropertyTerms::isValidCadastral((string) $value)) {
+                        $fail(__('propietarios.validation.cadastral_reference'));
+                    }
+                })->columnSpan(2),
+            Select::make('rent_mode')->label(__('propietarios.fields.rent_mode'))->live()
+                ->options(array_combine(PropertyTerms::RENT_MODES, array_map(fn (string $m): string => __('propietarios.rent_modes.'.$m), PropertyTerms::RENT_MODES)))
+                ->helperText(__('propietarios.rent_mode_help'))->columnSpan(2),
+            $euros('rent_fixed', 'propietarios.fields.rent_fixed', 'fija'),
+            $euros('rent_min', 'propietarios.fields.rent_min', 'negociable')
+                ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                    if (is_numeric($value) && is_numeric($get('rent_max')) && (float) $value > (float) $get('rent_max')) {
+                        $fail(__('propietarios.validation.rent_range'));
+                    }
+                }),
+            $euros('rent_max', 'propietarios.fields.rent_max', 'negociable'),
+            TextInput::make('expenses_included')->label(__('propietarios.fields.expenses_included'))->maxLength(500)->columnSpanFull(),
+        ];
     }
 
     private static function field(string $key): Field
