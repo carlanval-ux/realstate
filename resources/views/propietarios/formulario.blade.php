@@ -222,6 +222,7 @@
             </div>
             <label for="cadastral_reference">{{ $c('cadastral_reference') }}</label><input type="text" id="cadastral_reference" name="cadastral_reference" value="{{ $v('cadastral_reference') }}" required maxlength="30">
             <p class="help">{{ __('propietarios.cadastral_reference_help') }}</p>
+            <p class="help">{{ $t('catastro_consulta') }} <a href="{{ OwnerIntakes::CATASTRO_URL }}" target="_blank" rel="noopener noreferrer">{{ $t('catastro_enlace') }}</a>. {{ $t('catastro_pasos') }}</p>
             @unless ($rentSet)
                 <label>{{ $c('rent_mode') }}</label>
                 <div class="choice">

@@ -48,6 +48,9 @@ final class OwnerIntakes
 
     public const PRIVACY_URL = 'https://clarto.es/privacidad';
 
+    /** Catastro's search page (the «CALLE/NÚMERO» tab is chosen by the site, not by the link): help under the cadastral reference. */
+    public const CATASTRO_URL = 'https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCBusqueda.aspx';
+
     /** Person types the form accepts (the selector shows both). */
     public const PERSON_TYPES_OPEN = ['fisica', 'juridica'];
 
