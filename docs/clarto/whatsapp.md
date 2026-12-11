@@ -48,11 +48,11 @@ Código: `app/WhatsApp/` (cliente WAHA, teléfonos, lógica), `app/Models/WhatsA
 
 Un mensaje entrante se asocia por **equipo + teléfono normalizado (E.164)**:
 
-1. al contacto vinculado a ese número (por un envío desde su ficha o por la cola);
+1. al contacto vinculado a ese número (por un envío desde su ficha);
 2. si no, al único contacto del equipo con ese teléfono;
-3. si lo tienen **varios contactos** (o ninguno), va a **Contactos → WhatsApp por vincular**: el equipo elige el
-   contacto (y ese número queda vinculado) o lo descarta. Los números desconocidos no crean contactos: la captación
-   de leads sigue en GoHighLevel.
+3. si lo tienen **varios contactos** (o ninguno), se guarda como recibido sin contacto: lo leen el conector de
+   GoHighLevel y los módulos que buscan respuestas por teléfono (cierre, nutrición, solicitudes). No hay cola que
+   atender en el panel: la conversación y la captación de leads siguen en GoHighLevel.
 
 ## Dónde se usa
 

@@ -136,7 +136,7 @@ final class Communications
     public static function partyFor(int|string $teamId, ?string $phone, ?string $email = null): ?int
     {
         if ($phone !== null) {
-            [$partyId] = WhatsApp::match($teamId, $phone);
+            $partyId = WhatsApp::match($teamId, $phone);
             if ($partyId !== null) {
                 return $partyId;
             }

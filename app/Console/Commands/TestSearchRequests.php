@@ -196,8 +196,8 @@ final class TestSearchRequests extends Command
         $this->runChat($ana);
         $waReply = $request->responses()->where('channel', 'whatsapp')->first();
         $waComm = Communication::query()->where('phone', $ana->whatsapp)->where('direction', 'in')->latest('id')->first();
-        $this->check('respuesta por WhatsApp vinculada a la solicitud y al colaborador', $waReply !== null && $waReply->collaborator_id === $ana->getKey() && str_contains((string) $waReply->description, 'Ruzafa'));
-        $this->check('…y no queda en «WhatsApp por vincular»', $waComm !== null && $waComm->status !== Communication::UNLINKED);
+        $this->check('respuesta por WhatsApp vinculada a la solicitud y al colaborador', $waReply !== null && $waReply->collaborator_id === $ana->getKey() && str_contains((string) $waReply->description, 'Ruzafa')
+            && $waComm?->status === 'recibido');
 
         $r = SearchRequests::inboundMail(['from' => $bruno->email, 'subject' => 'Re: Property wanted', 'text' => 'I can find it in 3 weeks.',
             'message_id' => '<re-'.$tag.'@example.test>', 'in_reply_to' => $brunoMsgId, 'references' => $brunoMsgId]);

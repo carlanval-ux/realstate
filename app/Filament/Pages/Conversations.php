@@ -13,8 +13,7 @@ use Livewire\Attributes\Url;
 
 /**
  * «Conversations» inbox: the team's clients with communications (last message, unread) on the left, the selected
- * client's thread with its composer on the right. Messages from numbers not yet linked to a client wait in
- * «WhatsApp to link».
+ * client's thread with its composer on the right. Messages from numbers that are not a client are handled in GoHighLevel.
  */
 final class Conversations extends Page
 {
@@ -72,11 +71,6 @@ final class Conversations extends Page
     public function threads(): Collection
     {
         return Communications::inbox($this->teamId(), trim($this->search) ?: null);
-    }
-
-    public function unlinked(): int
-    {
-        return Communication::query()->where('team_id', $this->teamId())->where('status', Communication::UNLINKED)->distinct()->count('phone');
     }
 
     private function teamId(): int

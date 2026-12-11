@@ -368,15 +368,15 @@ final class TestWeeklyReport extends Command
         config(['ghl.token' => null]);
         $msg = Communication::query()->where('team_id', $teamId)->where('provider_id', $sent['payload']['id'])->first();
         $own = WeeklyUpdate::query()->where(['team_id' => $teamId, 'week' => WeeklyReports::week()->toDateString(), 'user_id' => $bruno->id])->first();
-        $this->check('WhatsApp de un socio: se guarda como «informe-semanal», recibido, sin contacto y fuera de «por vincular»', $msg !== null
+        $this->check('WhatsApp de un socio: se guarda como «informe-semanal», recibido, sin contacto', $msg !== null
             && $msg->source === WeeklyReports::SOURCE && $msg->status === 'recibido' && $msg->party_id === null && $msg->candidates === null
-            && $msg->phone === '+34600000102' && $msg->status !== Communication::UNLINKED, json_encode($msg?->only(['source', 'status', 'party_id', 'candidates', 'phone'])));
+            && $msg->phone === '+34600000102', json_encode($msg?->only(['source', 'status', 'party_id', 'candidates', 'phone'])));
         $this->check('WhatsApp de un socio: queda en sus novedades de la semana y el panel común lo enseña', $own !== null && $msg?->related_type === $own->getMorphClass()
             && $msg->related_id === (string) $own->getKey() && $own->whatsappMessages()->pluck('body')->all() === ['Bruno ficticio: os cuento las mejoras por aquí']);
         $stranger = $this->partnerWhatsApp($session, '34699000777@c.us', 'Hola, ¿tenéis pisos?');
         $this->check('WhatsApp de un socio con GHL configurado: no se llama a GoHighLevel', collect(Http::recorded())->reject(fn (array $p) => str_starts_with($p[0]->url(), 'http://waha.prueba:3000/'))->isEmpty());
-        $this->check('WhatsApp de quien no es socio: sigue yendo a «por vincular», como siempre', Communication::query()->where('provider_id', $stranger['payload']['id'])
-            ->where('status', Communication::UNLINKED)->where('source', '!=', WeeklyReports::SOURCE)->exists());
+        $this->check('WhatsApp de quien no es socio: se guarda como recibido, sin contacto ni fuente del informe', Communication::query()->where('provider_id', $stranger['payload']['id'])
+            ->where('status', 'recibido')->whereNull('party_id')->where('source', '!=', WeeklyReports::SOURCE)->exists());
         Team::query()->whereKey($teamId)->update(['created_at' => '1970-01-02 00:00:00']);   // the connector asks about the oldest company
         $excluded = fn (string $phone): mixed => json_decode((string) app(HttpKernel::class)->handle(Request::create('/api/v1/conector/excluido', 'POST', ['telefono' => $phone], [], [],
             ['HTTP_X_CONECTOR_CLAVE' => 'conector-prueba', 'HTTP_ACCEPT' => 'application/json']))->getContent(), true)['excluido'] ?? null;
