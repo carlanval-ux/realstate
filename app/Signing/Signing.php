@@ -79,8 +79,14 @@ final class Signing
         $address = $owner ? ['domicilio' => $owner->noticeAddressLine(), 'domicilio_fiscal' => $owner->addressLine('fiscal'),
             'domicilio_postal' => ($owner->postal_same_as_fiscal ?? true) ? $owner->addressLine('fiscal') : $owner->addressLine('postal')] : [];
 
+        // A company signs through its representative(s), each with their own e-mail and mobile (the company's as fallback).
+        $signer = fn (string $p): ?array => filled($owner?->{$p.'_name'})
+            ? ['name' => $owner->{$p.'_name'}, 'email' => $owner->{$p.'_email'} ?: $party?->email, 'phone' => $owner->{$p.'_phone'} ?: $party?->phone] : null;
+        $signers = $owner?->person_type === 'juridica'
+            ? array_filter(['owner' => $signer('representative'), 'owner_2' => $owner->board_type === 'mancomunados' ? $signer('representative2') : null]) : [];
+
         return [
-            'propietario' => ($party?->attributesToArray() ?? []) + $address + ($profile ? ['perfil' => array_diff_key($profile, ['iban' => 1])] : []),
+            'propietario' => ($party?->attributesToArray() ?? []) + $address + ($profile ? ['perfil' => array_diff_key($profile, ['iban' => 1])] : []) + ['firmantes' => $signers],
             'inmueble' => $inmueble,
             'encargo' => $instruction?->attributesToArray() ?? [],
             'colaborador' => $collaborator?->only(self::COLLABORATOR_DATA) ?? [],
@@ -109,6 +115,19 @@ final class Signing
         $repDocument = filled($owner?->representative_tax_id) ? ($documents[\App\Owners\SpanishIds::taxIdType($owner->representative_tax_id)] ?? 'documento') : null;
         $signer = $company ? (filled($owner?->representative_name) ? $owner->representative_name.' en representación de '.$owner->legal_name : null) : $fullName;
         $signerDocument = $company ? ($repDocument ? $repDocument.' '.$owner->representative_tax_id : null) : ($document && filled($owner?->tax_id) ? $document.' '.$owner->tax_id : null);
+        $repType = fn (string $p): ?string => $documents[$owner?->{$p.'_tax_id_type'} ?: (filled($owner?->{$p.'_tax_id'}) ? \App\Owners\SpanishIds::taxIdType($owner->{$p.'_tax_id'}) : null)] ?? null;
+        $date = fn ($d): ?string => $d instanceof \DateTimeInterface ? $d->format('d/m/Y') : null;
+        $registry = $company && filled($owner?->registry_name) ? implode(', ', array_filter([$owner->registry_name,
+            filled($owner->registry_volume) ? 'tomo '.$owner->registry_volume : null, filled($owner->registry_folio) ? 'folio '.$owner->registry_folio : null,
+            filled($owner->registry_sheet) ? 'hoja '.$owner->registry_sheet : null,
+            filled($owner->registry_entry) ? 'inscripción '.$owner->registry_entry.(ctype_digit((string) $owner->registry_entry) ? '.ª' : '') : null])) : null;
+        $title = match ($company ? $owner?->representative_capacity : null) {
+            'administrador' => trans('propietarios.representative_title_director', [], 'es'),
+            'apoderado' => trans('propietarios.representative_title_power', ['date' => $date($owner->representative_appointed_at) ?? '—',
+                'notary' => $owner->representative_notary ?? '—', 'protocol' => $owner->representative_power_protocol ?? '—'], 'es'),
+            default => null,
+        };
+        $joint = $company && $owner?->board_type === 'mancomunados' && filled($owner->representative2_name);
         $type = $property?->property_type instanceof \BackedEnum ? $property->property_type->value : $property?->property_type;
         $empresa = array_filter((array) config('clarto.empresa'), 'is_scalar');
 
@@ -123,6 +142,15 @@ final class Signing
             'propietario_provincia' => $owner?->fiscal_province, 'propietario_pais' => $country($owner?->fiscal_country),
             'propietario_email' => $party?->email, 'propietario_telefono' => $party?->phone,
             'propietario_nombre_completo' => $fullName, 'propietario_firmante' => $signer, 'propietario_firmante_documento' => $signerDocument,
+            // Company («persona jurídica» contract)
+            'propietario_forma_juridica' => $company && filled($owner?->legal_form) ? trans('propietarios.legal_forms_contract.'.$owner->legal_form, [], 'es') : null,
+            'propietario_domicilio_social' => $company ? (($owner->registered_same_as_fiscal ?? true) ? $owner->addressLine('fiscal') : $owner->addressLine('registered')) : null,
+            'propietario_datos_registrales' => $registry,
+            'representante_nombre_completo' => $company ? $owner->representative_name : null, 'representante_tipo_documento' => $company ? $repType('representative') : null,
+            'representante_documento' => $company ? $owner->representative_tax_id : null, 'representante_cargo' => $company ? $owner->representative_position : null,
+            'representante_titulo' => $title,
+            'representante2_nombre_completo' => $joint ? $owner->representative2_name : null, 'representante2_tipo_documento' => $joint ? $repType('representative2') : null,
+            'representante2_documento' => $joint ? $owner->representative2_tax_id : null, 'representante2_cargo' => $joint ? $owner->representative2_position : null,
             'inmueble_tipo' => $type ? (\Illuminate\Support\Facades\Lang::has('clarto.property_types.'.$type, 'es') ? trans('clarto.property_types.'.$type, [], 'es') : (Property::TYPES[$type] ?? $type)) : null,
             'inmueble_direccion' => $property?->address, 'inmueble_cp' => $property?->postal_code, 'inmueble_municipio' => $property?->city?->name,
             'inmueble_provincia' => \App\Owners\SpanishIds::provinceForPostalCode($property?->postal_code) ?? $property?->region?->name,
@@ -189,22 +217,28 @@ final class Signing
     {
         $party = $context['_models']['party'] ?? null;
         $c = $context['colaborador'] ?? [];
-        // An optional role (e.g. a second joint administrator) is only added by hand, when the document carries its signature.
-        $roles = array_values(array_filter($template?->roles ?: [['key' => 'propietario', 'label' => 'Propietario/a', 'from' => 'owner']],
-            fn (array $role): bool => ! ($role['optional'] ?? false)));
+        $roles = $template?->roles ?: [['key' => 'propietario', 'label' => 'Propietario/a', 'from' => 'owner']];
 
-        return array_map(function (array $role) use ($party, $c, $user): array {
+        $ownerSigners = (array) ($context['propietario']['firmantes'] ?? []);
+
+        // An optional role (e.g. the second joint administrator) is left out when its file has no one for it: it is
+        // added by hand only when the document carries its signature (checked on sending).
+        return array_values(array_filter(array_map(function (array $role) use ($party, $c, $user, $ownerSigners): ?array {
             $signer = match ($role['from'] ?? '') {
-                'owner' => ['name' => $party?->name, 'email' => $party?->email, 'phone' => $party?->phone],
+                'owner' => $ownerSigners['owner'] ?? ['name' => $party?->name, 'email' => $party?->email, 'phone' => $party?->phone],
+                'owner_2' => $ownerSigners['owner_2'] ?? ['name' => null, 'email' => null, 'phone' => null],
                 'collaborator' => ['name' => ($c['kind'] ?? null) === 'empresa' ? ($c['representative_name'] ?? null) : ($c['name'] ?? null), 'email' => $c['email'] ?? null, 'phone' => $c['whatsapp'] ?? null],
                 'staff' => strtoupper((string) ($role['docuseal_role'] ?? $role['key'])) === AutoSign::ROLE
                     ? ['name' => config('clarto.empresa.representante') ?: $user?->name, 'email' => config('clarto.empresa.correo') ?: $user?->email, 'phone' => null]
                     : ['name' => $user?->name, 'email' => $user?->email, 'phone' => null],
                 default => ['name' => null, 'email' => null, 'phone' => null],
             };
+            if (($role['optional'] ?? false) && blank($signer['name'] ?? null)) {
+                return null;
+            }
 
             return ['role' => $role['key'], 'require_phone_2fa' => ($role['from'] ?? '') === 'collaborator' && self::phone($signer['phone']) !== null] + $signer;
-        }, $roles);
+        }, $roles)));
     }
 
     /** The document as it will be sent: the uploaded PDF, the template's PDF, or the template text with the values. */

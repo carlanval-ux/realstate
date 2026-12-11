@@ -148,16 +148,31 @@ final class OwnerResource extends Resource
                             ->required(fn (Get $get): bool => $company($get))->visible(fn (Get $get): bool => $company($get)),
                         TextInput::make('trading_name')->label(__('propietarios.fields.trading_name'))->maxLength(200)
                             ->visible(fn (Get $get): bool => $company($get)),
-                        TextInput::make('representative_name')->label(__('propietarios.fields.representative_name'))->maxLength(200)
-                            ->visible(fn (Get $get): bool => $company($get)),
-                        TextInput::make('representative_tax_id')->label(__('propietarios.fields.representative_tax_id'))->maxLength(40)
-                            ->visible(fn (Get $get): bool => $company($get))
-                            ->formatStateUsing(fn (?string $state): ?string => $sensitive ? $state : null)
-                            ->placeholder(fn (mixed $record): ?string => $sensitive ? null : SpanishIds::maskTaxId($record instanceof OwnerProfile ? $record->representative_tax_id : null))
-                            ->helperText($keep)
-                            ->dehydrated(fn (?string $state): bool => $sensitive || filled($state))
-                            ->rule(fn (): Closure => self::taxIdRule(null, false, null, false)),
+                        Select::make('legal_form')->label(__('propietarios.fields.legal_form'))->visible(fn (Get $get): bool => $company($get))
+                            ->options(self::options(OwnerProfile::LEGAL_FORMS, 'propietarios.legal_forms.')),
+                        DatePicker::make('incorporation_date')->label(__('propietarios.fields.incorporation_date'))
+                            ->minDate('1800-01-01')->maxDate(now())->visible(fn (Get $get): bool => $company($get)),
                     ]),
+                    // Company owner: registered office, registry entry, governing body and representatives (contract «persona jurídica»).
+                    Section::make(__('propietarios.sections.registered_address'))->columns(3)->visible(fn (Get $get): bool => $company($get))->schema([
+                        Toggle::make('registered_same_as_fiscal')->label(__('propietarios.fields.registered_same_as_fiscal'))->default(true)->live()->columnSpanFull(),
+                        Group::make(self::addressFields('registered'))->columns(3)->columnSpanFull()->visible(fn (Get $get): bool => ! $get('registered_same_as_fiscal')),
+                    ]),
+                    Section::make(__('propietarios.sections.registry'))->columns(5)->visible(fn (Get $get): bool => $company($get))->schema([
+                        TextInput::make('registry_name')->label(__('propietarios.fields.registry_name'))->maxLength(150)->columnSpan(5)
+                            ->placeholder('Registro Mercantil de Valencia'),
+                        TextInput::make('registry_volume')->label(__('propietarios.fields.registry_volume'))->maxLength(20),
+                        TextInput::make('registry_folio')->label(__('propietarios.fields.registry_folio'))->maxLength(20),
+                        TextInput::make('registry_sheet')->label(__('propietarios.fields.registry_sheet'))->maxLength(30),
+                        TextInput::make('registry_entry')->label(__('propietarios.fields.registry_entry'))->maxLength(20),
+                        Select::make('board_type')->label(__('propietarios.fields.board_type'))->live()
+                            ->options(self::options(OwnerProfile::BOARD_TYPES, 'propietarios.board_types.')),
+                    ]),
+                    Section::make(__('propietarios.sections.representative'))->columns(3)->visible(fn (Get $get): bool => $company($get))
+                        ->schema(self::representativeFields('representative', $sensitive, $keep)),
+                    Section::make(__('propietarios.sections.representative2'))->columns(3)
+                        ->visible(fn (Get $get): bool => $company($get) && $get('board_type') === 'mancomunados')
+                        ->schema(self::representativeFields('representative2', $sensitive, $keep)),
                     Section::make(__('propietarios.sections.preferences'))->columns(3)->schema([
                         TextInput::make('phone_secondary')->label(__('propietarios.fields.phone_secondary'))->tel()->maxLength(50)
                             ->rule(fn (): Closure => self::check([SpanishIds::class, 'isValidPhone'], 'propietarios.validation.phone')),
@@ -247,6 +262,43 @@ final class OwnerResource extends Resource
             TextInput::make($prefix.'_country')->label(__('propietarios.fields.country'))->maxLength(2)->live(onBlur: true)
                 ->default($prefix === 'fiscal' ? 'ES' : null)
                 ->rule('regex:/^[A-Za-z]{2}$/')->validationMessages(['regex' => __('propietarios.validation.country')]),
+        ];
+    }
+
+    /**
+     * A company's representative ($p: representative | representative2): name in parts, id document, position, capacity
+     * and, for an attorney, the power of attorney; their own e-mail and mobile are where the signing request goes.
+     *
+     * @return list<\Filament\Schemas\Components\Component>
+     */
+    private static function representativeFields(string $p, bool $sensitive, ?string $keep): array
+    {
+        $attorney = fn (Get $get): bool => $get($p.'_capacity') === 'apoderado';
+
+        return [
+            TextInput::make($p.'_first_name')->label(__('propietarios.fields.rep_first_name'))->maxLength(200),
+            TextInput::make($p.'_last_name')->label(__('propietarios.fields.rep_last_name'))->maxLength(200),
+            TextInput::make($p.'_second_last_name')->label(__('propietarios.fields.rep_second_last_name'))->maxLength(200),
+            Select::make($p.'_tax_id_type')->label(__('propietarios.fields.rep_tax_id_type'))
+                ->options(self::options(OwnerProfile::PERSON_ID_TYPES, 'propietarios.id_types.')),
+            TextInput::make($p.'_tax_id')->label(__('propietarios.fields.rep_tax_id'))->maxLength(40)
+                ->formatStateUsing(fn (?string $state): ?string => $sensitive ? $state : null)
+                ->placeholder(fn (mixed $record): ?string => $sensitive ? null : SpanishIds::maskTaxId($record instanceof OwnerProfile ? $record->{$p.'_tax_id'} : null))
+                ->helperText($keep)
+                ->dehydrated(fn (?string $state): bool => $sensitive || filled($state))
+                ->rule(fn (Get $get): Closure => self::taxIdRule($get($p.'_tax_id_type'), false, null, false)),
+            TextInput::make($p.'_position')->label(__('propietarios.fields.rep_position'))->maxLength(100)->placeholder('administrador único'),
+            Select::make($p.'_capacity')->label(__('propietarios.fields.rep_capacity'))->live()
+                ->options(self::options(OwnerProfile::CAPACITIES, 'propietarios.capacities.')),
+            DatePicker::make($p.'_appointed_at')->label(__('propietarios.fields.rep_appointed_at'))->maxDate(now()),
+            TextInput::make($p.'_notary')->label(__('propietarios.fields.rep_notary'))->maxLength(150)->visible($attorney),
+            TextInput::make($p.'_power_protocol')->label(__('propietarios.fields.rep_power_protocol'))->maxLength(30)->visible($attorney),
+            DatePicker::make($p.'_power_valid_until')->label(__('propietarios.fields.rep_power_valid_until'))->visible($attorney),
+            TextInput::make($p.'_email')->label(__('propietarios.fields.rep_email'))->maxLength(255)
+                ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? strtolower(trim($state)) : null)
+                ->rule(fn (): Closure => self::check([SpanishIds::class, 'isValidEmail'], 'propietarios.validation.email')),
+            TextInput::make($p.'_phone')->label(__('propietarios.fields.rep_phone'))->tel()->maxLength(50)
+                ->rule(fn (): Closure => self::check([SpanishIds::class, 'isValidPhone'], 'propietarios.validation.phone')),
         ];
     }
 

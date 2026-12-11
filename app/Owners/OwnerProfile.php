@@ -42,6 +42,21 @@ final class OwnerProfile extends Model
 
     public const PAYMENT_METHODS = ['direct_debit', 'bank_transfer'];
 
+    /** Company owner: legal form (label in propietarios.legal_forms, wording for the contract in legal_forms_contract). */
+    public const LEGAL_FORMS = ['sl', 'slu', 'sa', 'sau', 'cooperativa', 'cb', 'sc', 'asociacion', 'otra'];
+
+    /** Governing body; «mancomunados» needs two representatives signing together. */
+    public const BOARD_TYPES = ['unico', 'solidarios', 'mancomunados', 'consejo'];
+
+    /** On what the representative acts: as a registered director or with a notarial power of attorney. */
+    public const CAPACITIES = ['administrador', 'apoderado'];
+
+    /** Id documents of a natural person (owner or representative). */
+    public const PERSON_ID_TYPES = ['nif', 'nie', 'passport'];
+
+    /** The two representatives' column prefixes. */
+    public const REPRESENTATIVES = ['representative', 'representative2'];
+
     protected function casts(): array
     {
         return [
@@ -49,6 +64,10 @@ final class OwnerProfile extends Model
             'tags' => 'array',
             'postal_same_as_fiscal' => 'boolean',
             'birth_date' => 'date',
+            'incorporation_date' => 'date',
+            'registered_same_as_fiscal' => 'boolean',
+            'representative_appointed_at' => 'date', 'representative_power_valid_until' => 'date',
+            'representative2_appointed_at' => 'date', 'representative2_power_valid_until' => 'date',
             'privacy_consent_at' => 'datetime',
             'marketing_consent_at' => 'datetime',
         ];
@@ -57,7 +76,7 @@ final class OwnerProfile extends Model
     protected static function booted(): void
     {
         static::saving(function (self $profile): void {
-            foreach (['tax_id', 'representative_tax_id', 'iban'] as $field) {
+            foreach (['tax_id', 'representative_tax_id', 'representative2_tax_id', 'iban'] as $field) {
                 if (filled($profile->{$field})) {
                     $profile->{$field} = SpanishIds::normalize($profile->{$field});
                 }
@@ -69,7 +88,18 @@ final class OwnerProfile extends Model
             } elseif (filled($profile->tax_id) && blank($profile->tax_id_type)) {
                 $profile->tax_id_type = 'other';
             }
-            foreach (['bic', 'nationality', 'fiscal_country', 'postal_country'] as $field) {
+            // A representative's name in parts (contract) and whole (lists, signing); parts win when there are any.
+            foreach (self::REPRESENTATIVES as $p) {
+                $parts = trim(implode(' ', array_filter([$profile->{$p.'_first_name'}, $profile->{$p.'_last_name'}, $profile->{$p.'_second_last_name'}])));
+                if ($parts !== '') {
+                    $profile->{$p.'_name'} = $parts;
+                }
+                $detected = filled($profile->{$p.'_tax_id'}) ? SpanishIds::taxIdType($profile->{$p.'_tax_id'}) : null;
+                if ($detected !== null && $detected !== 'cif' && in_array($profile->{$p.'_tax_id_type'}, [null, '', 'nif', 'nie'], true)) {
+                    $profile->{$p.'_tax_id_type'} = $detected;
+                }
+            }
+            foreach (['bic', 'nationality', 'fiscal_country', 'postal_country', 'registered_country'] as $field) {
                 if (filled($profile->{$field})) {
                     $profile->{$field} = strtoupper(trim((string) $profile->{$field}));
                 }
@@ -167,7 +197,12 @@ final class OwnerProfile extends Model
             'iban' => $this->iban,
         ];
         if ($this->person_type === 'juridica') {
-            $required += ['legal_name' => $this->legal_name, 'representative_name' => $this->representative_name, 'representative_tax_id' => $this->representative_tax_id];
+            $required += ['legal_name' => $this->legal_name, 'legal_form' => $this->legal_form, 'board_type' => $this->board_type,
+                'representative_name' => $this->representative_name, 'representative_tax_id' => $this->representative_tax_id,
+                'representative_position' => $this->representative_position, 'representative_capacity' => $this->representative_capacity];
+            if ($this->board_type === 'mancomunados') {
+                $required += ['representative2_name' => $this->representative2_name, 'representative2_tax_id' => $this->representative2_tax_id];
+            }
         } else {
             $required += ['first_name' => $this->first_name, 'last_name' => $this->last_name];
         }

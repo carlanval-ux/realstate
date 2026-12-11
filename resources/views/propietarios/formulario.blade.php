@@ -2,6 +2,7 @@
     /** «Formulario del propietario» / «Link de registro» (OwnerIntakeController). Inline CSS and JS (nonce), no external resources, no cookies. */
     use App\Models\PropertyTerms;
     use App\Owners\OwnerIntakes;
+    use App\Owners\OwnerProfile;
     $t = fn (string $k, array $r = []) => __('propietarios.formulario.'.$k, $r);
     $c = fn (string $k) => __('propietarios.formulario.campo.'.$k);
     $v = fn (string $k) => $old[$k] ?? null;
@@ -10,6 +11,10 @@
     $mode = $old['rent_mode'] ?? null;
     $hasIban = filled($old['iban_masked'] ?? null);
     $empresa = (array) config('clarto.empresa');
+    $isCompany = ($old['person_type'] ?? 'fisica') === 'juridica';
+    // Unticked boxes are not sent: after a sending with errors, absent means «no»; on opening, «yes» by default.
+    $sameOffice = array_key_exists('registered_same_as_fiscal', $old) ? filter_var($old['registered_same_as_fiscal'], FILTER_VALIDATE_BOOLEAN) : empty($problems);
+    $f = fn (string $k) => __('propietarios.fields.'.$k);
     $contacto = trim(implode(' · ', array_filter([$empresa['telefono'] ?? null, $empresa['correo'] ?? null])));
 @endphp
 <!DOCTYPE html>
@@ -55,8 +60,6 @@
 <main><div class="wrap">
 @if ($estado === 'enviado')
     <div class="card ok"><h1>{{ $t('gracias') }}</h1><p>{{ $t('gracias_texto') }}</p></div>
-@elseif ($estado === 'juridica')
-    <div class="card"><h1>{{ $t('juridica_titulo') }}</h1><p>{{ $t('juridica_texto') }}</p>@if ($contacto)<p><strong>CLARTO</strong> · {{ $contacto }}</p>@endif</div>
 @elseif ($estado !== 'activo')
     <div class="card err"><h1>{{ $t('estado_'.$estado) }}</h1><p>{{ $t($estado === 'pagina_caducada' ? 'pagina_caducada_texto' : 'estado_texto') }}</p>
         @if ($contacto)<p><strong>CLARTO</strong> · {{ $contacto }}</p>@endif</div>
@@ -69,13 +72,12 @@
         <input type="hidden" name="_token" value="{{ $token }}">
         <div class="card"><h2>{{ $t('seccion_tipo') }}</h2>
             <div class="choice">
-                <label><input type="radio" name="person_type" value="fisica" checked> {{ __('propietarios.person_types.fisica') }}</label>
-                <label class="soon"><input type="radio" name="person_type" value="juridica" disabled> {{ __('propietarios.person_types.juridica') }} · {{ $t('proximamente') }}</label>
+                <label><input type="radio" name="person_type" value="fisica" @checked(! $isCompany)> {{ __('propietarios.person_types.fisica') }}</label>
+                <label><input type="radio" name="person_type" value="juridica" @checked($isCompany)> {{ __('propietarios.person_types.juridica') }} · {{ $t('empresa') }}</label>
             </div>
-            <p class="help">{{ $t('juridica_ayuda') }}@if ($contacto) {{ $contacto }}.@endif</p>
         </div>
 
-        <div class="card"><h2>{{ $t('seccion_tus_datos') }}</h2>
+        <div class="card {{ $isCompany ? 'hidden' : '' }}" data-tipo="fisica"><h2>{{ $t('seccion_tus_datos') }}</h2>
             <div class="grid3">
                 <div><label for="first_name">{{ $c('first_name') }}</label><input type="text" id="first_name" name="first_name" value="{{ $v('first_name') }}" required maxlength="200" autocomplete="given-name"></div>
                 <div><label for="last_name">{{ $c('last_name') }}</label><input type="text" id="last_name" name="last_name" value="{{ $v('last_name') }}" required maxlength="200" autocomplete="family-name"></div>
@@ -86,6 +88,83 @@
                     @foreach (OwnerIntakes::PERSON_ID_TYPES as $type)<option value="{{ $type }}" {{ $sel('tax_id_type', $type) }}>{{ $t('documentos.'.$type) }}</option>@endforeach
                 </select></div>
                 <div><label for="tax_id">{{ $c('tax_id') }}</label><input type="text" id="tax_id" name="tax_id" value="{{ $v('tax_id') }}" required maxlength="20"></div>
+            </div>
+        </div>
+
+        <div class="{{ $isCompany ? '' : 'hidden' }}" data-tipo="juridica">
+            <div class="card"><h2>{{ $t('seccion_empresa') }}</h2>
+                <input type="hidden" name="tax_id_type" value="cif">
+                <label for="legal_name">{{ $f('legal_name') }}</label><input type="text" id="legal_name" name="legal_name" value="{{ $v('legal_name') }}" required maxlength="200" autocomplete="organization">
+                <div class="grid3">
+                    <div><label for="legal_form">{{ $f('legal_form') }}</label><select id="legal_form" name="legal_form" required><option value="">—</option>
+                        @foreach (OwnerProfile::LEGAL_FORMS as $form)<option value="{{ $form }}" {{ $sel('legal_form', $form) }}>{{ __('propietarios.legal_forms.'.$form) }}</option>@endforeach
+                    </select></div>
+                    <div><label for="company_tax_id">CIF</label><input type="text" id="company_tax_id" name="tax_id" value="{{ $v('tax_id') }}" required maxlength="20"></div>
+                    <div><label for="incorporation_date">{{ $f('incorporation_date') }}</label><input type="date" id="incorporation_date" name="incorporation_date" value="{{ $v('incorporation_date') }}"></div>
+                </div>
+            </div>
+            <div class="card"><h2>{{ __('propietarios.sections.registered_address') }}</h2>
+                <label class="check"><input type="checkbox" id="registered_same_as_fiscal" name="registered_same_as_fiscal" value="1" @checked($sameOffice)> <span>{{ $t('domicilio_social_igual') }}</span></label>
+                <div id="domicilio-social" class="{{ $sameOffice ? 'hidden' : '' }}">
+                    <label for="registered_address">{{ $c('fiscal_address') }}</label><input type="text" id="registered_address" name="registered_address" value="{{ $v('registered_address') }}" required maxlength="255">
+                    <div class="grid">
+                        <div><label for="registered_postal_code">{{ $c('fiscal_postal_code') }}</label><input type="text" id="registered_postal_code" name="registered_postal_code" value="{{ $v('registered_postal_code') }}" required maxlength="12"></div>
+                        <div><label for="registered_city">{{ $c('fiscal_city') }}</label><input type="text" id="registered_city" name="registered_city" value="{{ $v('registered_city') }}" required maxlength="120"></div>
+                        <div><label for="registered_province">{{ $c('fiscal_province') }}</label><input type="text" id="registered_province" name="registered_province" value="{{ $v('registered_province') }}" maxlength="120"></div>
+                        <div><label for="registered_country">{{ $c('fiscal_country') }}</label><select id="registered_country" name="registered_country" required>
+                            @foreach (OwnerIntakes::countries() as $code => $name)<option value="{{ $code }}" {{ ($old['registered_country'] ?? 'ES') === $code ? 'selected' : '' }}>{{ $name }}</option>@endforeach
+                        </select></div>
+                    </div>
+                </div>
+            </div>
+            <div class="card"><h2>{{ __('propietarios.sections.registry') }}</h2>
+                <label for="registry_name">{{ $f('registry_name') }}</label><input type="text" id="registry_name" name="registry_name" value="{{ $v('registry_name') }}" maxlength="150" placeholder="Registro Mercantil de Valencia">
+                <div class="grid">
+                    @foreach (['registry_volume' => 20, 'registry_folio' => 20, 'registry_sheet' => 30, 'registry_entry' => 20] as $field => $max)
+                        <div><label for="{{ $field }}">{{ $f($field) }}</label><input type="text" id="{{ $field }}" name="{{ $field }}" value="{{ $v($field) }}" maxlength="{{ $max }}"></div>
+                    @endforeach
+                </div>
+                <p class="help">{{ $t('registro_ayuda') }}</p>
+                <label for="board_type">{{ $f('board_type') }}</label><select id="board_type" name="board_type" required><option value="">—</option>
+                    @foreach (OwnerProfile::BOARD_TYPES as $board)<option value="{{ $board }}" {{ $sel('board_type', $board) }}>{{ __('propietarios.board_types.'.$board) }}</option>@endforeach
+                </select>
+            </div>
+            @foreach (OwnerProfile::REPRESENTATIVES as $p)
+                @php $second = $p === 'representative2'; $attorney = ($old[$p.'_capacity'] ?? null) === 'apoderado'; @endphp
+                <div class="card {{ $second && ($old['board_type'] ?? null) !== 'mancomunados' ? 'hidden' : '' }}" @if ($second) data-mancomunados @endif>
+                    <h2>{{ __('propietarios.sections.'.$p) }}</h2>
+                    @unless ($second)<p class="help">{{ $t('representante_ayuda') }}</p>@endunless
+                    <div class="grid3">
+                        <div><label for="{{ $p }}_first_name">{{ $f('rep_first_name') }}</label><input type="text" id="{{ $p }}_first_name" name="{{ $p }}_first_name" value="{{ $v($p.'_first_name') }}" required maxlength="200"></div>
+                        <div><label for="{{ $p }}_last_name">{{ $f('rep_last_name') }}</label><input type="text" id="{{ $p }}_last_name" name="{{ $p }}_last_name" value="{{ $v($p.'_last_name') }}" required maxlength="200"></div>
+                        <div><label for="{{ $p }}_second_last_name">{{ $f('rep_second_last_name') }}</label><input type="text" id="{{ $p }}_second_last_name" name="{{ $p }}_second_last_name" value="{{ $v($p.'_second_last_name') }}" maxlength="200"></div>
+                    </div>
+                    <div class="grid">
+                        <div><label for="{{ $p }}_tax_id_type">{{ $f('rep_tax_id_type') }}</label><select id="{{ $p }}_tax_id_type" name="{{ $p }}_tax_id_type" required>
+                            @foreach (OwnerIntakes::PERSON_ID_TYPES as $type)<option value="{{ $type }}" {{ $sel($p.'_tax_id_type', $type) }}>{{ $t('documentos.'.$type) }}</option>@endforeach
+                        </select></div>
+                        <div><label for="{{ $p }}_tax_id">{{ $f('rep_tax_id') }}</label><input type="text" id="{{ $p }}_tax_id" name="{{ $p }}_tax_id" value="{{ $v($p.'_tax_id') }}" required maxlength="20"></div>
+                        <div><label for="{{ $p }}_position">{{ $f('rep_position') }}</label><input type="text" id="{{ $p }}_position" name="{{ $p }}_position" value="{{ $v($p.'_position') }}" required maxlength="100" placeholder="{{ $t('cargo_ejemplo') }}"></div>
+                        <div><label for="{{ $p }}_capacity">{{ $f('rep_capacity') }}</label><select id="{{ $p }}_capacity" name="{{ $p }}_capacity" required data-poder="{{ $p }}"><option value="">—</option>
+                            @foreach (OwnerProfile::CAPACITIES as $capacity)<option value="{{ $capacity }}" {{ $sel($p.'_capacity', $capacity) }}>{{ __('propietarios.capacities.'.$capacity) }}</option>@endforeach
+                        </select></div>
+                        <div><label for="{{ $p }}_appointed_at">{{ $f('rep_appointed_at') }}</label><input type="date" id="{{ $p }}_appointed_at" name="{{ $p }}_appointed_at" value="{{ $v($p.'_appointed_at') }}"></div>
+                    </div>
+                    <div class="grid {{ $attorney ? '' : 'hidden' }}" id="{{ $p }}-poder">
+                        <div><label for="{{ $p }}_notary">{{ $f('rep_notary') }}</label><input type="text" id="{{ $p }}_notary" name="{{ $p }}_notary" value="{{ $v($p.'_notary') }}" required maxlength="150"></div>
+                        <div><label for="{{ $p }}_power_protocol">{{ $f('rep_power_protocol') }}</label><input type="text" id="{{ $p }}_power_protocol" name="{{ $p }}_power_protocol" value="{{ $v($p.'_power_protocol') }}" required maxlength="30"></div>
+                        <div><label for="{{ $p }}_power_valid_until">{{ $f('rep_power_valid_until') }}</label><input type="date" id="{{ $p }}_power_valid_until" name="{{ $p }}_power_valid_until" value="{{ $v($p.'_power_valid_until') }}"></div>
+                    </div>
+                    <div class="grid">
+                        <div><label for="{{ $p }}_email">{{ $f('rep_email') }}</label><input type="email" id="{{ $p }}_email" name="{{ $p }}_email" value="{{ $v($p.'_email') }}" required maxlength="255"></div>
+                        <div><label for="{{ $p }}_phone">{{ $f('rep_phone') }}</label><input type="tel" id="{{ $p }}_phone" name="{{ $p }}_phone" value="{{ $v($p.'_phone') }}" required maxlength="30"></div>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+
+        <div class="card"><h2>{{ $t('seccion_contacto') }}</h2>
+            <div class="grid">
                 <div><label for="phone">{{ $c('phone') }}</label><input type="tel" id="phone" name="phone" value="{{ $v('phone') }}" required maxlength="30" autocomplete="tel"></div>
                 <div><label for="email">{{ $c('email') }}</label><input type="email" id="email" name="email" value="{{ $v('email') }}" required maxlength="255" autocomplete="email"></div>
             </div>
@@ -158,16 +237,35 @@
             <p class="help">{{ $t('tras_enviar') }}</p>
         </div>
     </form>
-    @unless ($rentSet)
     <script nonce="{{ $nonce }}">
-        document.querySelectorAll('input[name=rent_mode]').forEach(function (r) {
-            r.addEventListener('change', function () {
-                document.getElementById('renta-fija').classList.toggle('hidden', r.value !== 'fija');
-                document.getElementById('renta-negociable').classList.toggle('hidden', r.value !== 'negociable');
-            });
-        });
+        (function () {
+            var form = document.querySelector('form');
+            function show(el, on) {   // a hidden block's fields are disabled: not required and not sent
+                el.classList.toggle('hidden', !on);
+                el.querySelectorAll('input, select, textarea').forEach(function (i) { i.disabled = !on; });
+            }
+            function sync() {
+                var company = (form.querySelector('input[name=person_type]:checked') || {}).value === 'juridica';
+                form.querySelectorAll('[data-tipo]').forEach(function (b) { show(b, (b.getAttribute('data-tipo') === 'juridica') === company); });
+                var mode = form.querySelector('input[name=rent_mode]:checked');
+                if (mode) {
+                    document.getElementById('renta-fija').classList.toggle('hidden', mode.value !== 'fija');
+                    document.getElementById('renta-negociable').classList.toggle('hidden', mode.value !== 'negociable');
+                }
+                if (!company) { return; }
+                var same = document.getElementById('registered_same_as_fiscal').checked;
+                show(document.getElementById('domicilio-social'), !same);
+                var joint = document.getElementById('board_type').value === 'mancomunados';
+                form.querySelectorAll('[data-mancomunados]').forEach(function (b) { show(b, joint); });
+                form.querySelectorAll('select[data-poder]').forEach(function (s) {
+                    var box = document.getElementById(s.getAttribute('data-poder') + '-poder');
+                    if (!s.disabled) { show(box, s.value === 'apoderado'); }
+                });
+            }
+            form.addEventListener('change', sync);
+            sync();
+        })();
     </script>
-    @endunless
 @endif
 </div></main>
 </body>

@@ -34,6 +34,11 @@ final class RecordDocument extends Model
         'escritura' => null,
         'contrato' => null,
         'poder' => null,
+        // Company owner (none required to save the file)
+        'tarjeta_cif' => null,
+        'escritura_constitucion' => null,
+        'nombramiento_poderes' => null,
+        'dni_representante' => RentalAccess::IDENTITY,
         'solvencia' => RentalAccess::SOLVENCY,
         'cuenta_bancaria' => RentalAccess::SOLVENCY,
         'otro' => null,
