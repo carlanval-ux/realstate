@@ -1145,9 +1145,12 @@ final class TestValuations extends Command
     /** Recorded real Catastro answers (2026-11-21), or a simulated timeout. */
     private function catastro(HttpRequest $request): mixed
     {
-        if ($this->catastroDown) {
-            return Http::failedConnection();
-        }
+        return $this->catastroDown ? Http::failedConnection() : self::catastroRecording($request);
+    }
+
+    /** A recorded real Catastro answer (2026-11-21) for the request, or a 404 when none was recorded (also for the owner form's battery). */
+    public static function catastroRecording(HttpRequest $request): mixed
+    {
         $method = basename((string) parse_url($request->url(), PHP_URL_PATH));
         parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $q);
         $file = match ($method) {

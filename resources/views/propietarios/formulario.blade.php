@@ -74,6 +74,11 @@
     .help { color: var(--muted); font-size: .88rem; }
     a { color: var(--green); }
     .hidden { display: none; }
+    button.secundario { margin-top: 6px; padding: 8px 18px; background: #fff; color: var(--green); border: 1px solid var(--green); font-weight: 600; }
+    button.secundario:hover { background: var(--aqua); }
+    .rc-opciones { list-style: none; padding: 0; margin: 6px 0; max-height: 260px; overflow-y: auto; }
+    .rc-opciones button { margin: 4px 0; width: 100%; text-align: left; padding: 8px 12px; border-radius: 8px; background: #fff; color: var(--navy); border: 1px solid #d6dde3; font-weight: 400; }
+    .rc-opciones button:hover { background: var(--aqua); }
     footer { color: var(--muted); font-size: .8rem; text-align: center; padding: 8px 16px 28px; }
     footer strong { color: var(--navy); }
     footer .tag { color: var(--orange-text); font-weight: 700; letter-spacing: .04em; }
@@ -222,6 +227,11 @@
             </div>
             <label for="cadastral_reference">{{ $c('cadastral_reference') }}</label><input type="text" id="cadastral_reference" name="cadastral_reference" value="{{ $v('cadastral_reference') }}" required maxlength="30">
             <p class="help">{{ __('propietarios.cadastral_reference_help') }}</p>
+            <div class="buscar-rc">
+                <button type="button" id="buscar-rc" class="secundario" data-url="{{ $action }}/catastro" data-buscando="{{ $t('buscar_rc.buscando') }}"
+                    data-error="{{ $t('buscar_rc.error') }}" data-falta="{{ $t('buscar_rc.falta_direccion') }}" data-puesta="{{ $t('buscar_rc.puesta') }}">{{ $t('buscar_rc.boton') }}</button>
+                <div id="buscar-rc-resultado" class="help" aria-live="polite"></div>
+            </div>
             <p class="help">{{ $t('catastro_consulta') }} <a href="{{ OwnerIntakes::CATASTRO_URL }}" target="_blank" rel="noopener noreferrer">{{ $t('catastro_enlace') }}</a>. {{ $t('catastro_pasos') }}</p>
             @unless ($rentSet)
                 <label>{{ $c('rent_mode') }}</label>
@@ -287,6 +297,46 @@
             }
             form.addEventListener('change', sync);
             sync();
+
+            // «Buscar mi referencia»: Catastro's dwellings at the address written above; picking one fills the field.
+            var find = document.getElementById('buscar-rc'), out = document.getElementById('buscar-rc-resultado');
+            function value(name) { return (form.querySelector('[name=' + name + ']') || {}).value || ''; }
+            function say(text) { out.textContent = text; }
+            find.addEventListener('click', function () {
+                if (!value('property_address').trim() || !value('property_city').trim()) { say(find.getAttribute('data-falta')); return; }
+                var data = new FormData();
+                data.append('_token', value('_token'));
+                data.append('direccion', value('property_address'));
+                data.append('municipio', value('property_city'));
+                data.append('cp', value('property_postal_code'));
+                find.disabled = true;
+                say(find.getAttribute('data-buscando'));
+                fetch(find.getAttribute('data-url') + location.search, { method: 'POST', body: data, headers: { Accept: 'application/json' }, credentials: 'omit' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (answer) {
+                        say(answer.mensaje || find.getAttribute('data-error'));
+                        if (!answer.candidatos || !answer.candidatos.length) { return; }
+                        var list = document.createElement('ul');
+                        list.className = 'rc-opciones';
+                        answer.candidatos.forEach(function (c) {
+                            var item = document.createElement('li'), pick = document.createElement('button');
+                            pick.type = 'button';
+                            pick.textContent = c.texto + ' — ' + c.rc;
+                            pick.title = c.direccion;
+                            pick.addEventListener('click', function () {
+                                var field = document.getElementById('cadastral_reference');
+                                field.value = c.rc;
+                                say(find.getAttribute('data-puesta').replace(':rc', c.rc));
+                                field.focus();
+                            });
+                            item.appendChild(pick);
+                            list.appendChild(item);
+                        });
+                        out.appendChild(list);
+                    })
+                    .catch(function () { say(find.getAttribute('data-error')); })
+                    .then(function () { find.disabled = false; });
+            });
         })();
     </script>
 @endif
