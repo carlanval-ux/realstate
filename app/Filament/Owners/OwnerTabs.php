@@ -140,7 +140,8 @@ final class OwnerTabs
                 self::entry('d_marketing', 'propietarios.fields.marketing_consent_at', fn (Party $record) => self::consent($p($record)->marketing_consent_at, $p($record)->marketing_consent_version)
                     .(($ch = $p($record)->marketing_consent_channel) ? ' · '.__('propietarios.consent_channels.'.$ch) : '') ?: null),
                 self::entry('d_consent_source', 'propietarios.fields.consent_source', fn (Party $record) => ($s = $p($record)->consent_source) ? __('propietarios.consent_sources.'.$s) : null),
-                self::entry('d_evidence', 'propietarios.fields.consent_evidence', fn (Party $record) => $p($record)->consent_evidence)->columnSpanFull(),
+                self::entry('d_evidence', 'propietarios.fields.consent_evidence', fn (Party $record) => $p($record)->consent_evidence)->columnSpanFull()
+                    ->formatStateUsing(fn (?string $state): string => nl2br(e((string) $state)))->html(),
             ]),
             Section::make(__('propietarios.sections.notes'))->columns(3)->schema([
                 self::entry('d_tags', 'propietarios.fields.tags', fn (Party $record) => $p($record)->tags ?: null)->badge(),

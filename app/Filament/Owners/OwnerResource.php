@@ -205,7 +205,9 @@ final class OwnerResource extends Resource
                             Select::make('marketing_consent_channel')->label(__('propietarios.fields.marketing_consent_channel'))
                                 ->options(self::options(OwnerProfile::CONSENT_CHANNELS, 'propietarios.consent_channels.'))
                                 ->requiredWith('marketing_consent_at'),
-                            Textarea::make('consent_evidence')->label(__('propietarios.fields.consent_evidence'))->maxLength(2000)->rows(2)->columnSpanFull(),
+                            // Each acceptance is added below the earlier ones (OwnerIntakes): once there is proof, it is not edited by hand.
+                            Textarea::make('consent_evidence')->label(__('propietarios.fields.consent_evidence'))->rows(4)->autosize()->columnSpanFull()
+                                ->readOnly(fn (?string $state): bool => filled($state))->helperText(fn (?string $state): ?string => filled($state) ? __('propietarios.consent_evidence_locked') : null),
                         ]),
                     Section::make(__('propietarios.sections.bank'))->columns(2)->schema([
                         Select::make('payment_method')->label(__('propietarios.fields.payment_method'))

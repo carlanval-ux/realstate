@@ -44,7 +44,7 @@ final class Signing
      *
      * @return array<string, mixed>
      */
-    public static function context(?Party $party, ?Property $property, ?Instruction $instruction, ?Collaborator $collaborator = null): array
+    public static function context(?Party $party, ?Property $property, ?Instruction $instruction, ?Collaborator $collaborator = null, string $locale = 'es'): array
     {
         $instruction ??= $property ? Instruction::query()->where('property_id', $property->getKey())->latest('id')->first() : null;
         $party ??= $instruction?->party_id ? Party::query()->find($instruction->party_id) : null;
@@ -92,22 +92,25 @@ final class Signing
             'colaborador' => $collaborator?->only(self::COLLABORATOR_DATA) ?? [],
             'clarto' => (array) config('clarto.empresa'),
             'hoy' => now('Europe/Madrid')->format('d/m/Y'),
-            'contrato' => self::contractKeys($party, $owner, $property, $inmueble),
+            'contrato' => self::contractKeys($party, $owner, $property, $inmueble, $locale),
             '_models' => ['party' => $party, 'property' => $property, 'instruction' => $instruction, 'collaborator' => $collaborator],
         ];
     }
 
     /**
      * The owner contract's placeholders ({{propietario_nombre}}, {{inmueble_tipo}}, {{renta_mensual}}…) as one flat
-     * group: a template field with that key and no source reads it (prefill). Never the IBAN.
+     * group: a template field with that key and no source reads it (prefill). Never the IBAN. List values (property
+     * type, country, legal form, document type, the representative's title) in $locale: «es» for the contract, «en» or
+     * «tr» for its courtesy translation; the rest as entered.
      *
      * @param  array<string, mixed>  $inmueble
      * @return array<string, ?string>
      */
-    private static function contractKeys(?Party $party, ?\App\Owners\OwnerProfile $owner, ?Property $property, array $inmueble): array
+    private static function contractKeys(?Party $party, ?\App\Owners\OwnerProfile $owner, ?Property $property, array $inmueble, string $locale = 'es'): array
     {
-        $documents = ['nif' => 'NIF', 'nie' => 'NIE', 'cif' => 'CIF', 'passport' => 'pasaporte', 'other' => 'documento'];
-        $country = fn (?string $code): ?string => blank($code) ? null : (\Locale::getDisplayRegion('-'.strtoupper($code), 'es') ?: strtoupper($code));
+        $documents = ['nif' => 'NIF', 'nie' => 'NIE', 'cif' => 'CIF', 'passport' => mb_strtolower(trans('propietarios.formulario.documentos.passport', [], $locale)),
+            'other' => $locale === 'es' ? 'documento' : 'ID'];
+        $country = fn (?string $code): ?string => blank($code) ? null : (\Locale::getDisplayRegion('-'.strtoupper($code), $locale) ?: strtoupper($code));
         $company = $owner?->person_type === 'juridica';
         $personName = trim(implode(' ', array_filter([$owner?->first_name, $owner?->last_name, $owner?->second_last_name])));
         $fullName = ($company ? $owner?->legal_name : $personName) ?: $party?->name;
@@ -122,9 +125,9 @@ final class Signing
             filled($owner->registry_sheet) ? 'hoja '.$owner->registry_sheet : null,
             filled($owner->registry_entry) ? 'inscripción '.$owner->registry_entry.(ctype_digit((string) $owner->registry_entry) ? '.ª' : '') : null])) : null;
         $title = match ($company ? $owner?->representative_capacity : null) {
-            'administrador' => trans('propietarios.representative_title_director', [], 'es'),
+            'administrador' => trans('propietarios.representative_title_director', [], $locale),
             'apoderado' => trans('propietarios.representative_title_power', ['date' => $date($owner->representative_appointed_at) ?? '—',
-                'notary' => $owner->representative_notary ?? '—', 'protocol' => $owner->representative_power_protocol ?? '—'], 'es'),
+                'notary' => $owner->representative_notary ?? '—', 'protocol' => $owner->representative_power_protocol ?? '—'], $locale),
             default => null,
         };
         $joint = $company && $owner?->board_type === 'mancomunados' && filled($owner->representative2_name);
@@ -143,7 +146,7 @@ final class Signing
             'propietario_email' => $party?->email, 'propietario_telefono' => $party?->phone,
             'propietario_nombre_completo' => $fullName, 'propietario_firmante' => $signer, 'propietario_firmante_documento' => $signerDocument,
             // Company («persona jurídica» contract)
-            'propietario_forma_juridica' => $company && filled($owner?->legal_form) ? trans('propietarios.legal_forms_contract.'.$owner->legal_form, [], 'es') : null,
+            'propietario_forma_juridica' => $company && filled($owner?->legal_form) ? trans('propietarios.legal_forms_contract.'.$owner->legal_form, [], $locale) : null,
             'propietario_domicilio_social' => $company ? (($owner->registered_same_as_fiscal ?? true) ? $owner->addressLine('fiscal') : $owner->addressLine('registered')) : null,
             'propietario_datos_registrales' => $registry,
             'representante_nombre_completo' => $company ? $owner->representative_name : null, 'representante_tipo_documento' => $company ? $repType('representative') : null,
@@ -151,7 +154,7 @@ final class Signing
             'representante_titulo' => $title,
             'representante2_nombre_completo' => $joint ? $owner->representative2_name : null, 'representante2_tipo_documento' => $joint ? $repType('representative2') : null,
             'representante2_documento' => $joint ? $owner->representative2_tax_id : null, 'representante2_cargo' => $joint ? $owner->representative2_position : null,
-            'inmueble_tipo' => $type ? (\Illuminate\Support\Facades\Lang::has('clarto.property_types.'.$type, 'es') ? trans('clarto.property_types.'.$type, [], 'es') : (Property::TYPES[$type] ?? $type)) : null,
+            'inmueble_tipo' => $type ? (\Illuminate\Support\Facades\Lang::has('clarto.property_types.'.$type, $locale, false) ? trans('clarto.property_types.'.$type, [], $locale) : (Property::TYPES[$type] ?? $type)) : null,
             'inmueble_direccion' => $property?->address, 'inmueble_cp' => $property?->postal_code, 'inmueble_municipio' => $property?->city?->name,
             'inmueble_provincia' => \App\Owners\SpanishIds::provinceForPostalCode($property?->postal_code) ?? $property?->region?->name,
             'referencia_catastral' => $inmueble['referencia_catastral'] ?? null, 'gastos_incluidos' => $inmueble['gastos_incluidos'] ?? null,

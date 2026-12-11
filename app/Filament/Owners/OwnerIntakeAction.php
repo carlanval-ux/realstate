@@ -56,7 +56,7 @@ final class OwnerIntakeAction
     public static function send(Party $owner, array $data, int $userId): bool
     {
         $property = filled($data['property_id'] ?? null) ? Property::query()->whereIn('id', OwnerProfile::propertyIds($owner))->find($data['property_id']) : null;
-        [$intake, $url] = OwnerIntake::issue($owner, $property, $userId, $data['channel']);
+        [$intake, $url] = OwnerIntake::issue($owner, $property, $userId, $data['channel'], sentTo: $data['to']);
         $body = (string) $data['body'];
         $body = str_contains($body, '{enlace}') ? str_replace('{enlace}', $url, $body) : rtrim($body)."\n\n".$url;
         $sent = CommunicationsUi::deliver($owner, ['to' => $data['to'], 'body' => $body, 'subject' => $data['subject'] ?? null, 'key' => $data['key'] ?? (string) Str::uuid()], $data['channel']);

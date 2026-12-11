@@ -39,7 +39,7 @@ final class Communications
     public const MAIL_HEADER = 'X-Clarto-Communication';
 
     /**
-     * @param  array{key?: string, subject?: ?string, user_id?: ?int, purpose?: string, source?: string, related?: ?Model, instruction_id?: ?int, html?: ?string}  $o  html: e-mail only, sent as the HTML part ($body is its plain-text part and what is logged)
+     * @param  array{key?: string, subject?: ?string, user_id?: ?int, purpose?: string, source?: string, related?: ?Model, instruction_id?: ?int, html?: ?string, attachments?: list<array{0: string, 1: string, 2: string}>}  $o  html: e-mail only, sent as the HTML part ($body is its plain-text part and what is logged); attachments: e-mail only, [file name, bytes, MIME type]
      *
      * @throws RuntimeException invalid recipient, empty text, unfilled {placeholder}, no consent for marketing
      */
@@ -87,7 +87,7 @@ final class Communications
                 [$ok, $providerId, $error] = match ($channel) {
                     'whatsapp' => self::viaWhatsApp($c, $waha ?? new Waha),
                     'sms' => self::viaSms($c),
-                    'email' => self::viaEmail($c, $o['html'] ?? null),
+                    'email' => self::viaEmail($c, $o['html'] ?? null, $o['attachments'] ?? []),
                 };
             } catch (Throwable $e) {
                 report($e);
@@ -211,11 +211,15 @@ final class Communications
     }
 
     /** @return array{0: bool, 1: ?string, 2: ?string} */
-    private static function viaEmail(Communication $c, ?string $html = null): array
+    /** @param list<array{0: string, 1: string, 2: string}> $attachments */
+    private static function viaEmail(Communication $c, ?string $html = null, array $attachments = []): array
     {
         $view = $html !== null ? ['html' => new HtmlString($html), 'text' => new HtmlString($c->body)] : ['raw' => $c->body];
-        Mail::send($view, [], function ($m) use ($c): void {
+        Mail::send($view, [], function ($m) use ($c, $attachments): void {
             $m->to($c->email)->subject($c->subject);
+            foreach ($attachments as [$name, $bytes, $mime]) {
+                $m->attachData($bytes, $name, ['mime' => $mime]);
+            }
             $m->getSymfonyMessage()->getHeaders()->addTextHeader(self::MAIL_HEADER, (string) $c->getKey());
         });
 

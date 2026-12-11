@@ -943,5 +943,9 @@
     "Create new": "Crear nuevo",
     "Previous section": "Apartado anterior",
     "Next section": "Apartado siguiente",
-    "Owner: second representative (joint directors)": "Propietario: segundo representante (mancomunados)"
+    "Owner: second representative (joint directors)": "Propietario: segundo representante (mancomunados)",
+    "Courtesy translations": "Traducciones de cortesía",
+    "Word documents with the same {{keys}}, without signature tags. Sent by e-mail with the contract to an owner who filled in the form in that language; only the Spanish document is signed.": "Documentos Word con las mismas {{claves}}, sin etiquetas de firma. Se envían por correo con el contrato al propietario que rellenó el formulario en ese idioma; solo se firma el documento en castellano.",
+    "English": "Inglés",
+    "Turkish": "Turco"
 }

@@ -29,6 +29,9 @@ final class OwnerIntake extends Model
     /** How long a page of the form can be sent after opening it (its anti-CSRF token). */
     private const TOKEN_HOURS = 24;
 
+    /** Languages the page is shown in (the contract signed is always the Spanish one). */
+    public const LOCALES = ['es', 'en', 'tr'];
+
     protected $table = 'clarto_owner_intakes';
 
     protected $guarded = ['id'];
@@ -38,6 +41,7 @@ final class OwnerIntake extends Model
         return [
             'expires_at' => 'datetime', 'revoked_at' => 'datetime', 'used_at' => 'datetime', 'privacy_accepted_at' => 'datetime',
             'withdrawal_informed_at' => 'datetime', 'early_start_requested' => 'boolean', 'answers' => 'array', 'changed_fields' => 'array',
+            'consent' => 'array',
         ];
     }
 
@@ -67,7 +71,7 @@ final class OwnerIntake extends Model
      *
      * @return array{0: self, 1: string} the intake and its URL
      */
-    public static function issue(?Party $owner, ?Property $property, ?int $userId, ?string $channel = null, int|string|null $teamId = null): array
+    public static function issue(?Party $owner, ?Property $property, ?int $userId, ?string $channel = null, int|string|null $teamId = null, ?string $sentTo = null): array
     {
         $instruction = $owner && $property ? Instruction::query()->where('property_id', $property->getKey())->where('party_id', $owner->getKey())->latest('id')->first() : null;
         do {
@@ -75,10 +79,27 @@ final class OwnerIntake extends Model
         } while (self::query()->where('code_hash', self::hash($code))->exists());
         $intake = self::query()->create([
             'team_id' => $owner?->team_id ?? $teamId, 'party_id' => $owner?->getKey(), 'property_id' => $property?->getKey(), 'instruction_id' => $instruction?->getKey(),
-            'code_hash' => self::hash($code), 'channel' => $channel, 'sent_by' => $userId, 'expires_at' => now()->addDays(self::DAYS),
+            'code_hash' => self::hash($code), 'channel' => $channel, 'sent_to' => self::mask($sentTo), 'sent_by' => $userId, 'expires_at' => now()->addDays(self::DAYS),
         ]);
 
         return [$intake, self::url($code)];
+    }
+
+    /** Who the link went to, for the proof of consent without keeping the address in clear: «m•••@example.com», «••• ••• 103». */
+    public static function mask(?string $to): ?string
+    {
+        $to = trim((string) $to);
+        if ($to === '') {
+            return null;
+        }
+        if (str_contains($to, '@')) {
+            [$user, $domain] = explode('@', $to, 2);
+
+            return mb_substr($user, 0, 1).'•••@'.$domain;
+        }
+        $digits = preg_replace('/\D/', '', $to);
+
+        return '••• ••• '.substr($digits, -3);
     }
 
     public static function newCode(): string
