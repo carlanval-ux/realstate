@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Filament;
 
 use App\Filament\Owners\KeyHandoverAction;
+use App\Owners\OwnerIntake;
+use App\Owners\OwnerIntakes;
 use App\Filament\Owners\OwnerContracts;
 use App\Filament\Pages\SendForSignature;
 use App\Filament\Resources\FormTemplateResource;
 use App\Filament\Resources\SignatureRequestResource;
 use App\Signing\SignatureRequest;
 use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Livewire;
@@ -30,12 +33,38 @@ final class SignatureRequestsTab
      * «Contratos» of the owner file: every document sent to the owner for signature, to open, print or upload signed
      * on paper (OwnerContracts), with «Entrega de llaves» and «Preparar documento para firma».
      */
+    /** «Reintentar envío del contrato»: the owner's last form whose contract failed (error_firma), sent again with what they wrote. */
+    private static function retryIntake(): Action
+    {
+        $failed = fn (?Model $record): ?OwnerIntake => $record === null ? null
+            : OwnerIntake::query()->where('team_id', $record->team_id)->where('party_id', $record->getKey())->where('outcome', 'error_firma')->latest('id')->first();
+
+        return Action::make('retry_intake_contract')->label(__('propietarios.formulario.reintentar'))->icon('heroicon-m-arrow-path')->color('warning')
+            ->visible(fn (?Model $record): bool => $failed($record) !== null)
+            ->requiresConfirmation()->modalHeading(__('propietarios.formulario.reintentar'))
+            ->modalDescription(fn (?Model $record): string => __('propietarios.formulario.reintentar_ayuda', ['error' => (string) $failed($record)?->outcome_detail]))
+            ->action(function (?Model $record) use ($failed): void {
+                $intake = $failed($record);
+                try {
+                    $outcome = $intake ? OwnerIntakes::retry($intake) : 'error_firma';
+                } catch (\App\Signing\SigningFailed $e) {
+                    Notification::make()->danger()->title($e->getMessage())->send();
+
+                    return;
+                }
+                $outcome === 'firma_enviada'
+                    ? Notification::make()->success()->title(__('propietarios.formulario.reintento_ok'))->send()
+                    : Notification::make()->danger()->title(__('propietarios.formulario.reintento_error'))->body((string) $intake?->outcome_detail)->persistent()->send();
+            });
+    }
+
     public static function forOwner(): Tab
     {
         return Tab::make(__('propietarios.contratos.tab'))->icon('heroicon-o-pencil-square')
             ->visible(fn (?Model $record): bool => $record !== null && FormTemplateResource::staff())
             ->schema([
                 Actions::make([
+                    self::retryIntake(),
                     KeyHandoverAction::make(),
                     Action::make('prepare_signature_propietario')->label(__('Prepare document for signature'))->icon('heroicon-m-paper-airplane')->color('gray')
                         ->url(fn (?Model $record): ?string => $record ? SendForSignature::getUrl(['propietario' => $record->getKey()]) : null),

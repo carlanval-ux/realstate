@@ -18,6 +18,8 @@ use App\Owners\OwnerIntake;
 use App\Owners\OwnerIntakes;
 use App\Owners\OwnerProfile;
 use App\Owners\KeyHandover;
+use App\Support\Places;
+use Liberu\RealEstate\Properties\Models\City;
 use App\Owners\RgpdConsentDocument;
 use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
@@ -279,7 +281,7 @@ final class TestOwnerForm extends Command
         $mario = ['person_type' => 'fisica', 'tax_id_type' => 'nie', 'tax_id' => 'X1234567L', 'first_name' => 'Mario', 'last_name' => 'Ficticio', 'second_last_name' => 'Segundo',
             'phone' => '+34 600 000 103', 'email' => 'mario.ficticio@example.com',
             'fiscal_address' => '1 Rue Fictive', 'fiscal_postal_code' => '75001', 'fiscal_city' => 'París', 'fiscal_province' => 'Île-de-France', 'fiscal_country' => 'FR',
-            'property_type' => 'apartment', 'property_address' => 'Calle Ficticia Nueva 1, 2.º', 'property_postal_code' => '46500', 'property_city' => 'Sagunto',
+            'property_type' => 'apartment', 'property_address' => 'Calle Ficticia Nueva 1, 2.º', 'property_postal_code' => '46149', 'property_city' => 'gilet',
             'cadastral_reference' => '2749704YJ0624N0001DI', 'rent_mode' => 'negociable', 'rent_min' => 650, 'rent_max' => 750,
             'expenses_included' => 'Ninguno.', 'iban' => 'es79 2100 0813 6101 2345 6789', 'iban_holder' => '', 'notes' => '', 'privacy' => '1', '_token' => $regIntake->formToken()];
         $this->check('DNI que ya está en otra ficha: no da de alta una segunda', $this->http('POST', $regPath, ['tax_id_type' => 'nif', 'tax_id' => '12345678Z'] + $mario)->getStatusCode() === 422
@@ -345,6 +347,12 @@ final class TestOwnerForm extends Command
             && ($values['renta_minima'] ?? null) === '650' && ($values['renta_maxima'] ?? null) === '750' && array_key_exists('renta_fija', $values) && $values['renta_fija'] === null
             && filled($values['renta_negociable'] ?? null) && filled($values['clarto_razon_social'] ?? null), json_encode($values, JSON_UNESCAPED_UNICODE));
         $this->check('el IBAN no va al contrato', ! str_contains((string) json_encode($values), '0123456789'));
+        $gilet = $regIntake->property()->first()?->city;
+        $this->check('municipio que el panel no tenía («gilet»): se crea en su provincia (por el CP) y va al contrato', ($values['inmueble_municipio'] ?? null) === 'Gilet'
+            && $gilet?->name === 'Gilet' && Str::slug((string) $gilet->region?->name) === 'valencia' && (int) $regIntake->property()->first()->region_id === (int) $gilet->region_id,
+            json_encode([$values['inmueble_municipio'] ?? null, $gilet?->only(['id', 'name', 'region_id'])], JSON_UNESCAPED_UNICODE));
+        $this->places();
+        $this->retryFailedContract($regIntake, $team);
         $ownerSigner = $request?->signers()->where('role', 'propietario')->first();
         $this->check('el propietario firma con código por SMS a su móvil', $ownerSigner !== null && $ownerSigner->require_phone_2fa && str_ends_with((string) $ownerSigner->phone, '600000103'),
             json_encode($request?->signers()->get(['role', 'phone', 'require_phone_2fa'])));
@@ -660,6 +668,34 @@ final class TestOwnerForm extends Command
         } finally {
             $disk->delete($scans);
         }
+    }
+
+    /** Places::city: the same town however it is written (capitals, accents, bilingual, Valencian spelling); a new one only when it is not there. */
+    private function places(): void
+    {
+        $sagunto = Places::city('Sagunto', '46500');
+        $same = collect(['SAGUNTO', 'sagunto', 'Sagunt', 'Sagunto/Sagunt', ' sagunt '])->map(fn (string $n): ?int => Places::city($n, '46500')?->getKey())->unique()->all();
+        $valencia = Places::city('Valencia', '46001');
+        $this->check('municipio sin distinguir mayúsculas, tildes ni grafía valenciana; sin crear duplicados', $sagunto !== null && $same === [$sagunto->getKey()]
+            && Places::city('VALÈNCIA', '46001')?->getKey() === $valencia?->getKey() && City::query()->where('region_id', $sagunto->region_id)->where('slug', 'sagunt')->doesntExist()
+            && Places::city('Municipio Inexistente Ficticio', '46500', create: false) === null && Places::city('', '46500') === null, json_encode($same));
+    }
+
+    /** «Reintentar envío del contrato»: a form whose contract failed is sent again with what was written, the lost town taken from the answers. */
+    private function retryFailedContract(OwnerIntake $intake, Team $team): void
+    {
+        $property = $intake->property()->first();
+        $before = $intake->signature_request_id;
+        $intake->forceFill(['outcome' => 'error_firma', 'outcome_detail' => 'Faltan datos: Municipio del inmueble'])->save();
+        $property->forceFill(['city_id' => null])->save();   // as in production (intake 5): the town was dropped
+        Filament::setTenant($team, isQuiet: true);
+        $html = (string) Livewire::test(ViewOwner::class, ['record' => $intake->party_id])->html();
+        $outcome = OwnerIntakes::retry($intake);
+        $request = SignatureRequest::query()->find($intake->refresh()->signature_request_id);
+        $this->check('alta con error de firma: botón «Reintentar envío del contrato» en la ficha; reenvía sin pedir nada y recupera el municipio escrito',
+            str_contains($html, e(__('propietarios.formulario.reintentar'))) && $outcome === 'firma_enviada' && $request !== null && $request->getKey() !== $before
+            && ($request->values['inmueble_municipio'] ?? null) === 'Gilet' && $property->refresh()->city?->name === 'Gilet', json_encode([$outcome, $intake->outcome_detail], JSON_UNESCAPED_UNICODE));
+        $this->check('reintentar un alta que no falló: no hace nada', $this->fails(fn () => OwnerIntakes::retry($intake)) && $intake->refresh()->signature_request_id === $request->getKey());
     }
 
     /** Whether a row action of a table component, run on $record, downloads a PDF named $name. */

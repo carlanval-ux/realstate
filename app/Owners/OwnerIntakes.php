@@ -9,6 +9,7 @@ use App\Filament\Owners\OwnerResource;
 use App\Filament\Pages\SendForSignature;
 use App\Models\PropertyTerms;
 use App\Models\User;
+use App\Support\Places;
 use App\Signing\FormTemplate;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
@@ -23,7 +24,6 @@ use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Instructions\Models\Instruction;
 use Liberu\RealEstate\Parties\Application\CreateParty;
 use Liberu\RealEstate\Parties\Models\Party;
-use Liberu\RealEstate\Properties\Models\City;
 use Liberu\RealEstate\Properties\Models\Property;
 use Throwable;
 
@@ -375,7 +375,7 @@ final class OwnerIntakes
             'consent_evidence' => implode("\n\n", array_filter([trim((string) $profile->consent_evidence), self::consentSummary($consent)])),
         ])->save();
 
-        $city = City::query()->where('name', $t($data['property_city']))->first();
+        $city = Places::city($t($data['property_city']), $t($data['property_postal_code']));   // found or created: the town written is never lost
         $property = $intake->property;
         if ($property === null) {   // a draft: the team completes photos, features and price before publishing
             $property = OwnerPropertyAction::create($party, ['address' => $t($data['property_address']), 'postal_code' => $t($data['property_postal_code']),
@@ -440,6 +440,26 @@ final class OwnerIntakes
             __($k.'texto', ['hash' => $c['sha256'], 'id' => $c['intake_id']]),
             __($k.'origen', ['ip' => $c['ip'] ?? '—', 'agent' => mb_strimwidth((string) $c['user_agent'], 0, 200, '…')]),
         ]);
+    }
+
+    /**
+     * «Reintentar envío del contrato» (owner file → Contratos): an intake whose contract failed (error_firma) is sent
+     * again with what the owner already wrote; a property left without its town takes the one typed in the form.
+     * Returns the new outcome.
+     */
+    public static function retry(OwnerIntake $intake): string
+    {
+        if ($intake->outcome !== 'error_firma') {
+            throw new SigningFailed(__('propietarios.formulario.reintento_no_aplica'));
+        }
+        $property = $intake->property()->first();
+        $typed = trim((string) ($intake->answers['property_city'] ?? ''));
+        if ($property !== null && $property->city_id === null && $typed !== '' && ($city = Places::city($typed, $property->postal_code)) !== null) {
+            $property->forceFill(['city_id' => $city->getKey(), 'region_id' => $city->region_id])->save();
+        }
+        self::sign($intake);
+
+        return (string) $intake->refresh()->outcome;
     }
 
     /** The owner contract for signature (simulated or real, as the server is set), or a notice to the team. */
