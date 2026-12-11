@@ -373,6 +373,7 @@ Thank you.',
         'catastro_consulta' => 'If you do not know the cadastral reference or have no IBI bill to check it,',
         'catastro_enlace' => 'you can look it up here',
         'catastro_pasos' => 'On the Catastro website, click the «CALLE/NÚMERO» (street/number) tab and enter the property address.',
+        'municipio_cp' => 'Write the postcode first to see the municipalities.',
         'buscar_rc' => [
             'boton' => 'Find my reference',
             'buscando' => 'Searching the Catastro…',

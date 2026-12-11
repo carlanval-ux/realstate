@@ -139,6 +139,10 @@ final class ClartoServiceProvider extends ServiceProvider
             \Illuminate\Cache\RateLimiting\Limit::perHour(120)->by('propietario-formulario:ip-hora:'.$request->ip()),
             \Illuminate\Cache\RateLimiting\Limit::perMinute(300)->by('propietario-formulario:global'),
         ]);
+        \Illuminate\Support\Facades\RateLimiter::for('propietario-municipios', fn (\Illuminate\Http\Request $request): array => [
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(60)->by('propietario-municipios:ip:'.$request->ip()),
+            \Illuminate\Cache\RateLimiting\Limit::perHour(400)->by('propietario-municipios:ip-hora:'.$request->ip()),
+        ]);
         \Illuminate\Support\Facades\RateLimiter::for('propietario-catastro', fn (\Illuminate\Http\Request $request): array => [
             \Illuminate\Cache\RateLimiting\Limit::perMinute(6)->by('propietario-catastro:ip:'.$request->ip()),
             \Illuminate\Cache\RateLimiting\Limit::perHour(30)->by('propietario-catastro:ip-hora:'.$request->ip()),

@@ -59,7 +59,7 @@ final class OwnerIntakes
 
     /** A company's own fields (besides tax_id, the fiscal address and the representatives). */
     public const COMPANY_FIELDS = ['legal_name', 'legal_form', 'incorporation_date', 'registered_same_as_fiscal', 'registered_address', 'registered_postal_code',
-        'registered_city', 'registered_province', 'registered_country', 'registry_name', 'registry_volume', 'registry_folio', 'registry_sheet', 'registry_entry', 'board_type'];
+        'registered_city', 'registered_city_ine', 'registered_province', 'registered_country', 'registry_name', 'registry_volume', 'registry_folio', 'registry_sheet', 'registry_entry', 'board_type'];
 
     /** Property types an owner can choose (the panel has more; the team adjusts them in the property). */
     public const PROPERTY_TYPES = ['apartment', 'house', 'townhouse', 'villa', 'parking', 'storage', 'commercial', 'land'];
@@ -70,8 +70,8 @@ final class OwnerIntakes
 
     /** Fields the form sends (the controller takes only these). */
     public const FIELDS = ['person_type', 'tax_id_type', 'tax_id', 'first_name', 'last_name', 'second_last_name', 'phone', 'email',
-        'fiscal_address', 'fiscal_postal_code', 'fiscal_city', 'fiscal_province', 'fiscal_country',
-        'property_type', 'property_address', 'property_postal_code', 'property_city', 'cadastral_reference',
+        'fiscal_address', 'fiscal_postal_code', 'fiscal_city', 'fiscal_city_ine', 'fiscal_province', 'fiscal_country',
+        'property_type', 'property_address', 'property_postal_code', 'property_city', 'property_city_ine', 'cadastral_reference',
         'rent_mode', 'rent_fixed', 'rent_min', 'rent_max', 'expenses_included', 'iban', 'iban_holder', 'notes', 'privacy',
         ...self::COMPANY_FIELDS, ...self::REPRESENTATIVE_INPUTS];
 
@@ -127,9 +127,9 @@ final class OwnerIntakes
             'tax_id' => $profile?->tax_id, 'first_name' => $profile?->first_name, 'last_name' => $profile?->last_name, 'second_last_name' => $profile?->second_last_name,
             'phone' => $party?->phone, 'email' => $party?->email,
             'fiscal_address' => $profile?->fiscal_address, 'fiscal_postal_code' => $profile?->fiscal_postal_code, 'fiscal_city' => $profile?->fiscal_city,
-            'fiscal_province' => $profile?->fiscal_province, 'fiscal_country' => $profile?->fiscal_country ?: 'ES',
+            'fiscal_city_ine' => $profile?->fiscal_city_ine, 'fiscal_province' => $profile?->fiscal_province, 'fiscal_country' => $profile?->fiscal_country ?: 'ES',
             'property_type' => in_array($property?->property_type, self::PROPERTY_TYPES, true) ? $property->property_type : null,
-            'property_address' => $property?->address, 'property_postal_code' => $property?->postal_code, 'property_city' => $property?->city?->name,
+            'property_address' => $property?->address, 'property_postal_code' => $property?->postal_code, 'property_city' => Places::cityName($property?->city), 'property_city_ine' => $property?->city?->ine_code,
             'cadastral_reference' => $terms?->cadastral_reference, 'expenses_included' => $terms?->expenses_included,
             'iban_holder' => $profile?->iban_holder ?: ($name !== '' ? $name : null),
             'iban_masked' => SpanishIds::maskIban($profile?->iban),
@@ -200,6 +200,14 @@ final class OwnerIntakes
             }
         };
         $spanishPostcode = $check(fn ($v): bool => SpanishIds::provinceForPostalCode($v) !== null, 'propietarios.validation.postal_code');
+        // A Spanish town: a municipality of the INE's list in the province of its postcode (chosen from the list or written).
+        $municipality = fn (string $prefix): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($input, $prefix): void {
+            [$official, $error] = Places::official((string) $value, $input[$prefix.'_city_ine'] ?? null, $input[$prefix.'_postal_code'] ?? null);
+            if ($official === null && $error !== null) {
+                $fail($error);
+            }
+        };
+        $ine = ['nullable', 'regex:/^\d{5}$/'];
         $money = ['numeric', 'min:1', 'max:99999999'];
         $company = ($input['person_type'] ?? null) === 'juridica';
         $person = 'exclude_if:person_type,juridica';   // a natural person's own fields, dropped for a company
@@ -213,18 +221,20 @@ final class OwnerIntakes
             'first_name' => [$person, 'required', 'string', 'max:200'],
             'last_name' => [$person, 'required', 'string', 'max:200'],
             'second_last_name' => [$person, 'nullable', 'string', 'max:200'],
-            ...($company ? self::companyRules($input, $check, $spanishPostcode) : []),
+            ...($company ? self::companyRules($input, $check, $spanishPostcode, $municipality) : []),
             'phone' => ['required', 'string', 'max:30', $check([SpanishIds::class, 'isValidPhone'], 'propietarios.validation.phone')],
             'email' => ['required', 'string', 'max:255', $check([SpanishIds::class, 'isValidEmail'], 'propietarios.validation.email')],
             'fiscal_address' => ['required', 'string', 'max:255'],
             'fiscal_postal_code' => $spain ? ['required', 'string', $spanishPostcode] : ['required', 'string', 'max:12'],
-            'fiscal_city' => ['required', 'string', 'max:120'],
+            'fiscal_city' => ['required', 'string', 'max:120', ...($spain ? [$municipality('fiscal')] : [])],
+            'fiscal_city_ine' => $spain ? $ine : ['exclude'],
             'fiscal_province' => $spain ? ['nullable', 'string', 'max:120'] : ['required', 'string', 'max:120'],
             'fiscal_country' => ['required', 'in:'.implode(',', self::COUNTRIES)],
             'property_type' => ['required', 'in:'.implode(',', self::PROPERTY_TYPES)],
             'property_address' => ['required', 'string', 'max:255'],
             'property_postal_code' => ['required', 'string', $spanishPostcode],
-            'property_city' => ['required', 'string', 'max:120'],
+            'property_city' => ['required', 'string', 'max:120', $municipality('property')],
+            'property_city_ine' => $ine,
             'cadastral_reference' => ['required', 'string', 'max:30', $check([PropertyTerms::class, 'isValidCadastral'], 'propietarios.validation.cadastral_reference')],
             'rent_mode' => $rentSet ? ['prohibited'] : ['required', 'in:'.implode(',', PropertyTerms::RENT_MODES)],
             'rent_fixed' => $rentSet ? ['prohibited'] : ['nullable', 'required_if:rent_mode,fija', ...$money],
@@ -246,7 +256,7 @@ final class OwnerIntakes
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
-    private static function companyRules(array $input, \Closure $check, \Closure $spanishPostcode): array
+    private static function companyRules(array $input, \Closure $check, \Closure $spanishPostcode, \Closure $municipality): array
     {
         $sameOffice = filter_var($input['registered_same_as_fiscal'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $officeInSpain = strtoupper((string) ($input['registered_country'] ?? 'ES')) === 'ES';
@@ -257,7 +267,8 @@ final class OwnerIntakes
             'registered_same_as_fiscal' => ['nullable', 'boolean'],
             'registered_address' => $sameOffice ? ['exclude'] : ['required', 'string', 'max:255'],
             'registered_postal_code' => $sameOffice ? ['exclude'] : ($officeInSpain ? ['required', 'string', $spanishPostcode] : ['required', 'string', 'max:12']),
-            'registered_city' => $sameOffice ? ['exclude'] : ['required', 'string', 'max:120'],
+            'registered_city' => $sameOffice ? ['exclude'] : ['required', 'string', 'max:120', ...($officeInSpain ? [$municipality('registered')] : [])],
+            'registered_city_ine' => $sameOffice || ! $officeInSpain ? ['exclude'] : ['nullable', 'regex:/^\d{5}$/'],
             'registered_province' => $sameOffice ? ['exclude'] : ($officeInSpain ? ['nullable', 'string', 'max:120'] : ['required', 'string', 'max:120']),
             'registered_country' => $sameOffice ? ['exclude'] : ['required', 'in:'.implode(',', self::COUNTRIES)],
             'registry_name' => ['nullable', 'string', 'max:150'],
@@ -331,20 +342,27 @@ final class OwnerIntakes
         $track('propietario', $party);
 
         $country = strtoupper((string) $data['fiscal_country']);
+        // Spanish towns in the INE's standard form: official name and code, the province from the code.
+        foreach (['fiscal' => $country === 'ES', 'property' => true,
+            'registered' => $company && ! filter_var($data['registered_same_as_fiscal'] ?? false, FILTER_VALIDATE_BOOLEAN) && strtoupper((string) ($data['registered_country'] ?? '')) === 'ES'] as $prefix => $spanish) {
+            [$official] = $spanish ? Places::official($data[$prefix.'_city'] ?? null, $data[$prefix.'_city_ine'] ?? null, $data[$prefix.'_postal_code'] ?? null) : [null];
+            $data[$prefix.'_city_ine'] = $official['ine'] ?? null;
+            $data[$prefix.'_city'] = $official['nombre'] ?? ($data[$prefix.'_city'] ?? null);
+        }
         $profile = OwnerProfile::for($party, 'formulario');
         $profile->fill([
             'person_type' => $data['person_type'], 'tax_id_type' => $data['tax_id_type'], 'tax_id' => $data['tax_id'],
-            'fiscal_address' => $t($data['fiscal_address']), 'fiscal_postal_code' => $t($data['fiscal_postal_code']), 'fiscal_city' => $t($data['fiscal_city']),
-            'fiscal_province' => $country === 'ES' ? SpanishIds::provinceForPostalCode($data['fiscal_postal_code']) : $t($data['fiscal_province'] ?? null),
+            'fiscal_address' => $t($data['fiscal_address']), 'fiscal_postal_code' => $t($data['fiscal_postal_code']), 'fiscal_city' => $t($data['fiscal_city']), 'fiscal_city_ine' => $data['fiscal_city_ine'],
+            'fiscal_province' => $country === 'ES' ? (Places::province($data['fiscal_city_ine']) ?? SpanishIds::provinceForPostalCode($data['fiscal_postal_code'])) : $t($data['fiscal_province'] ?? null),
             'fiscal_country' => $country,
         ]);
         if ($company) {   // the company's data; its representatives' parts compose their names (OwnerProfile::saving)
             $profile->fill(array_map(fn ($v) => is_string($v) ? $t($v) : $v, array_intersect_key($data, array_flip([...self::COMPANY_FIELDS, ...self::REPRESENTATIVE_INPUTS]))));
             $profile->registered_same_as_fiscal = (bool) ($data['registered_same_as_fiscal'] ?? false);
             if ($profile->registered_same_as_fiscal) {
-                $profile->fill(['registered_address' => null, 'registered_postal_code' => null, 'registered_city' => null, 'registered_province' => null, 'registered_country' => null]);
+                $profile->fill(['registered_address' => null, 'registered_postal_code' => null, 'registered_city' => null, 'registered_city_ine' => null, 'registered_province' => null, 'registered_country' => null]);
             } elseif (strtoupper((string) $profile->registered_country) === 'ES') {
-                $profile->registered_province = SpanishIds::provinceForPostalCode($profile->registered_postal_code);
+                $profile->registered_province = Places::province($profile->registered_city_ine) ?? SpanishIds::provinceForPostalCode($profile->registered_postal_code);
             }
             if ($profile->board_type !== 'mancomunados') {   // a second representative only signs with joint directors
                 foreach (array_filter(self::REPRESENTATIVE_INPUTS, fn (string $f): bool => str_starts_with($f, 'representative2_')) as $f) {
@@ -375,7 +393,7 @@ final class OwnerIntakes
             'consent_evidence' => implode("\n\n", array_filter([trim((string) $profile->consent_evidence), self::consentSummary($consent)])),
         ])->save();
 
-        $city = Places::city($t($data['property_city']), $t($data['property_postal_code']));   // found or created: the town written is never lost
+        $city = Places::city($t($data['property_city']), $t($data['property_postal_code']), ine: $data['property_city_ine']);   // the INE municipality, found or created
         $property = $intake->property;
         if ($property === null) {   // a draft: the team completes photos, features and price before publishing
             $property = OwnerPropertyAction::create($party, ['address' => $t($data['property_address']), 'postal_code' => $t($data['property_postal_code']),
@@ -454,7 +472,7 @@ final class OwnerIntakes
         }
         $property = $intake->property()->first();
         $typed = trim((string) ($intake->answers['property_city'] ?? ''));
-        if ($property !== null && $property->city_id === null && $typed !== '' && ($city = Places::city($typed, $property->postal_code)) !== null) {
+        if ($property !== null && $property->city_id === null && $typed !== '' && ($city = Places::city($typed, $property->postal_code, ine: $intake->answers['property_city_ine'] ?? null)) !== null) {
             $property->forceFill(['city_id' => $city->getKey(), 'region_id' => $city->region_id])->save();
         }
         self::sign($intake);

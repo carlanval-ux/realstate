@@ -12,5 +12,7 @@ Route::prefix('alta/{codigo}')->where(['codigo' => '[A-Za-z0-9]{1,32}'])->middle
     Route::get('/', [OwnerIntakeController::class, 'show'])->name('clarto.propietarios.formulario');
     Route::post('/', [OwnerIntakeController::class, 'store'])->name('clarto.propietarios.formulario.enviar');
     // «Buscar mi referencia»: the property's address in Catastro (same token as the form; own, tighter limiter).
+    // Municipality autocomplete: the INE's official list (Municipalities), in the province of the postcode.
+    Route::get('/municipios', [OwnerIntakeController::class, 'municipalities'])->middleware('throttle:propietario-municipios')->name('clarto.propietarios.formulario.municipios');
     Route::post('/catastro', [OwnerIntakeController::class, 'catastro'])->middleware('throttle:propietario-catastro')->name('clarto.propietarios.formulario.catastro');
 });

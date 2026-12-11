@@ -52,14 +52,14 @@ final class Signing
 
         $inmueble = $property ? $property->attributesToArray() + [
             'referencia' => $property->reference(),
-            'municipio' => $property->city?->name,
+            'municipio' => \App\Support\Places::cityName($property->city),
             'operacion' => in_array($property->deal_type?->value ?? $property->deal_type, ['rent', 'daily'], true) ? 'alquiler' : 'venta',
         ] : [];
 
         // The property's mandate data (cadastral reference, rent: fixed or negotiable) and its full address line.
         if ($property !== null) {
             $terms = $property->clartoTerms;
-            $municipio = (string) $property->city?->name;
+            $municipio = (string) \App\Support\Places::cityName($property->city);
             $address = (string) $property->address;
             $inmueble += ['referencia_catastral' => $terms?->cadastral_reference, 'gastos_incluidos' => $terms?->expenses_included, 'domicilio' => implode(', ', array_filter([
                 $address,
@@ -155,7 +155,7 @@ final class Signing
             'representante2_nombre_completo' => $joint ? $owner->representative2_name : null, 'representante2_tipo_documento' => $joint ? $repType('representative2') : null,
             'representante2_documento' => $joint ? $owner->representative2_tax_id : null, 'representante2_cargo' => $joint ? $owner->representative2_position : null,
             'inmueble_tipo' => $type ? (\Illuminate\Support\Facades\Lang::has('clarto.property_types.'.$type, $locale, false) ? trans('clarto.property_types.'.$type, [], $locale) : (Property::TYPES[$type] ?? $type)) : null,
-            'inmueble_direccion' => $property?->address, 'inmueble_cp' => $property?->postal_code, 'inmueble_municipio' => $property?->city?->name,
+            'inmueble_direccion' => $property?->address, 'inmueble_cp' => $property?->postal_code, 'inmueble_municipio' => \App\Support\Places::cityName($property?->city),
             'inmueble_provincia' => \App\Owners\SpanishIds::provinceForPostalCode($property?->postal_code) ?? $property?->region?->name,
             'referencia_catastral' => $inmueble['referencia_catastral'] ?? null, 'gastos_incluidos' => $inmueble['gastos_incluidos'] ?? null,
             'renta_fija' => $inmueble['renta_fija'] ?? null, 'renta_negociable' => $inmueble['renta_negociable'] ?? null, 'renta_mensual' => $inmueble['renta_mensual'] ?? null,

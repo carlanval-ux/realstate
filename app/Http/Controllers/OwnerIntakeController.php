@@ -7,6 +7,8 @@ namespace App\Http\Controllers;
 use App\Owners\OwnerIntake;
 use App\Owners\OwnerIntakes;
 use App\Valuations\Catastro;
+use App\Valuations\Municipalities;
+use App\Valuations\Provinces;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -61,6 +63,31 @@ final class OwnerIntakeController
     }
 
     /**
+     * Municipality autocomplete of the form: the INE's official list in the province of the postcode written, with the
+     * same matching as the web's valuations («puerto sagunto» → Sagunt/Sagunto). Only for an open link.
+     */
+    public function municipalities(Request $request, string $codigo, Municipalities $municipalities): JsonResponse
+    {
+        $found = OwnerIntake::resolve($codigo);
+        $this->locale($request, $found['intake'] ?? null);
+        if ($found['estado'] !== 'activo') {
+            return response()->json(['estado' => $found['estado']], $found['estado'] === 'desconocido' ? 404 : 410);
+        }
+        $postcode = trim((string) $request->query('cp'));
+        $text = Str::limit(trim((string) $request->query('q')), 80, '');
+        $province = preg_match('/^\d{5}$/', $postcode) ? Provinces::code($postcode) : null;
+        if ($province === null) {
+            return response()->json(['estado' => 'falta_cp', 'mensaje' => __('propietarios.formulario.municipio_cp'), 'municipios' => []], 422);
+        }
+        if (mb_strlen($text) < 2) {
+            return response()->json(['estado' => 'ok', 'municipios' => []]);
+        }
+
+        return response()->json(['estado' => 'ok', 'municipios' => array_map(fn (array $m): array => ['nombre' => $m['nombre'], 'ine' => $m['ine'], 'texto' => $m['texto']],
+            $municipalities->search($province, $text, 12)['municipios'])]);
+    }
+
+    /**
      * «Buscar mi referencia»: the dwellings Catastro has at the property's address (street and number, town, postcode
      * for the province), to pick the one whose reference goes into the field. Only for an open link, with the form's
      * token, from this page; Catastro's own wording is not passed on (it is Spanish only).
@@ -82,7 +109,8 @@ final class OwnerIntakeController
         if ($address === '' || $city === '') {
             return $say('falta_direccion', 422);
         }
-        $result = $catastro->search($address, $city, preg_match('/^\d{5}$/', $postcode) ? $postcode : null);
+        $ine = preg_match('/^\d{5}$/', (string) $request->input('municipio_ine')) ? (string) $request->input('municipio_ine') : null;
+        $result = $catastro->search($address, $city, preg_match('/^\d{5}$/', $postcode) ? $postcode : null, $ine);
         if (! in_array($result['estado'], ['ok', 'varias'], true)) {
             return $say(match (true) {
                 $result['estado'] === 'catastro_no_disponible' => 'no_disponible',

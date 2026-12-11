@@ -141,8 +141,8 @@
                     <label for="registered_address">{{ $c('fiscal_address') }}</label><input type="text" id="registered_address" name="registered_address" value="{{ $v('registered_address') }}" required maxlength="255">
                     <div class="grid">
                         <div><label for="registered_postal_code">{{ $c('fiscal_postal_code') }}</label><input type="text" id="registered_postal_code" name="registered_postal_code" value="{{ $v('registered_postal_code') }}" required maxlength="12"></div>
-                        <div><label for="registered_city">{{ $c('fiscal_city') }}</label><input type="text" id="registered_city" name="registered_city" value="{{ $v('registered_city') }}" required maxlength="120"></div>
-                        <div><label for="registered_province">{{ $c('fiscal_province') }}</label><input type="text" id="registered_province" name="registered_province" value="{{ $v('registered_province') }}" maxlength="120"></div>
+                        <div><label for="registered_city">{{ $c('fiscal_city') }}</label><input type="text" id="registered_city" name="registered_city" value="{{ $v('registered_city') }}" required maxlength="120" list="registered-municipios" data-municipio="registered" data-falta-cp="{{ $t('municipio_cp') }}"><datalist id="registered-municipios"></datalist><input type="hidden" name="registered_city_ine" value="{{ $v('registered_city_ine') }}"></div>
+                        <div data-provincia="registered"><label for="registered_province">{{ $c('fiscal_province') }}</label><input type="text" id="registered_province" name="registered_province" value="{{ $v('registered_province') }}" maxlength="120"></div>
                         <div><label for="registered_country">{{ $c('fiscal_country') }}</label><select id="registered_country" name="registered_country" required>
                             @foreach (OwnerIntakes::countries() as $code => $name)<option value="{{ $code }}" {{ ($old['registered_country'] ?? 'ES') === $code ? 'selected' : '' }}>{{ $name }}</option>@endforeach
                         </select></div>
@@ -206,8 +206,8 @@
             <label for="fiscal_address">{{ $c('fiscal_address') }}</label><input type="text" id="fiscal_address" name="fiscal_address" value="{{ $v('fiscal_address') }}" required maxlength="255" autocomplete="street-address">
             <div class="grid">
                 <div><label for="fiscal_postal_code">{{ $c('fiscal_postal_code') }}</label><input type="text" id="fiscal_postal_code" name="fiscal_postal_code" value="{{ $v('fiscal_postal_code') }}" required maxlength="12" autocomplete="postal-code"></div>
-                <div><label for="fiscal_city">{{ $c('fiscal_city') }}</label><input type="text" id="fiscal_city" name="fiscal_city" value="{{ $v('fiscal_city') }}" required maxlength="120" autocomplete="address-level2"></div>
-                <div><label for="fiscal_province">{{ $c('fiscal_province') }}</label><input type="text" id="fiscal_province" name="fiscal_province" value="{{ $v('fiscal_province') }}" maxlength="120" autocomplete="address-level1"></div>
+                <div><label for="fiscal_city">{{ $c('fiscal_city') }}</label><input type="text" id="fiscal_city" name="fiscal_city" value="{{ $v('fiscal_city') }}" required maxlength="120" autocomplete="address-level2" list="fiscal-municipios" data-municipio="fiscal" data-falta-cp="{{ $t('municipio_cp') }}"><datalist id="fiscal-municipios"></datalist><input type="hidden" name="fiscal_city_ine" value="{{ $v('fiscal_city_ine') }}"></div>
+                <div data-provincia="fiscal"><label for="fiscal_province">{{ $c('fiscal_province') }}</label><input type="text" id="fiscal_province" name="fiscal_province" value="{{ $v('fiscal_province') }}" maxlength="120" autocomplete="address-level1"></div>
                 <div><label for="fiscal_country">{{ $c('fiscal_country') }}</label><select id="fiscal_country" name="fiscal_country" required autocomplete="country">
                     @foreach (OwnerIntakes::countries() as $code => $name)<option value="{{ $code }}" {{ $sel('fiscal_country', $code) }}>{{ $name }}</option>@endforeach
                 </select></div>
@@ -223,7 +223,7 @@
             <label for="property_address">{{ $c('property_address') }}</label><input type="text" id="property_address" name="property_address" value="{{ $v('property_address') }}" required maxlength="255">
             <div class="grid">
                 <div><label for="property_postal_code">{{ $c('property_postal_code') }}</label><input type="text" id="property_postal_code" name="property_postal_code" value="{{ $v('property_postal_code') }}" required inputmode="numeric" maxlength="5"></div>
-                <div><label for="property_city">{{ $c('property_city') }}</label><input type="text" id="property_city" name="property_city" value="{{ $v('property_city') }}" required maxlength="120"></div>
+                <div><label for="property_city">{{ $c('property_city') }}</label><input type="text" id="property_city" name="property_city" value="{{ $v('property_city') }}" required maxlength="120" list="property-municipios" data-municipio="property" data-falta-cp="{{ $t('municipio_cp') }}"><datalist id="property-municipios"></datalist><input type="hidden" name="property_city_ine" value="{{ $v('property_city_ine') }}"></div>
             </div>
             <label for="cadastral_reference">{{ $c('cadastral_reference') }}</label><input type="text" id="cadastral_reference" name="cadastral_reference" value="{{ $v('cadastral_reference') }}" required maxlength="30">
             <p class="help">{{ __('propietarios.cadastral_reference_help') }}</p>
@@ -278,6 +278,10 @@
                 el.querySelectorAll('input, select, textarea').forEach(function (i) { i.disabled = !on; });
             }
             function sync() {
+                // The province is asked only abroad: in Spain it comes from the municipality (INE code) or the postcode.
+                form.querySelectorAll('[data-provincia]').forEach(function (b) {
+                    show(b, (form.querySelector('[name=' + b.getAttribute('data-provincia') + '_country]') || {}).value !== 'ES');
+                });
                 var company = (form.querySelector('input[name=person_type]:checked') || {}).value === 'juridica';
                 form.querySelectorAll('[data-tipo]').forEach(function (b) { show(b, (b.getAttribute('data-tipo') === 'juridica') === company); });
                 var mode = form.querySelector('input[name=rent_mode]:checked'), fixed = document.getElementById('renta-fija');
@@ -298,6 +302,35 @@
             form.addEventListener('change', sync);
             sync();
 
+            // Municipality from the INE's official list (as in the valuations web): suggestions for the postcode's
+            // province; the one chosen leaves its INE code in «…_city_ine». The server checks it either way.
+            form.querySelectorAll('input[data-municipio]').forEach(function (input) {
+                var p = input.getAttribute('data-municipio'), code = form.querySelector('[name=' + p + '_city_ine]'), list = document.getElementById(p + '-municipios'),
+                    cp = form.querySelector('[name=' + p + '_postal_code]'), country = form.querySelector('[name=' + p + '_country]'), known = {}, timer;
+                input.addEventListener('input', function () {
+                    code.value = known[input.value] || '';
+                    clearTimeout(timer);
+                    if ((country && country.value !== 'ES') || input.value.trim().length < 2 || known[input.value]) { return; }
+                    if (!/^\d{5}$/.test(cp.value.trim())) { input.setCustomValidity(''); input.title = input.getAttribute('data-falta-cp'); return; }
+                    timer = setTimeout(function () {
+                        fetch('{{ $action }}/municipios?q=' + encodeURIComponent(input.value.trim()) + '&cp=' + cp.value.trim(), { headers: { Accept: 'application/json' }, credentials: 'omit' })
+                            .then(function (r) { return r.json(); })
+                            .then(function (answer) {
+                                list.textContent = '';
+                                (answer.municipios || []).forEach(function (m) {
+                                    known[m.nombre] = m.ine;
+                                    var option = document.createElement('option');
+                                    option.value = m.nombre;
+                                    if (m.texto !== m.nombre) { option.label = m.texto; }
+                                    list.appendChild(option);
+                                });
+                                code.value = known[input.value] || '';
+                            })
+                            .catch(function () {});
+                    }, 250);
+                });
+            });
+
             // «Buscar mi referencia»: Catastro's dwellings at the address written above; picking one fills the field.
             var find = document.getElementById('buscar-rc'), out = document.getElementById('buscar-rc-resultado');
             function value(name) { return (form.querySelector('[name=' + name + ']') || {}).value || ''; }
@@ -309,6 +342,7 @@
                 data.append('direccion', value('property_address'));
                 data.append('municipio', value('property_city'));
                 data.append('cp', value('property_postal_code'));
+                data.append('municipio_ine', value('property_city_ine'));
                 find.disabled = true;
                 say(find.getAttribute('data-buscando'));
                 fetch(find.getAttribute('data-url') + location.search, { method: 'POST', body: data, headers: { Accept: 'application/json' }, credentials: 'omit' })

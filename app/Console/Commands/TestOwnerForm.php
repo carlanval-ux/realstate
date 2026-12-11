@@ -196,8 +196,9 @@ final class TestOwnerForm extends Command
         $this->check('ficha: nombre y dos apellidos por separado, tipo y número de documento, correo y móvil', $owner->fresh()->name === 'Lucía Ficticia Prueba'
             && $owner->fresh()->email === 'lucia.nueva@example.com' && $profile?->first_name === 'Lucía' && $profile->last_name === 'Ficticia' && $profile->second_last_name === 'Prueba'
             && $profile->tax_id_type === 'nif' && $profile->tax_id === '12345678Z' && $profile->person_type === 'fisica');
-        $this->check('domicilio fiscal: provincia sacada del código postal y país España', $profile?->fiscal_province === 'Valencia/València' && $profile->fiscal_country === 'ES'
-            && $profile->addressLine('fiscal') === 'Avenida Ficticia 4, 1.º, 46520 Puerto de Sagunto, Valencia/València');
+        $this->check('domicilio fiscal en formato INE: «Puerto de Sagunto» es Sagunt/Sagunto (46220), provincia por el código y país España', $profile?->fiscal_province === 'Valencia/València'
+            && $profile->fiscal_country === 'ES' && $profile->fiscal_city === 'Sagunt/Sagunto' && $profile->fiscal_city_ine === '46220'
+            && $profile->addressLine('fiscal') === 'Avenida Ficticia 4, 1.º, 46520 Sagunt/Sagunto, Valencia/València', (string) $profile?->addressLine('fiscal'));
         $this->check('IBAN en blanco: se conserva el que había; el titular se actualiza', $profile?->iban === self::IBAN_1 && $profile->iban_holder === 'Lucía Ficticia Prueba');
         $this->check('notas del propietario: añadidas con fecha, sin borrar las del equipo', str_contains((string) $profile?->notes, 'NOTA INTERNA DEL EQUIPO')
             && str_contains((string) $profile->notes, 'formulario del propietario] Llamadme por las tardes.'));
@@ -275,6 +276,12 @@ final class TestOwnerForm extends Command
             => str_contains($page, 'href="'.OwnerIntakes::CATASTRO_URL.'" target="_blank" rel="noopener noreferrer">'.e(trans('propietarios.formulario.catastro_enlace', [], $l)).'</a>')
             && str_contains($page, e(trans('propietarios.formulario.catastro_pasos', [], $l))) && str_contains($page, e(trans('propietarios.cadastral_reference_help', [], $l)))));
         $this->findReference($regPath, $pages['es']);
+        $list = (array) json_decode((string) $this->http('GET', $regPath.'/municipios?q='.rawurlencode('puerto sagunto').'&cp=46500')->getContent(), true);
+        $this->check('autocompletado de municipios (lista oficial del INE): «puerto sagunto» → Sagunt/Sagunto 46220; sin CP no busca; campos con su lista y su código',
+            ($list['municipios'][0]['ine'] ?? null) === '46220' && ($list['municipios'][0]['nombre'] ?? null) === 'Sagunt/Sagunto'
+            && $this->http('GET', $regPath.'/municipios?q=sagunt')->getStatusCode() === 422 && $this->http('GET', '/alta/NOEXISTE99/municipios?q=sagunt&cp=46500')->getStatusCode() === 404
+            && collect(['property', 'fiscal', 'registered'])->every(fn (string $p): bool => str_contains($pages['es'], 'list="'.$p.'-municipios" data-municipio="'.$p.'"')
+                && str_contains($pages['es'], '<input type="hidden" name="'.$p.'_city_ine"')), json_encode(array_slice($list['municipios'] ?? [], 0, 3), JSON_UNESCAPED_UNICODE));
         $left = [...$this->untranslated($pages['en'], 'en'), ...$this->untranslated($pages['tr'], 'tr')];
         $this->check('ningún texto de la página queda en castellano (ni sin traducir) en EN ni en TR', $left === [], implode(', ', $left));
 
@@ -285,6 +292,12 @@ final class TestOwnerForm extends Command
             'cadastral_reference' => '2749704YJ0624N0001DI', 'rent_mode' => 'negociable', 'rent_min' => 650, 'rent_max' => 750,
             'expenses_included' => 'Ninguno.', 'iban' => 'es79 2100 0813 6101 2345 6789', 'iban_holder' => '', 'notes' => '', 'privacy' => '1', '_token' => $regIntake->formToken()];
         $this->check('DNI que ya está en otra ficha: no da de alta una segunda', $this->http('POST', $regPath, ['tax_id_type' => 'nif', 'tax_id' => '12345678Z'] + $mario)->getStatusCode() === 422
+            && $regIntake->refresh()->party_id === null);
+        $bad = $this->http('POST', $regPath, ['property_city' => 'Municipio Inexistente Ficticio', 'property_city_ine' => ''] + $mario);
+        $this->check('formulario: municipio del inmueble que no está en la lista del INE: lo explica y no se guarda', $bad->getStatusCode() === 422
+            && str_contains((string) $bad->getContent(), e(__('clarto.valoraciones.municipio_no_encontrado', ['municipio' => 'Municipio Inexistente Ficticio', 'provincia' => 'Valencia/València'])))
+            && $regIntake->refresh()->party_id === null);
+        $this->check('formulario: municipio de otra provincia que la de su CP: no se guarda', $this->http('POST', $regPath, ['property_city' => 'Madrid', 'property_city_ine' => '28079'] + $mario)->getStatusCode() === 422
             && $regIntake->refresh()->party_id === null);
         $this->check('renta mínima mayor que la máxima: no se guarda', $this->http('POST', $regPath, ['rent_min' => 900, 'rent_max' => 800] + $mario)->getStatusCode() === 422
             && $regIntake->refresh()->party_id === null);
@@ -348,8 +361,8 @@ final class TestOwnerForm extends Command
             && filled($values['renta_negociable'] ?? null) && filled($values['clarto_razon_social'] ?? null), json_encode($values, JSON_UNESCAPED_UNICODE));
         $this->check('el IBAN no va al contrato', ! str_contains((string) json_encode($values), '0123456789'));
         $gilet = $regIntake->property()->first()?->city;
-        $this->check('municipio que el panel no tenía («gilet»): se crea en su provincia (por el CP) y va al contrato', ($values['inmueble_municipio'] ?? null) === 'Gilet'
-            && $gilet?->name === 'Gilet' && Str::slug((string) $gilet->region?->name) === 'valencia' && (int) $regIntake->property()->first()->region_id === (int) $gilet->region_id,
+        $this->check('municipio que el panel no tenía («gilet»): se crea con su nombre y código INE en su provincia y va al contrato', ($values['inmueble_municipio'] ?? null) === 'Gilet'
+            && $gilet?->name === 'Gilet' && $gilet->ine_code === '46134' && Str::slug((string) $gilet->region?->name) === 'valencia' && (int) $regIntake->property()->first()->region_id === (int) $gilet->region_id,
             json_encode([$values['inmueble_municipio'] ?? null, $gilet?->only(['id', 'name', 'region_id'])], JSON_UNESCAPED_UNICODE));
         $this->places();
         $this->retryFailedContract($regIntake, $team);
@@ -413,7 +426,7 @@ final class TestOwnerForm extends Command
         $this->check('contrato de persona jurídica enviado a firma (simulada)', $intake->outcome === 'firma_enviada' && (int) $request?->form_template_id === (int) $companyTemplate->getKey(),
             json_encode([$intake->outcome, $intake->outcome_detail], JSON_UNESCAPED_UNICODE));
         $this->check('claves de empresa: forma en minúsculas, domicilio social y datos registrales', ($values['propietario_forma_juridica'] ?? null) === 'sociedad limitada'
-            && ($values['propietario_documento'] ?? null) === 'B12345674' && ($values['propietario_domicilio_social'] ?? null) === 'Avenida Ficticia Social 2, 46002 Valencia, Valencia/València'
+            && ($values['propietario_documento'] ?? null) === 'B12345674' && ($values['propietario_domicilio_social'] ?? null) === 'Avenida Ficticia Social 2, 46002 València, Valencia/València'
             && ($values['propietario_datos_registrales'] ?? null) === 'Registro Mercantil de Valencia, tomo 10000, folio 100, hoja V-100000, inscripción 1.ª', json_encode($values, JSON_UNESCAPED_UNICODE));
         $this->check('claves del representante: nombre, documento, cargo y escritura de poder', ($values['representante_nombre_completo'] ?? null) === 'Ana Ficticia Apoderada'
             && ($values['representante_tipo_documento'] ?? null) === 'NIF' && ($values['representante_documento'] ?? null) === '11111111H' && ($values['representante_cargo'] ?? null) === 'apoderada'
@@ -463,7 +476,7 @@ final class TestOwnerForm extends Command
             json_encode([$intake3->outcome, $intake3->outcome_detail, $request3?->signers()->get(['role', 'name', 'phone'])], JSON_UNESCAPED_UNICODE));
         $this->check('claves: nombramiento inscrito y segundo representante', ($values3['representante_titulo'] ?? null) === 'nombramiento inscrito en el Registro Mercantil'
             && ($values3['representante2_nombre_completo'] ?? null) === 'Bruno Ficticio' && ($values3['representante2_documento'] ?? null) === '22222222J'
-            && ($values3['representante2_cargo'] ?? null) === 'administrador mancomunado' && ($values3['propietario_domicilio_social'] ?? null) === 'Calle Ficticia Empresa 1, 46001 Valencia, Valencia/València',
+            && ($values3['representante2_cargo'] ?? null) === 'administrador mancomunado' && ($values3['propietario_domicilio_social'] ?? null) === 'Calle Ficticia Empresa 1, 46001 València, Valencia/València',
             json_encode($values3, JSON_UNESCAPED_UNICODE));
 
         // The owner file in the panel and its documents.
@@ -676,9 +689,14 @@ final class TestOwnerForm extends Command
         $sagunto = Places::city('Sagunto', '46500');
         $same = collect(['SAGUNTO', 'sagunto', 'Sagunt', 'Sagunto/Sagunt', ' sagunt '])->map(fn (string $n): ?int => Places::city($n, '46500')?->getKey())->unique()->all();
         $valencia = Places::city('Valencia', '46001');
-        $this->check('municipio sin distinguir mayúsculas, tildes ni grafía valenciana; sin crear duplicados', $sagunto !== null && $same === [$sagunto->getKey()]
-            && Places::city('VALÈNCIA', '46001')?->getKey() === $valencia?->getKey() && City::query()->where('region_id', $sagunto->region_id)->where('slug', 'sagunt')->doesntExist()
-            && Places::city('Municipio Inexistente Ficticio', '46500', create: false) === null && Places::city('', '46500') === null, json_encode($same));
+        $this->check('municipio en formato INE sin distinguir mayúsculas, tildes, grafía valenciana ni núcleo; el del panel toma su código; sin duplicados', $sagunto !== null
+            && $same === [$sagunto->getKey()] && Places::city('Puerto de Sagunto', '46520')?->getKey() === $sagunto->getKey() && $sagunto->refresh()->ine_code === '46220'
+            && Places::cityName($sagunto) === 'Sagunt/Sagunto' && Places::city('VALÈNCIA', '46001')?->getKey() === $valencia?->getKey() && Places::cityName($valencia) === 'València'
+            && City::query()->where('ine_code', '46220')->count() === 1 && Places::city('Municipio Inexistente Ficticio', '46500') === null && Places::city('', '46500') === null, json_encode($same));
+        $this->check('validación: lo que no es un municipio del INE, o es de otra provincia, no vale', Places::official('Municipio Inexistente Ficticio', null, '46500')[1]
+            === __('clarto.valoraciones.municipio_no_encontrado', ['municipio' => 'Municipio Inexistente Ficticio', 'provincia' => 'Valencia/València'])
+            && Places::official('Madrid', '28079', '46500')[0] === null && Places::official(null, '46134', '46149')[0] === ['nombre' => 'Gilet', 'ine' => '46134'],
+            json_encode([Places::official('Municipio Inexistente Ficticio', null, '46500'), Places::official('Madrid', '28079', '46500')], JSON_UNESCAPED_UNICODE));
     }
 
     /** «Reintentar envío del contrato»: a form whose contract failed is sent again with what was written, the lost town taken from the answers. */

@@ -302,6 +302,7 @@ return [
         'catastro_consulta' => 'Kadastro referansını bilmiyorsanız veya kontrol edebileceğiniz bir IBI makbuzunuz yoksa,',
         'catastro_enlace' => 'buradan sorgulayabilirsiniz',
         'catastro_pasos' => 'Catastro sitesinde «CALLE/NÚMERO» (sokak/numara) sekmesine tıklayın ve mülkün adresini girin.',
+        'municipio_cp' => 'Belediyeleri görmek için önce posta kodunu yazın.',
         'buscar_rc' => [
             'boton' => 'Referansımı bul',
             'buscando' => 'Catastro\'da aranıyor…',
