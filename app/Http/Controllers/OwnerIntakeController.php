@@ -6,6 +6,8 @@ namespace App\Http\Controllers;
 
 use App\Owners\OwnerIntake;
 use App\Owners\OwnerIntakes;
+use App\Valuations\Catastro;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
@@ -59,6 +61,47 @@ final class OwnerIntakeController
     }
 
     /**
+     * «Buscar mi referencia»: the dwellings Catastro has at the property's address (street and number, town, postcode
+     * for the province), to pick the one whose reference goes into the field. Only for an open link, with the form's
+     * token, from this page; Catastro's own wording is not passed on (it is Spanish only).
+     */
+    public function catastro(Request $request, string $codigo, Catastro $catastro): JsonResponse
+    {
+        $found = OwnerIntake::resolve($codigo);
+        $this->locale($request, $found['intake'] ?? null);
+        $say = fn (string $key, int $status): JsonResponse => response()->json(['estado' => $key, 'mensaje' => __('propietarios.formulario.buscar_rc.'.$key)], $status);
+        if ($found['estado'] !== 'activo') {
+            return response()->json(['estado' => $found['estado']], $found['estado'] === 'desconocido' ? 404 : 410);
+        }
+        if (! $found['intake']->validToken($request->input('_token')) || ! $this->sameOrigin($request)) {
+            return $say('caducada', 419);
+        }
+        $address = Str::limit(trim((string) $request->input('direccion')), 200, '');
+        $city = Str::limit(trim((string) $request->input('municipio')), 120, '');
+        $postcode = trim((string) $request->input('cp'));
+        if ($address === '' || $city === '') {
+            return $say('falta_direccion', 422);
+        }
+        $result = $catastro->search($address, $city, preg_match('/^\d{5}$/', $postcode) ? $postcode : null);
+        if (! in_array($result['estado'], ['ok', 'varias'], true)) {
+            return $say(match (true) {
+                $result['estado'] === 'catastro_no_disponible' => 'no_disponible',
+                ($result['motivo'] ?? null) === 'catastro_foral' => 'foral',
+                default => 'no_encontrada',
+            }, 200);
+        }
+        $label = fn (array $c): string => implode(' · ', array_filter([
+            filled($c['escalera'] ?? null) ? __('propietarios.formulario.buscar_rc.escalera', ['v' => ltrim((string) $c['escalera'], '0') ?: '0']) : null,
+            filled($c['planta'] ?? null) ? __('propietarios.formulario.buscar_rc.planta', ['v' => ltrim((string) $c['planta'], '0') ?: '0']) : null,
+            filled($c['puerta'] ?? null) ? __('propietarios.formulario.buscar_rc.puerta', ['v' => ltrim((string) $c['puerta'], '0') ?: '0']) : null,
+        ])) ?: (string) $c['direccion'];
+
+        return response()->json(['estado' => 'ok', 'mensaje' => __('propietarios.formulario.buscar_rc.elige'),
+            'candidatos' => array_map(fn (array $c): array => ['rc' => (string) $c['rc'], 'texto' => $label($c), 'direccion' => (string) $c['direccion']],
+                array_slice($result['candidatos'], 0, 80))]);
+    }
+
+    /**
      * @param  array<string, mixed>  $old
      * @param  list<string>  $problems
      */
@@ -90,7 +133,7 @@ final class OwnerIntakeController
         $html = view('propietarios.formulario', $data + ['nonce' => $nonce, 'path' => '/'.request()->path(), 'problems' => $data['problems'] ?? [], 'old' => $data['old'] ?? []])->render();
 
         return response($html, $status, InformeEnlaceController::headers(
-            "default-src 'none'; style-src 'nonce-{$nonce}'; script-src 'nonce-{$nonce}'; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+            "default-src 'none'; style-src 'nonce-{$nonce}'; script-src 'nonce-{$nonce}'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
         ) + ['Content-Type' => 'text/html; charset=utf-8']);
     }
 }

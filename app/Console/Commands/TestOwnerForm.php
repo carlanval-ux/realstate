@@ -34,6 +34,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Str;
 use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Parties\Application\CreateParty;
@@ -72,7 +73,8 @@ final class TestOwnerForm extends Command
     {
         config(['firma.driver' => 'simulado', 'firma.sms.driver' => 'simulado', 'mail.default' => 'array', 'app.url' => 'https://panel.prueba']);
         Http::preventStrayRequests();
-        Http::fake(['*' => Http::response(['ok' => true])]);
+        $catastro = fn (HttpRequest $r): bool => str_contains($r->url(), (string) parse_url((string) config('valoraciones.catastro.url'), PHP_URL_HOST));
+        Http::fake(fn (HttpRequest $r) => $catastro($r) ? TestValuations::catastroRecording($r) : Http::response(['ok' => true]));   // Catastro: recorded answers
 
         DB::beginTransaction();
         try {
@@ -82,7 +84,8 @@ final class TestOwnerForm extends Command
         } finally {
             DB::rollBack();
         }
-        $this->check('ninguna llamada HTTP salió fuera (todo simulado)', Http::recorded()->isEmpty(), (string) Http::recorded()->map(fn ($p) => $p[0]->url())->implode(', '));
+        $out = Http::recorded()->reject(fn (array $p): bool => $catastro($p[0]));
+        $this->check('ninguna llamada HTTP salió fuera (todo simulado; el Catastro, con respuestas grabadas)', $out->isEmpty(), (string) $out->map(fn ($p) => $p[0]->url())->implode(', '));
 
         $this->line(sprintf('RESULT: %d passed, %d failed (signing, SMS and e-mail simulated; database rolled back)', $this->pass, $this->fail));
 
@@ -269,6 +272,7 @@ final class TestOwnerForm extends Command
         $this->check('bajo la referencia catastral: dónde encontrarla y enlace a la consulta del Catastro (pestaña nueva) en ES/EN/TR', collect($pages)->every(fn (string $page, string $l): bool
             => str_contains($page, 'href="'.OwnerIntakes::CATASTRO_URL.'" target="_blank" rel="noopener noreferrer">'.e(trans('propietarios.formulario.catastro_enlace', [], $l)).'</a>')
             && str_contains($page, e(trans('propietarios.formulario.catastro_pasos', [], $l))) && str_contains($page, e(trans('propietarios.cadastral_reference_help', [], $l)))));
+        $this->findReference($regPath, $pages['es']);
         $left = [...$this->untranslated($pages['en'], 'en'), ...$this->untranslated($pages['tr'], 'tr')];
         $this->check('ningún texto de la página queda en castellano (ni sin traducir) en EN ni en TR', $left === [], implode(', ', $left));
 
@@ -670,6 +674,44 @@ final class TestOwnerForm extends Command
         $body = (string) ob_get_clean();
 
         return str_contains((string) $response->headers->get('Content-Disposition'), $name) && str_starts_with($body, '%PDF');
+    }
+
+    /**
+     * «Buscar mi referencia» (Catastro answers recorded from the real service): the dwellings at the address with
+     * staircase, floor and door to pick from, in the page's language; a clear message when there is nothing or Catastro
+     * fails; only with the form's token; its own limiter.
+     */
+    private function findReference(string $path, string $page): void
+    {
+        preg_match('/name="_token" value="([^"]+)"/', $page, $m);
+        $token = $m[1] ?? '';
+        $ask = fn (array $address, string $query = '', array $server = []) => $this->http('POST', $path.'/catastro'.$query, ['_token' => $token] + $address, $server);
+        $sagunto = ['direccion' => 'Calle Castellón 2', 'municipio' => 'Sagunto', 'cp' => '46520'];
+        $this->check('página: botón «Buscar mi referencia» y la página puede consultar su propio servidor (CSP connect-src self)', str_contains($page, 'id="buscar-rc"')
+            && str_contains($page, 'data-url="'.$path.'/catastro"') && str_contains($page, e(__('propietarios.formulario.buscar_rc.boton')))
+            && str_contains((string) $this->http('GET', $path)->headers->get('Content-Security-Policy'), "connect-src 'self'"));
+
+        $found = $this->http('POST', $path.'/catastro', ['_token' => $token] + $sagunto);
+        $json = (array) json_decode((string) $found->getContent(), true);
+        $pick = collect($json['candidatos'] ?? [])->firstWhere('rc', '9342915YJ3994S0002ZR');
+        $this->check('busca por la dirección del formulario: las viviendas del número con escalera, planta y puerta para elegir', $found->getStatusCode() === 200
+            && ($json['estado'] ?? null) === 'ok' && count($json['candidatos'] ?? []) > 1 && ($pick['texto'] ?? null) === 'Escalera 1 · Planta 1 · Puerta 2'
+            && $json['mensaje'] === __('propietarios.formulario.buscar_rc.elige'), json_encode(array_slice($json['candidatos'] ?? [], 0, 3), JSON_UNESCAPED_UNICODE));
+        $en = (array) json_decode((string) $ask($sagunto, '?lang=en')->getContent(), true);
+        $this->check('en inglés: mensaje y planta/puerta en inglés', ($en['mensaje'] ?? null) === trans('propietarios.formulario.buscar_rc.elige', [], 'en')
+            && collect($en['candidatos'] ?? [])->firstWhere('rc', '9342915YJ3994S0002ZR')['texto'] === 'Staircase 1 · Floor 1 · Door 2');
+
+        $say = fn ($r): ?string => json_decode((string) $r->getContent(), true)['mensaje'] ?? null;
+        $this->check('sin número: «no la encontramos», con el enlace manual como salida', $say($ask(['direccion' => 'Calle Castellón', 'municipio' => 'Sagunto', 'cp' => '46520'])) === __('propietarios.formulario.buscar_rc.no_encontrada'));
+        $this->check('el Catastro no responde: lo dice claro', $say($ask(['direccion' => 'Calle Inventada 5', 'municipio' => 'Sagunto', 'cp' => '46520'])) === __('propietarios.formulario.buscar_rc.no_disponible'));
+        $missing = $ask(['direccion' => 'Calle Castellón 2', 'municipio' => '', 'cp' => '46520']);
+        $this->check('sin municipio: pide la dirección completa sin consultar', $missing->getStatusCode() === 422 && $say($missing) === __('propietarios.formulario.buscar_rc.falta_direccion'));
+        $noToken = $this->http('POST', $path.'/catastro', $sagunto);
+        $this->check('sin el token del formulario o con un enlace que no existe: no consulta nada', $noToken->getStatusCode() === 419
+            && $this->http('POST', '/alta/NOEXISTE99/catastro', ['_token' => $token] + $sagunto)->getStatusCode() === 404);
+        $ip = ['REMOTE_ADDR' => '198.51.100.'.random_int(1, 250)];
+        $codes = array_map(fn () => $this->http('POST', $path.'/catastro', [], $ip)->getStatusCode(), range(1, 7));
+        $this->check('límite propio: 6 búsquedas por minuto desde la misma IP', array_slice($codes, 0, 6) === array_fill(0, 6, 419) && $codes[6] === 429, implode(',', $codes));
     }
 
     private function fails(\Closure $run): bool
