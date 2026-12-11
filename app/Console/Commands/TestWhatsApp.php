@@ -184,6 +184,7 @@ final class TestWhatsApp extends Command
             $page->getStatusCode() === 200 && $missing === []);
         $this->check('«WhatsApp enviados»: no muestra los recibidos', ! str_contains($html, e('Vi su anuncio')) && ! str_contains($html, e('Soy Carla')));
         $this->check('«WhatsApp por vincular» ya no existe (404)', app(Kernel::class)->handle(Request::create(str_replace('whatsapp-enviados', 'whatsapp-por-vincular', $url), 'GET'))->getStatusCode() === 404);
+        $this->check('«Conversaciones» ya no existe (404): lo entrante vive en GoHighLevel', app(Kernel::class)->handle(Request::create(str_replace('whatsapp-enviados', 'conversaciones', $url), 'GET'))->getStatusCode() === 404);
         Auth::forgetGuards();
     }
 

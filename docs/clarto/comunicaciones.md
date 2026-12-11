@@ -11,12 +11,11 @@ los clientes que ya gestiona el equipo (propietarios de oportunidades ganadas, i
 * **Ficha de contacto** (Contactos; inquilinos, ocupantes y viajeros de Alquileres son contactos): **Contactar**,
   **Comunicaciones** y la sección **Comunicaciones** bajo el formulario.
 * **Encargo (expediente)**: **Contactar** y **Comunicaciones** con su propietario.
-* **Contactos → Conversaciones**: bandeja con los clientes (último mensaje, no leídos) y la conversación al lado.
 * **Contactos → WhatsApp enviados**: registro de los WhatsApp que envía el panel (informes de valoración, nutrición,
   cierre de leads, informe semanal, ficha del cliente…), como una bandeja de SMS enviados: fecha y hora, destinatario,
   origen, texto y estado (con el motivo del error, p. ej. «No tiene WhatsApp»), con filtros por origen, estado y
-  fechas. Lee `clarto_communications` (salientes de WhatsApp). Los WhatsApp entrantes de números que no son de un
-  cliente se gestionan en GoHighLevel: ya no hay cola «WhatsApp por vincular».
+  fechas. Lee `clarto_communications` (salientes de WhatsApp). Los WhatsApp entrantes se atienden en GoHighLevel: el
+  panel ya no tiene bandeja «Conversaciones» ni cola «WhatsApp por vincular» (cada ficha conserva su historial).
 * **Ajustes de la plataforma → WhatsApp**: línea de la empresa y textos reutilizables (ver `whatsapp.md`).
 * **Ventana de WhatsApp (chat)**: sección **WhatsApp** en la ficha de contacto, pestaña **WhatsApp** en la ficha del
   propietario y en la del **colaborador externo**. `App\Filament\Communications\WhatsAppChat` (Livewire, sondeo cada
