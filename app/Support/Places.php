@@ -5,51 +5,94 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Owners\SpanishIds;
-use Illuminate\Support\Collection;
+use App\Valuations\Municipalities;
+use App\Valuations\Provinces;
 use Illuminate\Support\Str;
 use Liberu\RealEstate\Properties\Models\City;
 use Liberu\RealEstate\Properties\Models\Region;
 
 /**
- * The panel's municipality (City) for a town someone typed: found without caring about capitals, accents or the
- * bilingual spelling («sagunto», «Sagunto/Sagunt», «Sagunt»), and created under its province (from the postcode) when
- * the panel lacks it, so a property never loses the town that was written (prod, 12/12/2026: «Gilet» was dropped
- * and the contract could not be sent).
+ * Municipalities in the INE's standard form (App\Valuations\Municipalities: the official list, the matching the web's
+ * valuations use). What someone writes («puerto sagunto», «VALENCIA», «gilet») becomes the official municipality
+ * («Sagunt/Sagunto» 46220, «València» 46250, «Gilet»), and the panel's City is that one: found by its INE code or name,
+ * or created with the official name under its province. Prod, 12/12/2026: «Gilet» was not in the panel, the property
+ * was left without a town and the contract could not be sent.
  */
 final class Places
 {
-    public static function city(?string $town, ?string $postcode = null, bool $create = true): ?City
+    /**
+     * The official municipality for what was written (or chosen: $ine) in the province of the postcode, or the reason it
+     * is not one. [null, null] when the list could not be read whole: nothing is blocked then.
+     *
+     * @return array{0: array{nombre: string, ine: string}|null, 1: string|null}
+     */
+    public static function official(?string $written, ?string $ine = null, ?string $postcode = null): array
     {
-        $names = self::names($town);
-        if ($names === []) {
-            return null;
+        $written = trim((string) $written);
+        $ine = preg_match('/^\d{5}$/', (string) $ine) ? (string) $ine : null;
+        if ($written === '' && $ine === null) {
+            return [null, null];
         }
-        $wanted = array_map(fn (string $n): string => Str::slug($n), $names);
-        $region = self::region($postcode, $create);
-        $pool = City::query()->when($region, fn ($q) => $q->where('region_id', $region->getKey()))->orderBy('id')->get();
+        $province = preg_match('/^\d{5}$/', trim((string) $postcode)) ? Provinces::code(trim((string) $postcode)) : null;
+        [$found, $error] = app(Municipalities::class)->apply(array_filter(['municipio' => $written, 'municipio_ine' => $ine, 'provincia' => $province]));
 
-        $exact = $pool->filter(fn (City $c): bool => array_intersect(self::keys($c), $wanted) !== []);
-        if ($exact->count() === 1 || ($exact->isNotEmpty() && $region !== null)) {
-            return $exact->first();
-        }
-        // One letter apart in the same province: the Valencian / Castilian spelling («Sagunt» → Sagunto).
-        // ponytail: edit distance 1 on names of 5+ letters, unique match only; an alias list if two towns ever collide.
-        $near = $region === null ? new Collection : $pool->filter(fn (City $c): bool => collect(self::keys($c))
-            ->crossJoin($wanted)->contains(fn (array $p): bool => min(strlen($p[0]), strlen($p[1])) >= 5 && levenshtein($p[0], $p[1]) <= 1));
-        if ($near->count() === 1) {
-            return $near->first();
-        }
-        if ($region === null || ! $create || $exact->isNotEmpty()) {
-            return null;
-        }
-
-        return City::query()->create(['region_id' => $region->getKey(), 'name' => self::display($names[0]), 'slug' => $wanted[0]]);
+        return filled($found['municipio_ine'] ?? null) && $error === null
+            ? [['nombre' => (string) $found['municipio'], 'ine' => (string) $found['municipio_ine']], null]
+            : [null, $error['mensaje'] ?? null];
     }
 
-    /** The province of a Spanish postcode as the panel's Region, created under its Castilian name when missing. */
-    public static function region(?string $postcode, bool $create = true): ?Region
+    /** The official name of a town: «VALENCIA» → «València»; as written when it is not a municipality of the list. */
+    public static function officialName(?string $written, ?string $postcode = null): ?string
     {
-        $names = self::names(SpanishIds::provinceForPostalCode($postcode));
+        return self::official($written, null, $postcode)[0]['nombre'] ?? (filled($written) ? trim((string) $written) : null);
+    }
+
+    /** Province name (INE spelling, «Valencia/València») of a municipality code. */
+    public static function province(?string $ine): ?string
+    {
+        return preg_match('/^\d{5}$/', (string) $ine) ? (SpanishIds::PROVINCES[substr((string) $ine, 0, 2)] ?? null) : null;
+    }
+
+    /**
+     * The panel's City for a town: the official municipality's (by INE code, else by name, which then gets the code),
+     * created with the official name under its province when the panel lacks it. A town that is not a municipality of
+     * the list is only found by name, never created.
+     */
+    public static function city(?string $town, ?string $postcode = null, bool $create = true, ?string $ine = null): ?City
+    {
+        [$official] = self::official($town, $ine, $postcode);
+        if ($official === null) {
+            $wanted = self::slugs($town);
+
+            return $wanted === [] ? null : City::query()->orderBy('id')->get()->first(fn (City $c): bool => array_intersect(self::slugs($c->name), $wanted) !== []);
+        }
+        $city = City::query()->where('ine_code', $official['ine'])->first();
+        if ($city === null) {
+            $region = self::region(substr($official['ine'], 0, 2), $create);
+            $wanted = self::slugs($official['nombre']);
+            $city = City::query()->whereNull('ine_code')->when($region, fn ($q) => $q->where('region_id', $region->getKey()))->orderBy('id')->get()
+                ->first(fn (City $c): bool => array_intersect([(string) $c->slug, ...self::slugs($c->name)], $wanted) !== []);
+            $city?->forceFill(['ine_code' => $official['ine']])->save();   // the panel's «Sagunto» is the INE's Sagunt/Sagunto
+            if ($city === null && $create && $region !== null) {
+                $slug = Str::slug($official['nombre']);
+                $city = City::query()->create(['region_id' => $region->getKey(), 'name' => $official['nombre'], 'ine_code' => $official['ine'],
+                    'slug' => City::query()->where('region_id', $region->getKey())->where('slug', $slug)->exists() ? $slug.'-'.$official['ine'] : $slug]);
+            }
+        }
+
+        return $city;
+    }
+
+    /** The town to show and put in documents: the INE's official name when the City has its code. */
+    public static function cityName(?City $city): ?string
+    {
+        return $city === null ? null : (Municipalities::name($city->ine_code) ?? $city->name);
+    }
+
+    /** The panel's Region for a province (INE code, «46»), created under its Castilian name when missing. */
+    public static function region(string $province, bool $create = true): ?Region
+    {
+        $names = array_values(array_filter(array_map('trim', explode('/', (string) (SpanishIds::PROVINCES[$province] ?? '')))));
         if ($names === []) {
             return null;
         }
@@ -59,21 +102,9 @@ final class Places
         return $found ?? ($create ? Region::query()->create(['name' => $names[0], 'slug' => $wanted[0]]) : null);
     }
 
-    /** @return list<string> the spellings of a bilingual name («Sagunto/Sagunt»), trimmed. */
-    private static function names(?string $name): array
+    /** @return list<string> slugs of every «/» spelling («Sagunt/Sagunto» → sagunt, sagunto) */
+    private static function slugs(?string $name): array
     {
-        return array_values(array_filter(array_map('trim', explode('/', (string) $name)), fn (string $n): bool => Str::slug($n) !== ''));
-    }
-
-    /** @return list<string> */
-    private static function keys(City $city): array
-    {
-        return array_values(array_unique([(string) $city->slug, ...array_map(fn (string $n): string => Str::slug($n), self::names((string) $city->name))]));
-    }
-
-    /** As typed, except a town written all in capitals or all in lower case: «GILET», «gilet» → «Gilet». */
-    private static function display(string $name): string
-    {
-        return in_array($name, [mb_strtolower($name), mb_strtoupper($name)], true) ? mb_convert_case(mb_strtolower($name), MB_CASE_TITLE) : $name;
+        return array_values(array_filter(array_map(fn (string $n): string => Str::slug(trim($n)), explode('/', (string) $name))));
     }
 }

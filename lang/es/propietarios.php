@@ -394,6 +394,7 @@ Gracias.',
         'catastro_consulta' => 'Si no conoces la referencia catastral o no tienes un recibo del IBI donde comprobarla,',
         'catastro_enlace' => 'puedes consultarla aquí',
         'catastro_pasos' => 'En la Sede del Catastro, pulsa la pestaña «CALLE/NÚMERO» e introduce la dirección del inmueble.',
+        'municipio_cp' => 'Escribe primero el código postal para ver los municipios.',
         'buscar_rc' => [
             'boton' => 'Buscar mi referencia',
             'buscando' => 'Buscando en el Catastro…',
