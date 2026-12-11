@@ -162,6 +162,12 @@ final class FormTemplateResource extends Resource
                 Textarea::make('body')->label(__('Preview text'))->rows(8)->columnSpanFull()
                     ->helperText(__('Text with {{field_key}} where each value goes; {{#field_key}}…{{/field_key}} only when that field has a value. In a document generated in the panel, "# " starts a heading and the signature fields are DocuSeal tags, e.g. {{Firma CLARTO;type=signature;role=CLARTO}}.')),
             ]),
+            // Not part of the signed content: can be added to a version already sent.
+            Section::make(__('Courtesy translations'))->columns(2)->visible(fn (Get $get): bool => $get('source') === 'docx')
+                ->description(__('Word documents with the same {{keys}}, without signature tags. Sent by e-mail with the contract to an owner who filled in the form in that language; only the Spanish document is signed.'))
+                ->schema(collect(['en' => __('English'), 'tr' => __('Turkish')])->map(fn (string $label, string $locale) => FileUpload::make('translations.'.$locale)->label($label)
+                    ->disk(fn () => config('firma.disk'))->directory('firma/plantillas/traducciones')->visibility('private')
+                    ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.wordprocessingml.document'])->maxSize(15 * 1024))->values()->all()),
             Section::make(__('Signer roles'))->disabled($locked)->schema([
                 Repeater::make('roles')->hiddenLabel()->columns(4)->defaultItems(1)->minItems(1)->schema([
                     TextInput::make('key')->label(__('Key'))->required()->alphaDash(),

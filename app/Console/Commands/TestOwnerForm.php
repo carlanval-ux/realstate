@@ -19,13 +19,17 @@ use App\Owners\OwnerProfile;
 use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
+use App\Support\Brand;
 use Filament\Facades\Filament;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Parties\Application\CreateParty;
@@ -83,6 +87,7 @@ final class TestOwnerForm extends Command
 
     private function scenarios(): void
     {
+        app()->setLocale('es');
         $team = Team::query()->oldest()->firstOrFail();
         $user = $this->superAdmin($team);
         // Any real owner contract form stays out of the way (inside the rolled-back transaction).
@@ -118,6 +123,19 @@ final class TestOwnerForm extends Command
         $this->check('enlace válido: formulario con lo que ya sabe el panel, sin cookies y sin indexar', $get->getStatusCode() === 200 && str_contains($html, 'lucia.ficticia@example.com')
             && str_contains($html, 'Calle Ficticia Formulario 9') && str_contains($html, OwnerIntakes::PRIVACY_URL) && $get->headers->getCookies() === []
             && str_contains((string) $get->headers->get('X-Robots-Tag'), 'noindex'));
+        $this->check('imagen corporativa v2.0: logotipo y favicon de la aguja naranja (incrustados), colores y pie con los datos de CLARTO SOLUTIONS SL',
+            str_contains($html, 'alt="CLARTO SOLUTIONS"') && str_contains($html, base64_encode((string) file_get_contents(public_path(Brand::LOGO))))
+            && str_contains($html, 'rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,'.base64_encode((string) file_get_contents(public_path(Brand::ISOTIPO))))
+            && str_contains($html, '#108474') && str_contains($html, '#EF6500') && str_contains($html, "'DM Sans'")
+            && str_contains($html, e((string) config('clarto.empresa.razon_social'))) && str_contains($html, (string) config('clarto.empresa.cif'))
+            && preg_match('/\ssrc="https?:|<link[^>]+href="https?:/i', $html) === 0);
+        $en = (string) $this->http('GET', '/alta/'.$code.'?lang=en')->getContent();
+        $tr = (string) $this->http('GET', '/alta/'.$code.'?lang=tr')->getContent();
+        $this->check('selector de idioma ES / EN / TR: la página entera cambia, también los textos de privacidad', str_contains($html, 'hreflang="en"') && str_contains($html, 'hreflang="tr"')
+            && str_contains($html, '<html lang="es">') && str_contains($en, '<html lang="en">') && str_contains($en, e(trans('propietarios.formulario.titulo', [], 'en')))
+            && str_contains($en, e(trans('propietarios.formulario.privacidad_resumen', [], 'en'))) && str_contains($tr, '<html lang="tr">')
+            && str_contains($tr, e(trans('propietarios.formulario.privacidad_resumen', [], 'tr'))) && str_contains($tr, 'name="lang" value="tr"'));
+        $this->check('sin ?lang, el idioma del navegador (turco)', str_contains((string) $this->http('GET', '/alta/'.$code, [], ['HTTP_ACCEPT_LANGUAGE' => 'tr-TR,tr;q=0.9'])->getContent(), '<html lang="tr">'));
         $this->check('selector físico/jurídico: física marcada, jurídica disponible', str_contains($html, 'value="fisica" checked')
             && str_contains($html, 'value="juridica"') && ! str_contains($html, 'value="juridica" disabled'));
         $this->check('no enseña las notas internas ni el IBAN entero (solo enmascarado)', ! str_contains($html, 'NOTA INTERNA') && ! str_contains($html, self::IBAN_1)
@@ -148,7 +166,7 @@ final class TestOwnerForm extends Command
         $r = $this->http('POST', '/alta/'.$code, ['tax_id' => '12345678A'] + $valid);
         $this->check('DNI con letra errónea: lo explica y no se guarda nada', $r->getStatusCode() === 422 && str_contains((string) $r->getContent(), e(__('propietarios.formulario.documento_invalido'))) && $nothing());
         $this->check('tipo de documento que no cuadra (NIE con un DNI): no se guarda', $this->http('POST', '/alta/'.$code, ['tax_id_type' => 'nie'] + $valid)->getStatusCode() === 422 && $nothing());
-        $this->check('persona jurídica (desactivada): no se acepta', $this->http('POST', '/alta/'.$code, ['person_type' => 'juridica'] + $valid)->getStatusCode() === 422 && $nothing());
+        $this->check('persona jurídica sin los datos de la sociedad: no se guarda', $this->http('POST', '/alta/'.$code, ['person_type' => 'juridica'] + $valid)->getStatusCode() === 422 && $nothing());
         $r = $this->http('POST', '/alta/'.$code, ['iban' => 'ES0000000000000000000000'] + $valid);
         $this->check('IBAN erróneo: lo explica y no se guarda; el IBAN tecleado no se devuelve en la página', $r->getStatusCode() === 422
             && str_contains((string) $r->getContent(), e(__('propietarios.validation.iban'))) && ! str_contains((string) $r->getContent(), 'ES0000000000000000000000') && $nothing());
@@ -171,8 +189,20 @@ final class TestOwnerForm extends Command
         $this->check('IBAN en blanco: se conserva el que había; el titular se actualiza', $profile?->iban === self::IBAN_1 && $profile->iban_holder === 'Lucía Ficticia Prueba');
         $this->check('notas del propietario: añadidas con fecha, sin borrar las del equipo', str_contains((string) $profile?->notes, 'NOTA INTERNA DEL EQUIPO')
             && str_contains((string) $profile->notes, 'formulario del propietario] Llamadme por las tardes.'));
-        $this->check('consentimiento guardado: fecha, versión, origen «formulario» y prueba', $profile?->privacy_consent_at !== null && $profile->privacy_consent_version === OwnerProfile::CONSENT_VERSION
-            && $profile->consent_source === 'formulario' && str_contains((string) $profile->consent_evidence, OwnerIntakes::PRIVACY_URL) && $intake->privacy_accepted_at !== null);
+        $consent = (array) $intake->consent;
+        $this->check('consentimiento: fecha, versión y origen «formulario»', $profile?->privacy_consent_at !== null && $profile->privacy_consent_version === OwnerProfile::CONSENT_VERSION
+            && $profile->consent_source === 'formulario' && $intake->privacy_accepted_at !== null);
+        $this->check('prueba del consentimiento completa (art. 7.1 RGPD): hora de Madrid, versión, enlace, solicitud, a quién y quién, idioma, textos con SHA-256, IP y navegador',
+            ($consent['link'] ?? null) === '/alta/'.$code && ($consent['intake_id'] ?? null) === $intake->getKey() && ($consent['version'] ?? null) === OwnerProfile::CONSENT_VERSION
+            && ($consent['locale'] ?? null) === 'es' && $intake->locale === 'es' && ($consent['notice'] ?? null) === trans('propietarios.formulario.privacidad_resumen', [], 'es')
+            && str_contains((string) ($consent['checkbox'] ?? ''), OwnerIntakes::PRIVACY_URL) && ($consent['sha256'] ?? null) === hash('sha256', $consent['notice']."\n".$consent['checkbox'])
+            && ($consent['channel'] ?? null) === 'email' && ($consent['sent_to'] ?? null) === 'l•••@example.com' && ($consent['sent_by'] ?? null) === $user->name
+            && str_starts_with((string) ($consent['ip'] ?? ''), '203.0.113.') && ($consent['user_agent'] ?? null) === 'Prueba CLARTO'
+            && preg_match('#^\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2} CES?T$#', (string) ($consent['at'] ?? '')) === 1, json_encode($consent, JSON_UNESCAPED_UNICODE));
+        $evidence = (string) $profile?->consent_evidence;
+        $this->check('«Prueba del consentimiento» legible en la ficha, con la referencia a la solicitud', str_contains($evidence, '/alta/'.$code) && str_contains($evidence, 'n.º '.$intake->getKey())
+            && str_contains($evidence, (string) ($consent['sha256'] ?? '-')) && str_contains($evidence, 'castellano') && str_contains($evidence, 'l•••@example.com')
+            && str_contains($evidence, 'Prueba CLARTO') && str_contains($evidence, (string) ($consent['at'] ?? '-')), $evidence);
         $this->check('desistimiento: informado y elección de empezar ya registrada', $intake->withdrawal_informed_at !== null && $intake->early_start_requested === true);
         $type = $property->fresh()->property_type;
         $this->check('inmueble: tipo, dirección, catastro y gastos; la renta de CLARTO intacta', ($type instanceof \BackedEnum ? $type->value : $type) === 'house'
@@ -187,6 +217,16 @@ final class TestOwnerForm extends Command
         $reused = $this->http('GET', '/alta/'.$code);
         $this->check('enlace ya usado: 410, lo dice y da el contacto de CLARTO', $reused->getStatusCode() === 410 && str_contains((string) $reused->getContent(), e(__('propietarios.formulario.estado_usado')))
             && str_contains((string) $reused->getContent(), (string) config('clarto.empresa.telefono')) && $this->http('POST', '/alta/'.$code, $valid)->getStatusCode() === 410);
+
+        // A new acceptance (another link, by WhatsApp, the page in English): added below, the earlier one kept as it was.
+        [$again, $againUrl] = OwnerIntake::issue($owner, $property, (int) $user->getKey(), 'whatsapp', sentTo: '+34 600 000 101');
+        $r = $this->http('POST', (string) parse_url($againUrl, PHP_URL_PATH), ['_token' => $again->formToken(), 'lang' => 'en'] + $valid);
+        $evidence2 = (string) $profile->fresh()->consent_evidence;
+        $this->check('si vuelve a aceptar, se añade debajo y no se reemplaza', $r->getStatusCode() === 200 && str_starts_with($evidence2, $evidence) && mb_strlen($evidence2) > mb_strlen($evidence) + 100
+            && str_contains(mb_substr($evidence2, mb_strlen($evidence)), 'inglés') && str_contains($evidence2, '••• ••• 101'), $evidence2);
+        $this->check('formulario en inglés: responde en inglés, guarda el texto inglés que aceptó; la ficha sigue en castellano', str_contains((string) $r->getContent(), e(trans('propietarios.formulario.gracias', [], 'en')))
+            && $again->refresh()->locale === 'en' && ($again->consent['notice'] ?? null) === trans('propietarios.formulario.privacidad_resumen', [], 'en')
+            && ($again->consent['sha256'] ?? null) !== ($consent['sha256'] ?? null) && str_contains($evidence2, 'aceptó la política'));
 
         // Expired and blocked links.
         [$old, $oldUrl] = OwnerIntake::issue($owner, $property, (int) $user->getKey());
@@ -217,6 +257,10 @@ final class TestOwnerForm extends Command
         $this->check('el link de registro abre el formulario vacío (sin datos de nadie) y pide renta e IBAN', str_contains($regHtml, 'name="first_name" value=""')
             && ! str_contains($regHtml, 'Lucía') && str_contains($regHtml, 'name="rent_mode"') && preg_match('/name="iban"[^>]*required/', $regHtml) === 1);
 
+        $left = [...$this->untranslated((string) $this->http('GET', $regPath.'?lang=en')->getContent(), 'en'),
+            ...$this->untranslated((string) $this->http('GET', $regPath.'?lang=tr')->getContent(), 'tr')];
+        $this->check('ningún texto de la página queda en castellano (ni sin traducir) en EN ni en TR', $left === [], implode(', ', $left));
+
         $mario = ['person_type' => 'fisica', 'tax_id_type' => 'nie', 'tax_id' => 'X1234567L', 'first_name' => 'Mario', 'last_name' => 'Ficticio', 'second_last_name' => 'Segundo',
             'phone' => '+34 600 000 103', 'email' => 'mario.ficticio@example.com',
             'fiscal_address' => '1 Rue Fictive', 'fiscal_postal_code' => '75001', 'fiscal_city' => 'París', 'fiscal_province' => 'Île-de-France', 'fiscal_country' => 'FR',
@@ -228,8 +272,23 @@ final class TestOwnerForm extends Command
         $this->check('renta mínima mayor que la máxima: no se guarda', $this->http('POST', $regPath, ['rent_min' => 900, 'rent_max' => 800] + $mario)->getStatusCode() === 422
             && $regIntake->refresh()->party_id === null);
         $this->check('domicilio en el extranjero sin provincia: la pide', $this->http('POST', $regPath, ['fiscal_province' => ''] + $mario)->getStatusCode() === 422);
+        $r = $this->http('POST', $regPath, ['lang' => 'tr'] + array_diff_key($mario, ['privacy' => 1]));
+        $this->check('errores de validación en el idioma de la página (TR)', $r->getStatusCode() === 422 && str_contains((string) $r->getContent(), '<html lang="tr">')
+            && str_contains((string) $r->getContent(), e(trans('validation.accepted', ['attribute' => '«'.trans('propietarios.formulario.campo.privacy', [], 'tr').'»'], 'tr'))),
+            preg_match('#role="alert">(.*?)</div></div>#s', (string) $r->getContent(), $m) ? strip_tags($m[1]) : '');
+        // Courtesy translation (EN) of the active form, a Word document with the same keys.
+        $disk = Storage::disk(config('firma.disk'));
+        $translationPath = 'firma/plantillas/traducciones/prueba-'.Str::uuid().'.docx';
+        $disk->put($translationPath, $this->docx('COURTESY TRANSLATION · {{propietario_nombre}} · {{inmueble_tipo}} · {{propietario_pais}}'));
+        $physical->forceFill(['translations' => ['en' => $translationPath]])->save();
+        $mails = fn () => collect(app('mailer')->getSymfonyTransport()->messages())->map(fn ($m) => $m->getOriginalMessage());
+        $mailsBefore = $mails()->count();
         $before = $notices();
-        $r = $this->http('POST', $regPath, $mario);
+        try {
+            $r = $this->http('POST', $regPath, ['lang' => 'en'] + $mario);   // the page in English; the contract still in Spanish
+        } finally {
+            $disk->delete($translationPath);
+        }
         $regIntake->refresh();
         $new = Party::query()->find($regIntake->party_id);
         $newProfile = $new ? OwnerProfile::query()->where('party_id', $new->getKey())->first() : null;
@@ -246,6 +305,17 @@ final class TestOwnerForm extends Command
         $body = (string) (json_decode((string) $notice?->data, true)['body'] ?? '');
         $this->check('aviso al equipo: ficha nueva por revisar e inmueble por completar', $notices() === $before + 1
             && str_contains($body, __('propietarios.formulario.aviso_registro')) && str_contains($body, __('propietarios.formulario.aviso_borrador')), (string) $notice?->data);
+        $translation = $mails()->slice($mailsBefore)->first(fn ($m) => $m->getSubject() === trans('propietarios.formulario.traduccion_asunto', [], 'en'));
+        $attachment = $translation ? collect($translation->getAttachments())->first() : null;
+        $this->check('formulario en inglés: la traducción de cortesía (EN) se envía por correo en PDF, y el equipo lo sabe', $translation !== null
+            && $translation->getTo()[0]->getAddress() === 'mario.ficticio@example.com' && $attachment?->getFilename() === trans('propietarios.formulario.traduccion_archivo', [], 'en')
+            && str_starts_with((string) $attachment->getBody(), '%PDF') && str_contains($body, __('propietarios.formulario.traduccion_enviada', ['language' => 'inglés', 'email' => 'mario.ficticio@example.com'])),
+            $body);
+        $translated = Signing::context($new, $newProperty, null, locale: 'en')['contrato'] ?? [];
+        $this->check('en la traducción, los valores de lista van en inglés (tipo de inmueble, país)', ($translated['inmueble_tipo'] ?? null) === 'Apartment'
+            && ($translated['propietario_pais'] ?? null) === 'France' && ($translated['propietario_tipo_documento'] ?? null) === 'NIE', json_encode($translated, JSON_UNESCAPED_UNICODE));
+        $this->check('link de registro: la prueba del consentimiento dice quién generó el enlace', str_contains((string) $newProfile?->consent_evidence,
+            __('propietarios.formulario.evidencia.enlace', ['by' => $user->name])) && $regIntake->locale === 'en');
 
         $request = SignatureRequest::query()->find($regIntake->signature_request_id);
         $values = (array) $request?->values;
@@ -305,7 +375,7 @@ final class TestOwnerForm extends Command
         $r = $post(array_diff_key($base, ['representative_notary' => 1]));
         $this->check('apoderado sin notario del poder: lo pide', $r->getStatusCode() === 422 && str_contains((string) $r->getContent(), e(__('propietarios.fields.rep_notary'))));
         $this->check('representante sin móvil (para el código de firma): lo pide', $post(array_diff_key($base, ['representative_phone' => 1]))->getStatusCode() === 422);
-        $r = $post($base);
+        $r = $post(['lang' => 'tr'] + $base);
         $intake->refresh();
         $profile = OwnerProfile::query()->where('party_id', $intake->party_id)->first();
         $this->check('empresa dada de alta: razón social, forma, CIF, domicilio social, registro y representante por partes', $r->getStatusCode() === 200
@@ -326,6 +396,13 @@ final class TestOwnerForm extends Command
             && ($values['representante_titulo'] ?? null) === 'escritura de poder otorgada el 10/05/2024 ante el notario Notario Ficticio Pérez, con el número 1234 de su protocolo'
             && ($values['renta_mensual'] ?? null) === '1.250,50' && array_key_exists('representante2_nombre_completo', $values) && $values['representante2_nombre_completo'] === null,
             json_encode($values, JSON_UNESCAPED_UNICODE));
+        $notice = DB::table('notifications')->where('notifiable_id', $user->getKey())->orderByDesc(DB::raw('rowid'))->first();
+        $this->check('formulario en turco sin traducción TR en el formulario: el contrato sale igual y se avisa al equipo', str_contains((string) (json_decode((string) $notice?->data, true)['body'] ?? ''),
+            __('propietarios.formulario.traduccion_falta', ['language' => 'turco'])), (string) $notice?->data);
+        $translated = Signing::context(Party::query()->find($intake->party_id), null, null, locale: 'tr')['contrato'] ?? [];
+        $this->check('traducción TR: forma jurídica y título del representante en turco', ($translated['propietario_forma_juridica'] ?? null) === trans('propietarios.legal_forms_contract.sl', [], 'tr')
+            && str_contains((string) ($translated['representante_titulo'] ?? ''), 'vekâletname') && str_contains((string) ($translated['representante_titulo'] ?? ''), '10/05/2024'),
+            json_encode($translated, JSON_UNESCAPED_UNICODE));
         $signer = $request?->signers()->where('role', 'propietario')->first();
         $this->check('firma la representante con su correo y su móvil (código por SMS)', $signer?->name === 'Ana Ficticia Apoderada' && $signer->email === 'ana.ficticia@example.com'
             && $signer->require_phone_2fa && str_ends_with((string) $signer->phone, '600000201'), json_encode($request?->signers()->get(['role', 'name', 'email', 'phone'])));
@@ -375,6 +452,52 @@ final class TestOwnerForm extends Command
         $missing = $profile2->missingFields();
         $this->check('datos que faltan de una empresa: incluye el órgano y los representantes', ! in_array('board_type', $missing, true) && ! in_array('representative2_name', $missing, true)
             && in_array('representative2_name', (new OwnerProfile(['person_type' => 'juridica', 'board_type' => 'mancomunados']))->missingFields(new Party), true), json_encode($missing));
+    }
+
+    /**
+     * Texts of the public page left in Spanish in $locale: every string of the page's groups that shows in Spanish in the
+     * page because the locale has no translation of its own.
+     *
+     * @return list<string>
+     */
+    private function untranslated(string $html, string $locale): array
+    {
+        $groups = ['formulario', 'fields', 'sections', 'legal_forms', 'board_types', 'capacities', 'person_types', 'rent_modes', 'rent_mode_help', 'cadastral_reference_help'];
+        $left = [];
+        foreach ($groups as $group) {
+            $es = trans('propietarios.'.$group, [], 'es');
+            foreach (is_array($es) ? Arr::dot($es) : ['' => $es] as $key => $text) {
+                $full = 'propietarios.'.$group.($key === '' ? '' : '.'.$key);
+                if (! is_string($text) || mb_strlen($text) < 4 || str_contains($text, ':') || ! str_contains($html, e($text))) {
+                    continue;   // not on this page (or a template with placeholders)
+                }
+                if (! Lang::has($full, $locale, false)) {
+                    $left[] = $locale.':'.$full;
+                }
+            }
+        }
+
+        return $left;
+    }
+
+    /** A minimal Word document with one paragraph (for a courtesy translation in the test). */
+    private function docx(string $text): string
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'docx');
+        $zip = new \ZipArchive;
+        $zip->open($path, \ZipArchive::OVERWRITE);
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+            .'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+        $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+        $zip->addFromString('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            .'<w:body><w:p><w:r><w:t xml:space="preserve">'.htmlspecialchars($text, ENT_XML1).'</w:t></w:r></w:p></w:body></w:document>');
+        $zip->close();
+        $bytes = (string) file_get_contents($path);
+        unlink($path);
+
+        return $bytes;
     }
 
     /** A fictitious active company owner contract form (keys of the «persona jurídica» v0.1 model); $joint: second owner signer. */
@@ -441,7 +564,12 @@ final class TestOwnerForm extends Command
         $request = Request::create($path, $method, $params, [], [], $server + ['REMOTE_ADDR' => '203.0.113.'.random_int(1, 250), 'HTTP_USER_AGENT' => 'Prueba CLARTO',
             'HTTP_HOST' => 'panel.prueba', 'HTTPS' => 'on']);
 
-        return app(Kernel::class)->handle($request);
+        $locale = app()->getLocale();
+        try {
+            return app(Kernel::class)->handle($request);
+        } finally {
+            app()->setLocale($locale);   // the page sets its own language; the checks read Spanish
+        }
     }
 
     private function superAdmin(Team $team): User

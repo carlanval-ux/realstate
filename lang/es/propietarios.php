@@ -161,6 +161,7 @@ return [
     'capacities' => ['administrador' => 'Administrador (cargo inscrito)', 'apoderado' => 'Apoderado (poder notarial)'],
     'representative_title_director' => 'nombramiento inscrito en el Registro Mercantil',
     'representative_title_power' => 'escritura de poder otorgada el :date ante el notario :notary, con el número :protocol de su protocolo',
+    'consent_evidence_locked' => 'Cada aceptación se añade debajo de las anteriores; no se edita a mano.',
     'consent_sources' => ['web' => 'Formulario web', 'formulario' => 'Formulario del propietario (enlace personal)', 'ghl' => 'GoHighLevel', 'papel' => 'Documento firmado en papel', 'email' => 'Correo electrónico', 'telefono' => 'Teléfono (grabación)'],
     'sources' => ['ghl' => 'Captación en GoHighLevel', 'panel' => 'Alta en el panel'],
 
@@ -275,6 +276,10 @@ return [
     ],
 
     'formulario' => [
+        'traduccion_enviada' => 'Traducción de cortesía (:language) enviada por correo a :email.',
+        'traduccion_falta' => 'El propietario rellenó el formulario en :language, pero este formulario no tiene traducción de cortesía en :language: súbela en Formularios o envíasela tú.',
+        'traduccion_sin_correo' => 'No se ha enviado la traducción de cortesía (:language): el firmante no tiene correo.',
+        'traduccion_error' => 'No se ha podido enviar la traducción de cortesía (:language): :error',
         'accion' => 'Enviar formulario al propietario',
         'accion_ayuda' => 'El propietario recibe un enlace corto de CLARTO (caduca en :days días y solo sirve una vez) para rellenar sus datos y los del inmueble y aceptar la política de privacidad. Al enviarlo se actualiza su ficha y se le manda el contrato a firmar.',
         'registro' => 'Link de registro',
@@ -300,7 +305,7 @@ return [
         'seccion_empresa' => 'La sociedad',
         'seccion_contacto' => 'Contacto',
         'domicilio_social_igual' => 'El domicilio social es el mismo que el fiscal',
-        'registro_ayuda' => 'Lo encontrarás en la escritura o en la nota del Registro Mercantil. Si no lo tienes a mano, déjalo en blanco.',
+        'registro_mercantil_ayuda' => 'Lo encontrarás en la escritura o en la nota del Registro Mercantil. Si no lo tienes a mano, déjalo en blanco.',
         'representante_ayuda' => 'Quien firma el contrato en nombre de la sociedad. Le enviaremos el contrato a su correo y el código de firma a su móvil.',
         'cargo_ejemplo' => 'Por ejemplo: administrador único',
         'cif_invalido' => 'El CIF no es válido (revisa el dígito de control).',
@@ -345,7 +350,18 @@ return [
         'estado_texto' => 'Si necesitas enviar o corregir tus datos, pídenos un enlace nuevo: contesta al mensaje en el que lo recibiste o contacta con nosotros.',
         'nif' => 'El NIF o NIE no es válido (revisa la letra).',
         'nif_otro' => 'Este NIF ya figura en otra ficha. Escríbenos y lo revisamos.',
-        'evidencia' => 'Formulario del propietario con enlace personal: casilla de privacidad marcada (:url). IP :ip · navegador :agent',
+        'evidencia' => [
+            'cuando' => ':at · aceptó la política de privacidad (versión :version) en el formulario del propietario, mostrado en :language.',
+            'enlace_solicitud' => 'Enlace :link (solicitud n.º :id)',
+            'envio' => 'enviado por :channel a :to por :by',
+            'enlace' => 'enlace de registro generado en el panel por :by',
+            'texto' => 'Texto informativo y casilla que vio: SHA-256 :hash (texto completo en la solicitud n.º :id).',
+            'origen' => 'IP :ip · navegador :agent',
+            'canales' => ['whatsapp' => 'WhatsApp', 'email' => 'correo electrónico', 'enlace' => 'enlace'],
+            'idiomas' => ['es' => 'castellano', 'en' => 'inglés', 'tr' => 'turco'],
+        ],
+        'idioma' => 'Idioma',
+        'traduccion_asunto' => 'Traducción de cortesía de tu contrato con CLARTO',
         'campo' => [
             'person_type' => 'Tipo de propietario', 'tax_id_type' => 'Tipo de documento', 'first_name' => 'Nombre', 'last_name' => 'Primer apellido',
             'second_last_name' => 'Segundo apellido', 'tax_id' => 'Número de documento', 'phone' => 'Móvil', 'email' => 'Correo electrónico',

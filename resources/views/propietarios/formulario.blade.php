@@ -1,6 +1,11 @@
 @php
-    /** «Formulario del propietario» / «Link de registro» (OwnerIntakeController). Inline CSS and JS (nonce), no external resources, no cookies. */
+    /**
+     * «Formulario del propietario» / «Link de registro» (OwnerIntakeController), in ES, EN or TR. CLARTO identity v2.0
+     * (App\Support\Brand: logo and favicon of the orange-needle isotipo as data URIs, DM Sans when installed, the same
+     * look as the valuation link page). Inline CSS and JS (nonce), no external resources, no cookies.
+     */
     use App\Models\PropertyTerms;
+    use App\Support\Brand;
     use App\Owners\OwnerIntakes;
     use App\Owners\OwnerProfile;
     $t = fn (string $k, array $r = []) => __('propietarios.formulario.'.$k, $r);
@@ -15,48 +20,66 @@
     // Unticked boxes are not sent: after a sending with errors, absent means «no»; on opening, «yes» by default.
     $sameOffice = array_key_exists('registered_same_as_fiscal', $old) ? filter_var($old['registered_same_as_fiscal'], FILTER_VALIDATE_BOOLEAN) : empty($problems);
     $f = fn (string $k) => __('propietarios.fields.'.$k);
+    $svg = fn (string $file) => 'data:image/svg+xml;base64,'.base64_encode((string) file_get_contents(public_path($file)));
+    $lang = app()->getLocale();
+    $langs = ['es' => 'Español', 'en' => 'English', 'tr' => 'Türkçe'];
     $contacto = trim(implode(' · ', array_filter([$empresa['telefono'] ?? null, $empresa['correo'] ?? null])));
 @endphp
 <!DOCTYPE html>
-<html lang="es">
+<html lang="{{ $lang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
 <title>{{ $t('titulo') }} · CLARTO</title>
+<link rel="icon" type="image/svg+xml" href="{{ $svg(Brand::ISOTIPO) }}">
+<meta name="theme-color" content="#{{ Brand::GREEN }}">
 <style nonce="{{ $nonce }}">
-    :root { --petrol: #108474; --terra: #EF6500; --ink: #0B3C4D; --muted: #46626C; --line: #D8ECEA; --bg: #FFFDF9; }
+    :root { --green: #108474; --blue: #117D9B; --navy: #0B3C4D; --emerald: #094D43; --orange: #EF6500; --orange-text: #B84A00;
+        --muted: #46626C; --line: #D8ECEA; --sun: #FFFDF9; --sand: #F6EFE2; --aqua: #E6F3F1; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.5; }
-    header { background: var(--petrol); color: #fff; padding: 18px 16px; }
-    header .wrap { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-    .brand { font-weight: 800; letter-spacing: .08em; }
+    body { margin: 0; font: 16px/1.55 'DM Sans', system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--navy); background: var(--sand); }
+    header { background: var(--sun); border-bottom: 3px solid var(--green); padding: 14px 16px; }
+    header .wrap { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    header img { display: block; height: 44px; width: auto; }
+    nav.lang { display: flex; gap: 4px; font-size: .85rem; }
+    nav.lang a { color: var(--green); text-decoration: none; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); }
+    nav.lang a[aria-current] { background: var(--green); color: #fff; border-color: var(--green); }
     .wrap { max-width: 760px; margin: 0 auto; }
-    main { padding: 16px; }
-    .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
-    h1 { font-size: 1.3rem; margin: 0 0 4px; }
-    h2 { font-size: 1.05rem; margin: 0 0 8px; }
+    main { padding: 20px 16px 8px; }
+    .card { background: var(--sun); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+    .card.lead { border-top: 5px solid var(--orange); }
+    h1 { font-size: 1.45rem; line-height: 1.25; margin: 0 0 6px; color: var(--green); font-weight: 800; }
+    h2 { font-size: 1.05rem; margin: 0 0 8px; color: var(--navy); }
+    h2::before { content: ""; display: inline-block; width: 14px; height: 3px; background: var(--orange); vertical-align: middle; margin-right: 8px; border-radius: 2px; }
     label { display: block; font-weight: 600; margin: 12px 0 4px; font-size: .95rem; }
-    input[type=text], input[type=email], input[type=tel], input[type=number], select, textarea { width: 100%; padding: 10px; border: 1px solid #c7d0cd; border-radius: 8px; font: inherit; background: #fff; }
+    input[type=text], input[type=email], input[type=tel], input[type=number], input[type=date], select, textarea { width: 100%; padding: 10px; border: 1px solid #b9cfcc; border-radius: 10px; font: inherit; color: inherit; background: #fff; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--blue); outline-offset: 1px; border-color: var(--blue); }
     textarea { min-height: 70px; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
     .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 12px; }
-    @media (max-width: 560px) { .grid, .grid3 { grid-template-columns: 1fr; } }
+    @media (max-width: 560px) { .grid, .grid3 { grid-template-columns: 1fr; } header img { height: 36px; } }
     .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
-    .check input { margin-top: 4px; }
+    .check input { margin-top: 4px; accent-color: var(--green); }
     .choice label { font-weight: 400; display: flex; gap: 8px; align-items: center; margin: 6px 0; }
-    .soon { color: var(--muted); }
-    button { margin-top: 8px; background: var(--petrol); color: #fff; border: 0; border-radius: 8px; padding: 12px 18px; font: inherit; font-weight: 700; cursor: pointer; }
-    .ok { border-color: #9cc8b5; background: #eef7f2; }
+    .choice input { accent-color: var(--green); }
+    button { margin-top: 10px; background: var(--green); color: #fff; border: 0; border-radius: 999px; padding: 13px 26px; font: inherit; font-weight: 700; cursor: pointer; }
+    button:hover { background: var(--emerald); }
+    .ok { border-color: #9cc8b5; background: var(--aqua); }
     .err { border-color: #e2a99b; background: #fbefec; }
     .help { color: var(--muted); font-size: .88rem; }
-    a { color: var(--petrol); }
+    a { color: var(--green); }
     .hidden { display: none; }
+    footer { color: var(--muted); font-size: .8rem; text-align: center; padding: 8px 16px 28px; }
+    footer strong { color: var(--navy); }
+    footer .tag { color: var(--orange-text); font-weight: 700; letter-spacing: .04em; }
 </style>
 </head>
 <body>
-<header><div class="wrap"><span class="brand">CLARTO</span><span>{{ $t('titulo') }}</span></div></header>
+<header><div class="wrap"><img src="{{ $svg(Brand::LOGO) }}" alt="CLARTO SOLUTIONS" height="44">
+    <nav class="lang" aria-label="{{ $t('idioma') }}">@foreach ($langs as $code => $name)<a href="{{ $path }}?lang={{ $code }}" lang="{{ $code }}" hreflang="{{ $code }}" @if ($code === $lang) aria-current="true" @endif>{{ $name }}</a>@endforeach</nav>
+</div></header>
 <main><div class="wrap">
 @if ($estado === 'enviado')
     <div class="card ok"><h1>{{ $t('gracias') }}</h1><p>{{ $t('gracias_texto') }}</p></div>
@@ -64,12 +87,13 @@
     <div class="card err"><h1>{{ $t('estado_'.$estado) }}</h1><p>{{ $t($estado === 'pagina_caducada' ? 'pagina_caducada_texto' : 'estado_texto') }}</p>
         @if ($contacto)<p><strong>CLARTO</strong> · {{ $contacto }}</p>@endif</div>
 @else
-    <div class="card"><h1>{{ $t('titulo') }}</h1><p>{{ $t('intro') }}</p>
+    <div class="card lead"><h1>{{ $t('titulo') }}</h1><p>{{ $t('intro') }}</p>
         <p class="help">{{ $t('caduca', ['fecha' => $intake->expires_at->timezone('Europe/Madrid')->format('d/m/Y')]) }}</p></div>
     @if (! empty($problems))<div class="card err" role="alert">@foreach ($problems as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 
     <form method="post" action="{{ $action }}" autocomplete="on">
         <input type="hidden" name="_token" value="{{ $token }}">
+        <input type="hidden" name="lang" value="{{ $lang }}">
         <div class="card"><h2>{{ $t('seccion_tipo') }}</h2>
             <div class="choice">
                 <label><input type="radio" name="person_type" value="fisica" @checked(! $isCompany)> {{ __('propietarios.person_types.fisica') }}</label>
@@ -124,7 +148,7 @@
                         <div><label for="{{ $field }}">{{ $f($field) }}</label><input type="text" id="{{ $field }}" name="{{ $field }}" value="{{ $v($field) }}" maxlength="{{ $max }}"></div>
                     @endforeach
                 </div>
-                <p class="help">{{ $t('registro_ayuda') }}</p>
+                <p class="help">{{ $t('registro_mercantil_ayuda') }}</p>
                 <label for="board_type">{{ $f('board_type') }}</label><select id="board_type" name="board_type" required><option value="">—</option>
                     @foreach (OwnerProfile::BOARD_TYPES as $board)<option value="{{ $board }}" {{ $sel('board_type', $board) }}>{{ __('propietarios.board_types.'.$board) }}</option>@endforeach
                 </select>
@@ -268,5 +292,7 @@
     </script>
 @endif
 </div></main>
+<footer><strong>{{ $empresa['razon_social'] ?? 'CLARTO SOLUTIONS, S.L.' }}</strong> · CIF {{ $empresa['cif'] ?? '' }} · {{ $empresa['domicilio'] ?? '' }}<br>
+    @if ($contacto){{ $contacto }} · @endif<a href="https://clarto.es" rel="noopener noreferrer">clarto.es</a> · <span class="tag">Lo complejo, claro.</span></footer>
 </body>
 </html>

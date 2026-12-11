@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Owners;
 
+use App\Communications\Communications;
 use App\Filament\Owners\OwnerPropertyAction;
 use App\Filament\Owners\OwnerResource;
 use App\Filament\Pages\SendForSignature;
 use App\Models\PropertyTerms;
 use App\Models\User;
+use App\Signing\DocxPdf;
 use App\Signing\FormTemplate;
+use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
 use App\Support\StatusLabel;
@@ -18,10 +21,12 @@ use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Instructions\Models\Instruction;
 use Liberu\RealEstate\Parties\Application\CreateParty;
+use Liberu\RealEstate\Parties\Models\Party;
 use Liberu\RealEstate\Properties\Models\City;
 use Liberu\RealEstate\Properties\Models\Property;
 use Throwable;
@@ -80,14 +85,17 @@ final class OwnerIntakes
         'representative2_power_protocol', 'representative2_power_valid_until', 'representative2_email', 'representative2_phone'];
 
     /** @return array<string, string> code => name in Spanish («España») */
+    /** For the page, in its language. */
     public static function countries(): array
     {
-        return collect(self::COUNTRIES)->mapWithKeys(fn (string $c): array => [$c => (string) self::countryName($c)])->all();
+        return collect(self::COUNTRIES)->mapWithKeys(fn (string $c): array => [$c => (string) self::countryName($c, app()->getLocale())])
+            ->sort(fn (string $a, string $b): int => strcoll($a, $b))->all();
     }
 
-    public static function countryName(?string $code): ?string
+    /** In Spanish unless asked: it goes into the contract. */
+    public static function countryName(?string $code, string $locale = 'es'): ?string
     {
-        return blank($code) ? null : (\Locale::getDisplayRegion('-'.strtoupper((string) $code), 'es') ?: strtoupper((string) $code));
+        return blank($code) ? null : (\Locale::getDisplayRegion('-'.strtoupper((string) $code), $locale) ?: strtoupper((string) $code));
     }
 
     /** @return array<string, string> */
@@ -146,9 +154,9 @@ final class OwnerIntakes
      * @param  array<string, mixed>  $input
      * @return array{ok: bool, errors: list<string>}
      */
-    public static function submit(OwnerIntake $intake, array $input, ?string $ip = null, ?string $userAgent = null): array
+    public static function submit(OwnerIntake $intake, array $input, ?string $ip = null, ?string $userAgent = null, ?string $code = null): array
     {
-        return Cache::lock('propietario-formulario:'.$intake->getKey(), 60)->block(20, function () use ($intake, $input, $ip, $userAgent): array {
+        return Cache::lock('propietario-formulario:'.$intake->getKey(), 60)->block(20, function () use ($intake, $input, $ip, $userAgent, $code): array {
             $intake->refresh();
             if ($intake->state() !== 'activo') {
                 return ['ok' => false, 'errors' => [__('propietarios.formulario.estado_'.$intake->state())]];
@@ -161,8 +169,15 @@ final class OwnerIntakes
             }
             $data = $validator->validated();
 
-            DB::transaction(fn () => self::apply($intake, $data, $ip, $userAgent));
-            self::sign($intake->refresh());
+            // The owner saw the page in their language; the file, the team's notices and the contract are in Spanish.
+            $locale = app()->getLocale();
+            app()->setLocale('es');
+            try {
+                DB::transaction(fn () => self::apply($intake, $data, $ip, $userAgent, $code, $locale));
+                self::sign($intake->refresh());
+            } finally {
+                app()->setLocale($locale);
+            }
 
             return ['ok' => true, 'errors' => []];
         });
@@ -290,7 +305,7 @@ final class OwnerIntakes
     }
 
     /** @param array<string, mixed> $data */
-    private static function apply(OwnerIntake $intake, array $data, ?string $ip, ?string $userAgent): void
+    private static function apply(OwnerIntake $intake, array $data, ?string $ip, ?string $userAgent, ?string $code = null, string $locale = 'es'): void
     {
         $changed = [];
         $track = function (string $prefix, Model $model) use (&$changed): void {
@@ -354,10 +369,12 @@ final class OwnerIntakes
             $profile->tags = array_values(array_unique([...(array) $profile->tags, __('propietarios.formulario.etiqueta_revisar')]));
         }
         $track('perfil', $profile);
-        // Consent: separate from the data, recorded as such (date, text version, where and how).
+        // Consent: separate from the data, recorded as such (date, text version, where and how). A new acceptance is
+        // added below the earlier ones, never in their place.
+        $consent = self::consentRecord($intake, $ip, $userAgent, $code, $locale);
         $profile->forceFill([
             'privacy_consent_at' => now(), 'privacy_consent_version' => OwnerProfile::CONSENT_VERSION, 'consent_source' => 'formulario',
-            'consent_evidence' => __('propietarios.formulario.evidencia', ['url' => self::PRIVACY_URL, 'ip' => $ip ?? '—', 'agent' => mb_strimwidth((string) $userAgent, 0, 200, '…')]),
+            'consent_evidence' => implode("\n\n", array_filter([trim((string) $profile->consent_evidence), self::consentSummary($consent)])),
         ])->save();
 
         $city = City::query()->where('name', $t($data['property_city']))->first();
@@ -383,12 +400,50 @@ final class OwnerIntakes
             // Evidence of what was sent, but never the IBAN in clear (it only lives encrypted in the file).
             'answers' => ['iban' => SpanishIds::maskIban($data['iban'] ?? null)] + array_diff_key($data, ['privacy' => 1, 'iban' => 1]),
             'changed_fields' => array_values(array_unique($changed)),
-            'privacy_accepted_at' => now(), 'privacy_version' => OwnerProfile::CONSENT_VERSION,
+            'privacy_accepted_at' => now(), 'privacy_version' => OwnerProfile::CONSENT_VERSION, 'locale' => $locale, 'consent' => $consent,
             'withdrawal_informed_at' => now(), 'early_start_requested' => (bool) ($data['early_start'] ?? false),
         ])->save();
 
         OwnerProfile::log($party, 'owner_form_completed', ['fields' => $intake->changed_fields, 'property' => $property->reference(),
             'early_start' => $intake->early_start_requested]);
+    }
+
+    /**
+     * Proof of consent that stands on its own (RGPD art. 7.1): when (Madrid time), which policy version, through which
+     * link and request, who it was sent to and by whom, in which language, the exact texts the owner saw (the privacy
+     * summary and the box they ticked) with their SHA-256, the IP and the browser. Kept whole in the request.
+     *
+     * @return array<string, mixed>
+     */
+    private static function consentRecord(OwnerIntake $intake, ?string $ip, ?string $userAgent, ?string $code, string $locale): array
+    {
+        $notice = trans('propietarios.formulario.privacidad_resumen', [], $locale);
+        $box = trans('propietarios.formulario.privacidad_acepto', [], $locale).' '.trans('propietarios.formulario.privacidad_enlace', [], $locale).' ('.self::PRIVACY_URL.').';
+
+        return [
+            'at' => now('Europe/Madrid')->format('d/m/Y H:i:s T'), 'at_utc' => now('UTC')->toIso8601String(),
+            'version' => OwnerProfile::CONSENT_VERSION, 'link' => $code !== null ? '/alta/'.$code : null, 'intake_id' => $intake->getKey(),
+            'channel' => $intake->channel, 'sent_to' => $intake->sent_to,
+            'sent_by' => $intake->sent_by !== null ? User::query()->find($intake->sent_by)?->name : null,
+            'locale' => $locale, 'notice' => $notice, 'checkbox' => $box, 'sha256' => hash('sha256', $notice."\n".$box),
+            'privacy_url' => self::PRIVACY_URL, 'ip' => $ip, 'user_agent' => mb_strimwidth((string) $userAgent, 0, 500, '…'),
+        ];
+    }
+
+    /** The readable lines for «Prueba del consentimiento» in the owner file; the texts themselves stay in the request. */
+    private static function consentSummary(array $c): string
+    {
+        $k = 'propietarios.formulario.evidencia.';
+        $sent = $c['channel'] === 'enlace' || $c['sent_to'] === null
+            ? __($k.'enlace', ['by' => $c['sent_by'] ?? '—'])
+            : __($k.'envio', ['channel' => __($k.'canales.'.$c['channel']), 'to' => $c['sent_to'], 'by' => $c['sent_by'] ?? '—']);
+
+        return implode("\n", [
+            __($k.'cuando', ['at' => $c['at'], 'version' => $c['version'], 'language' => __($k.'idiomas.'.$c['locale'])]),
+            __($k.'enlace_solicitud', ['link' => $c['link'] ?? '—', 'id' => $c['intake_id']]).' · '.$sent,
+            __($k.'texto', ['hash' => $c['sha256'], 'id' => $c['intake_id']]),
+            __($k.'origen', ['ip' => $c['ip'] ?? '—', 'agent' => mb_strimwidth((string) $c['user_agent'], 0, 200, '…')]),
+        ]);
     }
 
     /** The owner contract for signature (simulated or real, as the server is set), or a notice to the team. */
@@ -425,7 +480,9 @@ final class OwnerIntakes
                 'values' => Signing::prefill($template, $ctx)['values'], 'signers' => $signers,
             ], $intake->sent_by);
             $intake->forceFill(['outcome' => 'firma_enviada', 'outcome_detail' => null, 'signature_request_id' => $request->getKey()])->save();
-            self::notifyTeam($intake, __('propietarios.formulario.aviso_enviado_titulo', ['name' => $party->name]), __('propietarios.formulario.aviso_enviado'));
+            $translation = self::courtesyTranslation($intake, $template, $request, $party, $property, $instruction);
+            self::notifyTeam($intake, __('propietarios.formulario.aviso_enviado_titulo', ['name' => $party->name]),
+                trim(__('propietarios.formulario.aviso_enviado').' '.$translation));
         } catch (Throwable $e) {
             if (! $e instanceof SigningFailed) {
                 report($e);
@@ -446,7 +503,49 @@ final class OwnerIntakes
         return FormTemplate::query()->where('status', 'activo')
             ->when($personType === 'juridica', fn ($q) => $q->where('key', 'like', $company.'%'),
                 fn ($q) => $q->where('key', 'like', self::TEMPLATE_KEY.'%')->where('key', 'not like', $company.'%'))
-            ->orderByDesc('version')->first();
+            ->orderByDesc('version')->orderByDesc('id')->first();   // same version: the newest
+    }
+
+    /**
+     * An owner who filled in the form in English or Turkish also gets, by e-mail, the courtesy translation of the
+     * contract: the form's Word document for that language, filled in with the same data (list values in that
+     * language). Only the Spanish document is signed. Returns the line for the team's notice (null: form in Spanish).
+     */
+    private static function courtesyTranslation(OwnerIntake $intake, FormTemplate $template, SignatureRequest $request, Party $party, ?Property $property, ?Instruction $instruction): ?string
+    {
+        $locale = (string) $intake->locale;
+        if (! in_array($locale, ['en', 'tr'], true)) {
+            return null;
+        }
+        $language = __('propietarios.formulario.evidencia.idiomas.'.$locale);
+        $path = ((array) $template->translations)[$locale] ?? null;
+        $disk = Storage::disk(config('firma.disk'));
+        if (blank($path) || ! $disk->exists($path)) {
+            return __('propietarios.formulario.traduccion_falta', ['language' => $language]);
+        }
+        $ownerRoles = collect((array) $template->roles)->where('from', 'owner')->pluck('key')->all();
+        $signer = $request->signers()->whereIn('role', $ownerRoles)->first();
+        if (blank($signer?->email)) {
+            return __('propietarios.formulario.traduccion_sin_correo', ['language' => $language]);
+        }
+        try {
+            $values = Signing::prefill($template, Signing::context($party, $property, $instruction, locale: $locale))['values'];
+            $pdf = DocxPdf::make((string) $disk->get($path), $values, collect((array) $template->fields)->pluck('label', 'key')->all(), []);
+            $sent = Communications::send($party->team_id, $party, 'email', (string) $signer->email,
+                trans('propietarios.formulario.traduccion_cuerpo', ['name' => $signer->name], $locale), [
+                    'subject' => trans('propietarios.formulario.traduccion_asunto', [], $locale), 'key' => 'traduccion-cortesia:'.$request->getKey(),
+                    'related' => $request, 'user_id' => $intake->sent_by,
+                    'attachments' => [[trans('propietarios.formulario.traduccion_archivo', [], $locale), $pdf, 'application/pdf']],
+                ]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return __('propietarios.formulario.traduccion_error', ['language' => $language, 'error' => $e->getMessage()]);
+        }
+
+        return $sent->status === 'enviado'
+            ? __('propietarios.formulario.traduccion_enviada', ['language' => $language, 'email' => $signer->email])
+            : __('propietarios.formulario.traduccion_error', ['language' => $language, 'error' => $sent->error]);
     }
 
     /** Panel notice to whoever sent the link and to the team's owner, with the owner file and «Preparar documento». */

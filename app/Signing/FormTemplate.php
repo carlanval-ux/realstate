@@ -34,7 +34,7 @@ final class FormTemplate extends Model
 
     protected function casts(): array
     {
-        return ['docuseal_template_ids' => 'array', 'roles' => 'array', 'fields' => 'array', 'fictitious' => 'boolean', 'used_at' => 'datetime'];
+        return ['docuseal_template_ids' => 'array', 'roles' => 'array', 'fields' => 'array', 'fictitious' => 'boolean', 'used_at' => 'datetime', 'translations' => 'array'];
     }
 
     protected static function booted(): void
