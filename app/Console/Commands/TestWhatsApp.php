@@ -229,9 +229,9 @@ final class TestWhatsApp extends Command
                     : (($request->data()['chatId'] ?? '') === '34655000000@c.us'
                         ? Http::response('2 UNKNOWN: recipient is not on WhatsApp', 500)
                         : (function () use ($request) {
-                        $this->waha['sent'][] = $request->data();
+                            $this->waha['sent'][] = $request->data();
 
-                        return Http::response(['id' => 'true_'.$request->data()['chatId'].'_'.Str::upper(Str::random(20)), 'body' => $request->data()['text']], 201);
+                            return Http::response(['id' => 'true_'.$request->data()['chatId'].'_'.Str::upper(Str::random(20)), 'body' => $request->data()['text']], 201);
                         })()),
                 default => Http::response(['message' => 'unexpected '.$request->method().' '.$path], 500),
             };
