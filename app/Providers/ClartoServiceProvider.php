@@ -259,6 +259,7 @@ final class ClartoServiceProvider extends ServiceProvider
         $this->callAfterResolving(\Illuminate\Console\Scheduling\Schedule::class, fn (\Illuminate\Console\Scheduling\Schedule $schedule) => $schedule
             ->command('clarto:firma-conciliar')->name('clarto-firma-conciliar')->everyFifteenMinutes()->onOneServer()->withoutOverlapping(10));
         \Livewire\Livewire::component('clarto-firmas-pendientes', \App\Filament\Widgets\SignaturesPending::class);
+        \Livewire\Livewire::component('clarto-owner-contracts', \App\Filament\Owners\OwnerContracts::class);
         \Filament\Support\Facades\FilamentView::registerRenderHook(\Filament\View\PanelsRenderHook::PAGE_FOOTER_WIDGETS_BEFORE,
             fn (): string => \App\Filament\Widgets\SignaturesPending::canView()
                 ? \Illuminate\Support\Facades\Blade::render("@livewire('clarto-firmas-pendientes', [], key('clarto-firmas-pendientes'))") : '',

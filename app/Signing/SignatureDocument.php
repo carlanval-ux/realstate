@@ -7,10 +7,10 @@ namespace App\Signing;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Signed PDF or audit log of a request, stored on the private disk with its SHA-256. */
+/** Signed PDF, audit log or paper-signed scan of a request, stored on the private disk with its SHA-256. */
 final class SignatureDocument extends Model
 {
-    public const KINDS = ['firmado' => 'Signed document', 'auditoria' => 'Audit log / evidence'];
+    public const KINDS = ['firmado' => 'Signed document', 'auditoria' => 'Audit log / evidence', 'papel' => 'Signed on paper (scan)'];
 
     protected $table = 'clarto_signature_documents';
 

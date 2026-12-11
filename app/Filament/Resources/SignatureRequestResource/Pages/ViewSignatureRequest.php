@@ -162,7 +162,7 @@ final class ViewSignatureRequest extends ViewRecord
                     ->action(fn () => Storage::disk(config('firma.disk'))->download($request->document_path, 'enviado-'.$request->getKey().'.pdf')),
                 ...$request->documents()->get()->map(fn (SignatureDocument $d) => Action::make('doc'.$d->getKey())
                     ->label(__(SignatureDocument::KINDS[$d->kind] ?? $d->kind).' · '.$d->name)->icon('heroicon-m-document-check')
-                    ->action(fn () => Storage::disk(config('firma.disk'))->download($d->path, $d->kind.'-'.$request->getKey().'.pdf')))->all(),
+                    ->action(fn () => Storage::disk(config('firma.disk'))->download($d->path, $d->kind.'-'.$request->getKey().'.'.(pathinfo($d->path, PATHINFO_EXTENSION) ?: 'pdf'))))->all(),
             ])->label(__('Download'))->icon('heroicon-m-arrow-down-tray')->button()->color('gray'),
         ];
     }

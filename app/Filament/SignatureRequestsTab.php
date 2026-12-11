@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament;
 
+use App\Filament\Owners\KeyHandoverAction;
+use App\Filament\Owners\OwnerContracts;
 use App\Filament\Pages\SendForSignature;
 use App\Filament\Resources\FormTemplateResource;
 use App\Filament\Resources\SignatureRequestResource;
@@ -11,11 +13,12 @@ use App\Signing\SignatureRequest;
 use Filament\Actions\Action;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Html;
+use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Model;
 use Liberu\RealEstate\Instructions\Models\Instruction;
 
-/** "Signatures" tab of the property form and of the owner 360 page: documents sent for signature and a button to prepare one. */
+/** "Signatures" tab of the property form and «Contratos» of the owner 360 page: documents sent for signature and buttons to prepare one. */
 final class SignatureRequestsTab
 {
     public static function forProperty(): Tab
@@ -23,9 +26,24 @@ final class SignatureRequestsTab
         return self::tab('property_id', 'inmueble');
     }
 
+    /**
+     * «Contratos» of the owner file: every document sent to the owner for signature, to open, print or upload signed
+     * on paper (OwnerContracts), with «Entrega de llaves» and «Preparar documento para firma».
+     */
     public static function forOwner(): Tab
     {
-        return self::tab('party_id', 'propietario');
+        return Tab::make(__('propietarios.contratos.tab'))->icon('heroicon-o-pencil-square')
+            ->visible(fn (?Model $record): bool => $record !== null && FormTemplateResource::staff())
+            ->schema([
+                Actions::make([
+                    KeyHandoverAction::make(),
+                    Action::make('prepare_signature_propietario')->label(__('Prepare document for signature'))->icon('heroicon-m-paper-airplane')->color('gray')
+                        ->url(fn (?Model $record): ?string => $record ? SendForSignature::getUrl(['propietario' => $record->getKey()]) : null),
+                ])->key('owner_contract_actions'),
+                Livewire::make(OwnerContracts::class, fn (?Model $record): array => ['partyId' => (int) $record?->getKey()])
+                    ->key(fn (?Model $record): string => 'contratos-propietario-'.$record?->getKey())
+                    ->visible(fn (?Model $record): bool => $record?->exists === true),
+            ]);
     }
 
     private static function tab(string $column, string $param): Tab

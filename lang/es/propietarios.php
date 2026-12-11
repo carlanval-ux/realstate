@@ -275,6 +275,33 @@ return [
         'tax_id_differs' => 'Coincide el contacto, pero el NIF del propietario es otro',
     ],
 
+    'contratos' => [
+        'tab' => 'Contratos',
+        'ver' => 'Ver',
+        'pdf_papel' => 'PDF para firmar en papel',
+        'subir' => 'Subir firmado en papel',
+        'subir_ayuda' => 'El documento firmado en papel, escaneado (PDF o foto). Queda guardado con la solicitud y la marca como firmada en papel; si el enlace de firma seguía abierto, se anula para que no se firme dos veces.',
+        'subido' => 'Marcado como firmado en papel',
+        'firmado_papel' => 'Firmado en papel',
+    ],
+
+    'llaves' => [
+        'accion' => 'Entrega de llaves',
+        'ayuda' => 'Indica el lugar y la fecha de la entrega (y lo que falte en la ficha). Se envía al propietario para firmar por el medio habitual y queda en Contratos.',
+        'enviar' => 'Enviar al propietario',
+        'enviado' => 'Entrega de llaves enviada para firmar',
+        'en_contratos' => 'La tienes en Contratos para descargarla en papel o subirla firmada.',
+        'sin_plantilla' => 'No hay una plantilla activa de entrega de llaves (Formularios → anexo-entrega-llaves).',
+    ],
+
+    'documentos' => [
+        'asunto' => '«:document» de CLARTO para firmar',
+        'mensaje' => 'Hola, :name. Te enviamos «:document» de CLARTO para que lo firmes desde el móvil (te llegará un código por SMS):
+:link
+
+Gracias.',
+    ],
+
     'rgpd' => [
         'generar' => 'Generar documento de consentimiento',
         'generar_ayuda' => 'Se rellena con los datos de la ficha y la versión :version de la política de privacidad. Imprímelo para firmarlo en papel o envíalo para firmar desde el móvil.',
@@ -288,11 +315,6 @@ return [
         'enviado_simulado' => 'Envío simulado (los envíos reales están apagados)',
         'enviado_sin_mensaje' => 'Le llegará el correo de firma; el enlace no se ha podido enviar por :channel.',
         'no_enviado' => 'No se ha enviado',
-        'asunto' => 'Tu consentimiento de protección de datos con CLARTO',
-        'mensaje' => 'Hola, :name. Te enviamos el documento de consentimiento de protección de datos de CLARTO para que lo firmes desde el móvil (te llegará un código por SMS):
-:link
-
-En él puedes marcar también si quieres recibir comunicaciones comerciales. Gracias.',
         'subir' => 'Subir el firmado en papel',
         'subir_ayuda' => 'El documento firmado escaneado (PDF o foto). Se guarda en Documentos y rellena el consentimiento de la ficha; la prueba se añade debajo de la anterior.',
         'archivo' => 'Documento firmado escaneado',
@@ -305,6 +327,7 @@ En él puedes marcar también si quieres recibir comunicaciones comerciales. Gra
         'titulo_escaneado' => 'Consentimiento RGPD firmado en papel (:date)',
         'evidencia_firma' => ':at · firmó el documento de consentimiento RGPD (política versión :version) por firma electrónica: solicitud de firma n.º :id «:title», documento SHA-256 :hash · :marketing.',
         'evidencia_papel' => ':date · firmó en papel el documento de consentimiento RGPD (política versión :version); escaneado subido por :by el :at como documento n.º :id, SHA-256 :hash · :marketing.',
+        'evidencia_papel_solicitud' => ':date · firmó en papel el documento de consentimiento RGPD (política versión :version); escaneado subido por :by el :uploaded a la solicitud de firma n.º :id «:title», SHA-256 :hash · :marketing.',
         'evento' => 'Consentimiento RGPD firmado (:source) · :marketing',
     ],
 

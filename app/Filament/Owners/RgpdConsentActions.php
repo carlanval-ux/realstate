@@ -49,9 +49,9 @@ final class RgpdConsentActions
             ->action(function (array $data, array $arguments, Party $record, Action $action): ?StreamedResponse {
                 try {
                     if ($arguments['send'] ?? false) {
-                        [$request, $sent] = RgpdConsentDocument::send($record, (string) $data['channel'], (int) auth()->id());
+                        [$request, $sent, $translation] = RgpdConsentDocument::send($record, (string) $data['channel'], (int) auth()->id());
                         Notification::make()->success()->title($request->driver === 'simulado' ? __('propietarios.rgpd.enviado_simulado') : __('propietarios.rgpd.enviado'))
-                            ->body($sent || $request->driver === 'simulado' ? null : __('propietarios.rgpd.enviado_sin_mensaje', ['channel' => $data['channel'] === 'email' ? __('E-mail') : 'WhatsApp']))->send();
+                            ->body(trim(($sent || $request->driver === 'simulado' ? '' : __('propietarios.rgpd.enviado_sin_mensaje', ['channel' => $data['channel'] === 'email' ? __('E-mail') : 'WhatsApp'])).' '.$translation) ?: null)->send();
 
                         return null;
                     }
@@ -85,7 +85,7 @@ final class RgpdConsentActions
             ->action(function (array $data, Party $record, Action $action): void {
                 try {
                     RgpdConsentDocument::paper($record, (string) $data['file'], $data['original_name'] ?? null, (string) $data['marketing'],
-                        Carbon::parse($data['signed_at'], 'Europe/Madrid'), (int) auth()->id());
+                        Carbon::parse($data['signed_at'].' 12:00', 'Europe/Madrid'), (int) auth()->id());
                 } catch (SigningFailed $e) {
                     Notification::make()->danger()->title($e->getMessage())->send();
                     $action->halt();

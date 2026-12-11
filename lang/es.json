@@ -947,5 +947,9 @@
     "Courtesy translations": "Traducciones de cortesía",
     "Word documents with the same {{keys}}, without signature tags. Sent by e-mail with the contract to an owner who filled in the form in that language; only the Spanish document is signed.": "Documentos Word con las mismas {{claves}}, sin etiquetas de firma. Se envían por correo con el contrato al propietario que rellenó el formulario en ese idioma; solo se firma el documento en castellano.",
     "English": "Inglés",
-    "Turkish": "Turco"
+    "Turkish": "Turco",
+    "The scan must be a PDF, JPG or PNG.": "El escaneado tiene que ser un PDF, JPG o PNG.",
+    "This request is already finished: it cannot be signed on paper.": "Esta solicitud ya está terminada: no se puede firmar en papel.",
+    "Signed on paper, but the online link could not be cancelled: :e": "Firmado en papel, pero no se ha podido anular el enlace de firma: :e",
+    "Signed on paper (scan)": "Firmado en papel (escaneado)"
 }

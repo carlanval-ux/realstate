@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace App\Owners;
 
-use App\Communications\Communications;
 use App\Filament\Owners\OwnerPropertyAction;
 use App\Filament\Owners\OwnerResource;
 use App\Filament\Pages\SendForSignature;
 use App\Models\PropertyTerms;
 use App\Models\User;
-use App\Signing\DocxPdf;
 use App\Signing\FormTemplate;
-use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
 use App\Support\StatusLabel;
@@ -21,7 +18,6 @@ use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Instructions\Models\Instruction;
@@ -477,7 +473,7 @@ final class OwnerIntakes
                 'values' => Signing::prefill($template, $ctx)['values'], 'signers' => $signers,
             ], $intake->sent_by);
             $intake->forceFill(['outcome' => 'firma_enviada', 'outcome_detail' => null, 'signature_request_id' => $request->getKey()])->save();
-            $translation = self::courtesyTranslation($intake, $template, $request, $party, $property, $instruction);
+            $translation = OwnerDocuments::courtesyTranslation((string) $intake->locale, $intake->sent_by, $template, $request, $party, $property, $instruction);
             self::notifyTeam($intake, __('propietarios.formulario.aviso_enviado_titulo', ['name' => $party->name]),
                 trim(__('propietarios.formulario.aviso_enviado').' '.$translation));
         } catch (Throwable $e) {
@@ -501,48 +497,6 @@ final class OwnerIntakes
             ->when($personType === 'juridica', fn ($q) => $q->where('key', 'like', $company.'%'),
                 fn ($q) => $q->where('key', 'like', self::TEMPLATE_KEY.'%')->where('key', 'not like', $company.'%'))
             ->orderByDesc('version')->orderByDesc('id')->first();   // same version: the newest
-    }
-
-    /**
-     * An owner who filled in the form in English or Turkish also gets, by e-mail, the courtesy translation of the
-     * contract: the form's Word document for that language, filled in with the same data (list values in that
-     * language). Only the Spanish document is signed. Returns the line for the team's notice (null: form in Spanish).
-     */
-    private static function courtesyTranslation(OwnerIntake $intake, FormTemplate $template, SignatureRequest $request, Party $party, ?Property $property, ?Instruction $instruction): ?string
-    {
-        $locale = (string) $intake->locale;
-        if (! in_array($locale, ['en', 'tr'], true)) {
-            return null;
-        }
-        $language = __('propietarios.formulario.evidencia.idiomas.'.$locale);
-        $path = ((array) $template->translations)[$locale] ?? null;
-        $disk = Storage::disk(config('firma.disk'));
-        if (blank($path) || ! $disk->exists($path)) {
-            return __('propietarios.formulario.traduccion_falta', ['language' => $language]);
-        }
-        $ownerRoles = collect((array) $template->roles)->where('from', 'owner')->pluck('key')->all();
-        $signer = $request->signers()->whereIn('role', $ownerRoles)->first();
-        if (blank($signer?->email)) {
-            return __('propietarios.formulario.traduccion_sin_correo', ['language' => $language]);
-        }
-        try {
-            $values = Signing::prefill($template, Signing::context($party, $property, $instruction, locale: $locale))['values'];
-            $pdf = DocxPdf::make((string) $disk->get($path), $values, collect((array) $template->fields)->pluck('label', 'key')->all(), []);
-            $sent = Communications::send($party->team_id, $party, 'email', (string) $signer->email,
-                trans('propietarios.formulario.traduccion_cuerpo', ['name' => $signer->name], $locale), [
-                    'subject' => trans('propietarios.formulario.traduccion_asunto', [], $locale), 'key' => 'traduccion-cortesia:'.$request->getKey(),
-                    'related' => $request, 'user_id' => $intake->sent_by,
-                    'attachments' => [[trans('propietarios.formulario.traduccion_archivo', [], $locale), $pdf, 'application/pdf']],
-                ]);
-        } catch (Throwable $e) {
-            report($e);
-
-            return __('propietarios.formulario.traduccion_error', ['language' => $language, 'error' => $e->getMessage()]);
-        }
-
-        return $sent->status === 'enviado'
-            ? __('propietarios.formulario.traduccion_enviada', ['language' => $language, 'email' => $signer->email])
-            : __('propietarios.formulario.traduccion_error', ['language' => $language, 'error' => $sent->error]);
     }
 
     /** Panel notice to whoever sent the link and to the team's owner, with the owner file and «Preparar documento». */

@@ -202,13 +202,16 @@ final class Signing
 
     /**
      * A field filled from the collaborator's file or from CLARTO's fixed data: never typed in when sending (send()
-     * takes it again from the source), so a gap is completed in the file or in config/clarto.php.
+     * takes it again from the source), so a gap is completed in the file or in config/clarto.php. CLARTO's town
+     * (clarto.localidad) is only the default place: it can be typed (where the keys are handed over, where it is signed).
      *
      * @param  array<string, mixed>  $field
      */
     public static function fromFile(array $field): bool
     {
-        return (bool) preg_match('/^(colaborador|clarto)\./', (string) ($field['source'] ?? ''));
+        $source = (string) ($field['source'] ?? '');
+
+        return $source !== 'clarto.localidad' && (bool) preg_match('/^(colaborador|clarto)\./', $source);
     }
 
     /**
@@ -300,8 +303,10 @@ final class Signing
         $values = array_map(fn ($v): ?string => blank($v) ? null : trim((string) $v), (array) ($input['values'] ?? []));
         if ($template !== null) {   // data from the collaborator's file and CLARTO's fixed data: always from the source, never as typed
             $prefilled = self::prefill($template, $ctx)['values'];
-            foreach (array_filter((array) $template->fields, [self::class, 'fromFile']) as $field) {
-                $values[$field['key']] = $prefilled[$field['key']];
+            foreach ((array) $template->fields as $field) {
+                if (self::fromFile($field) || (($field['source'] ?? null) === 'clarto.localidad' && blank($values[$field['key']] ?? null))) {
+                    $values[$field['key']] = $prefilled[$field['key']];   // CLARTO's town: what was typed, else the default
+                }
             }
         }
         if ($template !== null && ($missing = self::missing($template, $values)) !== []) {
@@ -542,17 +547,73 @@ final class Signing
                 $this->storeDocuments($request, $provider);
             }
             if ($justCompleted) {
-                self::welcomeCollaborator($request);
-                try {
-                    \App\Owners\RgpdConsentDocument::signed($request, $state);   // an owner's RGPD consent: into the file
-                } catch (Throwable $e) {
-                    report($e);
-                }
+                self::afterSigned($request, $state, 'firma');
             }
             SignatureNotice::changes($request->refresh(), $before);
 
             return $request;
         });
+    }
+
+    /**
+     * Signed on paper: the scan of the signed document (PDF, JPG or PNG, type read from its bytes) is filed with the
+     * request, which becomes «completada» with that date; a link still open at the provider is cancelled first so it
+     * cannot be signed twice. Then the same as a signature online (collaborator's welcome, owner's RGPD consent).
+     *
+     * @param  string  $path  the scan, already on the signing disk
+     * @param  array<string, string>  $ownerValues  what the owner ticked on paper (e.g. the RGPD document's Sí/No)
+     */
+    public function signedOnPaper(SignatureRequest $request, string $path, ?string $originalName, Carbon $signedAt, array $ownerValues = []): SignatureRequest
+    {
+        $signedAt = $signedAt->copy()->timezone(config('app.timezone'));   // stored as the app's time, like every other date
+        $disk = Storage::disk(config('firma.disk'));
+        $bytes = (string) $disk->get($path);
+        if (! in_array((new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes), ['application/pdf', 'image/jpeg', 'image/png'], true)) {
+            $disk->delete($path);
+
+            throw new SigningFailed(__('The scan must be a PDF, JPG or PNG.'));
+        }
+        if (in_array($request->status, ['completada', 'anulada'], true)) {
+            $disk->delete($path);
+
+            throw new SigningFailed(__('This request is already finished: it cannot be signed on paper.'));
+        }
+        if (filled($request->provider_submission_id) && ! $request->isFinal()) {
+            try {
+                $this->providerFor($request)->cancel($request->provider_submission_id);
+            } catch (Throwable $e) {   // never blocks the paper signature: the team is told on the request
+                report($e);
+                $request->forceFill(['last_error' => mb_substr(__('Signed on paper, but the online link could not be cancelled: :e', ['e' => $e->getMessage()]), 0, 250)])->save();
+            }
+        }
+        $before = ['status' => $request->status, 'last_error' => $request->last_error, 'signers' => $request->signers()->pluck('status', 'id')->all()];
+        DB::transaction(function () use ($request, $path, $originalName, $bytes, $signedAt): void {
+            $request->documents()->create(['kind' => 'papel', 'name' => mb_substr($originalName ?: basename($path), 0, 200), 'path' => $path,
+                'sha256' => hash('sha256', $bytes), 'size' => strlen($bytes)]);
+            $request->signers()->where('status', '!=', 'firmado')->update(['status' => 'firmado', 'signed_at' => $signedAt]);
+            $request->forceFill(['status' => 'completada', 'completed_at' => $signedAt])->save();
+        });
+        $owner = $request->signers()->whereIn('role', collect((array) $request->template?->roles)->where('from', 'owner')->pluck('key'))->first();
+        self::afterSigned($request, ['submitters' => [['external_id' => $owner?->external_id, 'values' => $ownerValues]]], 'papel');
+        SignatureNotice::changes($request->refresh(), $before);
+
+        return $request;
+    }
+
+    /**
+     * What follows a request signed by everyone, online or on paper: a collaborator's welcome; an owner's RGPD consent
+     * into their file. Never blocks the signature.
+     *
+     * @param  array{submitters?: list<array<string, mixed>>}  $state
+     */
+    private static function afterSigned(SignatureRequest $request, array $state, string $how): void
+    {
+        self::welcomeCollaborator($request);
+        try {
+            \App\Owners\RgpdConsentDocument::signed($request, $state, $how);
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**
