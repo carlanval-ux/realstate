@@ -557,7 +557,8 @@ final class TestCollaboratorImport extends Command
             }
         }
         $responses[] = (string) $catalog->index(\Illuminate\Http\Request::create('/api/v1/catalogo/inmuebles', 'GET', ['por_pagina' => 48, 'q' => 'ficticio']))->getContent();
-        $public = implode("\n", $responses);
+        // URL signatures are random hex and can spell a forbidden word («feed»): they carry no data, so leave them out.
+        $public = preg_replace('/signature=[0-9a-f]+/i', 'signature=', implode("\n", $responses));
         $forbidden = [$inmo->name, 'Inmo Ficticia', $gen->name, 'Ejemplo Costa', 'Web Ficticia', 'colaborador', 'FIC-A1', 'WEB-REF-1', 'GEN-1', 'matterport', 'importad',
             'img.colaborador', 'web.colaborador', 'inmuebles/importados', '/storage/', '"origen"', 'feed', '611 000 111', '600 123 456', 'youtube'];
         $leaks = array_values(array_filter($forbidden, fn (string $s): bool => stripos($public, $s) !== false || stripos($public, json_encode($s)) !== false));
