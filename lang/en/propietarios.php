@@ -271,6 +271,33 @@ return [
         'tax_id_differs' => 'The contact matches, but the owner has another tax id',
     ],
 
+    'contratos' => [
+        'tab' => 'Contracts',
+        'ver' => 'View',
+        'pdf_papel' => 'PDF to sign on paper',
+        'subir' => 'Upload paper-signed copy',
+        'subir_ayuda' => 'The document signed on paper, scanned (PDF or photo). It is kept with the request and marks it signed on paper; a signing link still open is cancelled so it cannot be signed twice.',
+        'subido' => 'Marked as signed on paper',
+        'firmado_papel' => 'Signed on paper',
+    ],
+
+    'llaves' => [
+        'accion' => 'Key handover',
+        'ayuda' => 'Give the place and date of the handover (and whatever the file lacks). It goes to the owner for signature by the usual means and stays in Contracts.',
+        'enviar' => 'Send to the owner',
+        'enviado' => 'Key handover sent for signature',
+        'en_contratos' => 'It is in Contracts to download on paper or upload signed.',
+        'sin_plantilla' => 'There is no active key handover form (Forms → anexo-entrega-llaves).',
+    ],
+
+    'documentos' => [
+        'asunto' => '«:document» from CLARTO to sign',
+        'mensaje' => 'Hello, :name. Here is «:document» from CLARTO for you to sign on your mobile (you will get a code by SMS):
+:link
+
+Thank you.',
+    ],
+
     'rgpd' => [
         'generar' => 'Generate consent document',
         'generar_ayuda' => 'Filled in with the file\'s data and version :version of the privacy policy. Print it to sign on paper or send it to be signed on the mobile.',
@@ -284,11 +311,6 @@ return [
         'enviado_simulado' => 'Send simulated (real sends are OFF)',
         'enviado_sin_mensaje' => 'The signing e-mail will reach them; the link could not be sent by :channel.',
         'no_enviado' => 'Not sent',
-        'asunto' => 'Your data protection consent with CLARTO',
-        'mensaje' => 'Hello, :name. Here is CLARTO\'s data protection consent document for you to sign on your mobile (you will get a code by SMS):
-:link
-
-You can also tick whether you want to receive commercial communications. Thank you.',
         'subir' => 'Upload the paper-signed copy',
         'subir_ayuda' => 'The signed document, scanned (PDF or photo). It is filed in Documents and fills in the file\'s consent; the evidence is added below the earlier one.',
         'archivo' => 'Signed document, scanned',
@@ -301,6 +323,7 @@ You can also tick whether you want to receive commercial communications. Thank y
         'titulo_escaneado' => 'RGPD consent signed on paper (:date)',
         'evidencia_firma' => ':at · signed the RGPD consent document (policy version :version) electronically: signature request no. :id «:title», document SHA-256 :hash · :marketing.',
         'evidencia_papel' => ':date · signed the RGPD consent document on paper (policy version :version); scan uploaded by :by on :at as document no. :id, SHA-256 :hash · :marketing.',
+        'evidencia_papel_solicitud' => ':date · signed the RGPD consent document on paper (policy version :version); scan uploaded by :by on :uploaded to signature request no. :id «:title», SHA-256 :hash · :marketing.',
         'evento' => 'RGPD consent signed (:source) · :marketing',
     ],
 

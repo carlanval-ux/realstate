@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace App\Owners;
 
 use App\Documents\RecordDocument;
-use App\Filament\Communications\CommunicationsUi;
 use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Storage;
-use Liberu\RealEstate\Instructions\Models\Instruction;
 use Liberu\RealEstate\Parties\Models\Party;
 
 /**
@@ -32,23 +30,18 @@ final class RgpdConsentDocument
     /** The active form (latest version; same version: the newest). Never a draft: the lawyer reviews it first. */
     public static function template(): ?FormTemplate
     {
-        return FormTemplate::query()->where('status', 'activo')->where('key', 'like', self::TEMPLATE_KEY.'%')
-            ->orderByDesc('version')->orderByDesc('id')->first();
+        return OwnerDocuments::template(self::TEMPLATE_KEY);
     }
 
     /**
-     * The document's values from the file (with the policy version in force) and the fields still missing.
+     * The document's values from the file (the property of the owner's latest mandate, if any; the policy version in
+     * force) and the fields still missing.
      *
      * @return array{values: array<string, ?string>, missing: list<string>, context: array<string, mixed>}
      */
     public static function fill(FormTemplate $template, Party $party): array
     {
-        // The property of the owner's latest mandate, if any (the document then names it).
-        $instruction = Instruction::query()->where('party_id', $party->getKey())->whereNotNull('property_id')->latest('id')->first();
-        $ctx = Signing::context($party, null, $instruction);
-        $values = ['politica_version' => OwnerProfile::CONSENT_VERSION] + Signing::prefill($template, $ctx)['values'];   // no source: always the version in force
-
-        return ['values' => $values, 'missing' => Signing::missing($template, $values), 'context' => $ctx];
+        return OwnerDocuments::fill($template, $party, null, ['politica_version' => OwnerProfile::CONSENT_VERSION]);
     }
 
     /** The PDF to print and sign on paper (the signature tags are invisible: white, tiny). */
@@ -60,55 +53,42 @@ final class RgpdConsentDocument
     }
 
     /**
-     * Sends it for signature (the signing code by SMS to the owner's mobile) and, when the provider gives a signing
-     * link, sends that link by WhatsApp or e-mail with the panel's channels.
+     * Sends it for signature like any document of the owner (OwnerDocuments::send).
      *
-     * @return array{0: SignatureRequest, 1: bool} the request and whether the link message went out
+     * @return array{0: SignatureRequest, 1: bool, 2: ?string}
      */
     public static function send(Party $party, string $channel, ?int $actorId): array
     {
         $template = self::template() ?? throw new SigningFailed(__('propietarios.rgpd.sin_plantilla'));
-        $filled = self::fill($template, $party);
-        $models = $filled['context']['_models'];
-        $ownerRoles = self::ownerRoles($template);
-        $signers = array_map(fn (array $s): array => in_array($s['role'], $ownerRoles, true) && filled($s['phone']) ? ['require_phone_2fa' => true] + $s : $s,
-            Signing::defaultSigners($template, $filled['context'], null));
-        $request = Signing::make()->send([
-            'template_id' => $template->getKey(), 'title' => self::title($template, $party), 'party_id' => $party->getKey(),
-            'property_id' => $models['property']?->getKey(), 'instruction_id' => $models['instruction']?->getKey(),
-            'values' => $filled['values'], 'signers' => $signers,
-        ], $actorId);
 
-        $link = $request->signers()->whereIn('role', $ownerRoles)->first()?->sign_url;
-        $sent = filled($link) && CommunicationsUi::deliver($party, ['to' => CommunicationsUi::defaultTo($party, $channel),
-            'subject' => __('propietarios.rgpd.asunto'), 'body' => __('propietarios.rgpd.mensaje', ['name' => strtok((string) $party->name, ' '), 'link' => $link]),
-            'key' => 'rgpd-consentimiento:'.$request->getKey()], $channel);
-
-        return [$request, $sent];
+        return OwnerDocuments::send($template, $party, null, ['politica_version' => OwnerProfile::CONSENT_VERSION], $channel, $actorId, self::title($template, $party));
     }
 
     /**
-     * A consent document has just been signed by everyone (Signing::reconcile): the consent goes into the owner's
-     * file, with the Sí/No the owner ticked for commercial communications.
+     * A consent document has just been signed by everyone (Signing: electronically, or its scan signed on paper): the
+     * consent goes into the owner's file, with the Sí/No the owner ticked for commercial communications.
      *
-     * @param  array{submitters?: list<array<string, mixed>>}  $state  the provider's state of the submission
+     * @param  array{submitters?: list<array<string, mixed>>}  $state  the provider's state of the submission (on paper: what the team read)
+     * @param  string  $source  «firma» or «papel»
      */
-    public static function signed(SignatureRequest $request, array $state): void
+    public static function signed(SignatureRequest $request, array $state, string $source = 'firma'): void
     {
         $party = $request->party_id && str_starts_with((string) $request->template_key, self::TEMPLATE_KEY) ? Party::query()->find($request->party_id) : null;
         if ($party === null) {
             return;
         }
-        $owner = $request->signers()->whereIn('role', self::ownerRoles($request->template))->first();
+        $owner = $request->signers()->whereIn('role', OwnerDocuments::ownerRoles($request->template))->first();
         $submitter = collect($state['submitters'] ?? [])->firstWhere('external_id', $owner?->external_id) ?? [];
         $marketing = self::yesNo(((array) ($submitter['values'] ?? []))[self::MARKETING_FIELD] ?? null);
         $at = $request->completed_at ?? now();
         $version = (string) (($request->values['politica_version'] ?? null) ?: OwnerProfile::CONSENT_VERSION);
-        $document = $request->documents()->where('kind', 'firmado')->first();
+        $paper = $source === 'papel';
+        $document = $request->documents()->where('kind', $paper ? 'papel' : 'firmado')->latest('id')->first();
 
-        self::record($party, $at, $version, 'firma', $marketing, __('propietarios.rgpd.evidencia_firma', [
-            'at' => self::when($at), 'version' => $version, 'id' => $request->getKey(), 'title' => $request->title,
-            'hash' => $document?->sha256 ?? $request->document_sha256, 'marketing' => self::marketingText($marketing),
+        self::record($party, $at, $version, $source, $marketing, __($paper ? 'propietarios.rgpd.evidencia_papel_solicitud' : 'propietarios.rgpd.evidencia_firma', [
+            'at' => self::when($at), 'date' => $at->copy()->timezone('Europe/Madrid')->format('d/m/Y'), 'version' => $version, 'id' => $request->getKey(),
+            'title' => $request->title, 'hash' => $document?->sha256 ?? $request->document_sha256, 'by' => auth()->user()?->name ?? '—',
+            'uploaded' => self::when(now()), 'marketing' => self::marketingText($marketing),
         ]), ['solicitud' => $request->getKey()]);
     }
 
@@ -145,6 +125,7 @@ final class RgpdConsentDocument
     /** @param array<string, mixed> $log */
     private static function record(Party $party, CarbonInterface $at, string $version, string $source, ?bool $marketing, string $line, array $log): void
     {
+        $at = $at->copy()->timezone(config('app.timezone'));   // stored as the app's time, like every other date
         $profile = OwnerProfile::for($party);
         $profile->forceFill([
             'privacy_consent_at' => $at, 'privacy_consent_version' => $version, 'consent_source' => $source,
@@ -154,12 +135,6 @@ final class RgpdConsentDocument
             'consent_evidence' => implode("\n\n", array_filter([trim((string) $profile->consent_evidence), $line])),
         ])->save();
         OwnerProfile::log($party, 'rgpd_consent', $log + ['source' => $source, 'marketing' => $marketing]);
-    }
-
-    /** @return list<string> */
-    private static function ownerRoles(?FormTemplate $template): array
-    {
-        return collect((array) $template?->roles)->whereIn('from', ['owner', 'owner_2'])->pluck('key')->values()->all();
     }
 
     private static function title(FormTemplate $template, Party $party): string

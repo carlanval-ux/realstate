@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Documents\RecordDocument;
 use App\Filament\Owners\OwnerIntakeAction;
+use App\Filament\Owners\OwnerContracts;
 use App\Filament\Owners\OwnerPropertyAction;
 use App\Filament\Owners\Pages\EditOwner;
 use App\Filament\Owners\Pages\ListOwners;
@@ -16,6 +17,7 @@ use App\Models\User;
 use App\Owners\OwnerIntake;
 use App\Owners\OwnerIntakes;
 use App\Owners\OwnerProfile;
+use App\Owners\KeyHandover;
 use App\Owners\RgpdConsentDocument;
 use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
@@ -350,6 +352,7 @@ final class TestOwnerForm extends Command
 
         $this->companies($team, $user, $companyTemplate, $notices);
         $this->rgpdDocument($team, $user);
+        $this->contractsAndKeys($team, $user);
     }
 
     /**
@@ -524,7 +527,7 @@ final class TestOwnerForm extends Command
             $this->check('escaneado que no es PDF ni foto: rechazado y borrado', $this->fails(fn () => RgpdConsentDocument::paper($owner, $bad, 'x.pdf', 'si', now(), (int) $user->getKey()))
                 && ! $disk->exists($bad));
             $before = (string) $profile->consent_evidence;
-            $doc = RgpdConsentDocument::paper($owner, $scan, 'consentimiento-firmado.pdf', 'no', Carbon::parse('2026-12-01', 'Europe/Madrid'), (int) $user->getKey());
+            $doc = RgpdConsentDocument::paper($owner, $scan, 'consentimiento-firmado.pdf', 'no', Carbon::parse('2026-12-01 12:00', 'Europe/Madrid'), (int) $user->getKey());
             $profile->refresh();
             $this->check('firmado en papel: en Documentos («Consentimiento RGPD firmado»), origen «papel», y su «No» retira el consentimiento comercial', $doc->category === 'consentimiento_rgpd'
                 && (int) $doc->party_id === (int) $owner->getKey() && $doc->sha256 === hash('sha256', (string) $disk->get($scan)) && $profile->consent_source === 'papel'
@@ -539,6 +542,131 @@ final class TestOwnerForm extends Command
         } finally {
             $disk->delete([$scan, $bad]);
         }
+    }
+
+    /**
+     * «Contratos» of the owner file and «Entrega de llaves»: every document sent to the owner, its PDF for paper, the
+     * paper-signed scan marking it signed (and, for the RGPD document, the consent into the file); the key handover
+     * asks place, date, what the file lacks and which property, and goes to the owner (simulated) with the courtesy
+     * translation for an owner who reads English.
+     */
+    private function contractsAndKeys(Team $team, User $user): void
+    {
+        FormTemplate::query()->where('key', 'like', KeyHandover::TEMPLATE_KEY.'%')->update(['status' => 'retirado']);   // the real one, out of the way
+        $owner = app(CreateParty::class)->handle($team->getKey(), (int) $user->getKey(), ['type' => 'vendor', 'name' => 'Tomás Ficticio Llaves',
+            'email' => 'tomas.ficticio@example.com', 'phone' => '+34 600 000 108']);
+        OwnerProfile::for($owner)->forceFill(['person_type' => 'fisica', 'first_name' => 'Tomás', 'last_name' => 'Ficticio', 'second_last_name' => 'Llaves',
+            'tax_id_type' => 'nif', 'tax_id' => '23456789D', 'preferred_language' => 'en', 'preferred_channel' => 'email'])->save();
+        $first = OwnerPropertyAction::create($owner, ['address' => 'Calle Ficticia Llaves 1', 'postal_code' => '46500', 'deal_type' => 'rent', 'property_type' => 'apartment',
+            'rent_mode' => 'fija', 'rent_fixed' => 700], (int) $user->getKey());
+        $second = OwnerPropertyAction::create($owner, ['address' => 'Calle Ficticia Llaves 2', 'postal_code' => '46520', 'deal_type' => 'rent', 'property_type' => 'house',
+            'rent_mode' => 'fija', 'rent_fixed' => 900], (int) $user->getKey());
+        // The owner's contract for the second property, signed on 20/11/2026 (the agreement date of the key handover).
+        SignatureRequest::query()->forceCreate(['team_id' => $team->getKey(), 'template_key' => OwnerIntakes::TEMPLATE_KEY.'-prueba', 'title' => 'PRUEBA · contrato firmado',
+            'party_id' => $owner->getKey(), 'property_id' => $second->getKey(), 'driver' => 'simulado', 'status' => 'completada', 'completed_at' => Carbon::parse('2026-11-20 10:00')]);
+
+        Filament::setTenant($team, isQuiet: true);
+        $html = (string) Livewire::test(ViewOwner::class, ['record' => $owner->getKey()])->html();
+        $this->check('ficha: pestaña «Contratos» con «Entrega de llaves» (desactivado sin plantilla activa)', str_contains($html, e(__('propietarios.contratos.tab')))
+            && str_contains($html, e(__('propietarios.llaves.accion'))) && KeyHandover::template() === null && $this->fails(fn () => KeyHandover::send($owner, $second, [], 'email', null)));
+
+        $template = new FormTemplate;
+        $template->forceFill(['key' => KeyHandover::TEMPLATE_KEY.'-prueba', 'version' => 1, 'name' => 'PRUEBA · Entrega de llaves ficticia', 'status' => 'activo',
+            'signature_level' => 'simple', 'source' => 'panel', 'fictitious' => true,
+            'body' => "DOCUMENTO FICTICIO\nEn {{lugar_entrega}}, a {{fecha_entrega_llaves}}, {{propietario_firmante}} entrega {{llaves_descripcion}} del inmueble {{inmueble_direccion}}"
+                ." a {{clarto_receptor}} (acuerdo de {{fecha_acuerdo}}).\n{{Firma PROPIETARIO;type=signature;role=PROPIETARIO}} {{Firma CLARTO;type=signature;role=CLARTO}}",
+            'roles' => [['key' => 'propietario', 'label' => 'Propiedad', 'docuseal_role' => 'PROPIETARIO', 'from' => 'owner'],
+                ['key' => 'clarto', 'label' => 'CLARTO', 'docuseal_role' => 'CLARTO', 'from' => 'staff']],
+            'fields' => [
+                ['key' => 'lugar_entrega', 'label' => 'Lugar de entrega', 'source' => 'clarto.localidad', 'required' => true],
+                ['key' => 'fecha_entrega_llaves', 'label' => 'Fecha de entrega', 'source' => 'hoy', 'required' => true],
+                ['key' => 'fecha_acuerdo', 'label' => 'Fecha del acuerdo', 'source' => null, 'required' => true],
+                ['key' => 'propietario_firmante', 'label' => 'Quién entrega', 'source' => 'contrato.propietario_firmante|propietario.name', 'required' => true],
+                ['key' => 'clarto_receptor', 'label' => 'Quién recibe por CLARTO', 'source' => 'contrato.clarto_receptor', 'required' => true],
+                ['key' => 'llaves_descripcion', 'label' => 'Llaves entregadas', 'source' => null, 'required' => true],
+                ['key' => 'inmueble_direccion', 'label' => 'Dirección del inmueble', 'source' => 'contrato.inmueble_direccion|inmueble.address', 'required' => true],
+            ],
+        ])->save();
+        $questions = KeyHandover::questions($template, $owner, $second, $user->name);
+        $this->check('entrega de llaves: pide lugar y fecha, y lo que falta en la ficha con valores por defecto (acuerdo firmado, quien recibe)',
+            array_keys($questions) === ['lugar_entrega', 'fecha_entrega_llaves', 'fecha_acuerdo', 'clarto_receptor', 'llaves_descripcion']
+            && $questions['fecha_entrega_llaves']['default'] === now('Europe/Madrid')->format('d/m/Y') && $questions['fecha_acuerdo']['default'] === '20/11/2026'
+            && $questions['clarto_receptor']['default'] === $user->name && $questions['llaves_descripcion']['default'] === null, json_encode($questions, JSON_UNESCAPED_UNICODE));
+
+        $disk = Storage::disk(config('firma.disk'));
+        $translationPath = 'firma/plantillas/traducciones/prueba-'.Str::uuid().'.docx';
+        $disk->put($translationPath, $this->docx('KEY HANDOVER · {{lugar_entrega}} · {{fecha_entrega_llaves}} · {{llaves_descripcion}}'));
+        $template->forceFill(['translations' => ['en' => $translationPath]])->save();
+        $mails = fn () => collect(app('mailer')->getSymfonyTransport()->messages())->map(fn ($m) => $m->getOriginalMessage());
+        $mailsBefore = $mails()->count();
+        $scans = [];
+        try {
+            [$request, $sent, $translation] = KeyHandover::send($owner, $second, ['lugar_entrega' => 'Puerto de Sagunto', 'fecha_entrega_llaves' => '15/12/2026',
+                'fecha_acuerdo' => '20/11/2026', 'clarto_receptor' => $user->name, 'llaves_descripcion' => '2 llaves del portal y 2 de la vivienda'], 'email', (int) $user->getKey());
+            $values = (array) $request->values;
+            $this->check('entrega de llaves enviada a firma (simulada) para el inmueble elegido, con lugar, fecha y llaves', $request->status === 'enviada'
+                && (int) $request->property_id === (int) $second->getKey() && ($values['lugar_entrega'] ?? null) === 'Puerto de Sagunto' && ($values['fecha_entrega_llaves'] ?? null) === '15/12/2026'
+                && ($values['inmueble_direccion'] ?? null) === 'Calle Ficticia Llaves 2' && ($values['propietario_firmante'] ?? null) === 'Tomás Ficticio Llaves'
+                && $request->signers()->where('role', 'propietario')->value('require_phone_2fa') == true, json_encode($values, JSON_UNESCAPED_UNICODE));
+            $mail = $mails()->slice($mailsBefore)->first(fn ($m) => $m->getSubject() === trans('propietarios.formulario.traduccion_asunto', [], 'en'));
+            $this->check('propietario que lee inglés: traducción de cortesía (EN) por correo, con lo que se tecleó', $mail !== null
+                && $mail->getTo()[0]->getAddress() === 'tomas.ficticio@example.com' && str_starts_with((string) collect($mail->getAttachments())->first()?->getBody(), '%PDF')
+                && str_contains((string) $translation, 'inglés'), (string) $translation);
+        } finally {
+            $disk->delete($translationPath);
+        }
+
+        // «Contratos»: the list, the PDF for paper, the scan.
+        Auth::guard('web')->setUser($user);
+        $tab = Livewire::test(OwnerContracts::class, ['partyId' => $owner->getKey()]);
+        $this->check('Contratos: todos los documentos del propietario con su estado; PDF para papel aunque ya se haya enviado', str_contains($tab->html(), e($request->title))
+            && str_contains($tab->html(), 'PRUEBA · contrato firmado') && $this->downloads($tab->instance(), 'paper_pdf', $request, 'para-firmar-'.$request->getKey().'.pdf')
+            && $tab->instance()->getTable()->getAction('paper_upload')->record($request)->isVisible());
+        try {
+            $scans[] = $bad = 'firma/firmados/papel/prueba-'.Str::uuid().'.pdf';
+            $disk->put($bad, 'esto no es un escaneado');
+            $this->check('escaneado que no es PDF ni foto: rechazado y borrado, la solicitud sigue abierta', $this->fails(fn () => Signing::make()->signedOnPaper($request, $bad, 'x.pdf', Carbon::parse('2026-12-15')))
+                && ! $disk->exists($bad) && $request->refresh()->status === 'enviada');
+            $scans[] = $scan = 'firma/firmados/papel/prueba-'.Str::uuid().'.pdf';
+            $disk->put($scan, Signing::documentPdf($template, (array) $request->values, 'escaneado'));
+            Signing::make()->signedOnPaper($request, $scan, 'entrega-llaves-firmada.pdf', Carbon::parse('2026-12-15 12:00', 'Europe/Madrid'));
+            $request->refresh();
+            $doc = $request->documents()->where('kind', 'papel')->first();
+            $this->check('escaneado firmado: la solicitud queda firmada en papel con esa fecha, el escaneado guardado con su SHA-256 y todos los firmantes firmados',
+                $request->status === 'completada' && $request->completed_at?->equalTo(Carbon::parse('2026-12-15 12:00', 'Europe/Madrid')) && $doc?->sha256 === hash('sha256', (string) $disk->get($scan))
+                && $request->signers()->where('status', '!=', 'firmado')->doesntExist()
+                && str_contains(Livewire::test(OwnerContracts::class, ['partyId' => $owner->getKey()])->html(), e(__('propietarios.contratos.firmado_papel')))
+                && ! $tab->instance()->getTable()->getAction('paper_upload')->record($request)->isVisible());
+            $scans[] = $again = 'firma/firmados/papel/prueba-'.Str::uuid().'.pdf';
+            $disk->put($again, (string) $disk->get($scan));
+            $this->check('ya firmada: no se puede volver a subir', $this->fails(fn () => Signing::make()->signedOnPaper($request, $again, 'x.pdf', now())));
+
+            // The RGPD consent document signed on paper from «Contratos»: the consent into the file, with the Sí/No read on the paper.
+            [$rgpd] = RgpdConsentDocument::send($owner, 'whatsapp', (int) $user->getKey());
+            $scans[] = $rgpdScan = 'firma/firmados/papel/prueba-'.Str::uuid().'.pdf';
+            $disk->put($rgpdScan, Signing::documentPdf($rgpd->template, (array) $rgpd->values, 'escaneado'));
+            Signing::make()->signedOnPaper($rgpd, $rgpdScan, 'rgpd-firmado.pdf', Carbon::parse('2026-12-14 10:00', 'Europe/Madrid'), [RgpdConsentDocument::MARKETING_FIELD => 'Sí']);
+            $profile = OwnerProfile::query()->where('party_id', $owner->getKey())->first();
+            $this->check('consentimiento RGPD firmado en papel desde Contratos: en la ficha con origen «papel», su «Sí» comercial y la prueba con la solicitud',
+                $profile?->consent_source === 'papel' && $profile->privacy_consent_at?->equalTo(Carbon::parse('2026-12-14 10:00', 'Europe/Madrid')) && $profile->marketing_consent_at !== null
+                && str_contains((string) $profile->consent_evidence, 'n.º '.$rgpd->getKey()) && str_contains((string) $profile->consent_evidence, 'firmó en papel'), (string) $profile?->consent_evidence);
+        } finally {
+            $disk->delete($scans);
+        }
+    }
+
+    /** Whether a row action of a table component, run on $record, downloads a PDF named $name. */
+    private function downloads(object $component, string $action, \Illuminate\Database\Eloquent\Model $record, string $name): bool
+    {
+        $response = $component->getTable()->getAction($action)->record($record)->call();
+        if (! $response instanceof \Symfony\Component\HttpFoundation\StreamedResponse) {
+            return false;
+        }
+        ob_start();
+        $response->sendContent();
+        $body = (string) ob_get_clean();
+
+        return str_contains((string) $response->headers->get('Content-Disposition'), $name) && str_starts_with($body, '%PDF');
     }
 
     private function fails(\Closure $run): bool
