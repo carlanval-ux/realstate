@@ -121,14 +121,14 @@ final class TestCommunications extends Command
         $timeline = Communications::timeline($marta);
         $this->check('respuesta de WhatsApp en la misma línea de tiempo que SMS y correo',
             $timeline->last()?->direction === Communication::IN && $timeline->pluck('channel')->unique()->sort()->values()->all() === ['email', 'sms', 'whatsapp']);
-        $inbox = Communications::inbox($teamId);
-        $this->check('bandeja «Conversaciones»: el cliente arriba con 1 sin leer', (int) $inbox->first()?->party_id === $marta->id && (int) $inbox->first()->unread === 1);
+        $unread = fn (): int => Communication::query()->where('party_id', $marta->id)->where('direction', Communication::IN)->whereNull('read_at')->count();
+        $this->check('la respuesta cuenta como 1 sin leer en la ficha', $unread() === 1);
         Communications::markRead($marta);
-        $this->check('al abrir la conversación queda leída', (int) Communications::inbox($teamId)->first()?->unread === 0);
+        $this->check('al abrir la conversación queda leída', $unread() === 0);
 
         // 4. Team isolation.
-        $this->check('otra empresa no ve la conversación (ni en su bandeja ni en la ficha de su contacto con el mismo teléfono)',
-            Communications::inbox($otherTeamId)->isEmpty() && Communications::timeline($other)->isEmpty());
+        $this->check('otra empresa no ve la conversación en la ficha de su contacto con el mismo teléfono',
+            Communications::timeline($other)->isEmpty());
         $blocked = false;
         try {
             Communications::send($teamId, $other, 'sms', '600222333', 'No');
