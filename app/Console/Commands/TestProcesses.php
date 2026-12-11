@@ -219,9 +219,11 @@ final class TestProcesses extends Command
         Processes::publish($admin, $own);
         $adminOwn = Processes::createDraft($admin, $team->id, ['title' => 'Prueba · Administración autora', 'area_id' => $this->area($team, 'DIR'), 'approver_user_id' => $elena->id]);
         $this->completeDraft($admin, $adminOwn, $team);
-        Processes::submit($admin, $adminOwn->refresh());
-        Processes::publish($admin, $adminOwn->refresh());
-        $this->check('la administración puede publicar la suya: queda «autoaprobado»', $adminOwn->refresh()->self_approved && $adminOwn->status === 'publicada');
+        $this->check('al enviar la suya, la administración la publica sin paso de revisión: queda «autoaprobado»',
+            Processes::submitOrPublish($admin, $adminOwn->refresh()) && $adminOwn->refresh()->self_approved && $adminOwn->status === 'publicada');
+        $authorOwn = Processes::createDraft($elena, $team->id, ['title' => 'Prueba · Autora sin administración', 'area_id' => $this->area($team, 'DIR'), 'approver_user_id' => $admin->id]);
+        $this->completeDraft($elena, $authorOwn, $team);
+        $this->check('quien no administra, al enviar la suya, la deja en revisión', ! Processes::submitOrPublish($elena, $authorOwn->refresh()) && $authorOwn->refresh()->status === 'en_revision');
 
         // 5. Restricted ADF-91: the matrix of ejemplos-demo.md §1.
         $adf = $p['ADF-91'];

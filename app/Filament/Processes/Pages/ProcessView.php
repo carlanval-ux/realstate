@@ -242,12 +242,16 @@ final class ProcessView extends Page
                     Processes::startRevision($user, $this->process());
                     $this->redirect(ProcessEditor::getUrl(['process' => $this->processId]));
                 }),
-            Action::make('enviar')->label(__('procesos.ver.enviar'))->icon('heroicon-o-paper-airplane')
+            // An administrator's own submission is the approval: it is published at once, with no review step.
+            Action::make('enviar')->label(fn (): string => ProcessAccess::isAdmin($user, $this->process()->team_id) ? __('procesos.ver.publicar_directo') : __('procesos.ver.enviar'))
+                ->icon('heroicon-o-paper-airplane')
                 ->visible(fn (): bool => $on && $this->version()->status === 'borrador' && ProcessAccess::canEdit($user, $this->process()))
-                ->requiresConfirmation()->modalDescription(fn (): string => ($gaps = $this->version()->publicationGaps()) ? implode("\n", $gaps) : __('procesos.ver.enviar_ayuda'))
+                ->requiresConfirmation()->modalDescription(fn (): string => ($gaps = $this->version()->publicationGaps()) ? implode("\n", $gaps)
+                    : __(ProcessAccess::isAdmin($user, $this->process()->team_id) ? 'procesos.ver.publicar_directo_ayuda' : 'procesos.ver.enviar_ayuda'))
                 ->action(function () use ($user): void {
-                    Processes::submit($user, $this->version());
-                    Notification::make()->title(__('procesos.ver.enviado'))->success()->send();
+                    $published = Processes::submitOrPublish($user, $this->version());
+                    Notification::make()->title(__($published ? 'procesos.ver.publicado' : 'procesos.ver.enviado'))->success()->send();
+                    $this->redirect(ProcessLinks::process($this->process()));
                 }),
             Action::make('revision')->label(__('procesos.ver.revisar'))->icon('heroicon-o-check-badge')->color('success')
                 ->visible(fn (): bool => $on && (ProcessAccess::canReview($user, $this->version()) || ProcessAccess::canPublish($user, $this->version())))
