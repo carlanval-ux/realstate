@@ -53,6 +53,16 @@ final class FormTemplateResource extends Resource
         'colaborador.representative_capacity', 'colaborador.contacts.0.name', 'colaborador.contacts.0.email', 'colaborador.contacts.0.phone',
         'clarto.razon_social', 'clarto.cif', 'clarto.domicilio', 'clarto.registro_mercantil', 'clarto.representante', 'clarto.representante_nif',
         'clarto.representante_cargo', 'clarto.correo', 'clarto.telefono', 'clarto.localidad',
+        // Owner contract placeholders (Signing::contractKeys): a field with one of these keys and no source reads it by itself.
+        'contrato.propietario_nombre', 'contrato.propietario_apellido1', 'contrato.propietario_apellido2', 'contrato.propietario_tipo_documento',
+        'contrato.propietario_documento', 'contrato.propietario_direccion', 'contrato.propietario_cp', 'contrato.propietario_municipio',
+        'contrato.propietario_provincia', 'contrato.propietario_pais', 'contrato.propietario_email', 'contrato.propietario_telefono',
+        'contrato.propietario_nombre_completo', 'contrato.propietario_firmante', 'contrato.propietario_firmante_documento',
+        'contrato.propietario_fisica', 'contrato.propietario_juridica', 'contrato.propietario_razon_social', 'contrato.propietario_representante',
+        'contrato.propietario_representante_documento', 'contrato.inmueble_tipo', 'contrato.inmueble_direccion', 'contrato.inmueble_cp',
+        'contrato.inmueble_municipio', 'contrato.inmueble_provincia', 'contrato.referencia_catastral', 'contrato.gastos_incluidos',
+        'contrato.renta_fija', 'contrato.renta_negociable', 'contrato.renta_mensual', 'contrato.renta_minima', 'contrato.renta_maxima',
+        'contrato.fecha_firma', 'contrato.lugar_firma',
     ];
 
     public static function staff(): bool

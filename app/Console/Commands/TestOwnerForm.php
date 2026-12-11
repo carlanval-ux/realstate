@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Filament\Owners\OwnerIntakeAction;
 use App\Filament\Owners\OwnerPropertyAction;
+use App\Filament\Owners\Pages\ListOwners;
 use App\Filament\Owners\Pages\ViewOwner;
 use App\Models\Communication;
 use App\Models\PropertyTerms;
@@ -15,6 +16,7 @@ use App\Owners\OwnerIntakes;
 use App\Owners\OwnerProfile;
 use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
+use App\Signing\Signing;
 use Filament\Facades\Filament;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Http\Kernel;
@@ -26,16 +28,18 @@ use Illuminate\Support\Str;
 use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Parties\Application\CreateParty;
 use Liberu\RealEstate\Parties\Models\Party;
+use Liberu\RealEstate\Properties\Models\Property;
 use Livewire\Livewire;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
- * «Formulario del propietario»: the personal link sent from the owner file, the public page /p/{codigo} through the
- * real routes (valid, unknown, expired, reused, blocked), privacy and NIF checks, the owner file and property updated
- * with their trace, and the contract sent for signature with an active form or left ready (team notice) without one.
- * Signing, SMS and e-mail SIMULATED (simulated drivers, array mailer, any other HTTP call faked); fictitious people
- * and data in a rolled-back transaction: nothing is kept, nothing reaches anyone.
+ * «Formulario del propietario» and «Link de registro»: the short link /alta/{codigo} sent from the owner file or created
+ * from the owners list, the public page through the real routes (valid, unknown, expired, reused, blocked; anti-CSRF
+ * token and Origin), privacy, document and IBAN checks, the owner file and property updated with their trace (or
+ * created, marked for review), the contract keys, and the contract sent for signature with an active form or left
+ * ready (team notice) without one. Signing, SMS and e-mail SIMULATED (simulated drivers, array mailer, any other HTTP
+ * call faked); fictitious people and data in a rolled-back transaction: nothing is kept, nothing reaches anyone.
  *
  *   php artisan clarto:propietario-formulario-prueba
  */
@@ -43,7 +47,12 @@ final class TestOwnerForm extends Command
 {
     protected $signature = 'clarto:propietario-formulario-prueba';
 
-    protected $description = 'Test the owner self-service form, its link and the contract sending (simulated; nothing is kept)';
+    protected $description = 'Test the owner self-service form, its short link, the registration link and the contract sending (simulated; nothing is kept)';
+
+    /** Standard example IBANs (valid check digits, no real account). */
+    private const IBAN_1 = 'ES9121000418450200051332';
+
+    private const IBAN_2 = 'ES7921000813610123456789';
 
     private int $pass = 0;
 
@@ -78,8 +87,9 @@ final class TestOwnerForm extends Command
         FormTemplate::query()->where('key', 'like', OwnerIntakes::TEMPLATE_KEY.'%')->update(['status' => 'retirado']);
 
         $owner = app(CreateParty::class)->handle($team->getKey(), (int) $user->getKey(), ['type' => 'vendor', 'name' => 'Lucía Ficticia', 'email' => 'lucia.ficticia@example.com', 'phone' => '+34 600 000 101']);
-        OwnerProfile::for($owner);
-        $property = OwnerPropertyAction::create($owner, ['address' => 'Calle Ficticia Formulario 9', 'postal_code' => '46500', 'deal_type' => 'rent', 'rent_mode' => 'fija', 'rent_fixed' => 780], (int) $user->getKey());
+        OwnerProfile::for($owner)->fill(['iban' => self::IBAN_1, 'iban_holder' => 'Lucía Ficticia', 'notes' => 'NOTA INTERNA DEL EQUIPO'])->save();
+        $property = OwnerPropertyAction::create($owner, ['address' => 'Calle Ficticia Formulario 9', 'postal_code' => '46500', 'deal_type' => 'rent', 'property_type' => 'apartment',
+            'rent_mode' => 'fija', 'rent_fixed' => 780], (int) $user->getKey());
 
         // ── The link, sent from the owner file ─────────────────────────────────────────────────────────────────
         Auth::guard('web')->setUser($user);
@@ -90,57 +100,91 @@ final class TestOwnerForm extends Command
         $sent = OwnerIntakeAction::send($owner, ['property_id' => $property->getKey(), 'channel' => 'email', 'to' => 'lucia.ficticia@example.com', 'subject' => 'Tus datos',
             'body' => __('propietarios.formulario.mensaje', ['name' => 'Lucía']), 'key' => (string) Str::uuid()], (int) $user->getKey());
         $mail = Communication::query()->where('party_id', $owner->getKey())->latest('id')->first();
-        $code = preg_match('#/p/([A-Za-z0-9_-]{22})#', (string) $mail?->body, $m) ? $m[1] : '';
+        $code = preg_match('#https://panel\.prueba/alta/([A-Z0-9]+)#', (string) $mail?->body, $m) ? $m[1] : '';
         $intake = OwnerIntake::query()->where('party_id', $owner->getKey())->latest('id')->first();
-        $this->check('el enlace se envía por correo con los canales del panel; en la URL solo va el código', $sent && $mail?->status === 'enviado' && $code !== ''
-            && ! str_contains((string) $mail->body, '{enlace}') && $intake?->property_id === $property->getKey() && $intake->code_hash === hash('sha256', $code)
-            && $intake->expires_at->between(now()->addDays(OwnerIntake::DAYS)->subMinute(), now()->addDays(OwnerIntake::DAYS)->addMinute()), (string) $mail?->body);
+        $this->check('enlace corto de CLARTO por correo: /alta/ + 8 caracteres sin ambiguos (ni 0/O ni 1/I/L)', $sent && $mail?->status === 'enviado'
+            && preg_match('/^[A-HJKMNP-Z2-9]{8}$/', $code) === 1 && ! str_contains((string) $mail->body, '{enlace}'), (string) $mail?->body);
+        $this->check('solo se guarda la huella del código; caduca en '.OwnerIntake::DAYS.' días', $intake?->property_id === $property->getKey() && $intake->code_hash === hash('sha256', $code)
+            && $intake->expires_at->between(now()->addDays(OwnerIntake::DAYS)->subMinute(), now()->addDays(OwnerIntake::DAYS)->addMinute()));
+        $codes = collect(range(1, 300))->map(fn (): string => OwnerIntake::newCode());
+        $this->check('códigos aleatorios: 300 seguidos, todos distintos y con el alfabeto sin ambiguos', $codes->unique()->count() === 300
+            && $codes->every(fn (string $c): bool => preg_match('/^[A-HJKMNP-Z2-9]{8}$/', $c) === 1));
 
         // ── The public page ────────────────────────────────────────────────────────────────────────────────────
-        $get = $this->http('GET', '/p/'.$code);
+        $get = $this->http('GET', '/alta/'.$code);
         $html = (string) $get->getContent();
         $this->check('enlace válido: formulario con lo que ya sabe el panel, sin cookies y sin indexar', $get->getStatusCode() === 200 && str_contains($html, 'lucia.ficticia@example.com')
             && str_contains($html, 'Calle Ficticia Formulario 9') && str_contains($html, OwnerIntakes::PRIVACY_URL) && $get->headers->getCookies() === []
             && str_contains((string) $get->headers->get('X-Robots-Tag'), 'noindex'));
+        $this->check('selector físico/jurídico: la jurídica se ve, desactivada y «próximamente»', str_contains($html, 'value="fisica" checked')
+            && str_contains($html, 'value="juridica" disabled') && str_contains($html, e(__('propietarios.formulario.proximamente'))));
+        $this->check('no enseña las notas internas ni el IBAN entero (solo enmascarado)', ! str_contains($html, 'NOTA INTERNA') && ! str_contains($html, self::IBAN_1)
+            && ! str_contains($html, '0200051332') && str_contains($html, '1332'));
         $this->check('la renta ya puesta por CLARTO no se le pregunta', ! str_contains($html, 'name="rent_mode"'));
-        $this->check('enlace desconocido: 404', $this->http('GET', '/p/'.Str::random(22))->getStatusCode() === 404);
+        $this->check('el código vale en minúsculas (escrito a mano)', $this->http('GET', '/alta/'.strtolower($code))->getStatusCode() === 200);
+        $this->check('enlace desconocido: 404', $this->http('GET', '/alta/ABCDEFGH')->getStatusCode() === 404);
+        $token = preg_match('/name="_token" value="([^"]+)"/', $html, $m) ? $m[1] : '';
 
-        $valid = ['first_name' => 'Lucía', 'last_name' => 'Ficticia Prueba', 'tax_id' => '12345678-z', 'phone' => '+34 600 000 102', 'email' => 'Lucia.Nueva@example.com',
-            'fiscal_address' => 'Avenida Ficticia 4, 1.º', 'fiscal_postal_code' => '46520', 'fiscal_city' => 'Puerto de Sagunto',
-            'property_address' => 'Calle Ficticia Formulario 9, 3.º A', 'property_postal_code' => '46500', 'property_city' => 'Sagunto',
-            'cadastral_reference' => '9872023 VH5797S 0001 WX', 'expenses_included' => 'Comunidad incluida; suministros a cargo del inquilino.', 'privacy' => '1', 'early_start' => '1'];
+        $valid = ['person_type' => 'fisica', 'tax_id_type' => 'nif', 'tax_id' => '12345678-z', 'first_name' => 'Lucía', 'last_name' => 'Ficticia', 'second_last_name' => 'Prueba',
+            'phone' => '+34 600 000 102', 'email' => 'Lucia.Nueva@example.com',
+            'fiscal_address' => 'Avenida Ficticia 4, 1.º', 'fiscal_postal_code' => '46520', 'fiscal_city' => 'Puerto de Sagunto', 'fiscal_province' => '', 'fiscal_country' => 'ES',
+            'property_type' => 'house', 'property_address' => 'Calle Ficticia Formulario 9, 3.º A', 'property_postal_code' => '46500', 'property_city' => 'Sagunto',
+            'cadastral_reference' => '9872023 VH5797S 0001 WX', 'expenses_included' => 'Comunidad incluida; suministros a cargo del inquilino.',
+            'iban' => '', 'iban_holder' => 'Lucía Ficticia Prueba', 'notes' => 'Llamadme por las tardes.', 'privacy' => '1', 'early_start' => '1', '_token' => $token];
 
-        $r = $this->http('POST', '/p/'.$code, array_diff_key($valid, ['privacy' => 1]));
+        // Anti-CSRF: no token, a forged one, or a POST from another site's page.
+        $nothing = fn (): bool => OwnerProfile::query()->where('party_id', $owner->getKey())->value('tax_id') === null && $intake->refresh()->used_at === null;
+        $this->check('sin token anti-CSRF: 419 y no se guarda nada', $this->http('POST', '/alta/'.$code, array_diff_key($valid, ['_token' => 1]))->getStatusCode() === 419 && $nothing());
+        $this->check('token falsificado: 419', $this->http('POST', '/alta/'.$code, ['_token' => (now()->getTimestamp()).'.'.str_repeat('a', 64)] + $valid)->getStatusCode() === 419 && $nothing());
+        $this->check('token de otro enlace: 419', $this->http('POST', '/alta/'.$code, ['_token' => OwnerIntake::issue($owner, null, null)[0]->formToken()] + $valid)->getStatusCode() === 419 && $nothing());
+        $this->check('envío desde la página de otra web (Origin ajeno): 419', $this->http('POST', '/alta/'.$code, $valid, ['HTTP_ORIGIN' => 'https://malo.example'])->getStatusCode() === 419 && $nothing());
+        $this->check('el token caduca a las 24 horas', ! $intake->validToken($intake->formToken(now()->subHours(25)->getTimestamp())) && $intake->validToken($token));
+
+        $r = $this->http('POST', '/alta/'.$code, array_diff_key($valid, ['privacy' => 1]));
         $this->check('sin aceptar la privacidad: no se guarda nada', $r->getStatusCode() === 422 && str_contains((string) $r->getContent(), e(__('propietarios.formulario.campo.privacy')))
-            && OwnerProfile::query()->where('party_id', $owner->getKey())->value('tax_id') === null && $intake->refresh()->failed_attempts === 1 && $intake->used_at === null);
-        $r = $this->http('POST', '/p/'.$code, ['tax_id' => '12345678A'] + $valid);
-        $this->check('NIF con letra errónea: lo explica y no se guarda nada', $r->getStatusCode() === 422 && str_contains((string) $r->getContent(), e(__('propietarios.formulario.nif')))
-            && OwnerProfile::query()->where('party_id', $owner->getKey())->value('tax_id') === null);
-        $r = $this->http('POST', '/p/'.$code, ['rent_mode' => 'negociable', 'rent_min' => 1, 'rent_max' => 2] + $valid);
+            && $nothing() && $intake->failed_attempts === 1);
+        $r = $this->http('POST', '/alta/'.$code, ['tax_id' => '12345678A'] + $valid);
+        $this->check('DNI con letra errónea: lo explica y no se guarda nada', $r->getStatusCode() === 422 && str_contains((string) $r->getContent(), e(__('propietarios.formulario.documento_invalido'))) && $nothing());
+        $this->check('tipo de documento que no cuadra (NIE con un DNI): no se guarda', $this->http('POST', '/alta/'.$code, ['tax_id_type' => 'nie'] + $valid)->getStatusCode() === 422 && $nothing());
+        $this->check('persona jurídica (desactivada): no se acepta', $this->http('POST', '/alta/'.$code, ['person_type' => 'juridica'] + $valid)->getStatusCode() === 422 && $nothing());
+        $r = $this->http('POST', '/alta/'.$code, ['iban' => 'ES0000000000000000000000'] + $valid);
+        $this->check('IBAN erróneo: lo explica y no se guarda; el IBAN tecleado no se devuelve en la página', $r->getStatusCode() === 422
+            && str_contains((string) $r->getContent(), e(__('propietarios.validation.iban'))) && ! str_contains((string) $r->getContent(), 'ES0000000000000000000000') && $nothing());
+        $r = $this->http('POST', '/alta/'.$code, ['rent_mode' => 'negociable', 'rent_min' => 1, 'rent_max' => 2] + $valid);
         $this->check('no puede cambiar la renta que ya puso CLARTO', $r->getStatusCode() === 422 && (float) $property->clartoTerms()->first()->rent_fixed === 780.0);
 
         // Sending without an active owner contract form: everything saved, nothing sent, the team is told.
         $notices = fn (): int => DB::table('notifications')->where('notifiable_id', $user->getKey())->count();
         $before = $notices();
-        $r = $this->http('POST', '/p/'.$code, $valid);
+        $r = $this->http('POST', '/alta/'.$code, $valid);
         $intake->refresh();
         $profile = OwnerProfile::query()->where('party_id', $owner->getKey())->first();
         $terms = PropertyTerms::query()->where('property_id', $property->getKey())->first();
         $this->check('envío correcto: gracias', $r->getStatusCode() === 200 && str_contains((string) $r->getContent(), e(__('propietarios.formulario.gracias'))), mb_substr(strip_tags((string) $r->getContent()), 0, 400));
-        $this->check('ficha actualizada: nombre, NIF, domicilio, móvil y correo', $owner->fresh()->name === 'Lucía Ficticia Prueba' && $owner->fresh()->email === 'lucia.nueva@example.com'
-            && $profile?->tax_id === '12345678Z' && $profile->fiscal_province === 'Valencia/València' && $profile->addressLine('fiscal') === 'Avenida Ficticia 4, 1.º, 46520 Puerto de Sagunto, Valencia/València');
+        $this->check('ficha: nombre y dos apellidos por separado, tipo y número de documento, correo y móvil', $owner->fresh()->name === 'Lucía Ficticia Prueba'
+            && $owner->fresh()->email === 'lucia.nueva@example.com' && $profile?->first_name === 'Lucía' && $profile->last_name === 'Ficticia' && $profile->second_last_name === 'Prueba'
+            && $profile->tax_id_type === 'nif' && $profile->tax_id === '12345678Z' && $profile->person_type === 'fisica');
+        $this->check('domicilio fiscal: provincia sacada del código postal y país España', $profile?->fiscal_province === 'Valencia/València' && $profile->fiscal_country === 'ES'
+            && $profile->addressLine('fiscal') === 'Avenida Ficticia 4, 1.º, 46520 Puerto de Sagunto, Valencia/València');
+        $this->check('IBAN en blanco: se conserva el que había; el titular se actualiza', $profile?->iban === self::IBAN_1 && $profile->iban_holder === 'Lucía Ficticia Prueba');
+        $this->check('notas del propietario: añadidas con fecha, sin borrar las del equipo', str_contains((string) $profile?->notes, 'NOTA INTERNA DEL EQUIPO')
+            && str_contains((string) $profile->notes, 'formulario del propietario] Llamadme por las tardes.'));
         $this->check('consentimiento guardado: fecha, versión, origen «formulario» y prueba', $profile?->privacy_consent_at !== null && $profile->privacy_consent_version === OwnerProfile::CONSENT_VERSION
             && $profile->consent_source === 'formulario' && str_contains((string) $profile->consent_evidence, OwnerIntakes::PRIVACY_URL) && $intake->privacy_accepted_at !== null);
         $this->check('desistimiento: informado y elección de empezar ya registrada', $intake->withdrawal_informed_at !== null && $intake->early_start_requested === true);
-        $this->check('inmueble: dirección, catastro y gastos; la renta de CLARTO intacta', $property->fresh()->address === 'Calle Ficticia Formulario 9, 3.º A' && $terms?->cadastral_reference === '9872023VH5797S0001WX'
+        $type = $property->fresh()->property_type;
+        $this->check('inmueble: tipo, dirección, catastro y gastos; la renta de CLARTO intacta', ($type instanceof \BackedEnum ? $type->value : $type) === 'house'
+            && $property->fresh()->address === 'Calle Ficticia Formulario 9, 3.º A' && $terms?->cadastral_reference === '9872023VH5797S0001WX'
             && $terms->expenses_included === 'Comunidad incluida; suministros a cargo del inquilino.' && $terms->rent_mode === 'fija' && (float) $terms->rent_fixed === 780.0);
         $logged = DB::table('activity_log')->where('log_name', 'propietarios')->where('event', 'owner_form_completed')->where('subject_id', $owner->getKey())->latest('id')->first();
         $fields = (array) (json_decode((string) $logged?->properties, true)['fields'] ?? []);
-        $this->check('los cambios quedan en el historial de la ficha', $logged !== null && in_array('perfil.tax_id', $fields, true) && in_array('propietario.email', $fields, true)
-            && in_array('inmueble.address', $fields, true) && in_array('inmueble.cadastral_reference', $fields, true), json_encode($fields));
+        $this->check('los cambios quedan en el historial de la ficha (también las notas)', $logged !== null && in_array('perfil.tax_id', $fields, true) && in_array('propietario.email', $fields, true)
+            && in_array('perfil.notes', $fields, true) && in_array('inmueble.property_type', $fields, true) && in_array('inmueble.cadastral_reference', $fields, true), json_encode($fields));
         $this->check('sin formulario activo: no se envía nada, queda preparado y se avisa al equipo', $intake->outcome === 'sin_plantilla' && $intake->signature_request_id === null
             && SignatureRequest::query()->where('party_id', $owner->getKey())->doesntExist() && $notices() === $before + 1);
-        $this->check('enlace reutilizado: ya no sirve', $this->http('GET', '/p/'.$code)->getStatusCode() === 410 && $this->http('POST', '/p/'.$code, $valid)->getStatusCode() === 410);
+        $reused = $this->http('GET', '/alta/'.$code);
+        $this->check('enlace ya usado: 410, lo dice y da el contacto de CLARTO', $reused->getStatusCode() === 410 && str_contains((string) $reused->getContent(), e(__('propietarios.formulario.estado_usado')))
+            && str_contains((string) $reused->getContent(), (string) config('clarto.empresa.telefono')) && $this->http('POST', '/alta/'.$code, $valid)->getStatusCode() === 410);
 
         // Expired and blocked links.
         [$old, $oldUrl] = OwnerIntake::issue($owner, $property, (int) $user->getKey());
@@ -149,60 +193,130 @@ final class TestOwnerForm extends Command
         $this->check('enlace caducado: 410 y lo explica', $r->getStatusCode() === 410 && str_contains((string) $r->getContent(), e(__('propietarios.formulario.estado_caducado'))));
         [$blocked, $blockedUrl] = OwnerIntake::issue($owner, $property, (int) $user->getKey());
         $blocked->forceFill(['failed_attempts' => OwnerIntake::MAX_FAILED])->save();
-        $this->check('enlace bloqueado tras '.OwnerIntake::MAX_FAILED.' envíos erróneos', $this->http('POST', parse_url($blockedUrl, PHP_URL_PATH), $valid)->getStatusCode() === 410);
+        $this->check('enlace bloqueado tras '.OwnerIntake::MAX_FAILED.' envíos erróneos', $this->http('POST', parse_url($blockedUrl, PHP_URL_PATH), ['_token' => $blocked->formToken()] + $valid)->getStatusCode() === 410);
 
-        // ── With an active owner contract form: the contract goes out for signature ─────────────────────────────
-        $template = $this->template();
-        $second = app(CreateParty::class)->handle($team->getKey(), (int) $user->getKey(), ['type' => 'vendor', 'name' => 'Mario Ficticio', 'email' => 'mario.ficticio@example.com', 'phone' => null]);
-        [$intake2, $url2] = OwnerIntake::issue($second, null, (int) $user->getKey(), 'whatsapp');
-        $html2 = (string) $this->http('GET', parse_url($url2, PHP_URL_PATH))->getContent();
-        $this->check('sin inmueble ni renta: se le pide la renta', str_contains($html2, 'name="rent_mode"'));
-        $r = $this->http('POST', parse_url($url2, PHP_URL_PATH), ['rent_mode' => 'negociable', 'rent_min' => 900, 'rent_max' => 800] + $valid
-            + ['first_name' => 'Mario'] + ['tax_id' => 'X1234567L', 'email' => 'mario.ficticio@example.com', 'phone' => '+34 600 000 103']);
-        $this->check('renta mínima mayor que la máxima: no se guarda', $r->getStatusCode() === 422 && OwnerProfile::query()->where('party_id', $second->getKey())->value('tax_id') === null);
-        $r = $this->http('POST', parse_url($url2, PHP_URL_PATH), ['first_name' => 'Mario', 'last_name' => 'Ficticio', 'tax_id' => 'X1234567L', 'email' => 'mario.ficticio@example.com',
-            'phone' => '+34 600 000 103', 'property_address' => 'Calle Ficticia Nueva 1', 'cadastral_reference' => '2749704YJ0624N0001DI',
-            'rent_mode' => 'negociable', 'rent_min' => 650, 'rent_max' => 750, 'early_start' => null] + $valid);
-        $intake2->refresh();
-        $request = SignatureRequest::query()->find($intake2->signature_request_id);
-        $owner2Signer = $request?->signers()->where('role', 'propietario')->first();
-        $this->check('inmueble nuevo dado de alta con su encargo y la horquilla 650–750 €', $r->getStatusCode() === 200 && $intake2->property_id !== null
-            && OwnerProfile::propertyIds($second)->contains($intake2->property_id) && PropertyTerms::query()->where('property_id', $intake2->property_id)->value('rent_mode') === 'negociable');
-        $this->check('con formulario activo: contrato enviado a firma (simulada) con los datos del formulario', $intake2->outcome === 'firma_enviada' && $request !== null
-            && (int) $request->form_template_id === (int) $template->getKey() && ($request->values['referencia_catastral'] ?? null) === '2749704YJ0624N0001DI'
-            && ($request->values['renta_minima'] ?? null) === '650' && array_key_exists('renta_fija', (array) $request->values) && $request->values['renta_fija'] === null && ($request->values['propietario_domicilio'] ?? '') !== '',
-            json_encode([$intake2->outcome, $intake2->outcome_detail, $request?->values], JSON_UNESCAPED_UNICODE));
-        $this->check('el propietario firma con código por SMS a su móvil', $owner2Signer !== null && $owner2Signer->require_phone_2fa && str_ends_with((string) $owner2Signer->phone, '600000103'), json_encode($request?->signers()->get(['role', 'phone', 'require_phone_2fa'])));
-        $this->check('no pidió empezar antes: queda registrado así', $intake2->early_start_requested === false);
+        // A company file: the form is not for it yet; nothing is saved and nothing goes to signature.
+        $company = app(CreateParty::class)->handle($team->getKey(), (int) $user->getKey(), ['type' => 'vendor', 'name' => 'Ficticia Inversiones SL', 'email' => 'empresa.ficticia@example.com']);
+        OwnerProfile::for($company)->fill(['person_type' => 'juridica', 'legal_name' => 'Ficticia Inversiones SL'])->save();
+        [$companyIntake, $companyUrl] = OwnerIntake::issue($company, null, (int) $user->getKey());
+        $page = $this->http('GET', parse_url($companyUrl, PHP_URL_PATH));
+        $post = $this->http('POST', parse_url($companyUrl, PHP_URL_PATH), ['_token' => $companyIntake->formToken(), 'tax_id' => '87654321X', 'email' => 'otro@example.com'] + $valid);
+        $this->check('ficha de empresa: «próximamente», con el contacto; no se guarda ni se envía nada', str_contains((string) $page->getContent(), e(__('propietarios.formulario.juridica_titulo')))
+            && $post->getStatusCode() === 422 && $companyIntake->refresh()->used_at === null && OwnerProfile::query()->where('party_id', $company->getKey())->value('person_type') === 'juridica'
+            && $company->fresh()->email === 'empresa.ficticia@example.com');
+
+        // ── «Link de registro» from the owners list: a new owner registers; with an active form, the contract goes out ──
+        $physical = $this->template();
+        $companyTemplate = $this->template(OwnerIntakes::TEMPLATE_KEY.'-juridica-prueba');
+        $this->check('cada tipo de propietario toma su plantilla (física / jurídica)', OwnerIntakes::template('fisica')?->getKey() === $physical->getKey()
+            && OwnerIntakes::template('juridica')?->getKey() === $companyTemplate->getKey());
+
+        $list = Livewire::test(ListOwners::class);
+        $this->check('la lista de propietarios tiene «Link de registro»', str_contains((string) $list->html(), e(__('propietarios.formulario.registro'))));
+        $list->call('mountAction', 'registrationLink')->call('callMountedAction');
+        $mounted = collect((array) $list->get('mountedActions'))->last();
+        $regUrl = (string) ($mounted['arguments']['url'] ?? '');
+        $regIntake = OwnerIntake::query()->latest('id')->first();
+        $this->check('al generarlo, el panel enseña el enlace corto (para copiar o compartir por WhatsApp)', ($mounted['name'] ?? null) === 'registrationLinkReady'
+            && preg_match('#^https://panel\.prueba/alta/[A-HJKMNP-Z2-9]{8}$#', $regUrl) === 1 && $regIntake?->party_id === null
+            && (int) $regIntake->team_id === (int) $team->getKey() && (int) $regIntake->sent_by === (int) $user->getKey(), json_encode($mounted));
+        $regPath = (string) parse_url($regUrl, PHP_URL_PATH);
+        $regHtml = (string) $this->http('GET', $regPath)->getContent();
+        $this->check('el link de registro abre el formulario vacío (sin datos de nadie) y pide renta e IBAN', str_contains($regHtml, 'name="first_name" value=""')
+            && ! str_contains($regHtml, 'Lucía') && str_contains($regHtml, 'name="rent_mode"') && preg_match('/name="iban"[^>]*required/', $regHtml) === 1);
+
+        $mario = ['person_type' => 'fisica', 'tax_id_type' => 'nie', 'tax_id' => 'X1234567L', 'first_name' => 'Mario', 'last_name' => 'Ficticio', 'second_last_name' => 'Segundo',
+            'phone' => '+34 600 000 103', 'email' => 'mario.ficticio@example.com',
+            'fiscal_address' => '1 Rue Fictive', 'fiscal_postal_code' => '75001', 'fiscal_city' => 'París', 'fiscal_province' => 'Île-de-France', 'fiscal_country' => 'FR',
+            'property_type' => 'apartment', 'property_address' => 'Calle Ficticia Nueva 1, 2.º', 'property_postal_code' => '46500', 'property_city' => 'Sagunto',
+            'cadastral_reference' => '2749704YJ0624N0001DI', 'rent_mode' => 'negociable', 'rent_min' => 650, 'rent_max' => 750,
+            'expenses_included' => 'Ninguno.', 'iban' => 'es79 2100 0813 6101 2345 6789', 'iban_holder' => '', 'notes' => '', 'privacy' => '1', '_token' => $regIntake->formToken()];
+        $this->check('DNI que ya está en otra ficha: no da de alta una segunda', $this->http('POST', $regPath, ['tax_id_type' => 'nif', 'tax_id' => '12345678Z'] + $mario)->getStatusCode() === 422
+            && $regIntake->refresh()->party_id === null);
+        $this->check('renta mínima mayor que la máxima: no se guarda', $this->http('POST', $regPath, ['rent_min' => 900, 'rent_max' => 800] + $mario)->getStatusCode() === 422
+            && $regIntake->refresh()->party_id === null);
+        $this->check('domicilio en el extranjero sin provincia: la pide', $this->http('POST', $regPath, ['fiscal_province' => ''] + $mario)->getStatusCode() === 422);
+        $before = $notices();
+        $r = $this->http('POST', $regPath, $mario);
+        $regIntake->refresh();
+        $new = Party::query()->find($regIntake->party_id);
+        $newProfile = $new ? OwnerProfile::query()->where('party_id', $new->getKey())->first() : null;
+        $newProperty = Property::query()->find($regIntake->property_id);
+        $this->check('se crea la ficha del propietario nuevo, marcada «Pendiente de revisar»', $r->getStatusCode() === 200 && $new !== null && (int) $new->team_id === (int) $team->getKey()
+            && $new->name === 'Mario Ficticio Segundo' && in_array(__('propietarios.formulario.etiqueta_revisar'), (array) $newProfile?->tags, true)
+            && $newProfile->tax_id_type === 'nie' && $newProfile->fiscal_country === 'FR' && $newProfile->fiscal_province === 'Île-de-France', $r->getStatusCode().' '.(preg_match('#role="alert">(.*?)</div></div>#s', (string) $r->getContent(), $m) ? strip_tags($m[1]) : mb_substr(strip_tags((string) $r->getContent()), -600)));
+        $this->check('IBAN guardado cifrado y titular por defecto el propietario; en la prueba del envío, solo enmascarado', $newProfile?->iban === self::IBAN_2
+            && DB::table('clarto_owner_profiles')->where('id', $newProfile->getKey())->value('iban') !== self::IBAN_2 && $newProfile->iban_holder === 'Mario Ficticio Segundo'
+            && ! str_contains((string) json_encode($regIntake->answers), '0123456789') && str_contains((string) ($regIntake->answers['iban'] ?? ''), '6789'));
+        $this->check('inmueble nuevo como borrador, con su encargo y la horquilla 650–750 €', $newProperty !== null && strtolower((string) ($newProperty->status instanceof \BackedEnum ? $newProperty->status->value : $newProperty->status)) === 'draft'
+            && OwnerProfile::propertyIds($new)->contains($newProperty->getKey()) && PropertyTerms::query()->where('property_id', $newProperty->getKey())->value('rent_mode') === 'negociable');
+        $notice = DB::table('notifications')->where('notifiable_id', $user->getKey())->latest('created_at')->first();
+        $body = (string) (json_decode((string) $notice?->data, true)['body'] ?? '');
+        $this->check('aviso al equipo: ficha nueva por revisar e inmueble por completar', $notices() === $before + 1
+            && str_contains($body, __('propietarios.formulario.aviso_registro')) && str_contains($body, __('propietarios.formulario.aviso_borrador')), (string) $notice?->data);
+
+        $request = SignatureRequest::query()->find($regIntake->signature_request_id);
+        $values = (array) $request?->values;
+        $this->check('con formulario activo: contrato de persona física enviado a firma (simulada)', $regIntake->outcome === 'firma_enviada' && $request !== null
+            && (int) $request->form_template_id === (int) $physical->getKey(), json_encode([$regIntake->outcome, $regIntake->outcome_detail], JSON_UNESCAPED_UNICODE));
+        $this->check('claves de la plantilla sin fuente: nombre, apellidos, tipo y número de documento, país por su nombre', ($values['propietario_nombre'] ?? null) === 'Mario'
+            && ($values['propietario_apellido1'] ?? null) === 'Ficticio' && ($values['propietario_apellido2'] ?? null) === 'Segundo' && ($values['propietario_tipo_documento'] ?? null) === 'NIE'
+            && ($values['propietario_documento'] ?? null) === 'X1234567L' && ($values['propietario_pais'] ?? null) === 'Francia' && ($values['propietario_provincia'] ?? null) === 'Île-de-France',
+            json_encode($values, JSON_UNESCAPED_UNICODE));
+        $this->check('claves del inmueble y la renta: tipo «Piso», provincia por el CP, catastro, horquilla', ($values['inmueble_tipo'] ?? null) === 'Piso'
+            && ($values['inmueble_provincia'] ?? null) === 'Valencia/València' && ($values['referencia_catastral'] ?? null) === '2749704YJ0624N0001DI'
+            && ($values['renta_minima'] ?? null) === '650' && ($values['renta_maxima'] ?? null) === '750' && array_key_exists('renta_fija', $values) && $values['renta_fija'] === null
+            && filled($values['renta_negociable'] ?? null) && filled($values['clarto_razon_social'] ?? null), json_encode($values, JSON_UNESCAPED_UNICODE));
+        $this->check('el IBAN no va al contrato', ! str_contains((string) json_encode($values), '0123456789'));
+        $ownerSigner = $request?->signers()->where('role', 'propietario')->first();
+        $this->check('el propietario firma con código por SMS a su móvil', $ownerSigner !== null && $ownerSigner->require_phone_2fa && str_ends_with((string) $ownerSigner->phone, '600000103'),
+            json_encode($request?->signers()->get(['role', 'phone', 'require_phone_2fa'])));
+        $this->check('no pidió empezar antes: queda registrado así', $regIntake->early_start_requested === false);
+        $this->check('el link de registro ya no sirve tras usarlo', $this->http('GET', $regPath)->getStatusCode() === 410);
+
+        $ctx = Signing::context($owner->fresh(), $property->fresh(), null);
+        $this->check('anexo de llaves: nombre completo, firmante y su documento', ($ctx['contrato']['propietario_nombre_completo'] ?? null) === 'Lucía Ficticia Prueba'
+            && ($ctx['contrato']['propietario_firmante'] ?? null) === 'Lucía Ficticia Prueba' && ($ctx['contrato']['propietario_firmante_documento'] ?? null) === 'NIF 12345678Z'
+            && ($ctx['contrato']['propietario_fisica'] ?? null) !== null && array_key_exists('propietario_juridica', $ctx['contrato']) && $ctx['contrato']['propietario_juridica'] === null
+            && ! array_key_exists('iban', $ctx['contrato']),
+            json_encode($ctx['contrato'] ?? null, JSON_UNESCAPED_UNICODE));
     }
 
-    /** A fictitious active owner contract form (panel text) with the keys of the v0.3 model. */
-    private function template(): FormTemplate
+    /**
+     * A fictitious active owner contract form (panel text) with the keys of the v0.4 model, all without a source:
+     * they read Signing's «contrato» group by their own name.
+     */
+    private function template(string $key = OwnerIntakes::TEMPLATE_KEY.'-prueba'): FormTemplate
     {
-        $fields = ['propietario_nombre' => 'propietario.name', 'propietario_nif' => 'propietario.perfil.tax_id', 'propietario_domicilio' => 'propietario.domicilio',
-            'direccion_inmueble' => 'inmueble.domicilio', 'referencia_catastral' => 'inmueble.referencia_catastral', 'gastos_incluidos' => 'inmueble.gastos_incluidos',
-            'renta_fija' => 'inmueble.renta_fija', 'renta_negociable' => 'inmueble.renta_negociable', 'renta_mensual' => 'inmueble.renta_mensual',
-            'renta_minima' => 'inmueble.renta_minima', 'renta_maxima' => 'inmueble.renta_maxima'];
+        $keys = ['propietario_nombre', 'propietario_apellido1', 'propietario_apellido2', 'propietario_tipo_documento', 'propietario_documento', 'propietario_direccion',
+            'propietario_cp', 'propietario_municipio', 'propietario_provincia', 'propietario_pais', 'propietario_email', 'propietario_telefono', 'inmueble_tipo',
+            'inmueble_direccion', 'inmueble_cp', 'inmueble_municipio', 'inmueble_provincia', 'referencia_catastral', 'gastos_incluidos', 'renta_fija',
+            'renta_negociable', 'renta_mensual', 'renta_minima', 'renta_maxima', 'clarto_razon_social', 'fecha_firma'];
         $template = new FormTemplate;
         $template->forceFill([
-            'key' => OwnerIntakes::TEMPLATE_KEY.'-prueba', 'version' => 1, 'name' => 'PRUEBA · Contrato de propietario ficticio', 'status' => 'activo',
+            'key' => $key, 'version' => 1, 'name' => 'PRUEBA · Contrato de propietario ficticio', 'status' => 'activo',
             'signature_level' => 'simple', 'source' => 'panel', 'fictitious' => true,
-            'body' => "DOCUMENTO FICTICIO\n{{propietario_nombre}} ({{propietario_nif}}), {{propietario_domicilio}}. Inmueble {{direccion_inmueble}}, RC {{referencia_catastral}}.\n"
+            'body' => "DOCUMENTO FICTICIO\n{{propietario_nombre}} {{propietario_apellido1}} {{propietario_apellido2}} ({{propietario_tipo_documento}} {{propietario_documento}}), {{propietario_pais}}. "
+                .'{{inmueble_tipo}} en {{inmueble_direccion}}, {{inmueble_provincia}}, RC {{referencia_catastral}}.'
                 .'{{#renta_fija}}Renta {{renta_mensual}} €.{{/renta_fija}}{{#renta_negociable}}Renta entre {{renta_minima}} y {{renta_maxima}} €.{{/renta_negociable}} Gastos: {{gastos_incluidos}}.'
                 ."\n{{Firma propietario;type=signature;role=Propietario}} {{Firma CLARTO;type=signature;role=CLARTO}}",
             'roles' => [['key' => 'propietario', 'label' => 'Propietario/a', 'docuseal_role' => 'Propietario', 'from' => 'owner'],
                 ['key' => 'clarto', 'label' => 'CLARTO', 'docuseal_role' => 'CLARTO', 'from' => 'staff']],
-            'fields' => collect($fields)->map(fn (string $source, string $key): array => ['key' => $key, 'label' => $key, 'source' => $source,
-                'required' => in_array($key, ['propietario_nombre', 'propietario_nif', 'direccion_inmueble'], true), 'role' => 'propietario'])->values()->all(),
+            'fields' => collect($keys)->map(fn (string $k): array => ['key' => $k, 'label' => $k, 'source' => '',
+                'required' => in_array($k, ['propietario_nombre', 'propietario_documento', 'inmueble_direccion'], true), 'role' => 'propietario'])->values()->all(),
         ])->save();
 
         return $template;
     }
 
-    /** @param array<string, mixed> $params */
-    private function http(string $method, string $path, array $params = []): Response
+    /**
+     * @param  array<string, mixed>  $params
+     * @param  array<string, string>  $server
+     */
+    private function http(string $method, string $path, array $params = [], array $server = []): Response
     {
-        $request = Request::create($path, $method, $params, [], [], ['REMOTE_ADDR' => '203.0.113.'.random_int(1, 250), 'HTTP_USER_AGENT' => 'Prueba CLARTO']);
+        $request = Request::create($path, $method, $params, [], [], $server + ['REMOTE_ADDR' => '203.0.113.'.random_int(1, 250), 'HTTP_USER_AGENT' => 'Prueba CLARTO',
+            'HTTP_HOST' => 'panel.prueba', 'HTTPS' => 'on']);
 
         return app(Kernel::class)->handle($request);
     }

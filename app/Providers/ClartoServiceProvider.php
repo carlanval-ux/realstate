@@ -133,9 +133,10 @@ final class ClartoServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/../../routes/clarto-mejoras.php');
         // ── Solicitud de mejoras (end) ──
 
-        // «Formulario del propietario»: personal links /p/{codigo}, own limiter (per IP and global).
+        // «Formulario del propietario»: short links /alta/{codigo}, own limiter (per IP per minute and hour, and global) so codes cannot be tried one by one.
         \Illuminate\Support\Facades\RateLimiter::for('propietario-formulario', fn (\Illuminate\Http\Request $request): array => [
             \Illuminate\Cache\RateLimiting\Limit::perMinute(20)->by('propietario-formulario:ip:'.$request->ip()),
+            \Illuminate\Cache\RateLimiting\Limit::perHour(120)->by('propietario-formulario:ip-hora:'.$request->ip()),
             \Illuminate\Cache\RateLimiting\Limit::perMinute(300)->by('propietario-formulario:global'),
         ]);
         $this->loadRoutesFrom(__DIR__.'/../../routes/clarto-propietarios.php');

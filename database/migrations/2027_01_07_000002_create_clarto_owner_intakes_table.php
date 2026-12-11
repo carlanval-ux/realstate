@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * «Formulario del propietario»: a personal link (https://panel…/p/{code}) where the owner fills in their own data and
+ * «Formulario del propietario»: a short link (https://panel…/alta/{code}, 8 characters) where an owner registers or fills in their own data and
  * those of the property, accepts the privacy policy and, on sending, their file is updated and the owner contract goes
  * out for signature. Only the code's SHA-256 is stored; the link expires and works once.
  */
@@ -16,7 +16,7 @@ return new class() extends Migration
         Schema::create('clarto_owner_intakes', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('team_id')->index();
-            $table->foreignId('party_id')->index();
+            $table->foreignId('party_id')->nullable()->index();   // null: «Link de registro», the file is created on sending
             $table->foreignId('property_id')->nullable();
             $table->foreignId('instruction_id')->nullable();
             $table->string('code_hash', 64)->unique();

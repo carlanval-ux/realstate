@@ -146,7 +146,8 @@ final class SpanishIds
             return null;
         }
 
-        return trim(chunk_split(substr($iban, 0, 2).str_repeat('•', max(strlen($iban) - 6, 2)).substr($iban, -4), 4, ' '));
+        // Groups of four by character, not byte: chunk_split would cut the «•» (3 bytes) and break the UTF-8.
+        return implode(' ', array_map('implode', array_chunk(mb_str_split(substr($iban, 0, 2).str_repeat('•', max(strlen($iban) - 6, 2)).substr($iban, -4)), 4)));
     }
 
     public static function formatIban(?string $value): ?string

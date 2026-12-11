@@ -7,9 +7,12 @@ namespace App\Filament\Owners\Pages;
 use App\Acquisition\GhlHandoff;
 use App\Filament\Owners\OwnerResource;
 use App\Filament\Pages\OwnerLinkingQueue;
+use App\Owners\OwnerIntake;
+use App\Owners\OwnerProfile;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\TextInput;
 use Filament\Resources\Pages\ListRecords;
 
 final class ListOwners extends ListRecords
@@ -24,7 +27,39 @@ final class ListOwners extends ListRecords
             Action::make('pending_link')->label(__('propietarios.queue.title'))->icon('heroicon-o-link')
                 ->color($pending > 0 ? 'warning' : 'gray')->badge($pending > 0 ? (string) $pending : null)
                 ->url(OwnerLinkingQueue::getUrl()),
+            $this->registrationLinkAction(),
             CreateAction::make(),
         ];
+    }
+
+    /** «Link de registro»: a short link (OwnerIntake, no owner yet) for a new owner to register themselves. */
+    public function registrationLinkAction(): Action
+    {
+        return Action::make('registrationLink')->label(__('propietarios.formulario.registro'))->icon('heroicon-o-qr-code')->color('gray')
+            ->visible(fn (): bool => OwnerProfile::canAccess())
+            ->requiresConfirmation()->modalIcon('heroicon-o-link')
+            ->modalHeading(__('propietarios.formulario.registro'))->modalDescription(__('propietarios.formulario.registro_ayuda', ['days' => OwnerIntake::DAYS]))
+            ->modalSubmitActionLabel(__('propietarios.formulario.registro_generar'))
+            ->action(function (): void {
+                $teamId = Filament::getTenant()?->getKey() ?? auth()->user()?->current_team_id;
+                abort_if($teamId === null, 403);
+                [$intake, $url] = OwnerIntake::issue(null, null, (int) auth()->id(), 'enlace', $teamId);
+                $this->replaceMountedAction('registrationLinkReady', ['url' => $url, 'expires' => $intake->expires_at->timezone('Europe/Madrid')->format('d/m/Y')]);
+            });
+    }
+
+    /** The link just created: copy it or share it on WhatsApp (wa.me, the team's own WhatsApp picks the contact). */
+    public function registrationLinkReadyAction(): Action
+    {
+        return Action::make('registrationLinkReady')->modalHeading(__('propietarios.formulario.registro_listo'))
+            ->modalDescription(fn (array $arguments): string => __('propietarios.formulario.registro_listo_ayuda', ['fecha' => $arguments['expires'] ?? '']))
+            ->fillForm(fn (array $arguments): array => ['url' => $arguments['url'] ?? ''])
+            ->schema([TextInput::make('url')->label(__('propietarios.formulario.registro_enlace'))->readOnly()->copyable(copyMessage: __('propietarios.formulario.registro_copiado'))])
+            ->modalSubmitAction(false)->modalCancelActionLabel(__('propietarios.formulario.cerrar'))
+            ->extraModalFooterActions(fn (Action $action): array => [
+                Action::make('shareWhatsApp')->label(__('propietarios.formulario.registro_whatsapp'))->icon('heroicon-o-chat-bubble-left-right')->color('success')
+                    ->url('https://wa.me/?text='.rawurlencode(__('propietarios.formulario.registro_mensaje', ['url' => $action->getArguments()['url'] ?? ''])))
+                    ->openUrlInNewTab(),
+            ]);
     }
 }
