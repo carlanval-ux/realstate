@@ -136,6 +136,9 @@ final class TestOwnerForm extends Command
             && str_contains($en, e(trans('propietarios.formulario.privacidad_resumen', [], 'en'))) && str_contains($tr, '<html lang="tr">')
             && str_contains($tr, e(trans('propietarios.formulario.privacidad_resumen', [], 'tr'))) && str_contains($tr, 'name="lang" value="tr"'));
         $this->check('sin ?lang, el idioma del navegador (turco)', str_contains((string) $this->http('GET', '/alta/'.$code, [], ['HTTP_ACCEPT_LANGUAGE' => 'tr-TR,tr;q=0.9'])->getContent(), '<html lang="tr">'));
+        $this->check('asterisco de obligatorio en todos los campos obligatorios y en la casilla de privacidad, con la leyenda', str_contains($html, e(__('propietarios.formulario.obligatorios')))
+            && str_contains($html, 'label:has(+ :is(input, select, textarea)[required]') && str_contains($html, '.check:has(input[required]) > span::after')
+            && preg_match('/name="privacy" value="1" required/', $html) === 1 && str_contains($en, e(trans('propietarios.formulario.obligatorios', [], 'en'))));
         $this->check('selector físico/jurídico: física marcada, jurídica disponible', str_contains($html, 'value="fisica" checked')
             && str_contains($html, 'value="juridica"') && ! str_contains($html, 'value="juridica" disabled'));
         $this->check('no enseña las notas internas ni el IBAN entero (solo enmascarado)', ! str_contains($html, 'NOTA INTERNA') && ! str_contains($html, self::IBAN_1)
@@ -150,7 +153,7 @@ final class TestOwnerForm extends Command
             'fiscal_address' => 'Avenida Ficticia 4, 1.º', 'fiscal_postal_code' => '46520', 'fiscal_city' => 'Puerto de Sagunto', 'fiscal_province' => '', 'fiscal_country' => 'ES',
             'property_type' => 'house', 'property_address' => 'Calle Ficticia Formulario 9, 3.º A', 'property_postal_code' => '46500', 'property_city' => 'Sagunto',
             'cadastral_reference' => '9872023 VH5797S 0001 WX', 'expenses_included' => 'Comunidad incluida; suministros a cargo del inquilino.',
-            'iban' => '', 'iban_holder' => 'Lucía Ficticia Prueba', 'notes' => 'Llamadme por las tardes.', 'privacy' => '1', 'early_start' => '1', '_token' => $token];
+            'iban' => '', 'iban_holder' => 'Lucía Ficticia Prueba', 'notes' => 'Llamadme por las tardes.', 'privacy' => '1', '_token' => $token];
 
         // Anti-CSRF: no token, a forged one, or a POST from another site's page.
         $nothing = fn (): bool => OwnerProfile::query()->where('party_id', $owner->getKey())->value('tax_id') === null && $intake->refresh()->used_at === null;
@@ -203,7 +206,8 @@ final class TestOwnerForm extends Command
         $this->check('«Prueba del consentimiento» legible en la ficha, con la referencia a la solicitud', str_contains($evidence, '/alta/'.$code) && str_contains($evidence, 'n.º '.$intake->getKey())
             && str_contains($evidence, (string) ($consent['sha256'] ?? '-')) && str_contains($evidence, 'castellano') && str_contains($evidence, 'l•••@example.com')
             && str_contains($evidence, 'Prueba CLARTO') && str_contains($evidence, (string) ($consent['at'] ?? '-')), $evidence);
-        $this->check('desistimiento: informado y elección de empezar ya registrada', $intake->withdrawal_informed_at !== null && $intake->early_start_requested === true);
+        $this->check('sin desistimiento (no es un contrato a distancia): no se informa ni se pide «empezar ya»', $intake->withdrawal_informed_at === null && $intake->early_start_requested === null
+            && ! str_contains($html, 'name="early_start"') && ! str_contains($html, '14'.' días') && ! array_key_exists('early_start', (array) $intake->answers));
         $type = $property->fresh()->property_type;
         $this->check('inmueble: tipo, dirección, catastro y gastos; la renta de CLARTO intacta', ($type instanceof \BackedEnum ? $type->value : $type) === 'house'
             && $property->fresh()->address === 'Calle Ficticia Formulario 9, 3.º A' && $terms?->cadastral_reference === '9872023VH5797S0001WX'
@@ -333,7 +337,6 @@ final class TestOwnerForm extends Command
         $ownerSigner = $request?->signers()->where('role', 'propietario')->first();
         $this->check('el propietario firma con código por SMS a su móvil', $ownerSigner !== null && $ownerSigner->require_phone_2fa && str_ends_with((string) $ownerSigner->phone, '600000103'),
             json_encode($request?->signers()->get(['role', 'phone', 'require_phone_2fa'])));
-        $this->check('no pidió empezar antes: queda registrado así', $regIntake->early_start_requested === false);
         $this->check('el link de registro ya no sirve tras usarlo', $this->http('GET', $regPath)->getStatusCode() === 410);
 
         $ctx = Signing::context($owner->fresh(), $property->fresh(), null);

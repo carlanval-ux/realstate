@@ -35,7 +35,7 @@ use Throwable;
  * «Formulario del propietario»: what the owner (a natural person or a company) fills in through their short link, and what happens on sending: with a
  * «Link de registro» their file is created (marked for review), otherwise it is updated; the property (a new one is a
  * draft for the team to complete) and its mandate are updated too, every change recorded in the owner's history; the
- * privacy consent and the pre-contract withdrawal information are recorded, and the owner contract for a natural person
+ * privacy consent is recorded (no withdrawal notice: not a distance contract, the e-signature only saves paper), and the owner contract for a natural person
  * goes out for signature (a company's: signed by its representative, or by both when the directors act jointly). With
  * no active form nothing is sent: the request is left ready and the team is told.
  *
@@ -73,7 +73,7 @@ final class OwnerIntakes
     public const FIELDS = ['person_type', 'tax_id_type', 'tax_id', 'first_name', 'last_name', 'second_last_name', 'phone', 'email',
         'fiscal_address', 'fiscal_postal_code', 'fiscal_city', 'fiscal_province', 'fiscal_country',
         'property_type', 'property_address', 'property_postal_code', 'property_city', 'cadastral_reference',
-        'rent_mode', 'rent_fixed', 'rent_min', 'rent_max', 'expenses_included', 'iban', 'iban_holder', 'notes', 'privacy', 'early_start',
+        'rent_mode', 'rent_fixed', 'rent_min', 'rent_max', 'expenses_included', 'iban', 'iban_holder', 'notes', 'privacy',
         ...self::COMPANY_FIELDS, ...self::REPRESENTATIVE_INPUTS];
 
     /** representative_first_name … representative2_phone. */
@@ -237,7 +237,6 @@ final class OwnerIntakes
             'iban_holder' => ['nullable', 'string', 'max:200'],   // blank: the owner
             'notes' => ['nullable', 'string', 'max:2000'],
             'privacy' => ['accepted'],
-            'early_start' => ['nullable', 'boolean'],
         ];
     }
 
@@ -401,11 +400,9 @@ final class OwnerIntakes
             'answers' => ['iban' => SpanishIds::maskIban($data['iban'] ?? null)] + array_diff_key($data, ['privacy' => 1, 'iban' => 1]),
             'changed_fields' => array_values(array_unique($changed)),
             'privacy_accepted_at' => now(), 'privacy_version' => OwnerProfile::CONSENT_VERSION, 'locale' => $locale, 'consent' => $consent,
-            'withdrawal_informed_at' => now(), 'early_start_requested' => (bool) ($data['early_start'] ?? false),
         ])->save();
 
-        OwnerProfile::log($party, 'owner_form_completed', ['fields' => $intake->changed_fields, 'property' => $property->reference(),
-            'early_start' => $intake->early_start_requested]);
+        OwnerProfile::log($party, 'owner_form_completed', ['fields' => $intake->changed_fields, 'property' => $property->reference()]);
     }
 
     /**

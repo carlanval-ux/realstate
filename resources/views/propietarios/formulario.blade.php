@@ -60,6 +60,9 @@
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
     .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 12px; }
     @media (max-width: 560px) { .grid, .grid3 { grid-template-columns: 1fr; } header img { height: 36px; } }
+    /* «*» on every required field, from its own «required» (so also the ones a choice switches on) */
+    label:has(+ :is(input, select, textarea)[required]:not(:disabled))::after, label:has(+ .choice input[required])::after,
+    .check:has(input[required]) > span::after { content: " *"; color: var(--orange-text); }
     .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
     .check input { margin-top: 4px; accent-color: var(--green); }
     .choice label { font-weight: 400; display: flex; gap: 8px; align-items: center; margin: 6px 0; }
@@ -87,7 +90,7 @@
     <div class="card err"><h1>{{ $t('estado_'.$estado) }}</h1><p>{{ $t($estado === 'pagina_caducada' ? 'pagina_caducada_texto' : 'estado_texto') }}</p>
         @if ($contacto)<p><strong>CLARTO</strong> · {{ $contacto }}</p>@endif</div>
 @else
-    <div class="card lead"><h1>{{ $t('titulo') }}</h1><p>{{ $t('intro') }}</p>
+    <div class="card lead"><h1>{{ $t('titulo') }}</h1><p>{{ $t('intro') }}</p><p class="help">{{ $t('obligatorios') }}</p>
         <p class="help">{{ $t('caduca', ['fecha' => $intake->expires_at->timezone('Europe/Madrid')->format('d/m/Y')]) }}</p></div>
     @if (! empty($problems))<div class="card err" role="alert">@foreach ($problems as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 
@@ -227,10 +230,10 @@
                     @endforeach
                 </div>
                 <p class="help">{{ __('propietarios.rent_mode_help') }}</p>
-                <div id="renta-fija" class="{{ $mode === 'fija' ? '' : 'hidden' }}"><label for="rent_fixed">{{ $c('rent_fixed') }}</label><input type="number" id="rent_fixed" name="rent_fixed" value="{{ $v('rent_fixed') }}" min="1" step="0.01"></div>
+                <div id="renta-fija" class="{{ $mode === 'fija' ? '' : 'hidden' }}"><label for="rent_fixed">{{ $c('rent_fixed') }}</label><input type="number" id="rent_fixed" name="rent_fixed" value="{{ $v('rent_fixed') }}" required min="1" step="0.01"></div>
                 <div id="renta-negociable" class="grid {{ $mode === 'negociable' ? '' : 'hidden' }}">
-                    <div><label for="rent_min">{{ $c('rent_min') }}</label><input type="number" id="rent_min" name="rent_min" value="{{ $v('rent_min') }}" min="1" step="0.01"></div>
-                    <div><label for="rent_max">{{ $c('rent_max') }}</label><input type="number" id="rent_max" name="rent_max" value="{{ $v('rent_max') }}" min="1" step="0.01"></div>
+                    <div><label for="rent_min">{{ $c('rent_min') }}</label><input type="number" id="rent_min" name="rent_min" value="{{ $v('rent_min') }}" required min="1" step="0.01"></div>
+                    <div><label for="rent_max">{{ $c('rent_max') }}</label><input type="number" id="rent_max" name="rent_max" value="{{ $v('rent_max') }}" required min="1" step="0.01"></div>
                 </div>
             @endunless
             <label for="expenses_included">{{ $c('expenses_included') }}</label><textarea id="expenses_included" name="expenses_included" required maxlength="500" placeholder="{{ $t('gastos_ejemplo') }}">{{ $v('expenses_included') }}</textarea>
@@ -247,11 +250,6 @@
 
         <div class="card"><h2>{{ $t('seccion_notas') }}</h2>
             <label for="notes">{{ $c('notes') }}</label><textarea id="notes" name="notes" maxlength="2000" placeholder="{{ $t('notas_ejemplo') }}">{{ $v('notes') }}</textarea>
-        </div>
-
-        <div class="card"><h2>{{ $t('seccion_desistimiento') }}</h2>
-            <p>{{ $t('desistimiento') }}</p>
-            <label class="check"><input type="checkbox" name="early_start" value="1" @checked(! empty($old['early_start']))> <span>{{ $t('inicio_inmediato') }}</span></label>
         </div>
 
         <div class="card"><h2>{{ $t('seccion_privacidad') }}</h2>
@@ -271,10 +269,10 @@
             function sync() {
                 var company = (form.querySelector('input[name=person_type]:checked') || {}).value === 'juridica';
                 form.querySelectorAll('[data-tipo]').forEach(function (b) { show(b, (b.getAttribute('data-tipo') === 'juridica') === company); });
-                var mode = form.querySelector('input[name=rent_mode]:checked');
-                if (mode) {
-                    document.getElementById('renta-fija').classList.toggle('hidden', mode.value !== 'fija');
-                    document.getElementById('renta-negociable').classList.toggle('hidden', mode.value !== 'negociable');
+                var mode = form.querySelector('input[name=rent_mode]:checked'), fixed = document.getElementById('renta-fija');
+                if (fixed) {
+                    show(fixed, !!mode && mode.value === 'fija');
+                    show(document.getElementById('renta-negociable'), !!mode && mode.value === 'negociable');
                 }
                 if (!company) { return; }
                 var same = document.getElementById('registered_same_as_fiscal').checked;
