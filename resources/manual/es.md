@@ -96,6 +96,16 @@ Debajo, la web pone **«Ubicación: municipio, comunidad autónoma»** (por ejem
 Valenciana») y, si lo escribe, el **Texto sobre la zona** (pestaña **Textos públicos → Español**). Es opcional y se
 traduce como los demás textos. Escriba solo lo que sepa de la zona: la IA no lo inventa.
 
+**Referencia catastral y Catastro.** Junto a la referencia catastral (en **Detalles** y en **Añadir inmueble** de la
+ficha del propietario) hay dos botones:
+
+* **Buscar referencia catastral**: con la dirección, el código postal y el municipio ya escritos, lista las viviendas del
+  edificio (escalera, planta y puerta). Elija la suya y la referencia queda puesta.
+* **Traer datos del Catastro**: con la referencia, propone la dirección normalizada del Catastro, el código postal, el
+  municipio y, en la ficha del inmueble, la superficie construida y el año de construcción. Vienen marcados solo los
+  datos que estaban vacíos; lo que ya tenía otro valor solo se cambia si lo marca. Muestra también el uso (residencial,
+  comercial…) como información. Nada queda guardado hasta que guarde la ficha.
+
 La **referencia** (por ejemplo **CL-2026-00012**) la pone el panel. Úsela al hablar con clientes: aparece en la web, en
 WhatsApp y en las solicitudes de visita.
 

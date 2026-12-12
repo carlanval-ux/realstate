@@ -43,7 +43,7 @@ final class PropertyDetailsTab
         $sections[] = Section::make(__('propietarios.sections.mandate_terms'))->description(__('propietarios.mandate_terms_help'))
             ->schema([Group::make()->relationship('clartoTerms')
                 ->mutateRelationshipDataBeforeCreateUsing(fn (array $data): array => $data + ['team_id' => Filament::getTenant()?->getKey()])
-                ->columns(4)->schema(self::termsFields())]);
+                ->columns(4)->schema(self::termsFields('../', building: true))]);
 
         return Tab::make(__('catalogo.detalles'))->icon('heroicon-o-list-bullet')->schema($sections);
     }
@@ -67,10 +67,12 @@ final class PropertyDetailsTab
     /**
      * Cadastral reference and «Renta del alquiler» of the owner's mandate (App\Models\PropertyTerms): here and in the
      * owner file's «Añadir inmueble». The amounts asked depend on the mode; the minimum cannot exceed the maximum.
+     * The reference carries the Catastro actions (App\Filament\CatastroActions); $root reaches the address from it.
      *
+     * @param  bool  $building  the form has built area and year (the property file)
      * @return list<Field>
      */
-    public static function termsFields(): array
+    public static function termsFields(string $root = '', bool $building = false): array
     {
         $mode = fn (Get $get): ?string => $get('rent_mode');
         $euros = fn (string $name, string $label, string $for): TextInput => TextInput::make($name)->label(__($label))->numeric()->minValue(0)->maxValue(99999999)->suffix('€')
@@ -78,7 +80,7 @@ final class PropertyDetailsTab
 
         return [
             TextInput::make('cadastral_reference')->label(__('propietarios.fields.cadastral_reference'))->maxLength(30)->placeholder('9872023VH5797S0001WX')
-                ->helperText(__('propietarios.cadastral_reference_help'))
+                ->helperText(__('propietarios.cadastral_reference_help'))->hintActions(CatastroActions::actions($root, $building))
                 ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? PropertyTerms::normalizeCadastral($state) : null)
                 ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
                     if (filled($value) && ! PropertyTerms::isValidCadastral((string) $value)) {

@@ -40,6 +40,16 @@ ile yanıt verir.
 7. **Oluştur** düğmesine tıklayın. Gayrimenkul **Taslak** olarak oluşturulur: henüz web sitesinde görünmez.
 8. Kaydı yeniden açın ve fotoğrafları ekleyin (bölüm 3).
 
+**Kadastro referansı ve Kadastro.** Kadastro referansının yanında (**Ayrıntılar** sekmesinde ve mal sahibi kaydındaki
+**Mülk ekle** penceresinde) iki düğme vardır:
+
+* **Kadastro referansını bul**: yazılmış adres, posta kodu ve belediyeye göre binadaki konutları (merdiven, kat, kapı)
+  listeler. Kendi konutunuzu seçin; referans alana yazılır.
+* **Kadastro verilerini getir**: referanstan Kadastro'nun düzenlenmiş adresini, posta kodunu, belediyeyi ve mülk
+  kaydında inşaat alanı ile yapım yılını önerir. Yalnızca boş alanlar işaretli gelir; başka bir değeri olan alan ancak
+  siz işaretlerseniz değişir. Kullanım türünü (konut, ticari…) bilgi olarak gösterir. Kaydı kaydetmeden hiçbir şey
+  kaydedilmez.
+
 **Referansı** (örneğin **CL-2026-00012**) panel atar. Müşterilerle konuşurken bunu kullanın: web sitesinde,
 WhatsApp'ta ve gösterim taleplerinde yer alır.
 

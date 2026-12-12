@@ -40,6 +40,16 @@ a direct link (**Open Collaborators**) and **See it in the manual**, which opens
 7. Click **Create**. The property starts as a **Draft**: it is not yet visible on the website.
 8. Open it again and add the photos (section 3).
 
+**Cadastral reference and Catastro.** Next to the cadastral reference (in **Details** and in the owner file's
+**Add property**) there are two buttons:
+
+* **Find cadastral reference**: from the address, postcode and municipality already written, it lists the building's
+  dwellings (staircase, floor and door). Choose yours and the reference is filled in.
+* **Get Catastro data**: from the reference, it offers Catastro's normalised address, postcode, municipality and, in the
+  property file, built area and year of construction. Only the empty fields come ticked; a field that already holds
+  something else only changes if you tick it. It also shows the use (residential, commercial…) for information. Nothing
+  is stored until you save the form.
+
 The **reference** (for example **CL-2026-00012**) is assigned by the panel. Use it when speaking to clients: it appears on the website, in
 WhatsApp and in viewing requests.
 

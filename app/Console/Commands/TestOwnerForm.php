@@ -743,6 +743,7 @@ final class TestOwnerForm extends Command
             && ($lookup[0]['nombre'] ?? null) === 'Gilet' && $anonymous !== 200, $anonymous.' '.json_encode($lookup));
 
         $this->addressForms($team, $user, $added);
+        $this->catastroPanel($owner, $added);
 
         $unknown = City::query()->create(['region_id' => $added->city->region_id, 'name' => 'Puçol', 'slug' => 'pucol-ficticio']);
         Artisan::call('clarto:municipios-revisar');
@@ -782,6 +783,58 @@ final class TestOwnerForm extends Command
         $albaran = (string) Livewire::test(\App\Filament\Resources\AlbaranResource\Pages\CreateAlbaran::class)->html();
         $this->check('solicitudes y albaranes: dirección con Google Places (la del albarán en una línea con CP y municipio INE)',
             $places($search, 'ine=municipality_ine') && $places($albaran, 'line=1'), json_encode([$this->placesAttributes($search), $this->placesAttributes($albaran)]));
+    }
+
+    /**
+     * The Catastro inside the panel (recorded answers): on the property file, «Buscar referencia catastral» lists the
+     * building's dwellings from address, postcode and INE municipality and puts the chosen reference; «Traer datos del
+     * Catastro» ticks only what was empty and replaces nothing unticked. On the owner file's «Añadir inmueble» the same,
+     * nested in its modal; without an address it says so instead of opening.
+     */
+    private function catastroPanel(Party $owner, Property $added): void
+    {
+        $rc = '9342915YJ3994S0002ZR';
+        $field = fn (mixed $page, string $schema): ?string => $page->instance()->getSchema($schema)
+            ?->getComponent(fn (mixed $c): bool => $c instanceof \Filament\Forms\Components\Field && $c->getName() === 'cadastral_reference')?->getKey();
+        // What the open modal offers: the options of its select or checkbox list, and its texts.
+        $offer = fn (mixed $page, string $name): array => (array) ($page->instance()->getSchema($page->instance()->getMountedActionSchemaName())
+            ?->getComponent(fn (mixed $c): bool => $c instanceof \Filament\Forms\Components\Field && $c->getName() === $name)?->getOptions() ?? []);
+
+        $edit = Livewire::test(\Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\EditProperty::class, ['record' => $added->getKey()])
+            ->set('data.address', 'Calle Castellón 2')->set('data.postal_code', '46520')->set('data.city_ine', '46220');
+        $key = $field($edit, 'form');
+        $edit->call('mountAction', 'buscar_rc', [], ['schemaComponent' => $key]);
+        $listed = ($offer($edit, 'rc')[$rc] ?? null) === 'Escalera 1 · Planta 1 · Puerta 2 — '.$rc;
+        $edit->set('mountedActions.0.data.rc', $rc)->call('callMountedAction');
+        $this->check('inmueble: «Buscar referencia catastral» lista las viviendas del edificio y pone la elegida', $listed
+            && $edit->get('data.clartoTerms.cadastral_reference') === $rc, json_encode([$key, $listed, $edit->get('data.clartoTerms.cadastral_reference')]));
+
+        $edit->set('data.address', 'Calle Ficticia Distinta 1')->set('data.area_sqft', null)->set('data.year_built', null)
+            ->call('mountAction', 'traer_catastro', [], ['schemaComponent' => $key]);
+        $ticked = $edit->get('mountedActions.0.data.campos');
+        $offered = ($offer($edit, 'campos')['address'] ?? null) === __('propietarios.catastro_panel.campo.address').': Calle Ficticia Distinta 1 → Calle Castellon, 2, Escalera 1, Planta 1, Puerta 2'
+            && ! isset($offer($edit, 'campos')['postal_code']);
+        $edit->call('callMountedAction');
+        $this->check('inmueble: «Traer datos del Catastro» rellena lo vacío (superficie, año) y no cambia la dirección escrita sin marcarla', $offered
+            && $ticked == ['area_sqft', 'year_built'] && $edit->get('data.address') === 'Calle Ficticia Distinta 1' && (float) $edit->get('data.area_sqft') > 0
+            && (int) $edit->get('data.year_built') === 1979, json_encode([$ticked, $offered, $edit->get('data.address'), $edit->get('data.area_sqft'), $edit->get('data.year_built')]));
+        $edit->call('mountAction', 'traer_catastro', [], ['schemaComponent' => $key])->set('mountedActions.0.data.campos', ['address'])->call('callMountedAction');
+        $this->check('inmueble: marcada, la dirección pasa a la normalizada del Catastro', $edit->get('data.address') === 'Calle Castellon, 2, Escalera 1, Planta 1, Puerta 2',
+            (string) $edit->get('data.address'));
+
+        $view = Livewire::test(ViewOwner::class, ['record' => $owner->getKey()]);
+        $actions = $view->instance()->getSchema('infolist')?->getComponent(fn (mixed $c): bool => $c instanceof \Filament\Schemas\Components\Actions && $c->getKey(isAbsolute: false) === 'owner_property_actions')?->getKey();
+        $view->call('mountAction', 'add_property', [], ['schemaComponent' => $actions]);
+        $inner = $field($view, 'mountedActionSchema0');
+        $view->call('mountAction', 'buscar_rc', [], ['schemaComponent' => $inner]);
+        $refused = count($view->get('mountedActions')) === 1;
+        $view->set('mountedActions.0.data.address', 'Calle Castellón 2')->set('mountedActions.0.data.postal_code', '46520')->set('mountedActions.0.data.city_ine', '46220')
+            ->call('mountAction', 'buscar_rc', [], ['schemaComponent' => $inner])->set('mountedActions.1.data.rc', $rc)->call('callMountedAction');
+        $view->call('mountAction', 'traer_catastro', [], ['schemaComponent' => $inner]);
+        $kept = count($view->get('mountedActions')) === 2 && $view->get('mountedActions.1.data.campos') === [] && array_keys($offer($view, 'campos')) === ['address'];
+        $this->check('ficha del propietario, «Añadir inmueble»: sin dirección avisa; con ella pone la referencia; «Traer» solo ofrece la dirección (CP y municipio ya coinciden), sin marcar',
+            $refused && $view->get('mountedActions.0.data.cadastral_reference') === $rc && $kept && $inner !== null,
+            json_encode([$inner, $refused, $view->get('mountedActions.0.data.cadastral_reference'), $view->get('mountedActions'), $offer($view, 'campos')], JSON_UNESCAPED_UNICODE));
     }
 
     /** @return list<string> the data-places attributes of a page (for the failure detail) */
