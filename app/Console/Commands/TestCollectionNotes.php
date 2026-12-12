@@ -247,7 +247,7 @@ final class TestCollectionNotes extends Command
         $request = $signed('encargo-venta', $resale);
         $afterSigned($request);
         DealClosing::query()->create(['team_id' => $teamId, 'property_id' => $resale->getKey(), 'operation' => 'venta', 'deposit_on' => now()->subDays(20)->toDateString(),
-            'fee_owner' => 7400, 'forfeited_on' => now()->subDays(5)->toDateString(), 'owner_refund' => 3700]);
+            'fee_owner' => 7400, 'forfeited_on' => now()->toDateString(), 'owner_refund' => 3700]);   // after the mandate signed above (#172 only counts arras lost since then)
         $withResale = method_exists(DealClosing::class, 'proposedOwnerFee');
         $this->same('reventa tras arras perdidas: propone '.($withResale ? 'los honorarios descontados (3.700 €, #172)' : 'el importe de la nota (7.400 €, sin #172)'),
             $withResale ? 3700.0 : 7400.0, $notesOf($request)->first()?->proposedAmount());
