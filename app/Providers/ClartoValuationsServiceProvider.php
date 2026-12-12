@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Acquisition\GhlHandoff;
 use App\Console\Commands\TestValuations;
 use App\Filament\Pages\ValuationSettings;
+use App\Filament\Resources\MarketValuationResource;
 use App\Filament\Resources\ValuationRequestResource;
 use App\Modules\ClartoModules;
 use App\Valuations\GhlValuationSync;
@@ -37,11 +38,18 @@ final class ClartoValuationsServiceProvider extends ServiceProvider
                     continue;
                 }
                 if (! in_array(ValuationRequestResource::class, $panel->getResources(), true)) {
-                    $panel->resources([ValuationRequestResource::class]);
+                    $panel->resources([ValuationRequestResource::class, MarketValuationResource::class]);
                     $panel->pages([ValuationSettings::class]);
+                    // Menu group «Valoraciones» (Automáticas, Manuales) right after «Contactos» (the panel only appends groups).
+                    \Closure::bind(function (): void {
+                        $groups = $this->navigationGroups;
+                        $after = collect($groups)->search(fn ($g): bool => $g instanceof \Filament\Navigation\NavigationGroup && $g->getLabel() === __('filament.nav_groups.people_relationships'));
+                        array_splice($groups, $after === false ? count($groups) : $after + 1, 0, [\Filament\Navigation\NavigationGroup::make(fn (): string => __('clarto.valoraciones.grupo'))]);
+                        $this->navigationGroups = $groups;
+                    }, $panel, \Filament\Panel::class)();
                 }
             }
-            foreach ([...array_map(fn ($page) => $page->getPage(), ValuationRequestResource::getPages()), ValuationSettings::class] as $class) {
+            foreach ([...array_map(fn ($page) => $page->getPage(), [...ValuationRequestResource::getPages(), ...MarketValuationResource::getPages()]), ValuationSettings::class] as $class) {
                 [, $name] = app(\Livewire\Finder\Finder::class)->parseNamespaceAndName($class);
                 \Livewire\Livewire::component($name, $class);
             }
@@ -133,7 +141,7 @@ final class ClartoValuationsServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([TestValuations::class, \App\Console\Commands\TestReportLinks::class, \App\Console\Commands\ImportValuationPrices::class, \App\Console\Commands\RetryValuationDeliveries::class, \App\Console\Commands\ReconcileGhlWonOpportunities::class,
                 \App\Console\Commands\SendWhatsAppNurture::class, \App\Console\Commands\ValuationRetention::class, \App\Console\Commands\TestValuationRetention::class,
-                \App\Console\Commands\ImportNotarialPrices::class, \App\Console\Commands\CloseLeads::class, \App\Console\Commands\StartLeadClosings::class, \App\Console\Commands\TestLeadClosings::class]);
+                \App\Console\Commands\ImportNotarialPrices::class, \App\Console\Commands\CloseLeads::class, \App\Console\Commands\StartLeadClosings::class, \App\Console\Commands\TestLeadClosings::class, \App\Console\Commands\TestMarketValuations::class]);
         }
         // Pending deliveries (e.g. WhatsApp before the line is linked), GHL syncs and WhatsApp asked by GHL are retried
         // every 15 minutes; won opportunities whose webhook never arrived are reconciled daily (L-8).

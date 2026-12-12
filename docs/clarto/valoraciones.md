@@ -493,15 +493,34 @@ borrador recibe en sus notas internas la referencia `VAL-…`, el precio, el int
 
 ## Panel
 
-* **Propietarios y relaciones → Valoraciones automáticas**: solicitudes con estado, precio, envío (correo y WhatsApp) y
+* **Valoraciones → Automáticas** (grupo propio justo después de Contactos): solicitudes con estado, precio, envío (correo y WhatsApp) y
   GHL; detalle con datos aportados, Catastro, errores, envíos, historial de cálculos (cada uno con su PDF); acciones
   «Informe», «Recalcular» (nuevo cálculo, el anterior se conserva), «Reenviar al cliente», «Enviar este cálculo al
-  cliente» y «Reintentar GHL».
+  cliente», «Reintentar GHL» y «Pasar a valoración manual».
+* **Valoraciones → Manuales** (`/valoraciones-manuales`, `MarketValuationResource`, tabla `clarto_market_valuations`,
+  referencia `VM-…`): valoración **ajustada a mercado**, no tasación. Ver la sección siguiente.
 * **Configuración de la plataforma → Valoraciones automáticas**: formato del informe; modo de cada proveedor, URL y
   credenciales (cifradas con `APP_KEY`, nunca se muestran; un campo vacío conserva lo guardado), estado de la clave de
   la API, de GHL y de los datos.
 * Permisos: super administración; administración del equipo; o un rol del equipo con `valoraciones.ver` (ver) /
   `valoraciones.gestionar` (recalcular, envíos, GHL). Otro equipo nunca ve las solicitudes ni sus informes.
+
+## Valoraciones manuales (ajustadas a mercado)
+
+* **Origen**: `MarketValuation::fromAutomatic()` (copia dirección, municipio INE, CP, RC, Catastro, nombre del contacto,
+  lo que el cliente dijo de la vivienda y el resultado estimado como `baseline`; no toca la automática; si ya hay una
+  abierta, la devuelve) o **Nueva valoración manual** (primeros datos; al crear, `baseline` con el estimador CLARTO).
+* **Peritaje** (`MarketSurvey`, hoja `orquestacion/valoraciones/peritaje-inmobiliario.pdf`): columnas JSON `property`,
+  `survey`, `owners`, `finances`. Las superficies del Catastro quedan en `catastro` (ya incluyen elementos comunes).
+* **Agente** (`MarketValuationAgent`): `AiClient::complete('translation', …)`, modelo `VALORACIONES_IA_MODELO` o el
+  modelo de redacción de los ajustes de IA; síncrono, 90 s, un reintento si no devuelve JSON. Entrada sin datos
+  personales (ni calle, RC, coordenadas, propietarios, finanzas ni expectativa): peritaje legible, Catastro,
+  `valoracion_automatica` y testigos (T* = zona del estimador, A* = testigos del auditor). Salida validada en PHP:
+  ajustes ±15 % cada uno y ±30 % en total, valor recalculado (partida × m² + Σ ajustes), solo comparables enviados,
+  horquilla 4–40 %, la confianza solo baja, «tasación» → «valoración». Se guarda en `ai_proposal` y se copia a `final`.
+* **Auditor**: edita `final`; cada guardado añade a `historial` `{fecha, usuario, campo, ia, antes, despues}`.
+* **Cierre**: precio dentro de la horquilla → `cerrada` y PDF `MarketValuationReport` («no es una tasación», Orden
+  ECO/805/2003), generado al vuelo (no se guarda).
 
 ## Conservación de los datos
 
@@ -525,6 +544,7 @@ tipo, superficie, estimación y fechas); el consentimiento comercial caduca a lo
 | `VALORACIONES_PROVEEDOR_TIMEOUT` | segundos por proveedor (12) |
 | `VALORACIONES_FUENTES_PENDIENTES_LICENCIA` | `false`; `true` solo para pruebas internas |
 | `VALORACIONES_RESUMEN_IA` | `true` |
+| `VALORACIONES_IA_MODELO` | modelo de la propuesta de las valoraciones manuales (vacío = modelo de redacción de los ajustes de IA) |
 | `GHL_PIPELINE_STAGE_ID` | etapa inicial de la oportunidad (además de `GHL_API_TOKEN`, `GHL_LOCATION_ID`, `GHL_PIPELINE_ID`) |
 | `GHL_FIELD_*` | opcionales: los campos se buscan por clave (docs/clarto/captacion-ghl.md) |
 
@@ -545,3 +565,8 @@ después vinculada; reintentos sin duplicar envíos ni oportunidades; recálculo
 solicitudes anteriores no enviadas; los 3 formatos (compacta y esencial ≤ 2 páginas, con portada = 3, contadas en los
 bytes); enlaces sin firma o de otro equipo. Cada línea indica si usa Catastro real grabado, precios públicos o datos
 simulados. Ejemplos: `orquestacion/valoraciones-ejemplos/v2/` (PDF de cada formato y PNG de cada página).
+
+`php artisan clarto:valoraciones-manuales-prueba` — 34 comprobaciones en una transacción revertida (IA y Catastro
+simulados, datos ficticios): menú, pasar a manual sin tocar la automática, alta y peritaje por pantalla, entrada de la
+IA sin datos personales, respuesta válida, incoherente, basura con reintento y sin clave, cambios del auditor con
+historial, cierre, PDF, permisos por equipo y conservación.

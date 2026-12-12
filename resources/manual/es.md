@@ -701,7 +701,7 @@ una tasación) con Catastro y precios oficiales. Después prepara un **informe P
 (con el PDF) y por **WhatsApp** (con un enlace para verlo y descargarlo, válido 30 días). También crea el contacto y la
 oportunidad en GoHighLevel.
 
-Menú **Contactos → Valoraciones automáticas**. No se crean a mano: llegan de la web con referencia **VAL-…**.
+Menú **Valoraciones → Automáticas**. No se crean a mano: llegan de la web con referencia **VAL-…**.
 
 * **Estado**: **Recibida**, **Estimada**, **Revisión del equipo** o **Error**. **Revisión del equipo** significa que los
   datos no bastan (municipio pequeño sin datos oficiales, catastro foral, superficie dudosa…). En ese caso el cliente
@@ -721,6 +721,9 @@ Menú **Contactos → Valoraciones automáticas**. No se crean a mano: llegan de
   copiarlo. Puede marcar que se envíe también al cliente.
 * **Revocar enlaces del informe**: los enlaces enviados dejan de funcionar.
 * **Reintentar GHL**: vuelve a enviar a GoHighLevel si falló.
+* **Pasar a valoración manual**: crea una valoración manual con todo lo que ya se sabe (dirección, municipio, Catastro,
+  datos del cliente y el resultado automático como punto de partida) y la abre. Si ya había una abierta, abre esa.
+  La automática no cambia ni se envía nada al cliente.
 
 **Quién lo ve.** Los administradores y quien tenga el permiso **«valoraciones.ver»**. Para recalcular, enviar y
 gestionar enlaces hace falta **«valoraciones.gestionar»**. Cada empresa ve solo las suyas.
@@ -732,6 +735,41 @@ conservación)» y ya no permite acciones. El consentimiento comercial caduca a 
 **Ajustes** (botón **Valoraciones automáticas** de la lista, solo administradores): **Formato del informe** (**Con
 portada**, **Esencial ilustrada** o **Compacta**), proveedores externos de valoración (desactivados por defecto),
 enlaces de reserva de la visita de valoración por oficina y estado de la conexión con la web y con GoHighLevel.
+
+## Valoraciones manuales (ajustadas a mercado)
+<!-- módulo: valoraciones -->
+
+La valoración manual es la que da el equipo después de visitar el inmueble: una **valoración ajustada a mercado**. **No
+es una tasación**: no sirve ante bancos ni para hipotecas, y así lo dice el documento.
+
+Menú **Valoraciones → Manuales**. Referencia **VM-…**. Se empieza de dos maneras:
+
+* Desde una automática, con **Pasar a valoración manual** (ver el apartado anterior).
+* Con **Nueva valoración manual**: los mismos primeros datos que pide la web (operación, tipo, dirección con
+  autocompletado, municipio, referencia catastral con el botón **Buscar en Catastro**, superficies y año). Al crearla, el
+  panel calcula la estimación automática como punto de partida.
+
+**Peritaje.** La ficha tiene pestañas con la hoja de peritaje: **Inmueble**, **Edificio y superficies**,
+**Distribución**, **Calidades y extras**, **Gastos y documentación**, **Propietarios y venta**, **Estudio financiero**,
+**Testigos** (precios de inmuebles parecidos que conozca el equipo, con su superficie) y **Valoración**.
+
+**Propuesta de la IA.** Con el peritaje hecho, pulse **Pedir propuesta a la IA**. La IA recibe el peritaje, el
+Catastro, la estimación automática y los testigos (nunca nombres, DNI, teléfonos, la dirección exacta ni la expectativa
+del propietario) y devuelve un precio por m² de partida, los ajustes por cada característica con su justificación, el
+precio recomendado, una horquilla, la confianza y las advertencias. El panel revisa las cuentas: cada ajuste no pasa de
+±15 %, todos juntos de ±30 %, y el precio se recalcula con esos ajustes.
+
+**Valoración del auditor.** Las cifras de la IA se copian en **Valoración del auditor** para que las corrija: precio por
+m² de partida, superficie, ajustes, horquilla, precio final, confianza y resumen. **Historial de cambios** guarda quién
+cambió cada cifra, cuándo, qué decía la IA, el valor anterior y el nuevo.
+
+**Cerrar y generar documento.** Comprueba que el precio final está dentro de la horquilla, cierra la valoración y
+descarga el PDF **«Propuesta de valoración ajustada a mercado»**, con la marca CLARTO y el aviso de que no es una
+tasación. Una valoración cerrada se puede volver a descargar con **Descargar documento (PDF)**.
+
+**Quién lo ve.** Los mismos permisos que las automáticas: **«valoraciones.ver»** para verlas y
+**«valoraciones.gestionar»** para crearlas, editarlas y pedir la propuesta. **Conservación**: a los 24 meses sin cambios
+se borran los datos de propietarios y el estudio financiero.
 
 ## Correo entrante
 <!-- módulo: correo -->

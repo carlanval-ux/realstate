@@ -47,7 +47,7 @@ final class ValuationRequestResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-calculator';
 
-    protected static ?int $navigationSort = 40;
+    protected static ?int $navigationSort = 10;
 
     protected static ?string $recordTitleAttribute = 'reference';
 
@@ -58,7 +58,7 @@ final class ValuationRequestResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        return __('filament.nav_groups.people_relationships');
+        return __('clarto.valoraciones.grupo');
     }
 
     public static function getNavigationLabel(): string
@@ -162,6 +162,16 @@ final class ValuationRequestResource extends Resource
                         }
                         Notification::make()->title('Valoración del equipo guardada (cálculo n.º '.$run->number.')')
                             ->body(($data['enviar'] ?? false) ? __('clarto.valoraciones.envio.en_cola') : 'No se ha enviado al cliente.')->success()->send();
+                    }),
+                // «Valoración ajustada a mercado»: a manual valuation with this request's data (the request is only read).
+                Action::make('pasar_manual')->label('Pasar a valoración manual')->icon('heroicon-o-clipboard-document-list')->color('gray')
+                    ->visible(fn (ValuationRequest $record): bool => self::canManage($record))
+                    ->requiresConfirmation()->modalHeading('Pasar a valoración manual')
+                    ->modalDescription('Crea una valoración manual (peritaje completo, propuesta de la IA y precio final del auditor) con la dirección, el Catastro, los datos del inmueble y el resultado de esta valoración automática. Esta solicitud no cambia ni se envía nada al cliente. Si ya hay una manual abierta desde aquí, se abre esa.')
+                    ->action(function (ValuationRequest $record, $livewire): void {
+                        abort_unless(self::canManage($record), 403);
+                        $manual = \App\Valuations\MarketValuation::fromAutomatic($record, (int) auth()->id());
+                        $livewire->redirect(MarketValuationResource::getUrl('edit', ['record' => $manual]));
                     }),
                 ActionGroup::make([
                 Action::make('ficha_pdf')->label('Ficha interna (PDF)')->icon('heroicon-o-identification')->color('gray')
