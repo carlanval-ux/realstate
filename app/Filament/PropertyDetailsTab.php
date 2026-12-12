@@ -12,6 +12,9 @@ use Filament\Facades\Filament;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -65,16 +68,18 @@ final class PropertyDetailsTab
     }
 
     /**
-     * Cadastral reference and «Renta del alquiler» of the owner's mandate (App\Models\PropertyTerms): here and in the
-     * owner file's «Añadir inmueble». The amounts asked depend on the mode; the minimum cannot exceed the maximum.
+     * Cadastral reference, and «Renta del alquiler» or «Configuración acuerdo de venta» (property for sale) of the owner's
+     * mandate (App\Models\PropertyTerms): here and in the owner file's «Añadir inmueble». The rent amounts asked depend on
+     * the mode; the minimum cannot exceed the maximum. The sale commission amount is shown, never stored.
      * The reference carries the Catastro actions (App\Filament\CatastroActions); $root reaches the address from it.
      *
      * @param  bool  $building  the form has built area and year (the property file)
-     * @return list<Field>
+     * @return list<Field|Component>
      */
     public static function termsFields(string $root = '', bool $building = false): array
     {
-        $mode = fn (Get $get): ?string => $get('rent_mode');
+        $sale = fn (Get $get): bool => (($d = $get($root.'deal_type')) instanceof \BackedEnum ? $d->value : $d) === 'sale';
+        $mode = fn (Get $get): ?string => $sale($get) ? null : $get('rent_mode');
         $euros = fn (string $name, string $label, string $for): TextInput => TextInput::make($name)->label(__($label))->numeric()->minValue(0)->maxValue(99999999)->suffix('€')
             ->required(fn (Get $get): bool => $mode($get) === $for)->visible(fn (Get $get): bool => $mode($get) === $for);
 
@@ -87,7 +92,7 @@ final class PropertyDetailsTab
                         $fail(__('propietarios.validation.cadastral_reference'));
                     }
                 })->columnSpan(2),
-            Select::make('rent_mode')->label(__('propietarios.fields.rent_mode'))->live()
+            Select::make('rent_mode')->label(__('propietarios.fields.rent_mode'))->live()->visible(fn (Get $get): bool => ! $sale($get))
                 ->options(array_combine(PropertyTerms::RENT_MODES, array_map(fn (string $m): string => __('propietarios.rent_modes.'.$m), PropertyTerms::RENT_MODES)))
                 ->helperText(__('propietarios.rent_mode_help'))->columnSpan(2),
             $euros('rent_fixed', 'propietarios.fields.rent_fixed', 'fija'),
@@ -98,7 +103,19 @@ final class PropertyDetailsTab
                     }
                 }),
             $euros('rent_max', 'propietarios.fields.rent_max', 'negociable'),
-            TextInput::make('expenses_included')->label(__('propietarios.fields.expenses_included'))->maxLength(500)->columnSpanFull(),
+            TextInput::make('expenses_included')->label(__('propietarios.fields.expenses_included'))->maxLength(500)->columnSpanFull()->visible(fn (Get $get): bool => ! $sale($get)),
+            Fieldset::make(__('propietarios.sale_settings'))->columns(3)->columnSpanFull()->visible($sale)->schema([
+                Select::make('sale_mandate')->label(__('propietarios.fields.sale_mandate'))
+                    ->options(array_combine(PropertyTerms::SALE_MANDATES, array_map(fn (string $m): string => __('propietarios.sale_mandates.'.$m), PropertyTerms::SALE_MANDATES))),
+                TextInput::make('sale_months')->label(__('propietarios.fields.sale_months'))->integer()->minValue(1)->maxValue(60)->suffix(__('propietarios.months')),
+                Select::make('sale_renewal')->label(__('propietarios.fields.sale_renewal'))
+                    ->options(array_combine(PropertyTerms::SALE_RENEWALS, array_map(fn (string $r): string => __('propietarios.sale_renewals.'.$r), PropertyTerms::SALE_RENEWALS))),
+                TextInput::make('sale_price')->label(__('propietarios.fields.sale_price'))->numeric()->minValue(0)->maxValue(9999999999)->suffix('€')->live(onBlur: true),
+                TextInput::make('sale_commission_pct')->label(__('propietarios.fields.sale_commission_pct'))->numeric()->minValue(0)->maxValue(100)->suffix('%')->live(onBlur: true),
+                TextEntry::make('sale_commission_amount')->label(__('propietarios.fields.sale_commission_amount'))
+                    ->state(fn (Get $get): string => is_numeric($get('sale_price')) && is_numeric($get('sale_commission_pct'))
+                        ? number_format((float) $get('sale_price') * (float) $get('sale_commission_pct') / 100, 2, ',', '.').' €' : '—'),
+            ]),
         ];
     }
 

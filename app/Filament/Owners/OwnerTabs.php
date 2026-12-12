@@ -194,7 +194,7 @@ final class OwnerTabs
                     $rows = $properties->map(fn (Property $p): array => [
                         [$p->reference(), self::url(PropertyResource::class, $p)],
                         $p->address,
-                        [$p->clartoTerms?->rentSummary() ?? __('propietarios.rent_not_set'), $edit($p)],
+                        [$p->clartoTerms?->rentSummary() ?? $p->clartoTerms?->saleSummary() ?? __('propietarios.rent_not_set'), $edit($p)],
                         __('clarto.property_statuses.'.self::value($p->status)),
                         self::date($p->created_at),
                         $sign($p) !== null ? [__('Prepare document for signature'), $sign($p)] : '—',

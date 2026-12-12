@@ -25,7 +25,8 @@ use Liberu\RealEstate\Properties\Models\Property;
 use Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource;
 
 /**
- * «Añadir inmueble» in the owner file's «Inmuebles» tab: the property (draft), its cadastral reference and rent, and
+ * «Añadir inmueble» in the owner file's «Inmuebles» tab: the property (draft), its cadastral reference and rent (or the
+ * «Configuración acuerdo de venta» of a property for sale), and
  * the mandate (Instruction, draft) that links it to the owner, so it shows in the owner's properties and in «Preparar
  * documento para firma».
  */
@@ -40,7 +41,7 @@ final class OwnerPropertyAction
                 Grid::make(4)->schema([
                     Select::make('property_type')->label(__('filament.property.fields.property_type'))->required()->default('apartment')->columnSpan(2)
                         ->options(fn (): array => collect(Property::TYPES)->mapWithKeys(fn (string $label, string $key): array => [$key => StatusLabel::propertyType($key, $label)])->all()),
-                    Select::make('deal_type')->label(__('filament.property.fields.deal_type'))->required()->default('rent')->columnSpan(2)
+                    Select::make('deal_type')->label(__('filament.property.fields.deal_type'))->required()->default('rent')->columnSpan(2)->live()
                         ->options(['rent' => __('filament.property.deal_types.rent'), 'sale' => __('filament.property.deal_types.sale')]),
                     MunicipalityField::places(TextInput::make('address')->label(__('propietarios.cols.address'))->required()->maxLength(255)->columnSpan(4)
                         ->placeholder(__('propietarios.add_property_address_example')), ['cp' => 'postal_code', 'ine' => 'city_ine']),
@@ -76,7 +77,8 @@ final class OwnerPropertyAction
                 'property_type' => $data['property_type'] ?? 'apartment', 'deal_type' => $data['deal_type'] ?? 'rent', 'country' => 'ES',
             ]);
             PropertyTerms::query()->create(['property_id' => $property->getKey(), 'team_id' => $teamId]
-                + array_intersect_key($data, array_flip(['cadastral_reference', 'rent_mode', 'rent_fixed', 'rent_min', 'rent_max', 'expenses_included'])));
+                + array_intersect_key($data, array_flip(['cadastral_reference', 'rent_mode', 'rent_fixed', 'rent_min', 'rent_max', 'expenses_included',
+                    'sale_mandate', 'sale_months', 'sale_renewal', 'sale_commission_pct', 'sale_price'])));
             $subject = __(($data['deal_type'] ?? 'rent') === 'rent' ? 'propietarios.mandate_subject_rent' : 'propietarios.mandate_subject_sale', ['reference' => $property->reference()]);
             app(CreateInstruction::class)->handle($teamId, $actorId, ['property_id' => $property->getKey(), 'party_id' => $owner->getKey(), 'subject' => $subject]);
 
