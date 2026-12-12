@@ -453,6 +453,55 @@ final class TestValuations extends Command
             $this->api('POST', '/api/v1/valoraciones/solicitudes', $this->body(['rc' => null, 'direccion_confirmada' => 'x', 'municipio' => 'Gandia', 'tipo' => 'piso', 'superficie_construida_m2' => 80]))->getStatusCode() === 403
             && $this->api('GET', '/api/v1/valoraciones/solicitudes/'.$valencia['model']->request_id)->getStatusCode() === 200);
         ClartoModules::enable('valoraciones');
+
+        $this->commercialConsents();
+    }
+
+    /**
+     * Web form of 10/12/2026: box (a) «solicitud» (the free valuation's conditions, follow-up by e-mail and WhatsApp) is
+     * mandatory when sent and travels as email = whatsapp = true; box (b) «general» is optional. Older bodies still work.
+     */
+    private function commercialConsents(): void
+    {
+        $property = ['rc' => null, 'confirmado_por_usuario' => false, 'direccion_confirmada' => 'Calle Prueba 5', 'municipio' => 'Crevillente', 'municipio_ine' => '03059',
+            'provincia' => 'Alicante', 'tipo' => 'piso', 'superficie_construida_m2' => 90];
+        $followUp = 'Acepto las condiciones de la valoración gratuita, que incluye el seguimiento de mi solicitud por un asesor de CLARTO por correo y WhatsApp. Puedo darme de baja en cualquier momento.';
+        $general = 'Acepto recibir cualquier otra información comercial de CLARTO.';
+        $post = function (?array $commercial) use ($property): array {
+            $body = $this->body($property, ['email' => 'consentimientos.prueba@example.com', 'telefono' => '600 00 00 09']);
+            if ($commercial !== null) {
+                $body['consentimiento']['comercial'] = [...$commercial, 'version' => '2026-12-10', 'fecha' => now()->toIso8601String()];
+            }
+            $response = $this->api('POST', '/api/v1/valoraciones/solicitudes', $body);
+
+            return [$response, ValuationRequest::query()->where('request_id', $body['request_id'])->first()];
+        };
+        $box = ['email' => true, 'whatsapp' => true, 'solicitud' => true, 'texto_email' => $followUp, 'texto_whatsapp' => $followUp, 'texto_solicitud' => $followUp, 'texto_general' => $general];
+
+        [$response, $both] = $post([...$box, 'general' => true]);
+        $c = (array) ($both?->consent['comercial'] ?? []);
+        $this->check(self::SIM, 'consentimientos 10/12/2026: (a) y (b) marcadas → 201; se guardan solicitud, general, correo y WhatsApp a true con los textos de cada casilla',
+            $response->getStatusCode() === 201 && ($c['solicitud'] ?? null) === true && ($c['general'] ?? null) === true && ($c['email'] ?? null) === true
+            && ($c['whatsapp'] ?? null) === true && ($c['texto_solicitud'] ?? null) === $followUp && ($c['texto_general'] ?? null) === $general);
+        $this->check(self::SIM, 'ficha: «Comunicaciones comerciales» (casilla a) y «Otra información comercial: sí» (casilla b)',
+            $both !== null && in_array(['Comunicaciones comerciales', 'correo: sí · WhatsApp: sí'], \App\Valuations\ValuationDossier::sections($both)['Consentimientos y origen'], true)
+            && in_array(['Otra información comercial', 'sí'], \App\Valuations\ValuationDossier::sections($both)['Consentimientos y origen'], true));
+
+        [$response, $only] = $post([...$box, 'general' => false]);
+        $this->check(self::SIM, 'consentimientos: (b) sin marcar → 201 y general = false; la ficha dice «Otra información comercial: no»',
+            $response->getStatusCode() === 201 && $only !== null && ($only->consent['comercial']['general'] ?? null) === false
+            && in_array(['Otra información comercial', 'no'], \App\Valuations\ValuationDossier::sections($only)['Consentimientos y origen'], true));
+
+        [$response, $refused] = $post([...$box, 'email' => false, 'whatsapp' => false, 'solicitud' => false, 'general' => true]);
+        $this->check(self::SIM, 'consentimientos: formulario nuevo con (a) sin aceptar → 422 en consentimiento.comercial.solicitud; no se guarda',
+            $response->getStatusCode() === 422 && isset($this->json($response)['errors']['consentimiento.comercial.solicitud']) && $refused === null);
+
+        [$response, $old] = $post(['email' => true, 'whatsapp' => false, 'texto_email' => 'Quiero recibir por correo…']);
+        [$responseNone, $none] = $post(null);
+        $this->check(self::SIM, 'consentimientos: formularios antiguos (por canal, o sin bloque comercial) → 201; solicitud y general se guardan a false; la ficha sigue igual',
+            $response->getStatusCode() === 201 && ($old?->consent['comercial'] ?? null) !== null && $old->consent['comercial']['email'] === true
+            && ($old->consent['comercial']['solicitud'] ?? null) === false && ($old->consent['comercial']['general'] ?? null) === false
+            && $responseNone->getStatusCode() === 201 && ($none?->consent['comercial']['solicitud'] ?? null) === false && ($none?->consent['comercial']['general'] ?? null) === false);
     }
 
     /**

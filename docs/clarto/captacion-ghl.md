@@ -162,6 +162,23 @@ pantalla final (`enlace_cita` + `oficina_nombre`, `gracias`, L-13). Aperturas de
   `wa.me/34623229779` con la referencia (`ValuationRequest::visitUrl()`); el WhatsApp 1 y el WA3 invitan a responder;
   la API devuelve `enlace_cita = null`. Si se crean calendarios, basta con poner sus enlaces en el panel.
 * **Consentimiento comercial: 12 meses**: un WhatsApp de nutrición no sale si el consentimiento tiene más de 12 meses.
+* **Casillas del formulario desde el 10/12/2026** (decisión del propietario): **(a) obligatoria**, condiciones de la
+  valoración gratuita con seguimiento por correo y WhatsApp → llega como `comercial.email` = `comercial.whatsapp` =
+  `comercial.solicitud` = `true`, así que `consentimiento_comercial_email/whatsapp` = «Sí» como siempre (nutrición y
+  workflows sin cambios). **(b) opcional**, «cualquier otra información comercial» → `comercial.general` →
+  `consentimiento_comercial_general` (Sí/No, mismas reglas §7.3: «Sí» + `consentimiento_comercial_general_fecha` al
+  marcarla; «No» solo en un campo vacío; nunca sobre «Sí»/«Revocado»). `consentimiento_comercial_texto` lleva el texto de
+  (a) una vez y el de (b) si se marcó. Si el campo aún no existe en GHL se omite sin error; se busca por clave o se fija
+  con `GHL_CONTACT_FIELD_CONSENTIMIENTO_COMERCIAL_GENERAL` (y `…_GENERAL_FECHA`). Creados en CLARTO el 10/12/2026
+  (carpeta «Preferencias y consentimiento»): `fl1UEXPiV4QGZKebD4Ct` (Sí/No/Revocado) y `VZZI2yX2KRAEWoCKcCav` (fecha,
+  texto). **Toda BAJA revoca también (b)** (propietario, 10/12/2026): la de WhatsApp la escribe Liberu
+  (`GhlWhatsApp::optOut`: «Revocado» + fecha en GHL, `general` = false y `general_revocado` en la solicitud); la del
+  enlace del correo y la del asesor (WF-12 → DND) las escribe WF-06 («Registrar baja de WhatsApp» y «… de correo»
+  ponen «Revocado» + `{{right_now.date}}`). Al sincronizar, un «Revocado» con fecha igual o posterior al
+  consentimiento de la solicitud no se pisa (`GhlValuationSync::revokedAfter`, también correo y WhatsApp): solo una
+  solicitud nueva que marque la casilla vuelve a poner «Sí». La caducidad de 12 meses
+  (`Retention`) también lo pone a `false`. **Pendiente en GHL**: workflows que usen (b) para la información general a
+  largo plazo, y que la BAJA lo pase a «Revocado» (hoy solo pasa el de WhatsApp).
 * **Conservación de los datos de valoración: 24 meses** (política de privacidad). Las búsquedas de Liberu por teléfono
   o correo ya se limitan a 24 meses. **No existe aún** un borrado o anonimización automática de solicitudes antiguas:
   es una tarea aparte (decidir qué se borra y qué se anonimiza, y qué pasa con los PDF).

@@ -158,7 +158,7 @@ final class Retention
      */
     private static function consentExpired(ValuationRequest $r, Collection $person, Carbon $cutoff): bool
     {
-        $on = fn (ValuationRequest $m): bool => ($m->consent['comercial']['email'] ?? false) === true || ($m->consent['comercial']['whatsapp'] ?? false) === true;
+        $on = fn (ValuationRequest $m): bool => in_array(true, [$m->consent['comercial']['email'] ?? false, $m->consent['comercial']['whatsapp'] ?? false, $m->consent['comercial']['general'] ?? false], true);
         if (! $on($r)) {
             return false;
         }
@@ -184,7 +184,7 @@ final class Retention
                 $plan->slots()->where('estado', 'programado')->update(['estado' => 'cancelado', 'motivo' => $reason, 'updated_at' => now()]);
             }
             $consent = (array) $r->consent;
-            $consent['comercial'] = ['email' => false, 'whatsapp' => false, 'caducado' => now()->toIso8601String()] + (array) ($consent['comercial'] ?? []);
+            $consent['comercial'] = ['email' => false, 'whatsapp' => false, 'general' => false, 'caducado' => now()->toIso8601String()] + (array) ($consent['comercial'] ?? []);
             $r->forceFill(['consent' => $consent])->save();
         });
     }

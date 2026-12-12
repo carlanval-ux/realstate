@@ -347,6 +347,12 @@ Contrato: `orquestacion/valoraciones-api.md`. Base `https://panel.clarto.es/api/
   muestra): `{estado: recibida|revision|error|procesando, referencia, envio: {email, whatsapp}, mensaje, motivo, motivo_codigo, datos_simulados}`.
   `inmueble.provincia` (opcional, cualquier provincia, Ceuta o Melilla) y `motivo_codigo` (solo en `revision`, §5) son
   aditivos: lo anterior no cambia.
+* `consentimiento.comercial` (formulario del 10/12/2026, aditivo): `solicitud` = casilla **(a) obligatoria** (condiciones
+  de la valoración gratuita, seguimiento por correo y WhatsApp; la web la manda también como `email` = `whatsapp` =
+  `true`) y `general` = casilla **(b) opcional** (cualquier otra información comercial), con `texto_solicitud` y
+  `texto_general`. Si llega `solicitud`, tiene que ser `true` (422 en `consentimiento.comercial.solicitud`); si no llega
+  (formularios antiguos, otros orígenes) se acepta. Siempre se guardan `solicitud` y `general` (`false` si faltan). La
+  ficha muestra «Otra información comercial: sí/no»; en GHL, `consentimiento_comercial_general` (captacion-ghl.md).
 * `GET /solicitudes/{request_id}` → la misma forma; reintenta lo pendiente (GHL, envíos).
 * `GET /informes/{request_id}/{n}?expires&signature` — PDF con enlace firmado, **heredado**: ya no se envía; los enviados siguen sirviendo hasta caducar o hasta que el equipo revoque los enlaces de la solicitud (entonces 410). Los enlaces nuevos son los cortos de `valoraciones.clarto.es` (abajo).
 * Panel: `/filament/clarto/valoraciones/{id}/informe/{n?}` para el personal autorizado.

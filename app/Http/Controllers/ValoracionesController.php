@@ -79,6 +79,10 @@ final class ValoracionesController
     {
         $data = $request->validate(self::rules());
         $data['contacto']['telefono'] = \App\WhatsApp\Phone::e164((string) $data['contacto']['telefono']);
+        $commercial = (array) ($data['consentimiento']['comercial'] ?? []);
+        $data['consentimiento']['comercial'] = [...$commercial,
+            'solicitud' => array_key_exists('solicitud', $commercial),   // validated as accepted when present
+            'general' => (bool) ($commercial['general'] ?? false)];
         $existing = ValuationRequest::query()->where('request_id', $data['request_id'])->first();
         if ($existing === null && ($refusal = ClartoModules::refusal(self::MODULE)) !== null) {
             return response()->json(['message' => $refusal, 'estado' => 'desactivado'], 403);
@@ -322,6 +326,13 @@ final class ValoracionesController
             'consentimiento.comercial.texto_email' => ['nullable', 'string', 'max:500'],
             'consentimiento.comercial.texto_whatsapp' => ['nullable', 'string', 'max:500'],
             'consentimiento.comercial.fecha' => ['nullable', 'date'],
+            // Website form of 10/12/2026: (a) «solicitud» is mandatory when sent (the free valuation's conditions: follow-up
+            // by e-mail and WhatsApp, also sent as email/whatsapp = true); (b) «general» = any other commercial information.
+            // Older forms and other origins do not send them: accepted and stored as false (store()).
+            'consentimiento.comercial.solicitud' => ['sometimes', 'accepted'],
+            'consentimiento.comercial.general' => ['nullable', 'boolean'],
+            'consentimiento.comercial.texto_solicitud' => ['nullable', 'string', 'max:500'],
+            'consentimiento.comercial.texto_general' => ['nullable', 'string', 'max:500'],
             'atribucion' => ['nullable', 'array'],
         ];
     }
