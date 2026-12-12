@@ -566,6 +566,9 @@ final class TestOwnerForm extends Command
         Signing::make()->reconcile($sale->refresh());
         $this->check('encargo firmado: el webhook repetido no vuelve a avisar', $wa($sale)->count() === 1 && Communication::query()->where('phone', '+34600000193')
             ->where('body', 'like', '%encargo de venta%')->count() === 1);
+        $company = $signed($pablo, $property, OwnerIntakes::SALE_TEMPLATE_KEY.'-juridica');   // #16: by key prefix, not by template id
+        $this->check('encargo firmado (venta, persona jurídica «encargo-venta-juridica»): también avisa al responsable', $wa($company)->count() === 1
+            && $wa($company)->first()?->phone === '+34600000193' && str_contains((string) $wa($company)->first()?->body, 'encargo de venta'));
         $rosa = Party::query()->where('name', 'Rosa Ficticia')->where('team_id', $team->getKey())->latest('id')->first();
         $rent = $signed($rosa, $orphan, OwnerIntakes::TEMPLATE_KEY.'-juridica-v3');
         $this->check('encargo firmado (alquiler) sin responsable: a Susel', $wa($rent)->first()?->phone === '+34600000190'
