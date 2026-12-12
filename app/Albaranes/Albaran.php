@@ -72,6 +72,9 @@ final class Albaran extends Model
             $a->idempotency_key ??= (string) Str::uuid();
             $a->status ??= self::DRAFT;
         });
+        // A draft albarán made from a note («Pasar a albarán») and then deleted: the note is expected again.
+        static::deleted(fn (self $a) => CollectionNote::query()->where('albaran_id', $a->getKey())->where('status', CollectionNote::CONVERTED)
+            ->update(['status' => CollectionNote::EXPECTED, 'albaran_id' => null, 'converted_at' => null]));
         // Our own correlative number, from the id (never repeated, no race). Not an invoice number.
         static::created(function (self $a): void {
             if (str_starts_with($a->number, 'tmp-')) {

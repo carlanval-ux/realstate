@@ -33,7 +33,7 @@ final class BillingArticleResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-tag';
 
-    protected static ?int $navigationSort = 41;
+    protected static ?int $navigationSort = 30;
 
     protected static ?string $recordTitleAttribute = 'name';
 
@@ -54,7 +54,7 @@ final class BillingArticleResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        return __('filament.nav_groups.sales_lettings');
+        return __('albaranes.prefactura');
     }
 
     /** @return list<\Filament\Schemas\Components\Component|\Filament\Forms\Components\Field> */

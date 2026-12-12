@@ -36,12 +36,16 @@ return [
         'honorarios' => ['titulo' => 'Alınan komisyonlar', 'ayuda' => 'Mal sahibi + alıcı ya da kiracı, KDV hariç, iadeler düşülmüş'],
         'respuesta_correo' => ['titulo' => 'E-posta yanıt süresi', 'ayuda' => 'Panelden ilk yanıta kadar ortalama'],
         'correos_respondidos' => ['titulo' => 'Yanıtlanan e-postalar', 'ayuda' => 'Gelenlerden panelden yanıtlananlar'],
+        'cobros_previstos' => ['titulo' => 'Beklenen tahsilatlar', 'ayuda' => 'Hâlâ beklenen notlar, KDV hariç (tutarsız olanlar eklenmez)'],
+        'cobros_convertidos' => ['titulo' => 'İrsaliyeye dönen tahsilatlar', 'ayuda' => 'Dönemde irsaliyeye dönüştürülen notlar, KDV hariç'],
+        'cobros_perdidos' => ['titulo' => 'Kaybedilen tahsilatlar', 'ayuda' => 'Dönemde kayıp işaretlenen notlar, KDV hariç'],
     ],
 
     'sin_datos' => [
         'general' => 'Dönemde veri yok',
         'cierre' => 'Dönemde kayıtlı kapanış yok',
         'correo' => 'Dönemde gelen e-posta yok',
+        'notas' => 'Dönemde tahsilat notu yok',
     ],
     'no_aplica_correo' => 'Uygulanmaz: e-postalar mülke bağlı değil',
 
@@ -51,6 +55,7 @@ return [
         'por_colaborador' => 'İş ortağına göre',
         'honorarios_responsible' => 'Sorumlu kişiye göre komisyonlar (€)',
         'honorarios_collaborator' => 'İş ortağına göre komisyonlar (€)',
+        'cobros_responsible' => 'Sorumlu kişiye göre tahsilatlar (€, KDV hariç)',
     ],
 
     'cierre' => [

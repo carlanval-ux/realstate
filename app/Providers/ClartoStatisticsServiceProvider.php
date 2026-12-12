@@ -9,6 +9,7 @@ use App\Filament\DealClosingSection;
 use App\Filament\Statistics\StatisticsPage;
 use App\Filament\Statistics\Widgets\ByCollaboratorChart;
 use App\Filament\Statistics\Widgets\ByResponsibleChart;
+use App\Filament\Statistics\Widgets\CollectionsChart;
 use App\Filament\Statistics\Widgets\FeesChart;
 use App\Filament\Statistics\Widgets\KpiOverview;
 use App\Filament\Statistics\Widgets\MonthlyChart;
@@ -26,7 +27,7 @@ use Livewire\Livewire;
 final class ClartoStatisticsServiceProvider extends ServiceProvider
 {
     private const LIVEWIRE = [
-        StatisticsPage::class, KpiOverview::class, MonthlyChart::class, ByResponsibleChart::class, ByCollaboratorChart::class, FeesChart::class, PendingKpis::class,
+        StatisticsPage::class, KpiOverview::class, MonthlyChart::class, ByResponsibleChart::class, ByCollaboratorChart::class, FeesChart::class, CollectionsChart::class, PendingKpis::class,
     ];
 
     public function register(): void

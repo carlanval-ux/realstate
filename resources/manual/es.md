@@ -22,8 +22,8 @@ pida al administrador que le envíe otro.
 
 **Idioma.** Arriba a la derecha está el selector **ES / EN / TR**. El panel recuerda el idioma de cada usuario.
 
-**El menú.** A la izquierda: **Venta y alquiler** (Inmuebles, Anuncios, Visitas, Ofertas, Albaranes, alquileres,
-solicitudes, correo entrante…), **Contactos** (Propietarios, Colaboradores, WhatsApp enviados, valoraciones…),
+**El menú.** A la izquierda: **Venta y alquiler** (Inmuebles, Anuncios, Visitas, Ofertas, alquileres,
+solicitudes, correo entrante…), **Prefactura** (Notas, Albaranes y Artículos de albarán), **Contactos** (Propietarios, Colaboradores, WhatsApp enviados, valoraciones…),
 **Encargos y documentos** (Formularios y Firmas), **Marketing y portales**, **Procesos y conocimiento**,
 **Organización** (usuarios y roles) y **Ajustes de la plataforma** (solo administradores). Cada persona ve solo lo que
 su rol y las funciones activadas permiten. El icono de la parte superior izquierda pliega el menú.
@@ -277,7 +277,7 @@ nuevo para sustituirlo.
   contactos**, **Direcciones** y **Facturación** (forma de pago, titular, IBAN, BIC).
 * **Inmuebles**, **Encargos**, **Firmas** y **Valoraciones**, con enlace a cada ficha. Un inmueble aparece aquí
   cuando el propietario está en su encargo, en su valoración o en su captación de GoHighLevel.
-* **Documentos** (ver «Documentos de clientes e inmuebles») y **Albaranes**.
+* **Documentos** (ver «Documentos de clientes e inmuebles») y **Prefactura** (sus notas de cobro y sus albaranes).
 * **Historial**: el alta, las captaciones de GoHighLevel, los encargos, las valoraciones y los cambios de la ficha
   (qué campos cambiaron, nunca sus valores).
 
@@ -473,17 +473,40 @@ el dueño del equipo) recibe una vez un WhatsApp por la línea del panel (o un c
 **Informe semanal de socios**) con la referencia, el
 enlace a la ficha del panel y el de la web. Revíselo cuando pueda y corrija a mano lo que haga falta.
 
+## Notas de cobro
+
+Menú **Prefactura → Notas**. Una nota es un **cobro previsto**: lo que se espera cobrar porque hay un encargo firmado.
+Es el paso anterior al albarán.
+
+* **Se crea sola** al completarse la firma de un encargo de alquiler («contrato-propietario…») o de venta
+  («encargo-venta…»), una sola vez por documento. Queda unida al cliente, al inmueble y al documento firmado.
+* **Importe previsto, sin IVA** (se suma el 21 %): en venta, el % de comisión sobre el precio de venta de
+  «Configuración acuerdo de venta»; en alquiler, una mensualidad de la renta fija. Si falta el dato o la renta es
+  negociable, la nota se crea **sin importe**, con un aviso, y la persona responsable del cliente recibe un aviso en
+  el panel para completarlo. El importe nunca se inventa.
+* **Nueva nota** (en la lista, o en la pestaña **Prefactura** de la ficha del cliente o del inmueble): notas a mano,
+  por ejemplo los honorarios del comprador. Indique quién paga: propiedad, comprador o inquilino.
+* **Pasar a albarán**: cuando la operación está lista para facturar. Propone los honorarios del **Cierre de la
+  operación** del inmueble (a la propiedad o al comprador/inquilino, según quién pague) y, si no están, el importe de la
+  nota. Crea un albarán en **Borrador**, con la numeración de siempre, enlazado a la nota; después se confirma y se
+  envía como cualquier otro. Si ese borrador se borra, la nota vuelve a **Prevista**.
+* **Dar por perdida**: si la operación se cae. Pide la fecha y el motivo. La nota no se borra.
+
+Estados: **Prevista**, **Convertida en albarán** y **Perdida**. Una nota convertida o perdida ya no se modifica.
+En **Estadísticas** aparecen los cobros previstos, los pasados a albarán y los perdidos, también por persona responsable.
+
 ## Albaranes
 
-Menú **Venta y alquiler → Albaranes**. Un albarán recoge los servicios hechos para un propietario: certificados,
+Menú **Prefactura → Albaranes**. Un albarán recoge los servicios hechos para un propietario: certificados,
 gestiones, reportajes, reparaciones… Se envía a **Factúralo**, el programa de facturación del grupo, como albarán
 **pendiente de facturar**. **El panel nunca emite facturas**: la factura y su número los pone Factúralo.
 
-**Nuevo albarán** está en cuatro sitios:
+**Nuevo albarán** está en cinco sitios:
 
 * en la lista de **Albaranes**;
-* en la ficha del propietario, pestaña **Albaranes** (el cliente ya viene puesto);
-* en la ficha del inmueble, pestaña **Albaranes** (el inmueble ya viene puesto);
+* en la ficha del propietario, pestaña **Prefactura** (el cliente ya viene puesto);
+* en la ficha del inmueble, pestaña **Prefactura** (el inmueble ya viene puesto);
+* en una nota de cobro, con **Pasar a albarán**;
 * en **Encargos**, en el menú de cada fila (el cliente y el inmueble salen del encargo).
 
 El inmueble y el encargo son opcionales.
@@ -495,7 +518,7 @@ El inmueble y el encargo son opcionales.
    y el **total**.
    * **Artículo (opcional)**: si un concepto se repite, guárdelo como artículo y elíjalo la próxima vez: rellena
      el concepto, el precio y el IVA, que se pueden cambiar en esa línea. Se crea con el botón **+** junto a
-     **Artículo**, o en el menú **Venta y alquiler → Artículos de albarán**, donde también se corrigen o se
+     **Artículo**, o en el menú **Prefactura → Artículos de albarán**, donde también se corrigen o se
      desactivan.
    * Un artículo con **Referencia** se da de alta también como producto en Factúralo la primera vez que se envía
      un albarán que lo usa. Sin referencia, la línea llega a Factúralo como texto.
