@@ -128,7 +128,7 @@ return [
         'representative_tax_id' => 'NIF del representante',
         'phone_secondary' => 'Teléfono secundario',
         'preferred_channel' => 'Canal preferido',
-        'preferred_language' => 'Idioma preferido',
+        'preferred_language' => 'Idioma de preferencia',
         'address' => 'Dirección',
         'postal_code' => 'Código postal',
         'city' => 'Municipio',
@@ -190,6 +190,8 @@ return [
 
     'channels' => ['email' => 'Correo electrónico', 'phone' => 'Teléfono', 'whatsapp' => 'WhatsApp', 'sms' => 'SMS', 'post' => 'Correo postal'],
     'languages' => ['es' => 'Español', 'ca' => 'Valenciano', 'en' => 'Inglés', 'tr' => 'Turco', 'fr' => 'Francés', 'de' => 'Alemán'],
+    'idioma' => ['boton' => 'Idioma de preferencia: :language', 'guardado' => 'Idioma de preferencia: :language',
+        'ayuda' => 'Vale para alquiler y venta. Siempre se firma el documento en castellano; si el idioma es inglés o turco, el propietario recibe además por correo una copia de cortesía en su idioma, solo para revisarla.'],
     'legal_forms' => ['sl' => 'S.L.', 'slu' => 'S.L.U.', 'sa' => 'S.A.', 'sau' => 'S.A.U.', 'cooperativa' => 'Cooperativa', 'cb' => 'Comunidad de bienes',
         'sc' => 'Sociedad civil', 'asociacion' => 'Asociación o fundación', 'otra' => 'Otra'],
     'legal_forms_contract' => ['sl' => 'sociedad limitada', 'slu' => 'sociedad limitada unipersonal', 'sa' => 'sociedad anónima', 'sau' => 'sociedad anónima unipersonal',

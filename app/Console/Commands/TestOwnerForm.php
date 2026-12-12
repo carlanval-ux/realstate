@@ -350,6 +350,7 @@ final class TestOwnerForm extends Command
         $this->check('IBAN guardado cifrado y titular por defecto el propietario; en la prueba del envío, solo enmascarado', $newProfile?->iban === self::IBAN_2
             && DB::table('clarto_owner_profiles')->where('id', $newProfile->getKey())->value('iban') !== self::IBAN_2 && $newProfile->iban_holder === 'Mario Ficticio Segundo'
             && ! str_contains((string) json_encode($regIntake->answers), '0123456789') && str_contains((string) ($regIntake->answers['iban'] ?? ''), '6789'));
+        $this->check('formulario rellenado en inglés: la ficha queda con «Idioma de preferencia» inglés', $newProfile?->preferred_language === 'en', (string) $newProfile?->preferred_language);
         $this->check('inmueble nuevo como borrador, con su encargo y la horquilla 650–750 €', $newProperty !== null && strtolower((string) ($newProperty->status instanceof \BackedEnum ? $newProperty->status->value : $newProperty->status)) === 'draft'
             && OwnerProfile::propertyIds($new)->contains($newProperty->getKey()) && PropertyTerms::query()->where('property_id', $newProperty->getKey())->value('rent_mode') === 'negociable');
         $notice = DB::table('notifications')->where('notifiable_id', $user->getKey())->orderByDesc(DB::raw('rowid'))->first();
@@ -403,6 +404,7 @@ final class TestOwnerForm extends Command
         $this->companies($team, $user, $companyTemplate, $notices);
         $this->rgpdDocument($team, $user);
         $this->contractsAndKeys($team, $user);
+        $this->languagePreference($team, $user);
         $this->sale($team, $user);
     }
 
@@ -881,6 +883,63 @@ final class TestOwnerForm extends Command
      * INE municipalities across the platform: the panel's search, «Añadir inmueble» with any INE municipality, the
      * collaborator's address in parts, the import's scope and towns, GHL's town, the panel's lookup and the read-only review.
      */
+    /**
+     * «Idioma de preferencia» of the owner file (first tab), for rental and sale: the button saves it, it decides the
+     * courtesy translation (before the language of the latest form), and «Preparar documento» sends that translation
+     * too, while only the Spanish document is signed.
+     */
+    private function languagePreference(Team $team, User $user): void
+    {
+        $owner = app(CreateParty::class)->handle($team->getKey(), (int) $user->getKey(), ['type' => 'vendor', 'name' => 'Selin Ficticia Dil',
+            'email' => 'selin.ficticia@example.com', 'phone' => '+34 600 000 109']);
+        OwnerProfile::for($owner)->forceFill(['person_type' => 'fisica', 'first_name' => 'Selin', 'last_name' => 'Ficticia', 'tax_id_type' => 'nie', 'tax_id' => 'Y1234567X'])->save();
+        Auth::guard('web')->setUser($user);
+        Filament::setTenant($team, isQuiet: true);
+        $view = Livewire::test(ViewOwner::class, ['record' => $owner->getKey()]);
+        $this->check('ficha, primera pestaña: botón «Idioma de preferencia» (sin elegir: español)',
+            str_contains((string) $view->html(), e(__('propietarios.idioma.boton', ['language' => __('propietarios.languages.es')]))));
+        $key = $view->instance()->getSchema('infolist')?->getComponent(fn (mixed $c): bool => $c instanceof \Filament\Schemas\Components\Actions && $c->getKey(isAbsolute: false) === 'owner_language_actions')?->getKey();
+        $view->call('mountAction', 'preferred_language', [], ['schemaComponent' => $key])->set('mountedActions.0.data.preferred_language', 'tr')->call('callMountedAction');
+        $this->check('el botón guarda el idioma (turco) y la ficha lo enseña', OwnerProfile::query()->where('party_id', $owner->getKey())->value('preferred_language') === 'tr'
+            && str_contains((string) Livewire::test(ViewOwner::class, ['record' => $owner->getKey()])->html(), e(__('propietarios.idioma.boton', ['language' => __('propietarios.languages.tr')]))));
+
+        // The file's preference wins over the language of an older form; a language without documents reads Spanish.
+        OwnerIntake::query()->forceCreate(['team_id' => $team->getKey(), 'party_id' => $owner->getKey(), 'code_hash' => hash('sha256', Str::random(40)), 'expires_at' => now()->addDay(), 'locale' => 'en']);
+        $tr = \App\Owners\OwnerDocuments::locale($owner);
+        OwnerProfile::query()->where('party_id', $owner->getKey())->update(['preferred_language' => null]);
+        $fromForm = \App\Owners\OwnerDocuments::locale($owner);
+        OwnerProfile::query()->where('party_id', $owner->getKey())->update(['preferred_language' => 'fr']);
+        $french = \App\Owners\OwnerDocuments::locale($owner);
+        $this->check('idioma del propietario: el de la ficha manda; sin él, el del último formulario; francés (sin traducción) = castellano', [$tr, $fromForm, $french] === ['tr', 'en', 'es'],
+            json_encode([$tr, $fromForm, $french]));
+        OwnerProfile::query()->where('party_id', $owner->getKey())->update(['preferred_language' => 'tr']);
+
+        // «Preparar documento» (a sale mandate here): the Spanish one goes for signature, the Turkish copy by e-mail for review.
+        $template = $this->template('encargo-venta-prueba');
+        $disk = Storage::disk(config('firma.disk'));
+        $path = 'firma/plantillas/traducciones/prueba-'.Str::uuid().'.docx';
+        $disk->put($path, $this->docx('NEZAKET ÇEVİRİSİ · {{propietario_nombre}} · {{inmueble_direccion}}'));
+        $template->forceFill(['translations' => ['tr' => $path]])->save();
+        $mails = fn () => collect(app('mailer')->getSymfonyTransport()->messages())->map(fn ($m) => $m->getOriginalMessage());
+        $mailsBefore = $mails()->count();
+        try {
+            $ctx = Signing::context($owner->fresh(), null, null);
+            $values = Signing::prefill($template, $ctx)['values'];
+            $request = Signing::make()->send(['template_id' => $template->getKey(), 'title' => 'PRUEBA · encargo de venta', 'party_id' => $owner->getKey(),
+                'values' => ['inmueble_direccion' => 'Calle Ficticia Venta 3', 'propietario_documento' => 'Y1234567X'] + $values,
+                'signers' => Signing::defaultSigners($template, $ctx, $user)], (int) $user->getKey());
+            $line = \App\Owners\OwnerDocuments::courtesyAfterSend($request, (int) $user->getKey());
+        } finally {
+            $disk->delete($path);
+        }
+        $mail = $mails()->slice($mailsBefore)->first(fn ($m) => $m->getSubject() === trans('propietarios.formulario.traduccion_asunto', [], 'tr'));
+        $this->check('«Preparar documento»: se firma el castellano y la copia en turco va por correo en PDF, con lo tecleado', $request->status === 'enviada'
+            && $mail !== null && $mail->getTo()[0]->getAddress() === 'selin.ficticia@example.com' && str_starts_with((string) collect($mail->getAttachments())->first()?->getBody(), '%PDF')
+            && str_contains((string) $line, __('propietarios.formulario.evidencia.idiomas.tr')), (string) $line);
+        $this->check('sin propietario (p. ej. un colaborador), «Preparar documento» no envía copia de cortesía',
+            \App\Owners\OwnerDocuments::courtesyAfterSend($request->replicate(['party_id'])->forceFill(['party_id' => null]), null) === null);
+    }
+
     private function platform(Team $team, User $user): void
     {
         $search = Places::search('puerto sagunto', '46500');

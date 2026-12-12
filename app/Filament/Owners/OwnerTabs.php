@@ -11,7 +11,10 @@ use App\Owners\OwnerProfileSections;
 use App\Owners\SpanishIds;
 use BackedEnum;
 use Carbon\CarbonInterface;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Section;
@@ -107,7 +110,33 @@ final class OwnerTabs
                 self::entry('s_marketing', 'propietarios.fields.marketing_consent_at', fn (Party $record) => $p($record)->marketing_consent_at ? __('propietarios.yes') : __('propietarios.no')),
                 self::entry('s_tags', 'propietarios.fields.tags', fn (Party $record) => $p($record)->tags ?: null)->badge(),
             ]),
+            Actions::make([self::languageAction()])->key('owner_language_actions'),
         ]);
+    }
+
+    /**
+     * «Idioma de preferencia» on the first tab, for rental and sale alike: only the Spanish document is signed, and the
+     * owner also gets the courtesy translation in this language when there is one (English, Turkish). See
+     * OwnerDocuments::locale().
+     */
+    private static function languageAction(): Action
+    {
+        $label = fn (?string $l): string => __('propietarios.languages.'.($l ?: 'es'));
+
+        return Action::make('preferred_language')->icon('heroicon-m-language')->color('gray')
+            ->label(fn (Party $record): string => __('propietarios.idioma.boton', ['language' => $label(self::profile($record)->preferred_language)]))
+            ->visible(fn (): bool => OwnerProfile::canAccess())
+            ->modalHeading(__('propietarios.fields.preferred_language'))->modalDescription(__('propietarios.idioma.ayuda'))->modalWidth('md')
+            ->fillForm(fn (Party $record): array => ['preferred_language' => self::profile($record)->preferred_language ?: 'es'])
+            ->schema([
+                Select::make('preferred_language')->label(__('propietarios.fields.preferred_language'))->required()->native(false)
+                    ->options(collect(OwnerProfile::LANGUAGES)->mapWithKeys(fn (string $l): array => [$l => $label($l)])->all()),
+            ])
+            ->action(function (array $data, Party $record) use ($label): void {
+                OwnerProfile::for($record)->forceFill(['preferred_language' => $data['preferred_language']])->save();
+                $record->unsetRelation('clartoOwnerProfile');
+                Notification::make()->success()->title(__('propietarios.idioma.guardado', ['language' => $label($data['preferred_language'])]))->send();
+            });
     }
 
     private static function contactData(): Tab

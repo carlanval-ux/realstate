@@ -184,6 +184,8 @@ return [
 
     'channels' => ['email' => 'E-posta', 'phone' => 'Telefon', 'whatsapp' => 'WhatsApp', 'sms' => 'SMS', 'post' => 'Posta'],
     'languages' => ['es' => 'İspanyolca', 'ca' => 'Valensiyaca', 'en' => 'İngilizce', 'tr' => 'Türkçe', 'fr' => 'Fransızca', 'de' => 'Almanca'],
+    'idioma' => ['boton' => 'Tercih edilen dil: :language', 'guardado' => 'Tercih edilen dil: :language',
+        'ayuda' => 'Kiralama ve satış için geçerlidir. İmzalanan belge her zaman İspanyolca olandır; dil İngilizce veya Türkçe ise mal sahibine ayrıca yalnızca inceleme amaçlı, kendi dilinde bir nezaket çevirisi e-postayla gönderilir.'],
     'consent_sources' => ['web' => 'Web formu', 'formulario' => 'Mülk sahibi formu (kişisel bağlantı)', 'ghl' => 'GoHighLevel', 'papel' => 'İmzalı kâğıt belge', 'email' => 'E-posta', 'telefono' => 'Telefon (kayıtlı)'],
     'sources' => ['ghl' => 'GoHighLevel portföy kaydı', 'panel' => 'Panelde oluşturuldu'],
 
