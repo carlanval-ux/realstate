@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Auth\GoogleSignIn;
+use App\Models\ProviderSetting;
 use App\Models\User;
+use App\Support\ProviderSettings;
 use Filament\Facades\Filament;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Http\Kernel;
@@ -41,6 +43,15 @@ final class TestGoogleSignIn extends Command
 
     public function handle(): int
     {
+        DB::beginTransaction();
+        try {
+            $this->buttonFollowsSettings();
+        } finally {
+            DB::rollBack();
+            ProviderSettings::apply();
+            GoogleSignIn::syncProvider();
+        }
+
         if (blank(config('services.google.client_id')) || blank(config('services.google.client_secret'))) {
             config(['services.google.client_id' => 'prueba.apps.googleusercontent.com', 'services.google.client_secret' => 'secreto-de-prueba',
                 'socialstream.providers' => [Providers::google('Continuar con Google')]]);
@@ -58,6 +69,40 @@ final class TestGoogleSignIn extends Command
         $this->line(sprintf('RESULT: %d passed, %d failed (Google simulated; database rolled back)', $this->pass, $this->fail));
 
         return $this->fail === 0 ? self::SUCCESS : self::FAILURE;
+    }
+
+    /** 0. The button (login and profile) follows the OAuth client, from the .env or saved in «Proveedores»; never half-configured. */
+    private function buttonFollowsSettings(): void
+    {
+        $server = ['services.google.client_id' => config('services.google.client_id'), 'services.google.client_secret' => config('services.google.client_secret')];
+        $this->check('al arrancar, el botón sigue la configuración efectiva (.env + «Proveedores»)',
+            (Socialstream::providers() !== []) === (filled($server['services.google.client_id']) && filled($server['services.google.client_secret'])));
+        $shown = function (): bool {
+            ProviderSettings::apply();
+            GoogleSignIn::syncProvider();
+
+            return array_column(Socialstream::providers(), 'id') === ['google'];
+        };
+        try {
+            config(['services.google.client_id' => null, 'services.google.client_secret' => null]);
+            ProviderSettings::rememberServerValues();
+            ProviderSetting::query()->where('key', 'like', 'services.google.%')->delete();
+            $this->check('sin cliente OAuth: sin botón de Google', ! $shown());
+
+            ProviderSetting::query()->create(['key' => 'services.google.client_id', 'value' => 'panel.apps.googleusercontent.com']);
+            $this->check('solo el ID de cliente: sin botón', ! $shown());
+
+            ProviderSetting::query()->create(['key' => 'services.google.client_secret', 'value' => 'secreto-panel-ficticio']);
+            $this->check('cliente guardado en «Proveedores» (sin .env): botón visible', $shown() && config('services.google.client_id') === 'panel.apps.googleusercontent.com');
+
+            ProviderSetting::query()->where('key', 'like', 'services.google.%')->delete();
+            config(['services.google.client_id' => 'servidor.apps.googleusercontent.com', 'services.google.client_secret' => 'secreto-servidor-ficticio']);
+            ProviderSettings::rememberServerValues();
+            $this->check('cliente en el .env: botón visible', $shown());
+        } finally {
+            config($server);
+            ProviderSettings::rememberServerValues();
+        }
     }
 
     private function scenarios(): void

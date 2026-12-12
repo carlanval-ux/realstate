@@ -15,6 +15,7 @@ use JoelButcher\Socialstream\Contracts\OAuthFailedResponse;
 use JoelButcher\Socialstream\Contracts\OAuthProviderLinkFailedResponse;
 use JoelButcher\Socialstream\Contracts\SocialstreamResponse;
 use JoelButcher\Socialstream\Events\OAuthFailed;
+use JoelButcher\Socialstream\Providers;
 use JoelButcher\Socialstream\Socialstream;
 use Laravel\Socialite\Contracts\User as ProviderUser;
 
@@ -58,6 +59,16 @@ final class GoogleSignIn extends AuthenticateOAuthCallback
         }
 
         return $this->login(user: $user, account: $account, provider: $provider, providerAccount: $providerAccount);
+    }
+
+    /**
+     * Shows "Continue with Google" (login button, profile linking) only when the OAuth client is configured. Runs after
+     * ProviderSettings::apply(): config/socialstream.php only saw the .env, not the keys saved in «Proveedores».
+     */
+    public static function syncProvider(): void
+    {
+        config(['socialstream.providers' => filled(config('services.google.client_id')) && filled(config('services.google.client_secret'))
+            ? [Providers::google('Continuar con Google')] : []]);
     }
 
     public static function verifiedEmail(ProviderUser $account): bool
