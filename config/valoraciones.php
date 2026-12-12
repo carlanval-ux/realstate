@@ -23,6 +23,10 @@ return [
     'limite_por_ip' => (int) env('VALORACIONES_LIMITE_IP', 20),
     'limite_global' => (int) env('VALORACIONES_LIMITE_GLOBAL', 300),
 
+    // «Valoraciones manuales»: model of the AI proposal (MarketValuationAgent) through the panel's AI provider; empty =
+    // the writing model of «Proveedores externos → IA». E.g. deepseek/deepseek-v4.1-flash (≈0,001 € per valuation).
+    'ia_modelo' => env('VALORACIONES_IA_MODELO'),
+
     'catastro' => [
         'url' => rtrim((string) env('CATASTRO_URL', 'https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero'), '/'),
         // What a visitor's browser calls (Catastro::fromBrowser, /alta «Buscar mi referencia»): Catastro itself, CORS «*».

@@ -234,7 +234,9 @@ return [
     ],
     // Valoraciones automáticas (feat/valoraciones-auto)
     'valoraciones' => [
-        'menu' => 'Valoraciones automáticas',
+        'grupo' => 'Valoraciones',
+        'menu' => 'Automáticas',
+        'manuales' => ['menu' => 'Manuales', 'singular' => 'valoración manual', 'plural' => 'Valoraciones manuales'],
         'singular' => 'valoración automática',
         'plural' => 'Valoraciones automáticas',
         'mensajes' => [

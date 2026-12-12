@@ -91,6 +91,10 @@ final class Retention
         // «Vende en menos de 30 días» (SellerLeads): the same 24 months; after that only GHL keeps the person, as its owner.
         $old = SellerLead::query()->where('created_at', '<', $dataCutoff);
         $n['vendedores_borrados'] = $dryRun ? $old->count() : $old->delete();
+        // «Valoraciones manuales»: owners (names, DNI) and the financial study go 24 months after the last change; the
+        // property, the survey and the figures stay (they hold no personal data).
+        $manual = MarketValuation::query()->where('updated_at', '<', $dataCutoff)->where(fn (Builder $q) => $q->whereNotNull('owners')->orWhereNotNull('finances'));
+        $n['manuales_anonimizadas'] = $dryRun ? $manual->count() : $manual->update(['owners' => null, 'finances' => null]);
 
         return $n;
     }

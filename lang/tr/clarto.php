@@ -234,7 +234,9 @@ return [
     ],
     // Otomatik değerlemeler (feat/valoraciones-auto)
     'valoraciones' => [
-        'menu' => 'Otomatik değerlemeler',
+        'grupo' => 'Değerlemeler',
+        'menu' => 'Otomatik',
+        'manuales' => ['menu' => 'Manuel', 'singular' => 'manuel değerleme', 'plural' => 'Manuel değerlemeler'],
         'singular' => 'otomatik değerleme',
         'plural' => 'Otomatik değerlemeler',
         'mensajes' => [

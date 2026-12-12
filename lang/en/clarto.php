@@ -234,7 +234,9 @@ return [
     ],
     // Automatic valuations (feat/valoraciones-auto)
     'valoraciones' => [
-        'menu' => 'Automatic valuations',
+        'grupo' => 'Valuations',
+        'menu' => 'Automatic',
+        'manuales' => ['menu' => 'Manual', 'singular' => 'manual valuation', 'plural' => 'Manual valuations'],
         'singular' => 'automatic valuation',
         'plural' => 'Automatic valuations',
         'mensajes' => [
