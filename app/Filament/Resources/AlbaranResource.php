@@ -44,7 +44,7 @@ final class AlbaranResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-list';
 
-    protected static ?int $navigationSort = 40;
+    protected static ?int $navigationSort = 20;
 
     protected static ?string $recordTitleAttribute = 'number';
 
@@ -65,7 +65,7 @@ final class AlbaranResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        return __('filament.nav_groups.sales_lettings');
+        return __('albaranes.prefactura');
     }
 
     public static function form(Schema $schema): Schema

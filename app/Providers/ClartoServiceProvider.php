@@ -62,6 +62,30 @@ final class ClartoServiceProvider extends ServiceProvider
             ? $addServiceProviders($this->app->make(\Filament\PanelRegistry::class))
             : $this->app->resolving(\Filament\PanelRegistry::class, $addServiceProviders);
 
+        // «Prefactura» (Notas, Albaranes, Artículos): a menu group right after «Venta y alquiler», and the notes' resource,
+        // added without touching a module (the albaranes resource is registered by the panel itself).
+        $addPrefactura = function (\Filament\PanelRegistry $registry): void {
+            foreach ($registry->all() as $panel) {
+                if ($panel->getId() !== 'admin' || in_array(\App\Filament\Resources\CollectionNoteResource::class, $panel->getResources(), true)) {
+                    continue;
+                }
+                $panel->resources([\App\Filament\Resources\CollectionNoteResource::class]);
+                \Closure::bind(function (): void {
+                    $groups = $this->navigationGroups;
+                    $after = collect($groups)->search(fn ($g): bool => $g instanceof \Filament\Navigation\NavigationGroup && $g->getLabel() === __('filament.nav_groups.sales_lettings'));
+                    array_splice($groups, $after === false ? count($groups) : $after + 1, 0, [\Filament\Navigation\NavigationGroup::make(fn (): string => __('albaranes.prefactura'))]);
+                    $this->navigationGroups = $groups;
+                }, $panel, \Filament\Panel::class)();
+            }
+            foreach (\App\Filament\Resources\CollectionNoteResource::getPages() as $page) {
+                [, $name] = app(\Livewire\Finder\Finder::class)->parseNamespaceAndName($page->getPage());
+                \Livewire\Livewire::component($name, $page->getPage());
+            }
+        };
+        $this->app->resolved(\Filament\PanelRegistry::class)
+            ? $addPrefactura($this->app->make(\Filament\PanelRegistry::class))
+            : $this->app->resolving(\Filament\PanelRegistry::class, $addPrefactura);
+
         // Login recognisable by password managers (App\Filament\Pages\Auth\ClartoLogin) on the staff panels.
         $passwordManagerLogin = function (\Filament\PanelRegistry $registry): void {
             foreach ($registry->all() as $panel) {
@@ -234,7 +258,7 @@ final class ClartoServiceProvider extends ServiceProvider
         $this->app->register(\App\Providers\ClartoRentalsServiceProvider::class);
         // ── fin Alquileres ──
 
-        // «Albaranes» tab on the owner 360 page (Propietarios), when that page is present.
+        // «Prefactura» tab (notes and albaranes) on the owner 360 page (Propietarios), when that page is present.
         if (class_exists(\App\Owners\OwnerProfileSections::class)) {
             \App\Owners\OwnerProfileSections::register('albaranes', fn () => \App\Filament\AlbaranTabs::owner(), sort: 70);
         }
@@ -293,7 +317,7 @@ final class ClartoServiceProvider extends ServiceProvider
         }
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CheckPropertyTextLanguages::class, CompareAiModels::class, TestPisosConnector::class, TestGoogleSignIn::class, UserAccess::class, \App\Console\Commands\TestGhlHandoff::class, \App\Console\Commands\TestOwnerProfiles::class, \App\Console\Commands\TestOwnerRent::class, \App\Console\Commands\TestOwnerForm::class, \App\Console\Commands\TestAlbaranes::class, \App\Console\Commands\TestTarmioTasks::class, \App\Console\Commands\TestWhatsApp::class, \App\Console\Commands\TestSigning::class, \App\Console\Commands\CheckDocuseal::class, \App\Console\Commands\TestCommunications::class, \App\Console\Commands\TestProviderSettings::class]);
+            $this->commands([CheckPropertyTextLanguages::class, CompareAiModels::class, TestPisosConnector::class, TestGoogleSignIn::class, UserAccess::class, \App\Console\Commands\TestGhlHandoff::class, \App\Console\Commands\TestOwnerProfiles::class, \App\Console\Commands\TestOwnerRent::class, \App\Console\Commands\TestOwnerForm::class, \App\Console\Commands\TestAlbaranes::class, \App\Console\Commands\TestCollectionNotes::class, \App\Console\Commands\TestTarmioTasks::class, \App\Console\Commands\TestWhatsApp::class, \App\Console\Commands\TestSigning::class, \App\Console\Commands\CheckDocuseal::class, \App\Console\Commands\TestCommunications::class, \App\Console\Commands\TestProviderSettings::class]);
             $this->commands([\App\Console\Commands\TestImprovementRequests::class]); // Solicitud de mejoras
             $this->commands([\App\Console\Commands\ReconcileSignatures::class, \App\Console\Commands\ReviewMunicipalities::class]); // Firmas: seguimiento; municipios INE (solo lectura)
             $this->commands([\App\Console\Commands\TranslateListings::class, \App\Console\Commands\RewriteListings::class]); // Anuncios en es · en · tr · va

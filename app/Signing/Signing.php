@@ -621,6 +621,15 @@ final class Signing
         } catch (Throwable $e) {
             report($e);
         }
+        try {
+            // A signed owner mandate: its expected charge («Prefactura → Notas»), once per document.
+            $note = \App\Albaranes\CollectionNote::fromSignature($request);
+            if ($note?->wasRecentlyCreated && $note->base_amount === null) {
+                \App\Filament\Resources\CollectionNoteResource::notifyMissingAmount($note);
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**

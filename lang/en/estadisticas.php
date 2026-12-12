@@ -36,12 +36,16 @@ return [
         'honorarios' => ['titulo' => 'Fees charged', 'ayuda' => 'Owner + buyer or tenant, before VAT, minus refunds'],
         'respuesta_correo' => ['titulo' => 'E-mail response time', 'ayuda' => 'Average until the first reply from the panel'],
         'correos_respondidos' => ['titulo' => 'E-mails answered', 'ayuda' => 'Of those received, answered from the panel'],
+        'cobros_previstos' => ['titulo' => 'Expected charges', 'ayuda' => 'Notes still expected, before VAT (those without amount add nothing)'],
+        'cobros_convertidos' => ['titulo' => 'Charges turned into albaranes', 'ayuda' => 'Notes converted into an albarán in the period, before VAT'],
+        'cobros_perdidos' => ['titulo' => 'Lost charges', 'ayuda' => 'Notes marked as lost in the period, before VAT'],
     ],
 
     'sin_datos' => [
         'general' => 'No data in the period',
         'cierre' => 'No closing recorded in the period',
         'correo' => 'No e-mail received in the period',
+        'notas' => 'No collection note in the period',
     ],
     'no_aplica_correo' => 'Not applicable: e-mails do not depend on the property',
 
@@ -51,6 +55,7 @@ return [
         'por_colaborador' => 'By collaborator',
         'honorarios_responsible' => 'Fees by responsible person (€)',
         'honorarios_collaborator' => 'Fees by collaborator (€)',
+        'cobros_responsible' => 'Charges by responsible person (€, before VAT)',
     ],
 
     'cierre' => [

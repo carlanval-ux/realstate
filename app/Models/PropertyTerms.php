@@ -39,7 +39,7 @@ final class PropertyTerms extends Model
 
     protected function casts(): array
     {
-        return ['rent_fixed' => 'decimal:2', 'rent_min' => 'decimal:2', 'rent_max' => 'decimal:2', 'sale_months' => 'integer',
+        return ['rent_fixed' => 'decimal:2', 'rent_fee' => 'decimal:2', 'rent_min' => 'decimal:2', 'rent_max' => 'decimal:2', 'sale_months' => 'integer',
             'sale_commission_pct' => 'decimal:2', 'sale_price' => 'decimal:2'];
     }
 
@@ -117,6 +117,19 @@ final class PropertyTerms extends Model
         return match (true) {
             $rent['renta_fija'] !== null => $rent['renta_fija'].': '.$euros($rent['renta_mensual']),
             $rent['renta_negociable'] !== null => $rent['renta_negociable'].': '.$euros($rent['renta_minima']).' – '.$euros($rent['renta_maxima']),
+            default => null,
+        };
+    }
+
+    /**
+     * «Honorarios del encargo de alquiler» before VAT: the amount set by hand when this mandate differs, else one month of
+     * the fixed rent (encargo de alquiler, clause 2.2). Null with a negotiable or missing rent and no amount set.
+     */
+    public function rentFee(): ?string
+    {
+        return match (true) {
+            is_numeric($this->rent_fee) => number_format((float) $this->rent_fee, 2, '.', ''),
+            $this->rent_mode === 'fija' && is_numeric($this->rent_fixed) => number_format((float) $this->rent_fixed, 2, '.', ''),
             default => null,
         };
     }

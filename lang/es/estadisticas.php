@@ -36,12 +36,16 @@ return [
         'honorarios' => ['titulo' => 'Honorarios cobrados', 'ayuda' => 'Propiedad + comprador o inquilino, sin IVA, menos devoluciones'],
         'respuesta_correo' => ['titulo' => 'Respuesta a correos', 'ayuda' => 'Media hasta la primera respuesta desde el panel'],
         'correos_respondidos' => ['titulo' => 'Correos respondidos', 'ayuda' => 'De los recibidos, respondidos desde el panel'],
+        'cobros_previstos' => ['titulo' => 'Cobros previstos', 'ayuda' => 'Notas aún previstas, sin IVA (las que no tienen importe no suman)'],
+        'cobros_convertidos' => ['titulo' => 'Cobros pasados a albarán', 'ayuda' => 'Notas convertidas en albarán en el periodo, sin IVA'],
+        'cobros_perdidos' => ['titulo' => 'Cobros perdidos', 'ayuda' => 'Notas dadas por perdidas en el periodo, sin IVA'],
     ],
 
     'sin_datos' => [
         'general' => 'Sin datos en el periodo',
         'cierre' => 'Ningún cierre registrado en el periodo',
         'correo' => 'Ningún correo recibido en el periodo',
+        'notas' => 'Ninguna nota de cobro en el periodo',
     ],
     'no_aplica_correo' => 'No aplica: los correos no dependen del inmueble',
 
@@ -51,6 +55,7 @@ return [
         'por_colaborador' => 'Por colaborador',
         'honorarios_responsible' => 'Honorarios por persona responsable (€)',
         'honorarios_collaborator' => 'Honorarios por colaborador (€)',
+        'cobros_responsible' => 'Cobros por persona responsable (€, sin IVA)',
     ],
 
     'cierre' => [

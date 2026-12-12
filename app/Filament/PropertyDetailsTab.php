@@ -96,7 +96,7 @@ final class PropertyDetailsTab
             Select::make('rent_mode')->label(__('propietarios.fields.rent_mode'))->live()->visible(fn (Get $get): bool => ! $sale($get))
                 ->options(array_combine(PropertyTerms::RENT_MODES, array_map(fn (string $m): string => __('propietarios.rent_modes.'.$m), PropertyTerms::RENT_MODES)))
                 ->helperText(__('propietarios.rent_mode_help'))->columnSpan(2),
-            $euros('rent_fixed', 'propietarios.fields.rent_fixed', 'fija'),
+            $euros('rent_fixed', 'propietarios.fields.rent_fixed', 'fija')->live(onBlur: true),
             $euros('rent_min', 'propietarios.fields.rent_min', 'negociable')
                 ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
                     if (is_numeric($value) && is_numeric($get('rent_max')) && (float) $value > (float) $get('rent_max')) {
@@ -104,6 +104,11 @@ final class PropertyDetailsTab
                     }
                 }),
             $euros('rent_max', 'propietarios.fields.rent_max', 'negociable'),
+            // Empty = one month of the fixed rent (shown as the placeholder); an amount only when this mandate differs.
+            TextInput::make('rent_fee')->label(__('propietarios.fields.rent_fee'))->numeric()->minValue(0)->maxValue(99999999)->suffix('€')
+                ->placeholder(fn (Get $get): string => $mode($get) === 'fija' && is_numeric($get('rent_fixed'))
+                    ? __('propietarios.rent_fee_auto', ['amount' => number_format((float) $get('rent_fixed'), 2, ',', '.')]) : __('propietarios.rent_fee_month'))
+                ->helperText(__('propietarios.rent_fee_help'))->visible(fn (Get $get): bool => ! $sale($get))->columnSpan(2),
             TextInput::make('expenses_included')->label(__('propietarios.fields.expenses_included'))->maxLength(500)->columnSpanFull()->visible(fn (Get $get): bool => ! $sale($get)),
             Fieldset::make(__('propietarios.sale_settings'))->columns(3)->columnSpanFull()->visible($sale)->schema([
                 Select::make('sale_mandate')->label(__('propietarios.fields.sale_mandate'))

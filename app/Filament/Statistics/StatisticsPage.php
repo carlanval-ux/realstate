@@ -6,6 +6,7 @@ namespace App\Filament\Statistics;
 
 use App\Filament\Statistics\Widgets\ByCollaboratorChart;
 use App\Filament\Statistics\Widgets\ByResponsibleChart;
+use App\Filament\Statistics\Widgets\CollectionsChart;
 use App\Filament\Statistics\Widgets\FeesChart;
 use App\Filament\Statistics\Widgets\KpiOverview;
 use App\Filament\Statistics\Widgets\MonthlyChart;
@@ -86,7 +87,7 @@ final class StatisticsPage extends Dashboard
     public function getWidgets(): array
     {
         return [KpiOverview::class, MonthlyChart::class, ByResponsibleChart::class, ByCollaboratorChart::class,
-            FeesChart::make(['by' => 'responsible']), FeesChart::make(['by' => 'collaborator']), PendingKpis::class];
+            FeesChart::make(['by' => 'responsible']), FeesChart::make(['by' => 'collaborator']), CollectionsChart::class, PendingKpis::class];
     }
 
     /** @return array<string, int> */

@@ -53,12 +53,19 @@ final class Kpis
         'honorarios' => ['unit' => 'eur', 'icon' => 'heroicon-o-banknotes', 'color' => 'success'],
         'respuesta_correo' => ['unit' => 'horas', 'icon' => 'heroicon-o-envelope-open', 'color' => 'info'],
         'correos_respondidos' => ['unit' => 'pct', 'icon' => 'heroicon-o-envelope', 'color' => 'info'],
+        'cobros_previstos' => ['unit' => 'eur', 'icon' => 'heroicon-o-banknotes', 'color' => 'warning'],
+        'cobros_convertidos' => ['unit' => 'eur', 'icon' => 'heroicon-o-clipboard-document-check', 'color' => 'success'],
+        'cobros_perdidos' => ['unit' => 'eur', 'icon' => 'heroicon-o-x-circle', 'color' => 'danger'],
     ];
+
+    /** «Prefactura → Notas»: € before VAT of the notes still expected, converted into an albarán and lost (App\Albaranes\CollectionNote). */
+    public const COLLECTIONS = ['cobros_previstos', 'cobros_convertidos', 'cobros_perdidos'];
 
     /** @var array<string, string> chart colour per counting KPI (CLARTO orange first) */
     public const CHART_COLORS = [
         'altas' => '#f97316', 'aportados' => '#0ea5e9', 'exclusiva' => '#a855f7', 'encargos' => '#64748b',
         'arras' => '#14b8a6', 'vendidos' => '#16a34a', 'alquilados' => '#eab308', 'honorarios' => '#f97316',
+        'cobros_previstos' => '#f59e0b', 'cobros_convertidos' => '#16a34a', 'cobros_perdidos' => '#dc2626',
     ];
 
     /** KPIs the panel cannot calculate yet (what is missing and how to record it: lang estadisticas.pendientes). */
@@ -94,6 +101,10 @@ final class Kpis
         $values['precio_cierre'] = self::average($events->where('kpi', 'cierre')->pluck('amount')->all());
         $fees = $events->where('kpi', 'honorarios');
         $values['honorarios'] = $fees->isEmpty() ? null : round((float) $fees->sum('amount'), 2);
+        foreach (self::COLLECTIONS as $kpi) {
+            $notes = $events->where('kpi', $kpi);
+            $values[$kpi] = $notes->isEmpty() ? null : round((float) $notes->sum('amount'), 2);
+        }
         $mail = self::mailResponses($f);
         $values['respuesta_correo'] = $mail === null ? null : self::average($mail->pluck('hours')->filter(fn ($h) => $h !== null)->all());
         $values['correos_respondidos'] = $mail === null || $mail->isEmpty() ? null
@@ -141,6 +152,10 @@ final class Kpis
         $isMail = in_array($kpi, ['respuesta_correo', 'correos_respondidos'], true);
         if ($isMail && ($f->collaboratorId !== null || $f->operation !== null || $f->cityId !== null || $f->type !== null)) {
             return __('estadisticas.no_aplica_correo');
+        }
+
+        if (in_array($kpi, self::COLLECTIONS, true)) {
+            return __('estadisticas.sin_datos.notas');
         }
 
         return __('estadisticas.sin_datos.'.(in_array($kpi, ['tiempo_arras', 'tiempo_venta', 'tiempo_alquiler', 'precio_cierre', 'honorarios'], true) ? 'cierre' : ($isMail ? 'correo' : 'general')));
@@ -304,6 +319,11 @@ final class Kpis
                 $add('cierre', $c['completion_on'], $c['property_id'], amount: round(100 * ($c['final_price'] / $c['listed_price'] - 1), 2));
             }
         }
+        // Notes of the Prefactura: expected (still open) on their date, converted on the day they became an albarán (its
+        // amount), lost on the date given. A note without a property belongs to its client's responsible.
+        foreach (self::notes($f->teamId) as $n) {
+            $add($n['kpi'], $n['date'], $n['property_id'], $n['responsible'], $n['amount']);
+        }
 
         return $events->filter(fn (array $e) => self::matches($e, $f, $properties))->values();
     }
@@ -444,6 +464,31 @@ final class Kpis
     }
 
     /**
+     * «Notas» de cobro as events: kpi (one of COLLECTIONS by status), date, property, the client's responsible (used only
+     * without a property) and € before VAT (a converted note counts its albarán's amount; a note without amount, 0).
+     *
+     * @return Collection<int, array{kpi: string, date: ?string, property_id: ?int, responsible: ?int, amount: float}>
+     */
+    private static function notes(int $teamId): Collection
+    {
+        $partyResponsible = [];
+        $responsible = function (int $partyId) use (&$partyResponsible, $teamId): ?int {
+            return $partyResponsible[$partyId] ??= \App\Owners\Responsible::forParty(\Liberu\RealEstate\Parties\Models\Party::query()->find($partyId), $teamId)?->getKey();
+        };
+
+        return DB::table('clarto_collection_notes as n')->leftJoin('clarto_albaranes as a', 'a.id', '=', 'n.albaran_id')
+            ->where('n.team_id', $teamId)->orderBy('n.id')
+            ->get(['n.status', 'n.issued_on', 'n.converted_at', 'n.lost_on', 'n.property_id', 'n.party_id', 'n.base_amount', 'a.total as albaran_total'])
+            ->map(fn ($n) => [
+                'kpi' => match ($n->status) { 'convertida' => 'cobros_convertidos', 'perdida' => 'cobros_perdidos', default => 'cobros_previstos' },
+                'date' => match ($n->status) { 'convertida' => $n->converted_at, 'perdida' => $n->lost_on, default => $n->issued_on },
+                'property_id' => $n->property_id === null ? null : (int) $n->property_id,
+                'responsible' => $n->property_id === null ? $responsible((int) $n->party_id) : null,
+                'amount' => (float) ($n->status === 'convertida' && $n->albaran_total !== null ? $n->albaran_total : $n->base_amount),
+            ]);
+    }
+
+    /**
      * When each property changed to one of $statuses (the panel's status actions write this history) and stayed there:
      * a change that was undone later (back to «Disponible», say) does not count.
      *
@@ -515,13 +560,14 @@ final class Kpis
 
     /**
      * @param  Collection<int, array<string, mixed>>  $events
-     * @return array<string, array<string, int|float>> name => counting KPI => count, plus «honorarios» => € net
+     * @return array<string, array<string, int|float>> name => counting KPI => count, plus «honorarios» and COLLECTIONS => €
      */
     private static function grouped(Collection $events, string $by, \Closure $name): array
     {
         return $events->filter(fn (array $e) => $e[$by] !== null)->groupBy($by)
             ->mapWithKeys(fn (Collection $group, $id) => [$name((int) $id) => collect(self::COUNTERS)->mapWithKeys(fn (string $kpi) => [$kpi => $group->where('kpi', $kpi)->count()])->all()
-                + ['honorarios' => round((float) $group->where('kpi', 'honorarios')->sum('amount'), 2)]])
+                + ['honorarios' => round((float) $group->where('kpi', 'honorarios')->sum('amount'), 2)]
+                + collect(self::COLLECTIONS)->mapWithKeys(fn (string $kpi) => [$kpi => round((float) $group->where('kpi', $kpi)->sum('amount'), 2)])->all()])
             ->sortKeys()->all();
     }
 
