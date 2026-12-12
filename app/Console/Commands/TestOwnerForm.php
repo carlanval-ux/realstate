@@ -288,6 +288,9 @@ final class TestOwnerForm extends Command
         config(['services.google_places.key' => null]);
         $this->check('Google Places: solo con GOOGLE_PLACES_KEY (CSP con places.googleapis.com y el script); sin clave, la página como antes',
             str_contains((string) $withKey->headers->get('Content-Security-Policy'), "connect-src 'self' https://ovc.catastro.meh.es https://places.googleapis.com;") && str_contains((string) $withKey->getContent(), 'places:autocomplete')
+            // our own list under the field (a <datalist> was invisible), keyboard and screen readers, Google's attribution
+            && str_contains((string) $withKey->getContent(), "setAttribute('role', 'listbox')") && str_contains((string) $withKey->getContent(), 'aria-activedescendant')
+            && str_contains((string) $withKey->getContent(), "'Google Maps'") && ! str_contains((string) $withKey->getContent(), "setAttribute('list', id)")
             && str_contains((string) $withKey->getContent(), '"clave-ficticia-places"') && ! str_contains($pages['es'], 'places:autocomplete') && ! str_contains($pages['es'], 'googleapis')
             && collect(['property', 'fiscal', 'registered'])->every(fn (string $p): bool => str_contains($pages['es'], 'id="'.$p.'_address"') && str_contains($pages['es'], '"ine":"'.$p.'_city_ine"')),
             (string) $withKey->headers->get('Content-Security-Policy'));
