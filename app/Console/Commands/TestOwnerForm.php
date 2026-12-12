@@ -95,7 +95,8 @@ final class TestOwnerForm extends Command
         } finally {
             DB::rollBack();
         }
-        $out = Http::recorded()->reject(fn (array $p): bool => $catastro($p[0]));
+        // waha.prueba: the fake WAHA of the sale notice (scenario «venta»), never a real line.
+        $out = Http::recorded()->reject(fn (array $p): bool => $catastro($p[0]) || parse_url($p[0]->url(), PHP_URL_HOST) === 'waha.prueba');
         $this->check('ninguna llamada HTTP salió fuera (todo simulado; el Catastro, con respuestas grabadas)', $out->isEmpty(), (string) $out->map(fn ($p) => $p[0]->url())->implode(', '));
 
         $this->line(sprintf('RESULT: %d passed, %d failed (signing, SMS and e-mail simulated; database rolled back)', $this->pass, $this->fail));
@@ -402,6 +403,98 @@ final class TestOwnerForm extends Command
         $this->companies($team, $user, $companyTemplate, $notices);
         $this->rgpdDocument($team, $user);
         $this->contractsAndKeys($team, $user);
+        $this->sale($team, $user);
+    }
+
+    /**
+     * «Alta de propietario para venta»: the same link and page with operation «venta», from the owner file and as a
+     * registration link. Only the owner, the property's location (Places, INE, Catastro) and the account: no type, rent,
+     * expenses or notes, and no contract on sending. The property is created for sale and the sales manager (Susel,
+     * config clarto.responsable_venta) gets a WhatsApp with its link through the company line (a fake WAHA here).
+     */
+    private function sale(Team $team, User $user): void
+    {
+        $manager = $this->superAdmin($team);
+        config(['clarto.responsable_venta' => $manager->getKey(), 'whatsapp.url' => 'https://waha.prueba']);
+        \App\WeeklyReport\WeeklySettings::forTeam($team->getKey())->fill(['partners' => [['user_id' => $manager->getKey(), 'whatsapp' => '+34 600 000 190']]])->save();
+        \App\Models\WhatsAppLine::forTeam($team->getKey())->forceFill(['status' => \App\Models\WhatsAppLine::WORKING])->save();
+        $whatsAppOn = \App\Modules\ClartoModules::refusal(\App\Modules\ClartoModules::WHATSAPP) === null;
+
+        $owner = app(CreateParty::class)->handle($team->getKey(), (int) $user->getKey(), ['type' => 'vendor', 'name' => 'Marta Ficticia', 'email' => 'marta.ficticia@example.com', 'phone' => '+34 600 000 191']);
+        $sent = OwnerIntakeAction::send($owner, ['operation' => 'venta', 'channel' => 'email', 'to' => 'marta.ficticia@example.com', 'subject' => __('propietarios.formulario.venta.asunto'),
+            'body' => __('propietarios.formulario.venta.mensaje', ['name' => 'Marta']), 'key' => (string) Str::uuid()], (int) $user->getKey());
+        $intake = OwnerIntake::query()->where('party_id', $owner->getKey())->latest('id')->first();
+        $mail = Communication::query()->where('party_id', $owner->getKey())->latest('id')->first();
+        $path = preg_match('#https://panel\.prueba(/alta/[A-Z0-9]+)#', (string) $mail?->body, $m) ? $m[1] : '/alta/X';
+        $this->check('venta: enlace de alta de venta enviado (mismo /alta/ y mismo sistema de enlaces)', $sent && $intake?->operation === 'venta' && $intake->isSale()
+            && OwnerIntake::resolve(substr($path, 6))['intake']?->is($intake) && str_contains((string) $mail->body, 'la venta de tu inmueble'), (string) $mail?->body);
+
+        $page = (string) $this->http('GET', $path)->getContent();
+        $token = preg_match('/name="_token" value="([^"]+)"/', $page, $m) ? $m[1] : '';
+        $this->check('venta: la página pide solo datos del cliente, ubicación del inmueble y cuenta (sin tipo, renta, gastos ni notas)',
+            str_contains($page, e(__('propietarios.formulario.venta.titulo'))) && str_contains($page, 'name="person_type"') && str_contains($page, 'name="tax_id"')
+            && str_contains($page, 'id="property_address"') && str_contains($page, 'name="property_city_ine"') && str_contains($page, 'id="buscar-rc"') && str_contains($page, 'name="iban"')
+            && str_contains($page, e(__('propietarios.formulario.venta.privacidad_resumen'))) && ! str_contains($page, 'name="property_type"') && ! str_contains($page, 'name="rent_mode"')
+            && ! str_contains($page, 'name="expenses_included"') && ! str_contains($page, 'name="notes"') && ! str_contains($page, 'name="sale_price"'));
+        $this->check('venta: dirección del inmueble con Google Places (desplegable propio) y municipio INE, como en alquiler', collect(['property', 'fiscal'])
+            ->every(fn (string $p): bool => str_contains($page, 'id="'.$p.'_address"') && str_contains($page, '"ine":"'.$p.'_city_ine"')));
+        $this->check('venta: la página en inglés y turco también es la de venta', str_contains((string) $this->http('GET', $path.'?lang=en')->getContent(), e(trans('propietarios.formulario.venta.titulo', [], 'en')))
+            && str_contains((string) $this->http('GET', $path.'?lang=tr')->getContent(), e(trans('propietarios.formulario.venta.titulo', [], 'tr'))));
+
+        $valid = ['person_type' => 'fisica', 'tax_id_type' => 'nif', 'tax_id' => '33333333P', 'first_name' => 'Marta', 'last_name' => 'Ficticia', 'second_last_name' => 'Venta',
+            'phone' => '+34 600 000 191', 'email' => 'marta.ficticia@example.com',
+            'fiscal_address' => 'Calle Ficticia Venta 1', 'fiscal_postal_code' => '46500', 'fiscal_city' => 'Sagunto', 'fiscal_country' => 'ES',
+            'property_address' => 'Calle Ficticia Venta 7, 2.º', 'property_postal_code' => '46520', 'property_city' => 'Puerto de Sagunto',
+            'cadastral_reference' => '9872023 VH5797S 0001 WX', 'iban' => self::IBAN_2, 'privacy' => '1', '_token' => $token];
+        $this->check('venta: sin cuenta bancaria no se guarda', $this->http('POST', $path, ['iban' => ''] + $valid)->getStatusCode() === 422 && $intake->refresh()->used_at === null);
+        $notices = fn (User $u): int => DB::table('notifications')->where('notifiable_id', $u->getKey())->count();
+        $before = $notices($manager);
+        $faked = Http::recorded()->count();
+        // What the agency sets, if someone sends it anyway, is ignored.
+        $r = $this->http('POST', $path, $valid + ['rent_mode' => 'fija', 'rent_fixed' => '999', 'expenses_included' => 'X', 'property_type' => 'land', 'notes' => 'X']);
+        $intake->refresh();
+        $property = $intake->property()->first();
+        $terms = PropertyTerms::query()->where('property_id', $property?->getKey())->first();
+        $deal = $property?->deal_type;
+        $profile = OwnerProfile::query()->where('party_id', $owner->getKey())->first();
+        $this->check('venta: enviado, gracias con el texto de venta', $r->getStatusCode() === 200 && str_contains((string) $r->getContent(), e(__('propietarios.formulario.venta.gracias_texto'))),
+            mb_substr(strip_tags((string) $r->getContent()), 0, 400));
+        $this->check('venta: ficha del propietario actualizada (nombre, documento, cuenta cifrada) y consentimiento con el texto de venta', $owner->fresh()->name === 'Marta Ficticia Venta'
+            && $profile?->tax_id === '33333333P' && $profile->iban === self::IBAN_2 && $profile->privacy_consent_at !== null
+            && ($intake->consent['notice'] ?? null) === trans('propietarios.formulario.venta.privacidad_resumen', [], 'es') && ! array_key_exists('rent_mode', (array) $intake->answers));
+        $this->check('venta: ficha del inmueble precreada en venta, municipio INE y referencia catastral; sin renta ni gastos', $property !== null
+            && ($deal instanceof \BackedEnum ? $deal->value : $deal) === 'sale' && $property->address === 'Calle Ficticia Venta 7, 2.º' && $property->city?->ine_code === '46220'
+            && $terms?->cadastral_reference === '9872023VH5797S0001WX' && $terms->rent_mode === null && $terms->rent_fixed === null && $terms->expenses_included === null
+            && $terms->sale_price === null && $terms->sale_commission_pct === null, json_encode([$deal, $property?->address, $property?->city?->ine_code, $terms?->toArray()], JSON_UNESCAPED_UNICODE));
+        $this->check('venta: no se envía contrato; queda pendiente de la agencia', $intake->outcome === 'pendiente_agencia' && $intake->signature_request_id === null
+            && SignatureRequest::query()->where('party_id', $owner->getKey())->doesntExist(), (string) $intake->outcome.' '.$intake->outcome_detail);
+        $url = \App\Collaborators\Collaborations::propertyUrl($property);
+        $wa = Communication::query()->where('channel', 'whatsapp')->where('phone', '+34600000190')->latest('id')->first();
+        $waha = Http::recorded()->slice($faked)->first(fn (array $p): bool => parse_url($p[0]->url(), PHP_URL_HOST) === 'waha.prueba' && str_ends_with($p[0]->url(), '/api/sendText'));
+        $this->check('venta: WhatsApp a Susel (responsable de ventas) por la línea de la empresa, con el inmueble y el enlace a su ficha', $whatsAppOn
+            && $wa?->status === 'enviado' && str_contains((string) $wa->body, $url) && str_contains((string) $wa->body, 'Marta Ficticia Venta') && str_contains((string) $wa->body, $property->reference())
+            && ($waha[0]['chatId'] ?? null) === '34600000190@c.us' && $intake->outcome_detail === null, json_encode([$whatsAppOn, $wa?->only(['status', 'error', 'body']), $intake->outcome_detail], JSON_UNESCAPED_UNICODE));
+        $this->check('venta: aviso también en el panel a Susel, con «Abrir el inmueble»', $notices($manager) === $before + 1
+            && str_contains((string) DB::table('notifications')->where('notifiable_id', $manager->getKey())->latest('created_at')->value('data'), __('propietarios.formulario.venta.abrir_inmueble')));
+
+        // «Link de registro» for a sale, from the owners list; Susel without a WhatsApp number: the panel notice says so.
+        \App\WeeklyReport\WeeklySettings::forTeam($team->getKey())->fill(['partners' => []])->save();
+        $list = Livewire::test(ListOwners::class)->call('mountAction', 'registrationLink')->set('mountedActions.0.data.operation', 'venta')->call('callMountedAction');
+        $mounted = collect((array) $list->get('mountedActions'))->last();
+        $regPath = (string) parse_url((string) ($mounted['arguments']['url'] ?? ''), PHP_URL_PATH);
+        $reg = OwnerIntake::query()->latest('id')->first();
+        $this->check('venta: «Link de registro» de venta (sin propietario aún) y mensaje de WhatsApp de venta', $reg?->operation === 'venta' && $reg->party_id === null
+            && ($mounted['arguments']['operation'] ?? null) === 'venta' && str_starts_with($regPath, '/alta/'), json_encode($mounted));
+        $regPage = (string) $this->http('GET', $regPath)->getContent();
+        $regToken = preg_match('/name="_token" value="([^"]+)"/', $regPage, $m) ? $m[1] : '';
+        $r = $this->http('POST', $regPath, ['tax_id' => '44444444A', 'first_name' => 'Nuria', 'email' => 'nuria.ficticia@example.com', 'phone' => '+34 600 000 192', '_token' => $regToken] + $valid);
+        $reg->refresh();
+        $newOwner = $reg->party()->first();
+        $this->check('venta: con el link de registro se crea el propietario (pendiente de revisar) y el inmueble en venta', $r->getStatusCode() === 200 && $newOwner?->name === 'Nuria Ficticia Venta'
+            && in_array(__('propietarios.formulario.etiqueta_revisar'), (array) OwnerProfile::query()->where('party_id', $newOwner->getKey())->first()?->tags, true)
+            && ($reg->property()->first()?->deal_type?->value ?? null) === 'sale' && $reg->outcome === 'pendiente_agencia', (string) $reg->outcome);
+        $this->check('venta: sin número de Susel no hay WhatsApp y el aviso del panel lo dice', $reg->outcome_detail === __('propietarios.formulario.venta.sin_whatsapp', ['name' => $manager->name])
+            && Communication::query()->where('channel', 'whatsapp')->where('phone', '+34600000190')->count() === 1, (string) $reg->outcome_detail);
     }
 
     /**

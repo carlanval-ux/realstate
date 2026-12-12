@@ -45,4 +45,8 @@ return [
         'aviso' => 'Este mensaje y sus anexos son confidenciales y van dirigidos exclusivamente a su destinatario. Si lo has recibido por error, avísanos respondiendo a este correo y bórralo. Información sobre protección de datos:',
         'privacidad' => 'https://clarto.es/privacidad',
     ],
+
+    // Responsable del departamento de ventas (id o correo de un usuario del panel): recibe por WhatsApp el aviso de cada
+    // «alta de propietario para venta» (OwnerIntakes). Su número es el de «Informe semanal → Socios». Vacío: el dueño del equipo.
+    'responsable_venta' => env('CLARTO_RESPONSABLE_VENTA', 6),   // 6 = Susel
 ];

@@ -29,6 +29,9 @@ final class OwnerIntake extends Model
     /** How long a page of the form can be sent after opening it (its anti-CSRF token). */
     private const TOKEN_HOURS = 24;
 
+    /** «alquiler»: rental mandate, the owner also gives rent and expenses and gets the contract to sign. «venta»: sale, only owner, location and account; the agency does the rest. */
+    public const OPERATIONS = ['alquiler', 'venta'];
+
     /** Languages the page is shown in (the contract signed is always the Spanish one). */
     public const LOCALES = ['es', 'en', 'tr'];
 
@@ -60,6 +63,11 @@ final class OwnerIntake extends Model
         return $this->belongsTo(Instruction::class);
     }
 
+    public function isSale(): bool
+    {
+        return $this->operation === 'venta';
+    }
+
     /** A «Link de registro»: no owner yet, the file is created when the form is sent. */
     public function isRegistration(): bool
     {
@@ -71,7 +79,7 @@ final class OwnerIntake extends Model
      *
      * @return array{0: self, 1: string} the intake and its URL
      */
-    public static function issue(?Party $owner, ?Property $property, ?int $userId, ?string $channel = null, int|string|null $teamId = null, ?string $sentTo = null): array
+    public static function issue(?Party $owner, ?Property $property, ?int $userId, ?string $channel = null, int|string|null $teamId = null, ?string $sentTo = null, string $operation = 'alquiler'): array
     {
         $instruction = $owner && $property ? Instruction::query()->where('property_id', $property->getKey())->where('party_id', $owner->getKey())->latest('id')->first() : null;
         do {
@@ -79,6 +87,7 @@ final class OwnerIntake extends Model
         } while (self::query()->where('code_hash', self::hash($code))->exists());
         $intake = self::query()->create([
             'team_id' => $owner?->team_id ?? $teamId, 'party_id' => $owner?->getKey(), 'property_id' => $property?->getKey(), 'instruction_id' => $instruction?->getKey(),
+            'operation' => in_array($operation, self::OPERATIONS, true) ? $operation : 'alquiler',
             'code_hash' => self::hash($code), 'channel' => $channel, 'sent_to' => self::mask($sentTo), 'sent_by' => $userId, 'expires_at' => now()->addDays(self::DAYS),
         ]);
 
