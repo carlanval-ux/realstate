@@ -121,6 +121,10 @@ final class ClartoServiceProvider extends ServiceProvider
         // ── Informe semanal de socios (feat/informe-semanal) ── see ClartoWeeklyReportServiceProvider.
         $this->app->register(\App\Providers\ClartoWeeklyReportServiceProvider::class);
         // ── fin Informe semanal de socios ──
+
+        // ── Estadísticas y KPIs (feat/estadisticas-kpis) ── see ClartoStatisticsServiceProvider.
+        $this->app->register(\App\Providers\ClartoStatisticsServiceProvider::class);
+        // ── fin Estadísticas y KPIs ──
     }
 
     public function boot(): void
