@@ -155,9 +155,21 @@ final class TestStatistics extends Command
             json_encode([Property::query()->find($p1)?->getRawOriginal('status'), $back]));
         $this->check('arras perdidas: el intento queda guardado y deja de ser el cierre en curso', DealClosing::current(Property::query()->findOrFail($p1)) === null
             && DealClosing::query()->whereKey($first->getKey())->value('forfeited_on') !== null);
+        // Clause 2.3, resale: CLARTO kept 3.000 € of the owner's 6.000 €, so the next sale charges the owner 3.000 € (the buyer's fees are not touched).
+        $p1Model = Property::query()->findOrFail($p1);
+        $this->same('reventa: honorarios de la propiedad 6.000 − 3.000 ya conservados = 3.000 por cobrar', ['full' => 6000.0, 'kept' => 3000.0, 'due' => 3000.0],
+            DealClosing::resaleOwnerFee($p1Model));
+        $this->same('reventa: lo que se propone cobrar a la propiedad (para «Pasar a albarán»)', 3000.0, DealClosing::proposedOwnerFee($p1Model));
+        $saleMandate = $template('encargo-venta', false);
+        $sign($saleMandate, 'encargo-venta', 'completada', '2026-02-01 09:00:00', $p1);
+        $this->same('reventa: un encargo de venta firmado antes de las arras perdidas es el mismo encargo: sigue el descuento', 3000.0, DealClosing::resaleOwnerFee($p1Model)['due'] ?? null);
+        $sign($saleMandate, 'encargo-venta-juridica', 'completada', '2026-03-05 09:00:00', $p1);
+        $this->same('reventa: con un encargo de venta nuevo firmado después de las arras perdidas, no hay descuento', null, DealClosing::resaleOwnerFee($p1Model));
+        DB::table('clarto_signature_requests')->where('form_template_id', $saleMandate)->delete();
         $status($p1, 'available', 'under_offer', '2026-03-10 09:00:00');
         $status($p1, 'under_offer', 'sold', '2026-04-10 09:00:00');
-        $closing($p1, DealClosing::SALE, ['deposit_on' => '2026-03-10', 'completion_on' => '2026-04-10', 'final_price' => 95000, 'fee_owner' => 3000, 'fee_buyer' => 2500]);
+        $closing($p1, DealClosing::SALE, ['deposit_on' => '2026-03-10', 'completion_on' => '2026-04-10', 'final_price' => 95000, 'fee_owner' => DealClosing::proposedOwnerFee($p1Model), 'fee_buyer' => 2500]);
+        $this->same('reventa: con la segunda venta en curso, se cobra lo de ese cierre y ya no se propone descuento', [3000.0, null], [DealClosing::proposedOwnerFee($p1Model), DealClosing::resaleOwnerFee($p1Model)]);
         $closing($p3, DealClosing::RENT, ['completion_on' => '2026-02-11', 'listed_price' => 800, 'final_price' => 750, 'fee_owner' => 750, 'fee_buyer' => 375]);
 
         $unit = (int) DB::table('clarto_rent_units')->insertGetId(['team_id' => $teamId, 'property_id' => $p4, 'kind' => 'vivienda', 'name' => "Vivienda {$tag}", 'created_at' => now(), 'updated_at' => now()]);
@@ -292,10 +304,21 @@ final class TestStatistics extends Command
         $this->check('ficha: las arras perdidas quedan con su fecha y la devolución, sin borrar el intento',
             DealClosing::query()->where('property_id', $p7)->whereNotNull('forfeited_on')->where('owner_refund', 3000)->count() === 1
             && str_contains(Livewire::test(EditProperty::class, ['record' => $p7])->html(), 'Arras perdidas el '));
-        Livewire::test(EditProperty::class, ['record' => $p7])->call('mountAction', 'clarto_deal_closing', [], ['schemaComponent' => $key])
-            ->set('mountedActions.0.data.deposit_on', now()->toDateString())->set('mountedActions.0.data.completion_on', now()->toDateString())
-            ->set('mountedActions.0.data.final_price', 190000)->call('callMountedAction');
-        $this->same('ficha: tras unas arras perdidas, el siguiente cierre es un registro nuevo (el anterior se conserva)', 2, DealClosing::query()->where('property_id', $p7)->count());
+        $this->check('ficha: muestra el cálculo de la reventa (sin comisión pactada: los 6.000 € del primer cierre)',
+            str_contains(Livewire::test(EditProperty::class, ['record' => $p7])->html(), 'Próxima venta: honorarios 6.000,00 € − 50 % ya conservado de las arras perdidas 3.000,00 € = 3.000,00 € por cobrar a la propiedad.'));
+        // With the commission agreed in the mandate (4 % of 180.000 € = 7.200 €), the panel discounts from that.
+        DB::table('clarto_property_terms')->insert(['team_id' => $teamId, 'property_id' => $p7, 'sale_commission_pct' => 4, 'sale_price' => 180000, 'created_at' => now(), 'updated_at' => now()]);
+        $resale = Livewire::test(EditProperty::class, ['record' => $p7])->call('mountAction', 'clarto_deal_closing', [], ['schemaComponent' => $key]);
+        $this->same('ficha: el cierre nuevo propone los honorarios de la propiedad ya descontados (7.200 − 3.000 = 4.200) y no toca los del comprador',
+            [4200.0, null], [(float) $resale->get('mountedActions.0.data.fee_owner'), $resale->get('mountedActions.0.data.fee_buyer')]);
+        $this->check('ficha: la ventana enseña el cálculo', str_contains($resale->html(), '7.200,00 € − 50 % ya conservado de las arras perdidas 3.000,00 € = 4.200,00 €'));
+        $resale->set('mountedActions.0.data.deposit_on', now()->toDateString())->set('mountedActions.0.data.completion_on', now()->toDateString())
+            ->set('mountedActions.0.data.final_price', 190000)->set('mountedActions.0.data.fee_buyer', 3000)->call('callMountedAction');
+        $second = DealClosing::current(Property::query()->findOrFail($p7));
+        $this->same('ficha: tras unas arras perdidas, el siguiente cierre es un registro nuevo con 4.200 € a la propiedad y 3.000 € al comprador (el anterior se conserva)',
+            [2, 4200.0, 3000.0, 4200.0], [DealClosing::query()->where('property_id', $p7)->count(), (float) $second?->fee_owner, (float) $second?->fee_buyer,
+                DealClosing::proposedOwnerFee(Property::query()->findOrFail($p7))]);
+        $this->check('ficha: con el cierre nuevo registrado, el aviso del descuento desaparece', ! str_contains(Livewire::test(EditProperty::class, ['record' => $p7])->html(), 'Próxima venta'));
 
         // The reminder when marking «Vendido» / «Alquilado»: only when the closing is missing, never blocking.
         $notified = function (int $propertyId, string $to): bool {
