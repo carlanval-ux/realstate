@@ -82,7 +82,9 @@ final class TestOwnerForm extends Command
         config(['services.google_places.key' => null, 'valoraciones.catastro.url' => 'https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero',
             'valoraciones.catastro.url_navegador' => 'https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero']);
         Http::preventStrayRequests();
-        $catastro = fn (HttpRequest $r): bool => str_contains($r->url(), (string) parse_url((string) config('valoraciones.catastro.url'), PHP_URL_HOST));
+        // Both Catastro hosts: the server's (url) and the browser's (url_navegador), whatever they are.
+        $hosts = array_filter([parse_url((string) config('valoraciones.catastro.url'), PHP_URL_HOST), parse_url((string) config('valoraciones.catastro.url_navegador'), PHP_URL_HOST)]);
+        $catastro = fn (HttpRequest $r): bool => in_array(parse_url($r->url(), PHP_URL_HOST), $hosts, true);
         Http::fake(fn (HttpRequest $r) => $catastro($r) ? TestValuations::catastroRecording($r) : Http::response(['ok' => true]));   // Catastro: recorded answers
 
         DB::beginTransaction();
