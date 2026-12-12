@@ -23,7 +23,7 @@ final class KpiOverview extends StatsOverviewWidget
 
     protected function getColumns(): int
     {
-        return 4;
+        return 5;
     }
 
     /** @return list<Stat> */

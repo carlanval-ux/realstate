@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Statistics;
 
 use App\InboundMail\InboundMail;
+use App\Models\DealClosing;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -18,16 +19,22 @@ use Liberu\RealEstate\Properties\Models\City;
  * responsible person and contributing collaborator, so the same events feed the cards, the month-by-month chart and
  * the charts per person and per collaborator, and the filters mean the same thing everywhere:
  *
- * - responsible person of a property = the agent set in its card (agent_id); if none, the internal person in charge of
- *   the collaborator who contributed it (clarto_collaborators.owner_id); if none, whoever created it (created_by);
+ * - responsible person of a property = App\Owners\Responsible::propertySql() when present (agent, else the owner's
+ *   responsible, else the head of the department: the rule of the whole panel). Until then: the agent; else the
+ *   person in charge of the collaborator who contributed it (clarto_collaborators.owner_id); else whoever created it;
  * - collaborator of a property = the one it was contributed by (assignment «aportado», else its import).
+ *
+ * «Cierre de la operación» (App\Models\DealClosing) adds the arras, the deed or rental contract, the final price and the
+ * fees. A sale or let counts on the date of its deed or contract when recorded, else on the day it was marked «Vendido»
+ * / «Alquilado». Fees count when they are charged: at the arras (sale mandate, clause 2.3), else at the deed or contract;
+ * the refund for forfeited arras counts negative on its date, and the mandate counts again from that date.
  *
  * Dates are compared in PHP (the panel runs on SQLite and MySQL alike); a company's volume is small.
  */
 final class Kpis
 {
     /** The counting KPIs, in the order of the charts. */
-    public const COUNTERS = ['altas', 'aportados', 'exclusiva', 'encargos', 'vendidos', 'alquilados'];
+    public const COUNTERS = ['altas', 'aportados', 'exclusiva', 'encargos', 'arras', 'vendidos', 'alquilados'];
 
     /** @var array<string, array{unit: string, icon: string, color: string}> the cards, in order */
     public const CARDS = [
@@ -35,22 +42,27 @@ final class Kpis
         'aportados' => ['unit' => 'n', 'icon' => 'heroicon-o-user-group', 'color' => 'primary'],
         'exclusiva' => ['unit' => 'n', 'icon' => 'heroicon-o-star', 'color' => 'primary'],
         'encargos' => ['unit' => 'n', 'icon' => 'heroicon-o-document-check', 'color' => 'primary'],
+        'arras' => ['unit' => 'n', 'icon' => 'heroicon-o-hand-raised', 'color' => 'success'],
         'vendidos' => ['unit' => 'n', 'icon' => 'heroicon-o-key', 'color' => 'success'],
         'alquilados' => ['unit' => 'n', 'icon' => 'heroicon-o-building-office', 'color' => 'success'],
+        'arras_perdidas' => ['unit' => 'n', 'icon' => 'heroicon-o-arrow-uturn-left', 'color' => 'danger'],
+        'tiempo_arras' => ['unit' => 'dias', 'icon' => 'heroicon-o-clock', 'color' => 'warning'],
         'tiempo_venta' => ['unit' => 'dias', 'icon' => 'heroicon-o-clock', 'color' => 'warning'],
         'tiempo_alquiler' => ['unit' => 'dias', 'icon' => 'heroicon-o-clock', 'color' => 'warning'],
+        'precio_cierre' => ['unit' => 'pct_signo', 'icon' => 'heroicon-o-scale', 'color' => 'info'],
+        'honorarios' => ['unit' => 'eur', 'icon' => 'heroicon-o-banknotes', 'color' => 'success'],
         'respuesta_correo' => ['unit' => 'horas', 'icon' => 'heroicon-o-envelope-open', 'color' => 'info'],
         'correos_respondidos' => ['unit' => 'pct', 'icon' => 'heroicon-o-envelope', 'color' => 'info'],
     ];
 
     /** @var array<string, string> chart colour per counting KPI (CLARTO orange first) */
     public const CHART_COLORS = [
-        'altas' => '#f97316', 'aportados' => '#0ea5e9', 'exclusiva' => '#a855f7',
-        'encargos' => '#64748b', 'vendidos' => '#16a34a', 'alquilados' => '#eab308',
+        'altas' => '#f97316', 'aportados' => '#0ea5e9', 'exclusiva' => '#a855f7', 'encargos' => '#64748b',
+        'arras' => '#14b8a6', 'vendidos' => '#16a34a', 'alquilados' => '#eab308', 'honorarios' => '#f97316',
     ];
 
     /** KPIs the panel cannot calculate yet (what is missing and how to record it: lang estadisticas.pendientes). */
-    public const PENDING = ['arras', 'exclusiva_fecha', 'respuesta_whatsapp', 'respuesta_leads', 'cierre_precio'];
+    public const PENDING = ['exclusiva_fecha', 'respuesta_whatsapp', 'respuesta_leads'];
 
     /** Owner contracts = the mandate («encargo»), sale or rental (OwnerIntakes::TEMPLATE_KEY and its company variant). */
     public const MANDATE_KEYS = ['contrato-propietario%', '%encargo%'];
@@ -70,13 +82,18 @@ final class Kpis
     {
         $properties = self::properties($f->teamId);
         $mandates = self::mandates($f->teamId);
-        $events = self::events($f, $properties, $mandates);
+        $closings = self::closings($f->teamId);
+        $events = self::events($f, $properties, $mandates, $closings);
         $values = [];
-        foreach (self::COUNTERS as $kpi) {
+        foreach ([...self::COUNTERS, 'arras_perdidas'] as $kpi) {
             $values[$kpi] = $events->where('kpi', $kpi)->count();
         }
-        $values['tiempo_venta'] = self::average(self::durations($events, 'vendidos', $properties, $mandates));
-        $values['tiempo_alquiler'] = self::average(self::durations($events, 'alquilados', $properties, $mandates));
+        foreach (['tiempo_arras' => 'arras', 'tiempo_venta' => 'vendidos', 'tiempo_alquiler' => 'alquilados'] as $kpi => $end) {
+            $values[$kpi] = self::average(self::durations($events, $end, $properties, $mandates, $closings));
+        }
+        $values['precio_cierre'] = self::average($events->where('kpi', 'cierre')->pluck('amount')->all());
+        $fees = $events->where('kpi', 'honorarios');
+        $values['honorarios'] = $fees->isEmpty() ? null : round((float) $fees->sum('amount'), 2);
         $mail = self::mailResponses($f);
         $values['respuesta_correo'] = $mail === null ? null : self::average($mail->pluck('hours')->filter(fn ($h) => $h !== null)->all());
         $values['correos_respondidos'] = $mail === null || $mail->isEmpty() ? null
@@ -126,7 +143,7 @@ final class Kpis
             return __('estadisticas.no_aplica_correo');
         }
 
-        return __('estadisticas.sin_datos.'.(in_array($kpi, ['tiempo_venta', 'tiempo_alquiler'], true) ? 'tiempo' : ($isMail ? 'correo' : 'general')));
+        return __('estadisticas.sin_datos.'.(in_array($kpi, ['tiempo_arras', 'tiempo_venta', 'tiempo_alquiler', 'precio_cierre', 'honorarios'], true) ? 'cierre' : ($isMail ? 'correo' : 'general')));
     }
 
     /** @return list<string> keys of the KPIs pending for lack of data */
@@ -162,6 +179,8 @@ final class Kpis
             'dias' => __('estadisticas.unidad.dias', ['n' => $number($value, 1)]),
             'horas' => __('estadisticas.unidad.horas', ['n' => $number($value, 1)]),
             'pct' => $number($value, 1).' %',
+            'pct_signo' => ($value > 0 ? '+' : '').$number($value, 1).' %',
+            'eur' => $number($value, 0).' €',
             default => $number($value, 0),
         };
     }
@@ -225,14 +244,18 @@ final class Kpis
     /**
      * Every counting event of the company within the filters.
      *
-     * @return Collection<int, array{kpi: string, date: CarbonImmutable, property_id: ?int, responsible: ?int, collaborator: ?int}>
+     * Besides the counting KPIs: «arras_perdidas», «honorarios» (amount = € charged, negative for a refund) and «cierre»
+     * (amount = % of the final price over the listed one).
+     *
+     * @return Collection<int, array{kpi: string, date: CarbonImmutable, property_id: ?int, responsible: ?int, collaborator: ?int, amount: ?float}>
      */
-    public static function events(KpiFilters $f, ?array $properties = null, ?Collection $mandates = null): Collection
+    public static function events(KpiFilters $f, ?array $properties = null, ?Collection $mandates = null, ?Collection $closings = null): Collection
     {
         $properties ??= self::properties($f->teamId);
         $mandates ??= self::mandates($f->teamId);
+        $closings ??= self::closings($f->teamId);
         $events = collect();
-        $add = function (string $kpi, mixed $date, ?int $propertyId, ?int $responsible = null) use (&$events, $properties): void {
+        $add = function (string $kpi, mixed $date, ?int $propertyId, ?int $responsible = null, ?float $amount = null) use (&$events, $properties): void {
             if ($date === null) {
                 return;
             }
@@ -241,7 +264,7 @@ final class Kpis
                 return;   // a property of another company, or deleted
             }
             $events->push(['kpi' => $kpi, 'date' => CarbonImmutable::parse($date), 'property_id' => $propertyId,
-                'responsible' => $property['responsible'] ?? $responsible, 'collaborator' => $property['collaborator'] ?? null]);
+                'responsible' => $property['responsible'] ?? $responsible, 'collaborator' => $property['collaborator'] ?? null, 'amount' => $amount]);
         };
 
         foreach ($properties as $id => $p) {
@@ -258,29 +281,50 @@ final class Kpis
         foreach ($mandates as $m) {
             $add('encargos', $m['date'], $m['property_id'], $m['created_by']);
         }
-        foreach (self::firstTransitions($f->teamId, self::SOLD) as $propertyId => $date) {
-            $add('vendidos', $date, $propertyId);
+        // Sold / let: the deed or contract of the closing when recorded, else the day it was marked.
+        $completed = fn (string $operation) => $closings->where('operation', $operation)->whereNull('forfeited_on')->whereNotNull('completion_on')
+            ->sortBy('completion_on')->unique('property_id')->pluck('completion_on', 'property_id')->all();
+        foreach ($completed(DealClosing::SALE) + self::firstTransitions($f->teamId, self::SOLD) as $propertyId => $date) {
+            $add('vendidos', $date, (int) $propertyId);
         }
-        foreach (self::letDates($f->teamId) as $propertyId => $date) {
-            $add('alquilados', $date, $propertyId);
+        foreach ($completed(DealClosing::RENT) + self::letDates($f->teamId) as $propertyId => $date) {
+            $add('alquilados', $date, (int) $propertyId);
+        }
+        foreach ($closings as $c) {
+            $add('arras', $c['deposit_on'], $c['property_id']);
+            $add('arras_perdidas', $c['forfeited_on'], $c['property_id']);
+            // Fees are charged at the arras (clause 2.3), else at the deed or contract; the refund, when the arras are lost.
+            if ($c['fee_owner'] !== null || $c['fee_buyer'] !== null) {
+                $add('honorarios', $c['deposit_on'] ?? $c['completion_on'], $c['property_id'], amount: (float) $c['fee_owner'] + (float) $c['fee_buyer']);
+            }
+            if ($c['forfeited_on'] !== null && $c['owner_refund'] !== null) {
+                $add('honorarios', $c['forfeited_on'], $c['property_id'], amount: -(float) $c['owner_refund']);
+            }
+            if ($c['forfeited_on'] === null && $c['completion_on'] !== null && $c['final_price'] > 0 && $c['listed_price'] > 0) {
+                $add('cierre', $c['completion_on'], $c['property_id'], amount: round(100 * ($c['final_price'] / $c['listed_price'] - 1), 2));
+            }
         }
 
         return $events->filter(fn (array $e) => self::matches($e, $f, $properties))->values();
     }
 
     /**
-     * Days from the start (signed mandate, else registration) to sold/let, for the properties sold/let within the filters.
+     * Days from the start to the arras / sale / let, for those within the filters. Start = the signed mandate, else the
+     * registration; after arras lost by a buyer, the mandate counts again from that date (clause 2.3).
      *
      * @param  Collection<int, array<string, mixed>>  $events
      * @param  array<int, array<string, mixed>>  $properties
      * @param  Collection<int, array<string, mixed>>  $mandates
+     * @param  Collection<int, array<string, mixed>>  $closings
      * @return list<float>
      */
-    private static function durations(Collection $events, string $kpi, array $properties, Collection $mandates): array
+    private static function durations(Collection $events, string $kpi, array $properties, Collection $mandates, Collection $closings): array
     {
-        return $events->where('kpi', $kpi)->map(function (array $e) use ($properties, $mandates): ?float {
+        return $events->where('kpi', $kpi)->filter(fn (array $e) => $e['property_id'] !== null)->map(function (array $e) use ($properties, $mandates, $closings): ?float {
             $start = $mandates->where('property_id', $e['property_id'])->filter(fn (array $m) => $m['date']->lessThanOrEqualTo($e['date']))->min('date')
                 ?? CarbonImmutable::parse($properties[$e['property_id']]['created_at']);
+            $restart = $closings->where('property_id', $e['property_id'])->filter(fn (array $c) => $c['forfeited_on'] !== null && $c['forfeited_on']->lessThanOrEqualTo($e['date']))->max('forfeited_on');
+            $start = $restart !== null && $restart->greaterThan($start) ? $restart : $start;
 
             // Calendar days: a rental contract has a date, not a time.
             return $start->lessThanOrEqualTo($e['date']) ? (float) $start->startOfDay()->diffInDays($e['date']->startOfDay()) : null;
@@ -335,11 +379,17 @@ final class Kpis
         $owners = DB::table('clarto_collaborators')->where('team_id', $teamId)->pluck('owner_id', 'id');
         $exclusive = DB::table('clarto_property_terms')->where('team_id', $teamId)->where('sale_mandate', 'exclusiva')->pluck('property_id')->map(fn ($id) => (int) $id)->flip();
 
+        // ponytail: the fallback rule goes once PR #169 (App\Owners\Responsible) is merged; then only its SQL is used.
+        $panelRule = class_exists(\App\Owners\Responsible::class) ? \App\Owners\Responsible::propertySql($teamId) : null;
+
         return DB::table('real_estate_properties')->where('team_id', $teamId)->whereNull('deleted_at')
-            ->get(['id', 'created_at', 'deal_type', 'city_id', 'property_type', 'agent_id', 'created_by'])
-            ->mapWithKeys(function ($p) use ($contributed, $imported, $owners, $exclusive): array {
+            ->select(['id', 'created_at', 'deal_type', 'city_id', 'property_type', 'agent_id', 'created_by'])
+            ->when($panelRule !== null, fn ($q) => $q->selectRaw($panelRule.' as panel_responsible'))
+            ->get()
+            ->mapWithKeys(function ($p) use ($contributed, $imported, $owners, $exclusive, $panelRule): array {
                 $collaborator = $contributed[(int) $p->id] ?? $imported[(int) $p->id] ?? null;
-                $responsible = $p->agent_id ?? ($collaborator !== null ? ($owners[$collaborator] ?? null) : null) ?? $p->created_by;
+                $responsible = $panelRule !== null ? $p->panel_responsible
+                    : ($p->agent_id ?? ($collaborator !== null ? ($owners[$collaborator] ?? null) : null) ?? $p->created_by);
 
                 return [(int) $p->id => [
                     'created_at' => (string) $p->created_at, 'deal_type' => $p->deal_type, 'city_id' => $p->city_id === null ? null : (int) $p->city_id,
@@ -374,6 +424,23 @@ final class Kpis
                 'property_id' => ($s->property_id ?? $s->instruction_property_id) === null ? null : (int) ($s->property_id ?? $s->instruction_property_id),
                 'created_by' => $s->created_by === null ? null : (int) $s->created_by,
             ]);
+    }
+
+    /**
+     * Every «Cierre de la operación» of the company, forfeited attempts included.
+     *
+     * @return Collection<int, array{property_id: int, operation: string, deposit_on: ?CarbonImmutable, completion_on: ?CarbonImmutable, forfeited_on: ?CarbonImmutable, listed_price: ?float, final_price: ?float, fee_owner: ?float, fee_buyer: ?float, owner_refund: ?float}>
+     */
+    private static function closings(int $teamId): Collection
+    {
+        $date = fn ($d): ?CarbonImmutable => $d === null ? null : CarbonImmutable::parse($d)->startOfDay();
+        $money = fn ($v): ?float => $v === null ? null : (float) $v;
+
+        return DB::table('clarto_deal_closings')->where('team_id', $teamId)->orderBy('id')->get()
+            ->map(fn ($c) => ['property_id' => (int) $c->property_id, 'operation' => (string) $c->operation,
+                'deposit_on' => $date($c->deposit_on), 'completion_on' => $date($c->completion_on), 'forfeited_on' => $date($c->forfeited_on),
+                'listed_price' => $money($c->listed_price), 'final_price' => $money($c->final_price), 'fee_owner' => $money($c->fee_owner),
+                'fee_buyer' => $money($c->fee_buyer), 'owner_refund' => $money($c->owner_refund)]);
     }
 
     /**
@@ -448,12 +515,13 @@ final class Kpis
 
     /**
      * @param  Collection<int, array<string, mixed>>  $events
-     * @return array<string, array<string, int>>
+     * @return array<string, array<string, int|float>> name => counting KPI => count, plus «honorarios» => € net
      */
     private static function grouped(Collection $events, string $by, \Closure $name): array
     {
         return $events->filter(fn (array $e) => $e[$by] !== null)->groupBy($by)
-            ->mapWithKeys(fn (Collection $group, $id) => [$name((int) $id) => collect(self::COUNTERS)->mapWithKeys(fn (string $kpi) => [$kpi => $group->where('kpi', $kpi)->count()])->all()])
+            ->mapWithKeys(fn (Collection $group, $id) => [$name((int) $id) => collect(self::COUNTERS)->mapWithKeys(fn (string $kpi) => [$kpi => $group->where('kpi', $kpi)->count()])->all()
+                + ['honorarios' => round((float) $group->where('kpi', 'honorarios')->sum('amount'), 2)]])
             ->sortKeys()->all();
     }
 

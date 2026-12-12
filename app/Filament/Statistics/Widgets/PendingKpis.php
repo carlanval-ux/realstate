@@ -12,7 +12,7 @@ final class PendingKpis extends Widget
 {
     protected static bool $isDiscovered = false;
 
-    protected static ?int $sort = 5;
+    protected static ?int $sort = 6;
 
     protected int|string|array $columnSpan = 'full';
 

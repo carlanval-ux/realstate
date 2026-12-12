@@ -8,26 +8,33 @@ use App\Collaborators\Collaborator;
 use App\Filament\Statistics\StatisticsPage;
 use App\Filament\Statistics\Widgets\ByCollaboratorChart;
 use App\Filament\Statistics\Widgets\ByResponsibleChart;
+use App\Filament\Statistics\Widgets\FeesChart;
 use App\Filament\Statistics\Widgets\KpiOverview;
 use App\Filament\Statistics\Widgets\MonthlyChart;
 use App\Filament\Statistics\Widgets\PendingKpis;
 use App\InboundMail\InboundMail;
+use App\Models\DealClosing;
 use App\Models\User;
 use App\Statistics\KpiFilters;
 use App\Statistics\Kpis;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
+use Filament\Notifications\NotificationMailbox;
+use Filament\Schemas\Components\Actions;
 use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Properties\Models\Property;
+use Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\EditProperty;
 use Livewire\Livewire;
 use Throwable;
 
 /**
  * «Estadísticas» with a fictitious company: two people, two collaborators, six properties, mandates, status changes,
- * a rental contract and e-mails with their replies, on known dates; every KPI and every filter is checked against the
+ * a rental contract, «Cierre de la operación» (arras lost, deed, rental contract, fees) and e-mails with their replies,
+ * on known dates; every KPI and every filter is checked against the
  * figure worked out by hand. Nothing is kept (rolled back).
  *
  *   php artisan clarto:estadisticas-prueba
@@ -90,8 +97,9 @@ final class TestStatistics extends Command
 
             return (int) $p->getKey();
         };
-        // P1: sale, contributed by Red (→ Ana), exclusive, mandate signed 15/01, sold 16/03 → 60 days.
-        $p1 = $property('P1', '2026-01-10 09:00:00', ['city_id' => $norte]);
+        // Every property has its agent, so the panel's responsible rule (agent first) and the fallback one agree.
+        // P1: sale, contributed by Red, Ana's, exclusive, mandate signed 15/01; arras 20/02 lost 01/03, arras again 10/03, deed 10/04.
+        $p1 = $property('P1', '2026-01-10 09:00:00', ['city_id' => $norte, 'agent_id' => $ana, 'status' => 'under_offer']);
         // P2: sale, house, Bruno's; marked sold on 21/02 but put back on sale on 25/02 → not sold.
         $p2 = $property('P2', '2026-02-01 09:00:00', ['city_id' => $sur, 'property_type' => 'house', 'agent_id' => $bruno]);
         // P3: rental, Bruno's, let on 11/02 → 10 days from registration.
@@ -99,7 +107,7 @@ final class TestStatistics extends Command
         // P4: rental, Ana's, contract in Alquileres on 21/03 → 20 days.
         $p4 = $property('P4', '2026-03-01 09:00:00', ['city_id' => $sur, 'deal_type' => 'rent', 'agent_id' => $ana]);
         // P5: contributed by Luz in May (outside the main range).
-        $p5 = $property('P5', '2026-05-05 09:00:00', ['city_id' => $norte]);
+        $p5 = $property('P5', '2026-05-05 09:00:00', ['city_id' => $norte, 'agent_id' => $bruno]);
         // P6: another company's sold property: never counts.
         $p6 = $property('P6', '2026-02-01 09:00:00', [], $otherTeam);
 
@@ -125,12 +133,32 @@ final class TestStatistics extends Command
 
         $status = fn (int $propertyId, string $from, string $to, string $at, int $team = 0) => DB::table('real_estate_property_history')->insert(['property_id' => $propertyId,
             'team_id' => $team ?: $teamId, 'actor_id' => $ana, 'event' => 'status_changed', 'changes' => json_encode(['from' => $from, 'to' => $to]), 'created_at' => $at, 'updated_at' => $at]);
-        $status($p1, 'available', 'under_offer', '2026-03-01 09:00:00');
-        $status($p1, 'under_offer', 'sold', '2026-03-16 09:00:00');
+        $status($p1, 'available', 'under_offer', '2026-02-20 09:00:00');
         $status($p2, 'available', 'sold', '2026-02-21 09:00:00');
         $status($p2, 'sold', 'available', '2026-02-25 09:00:00');
         $status($p3, 'available', 'let', '2026-02-11 09:00:00');
         $status($p6, 'available', 'sold', '2026-02-11 09:00:00', $otherTeam);
+
+        // Closings. P1: the first buyer pays arras and fees (6.000 + 3.000 €) on 20/02 and loses them on 01/03: CLARTO refunds
+        // 3.000 € to the owner and P1 is back on sale; a second buyer pays arras on 10/03 (3.000 + 2.500 €), deed on 10/04 at 95.000 €.
+        // P3: rental contract on 11/02 at 750 €/month (listed at 800), fees 750 + 375 €.
+        $closing = fn (int $propertyId, string $operation, array $values) => DealClosing::query()->create($values + ['team_id' => $teamId, 'property_id' => $propertyId,
+            'operation' => $operation, 'listed_price' => 100000, 'created_by' => $ana]);
+        $first = $closing($p1, DealClosing::SALE, ['deposit_on' => '2026-02-20', 'fee_owner' => 6000, 'fee_buyer' => 3000]);
+        $this->same('arras perdidas: se propone devolver el 50 % de lo que pagó la propiedad', 3000.0, DealClosing::suggestedRefund($first));
+        Carbon::setTestNow('2026-03-01 09:00:00');
+        $first->forfeit(CarbonImmutable::parse('2026-03-01'), 3000, $ana);
+        Carbon::setTestNow();
+        $back = DB::table('real_estate_property_history')->where('property_id', $p1)->where('event', 'status_changed')->orderByDesc('id')->first();
+        $this->check('arras perdidas: el inmueble vuelve a «Disponible» y queda en su historial', Property::query()->find($p1)?->getRawOriginal('status') === 'available'
+            && json_decode((string) $back?->changes, true) === ['from' => 'under_offer', 'to' => 'available'] && str_starts_with((string) $back?->created_at, '2026-03-01'),
+            json_encode([Property::query()->find($p1)?->getRawOriginal('status'), $back]));
+        $this->check('arras perdidas: el intento queda guardado y deja de ser el cierre en curso', DealClosing::current(Property::query()->findOrFail($p1)) === null
+            && DealClosing::query()->whereKey($first->getKey())->value('forfeited_on') !== null);
+        $status($p1, 'available', 'under_offer', '2026-03-10 09:00:00');
+        $status($p1, 'under_offer', 'sold', '2026-04-10 09:00:00');
+        $closing($p1, DealClosing::SALE, ['deposit_on' => '2026-03-10', 'completion_on' => '2026-04-10', 'final_price' => 95000, 'fee_owner' => 3000, 'fee_buyer' => 2500]);
+        $closing($p3, DealClosing::RENT, ['completion_on' => '2026-02-11', 'listed_price' => 800, 'final_price' => 750, 'fee_owner' => 750, 'fee_buyer' => 375]);
 
         $unit = (int) DB::table('clarto_rent_units')->insertGetId(['team_id' => $teamId, 'property_id' => $p4, 'kind' => 'vivienda', 'name' => "Vivienda {$tag}", 'created_at' => now(), 'updated_at' => now()]);
         $occupancy = fn (string $module, string $status) => (int) DB::table('clarto_rent_occupancies')->insertGetId(['team_id' => $teamId, 'property_id' => $p4, 'unit_id' => $unit,
@@ -167,8 +195,12 @@ final class TestStatistics extends Command
         $this->same('captados en exclusiva: P1', 1, $all['exclusiva']);
         $this->same('encargos firmados: solo el contrato de propietario completado (no el anulado, ni el ficticio, ni el acuerdo de colaboración)', 1, $all['encargos']);
         $this->same('vendidos: P1 (P2 volvió a «Disponible», P6 es de otra empresa)', 1, $all['vendidos']);
+        $this->same('arras: las dos de P1, y una perdida', [2, 1], [$all['arras'], $all['arras_perdidas']]);
         $this->same('alquilados: P3 por estado y P4 por contrato en Alquileres', 2, $all['alquilados']);
-        $this->same('tiempo medio de venta: del encargo firmado (15/01) a «Vendido» (16/03) = 60 días', 60.0, $all['tiempo_venta']);
+        $this->same('tiempo medio hasta escritura: desde las arras perdidas (01/03, el encargo vuelve a contar) a la escritura (10/04) = 40 días', 40.0, $all['tiempo_venta']);
+        $this->same('tiempo medio hasta arras: (36 días desde el encargo + 9 desde las arras perdidas) / 2 = 22,5', 22.5, $all['tiempo_arras']);
+        $this->same('precio de cierre frente al publicado: (−5 % + −6,25 %) / 2 = −5,6 %', -5.6, $all['precio_cierre']);
+        $this->same('honorarios: 9.000 − 3.000 devueltos + 5.500 + 1.125 del alquiler = 12.625 €', 12625.0, $all['honorarios']);
         $this->same('tiempo medio de alquiler: (10 + 20) / 2 = 15 días', 15.0, $all['tiempo_alquiler']);
         $this->same('respuesta a correos: (3 h + 24 h) / 2 = 13,5 h (el error y el automático no cuentan)', 13.5, $all['respuesta_correo']);
         $this->same('correos respondidos: 2 de 3 = 66,7 %', 66.7, $all['correos_respondidos']);
@@ -193,19 +225,26 @@ final class TestStatistics extends Command
         $this->same('hasta mayo: también P5 aportado por Luz', 2, Kpis::summary(KpiFilters::fromPage($teamId, ['desde' => '2026-01-01', 'hasta' => '2026-05-31']))['aportados']);
         $this->same('fechas al revés: se intercambian', 4, Kpis::summary(KpiFilters::fromPage($teamId, ['desde' => '2026-04-30', 'hasta' => '2026-01-01']))['altas']);
         $empty = Kpis::summary(KpiFilters::fromPage($teamId, ['desde' => '2025-01-01', 'hasta' => '2025-12-31']));
-        $this->same('periodo sin actividad: ceros y tiempos sin datos (no se inventa nada)', [0, 0, null, null, null], [$empty['altas'], $empty['vendidos'], $empty['tiempo_venta'], $empty['respuesta_correo'], $empty['correos_respondidos']]);
+        $this->same('periodo sin actividad: ceros y tiempos sin datos (no se inventa nada)', [0, 0, null, null, null, null, null, null],
+            [$empty['altas'], $empty['vendidos'], $empty['tiempo_venta'], $empty['tiempo_arras'], $empty['precio_cierre'], $empty['honorarios'], $empty['respuesta_correo'], $empty['correos_respondidos']]);
+        $this->same('honorarios por operación: venta 11.500 €, alquiler 1.125 €', [11500.0, 1125.0], [$v['honorarios'], $r['honorarios']]);
+        $this->same('honorarios en marzo: la devolución de 3.000 € resta y las arras nuevas suman (5.500)', 2500.0,
+            Kpis::summary(KpiFilters::fromPage($teamId, ['desde' => '2026-03-01', 'hasta' => '2026-03-31']))['honorarios']);
 
         // 3. Charts.
         $monthly = Kpis::monthly(KpiFilters::fromPage($teamId, $range));
         $this->same('gráfica mensual: etiquetas de enero a abril', ['01/2026', '02/2026', '03/2026', '04/2026'], $monthly['labels']);
-        $this->same('gráfica mensual: altas 1-2-1-0, vendidos en marzo, alquilados en febrero y marzo', [[1, 2, 1, 0], [0, 0, 1, 0], [0, 1, 1, 0]],
-            [$monthly['series']['altas'], $monthly['series']['vendidos'], $monthly['series']['alquilados']]);
+        $this->same('gráfica mensual: altas 1-2-1-0, arras en febrero y marzo, vendido en abril (escritura), alquilados en febrero y marzo',
+            [[1, 2, 1, 0], [0, 1, 1, 0], [0, 0, 0, 1], [0, 1, 1, 0]],
+            [$monthly['series']['altas'], $monthly['series']['arras'], $monthly['series']['vendidos'], $monthly['series']['alquilados']]);
         $people = Kpis::byResponsible(KpiFilters::fromPage($teamId, $range));
-        $this->same('por responsable: Ana 2 altas y 1 venta, Bruno 2 altas y 1 alquiler', [2, 1, 2, 1],
-            [$people["Ana Ficticia {$tag}"]['altas'] ?? null, $people["Ana Ficticia {$tag}"]['vendidos'] ?? null, $people["Bruno Ficticia {$tag}"]['altas'] ?? null, $people["Bruno Ficticia {$tag}"]['alquilados'] ?? null]);
+        $this->same('por responsable: Ana 2 altas, 1 venta y 11.500 €; Bruno 2 altas, 1 alquiler y 1.125 €', [2, 1, 11500.0, 2, 1, 1125.0],
+            [$people["Ana Ficticia {$tag}"]['altas'] ?? null, $people["Ana Ficticia {$tag}"]['vendidos'] ?? null, $people["Ana Ficticia {$tag}"]['honorarios'] ?? null,
+                $people["Bruno Ficticia {$tag}"]['altas'] ?? null, $people["Bruno Ficticia {$tag}"]['alquilados'] ?? null, $people["Bruno Ficticia {$tag}"]['honorarios'] ?? null]);
         $collaborators = Kpis::byCollaborator(KpiFilters::fromPage($teamId, $range));
-        $this->same('por colaborador: solo Red, con 1 aportado y 1 vendido', [["Red Ficticia {$tag} SL"], 1, 1],
-            [array_keys($collaborators), $collaborators["Red Ficticia {$tag} SL"]['aportados'] ?? null, $collaborators["Red Ficticia {$tag} SL"]['vendidos'] ?? null]);
+        $this->same('por colaborador: solo Red, con 1 aportado, 1 vendido y 11.500 € de honorarios', [["Red Ficticia {$tag} SL"], 1, 1, 11500.0],
+            [array_keys($collaborators), $collaborators["Red Ficticia {$tag} SL"]['aportados'] ?? null, $collaborators["Red Ficticia {$tag} SL"]['vendidos'] ?? null,
+                $collaborators["Red Ficticia {$tag} SL"]['honorarios'] ?? null]);
         $this->same('filtro de responsable: solo las personas del equipo', [$ana, $bruno], array_keys(Kpis::responsibleOptions($teamId)));
         $this->same('filtro de municipio: los de sus inmuebles', [$norte, $sur], array_keys(Kpis::municipalityOptions($teamId)));
 
@@ -219,14 +258,57 @@ final class TestStatistics extends Command
         $page = Livewire::test(StatisticsPage::class)->html();
         $this->check('la página muestra el título y los filtros', str_contains($page, 'Estadísticas y KPIs') && str_contains($page, 'Persona responsable') && str_contains($page, 'Colaborador que aporta'));
         $cards = Livewire::test(KpiOverview::class, ['pageFilters' => $range])->html();
-        $this->check('tarjetas: 60 días de venta, 13,5 h de respuesta y 66,7 %', str_contains($cards, '60,0 días') && str_contains($cards, '13,5 h') && str_contains($cards, '66,7 %'));
+        $this->check('tarjetas: 40 días hasta escritura, −5,6 %, 12.625 €, 13,5 h de respuesta y 66,7 %', str_contains($cards, '40,0 días') && str_contains($cards, '-5,6 %')
+            && str_contains($cards, '12.625 €') && str_contains($cards, '13,5 h') && str_contains($cards, '66,7 %'));
         $filtered = Livewire::test(KpiOverview::class, ['pageFilters' => $range + ['colaborador' => $red]])->html();
         $this->check('tarjetas con filtro de colaborador: el correo dice que no aplica', str_contains($filtered, 'No aplica'));
         foreach ([MonthlyChart::class, ByResponsibleChart::class, ByCollaboratorChart::class, PendingKpis::class] as $widget) {
             $html = Livewire::test($widget, ['pageFilters' => $range])->html();
             $this->check('se pinta '.class_basename($widget), $html !== '');
         }
-        $this->check('lista de pendientes: explica qué falta y cómo registrarlo', str_contains(Livewire::test(PendingKpis::class)->html(), 'Cierre de la operación'));
+        foreach (['responsible' => "Ana Ficticia {$tag}", 'collaborator' => "Red Ficticia {$tag} SL"] as $by => $name) {
+            $html = Livewire::test(FeesChart::class, ['pageFilters' => $range, 'by' => $by])->html();
+            $this->check("honorarios por {$by}: se pinta con {$name}", str_contains($html, $name));
+        }
+        $this->check('lista de pendientes: explica qué falta y cómo registrarlo', str_contains(Livewire::test(PendingKpis::class)->html(), 'WhatsApp'));
+
+        // 5. «Cierre de la operación» on the property card.
+        $p7 = $property('P7', '2026-06-01 09:00:00', ['agent_id' => $ana, 'price' => 200000]);
+        $edit = Livewire::test(EditProperty::class, ['record' => $p7]);
+        $key = $edit->instance()->getSchema('form')?->getComponent(fn (mixed $c): bool => $c instanceof Actions && str_ends_with((string) $c->getKey(), 'clarto_cierre'))?->getKey();
+        $this->check('ficha: sección «Cierre de la operación», todavía vacía', $key !== null && str_contains($edit->html(), 'Cierre de la operación')
+            && str_contains($edit->html(), 'Todavía no hay cierre registrado.'), (string) $key);
+        $edit->call('mountAction', 'clarto_deal_closing', [], ['schemaComponent' => $key]);
+        $this->same('ficha: el precio final se propone igual al publicado', 200000, (int) $edit->get('mountedActions.0.data.final_price'));
+        $edit->set('mountedActions.0.data.deposit_on', '2026-06-10')->set('mountedActions.0.data.fee_owner', 6000)->set('mountedActions.0.data.fee_buyer', 3000)
+            ->call('callMountedAction');
+        $saved = DealClosing::query()->where('property_id', $p7)->first();
+        $this->same('ficha: guarda las arras y los honorarios de cada parte, con el precio publicado de ese momento',
+            ['venta', '2026-06-10', 6000.0, 3000.0, 200000.0, $staff->getKey()],
+            [$saved?->operation, $saved?->deposit_on?->toDateString(), (float) $saved?->fee_owner, (float) $saved?->fee_buyer, (float) $saved?->listed_price, $saved?->created_by]);
+        $edit = Livewire::test(EditProperty::class, ['record' => $p7])->call('mountAction', 'clarto_deal_forfeit', [], ['schemaComponent' => $key]);
+        $this->same('ficha: «Arras perdidas» propone devolver 3.000 € (50 % de 6.000)', 3000.0, (float) $edit->get('mountedActions.0.data.owner_refund'));
+        $edit->set('mountedActions.0.data.forfeited_on', now()->toDateString())->call('callMountedAction');
+        $this->check('ficha: las arras perdidas quedan con su fecha y la devolución, sin borrar el intento',
+            DealClosing::query()->where('property_id', $p7)->whereNotNull('forfeited_on')->where('owner_refund', 3000)->count() === 1
+            && str_contains(Livewire::test(EditProperty::class, ['record' => $p7])->html(), 'Arras perdidas el '));
+        Livewire::test(EditProperty::class, ['record' => $p7])->call('mountAction', 'clarto_deal_closing', [], ['schemaComponent' => $key])
+            ->set('mountedActions.0.data.deposit_on', now()->toDateString())->set('mountedActions.0.data.completion_on', now()->toDateString())
+            ->set('mountedActions.0.data.final_price', 190000)->call('callMountedAction');
+        $this->same('ficha: tras unas arras perdidas, el siguiente cierre es un registro nuevo (el anterior se conserva)', 2, DealClosing::query()->where('property_id', $p7)->count());
+
+        // The reminder when marking «Vendido» / «Alquilado»: only when the closing is missing, never blocking.
+        $notified = function (int $propertyId, string $to): bool {
+            $pending = fn (?array $set = null): array => (fn () => $set === null ? $this->pendingNotifications : ($this->pendingNotifications = $set))->call(app(NotificationMailbox::class));
+            $pending([]);
+            Property::query()->findOrFail($propertyId)->update(['status' => $to]);
+
+            return str_contains((string) json_encode($pending(), JSON_UNESCAPED_UNICODE), 'Rellena el cierre de la operación');
+        };
+        $p8 = $property('P8', '2026-06-01 09:00:00', ['agent_id' => $ana]);
+        $this->check('al marcar «Vendido» sin cierre: avisa de rellenarlo (y el cambio se guarda)', $notified($p8, 'sold') && Property::query()->find($p8)?->getRawOriginal('status') === 'sold');
+        $this->check('al marcar «Vendido» con la escritura ya registrada: no avisa', ! $notified($p7, 'sold'));
+        $this->check('otros estados: no avisa', ! $notified($p8, 'under_offer'));
         $outsider = User::query()->findOrFail($bruno);
         auth()->guard('web')->setUser($outsider);
         $this->check('quien no tiene acceso de administración no la ve', ! StatisticsPage::canAccess());

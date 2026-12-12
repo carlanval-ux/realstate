@@ -47,6 +47,7 @@ final class PropertyDetailsTab
             ->schema([Group::make()->relationship('clartoTerms')
                 ->mutateRelationshipDataBeforeCreateUsing(fn (array $data): array => $data + ['team_id' => Filament::getTenant()?->getKey()])
                 ->columns(4)->schema(self::termsFields('../', building: true))]);
+        $sections[] = DealClosingSection::section();   // «Cierre de la operación»: arras, escritura o contrato, precio final y honorarios
 
         return Tab::make(__('catalogo.detalles'))->icon('heroicon-o-list-bullet')->schema($sections);
     }
