@@ -384,6 +384,10 @@ final class OwnerIntakes
         if ($intake->isRegistration() || in_array('propietario.alta', $changed, true)) {
             $profile->tags = array_values(array_unique([...(array) $profile->tags, __('propietarios.formulario.etiqueta_revisar')]));
         }
+        // Filled in English or Turkish: that is their language for every document (rental and sale) until the team changes it.
+        if ($locale !== 'es' || blank($profile->preferred_language)) {
+            $profile->preferred_language = $locale;
+        }
         $track('perfil', $profile);
         // Consent: separate from the data, recorded as such (date, text version, where and how). A new acceptance is
         // added below the earlier ones, never in their place.
@@ -514,7 +518,7 @@ final class OwnerIntakes
                 'values' => Signing::prefill($template, $ctx)['values'], 'signers' => $signers,
             ], $intake->sent_by);
             $intake->forceFill(['outcome' => 'firma_enviada', 'outcome_detail' => null, 'signature_request_id' => $request->getKey()])->save();
-            $translation = OwnerDocuments::courtesyTranslation((string) $intake->locale, $intake->sent_by, $template, $request, $party, $property, $instruction);
+            $translation = OwnerDocuments::courtesyTranslation(OwnerDocuments::locale($party), $intake->sent_by, $template, $request, $party, $property, $instruction);
             self::notifyTeam($intake, __('propietarios.formulario.aviso_enviado_titulo', ['name' => $party->name]),
                 trim(__('propietarios.formulario.aviso_enviado').' '.$translation));
         } catch (Throwable $e) {

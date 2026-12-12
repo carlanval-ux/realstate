@@ -189,6 +189,8 @@ return [
 
     'channels' => ['email' => 'E-mail', 'phone' => 'Phone', 'whatsapp' => 'WhatsApp', 'sms' => 'SMS', 'post' => 'Post'],
     'languages' => ['es' => 'Spanish', 'ca' => 'Valencian', 'en' => 'English', 'tr' => 'Turkish', 'fr' => 'French', 'de' => 'German'],
+    'idioma' => ['boton' => 'Preferred language: :language', 'guardado' => 'Preferred language: :language',
+        'ayuda' => 'For rentals and sales. The Spanish document is always the one signed; in English or Turkish the owner also gets a courtesy copy in their language by e-mail, for review only.'],
     'consent_evidence_locked' => 'Each acceptance is added below the earlier ones; it is not edited by hand.',
     'consent_sources' => ['web' => 'Web form', 'formulario' => 'Owner form (personal link)', 'ghl' => 'GoHighLevel', 'firma' => 'Electronically signed document', 'papel' => 'Signed paper document', 'email' => 'E-mail', 'telefono' => 'Phone (recorded)'],
     'sources' => ['ghl' => 'GoHighLevel acquisition', 'panel' => 'Created in the panel'],

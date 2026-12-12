@@ -8,6 +8,7 @@ use App\Collaborators\Collaborator;
 use App\Filament\Collaborators\CollaboratorUi;
 use App\Filament\Resources\FormTemplateResource;
 use App\Filament\Resources\SignatureRequestResource;
+use App\Owners\OwnerDocuments;
 use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
@@ -217,7 +218,9 @@ final class SendForSignature extends Page
             return;
         }
 
-        Notification::make()->title($request->driver === 'simulado' ? __('Send simulated (real sends are OFF)') : __('Sent for signature'))->success()->send();
+        // Only the Spanish document is signed; an owner who reads English or Turkish also gets the courtesy translation.
+        $translation = OwnerDocuments::courtesyAfterSend($request, auth()->id());
+        Notification::make()->title($request->driver === 'simulado' ? __('Send simulated (real sends are OFF)') : __('Sent for signature'))->body($translation)->success()->send();
         $this->redirect(SignatureRequestResource::getUrl('view', ['record' => $request]));
     }
 

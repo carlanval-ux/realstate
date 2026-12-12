@@ -75,13 +75,37 @@ final class OwnerDocuments
         return [$request, $sent, $translation];
     }
 
-    /** The language the owner reads: the one of their latest form, else the file's preferred language. */
+    /**
+     * The language the owner reads, for rentals and sales alike: «Idioma de preferencia» of the file (the owner form
+     * sets it when filled in English or Turkish), else the language of their latest form. Only es/en/tr have documents;
+     * any other preference reads Spanish.
+     */
     public static function locale(Party $party): string
     {
-        $locale = OwnerIntake::query()->where('party_id', $party->getKey())->whereNotNull('locale')->latest('id')->value('locale')
-            ?? OwnerProfile::query()->where('party_id', $party->getKey())->value('preferred_language');
+        $locale = OwnerProfile::query()->where('party_id', $party->getKey())->value('preferred_language')
+            ?? OwnerIntake::query()->where('party_id', $party->getKey())->whereNotNull('locale')->latest('id')->value('locale');
 
         return in_array($locale, OwnerIntake::LOCALES, true) ? $locale : 'es';
+    }
+
+    /**
+     * After a send from «Preparar documento»: the courtesy translation for the owner in their language, like every
+     * other document of the owner. Values that differ from the file's Spanish ones (typed by the team) are kept; the
+     * rest is read again in that language. Null: no owner, no owner signer, or the owner reads Spanish.
+     */
+    public static function courtesyAfterSend(SignatureRequest $request, ?int $userId): ?string
+    {
+        $template = $request->template()->first();
+        $party = $request->party_id !== null ? Party::query()->find($request->party_id) : null;
+        if ($template === null || $party === null || self::ownerRoles($template, ['owner']) === []) {
+            return null;
+        }
+        $property = $request->property_id !== null ? Property::query()->find($request->property_id) : null;
+        $instruction = $request->instruction_id !== null ? Instruction::query()->find($request->instruction_id) : null;
+        $spanish = Signing::prefill($template, Signing::context($party, $property, $instruction))['values'];
+        $typed = array_filter((array) $request->values, fn ($value, $key): bool => filled($value) && $value !== ($spanish[$key] ?? null), ARRAY_FILTER_USE_BOTH);
+
+        return self::courtesyTranslation(self::locale($party), $userId, $template, $request, $party, $property, $instruction, $typed);
     }
 
     /**
