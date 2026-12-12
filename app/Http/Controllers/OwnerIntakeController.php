@@ -135,14 +135,8 @@ final class OwnerIntakeController
                 default => 'no_encontrada',
             }, 200);
         }
-        $label = fn (array $c): string => implode(' · ', array_filter([
-            filled($c['escalera'] ?? null) ? __('propietarios.formulario.buscar_rc.escalera', ['v' => ltrim((string) $c['escalera'], '0') ?: '0']) : null,
-            filled($c['planta'] ?? null) ? __('propietarios.formulario.buscar_rc.planta', ['v' => ltrim((string) $c['planta'], '0') ?: '0']) : null,
-            filled($c['puerta'] ?? null) ? __('propietarios.formulario.buscar_rc.puerta', ['v' => ltrim((string) $c['puerta'], '0') ?: '0']) : null,
-        ])) ?: (string) $c['direccion'];
-
         return response()->json(['estado' => 'ok', 'mensaje' => __('propietarios.formulario.buscar_rc.elige'),
-            'candidatos' => array_map(fn (array $c): array => ['rc' => (string) $c['rc'], 'texto' => $label($c), 'direccion' => (string) $c['direccion']],
+            'candidatos' => array_map(fn (array $c): array => ['rc' => (string) $c['rc'], 'texto' => \App\Filament\CatastroActions::unit($c), 'direccion' => (string) $c['direccion']],
                 array_slice($result['candidatos'], 0, 80))]);
     }
 

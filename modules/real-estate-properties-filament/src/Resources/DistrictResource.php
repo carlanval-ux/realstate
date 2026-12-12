@@ -101,6 +101,7 @@ final class DistrictResource extends Resource
                 ->description(__('filament.district.sections.details_description'))
                 ->columns(2)
                 ->schema([
+                    \App\Filament\MunicipalityField::city('city_id')->columnSpanFull(),   // CLARTO: the city chosen from the INE's list
                     Select::make('city_id')
                         ->label(__('filament.district.fields.city_id'))
                         ->options(fn (): array => City::query()->orderBy('name')->pluck('name', 'id')->all())

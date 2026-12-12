@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Colaboradores\Resources\SearchRequestResource\Pages;
 
 use App\Filament\Colaboradores\Resources\SearchRequestResource;
+use App\Filament\MunicipalityField;
 use App\SearchRequests\SearchRequest;
 use App\SearchRequests\SearchRequestAccess;
 use App\SearchRequests\SearchRequestResponse;
@@ -43,7 +44,7 @@ final class ViewSearchRequest extends ViewRecord
                             ->mapWithKeys(fn (SearchRequestResponse $r) => [$r->getKey() => $r->kindLabel().' · v'.$r->version.' · '.\Illuminate\Support\Str::limit((string) $r->description, 60)])->all()),
                     Textarea::make('description')->label(fn (Get $get) => $get('kind') === 'aclaraciones' ? $f('question') : $f('description'))
                         ->rows(4)->maxLength(5000)->required(fn (Get $get) => $get('kind') === 'aclaraciones'),
-                    TextInput::make('location')->label($f('location'))->maxLength(250)->visible($proposal),
+                    MunicipalityField::places(TextInput::make('location')->label($f('location'))->maxLength(250)->visible($proposal), ['line' => true]),
                     TextInput::make('price')->label($f('price'))->integer()->minValue(0)->visible($proposal),
                     Textarea::make('features')->label($f('features'))->rows(2)->maxLength(2000)->visible($proposal),
                     Repeater::make('links')->label($f('links'))->simple(TextInput::make('url')->url()->required()->maxLength(500))->maxItems(10)->defaultItems(0)->visible($proposal),

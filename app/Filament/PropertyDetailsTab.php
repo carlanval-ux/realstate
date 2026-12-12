@@ -15,8 +15,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Components\Utilities\Set;
-use App\Support\Places;
 use Filament\Schemas\Components\Tabs\Tab;
 use Liberu\RealEstate\Properties\Models\Property;
 
@@ -37,17 +35,6 @@ final class PropertyDetailsTab
         $maps = fn (?Property $record): ?string => $record?->latitude !== null && $record->longitude !== null
             ? 'https://www.google.com/maps?q='.$record->latitude.','.$record->longitude : null;
         $sections[] = Section::make(__('catalogo.mapa'))->description(__('catalogo.mapa_ayuda'))->columns(3)->schema([
-            // The municipality in the INE's standard form (the module's «Ubicación» tab only lists the panel's cities):
-            // choosing one sets that tab's city and region, creating the City under its province when the panel lacks it.
-            MunicipalityField::make('city_ine', null, 'postal_code')->label(__('propietarios.municipio_ine'))->helperText(__('propietarios.municipio_ine_inmueble_ayuda'))
-                ->dehydrated(false)->columnSpanFull()
-                ->afterStateHydrated(fn (Select $component, ?Property $record) => $component->state($record?->city?->ine_code))
-                ->afterStateUpdated(function (?string $state, Get $get, Set $set): void {
-                    if (filled($state) && ($city = Places::city(null, $get('postal_code'), ine: $state)) !== null) {
-                        $set('city_id', $city->getKey());
-                        $set('region_id', $city->region_id);
-                    }
-                }),
             TextInput::make('latitude')->label(__('catalogo.latitud'))->numeric()->minValue(-90)->maxValue(90)
                 ->hintAction(Action::make('ver_mapa')->label(__('catalogo.ver_mapa'))->icon('heroicon-o-map-pin')->url($maps, shouldOpenInNewTab: true)->visible(fn (?Property $record): bool => $maps($record) !== null)),
             TextInput::make('longitude')->label(__('catalogo.longitud'))->numeric()->minValue(-180)->maxValue(180),
@@ -56,18 +43,36 @@ final class PropertyDetailsTab
         $sections[] = Section::make(__('propietarios.sections.mandate_terms'))->description(__('propietarios.mandate_terms_help'))
             ->schema([Group::make()->relationship('clartoTerms')
                 ->mutateRelationshipDataBeforeCreateUsing(fn (array $data): array => $data + ['team_id' => Filament::getTenant()?->getKey()])
-                ->columns(4)->schema(self::termsFields())]);
+                ->columns(4)->schema(self::termsFields('../', building: true))]);
 
         return Tab::make(__('catalogo.detalles'))->icon('heroicon-o-list-bullet')->schema($sections);
     }
 
     /**
-     * Cadastral reference and «Renta del alquiler» of the owner's mandate (App\Models\PropertyTerms): here and in the
-     * owner file's «Añadir inmueble». The amounts asked depend on the mode; the minimum cannot exceed the maximum.
+     * Address of the module's «Ubicación» tab (hooked in PropertyResource): one line with Google Places, which fills the
+     * postcode and the INE municipality; the municipality in the INE's standard form sets that tab's city and region
+     * (the module's own selector only lists the panel's cities), creating the City under its province when missing.
      *
      * @return list<Field>
      */
-    public static function termsFields(): array
+    public static function location(): array
+    {
+        return [
+            MunicipalityField::places(TextInput::make('address')->label(__('filament.property.fields.address'))->required()->maxLength(255)->columnSpanFull(),
+                ['cp' => 'postal_code', 'ine' => 'city_ine']),
+            MunicipalityField::city('city_id', 'postal_code', 'region_id')->columnSpanFull(),
+        ];
+    }
+
+    /**
+     * Cadastral reference and «Renta del alquiler» of the owner's mandate (App\Models\PropertyTerms): here and in the
+     * owner file's «Añadir inmueble». The amounts asked depend on the mode; the minimum cannot exceed the maximum.
+     * The reference carries the Catastro actions (App\Filament\CatastroActions); $root reaches the address from it.
+     *
+     * @param  bool  $building  the form has built area and year (the property file)
+     * @return list<Field>
+     */
+    public static function termsFields(string $root = '', bool $building = false): array
     {
         $mode = fn (Get $get): ?string => $get('rent_mode');
         $euros = fn (string $name, string $label, string $for): TextInput => TextInput::make($name)->label(__($label))->numeric()->minValue(0)->maxValue(99999999)->suffix('€')
@@ -75,7 +80,7 @@ final class PropertyDetailsTab
 
         return [
             TextInput::make('cadastral_reference')->label(__('propietarios.fields.cadastral_reference'))->maxLength(30)->placeholder('9872023VH5797S0001WX')
-                ->helperText(__('propietarios.cadastral_reference_help'))
+                ->helperText(__('propietarios.cadastral_reference_help'))->hintActions(CatastroActions::actions($root, $building))
                 ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? PropertyTerms::normalizeCadastral($state) : null)
                 ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
                     if (filled($value) && ! PropertyTerms::isValidCadastral((string) $value)) {

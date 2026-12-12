@@ -5,7 +5,7 @@ return [
     'subtitulo' => 'Her harici hizmetin anahtarları ve ayarları. Burada kaydettiğin değerler sunucu yapılandırmasından önce gelir; hiçbir şey kaydetmezsen sunucununki kullanılır.',
     'pestanas' => [
         'ia' => 'Yapay zekâ', 'whatsapp' => 'WhatsApp', 'firma' => 'İmza (DocuSeal)', 'sms' => 'SMS', 'ghl' => 'GoHighLevel',
-        'tarmio' => 'TARMIO', 'facturalo' => 'Factúralo', 'correo' => 'E-posta', 'google' => 'Google', 'pisos' => 'pisos.com',
+        'tarmio' => 'TARMIO', 'facturalo' => 'Factúralo', 'correo' => 'E-posta', 'google' => 'Google', 'places' => 'Google Places (adres tamamlama)', 'pisos' => 'pisos.com',
     ],
     'ajustes' => 'Anahtarlar ve seçenekler',
     'ayuda_pestana' => [
@@ -20,6 +20,7 @@ return [
         'facturalo' => 'İrsaliyelerin Factúralo\'ya gönderimi. Gerçek gönderim için «Gerçek Factúralo» modu ve «Gönderimler açık» gerekir.',
         'correo' => 'Giden e-posta (panelin davet ve bildirim gönderdiği posta kutusu) ve «Gelen e-posta»nın okuduğu gelen kutusu. Hostinger: smtp.hostinger.com 465 SSL ve imap.hostinger.com 993.',
         'google' => 'Panel girişindeki «Google ile devam et» düğmesi (Google Cloud → Kimlik bilgileri → OAuth istemci kimliği). Bağlantı testi yok: Google ile giriş yaparak dene.',
+        'places' => 'Panelde ve mal sahibi formunda (/alta) adres otomatik tamamlama: bir sokak yazınca Google önerileri çıkar, birini seçince posta kodu ve INE biçiminde belediye doldurulur. Google Cloud tarayıcı anahtarıdır («Panel CLARTO - autocompletar direcciones»), Places API (New) ve https://panel.clarto.es/* ile sınırlıdır. Ne burada ne sunucuda anahtar yoksa otomatik tamamlama kapalıdır ve alanlar eskisi gibi çalışır. Paneldeki anahtarı kaldırmak için «Sunucu değerlerine dön»e bas.',
         'pisos' => 'Ajans geçidi üzerinden pisos.com\'da yayın. Gerçek gönderim için «Gerçek API» modu ve «Gönderimler açık» gerekir.',
     ],
     'campos' => [
@@ -62,12 +63,14 @@ return [
             'imap_folder' => 'Klasör',
         ],
         'google' => ['client_id' => 'İstemci kimliği', 'client_secret' => 'İstemci gizli değeri'],
+        'places' => ['key' => 'Google Places API anahtarı'],
         'pisos' => [
             'driver' => 'Mod', 'enabled' => 'Gönderimler açık', 'api_key' => 'API anahtarı', 'user_id' => 'Ajans kullanıcı kimliği',
             'agency_id' => 'Ajans kodu', 'contact_phone' => 'İlanlardaki iletişim telefonu',
         ],
     ],
     'ayuda' => [
+        'places' => ['key' => 'Değiştirmek için: Google Cloud’da aynı kısıtlamalarla yenisini oluştur, buraya yapıştır, «Bağlantıyı test et»e bas ve çalışırsa eskisini Google Cloud’da sil.'],
         'ia' => [
             'openai_api_key' => 'İsteğe bağlı: boşsa sunucudaki ekip OpenAI anahtarı kullanılır.',
             'writing_model' => 'OpenRouter ücretsiz modelleri «:free» ile biter.',
@@ -139,6 +142,9 @@ return [
         'tarmio_ok' => 'TARMIO :usuario entegrasyon kullanıcısını kabul ediyor',
         'facturalo_ok' => 'Factúralo anahtarı kabul ediyor',
         'pisos_ok' => 'pisos.com anahtarı ve ajans kullanıcısını kabul ediyor',
+        'places_ok' => 'Google anahtarı :origen adresinden kabul ediyor («Sagunto» için :n öneri)',
+        'places_mal' => 'Google anahtarı :origen adresinden reddediyor: :motivo. Google Cloud’da anahtarın Places API (New) ve bu siteye izin verdiğini kontrol et.',
+        'places_sin_clave' => 'Google Places anahtarı yok (ne panelde ne sunucuda): otomatik tamamlama kapalı.',
         'smtp_ok' => 'Giden e-posta: :servidor kullanıcıyı kabul ediyor (hiçbir şey gönderilmedi)',
         'smtp_no' => 'Giden e-posta: panel SMTP ile göndermiyor («:modo» modu)',
         'imap_ok' => 'Gelen kutusu :buzon: giriş başarılı',

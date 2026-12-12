@@ -98,7 +98,7 @@ final class SearchRequestResource extends Resource
                 MunicipalityField::make('municipality_ine', 'municipality')->label($f('municipality')),
                 MunicipalityField::name('municipality', 'municipality_ine'),
                 TextInput::make('zones')->label($f('zones'))->maxLength(500),
-                TextInput::make('address')->label($f('address'))->maxLength(250),
+                MunicipalityField::places(TextInput::make('address')->label($f('address'))->maxLength(250), ['ine' => 'municipality_ine', 'city' => 'municipality']),
             ]),
             Section::make(__('solicitudes.seccion.size'))->columns(3)->schema([
                 TextInput::make('surface_min')->label($f('surface_min'))->integer()->minValue(0),

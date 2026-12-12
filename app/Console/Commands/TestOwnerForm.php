@@ -78,8 +78,13 @@ final class TestOwnerForm extends Command
     public function handle(): int
     {
         config(['firma.driver' => 'simulado', 'firma.sms.driver' => 'simulado', 'mail.default' => 'array', 'app.url' => 'https://panel.prueba']);
+        // Whatever the server has (a Places key, its own CATASTRO_URL): the suite checks without a key and with Catastro's own URL.
+        config(['services.google_places.key' => null, 'valoraciones.catastro.url' => 'https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero',
+            'valoraciones.catastro.url_navegador' => 'https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero']);
         Http::preventStrayRequests();
-        $catastro = fn (HttpRequest $r): bool => str_contains($r->url(), (string) parse_url((string) config('valoraciones.catastro.url'), PHP_URL_HOST));
+        // Both Catastro hosts: the server's (url) and the browser's (url_navegador), whatever they are.
+        $hosts = array_filter([parse_url((string) config('valoraciones.catastro.url'), PHP_URL_HOST), parse_url((string) config('valoraciones.catastro.url_navegador'), PHP_URL_HOST)]);
+        $catastro = fn (HttpRequest $r): bool => in_array(parse_url($r->url(), PHP_URL_HOST), $hosts, true);
         Http::fake(fn (HttpRequest $r) => $catastro($r) ? TestValuations::catastroRecording($r) : Http::response(['ok' => true]));   // Catastro: recorded answers
 
         DB::beginTransaction();
@@ -285,6 +290,9 @@ final class TestOwnerForm extends Command
         config(['services.google_places.key' => null]);
         $this->check('Google Places: solo con GOOGLE_PLACES_KEY (CSP con places.googleapis.com y el script); sin clave, la página como antes',
             str_contains((string) $withKey->headers->get('Content-Security-Policy'), "connect-src 'self' https://ovc.catastro.meh.es https://places.googleapis.com;") && str_contains((string) $withKey->getContent(), 'places:autocomplete')
+            // our own list under the field (a <datalist> was invisible), keyboard and screen readers, Google's attribution
+            && str_contains((string) $withKey->getContent(), "setAttribute('role', 'listbox')") && str_contains((string) $withKey->getContent(), 'aria-activedescendant')
+            && str_contains((string) $withKey->getContent(), "'Google Maps'") && ! str_contains((string) $withKey->getContent(), "setAttribute('list', id)")
             && str_contains((string) $withKey->getContent(), '"clave-ficticia-places"') && ! str_contains($pages['es'], 'places:autocomplete') && ! str_contains($pages['es'], 'googleapis')
             && collect(['property', 'fiscal', 'registered'])->every(fn (string $p): bool => str_contains($pages['es'], 'id="'.$p.'_address"') && str_contains($pages['es'], '"ine":"'.$p.'_city_ine"')),
             (string) $withKey->headers->get('Content-Security-Policy'));
@@ -736,11 +744,107 @@ final class TestOwnerForm extends Command
         $this->check('panel: el municipio INE de una dirección (para Google Places); sin sesión no responde', ($lookup[0]['ine'] ?? null) === '46134'
             && ($lookup[0]['nombre'] ?? null) === 'Gilet' && $anonymous !== 200, $anonymous.' '.json_encode($lookup));
 
+        $this->addressForms($team, $user, $added);
+        $this->catastroPanel($owner, $added);
+
         $unknown = City::query()->create(['region_id' => $added->city->region_id, 'name' => 'Puçol', 'slug' => 'pucol-ficticio']);
         Artisan::call('clarto:municipios-revisar');
         $report = Artisan::output();
         $this->check('clarto:municipios-revisar: lista lo que no está en formato INE con su sugerencia y no cambia nada', str_contains($report, 'Puçol')
             && str_contains($report, 'Calle Vieja Ficticia 2, Sagunto') && str_contains($report, 'No se ha cambiado nada') && $unknown->refresh()->ine_code === null, mb_substr($report, 0, 600));
+    }
+
+    /**
+     * Every address form of the panel with Google Places (data-places) and the municipality in the INE's form: the
+     * property's «Ubicación» (module, hooked), the panel's cities and districts (module, hooked), search requests,
+     * the collaborators' proposals and the delivery notes (one-line addresses).
+     */
+    private function addressForms(Team $team, User $user, Property $added): void
+    {
+        Auth::login($user);
+        Filament::setCurrentPanel('admin');
+        Filament::setTenant($team, isQuiet: true);
+        // A whole attribute (no \" inside: Filament escapes quotes that way, which used to cut the JSON short).
+        $places = fn (string $html, string $fill): bool => (bool) preg_match('/data-places="[^"\\\\]*'.preg_quote($fill, '/').'[^"\\\\]*"/', $html);
+        $sagunt = Places::city(null, null, ine: '46220');
+
+        $property = Livewire::test(\Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\EditProperty::class, ['record' => $added->getKey()]);
+        $hydrated = $property->get('data.city_ine');
+        $property->set('data.city_ine', '46220');
+        $this->check('inmueble («Ubicación»): dirección con Google Places (CP y municipio INE) y municipio INE que pone ciudad y región', $places((string) $property->html(), 'cp=postal_code;ine=city_ine')
+            && $hydrated === '46134' && (int) $property->get('data.city_id') === (int) $sagunt?->getKey() && (int) $property->get('data.region_id') === (int) $sagunt?->region_id,
+            json_encode([$hydrated, $property->get('data.city_id'), $sagunt?->getKey(), $property->get('data.region_id'), $sagunt?->region_id, $this->placesAttributes((string) $property->html())]));
+
+        $city = Livewire::test(\Liberu\RealEstate\PropertiesFilament\Resources\CityResource\Pages\CreateCity::class)->set('data.ine_code', '46134');
+        $this->check('ciudades: el municipio INE pone el nombre oficial y la región de su provincia', $city->get('data.name') === 'Gilet'
+            && (int) $city->get('data.region_id') === (int) $added->city->region_id, json_encode([$city->get('data.name'), $city->get('data.region_id')]));
+        $district = Livewire::test(\Liberu\RealEstate\PropertiesFilament\Resources\DistrictResource\Pages\CreateDistrict::class)->set('data.city_ine', '46220');
+        $this->check('distritos: la ciudad se elige de la lista del INE', (int) $district->get('data.city_id') === (int) $sagunt?->getKey(), json_encode($district->get('data.city_id')));
+
+        $search = (string) Livewire::test(\App\Filament\Resources\SearchRequestResource\Pages\CreateSearchRequest::class)->html();
+        $albaran = (string) Livewire::test(\App\Filament\Resources\AlbaranResource\Pages\CreateAlbaran::class)->html();
+        $this->check('solicitudes y albaranes: dirección con Google Places (la del albarán en una línea con CP y municipio INE)',
+            $places($search, 'ine=municipality_ine') && $places($albaran, 'line=1'), json_encode([$this->placesAttributes($search), $this->placesAttributes($albaran)]));
+    }
+
+    /**
+     * The Catastro inside the panel (recorded answers): on the property file, «Buscar referencia catastral» lists the
+     * building's dwellings from address, postcode and INE municipality and puts the chosen reference; «Traer datos del
+     * Catastro» ticks only what was empty and replaces nothing unticked. On the owner file's «Añadir inmueble» the same,
+     * nested in its modal; without an address it says so instead of opening.
+     */
+    private function catastroPanel(Party $owner, Property $added): void
+    {
+        $rc = '9342915YJ3994S0002ZR';
+        $field = fn (mixed $page, string $schema): ?string => $page->instance()->getSchema($schema)
+            ?->getComponent(fn (mixed $c): bool => $c instanceof \Filament\Forms\Components\Field && $c->getName() === 'cadastral_reference')?->getKey();
+        // What the open modal offers: the options of its select or checkbox list, and its texts.
+        $offer = fn (mixed $page, string $name): array => (array) ($page->instance()->getSchema($page->instance()->getMountedActionSchemaName())
+            ?->getComponent(fn (mixed $c): bool => $c instanceof \Filament\Forms\Components\Field && $c->getName() === $name)?->getOptions() ?? []);
+
+        $edit = Livewire::test(\Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\EditProperty::class, ['record' => $added->getKey()])
+            ->set('data.address', 'Calle Castellón 2')->set('data.postal_code', '46520')->set('data.city_ine', '46220');
+        $key = $field($edit, 'form');
+        $edit->call('mountAction', 'buscar_rc', [], ['schemaComponent' => $key]);
+        $listed = ($offer($edit, 'rc')[$rc] ?? null) === 'Escalera 1 · Planta 1 · Puerta 2 — '.$rc;
+        $edit->set('mountedActions.0.data.rc', $rc)->call('callMountedAction');
+        $this->check('inmueble: «Buscar referencia catastral» lista las viviendas del edificio y pone la elegida', $listed
+            && $edit->get('data.clartoTerms.cadastral_reference') === $rc, json_encode([$key, $listed, $edit->get('data.clartoTerms.cadastral_reference')]));
+
+        $edit->set('data.address', 'Calle Ficticia Distinta 1')->set('data.area_sqft', null)->set('data.year_built', null)
+            ->call('mountAction', 'traer_catastro', [], ['schemaComponent' => $key]);
+        $ticked = $edit->get('mountedActions.0.data.campos');
+        $offered = ($offer($edit, 'campos')['address'] ?? null) === __('propietarios.catastro_panel.campo.address').': Calle Ficticia Distinta 1 → Calle Castellon, 2, Escalera 1, Planta 1, Puerta 2'
+            && ! isset($offer($edit, 'campos')['postal_code']);
+        $edit->call('callMountedAction');
+        $this->check('inmueble: «Traer datos del Catastro» rellena lo vacío (superficie, año) y no cambia la dirección escrita sin marcarla', $offered
+            && $ticked == ['area_sqft', 'year_built'] && $edit->get('data.address') === 'Calle Ficticia Distinta 1' && (float) $edit->get('data.area_sqft') > 0
+            && (int) $edit->get('data.year_built') === 1979, json_encode([$ticked, $offered, $edit->get('data.address'), $edit->get('data.area_sqft'), $edit->get('data.year_built')]));
+        $edit->call('mountAction', 'traer_catastro', [], ['schemaComponent' => $key])->set('mountedActions.0.data.campos', ['address'])->call('callMountedAction');
+        $this->check('inmueble: marcada, la dirección pasa a la normalizada del Catastro', $edit->get('data.address') === 'Calle Castellon, 2, Escalera 1, Planta 1, Puerta 2',
+            (string) $edit->get('data.address'));
+
+        $view = Livewire::test(ViewOwner::class, ['record' => $owner->getKey()]);
+        $actions = $view->instance()->getSchema('infolist')?->getComponent(fn (mixed $c): bool => $c instanceof \Filament\Schemas\Components\Actions && $c->getKey(isAbsolute: false) === 'owner_property_actions')?->getKey();
+        $view->call('mountAction', 'add_property', [], ['schemaComponent' => $actions]);
+        $inner = $field($view, 'mountedActionSchema0');
+        $view->call('mountAction', 'buscar_rc', [], ['schemaComponent' => $inner]);
+        $refused = count($view->get('mountedActions')) === 1;
+        $view->set('mountedActions.0.data.address', 'Calle Castellón 2')->set('mountedActions.0.data.postal_code', '46520')->set('mountedActions.0.data.city_ine', '46220')
+            ->call('mountAction', 'buscar_rc', [], ['schemaComponent' => $inner])->set('mountedActions.1.data.rc', $rc)->call('callMountedAction');
+        $view->call('mountAction', 'traer_catastro', [], ['schemaComponent' => $inner]);
+        $kept = count($view->get('mountedActions')) === 2 && $view->get('mountedActions.1.data.campos') === [] && array_keys($offer($view, 'campos')) === ['address'];
+        $this->check('ficha del propietario, «Añadir inmueble»: sin dirección avisa; con ella pone la referencia; «Traer» solo ofrece la dirección (CP y municipio ya coinciden), sin marcar',
+            $refused && $view->get('mountedActions.0.data.cadastral_reference') === $rc && $kept && $inner !== null,
+            json_encode([$inner, $refused, $view->get('mountedActions.0.data.cadastral_reference'), $view->get('mountedActions'), $offer($view, 'campos')], JSON_UNESCAPED_UNICODE));
+    }
+
+    /** @return list<string> the data-places attributes of a page (for the failure detail) */
+    private function placesAttributes(string $html): array
+    {
+        preg_match_all('/data-places="[^"]*"/', $html, $found);
+
+        return array_slice($found[0], 0, 4);
     }
 
     /** Places::city: the same town however it is written (capitals, accents, bilingual, Valencian spelling); a new one only when it is not there. */

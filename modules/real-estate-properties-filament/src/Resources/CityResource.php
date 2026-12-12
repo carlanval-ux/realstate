@@ -101,6 +101,7 @@ final class CityResource extends Resource
                 ->description(__('filament.city.sections.details_description'))
                 ->columns(2)
                 ->schema([
+                    \App\Filament\MunicipalityField::cityRecord(),   // CLARTO: the municipality in the INE's form (code, official name, region)
                     Select::make('region_id')
                         ->label(__('filament.city.fields.region_id'))
                         ->options(fn (): array => Region::query()->orderBy('name')->pluck('name', 'id')->all())

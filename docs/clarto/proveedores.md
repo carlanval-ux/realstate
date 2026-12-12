@@ -14,6 +14,7 @@ con una pestaña por cada servicio externo que usa el panel. Solo entran adminis
 | Factúralo | modo, envíos activados, dirección, clave, serie, pago, almacén | `FACTURADOR_DRIVER`, `FACTURADOR_ENABLED`, `FACTURADOR_URL`, `FACTURADOR_API_KEY`, `FACTURALO_*` | sí: lee un cliente |
 | Correo | buzón de salida (SMTP) y buzón de entrada (IMAP) | `MAIL_*` (vía `clarto_mail_settings`, como antes), `MAIL_IN_*` | sí: inicia sesión en SMTP (sin enviar) e IMAP |
 | Google | ID y secreto de cliente OAuth de «Continuar con Google» | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no: se prueba entrando con Google |
+| Google Places (autocompletar direcciones) | clave de navegador de Places API (New), restringida a `https://panel.clarto.es/*`; sin clave en ningún sitio, apagado | `GOOGLE_PLACES_KEY` (`scripts/set-places.sh` de pwb) | sí: un autocompletado («Sagunto») con el origen del panel (`APP_URL`) como Referer |
 | pisos.com | modo, envíos activados, clave, usuario, código de agencia, teléfono | `PISOS_DRIVER`, `PISOS_ENABLED`, `PISOS_API_KEY`, `PISOS_USER_ID`, `PISOS_AGENCY_ID`, `PISOS_CONTACTO_TELEFONO` | sí: lista los anuncios de la agencia |
 
 Fuera a propósito: las claves internas entre contenedores (`CATALOGO_API_KEY`, `VALORACIONES_API_KEY`,

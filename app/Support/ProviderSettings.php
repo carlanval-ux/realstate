@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
 use Throwable;
@@ -122,6 +123,10 @@ final class ProviderSettings
         'google' => [
             'client_id' => ['type' => 'text', 'config' => 'services.google.client_id', 'env' => 'GOOGLE_CLIENT_ID', 'required' => true],
             'client_secret' => ['type' => 'secret', 'config' => 'services.google.client_secret', 'env' => 'GOOGLE_CLIENT_SECRET', 'required' => true],
+        ],
+        // Browser key for the address fields (resources/views/clarto/google-places.blade.php); empty here and in the .env: off.
+        'places' => [
+            'key' => ['type' => 'secret', 'config' => 'services.google_places.key', 'env' => 'GOOGLE_PLACES_KEY', 'required' => true],
         ],
         'pisos' => [
             'driver' => ['type' => 'select', 'config' => 'pisos.driver', 'env' => 'PISOS_DRIVER', 'options' => ['simulado', 'api'], 'switch' => true],
@@ -429,6 +434,9 @@ final class ProviderSettings
 
             case 'correo':
                 return self::probeMail();
+
+            case 'places':
+                return self::probePlaces();
         }
 
         return [false, [__('proveedores.prueba.no_disponible')]];
@@ -458,6 +466,28 @@ final class ProviderSettings
         }
 
         return [true, $lines];
+    }
+
+    /**
+     * @return array{0: bool, 1: list<string>} one autocomplete («Sagunto»), sent as the panel's browser sends it: the key
+     *                                         is restricted by referrer to the panel, so the request carries its origin.
+     */
+    private static function probePlaces(): array
+    {
+        $key = (string) config('services.google_places.key');
+        if ($key === '') {
+            return [false, [__('proveedores.prueba.places_sin_clave')]];
+        }
+        $origin = rtrim((string) config('app.url'), '/').'/';
+        $response = Http::timeout(10)->withHeaders(['X-Goog-Api-Key' => $key, 'Referer' => $origin])
+            ->post('https://places.googleapis.com/v1/places:autocomplete', ['input' => 'Sagunto', 'includedRegionCodes' => ['es'], 'languageCode' => 'es']);
+
+        if ($response->successful()) {
+            return [true, [__('proveedores.prueba.places_ok', ['n' => count((array) $response->json('suggestions')), 'origen' => $origin])]];
+        }
+        $reason = trim((string) ($response->json('error.message') ?? 'HTTP '.$response->status()).' '.(filled($response->json('error.details.0.reason')) ? '('.$response->json('error.details.0.reason').')' : ''));
+
+        return [false, [__('proveedores.prueba.places_mal', ['origen' => $origin, 'motivo' => $reason])]];
     }
 
     /** Value in use, normalised to a string. */

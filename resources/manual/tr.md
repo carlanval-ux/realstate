@@ -40,6 +40,16 @@ ile yanıt verir.
 7. **Oluştur** düğmesine tıklayın. Gayrimenkul **Taslak** olarak oluşturulur: henüz web sitesinde görünmez.
 8. Kaydı yeniden açın ve fotoğrafları ekleyin (bölüm 3).
 
+**Kadastro referansı ve Kadastro.** Kadastro referansının yanında (**Ayrıntılar** sekmesinde ve mal sahibi kaydındaki
+**Mülk ekle** penceresinde) iki düğme vardır:
+
+* **Kadastro referansını bul**: yazılmış adres, posta kodu ve belediyeye göre binadaki konutları (merdiven, kat, kapı)
+  listeler. Kendi konutunuzu seçin; referans alana yazılır.
+* **Kadastro verilerini getir**: referanstan Kadastro'nun düzenlenmiş adresini, posta kodunu, belediyeyi ve mülk
+  kaydında inşaat alanı ile yapım yılını önerir. Yalnızca boş alanlar işaretli gelir; başka bir değeri olan alan ancak
+  siz işaretlerseniz değişir. Kullanım türünü (konut, ticari…) bilgi olarak gösterir. Kaydı kaydetmeden hiçbir şey
+  kaydedilmez.
+
 **Referansı** (örneğin **CL-2026-00012**) panel atar. Müşterilerle konuşurken bunu kullanın: web sitesinde,
 WhatsApp'ta ve gösterim taleplerinde yer alır.
 
@@ -176,7 +186,7 @@ Her kişi, kendi oturumu açıkken: **kullanıcı simgesi → Profil → Bağlı
 
 **Platform ayarları → Hizmet sağlayıcılar** içinde her harici hizmet için bir sekme vardır: **Yapay zekâ**,
 **WhatsApp**, **İmza (DocuSeal)**, **SMS**, **GoHighLevel**, **TARMIO**, **Factúralo**, **E-posta** (giden ve gelen
-kutusu), **Google** ve **pisos.com**. Yalnızca yöneticiler görür.
+kutusu), **Google**, **Google Places (adres tamamlama)** ve **pisos.com**. Yalnızca yöneticiler görür.
 
 * **Üstte durum**: «Yapılandırıldı» ya da eksik olanlar, her anahtarın modu (örneğin «Mod: Simülasyon»), son bağlantı
   testi (başarılı ya da neden başarısız olduğu, ne zaman ve kim) ve son değişiklik.
@@ -195,6 +205,10 @@ kutusu), **Google** ve **pisos.com**. Yalnızca yöneticiler görür.
   değiştirildi» yazar, anahtarın kendisini asla.
 * WhatsApp hattı (QR kodu, numara, metinler) yine **Ayarlar → WhatsApp** içinde bağlanır; WhatsApp sekmesinde yalnızca
   WAHA sunucusuyla bağlantı vardır ve ona dokunman gerekmez.
+* **Google Places (adres tamamlama)**: bir adres yazarken (mülk, mal sahibi, iş ortağı, arama talebi, irsaliye, mal
+  sahibi formu) Google önerilerini gösteren ve posta kodu ile resmî INE belediyesini dolduran anahtar. Değiştirmek için:
+  Google Cloud'da aynı kısıtlamalarla yenisini oluştur, buraya yapıştır, **Bağlantıyı test et**'e bas ve çalışırsa
+  eskisini Google Cloud'da sil. Ne burada ne sunucuda anahtar yoksa alanlar öneri olmadan aynı şekilde çalışır.
 
 ## Sorunlar ve iyileştirmeler
 
