@@ -616,6 +616,11 @@ final class Signing
         } catch (Throwable $e) {
             report($e);
         }
+        try {
+            \App\Owners\OwnerIntakes::mandateSigned($request);   // a signed owner mandate: WhatsApp to the client's responsible
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**

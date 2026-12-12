@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Owners;
 
+use App\Collaborators\Collaborations;
 use App\Filament\Owners\OwnerPropertyAction;
 use App\Filament\Owners\OwnerResource;
 use App\Filament\Pages\SendForSignature;
@@ -11,6 +12,7 @@ use App\Models\PropertyTerms;
 use App\Models\User;
 use App\Support\Places;
 use App\Signing\FormTemplate;
+use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
 use App\Support\StatusLabel;
@@ -173,7 +175,7 @@ final class OwnerIntakes
             app()->setLocale('es');
             try {
                 DB::transaction(fn () => self::apply($intake, $data, $ip, $userAgent, $code, $locale));
-                self::sign($intake->refresh());
+                $intake->refresh()->isSale() ? self::handOverSale($intake) : self::sign($intake);
             } finally {
                 app()->setLocale($locale);
             }
@@ -188,6 +190,8 @@ final class OwnerIntakes
      */
     private static function rules(OwnerIntake $intake, array $input): array
     {
+        // A sale only asks for the owner, the location and the account: what the agency sets is not taken from the form.
+        $sale = $intake->isSale();
         $rentSet = self::rentAlreadySet($intake);
         $spain = strtoupper((string) ($input['fiscal_country'] ?? 'ES')) === 'ES';
         // A document already on another owner's file of the team (unique): the team has to look at it, not the form.
@@ -230,21 +234,23 @@ final class OwnerIntakes
             'fiscal_city_ine' => $spain ? $ine : ['exclude'],
             'fiscal_province' => $spain ? ['nullable', 'string', 'max:120'] : ['required', 'string', 'max:120'],
             'fiscal_country' => ['required', 'in:'.implode(',', self::COUNTRIES)],
-            'property_type' => ['required', 'in:'.implode(',', self::PROPERTY_TYPES)],
+            'property_type' => $sale ? ['exclude'] : ['required', 'in:'.implode(',', self::PROPERTY_TYPES)],
             'property_address' => ['required', 'string', 'max:255'],
             'property_postal_code' => ['required', 'string', $spanishPostcode],
             'property_city' => ['required', 'string', 'max:120', $municipality('property')],
             'property_city_ine' => $ine,
             'cadastral_reference' => ['required', 'string', 'max:30', $check([PropertyTerms::class, 'isValidCadastral'], 'propietarios.validation.cadastral_reference')],
-            'rent_mode' => $rentSet ? ['prohibited'] : ['required', 'in:'.implode(',', PropertyTerms::RENT_MODES)],
-            'rent_fixed' => $rentSet ? ['prohibited'] : ['nullable', 'required_if:rent_mode,fija', ...$money],
-            'rent_min' => $rentSet ? ['prohibited'] : ['nullable', 'required_if:rent_mode,negociable', ...$money, 'lte:rent_max'],
-            'rent_max' => $rentSet ? ['prohibited'] : ['nullable', 'required_if:rent_mode,negociable', ...$money],
-            'expenses_included' => ['required', 'string', 'max:500'],
+            ...$sale ? array_fill_keys(['rent_mode', 'rent_fixed', 'rent_min', 'rent_max', 'expenses_included', 'notes'], ['exclude']) : [
+                'rent_mode' => $rentSet ? ['prohibited'] : ['required', 'in:'.implode(',', PropertyTerms::RENT_MODES)],
+                'rent_fixed' => $rentSet ? ['prohibited'] : ['nullable', 'required_if:rent_mode,fija', ...$money],
+                'rent_min' => $rentSet ? ['prohibited'] : ['nullable', 'required_if:rent_mode,negociable', ...$money, 'lte:rent_max'],
+                'rent_max' => $rentSet ? ['prohibited'] : ['nullable', 'required_if:rent_mode,negociable', ...$money],
+                'expenses_included' => ['required', 'string', 'max:500'],
+                'notes' => ['nullable', 'string', 'max:2000'],
+            ],
             // Where the future tenant pays the owner: asked once; with one already on file, blank keeps it.
             'iban' => [self::hasIban($intake) ? 'nullable' : 'required', 'string', 'max:42', $check([SpanishIds::class, 'isValidIban'], 'propietarios.validation.iban')],
             'iban_holder' => ['nullable', 'string', 'max:200'],   // blank: the owner
-            'notes' => ['nullable', 'string', 'max:2000'],
             'privacy' => ['accepted'],
         ];
     }
@@ -396,17 +402,20 @@ final class OwnerIntakes
         $city = Places::city($t($data['property_city']), $t($data['property_postal_code']), ine: $data['property_city_ine']);   // the INE municipality, found or created
         $property = $intake->property;
         if ($property === null) {   // a draft: the team completes photos, features and price before publishing
+            // A sale's type is set by the agency (the module's default until then).
             $property = OwnerPropertyAction::create($party, ['address' => $t($data['property_address']), 'postal_code' => $t($data['property_postal_code']),
-                'city_id' => $city?->getKey(), 'property_type' => $data['property_type'], 'deal_type' => 'rent'], $actor);
+                'city_id' => $city?->getKey(), 'property_type' => $data['property_type'] ?? null, 'deal_type' => $intake->isSale() ? 'sale' : 'rent'], $actor);
             $changed[] = 'inmueble.alta';
         } else {
-            $property->fill(['address' => $t($data['property_address']), 'postal_code' => $t($data['property_postal_code']), 'property_type' => $data['property_type']]
+            $property->fill(['address' => $t($data['property_address']), 'postal_code' => $t($data['property_postal_code'])]
+                + (isset($data['property_type']) ? ['property_type' => $data['property_type']] : [])
                 + ($city !== null ? ['city_id' => $city->getKey(), 'region_id' => $city->region_id] : []));
             $track('inmueble', $property);
         }
         $terms = PropertyTerms::query()->firstOrNew(['property_id' => $property->getKey()], ['team_id' => $property->team_id]);
-        $terms->fill(['cadastral_reference' => PropertyTerms::normalizeCadastral($data['cadastral_reference']), 'expenses_included' => $t($data['expenses_included'])]
-            + (self::rentAlreadySet($intake) ? [] : array_intersect_key($data, array_flip(['rent_mode', 'rent_fixed', 'rent_min', 'rent_max']))));
+        $terms->fill(['cadastral_reference' => PropertyTerms::normalizeCadastral($data['cadastral_reference'])]
+            + ($intake->isSale() ? [] : ['expenses_included' => $t($data['expenses_included'])])
+            + ($intake->isSale() || self::rentAlreadySet($intake) ? [] : array_intersect_key($data, array_flip(['rent_mode', 'rent_fixed', 'rent_min', 'rent_max']))));
         $track('inmueble', $terms);
 
         $instruction = $intake->instruction
@@ -431,7 +440,7 @@ final class OwnerIntakes
      */
     private static function consentRecord(OwnerIntake $intake, ?string $ip, ?string $userAgent, ?string $code, string $locale): array
     {
-        $notice = trans('propietarios.formulario.privacidad_resumen', [], $locale);
+        $notice = trans('propietarios.formulario.'.($intake->isSale() ? 'venta.privacidad_resumen' : 'privacidad_resumen'), [], $locale);
         $box = trans('propietarios.formulario.privacidad_acepto', [], $locale).' '.trans('propietarios.formulario.privacidad_enlace', [], $locale).' ('.self::PRIVACY_URL.').';
 
         return [
@@ -527,6 +536,51 @@ final class OwnerIntakes
     }
 
     /**
+     * A sale: no contract from the form. The client's responsible (else Susel, App\Owners\Responsible) gets a WhatsApp, the same
+     * way as the panel's other internal notices (their number in «Informe semanal → Socios», sent through Comunicaciones),
+     * with the property's link to fill in price, fees, exclusivity and term and prepare the contract; the panel notice
+     * goes as well. Without that number the notice says so, and the panel notice still reaches them.
+     */
+    private static function handOverSale(OwnerIntake $intake): void
+    {
+        $party = $intake->party()->first();
+        $property = $intake->property()->first();
+        $responsible = Responsible::forParty($party, $intake->team_id);   // the client's, else Susel
+        $url = Collaborations::propertyUrl($property);
+        $detail = Responsible::whatsApp($intake->team_id, $responsible,
+            __('propietarios.formulario.venta.whatsapp', ['name' => $party->name, 'ref' => $property->reference(), 'address' => $property->address, 'url' => $url]),
+            'alta-venta:'.$intake->getKey().':whatsapp', $property);
+        $intake->forceFill(['outcome' => 'pendiente_agencia', 'outcome_detail' => $detail])->save();
+        self::notifyTeam($intake, __('propietarios.formulario.venta.aviso_titulo', ['name' => $party->name]),
+            trim(__('propietarios.formulario.venta.aviso').' '.$detail), $url);
+    }
+
+    /** Keys (prefixes) of the owner mandates in «Formularios»: rental (natural person and company) and sale. */
+    public const SALE_TEMPLATE_KEY = 'encargo-venta';
+
+    /**
+     * A client has just signed an owner mandate (Signing::afterSigned, run once when the request becomes «completada»):
+     * a WhatsApp to the client's responsible (else Susel) with the client, the kind of mandate, the property and the
+     * link to the client's file. One per request: the key makes a repeated webhook or a second call send nothing.
+     */
+    public static function mandateSigned(SignatureRequest $request): void
+    {
+        $key = (string) $request->template_key;
+        $kind = str_starts_with($key, self::SALE_TEMPLATE_KEY) ? 'venta' : (str_starts_with($key, self::TEMPLATE_KEY) ? 'alquiler' : null);
+        $party = $request->party_id ? Party::query()->find($request->party_id) : null;
+        if ($kind === null || $party === null) {
+            return;
+        }
+        $property = $request->property_id ? Property::query()->find($request->property_id) : null;
+        $team = Team::query()->find($request->team_id ?? $party->team_id);
+        $url = rescue(fn () => OwnerResource::getUrl('view', ['record' => $party->getKey()], panel: 'admin', tenant: $team), url('/admin'), false);
+        $body = __('propietarios.responsable.firmado', ['name' => $party->name, 'tipo' => __('propietarios.responsable.tipos.'.$kind), 'url' => $url,
+            'inmueble' => $property !== null ? trim($property->reference().' · '.$property->address, ' ·') : __('propietarios.responsable.sin_inmueble')], 'es');
+        $problem = Responsible::whatsApp($party->team_id, Responsible::forParty($party), $body, 'encargo-firmado:'.$request->getKey().':whatsapp', $request);
+        OwnerProfile::log($party, 'mandate_signed', ['request' => $request->getKey(), 'kind' => $kind, 'whatsapp' => $problem ?? 'enviado']);
+    }
+
+    /**
      * The active owner contract form for this person type (latest version), if any: «contrato-propietario…» for a
      * natural person, «contrato-propietario-juridica…» for a company.
      */
@@ -541,7 +595,7 @@ final class OwnerIntakes
     }
 
     /** Panel notice to whoever sent the link and to the team's owner, with the owner file and «Preparar documento». */
-    private static function notifyTeam(OwnerIntake $intake, string $title, string $body): void
+    private static function notifyTeam(OwnerIntake $intake, string $title, string $body, ?string $propertyUrl = null): void
     {
         $changed = (array) $intake->changed_fields;
         $body = implode(' ', array_filter([
@@ -550,14 +604,16 @@ final class OwnerIntakes
             in_array('inmueble.alta', $changed, true) ? __('propietarios.formulario.aviso_borrador') : null,
         ]));
         $team = Team::query()->find($intake->team_id);
-        $users = User::query()->whereIn('id', array_filter([$intake->sent_by, $team?->getAttribute('user_id')]))->get();
+        $responsible = Responsible::forParty($intake->party()->first(), $intake->team_id);   // the client's responsible, else Susel
+        $users = User::query()->whereIn('id', array_filter([$intake->sent_by, $team?->getAttribute('user_id'), $responsible?->getKey()]))->get();
         $file = rescue(fn () => OwnerResource::getUrl('view', ['record' => $intake->party_id], panel: 'admin', tenant: $team), null, false);
         $prepare = rescue(fn () => SendForSignature::getUrl(['propietario' => $intake->party_id, 'inmueble' => $intake->property_id], panel: 'admin', tenant: $team), null, false);
         foreach ($users as $user) {
             rescue(fn () => Notification::make()->title($title)->body($body)->icon('heroicon-o-clipboard-document-check')->{$intake->outcome === 'firma_enviada' ? 'success' : 'warning'}()
                 ->actions(array_values(array_filter([
                     $file ? Action::make('ficha')->label(__('propietarios.formulario.abrir_ficha'))->url($file) : null,
-                    $prepare && $intake->outcome !== 'firma_enviada' ? Action::make('preparar')->label(__('Prepare document for signature'))->url($prepare) : null,
+                    $propertyUrl ? Action::make('inmueble')->label(__('propietarios.formulario.venta.abrir_inmueble'))->url($propertyUrl) : null,
+                    $prepare && $intake->outcome !== 'firma_enviada' ?Action::make('preparar')->label(__('Prepare document for signature'))->url($prepare) : null,
                 ])))->sendToDatabase($user), report: true);
         }
     }

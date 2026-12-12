@@ -8,7 +8,9 @@
     use App\Support\Brand;
     use App\Owners\OwnerIntakes;
     use App\Owners\OwnerProfile;
-    $t = fn (string $k, array $r = []) => __('propietarios.formulario.'.$k, $r);
+    // A sale link (only owner, location and account; the agency sets the rest): its own wording where it differs.
+    $sale = isset($intake) && $intake->isSale();
+    $t = fn (string $k, array $r = []) => __('propietarios.formulario.'.($sale && \Illuminate\Support\Facades\Lang::has('propietarios.formulario.venta.'.$k) ? 'venta.' : '').$k, $r);
     $c = fn (string $k) => __('propietarios.formulario.campo.'.$k);
     $v = fn (string $k) => $old[$k] ?? null;
     $sel = fn (string $k, string $value) => (string) ($old[$k] ?? '') === $value ? 'selected' : '';
@@ -216,10 +218,12 @@
         </div>
 
         <div class="card"><h2>{{ $t('seccion_inmueble') }}</h2>
+            @unless ($sale)
             <label for="property_type">{{ $c('property_type') }}</label><select id="property_type" name="property_type" required>
                 <option value="">—</option>
                 @foreach (OwnerIntakes::propertyTypes() as $key => $label)<option value="{{ $key }}" {{ $sel('property_type', $key) }}>{{ $label }}</option>@endforeach
             </select>
+            @endunless
             <label for="property_address">{{ $c('property_address') }}</label><input type="text" id="property_address" name="property_address" value="{{ $v('property_address') }}" required maxlength="255" data-places='{"cp":"property_postal_code","city":"property_city","ine":"property_city_ine"}'>
             <div class="grid">
                 <div><label for="property_postal_code">{{ $c('property_postal_code') }}</label><input type="text" id="property_postal_code" name="property_postal_code" value="{{ $v('property_postal_code') }}" required inputmode="numeric" maxlength="5"></div>
@@ -233,7 +237,7 @@
                 <div id="buscar-rc-resultado" class="help" aria-live="polite"></div>
             </div>
             <p class="help">{{ $t('catastro_consulta') }} <a href="{{ OwnerIntakes::CATASTRO_URL }}" target="_blank" rel="noopener noreferrer">{{ $t('catastro_enlace') }}</a>. {{ $t('catastro_pasos') }}</p>
-            @unless ($rentSet)
+            @unless ($rentSet || $sale)
                 <label>{{ $c('rent_mode') }}</label>
                 <div class="choice">
                     @foreach (PropertyTerms::RENT_MODES as $m)
@@ -247,7 +251,7 @@
                     <div><label for="rent_max">{{ $c('rent_max') }}</label><input type="number" id="rent_max" name="rent_max" value="{{ $v('rent_max') }}" required min="1" step="0.01"></div>
                 </div>
             @endunless
-            <label for="expenses_included">{{ $c('expenses_included') }}</label><textarea id="expenses_included" name="expenses_included" required maxlength="500" placeholder="{{ $t('gastos_ejemplo') }}">{{ $v('expenses_included') }}</textarea>
+            @unless ($sale)<label for="expenses_included">{{ $c('expenses_included') }}</label><textarea id="expenses_included" name="expenses_included" required maxlength="500" placeholder="{{ $t('gastos_ejemplo') }}">{{ $v('expenses_included') }}</textarea>@endunless
         </div>
 
         <div class="card"><h2>{{ $t('seccion_cobro') }}</h2>
@@ -259,9 +263,11 @@
             @if ($hasIban)<p class="help">{{ $t('iban_guardado', ['iban' => $old['iban_masked']]) }}</p>@endif
         </div>
 
+        @unless ($sale)
         <div class="card"><h2>{{ $t('seccion_notas') }}</h2>
             <label for="notes">{{ $c('notes') }}</label><textarea id="notes" name="notes" maxlength="2000" placeholder="{{ $t('notas_ejemplo') }}">{{ $v('notes') }}</textarea>
         </div>
+        @endunless
 
         <div class="card"><h2>{{ $t('seccion_privacidad') }}</h2>
             <p class="help">{{ $t('privacidad_resumen') }}</p>

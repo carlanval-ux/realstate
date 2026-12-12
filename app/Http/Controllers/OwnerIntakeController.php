@@ -60,7 +60,7 @@ final class OwnerIntakeController
                 : $this->render(['estado' => $state], 410);
         }
 
-        return $this->render(['estado' => 'enviado'], 200);
+        return $this->render(['estado' => 'enviado', 'intake' => $intake], 200);
     }
 
     /**
