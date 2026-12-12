@@ -57,6 +57,9 @@ return [
         'representative2' => 'Segundo representante (administradores mancomunados)',
     ],
 
+    'municipio_ine' => 'Municipio oficial (INE)',
+    'municipio_ine_ayuda' => 'Guardado sin código INE. Elige el municipio de la lista para dejarlo en formato oficial.',
+    'municipio_ine_inmueble_ayuda' => 'Elige el municipio de la lista del INE: rellena la ciudad y la región de la pestaña «Ubicación» (y crea la ciudad si el panel no la tiene).',
     'fields' => [
         'display_name' => 'Nombre',
         'name' => 'Nombre',

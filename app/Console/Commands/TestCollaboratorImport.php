@@ -1002,13 +1002,14 @@ final class TestCollaboratorImport extends Command
         $sagunt = \Liberu\RealEstate\Properties\Models\City::query()->whereHas('region', fn ($q) => $q->where('slug', 'valencia'))->where('slug', 'sagunto')->first();
         [$c1, $d1] = $place(['municipio' => 'Sagunto/Sagunt', 'zona' => 'Puerto de Sagunto']);
         [$c2, $d2] = $place(['municipio' => 'Puerto de Sagunto']);
-        [$c3] = $place(['municipio' => "Pueblo Inventado {$tag}/Poble Inventat {$tag}"]);
-        [$c4] = $place(['municipio' => "Pueblo Inventado {$tag}"]);
-        $this->check('ubicación: «Sagunto/Sagunt» es Sagunto (la web muestra el municipio, no solo la provincia); «Puerto de Sagunto» es su zona, venga como zona o como municipio; un municipio nuevo se crea una vez',
+        [$c3] = $place(['municipio' => 'Gilet']);
+        [$c4] = $place(['municipio' => 'GILET', 'cp' => '46149']);
+        [$c5] = $place(['municipio' => "Pueblo Inventado {$tag}/Poble Inventat {$tag}"]);
+        $this->check('ubicación: «Sagunto/Sagunt» es Sagunto (la web muestra el municipio, no solo la provincia); «Puerto de Sagunto» es su zona, venga como zona o como municipio; un municipio nuevo del INE se crea una vez (nombre oficial y código); lo que no es un municipio no crea nada',
             $sagunt !== null && $p1?->city_id === $sagunt->id && ($where['municipio'] ?? null) === 'Sagunto' && ($where['provincia'] ?? null) === 'Valencia'
             && $c1 === $sagunt->id && $d1 !== null && \Liberu\RealEstate\Properties\Models\District::query()->find($d1)?->name === 'Puerto de Sagunto'
-            && $c2 === $sagunt->id && $d2 === $d1 && $c3 !== null && $c4 === $c3 && \Liberu\RealEstate\Properties\Models\City::query()->find($c3)?->name === "Pueblo Inventado {$tag}",
-            json_encode([$p1?->city_id, $sagunt?->id, $where, $c1, $d1, $c2, $d2, $c3, $c4], JSON_UNESCAPED_UNICODE));
+            && $c2 === $sagunt->id && $d2 === $d1 && $c3 !== null && $c4 === $c3 && \Liberu\RealEstate\Properties\Models\City::query()->find($c3)?->ine_code === '46134' && $c5 === null,
+            json_encode([$p1?->city_id, $sagunt?->id, $where, $c1, $d1, $c2, $d2, $c3, $c4, $c5], JSON_UNESCAPED_UNICODE));
         // Everything the network's page shows (owner, 02/12/2026: «muchísima data que nosotros no tenemos»), «No» included.
         $c = (array) $p1?->characteristics;
         $expected = ['ascensor' => 'no', 'balcon' => 'no', 'terraza' => 'si', 'jardin' => 'no', 'patio' => 'si', 'aire_acondicionado' => 'no', 'puerta_blindada' => 'si',

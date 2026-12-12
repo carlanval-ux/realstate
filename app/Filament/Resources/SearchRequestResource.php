@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\MunicipalityField;
 use App\Collaborators\Collaborator;
 use App\Filament\Resources\SearchRequestResource\Pages;
 use App\Filament\Resources\SearchRequestResource\RelationManagers;
@@ -94,7 +95,8 @@ final class SearchRequestResource extends Resource
                 Select::make('property_type')->label($f('property_type'))->required()->options(SearchRequest::options('tipo', SearchRequest::PROPERTY_TYPES)),
             ]),
             Section::make(__('solicitudes.seccion.where'))->columns(3)->schema([
-                TextInput::make('municipality')->label($f('municipality'))->maxLength(120),
+                MunicipalityField::make('municipality_ine', 'municipality')->label($f('municipality')),
+                MunicipalityField::name('municipality', 'municipality_ine'),
                 TextInput::make('zones')->label($f('zones'))->maxLength(500),
                 TextInput::make('address')->label($f('address'))->maxLength(250),
             ]),

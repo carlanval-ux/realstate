@@ -18,6 +18,7 @@ use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
+use App\Filament\MunicipalityField;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
@@ -241,7 +242,8 @@ final class OwnerResource extends Resource
         $spain = fn (Get $get): bool => strtoupper((string) ($get($prefix.'_country') ?: 'ES')) === 'ES';
 
         return [
-            TextInput::make($prefix.'_address')->label(__('propietarios.fields.address'))->maxLength(255)->columnSpanFull(),
+            MunicipalityField::places(TextInput::make($prefix.'_address')->label(__('propietarios.fields.address'))->maxLength(255)->columnSpanFull(),
+                ['cp' => $prefix.'_postal_code', 'ine' => $prefix.'_city_ine']),
             TextInput::make($prefix.'_postal_code')->label(__('propietarios.fields.postal_code'))->maxLength(10)->live(onBlur: true)
                 ->afterStateUpdated(function (?string $state, Get $get, Set $set) use ($spain, $prefix): void {
                     if ($spain($get) && ($province = SpanishIds::provinceForPostalCode($state)) !== null) {
@@ -259,7 +261,8 @@ final class OwnerResource extends Resource
                         $fail(__('propietarios.validation.postal_code_province', ['province' => $province]));
                     }
                 }),
-            TextInput::make($prefix.'_city')->label(__('propietarios.fields.city'))->maxLength(120),
+            MunicipalityField::make($prefix.'_city_ine', $prefix.'_city', $prefix.'_postal_code', $prefix.'_province')->label(__('propietarios.fields.city'))->visible($spain),
+            MunicipalityField::name($prefix.'_city', $prefix.'_city_ine', $prefix.'_postal_code', fn (Get $get): bool => ! $spain($get))->label(__('propietarios.fields.city')),
             TextInput::make($prefix.'_province')->label(__('propietarios.fields.province'))->maxLength(120)->datalist(array_values(SpanishIds::PROVINCES)),
             TextInput::make($prefix.'_country')->label(__('propietarios.fields.country'))->maxLength(2)->live(onBlur: true)
                 ->default($prefix === 'fiscal' ? 'ES' : null)

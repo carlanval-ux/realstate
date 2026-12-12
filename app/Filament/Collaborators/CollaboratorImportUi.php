@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Collaborators;
 
+use App\Owners\SpanishIds;
+use App\Valuations\Municipalities;
+use App\Support\Places;
 use App\Collaborators\Collaborator;
 use App\Collaborators\Import\CollaboratorImport;
 use App\Collaborators\Import\CollaboratorImports;
@@ -65,9 +68,14 @@ final class CollaboratorImportUi
 
                 Fieldset::make($f('scope'))->columns(2)->columnSpanFull()->visible(fn (Get $get): bool => $source($get) !== CollaboratorImport::NONE)->schema([
                     Text::make($f('scope_help'))->columnSpanFull(),
-                    TagsInput::make('scope.municipios')->label($f('municipios'))->helperText($f('municipios_help'))->placeholder('Sagunto')->columnSpanFull(),
+                    // INE official names (Places::search); names saved before stay as they were.
+                    Select::make('scope.municipios')->label($f('municipios'))->helperText($f('municipios_help'))->multiple()->searchable()->columnSpanFull()
+                        ->getSearchResultsUsing(fn (string $search): array => collect(Places::search($search))->mapWithKeys(fn (string $label, int|string $ine): array => [(string) Municipalities::name((string) $ine) => $label])->all())
+                        ->getOptionLabelsUsing(fn (array $values): array => array_combine($values, $values)),
                     TagsInput::make('scope.codigos_postales')->label($f('codigos_postales'))->helperText($f('codigos_postales_help'))->placeholder('46500'),
-                    TagsInput::make('scope.provincias')->label($f('provincias'))->helperText($f('provincias_help'))->placeholder('Valencia'),
+                    Select::make('scope.provincias')->label($f('provincias'))->helperText($f('provincias_help'))->multiple()->searchable()
+                        ->getSearchResultsUsing(fn (string $search): array => collect(SpanishIds::PROVINCES)->filter(fn (string $p): bool => str_contains(Str::lower(Str::ascii($p)), Str::lower(Str::ascii($search))))->values()->mapWithKeys(fn (string $p): array => [$p => $p])->all())
+                        ->getOptionLabelsUsing(fn (array $values): array => array_combine($values, $values)),
                     CheckboxList::make('scope.operaciones')->label($f('operaciones'))->options($options('operations', ImportScope::OPERATIONS))->columns(3),
                     CheckboxList::make('scope.tipos')->label($f('tipos'))->options($options('types', ImportScope::TYPES))->columns(2),
                     TextInput::make('scope.precio_min')->label($f('precio_min'))->numeric()->minValue(0),

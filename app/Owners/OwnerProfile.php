@@ -271,6 +271,8 @@ final class OwnerProfile extends Model
         $marketingAt = $mailOk ? $date(self::ghlField($contact, 'consentimiento_comercial_email_fecha')) : ($whatsAppOk ? $date(self::ghlField($contact, 'consentimiento_comercial_whatsapp_fecha')) : null);
         $postalCode = trim((string) ($contact['postalCode'] ?? ''));
         $country = strtoupper(substr(trim((string) ($contact['country'] ?? '')), 0, 2));
+        // Spain: GHL's town in the INE's standard form (App\Support\Places), when it is a municipality of the postcode's province.
+        $official = in_array($country, ['', 'ES'], true) ? \App\Support\Places::official($contact['city'] ?? null, null, $postalCode)[0] : null;
         $values = [
             'person_type' => $taxIdType === 'cif' || ($company !== '' && blank($contact['firstName'] ?? null)) ? 'juridica' : null,
             'first_name' => trim((string) ($contact['firstName'] ?? '')),
@@ -280,7 +282,8 @@ final class OwnerProfile extends Model
             'tax_id' => $taxIdType !== null ? SpanishIds::normalize($taxId) : null,   // an invalid NIF is not copied
             'fiscal_address' => trim((string) ($contact['address1'] ?? '')),
             'fiscal_postal_code' => $postalCode,
-            'fiscal_city' => trim((string) ($contact['city'] ?? '')),
+            'fiscal_city' => $official['nombre'] ?? trim((string) ($contact['city'] ?? '')),
+            'fiscal_city_ine' => blank($this->fiscal_city) || $this->fiscal_city === ($official['nombre'] ?? null) ? ($official['ine'] ?? null) : null,
             // Spain: the province follows from the postcode (GHL's free-text "state" only abroad).
             'fiscal_province' => in_array($country, ['', 'ES'], true) ? SpanishIds::provinceForPostalCode($postalCode) : trim((string) ($contact['state'] ?? '')),
             'fiscal_country' => $country,

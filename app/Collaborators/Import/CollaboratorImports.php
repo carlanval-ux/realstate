@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Collaborators\Import;
 
+use App\Support\Places;
 use App\Collaborators\Collaborations;
 use App\Collaborators\Collaborator;
 use App\Collaborators\CollaboratorProperty;
@@ -418,7 +419,7 @@ final class CollaboratorImports
         $zone = self::clean($l['zona'] ?? null);
         $province = self::clean($l['provincia'] ?? null);
         $region = $province ? Region::query()->whereRaw('lower(name) = ?', [Str::lower($province)])->first() : null;
-        [$city, $district] = self::place($town, $zone, $region);
+        [$city, $district] = self::place($town, $zone, $region, preg_match('/\b\d{5}\b/', (string) ($l['cp'] ?? ''), $cp) ? $cp[0] : null, $province);
         $descriptions = self::descriptions($l);
         $type = self::type((string) ($l['tipo'] ?? ''));
         if ($type === 'residential') {   // no type in the listing (Grocasa never sends it): read from its own words
@@ -481,7 +482,7 @@ final class CollaboratorImports
      *
      * @return array{0: ?City, 1: ?District}
      */
-    private static function place(?string $town, ?string $zone, ?Region $region): array
+    private static function place(?string $town, ?string $zone, ?Region $region, ?string $postcode = null, ?string $province = null): array
     {
         $split = fn (?string $n): array => array_values(array_filter(array_map('trim', explode('/', (string) $n)), fn (string $x): bool => Str::slug($x) !== ''));
         $named = fn (array $names) => function ($q) use ($names): void {
@@ -499,8 +500,10 @@ final class CollaboratorImports
                     ->when($region, fn ($q) => $q->whereHas('city', fn ($c) => $c->where('region_id', $region->id)))->limit(2)->get();
                 if ($zonesNamed->count() === 1) {
                     [$district, $city] = [$zonesNamed->first(), $zonesNamed->first()->city];
-                } elseif ($zonesNamed->isEmpty() && $region !== null) {
-                    $city = City::query()->create(['region_id' => $region->id, 'name' => $towns[0], 'slug' => Str::slug($towns[0])]);
+                } elseif ($zonesNamed->isEmpty()) {
+                    // INE's standard form: the official municipality (found, or created under its province); a name that
+                    // is not one («Zona Norte») creates nothing.
+                    $city = Places::city($town, $postcode, true, null, $province ?? $region?->name);
                 }
             }
         }

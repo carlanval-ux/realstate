@@ -138,7 +138,7 @@ final class TestOwnerProfiles extends Command
         $this->check('ganada: propietario con ficha 360, inmueble y encargo', ($r['estado'] ?? '') === 'procesado' && $profile !== null
             && $counts() === [$before[0] + 1, $before[1] + 1, $before[2] + 1, $before[3] + 1, $before[4] + 1]);
         $this->check('ficha prefijada desde GHL (nombre, NIF normalizado, dirección fiscal, canal, idioma, etiquetas)', $profile?->first_name === 'Ana' && $profile->last_name === 'Ficticia Prueba'
-            && $profile->tax_id === '12345678Z' && $profile->fiscal_postal_code === '46500' && $profile->fiscal_city === 'Sagunto'
+            && $profile->tax_id === '12345678Z' && $profile->fiscal_postal_code === '46500' && $profile->fiscal_city === 'Sagunt/Sagunto' && $profile->fiscal_city_ine === '46220'
             && $profile->preferred_channel === 'whatsapp' && $profile->preferred_language === 'es' && $profile->tags === ['captacion-web'] && $profile->source === 'ghl'
             && $profile->tax_id_type === 'nif' && $profile->fiscal_province === 'Valencia/València' && $profile->code() === 'PR-'.str_pad((string) $profile->getKey(), 6, '0', STR_PAD_LEFT));
         $this->check('posibles duplicados (CRM001): mismo teléfono escrito de otra forma, mismo NIF', $owner !== null

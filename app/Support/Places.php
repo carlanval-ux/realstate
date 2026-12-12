@@ -26,19 +26,57 @@ final class Places
      *
      * @return array{0: array{nombre: string, ine: string}|null, 1: string|null}
      */
-    public static function official(?string $written, ?string $ine = null, ?string $postcode = null): array
+    public static function official(?string $written, ?string $ine = null, ?string $postcode = null, ?string $province = null): array
     {
         $written = trim((string) $written);
         $ine = preg_match('/^\d{5}$/', (string) $ine) ? (string) $ine : null;
         if ($written === '' && $ine === null) {
             return [null, null];
         }
-        $province = preg_match('/^\d{5}$/', trim((string) $postcode)) ? Provinces::code(trim((string) $postcode)) : null;
-        [$found, $error] = app(Municipalities::class)->apply(array_filter(['municipio' => $written, 'municipio_ine' => $ine, 'provincia' => $province]));
+        $province = preg_match('/^\d{5}$/', trim((string) $postcode)) ? Provinces::code(trim((string) $postcode)) : ($province !== null ? Provinces::code($province) : null);
+        [$found, $error] = self::list()->apply(array_filter(['municipio' => $written, 'municipio_ine' => $ine, 'provincia' => $province]));
 
         return filled($found['municipio_ine'] ?? null) && $error === null
             ? [['nombre' => (string) $found['municipio'], 'ine' => (string) $found['municipio_ine']], null]
             : [null, $error['mensaje'] ?? null];
+    }
+
+    /**
+     * Autocomplete over the INE's list: the postcode's province, or all of Spain without one. Code => «Name (Province)».
+     *
+     * @return array<string, string>
+     */
+    public static function search(string $text, ?string $postcode = null, int $limit = 30): array
+    {
+        $province = preg_match('/^\d{5}$/', trim((string) $postcode)) ? Provinces::code(trim((string) $postcode)) : null;
+        $entries = $province !== null ? self::list()->all($province)['municipios']
+            : array_map(fn (string $name, int|string $ine): array => ['nombre' => $name, 'ine' => (string) $ine, 'catastro' => null], Municipalities::ine(), array_keys(Municipalities::ine()));
+        $options = [];
+        foreach (array_slice(Municipalities::matches($entries, $text), 0, $limit) as $hit) {
+            $options[$hit['ine']] ??= self::label($hit['ine']).($hit['nucleo'] !== null ? ' — '.$hit['nucleo'] : '');
+        }
+
+        return $options;
+    }
+
+    /**
+     * The panel's lookup (route clarto.municipios, Google Places): like /alta/{codigo}/municipios.
+     *
+     * @return list<array{nombre: string, ine: string, texto: string}>
+     */
+    public static function lookup(string $text, ?string $postcode = null): array
+    {
+        $found = self::search(mb_substr(trim($text), 0, 80), $postcode, 12);
+
+        return array_map(fn (int|string $ine): array => ['nombre' => (string) Municipalities::name((string) $ine), 'ine' => (string) $ine, 'texto' => $found[$ine]], array_keys($found));
+    }
+
+    /** «Sagunt/Sagunto (Valencia/València)»: how a chosen municipality is shown. */
+    public static function label(?string $ine): ?string
+    {
+        $name = Municipalities::name($ine);
+
+        return $name === null ? null : $name.' ('.self::province($ine).')';
     }
 
     /** The official name of a town: «VALENCIA» → «València»; as written when it is not a municipality of the list. */
@@ -58,9 +96,9 @@ final class Places
      * created with the official name under its province when the panel lacks it. A town that is not a municipality of
      * the list is only found by name, never created.
      */
-    public static function city(?string $town, ?string $postcode = null, bool $create = true, ?string $ine = null): ?City
+    public static function city(?string $town, ?string $postcode = null, bool $create = true, ?string $ine = null, ?string $province = null): ?City
     {
-        [$official] = self::official($town, $ine, $postcode);
+        [$official] = self::official($town, $ine, $postcode, $province);
         if ($official === null) {
             $wanted = self::slugs($town);
 
@@ -87,6 +125,12 @@ final class Places
     public static function cityName(?City $city): ?string
     {
         return $city === null ? null : (Municipalities::name($city->ine_code) ?? $city->name);
+    }
+
+    /** The INE's list alone: complete, and resolving a town never calls out (Catastro's names only help its own searches). */
+    private static function list(): Municipalities
+    {
+        return new Municipalities(withCatastro: false);
     }
 
     /** The panel's Region for a province (INE code, «46»), created under its Castilian name when missing. */

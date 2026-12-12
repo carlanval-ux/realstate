@@ -158,10 +158,11 @@ final class OwnerIntakeController
     private function render(array $data, int $status): Response
     {
         $nonce = Str::random(24);
-        $html = view('propietarios.formulario', $data + ['nonce' => $nonce, 'path' => '/'.request()->path(), 'problems' => $data['problems'] ?? [], 'old' => $data['old'] ?? []])->render();
+        $places = filled(config('services.google_places.key')) ? (string) config('services.google_places.key') : null;
+        $html = view('propietarios.formulario', $data + ['nonce' => $nonce, 'placesKey' => $places, 'path' => '/'.request()->path(), 'problems' => $data['problems'] ?? [], 'old' => $data['old'] ?? []])->render();
 
         return response($html, $status, InformeEnlaceController::headers(
-            "default-src 'none'; style-src 'nonce-{$nonce}'; script-src 'nonce-{$nonce}'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+            "default-src 'none'; style-src 'nonce-{$nonce}'; script-src 'nonce-{$nonce}'; connect-src 'self'".($places !== null ? ' https://places.googleapis.com' : '')."; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
         ) + ['Content-Type' => 'text/html; charset=utf-8']);
     }
 }
