@@ -87,6 +87,7 @@ return [
         'campo' => ['address' => 'Adres', 'postal_code' => 'Posta kodu', 'city_ine' => 'Belediye', 'area_sqft' => 'İnşaat alanı', 'year_built' => 'Yapım yılı'],
     ],
     'fields' => [
+        'responsible_user_id' => 'Sorumlu kişi',
         'sale_mandate' => 'Münhasırlık',
         'sale_months' => 'Yetki süresi',
         'sale_renewal' => 'Süre bitiminde',
@@ -267,6 +268,7 @@ return [
         'profile_updated' => 'Kart güncellendi: :fields',
         'ghl_linked' => ':opportunity portföy kaydı bu mülk sahibine bağlandı',
         'ghl_linked_new' => ':opportunity portföy kaydı bağlanırken yeni mülk sahibi onaylandı',
+        'mandate_signed' => ':kind yetki sözleşmesi imzalandı (talep no. :request) · sorumluya WhatsApp: :whatsapp',
     ],
 
     'queue' => [
@@ -296,6 +298,23 @@ return [
         'tax_id_differs' => 'Kişi eşleşiyor ama mülk sahibinin vergi numarası farklı',
     ],
 
+    // Müşterinin «Sorumlu kişi»si (App\Owners\Responsible).
+    'responsable' => [
+        'campo' => 'Sorumlu kişi',
+        'ayuda' => 'Bu müşteriyle ekipten kim ilgileniyor: müşterinin WhatsApp bildirimleri ona gider ve istatistiklerinde sayılır. Boş bırakırsanız bildirimler :name kişisine gider.',
+        'por_defecto' => ':name (varsayılan)',
+        'sin_asignar' => 'Atanmamış',
+        'columna' => 'Sorumlu',
+        'asignar' => 'Sorumlu ata',
+        'asignado' => 'Sorumlu kaydedildi',
+        'sin_responsable' => 'WhatsApp gönderilmedi: atanmış sorumlu veya departman sorumlusu yok (CLARTO_RESPONSABLE_VENTA).',
+        'sin_whatsapp' => ':name kişisine WhatsApp gönderilmedi: «Haftalık rapor → Ortaklar»da numarası yok.',
+        'whatsapp_error' => ':name kişisine WhatsApp gönderilemedi: :error',
+        'exportar' => 'CSV olarak dışa aktar',
+        'firmado' => "Yetki sözleşmesi imzalandı: :name :tipo yetki sözleşmesini az önce imzaladı.\nMülk: :inmueble\nDosya: :url",
+        'tipos' => ['alquiler' => 'kiralama', 'venta' => 'satış'],
+        'sin_inmueble' => 'bağlı mülk yok',
+    ],
     'formulario' => [
         // Satış için mülk sahibi kaydı (OwnerIntake «venta»).
         'venta' => [
@@ -315,9 +334,6 @@ return [
             'whatsapp' => "Bekleyen yeni satış kaydı: :name bilgilerini doldurdu.\nMülk :ref · :address\nSatış sözleşmesi ayarlarını (fiyat, ücretler, münhasırlık ve süre) tamamlayın ve sözleşmeyi oluşturun:\n:url",
             'aviso_titulo' => ':name satış kaydını doldurdu',
             'aviso' => 'Koşullar eksik: mülkün «Satış sözleşmesi ayarları»nı (fiyat, ücretler, münhasırlık ve süre) tamamlayın ve satış yetki sözleşmesini «İmza için belge hazırla»dan oluşturun.',
-            'sin_responsable' => 'WhatsApp gönderilmedi: satış sorumlusu ayarlanmamış (CLARTO_RESPONSABLE_VENTA).',
-            'sin_whatsapp' => ':name kişisine WhatsApp gönderilmedi: «Haftalık rapor → Ortaklar»da numarası yok.',
-            'whatsapp_error' => ':name kişisine WhatsApp gönderilemedi: :error',
             'abrir_inmueble' => 'Mülkü aç',
         ],
         'traduccion_cuerpo' => 'Merhaba :name. Yalnızca bilginiz için, imzalamanız amacıyla size gönderdiğimiz sözleşmenin Türkçe bilgi amaçlı çevirisini ekte bulabilirsiniz. İmzalanan belge, geçerli olan İspanyolca asıl metindir.',

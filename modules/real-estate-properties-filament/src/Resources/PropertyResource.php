@@ -269,6 +269,7 @@ final class PropertyResource extends Resource
                 TextColumn::make('region.name')->label(__('filament.property.fields.region_id'))->sortable()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('city.name')->label(__('filament.property.fields.city_id'))->sortable(),
                 TextColumn::make('agent.name')->label(__('filament.property.fields.agent_id'))->sortable(),
+                \App\Filament\Owners\ResponsibleUi::propertyColumn(),   // CLARTO: «Responsable» (agente, si no el del propietario, si no Susel)
                 TextColumn::make('property_type')->label(__('filament.property.fields.property_type'))->searchable()->sortable(),
                 TextColumn::make('deal_type')->label(__('filament.property.fields.deal_type'))->badge()->formatStateUsing(fn (\Liberu\RealEstate\Properties\Domain\DealType|string|null $state): string => $state !== null ? __('filament.property.deal_types.'.($state instanceof DealType ? $state->value : $state)) : '—'),
                 TextColumn::make('status')->label(__('filament.property.fields.status'))->badge()->formatStateUsing(fn (PropertyStatus $state): string => \App\Support\StatusLabel::property($state)),
@@ -288,6 +289,7 @@ final class PropertyResource extends Resource
                 SelectFilter::make('status')->options(collect(PropertyStatus::cases())->mapWithKeys(fn (PropertyStatus $status): array => [$status->value => \App\Support\StatusLabel::property($status)])->all()),
                 ...\App\Filament\Collaborators\PropertyOrigin::filters(),
                 ...\App\Filament\PropertyPortals::filters(),
+                \App\Filament\Owners\ResponsibleUi::propertyFilter(),   // CLARTO: por responsable
                 SelectFilter::make('property_template_id')
                     ->label('Template')
                     ->options(fn (): array => PropertyTemplate::query()->forTeam(auth()->user()?->current_team_id ?? 0)->orderBy('name')->pluck('name', 'id')->all()),
@@ -403,7 +405,7 @@ final class PropertyResource extends Resource
                     DeleteAction::make(),
                 ])->label('Acciones')->icon('heroicon-m-chevron-down')->button()->color('gray'),
             ])
-            ->toolbarActions([BulkActionGroup::make([...\App\Filament\PropertyPortals::bulkActions(), DeleteBulkAction::make()])])
+            ->toolbarActions([BulkActionGroup::make([...\App\Filament\PropertyPortals::bulkActions(), \App\Filament\Owners\ResponsibleUi::propertyExport(), DeleteBulkAction::make()])])
             ->defaultSort('created_at', 'desc');
     }
 

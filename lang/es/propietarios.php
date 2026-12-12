@@ -88,6 +88,7 @@ return [
         'campo' => ['address' => 'Dirección', 'postal_code' => 'Código postal', 'city_ine' => 'Municipio', 'area_sqft' => 'Superficie construida', 'year_built' => 'Año de construcción'],
     ],
     'fields' => [
+        'responsible_user_id' => 'Persona responsable',
         'sale_mandate' => 'Exclusividad',
         'sale_months' => 'Duración del encargo',
         'sale_renewal' => 'Al vencer',
@@ -282,6 +283,7 @@ return [
         'profile_updated' => 'Ficha actualizada: :fields',
         'ghl_linked' => 'Captación :opportunity vinculada a este propietario',
         'ghl_linked_new' => 'Propietario confirmado como nuevo al vincular la captación :opportunity',
+        'mandate_signed' => 'Encargo de :kind firmado (solicitud n.º :request) · aviso por WhatsApp al responsable: :whatsapp',
     ],
 
     'queue' => [
@@ -367,6 +369,23 @@ Gracias.',
         'evento' => 'Consentimiento RGPD firmado (:source) · :marketing',
     ],
 
+    // «Persona responsable» del cliente (App\Owners\Responsible): sus avisos y sus estadísticas.
+    'responsable' => [
+        'campo' => 'Persona responsable',
+        'ayuda' => 'Quién del equipo lleva este cliente: le llegan sus avisos por WhatsApp y cuenta en sus estadísticas. Si lo dejas vacío, los avisos van a :name.',
+        'por_defecto' => ':name (por defecto)',
+        'sin_asignar' => 'Sin asignar',
+        'columna' => 'Responsable',
+        'asignar' => 'Asignar responsable',
+        'asignado' => 'Responsable guardado',
+        'sin_responsable' => 'No se ha enviado el WhatsApp: no hay responsable asignado ni responsable del departamento (CLARTO_RESPONSABLE_VENTA).',
+        'sin_whatsapp' => 'No se ha enviado el WhatsApp a :name: no tiene número en «Informe semanal → Socios».',
+        'whatsapp_error' => 'No se ha podido enviar el WhatsApp a :name: :error',
+        'exportar' => 'Exportar CSV',
+        'firmado' => "Encargo firmado: :name acaba de firmar el contrato de encargo de :tipo.\nInmueble: :inmueble\nFicha: :url",
+        'tipos' => ['alquiler' => 'alquiler', 'venta' => 'venta'],
+        'sin_inmueble' => 'sin inmueble asociado',
+    ],
     'formulario' => [
         // Alta de propietario para venta (OwnerIntake «venta»): solo datos, ubicación y cuenta; la operativa la pone la agencia.
         'venta' => [
@@ -387,9 +406,6 @@ Gracias.',
             'whatsapp' => "Nueva alta de venta pendiente: :name ha rellenado sus datos.\nInmueble :ref · :address\nCompleta la configuración del acuerdo de venta (precio, honorarios, exclusiva y duración) y genera el contrato:\n:url",
             'aviso_titulo' => ':name ha rellenado el alta de venta',
             'aviso' => 'Falta la operativa: completa en el inmueble la «Configuración acuerdo de venta» (precio, honorarios, exclusiva y duración) y genera el encargo de venta desde «Preparar documento para firma».',
-            'sin_responsable' => 'No se ha enviado el WhatsApp: no hay responsable de ventas configurado (CLARTO_RESPONSABLE_VENTA).',
-            'sin_whatsapp' => 'No se ha enviado el WhatsApp a :name: no tiene número en «Informe semanal → Socios».',
-            'whatsapp_error' => 'No se ha podido enviar el WhatsApp a :name: :error',
             'abrir_inmueble' => 'Abrir el inmueble',
         ],
         'traduccion_enviada' => 'Traducción de cortesía (:language) enviada por correo a :email.',

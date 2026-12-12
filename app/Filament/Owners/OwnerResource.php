@@ -121,6 +121,7 @@ final class OwnerResource extends Resource
                 ->mutateRelationshipDataBeforeCreateUsing(fn (array $data): array => $data + ['team_id' => Filament::getTenant()?->getKey(), 'source' => 'panel'])
                 ->schema([
                     Section::make(__('propietarios.sections.identity'))->columns(3)->schema([
+                        ResponsibleUi::field()->columnSpanFull(),
                         Select::make('person_type')->label(__('propietarios.fields.person_type'))->required()->live()->default('fisica')
                             ->options(array_map('__', OwnerProfile::PERSON_TYPES))
                             ->afterStateUpdated(fn (Set $set) => $set('tax_id_type', null)),
@@ -358,9 +359,12 @@ final class OwnerResource extends Resource
                     ->state(fn (Party $record): int => count(($record->clartoOwnerProfile ?? new OwnerProfile(['person_type' => 'fisica']))->missingFields($record)))
                     ->formatStateUsing(fn (int $state): string => $state === 0 ? __('propietarios.complete') : trans_choice('propietarios.missing_count', $state, ['count' => $state]))
                     ->color(fn (int $state): string => $state === 0 ? 'success' : 'warning'),
+                ResponsibleUi::ownerColumn(),
                 TextColumn::make('created_at')->label(__('propietarios.fields.created_at'))->date('d/m/Y')->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->toolbarActions([ResponsibleUi::ownerExport()])
             ->filters([
+                ResponsibleUi::ownerFilter(),
                 TernaryFilter::make('active_mandate')->label(__('propietarios.filters.active_mandate'))
                     ->trueLabel(__('propietarios.filters.with_mandate'))->falseLabel(__('propietarios.filters.without_mandate'))
                     ->queries(

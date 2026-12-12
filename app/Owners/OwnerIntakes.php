@@ -5,16 +5,14 @@ declare(strict_types=1);
 namespace App\Owners;
 
 use App\Collaborators\Collaborations;
-use App\Communications\Communications;
 use App\Filament\Owners\OwnerPropertyAction;
 use App\Filament\Owners\OwnerResource;
 use App\Filament\Pages\SendForSignature;
 use App\Models\PropertyTerms;
 use App\Models\User;
-use App\Modules\ClartoModules;
 use App\Support\Places;
-use App\WeeklyReport\WeeklySettings;
 use App\Signing\FormTemplate;
+use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
 use App\Support\StatusLabel;
@@ -538,7 +536,7 @@ final class OwnerIntakes
     }
 
     /**
-     * A sale: no contract from the form. The sales manager (config clarto.responsable_venta) gets a WhatsApp, the same
+     * A sale: no contract from the form. The client's responsible (else Susel, App\Owners\Responsible) gets a WhatsApp, the same
      * way as the panel's other internal notices (their number in «Informe semanal → Socios», sent through Comunicaciones),
      * with the property's link to fill in price, fees, exclusivity and term and prepare the contract; the panel notice
      * goes as well. Without that number the notice says so, and the panel notice still reaches them.
@@ -547,33 +545,39 @@ final class OwnerIntakes
     {
         $party = $intake->party()->first();
         $property = $intake->property()->first();
-        $manager = self::salesManager($intake->team_id);
+        $responsible = Responsible::forParty($party, $intake->team_id);   // the client's, else Susel
         $url = Collaborations::propertyUrl($property);
-        $whatsapp = $manager === null ? null : (WeeklySettings::forTeam($intake->team_id)->partner((int) $manager->getKey())['whatsapp'] ?? null);
-        $sent = null;
-        if (filled($whatsapp) && ClartoModules::refusal(ClartoModules::WHATSAPP) === null) {
-            $body = __('propietarios.formulario.venta.whatsapp', ['name' => $party->name, 'ref' => $property->reference(), 'address' => $property->address, 'url' => $url]);
-            $sent = rescue(fn () => Communications::send($intake->team_id, null, 'whatsapp', (string) $whatsapp, $body,
-                ['key' => 'alta-venta:'.$intake->getKey().':whatsapp', 'source' => 'propietarios', 'related' => $property]), null, report: true);
-        }
-        $detail = match (true) {
-            $sent?->status === 'enviado' => null,
-            $manager === null => __('propietarios.formulario.venta.sin_responsable'),
-            blank($whatsapp) => __('propietarios.formulario.venta.sin_whatsapp', ['name' => $manager->name]),
-            default => __('propietarios.formulario.venta.whatsapp_error', ['name' => $manager->name, 'error' => (string) ($sent?->error ?? '—')]),
-        };
+        $detail = Responsible::whatsApp($intake->team_id, $responsible,
+            __('propietarios.formulario.venta.whatsapp', ['name' => $party->name, 'ref' => $property->reference(), 'address' => $property->address, 'url' => $url]),
+            'alta-venta:'.$intake->getKey().':whatsapp', $property);
         $intake->forceFill(['outcome' => 'pendiente_agencia', 'outcome_detail' => $detail])->save();
         self::notifyTeam($intake, __('propietarios.formulario.venta.aviso_titulo', ['name' => $party->name]),
-            trim(__('propietarios.formulario.venta.aviso').' '.$detail), $manager, $url);
+            trim(__('propietarios.formulario.venta.aviso').' '.$detail), $url);
     }
 
-    /** Whoever completes the sale mandates: the user configured by id or e-mail, else the team's owner. */
-    public static function salesManager(int|string|null $teamId): ?User
-    {
-        $who = config('clarto.responsable_venta');
-        $user = blank($who) ? null : User::query()->where(is_numeric($who) ? 'id' : 'email', $who)->first();
+    /** Keys (prefixes) of the owner mandates in «Formularios»: rental (natural person and company) and sale. */
+    public const SALE_TEMPLATE_KEY = 'encargo-venta';
 
-        return $user ?? User::query()->find(Team::query()->find($teamId)?->user_id);
+    /**
+     * A client has just signed an owner mandate (Signing::afterSigned, run once when the request becomes «completada»):
+     * a WhatsApp to the client's responsible (else Susel) with the client, the kind of mandate, the property and the
+     * link to the client's file. One per request: the key makes a repeated webhook or a second call send nothing.
+     */
+    public static function mandateSigned(SignatureRequest $request): void
+    {
+        $key = (string) $request->template_key;
+        $kind = str_starts_with($key, self::SALE_TEMPLATE_KEY) ? 'venta' : (str_starts_with($key, self::TEMPLATE_KEY) ? 'alquiler' : null);
+        $party = $request->party_id ? Party::query()->find($request->party_id) : null;
+        if ($kind === null || $party === null) {
+            return;
+        }
+        $property = $request->property_id ? Property::query()->find($request->property_id) : null;
+        $team = Team::query()->find($request->team_id ?? $party->team_id);
+        $url = rescue(fn () => OwnerResource::getUrl('view', ['record' => $party->getKey()], panel: 'admin', tenant: $team), url('/admin'), false);
+        $body = __('propietarios.responsable.firmado', ['name' => $party->name, 'tipo' => __('propietarios.responsable.tipos.'.$kind), 'url' => $url,
+            'inmueble' => $property !== null ? trim($property->reference().' · '.$property->address, ' ·') : __('propietarios.responsable.sin_inmueble')], 'es');
+        $problem = Responsible::whatsApp($party->team_id, Responsible::forParty($party), $body, 'encargo-firmado:'.$request->getKey().':whatsapp', $request);
+        OwnerProfile::log($party, 'mandate_signed', ['request' => $request->getKey(), 'kind' => $kind, 'whatsapp' => $problem ?? 'enviado']);
     }
 
     /**
@@ -591,7 +595,7 @@ final class OwnerIntakes
     }
 
     /** Panel notice to whoever sent the link and to the team's owner, with the owner file and «Preparar documento». */
-    private static function notifyTeam(OwnerIntake $intake, string $title, string $body, ?User $also = null, ?string $propertyUrl = null): void
+    private static function notifyTeam(OwnerIntake $intake, string $title, string $body, ?string $propertyUrl = null): void
     {
         $changed = (array) $intake->changed_fields;
         $body = implode(' ', array_filter([
@@ -600,7 +604,8 @@ final class OwnerIntakes
             in_array('inmueble.alta', $changed, true) ? __('propietarios.formulario.aviso_borrador') : null,
         ]));
         $team = Team::query()->find($intake->team_id);
-        $users = User::query()->whereIn('id', array_filter([$intake->sent_by, $team?->getAttribute('user_id'), $also?->getKey()]))->get();
+        $responsible = Responsible::forParty($intake->party()->first(), $intake->team_id);   // the client's responsible, else Susel
+        $users = User::query()->whereIn('id', array_filter([$intake->sent_by, $team?->getAttribute('user_id'), $responsible?->getKey()]))->get();
         $file = rescue(fn () => OwnerResource::getUrl('view', ['record' => $intake->party_id], panel: 'admin', tenant: $team), null, false);
         $prepare = rescue(fn () => SendForSignature::getUrl(['propietario' => $intake->party_id, 'inmueble' => $intake->property_id], panel: 'admin', tenant: $team), null, false);
         foreach ($users as $user) {

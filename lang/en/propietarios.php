@@ -88,6 +88,7 @@ return [
         'campo' => ['address' => 'Address', 'postal_code' => 'Postcode', 'city_ine' => 'Municipality', 'area_sqft' => 'Built area', 'year_built' => 'Year built'],
     ],
     'fields' => [
+        'responsible_user_id' => 'Person in charge',
         'sale_mandate' => 'Exclusivity',
         'sale_months' => 'Mandate duration',
         'sale_renewal' => 'On expiry',
@@ -278,6 +279,7 @@ return [
         'profile_updated' => 'Profile updated: :fields',
         'ghl_linked' => 'Acquisition :opportunity linked to this owner',
         'ghl_linked_new' => 'Owner confirmed as new when linking acquisition :opportunity',
+        'mandate_signed' => ':kind mandate signed (request no. :request) · WhatsApp to the person in charge: :whatsapp',
     ],
 
     'queue' => [
@@ -363,6 +365,23 @@ Thank you.',
         'evento' => 'RGPD consent signed (:source) · :marketing',
     ],
 
+    // A client's «Persona responsable» (App\Owners\Responsible): their notices and their statistics.
+    'responsable' => [
+        'campo' => 'Person in charge',
+        'ayuda' => 'Who on the team handles this client: they get the client\'s WhatsApp notices and it counts in their statistics. If left empty, notices go to :name.',
+        'por_defecto' => ':name (default)',
+        'sin_asignar' => 'Unassigned',
+        'columna' => 'Person in charge',
+        'asignar' => 'Assign person in charge',
+        'asignado' => 'Person in charge saved',
+        'sin_responsable' => 'The WhatsApp was not sent: no person in charge and no head of department (CLARTO_RESPONSABLE_VENTA).',
+        'sin_whatsapp' => 'The WhatsApp to :name was not sent: they have no number in «Weekly report → Partners».',
+        'whatsapp_error' => 'The WhatsApp to :name could not be sent: :error',
+        'exportar' => 'Export CSV',
+        'firmado' => "Mandate signed: :name has just signed the :tipo mandate.\nProperty: :inmueble\nFile: :url",
+        'tipos' => ['alquiler' => 'rental', 'venta' => 'sale'],
+        'sin_inmueble' => 'no property linked',
+    ],
     'formulario' => [
         // Owner sign-up for a sale (OwnerIntake «venta»): only data, location and account; the agency sets the rest.
         'venta' => [
@@ -382,9 +401,6 @@ Thank you.',
             'whatsapp' => "New sale sign-up pending: :name has filled in their details.\nProperty :ref · :address\nComplete the sale agreement settings (price, fees, exclusivity and term) and generate the contract:\n:url",
             'aviso_titulo' => ':name has filled in the sale sign-up',
             'aviso' => 'The terms are missing: complete the property\'s «Sale agreement settings» (price, fees, exclusivity and term) and generate the sale mandate from «Prepare document for signature».',
-            'sin_responsable' => 'The WhatsApp was not sent: no sales manager is configured (CLARTO_RESPONSABLE_VENTA).',
-            'sin_whatsapp' => 'The WhatsApp to :name was not sent: they have no number in «Weekly report → Partners».',
-            'whatsapp_error' => 'The WhatsApp to :name could not be sent: :error',
             'abrir_inmueble' => 'Open the property',
         ],
         'traduccion_enviada' => 'Courtesy translation (:language) e-mailed to :email.',
