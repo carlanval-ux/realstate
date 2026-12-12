@@ -126,7 +126,7 @@ final class TestValuations extends Command
         Storage::fake(ValuationEngine::DISK);
         Http::preventStrayRequests();
         Http::fake(fn (HttpRequest $request) => match (true) {
-            str_contains($request->url(), 'ovc.catastro.meh.es') => $this->catastro($request),
+            str_contains($request->url(), (string) parse_url((string) config('valoraciones.catastro.url'), PHP_URL_HOST)) => $this->catastro($request),   // CATASTRO_URL (Catastro or its proxy)
             str_contains($request->url(), 'waha-prueba.test') => $this->waha($request),
             str_contains($request->url(), 'leadconnectorhq') => $this->ghl($request),
             str_contains($request->url(), 'openrouter.ai') => Http::response(['model' => 'prueba/modelo', 'choices' => [['message' => ['content' => $this->aiAnswer]]]]),

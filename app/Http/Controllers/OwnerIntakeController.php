@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Owners\OwnerIntake;
 use App\Owners\OwnerIntakes;
 use App\Valuations\Catastro;
+use App\Valuations\CatastroNeedsFetch;
 use App\Valuations\Municipalities;
 use App\Valuations\Provinces;
 use Illuminate\Http\JsonResponse;
@@ -92,6 +93,9 @@ final class OwnerIntakeController
      * for the province), to pick the one whose reference goes into the field. Only for an open link, with the form's
      * token, from this page; Catastro's own wording is not passed on (it is Spanish only).
      */
+    /** Catastro calls one «Buscar mi referencia» may ask the browser for (municipalities, street, number, detail, map). */
+    private const MAX_BROWSER_CALLS = 8;
+
     public function catastro(Request $request, string $codigo, Catastro $catastro): JsonResponse
     {
         $found = OwnerIntake::resolve($codigo);
@@ -110,7 +114,20 @@ final class OwnerIntakeController
             return $say('falta_direccion', 422);
         }
         $ine = preg_match('/^\d{5}$/', (string) $request->input('municipio_ine')) ? (string) $request->input('municipio_ine') : null;
-        $result = $catastro->search($address, $city, preg_match('/^\d{5}$/', $postcode) ? $postcode : null, $ine);
+        // «navegador»: the owner's browser fetches Catastro (the server's IP may be cut off) and this only does the rest;
+        // each call it lacks is asked for («necesita»), up to MAX_BROWSER_CALLS. Without it, the server calls (plan B).
+        if ($request->input('modo') === 'navegador') {
+            $answers = json_decode((string) $request->input('respuestas', '{}'), true);
+            $answers = is_array($answers) ? array_filter(array_slice($answers, 0, self::MAX_BROWSER_CALLS, true), 'is_string') : [];
+            $catastro->fromBrowser($answers);
+        }
+        try {
+            $result = $catastro->search($address, $city, preg_match('/^\d{5}$/', $postcode) ? $postcode : null, $ine);
+        } catch (CatastroNeedsFetch $e) {
+            return count($answers ?? []) >= self::MAX_BROWSER_CALLS
+                ? $say('no_disponible', 200)
+                : response()->json(['estado' => 'necesita', 'url' => $e->url, 'clave' => $e->key]);
+        }
         if (! in_array($result['estado'], ['ok', 'varias'], true)) {
             return $say(match (true) {
                 $result['estado'] === 'catastro_no_disponible' => 'no_disponible',
@@ -147,6 +164,12 @@ final class OwnerIntakeController
     }
 
     /** A form POST from another site's page carries its Origin: refused. Absent or «null» (this page sends no referrer) is allowed: the token still applies. */
+    /** «https://ovc.catastro.meh.es» of a URL: what the CSP lets the page call. */
+    private static function origin(string $url): string
+    {
+        return parse_url($url, PHP_URL_SCHEME).'://'.parse_url($url, PHP_URL_HOST).(parse_url($url, PHP_URL_PORT) ? ':'.parse_url($url, PHP_URL_PORT) : '');
+    }
+
     private function sameOrigin(Request $request): bool
     {
         $origin = $request->headers->get('Origin');
@@ -162,7 +185,7 @@ final class OwnerIntakeController
         $html = view('propietarios.formulario', $data + ['nonce' => $nonce, 'placesKey' => $places, 'path' => '/'.request()->path(), 'problems' => $data['problems'] ?? [], 'old' => $data['old'] ?? []])->render();
 
         return response($html, $status, InformeEnlaceController::headers(
-            "default-src 'none'; style-src 'nonce-{$nonce}'; script-src 'nonce-{$nonce}'; connect-src 'self'".($places !== null ? ' https://places.googleapis.com' : '')."; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+            "default-src 'none'; style-src 'nonce-{$nonce}'; script-src 'nonce-{$nonce}'; connect-src 'self' ".self::origin((string) config('valoraciones.catastro.url_navegador')).($places !== null ? ' https://places.googleapis.com' : '')."; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
         ) + ['Content-Type' => 'text/html; charset=utf-8']);
     }
 }

@@ -143,7 +143,11 @@ final class ClartoServiceProvider extends ServiceProvider
             \Illuminate\Cache\RateLimiting\Limit::perMinute(60)->by('propietario-municipios:ip:'.$request->ip()),
             \Illuminate\Cache\RateLimiting\Limit::perHour(400)->by('propietario-municipios:ip-hora:'.$request->ip()),
         ]);
-        \Illuminate\Support\Facades\RateLimiter::for('propietario-catastro', fn (\Illuminate\Http\Request $request): array => [
+        // Each further round of a search done from the browser (it brings Catastro's answers; the server calls nothing) counts apart.
+        \Illuminate\Support\Facades\RateLimiter::for('propietario-catastro', fn (\Illuminate\Http\Request $request): array => filled($request->input('respuestas')) && $request->input('respuestas') !== '{}' ? [
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(60)->by('propietario-catastro:ronda:'.$request->ip()),
+            \Illuminate\Cache\RateLimiting\Limit::perHour(400)->by('propietario-catastro:ronda-hora:'.$request->ip()),
+        ] : [
             \Illuminate\Cache\RateLimiting\Limit::perMinute(6)->by('propietario-catastro:ip:'.$request->ip()),
             \Illuminate\Cache\RateLimiting\Limit::perHour(30)->by('propietario-catastro:ip-hora:'.$request->ip()),
             \Illuminate\Cache\RateLimiting\Limit::perHour(30)->by('propietario-catastro:enlace:'.strtoupper((string) $request->route('codigo'))),

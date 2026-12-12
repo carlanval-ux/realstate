@@ -337,16 +337,36 @@
             function say(text) { out.textContent = text; }
             find.addEventListener('click', function () {
                 if (!value('property_address').trim() || !value('property_city').trim()) { say(find.getAttribute('data-falta')); return; }
-                var data = new FormData();
-                data.append('_token', value('_token'));
-                data.append('direccion', value('property_address'));
-                data.append('municipio', value('property_city'));
-                data.append('cp', value('property_postal_code'));
-                data.append('municipio_ine', value('property_city_ine'));
+                function fields() {
+                    var data = new FormData();
+                    data.append('_token', value('_token'));
+                    data.append('direccion', value('property_address'));
+                    data.append('municipio', value('property_city'));
+                    data.append('cp', value('property_postal_code'));
+                    data.append('municipio_ine', value('property_city_ine'));
+                    return data;
+                }
+                function ask(data) {
+                    return fetch(find.getAttribute('data-url') + location.search, { method: 'POST', body: data, headers: { Accept: 'application/json' }, credentials: 'omit' })
+                        .then(function (r) { return r.json(); });
+                }
+                // Catastro from this browser (CORS «*»): the server says which call it lacks («necesita»), the page fetches it
+                // and asks again with it. If Catastro cannot be reached from here, the server asks it instead (plan B).
+                function fromBrowser(answers) {
+                    var data = fields();
+                    data.append('modo', 'navegador');
+                    data.append('respuestas', JSON.stringify(answers));
+                    return ask(data).then(function (answer) {
+                        if (answer.estado !== 'necesita') { return answer; }
+                        return fetch(answer.url, { headers: { Accept: 'application/json' }, credentials: 'omit', referrerPolicy: 'no-referrer' })
+                            .then(function (r) { if (!r.ok) { throw new Error('catastro ' + r.status); } return r.text(); })
+                            .then(function (text) { answers[answer.clave] = text; return fromBrowser(answers); });
+                    });
+                }
                 find.disabled = true;
                 say(find.getAttribute('data-buscando'));
-                fetch(find.getAttribute('data-url') + location.search, { method: 'POST', body: data, headers: { Accept: 'application/json' }, credentials: 'omit' })
-                    .then(function (r) { return r.json(); })
+                fromBrowser({})
+                    .catch(function () { return ask(fields()); })
                     .then(function (answer) {
                         say(answer.mensaje || find.getAttribute('data-error'));
                         if (!answer.candidatos || !answer.candidatos.length) { return; }
