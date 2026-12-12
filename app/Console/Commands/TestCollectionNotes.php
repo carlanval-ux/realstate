@@ -240,6 +240,17 @@ final class TestCollectionNotes extends Command
         $request = $signed('contrato-propietario', $property('rent', ['rent_mode' => 'negociable', 'rent_min' => 650, 'rent_max' => 750, 'rent_fee' => 700]));
         $afterSigned($request);
         $this->same('renta negociable con honorarios puestos a mano: la nota usa esos 700 €', 700.0, (float) $notesOf($request)->first()?->base_amount);
+
+        // 9. Arras lost by a buyer and no new closing yet: «Pasar a albarán» proposes the resale fees less the 50 % kept
+        // (DealClosing::proposedOwnerFee, PR #172: 7.400 − 3.700 = 3.700 €); without it, the note's 7.400 €.
+        $resale = $property('sale', ['sale_price' => 185000, 'sale_commission_pct' => 4]);
+        $request = $signed('encargo-venta', $resale);
+        $afterSigned($request);
+        DealClosing::query()->create(['team_id' => $teamId, 'property_id' => $resale->getKey(), 'operation' => 'venta', 'deposit_on' => now()->subDays(20)->toDateString(),
+            'fee_owner' => 7400, 'forfeited_on' => now()->subDays(5)->toDateString(), 'owner_refund' => 3700]);
+        $withResale = method_exists(DealClosing::class, 'proposedOwnerFee');
+        $this->same('reventa tras arras perdidas: propone '.($withResale ? 'los honorarios descontados (3.700 €, #172)' : 'el importe de la nota (7.400 €, sin #172)'),
+            $withResale ? 3700.0 : 7400.0, $notesOf($request)->first()?->proposedAmount());
     }
 
     private function check(string $label, bool $ok, string $detail = ''): void

@@ -161,12 +161,21 @@ final class CollectionNote extends Model
             $terms?->rent_mode === 'negociable' ? __('albaranes.notas.avisos.negociable', ['resumen' => (string) $terms->rentSummary()]) : __('albaranes.notas.avisos.alquiler')];
     }
 
-    /** Amount to propose on «Pasar a albarán»: the fees of the «Cierre de la operación» for this payer, else the note's. */
+    /**
+     * Amount to propose on «Pasar a albarán»: the fees of the «Cierre de la operación» for this payer, else the note's.
+     * The owner's come from DealClosing::proposedOwnerFee() (PR #172) when present: after arras lost by a buyer and before
+     * the new closing is recorded, the resale fees less the 50 % already kept (clause 2.3).
+     */
     public function proposedAmount(): ?float
     {
         $property = $this->property_id ? Property::query()->find($this->property_id) : null;
-        $closing = $property ? DealClosing::current($property) : null;
-        $fee = $this->payer === 'propiedad' ? $closing?->fee_owner : $closing?->fee_buyer;
+        // ponytail: method_exists until #172 is merged; then call DealClosing::proposedOwnerFee() directly.
+        $fee = match (true) {
+            $property === null => null,
+            $this->payer !== 'propiedad' => DealClosing::current($property)?->fee_buyer,
+            method_exists(DealClosing::class, 'proposedOwnerFee') => DealClosing::proposedOwnerFee($property),
+            default => DealClosing::current($property)?->fee_owner,
+        };
 
         return $fee !== null ? (float) $fee : ($this->base_amount === null ? null : (float) $this->base_amount);
     }
