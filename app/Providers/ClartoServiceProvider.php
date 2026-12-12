@@ -160,6 +160,7 @@ final class ClartoServiceProvider extends ServiceProvider
             Socialstream::handlesInvalidStateUsing(RejectInvalidOAuthState::class);
             // «Proveedores de servicios»: keys and switches saved in the panel override the .env (and the outgoing mailbox MAIL_*).
             \App\Support\ProviderSettings::apply();
+            GoogleSignIn::syncProvider();
         });
         // Choosing a password from the e-mailed link proves the address: mark it verified (invited users).
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\PasswordReset::class, function (\Illuminate\Auth\Events\PasswordReset $event): void {
