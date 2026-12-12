@@ -78,6 +78,9 @@ final class TestOwnerForm extends Command
     public function handle(): int
     {
         config(['firma.driver' => 'simulado', 'firma.sms.driver' => 'simulado', 'mail.default' => 'array', 'app.url' => 'https://panel.prueba']);
+        // Whatever the server has (a Places key, its own CATASTRO_URL): the suite checks without a key and with Catastro's own URL.
+        config(['services.google_places.key' => null, 'valoraciones.catastro.url' => 'https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero',
+            'valoraciones.catastro.url_navegador' => 'https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero']);
         Http::preventStrayRequests();
         $catastro = fn (HttpRequest $r): bool => str_contains($r->url(), (string) parse_url((string) config('valoraciones.catastro.url'), PHP_URL_HOST));
         Http::fake(fn (HttpRequest $r) => $catastro($r) ? TestValuations::catastroRecording($r) : Http::response(['ok' => true]));   // Catastro: recorded answers
@@ -736,11 +739,54 @@ final class TestOwnerForm extends Command
         $this->check('panel: el municipio INE de una dirección (para Google Places); sin sesión no responde', ($lookup[0]['ine'] ?? null) === '46134'
             && ($lookup[0]['nombre'] ?? null) === 'Gilet' && $anonymous !== 200, $anonymous.' '.json_encode($lookup));
 
+        $this->addressForms($team, $user, $added);
+
         $unknown = City::query()->create(['region_id' => $added->city->region_id, 'name' => 'Puçol', 'slug' => 'pucol-ficticio']);
         Artisan::call('clarto:municipios-revisar');
         $report = Artisan::output();
         $this->check('clarto:municipios-revisar: lista lo que no está en formato INE con su sugerencia y no cambia nada', str_contains($report, 'Puçol')
             && str_contains($report, 'Calle Vieja Ficticia 2, Sagunto') && str_contains($report, 'No se ha cambiado nada') && $unknown->refresh()->ine_code === null, mb_substr($report, 0, 600));
+    }
+
+    /**
+     * Every address form of the panel with Google Places (data-places) and the municipality in the INE's form: the
+     * property's «Ubicación» (module, hooked), the panel's cities and districts (module, hooked), search requests,
+     * the collaborators' proposals and the delivery notes (one-line addresses).
+     */
+    private function addressForms(Team $team, User $user, Property $added): void
+    {
+        Auth::login($user);
+        Filament::setCurrentPanel('admin');
+        Filament::setTenant($team, isQuiet: true);
+        // A whole attribute (no \" inside: Filament escapes quotes that way, which used to cut the JSON short).
+        $places = fn (string $html, string $fill): bool => (bool) preg_match('/data-places="[^"\\\\]*'.preg_quote($fill, '/').'[^"\\\\]*"/', $html);
+        $sagunt = Places::city(null, null, ine: '46220');
+
+        $property = Livewire::test(\Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\EditProperty::class, ['record' => $added->getKey()]);
+        $hydrated = $property->get('data.city_ine');
+        $property->set('data.city_ine', '46220');
+        $this->check('inmueble («Ubicación»): dirección con Google Places (CP y municipio INE) y municipio INE que pone ciudad y región', $places((string) $property->html(), 'cp=postal_code;ine=city_ine')
+            && $hydrated === '46134' && (int) $property->get('data.city_id') === (int) $sagunt?->getKey() && (int) $property->get('data.region_id') === (int) $sagunt?->region_id,
+            json_encode([$hydrated, $property->get('data.city_id'), $sagunt?->getKey(), $property->get('data.region_id'), $sagunt?->region_id, $this->placesAttributes((string) $property->html())]));
+
+        $city = Livewire::test(\Liberu\RealEstate\PropertiesFilament\Resources\CityResource\Pages\CreateCity::class)->set('data.ine_code', '46134');
+        $this->check('ciudades: el municipio INE pone el nombre oficial y la región de su provincia', $city->get('data.name') === 'Gilet'
+            && (int) $city->get('data.region_id') === (int) $added->city->region_id, json_encode([$city->get('data.name'), $city->get('data.region_id')]));
+        $district = Livewire::test(\Liberu\RealEstate\PropertiesFilament\Resources\DistrictResource\Pages\CreateDistrict::class)->set('data.city_ine', '46220');
+        $this->check('distritos: la ciudad se elige de la lista del INE', (int) $district->get('data.city_id') === (int) $sagunt?->getKey(), json_encode($district->get('data.city_id')));
+
+        $search = (string) Livewire::test(\App\Filament\Resources\SearchRequestResource\Pages\CreateSearchRequest::class)->html();
+        $albaran = (string) Livewire::test(\App\Filament\Resources\AlbaranResource\Pages\CreateAlbaran::class)->html();
+        $this->check('solicitudes y albaranes: dirección con Google Places (la del albarán en una línea con CP y municipio INE)',
+            $places($search, 'ine=municipality_ine') && $places($albaran, 'line=1'), json_encode([$this->placesAttributes($search), $this->placesAttributes($albaran)]));
+    }
+
+    /** @return list<string> the data-places attributes of a page (for the failure detail) */
+    private function placesAttributes(string $html): array
+    {
+        preg_match_all('/data-places="[^"]*"/', $html, $found);
+
+        return array_slice($found[0], 0, 4);
     }
 
     /** Places::city: the same town however it is written (capitals, accents, bilingual, Valencian spelling); a new one only when it is not there. */

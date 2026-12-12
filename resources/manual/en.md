@@ -174,8 +174,8 @@ a Google account whose e-mail address **matches** the one in the panel. You can 
 ### Service providers
 
 **Platform settings → Service providers** has one tab per external service: **AI**, **WhatsApp**, **Signing
-(DocuSeal)**, **SMS**, **GoHighLevel**, **TARMIO**, **Factúralo**, **Mail** (outgoing and incoming mailbox), **Google**
-and **pisos.com**. Only administrators see it.
+(DocuSeal)**, **SMS**, **GoHighLevel**, **TARMIO**, **Factúralo**, **Mail** (outgoing and incoming mailbox), **Google**,
+**Google Places (address autocomplete)** and **pisos.com**. Only administrators see it.
 
 * **At the top, the status**: «Configured» or what is missing, the mode of each switch (for example «Mode: Simulated»),
   the last connection test (OK or why it failed, when and by whom) and the last change.
@@ -193,6 +193,11 @@ and **pisos.com**. Only administrators see it.
   the key.
 * The WhatsApp line (QR code, number, texts) is still linked in **Settings → WhatsApp**; the WhatsApp tab only holds
   the connection to the WAHA server, which you do not need to touch.
+* **Google Places (address autocomplete)**: the key that shows Google suggestions while you type an address (property,
+  owner, collaborator, search request, delivery note, owner form) and fills in the postcode and the official INE
+  municipality. To rotate it: create the new one in Google Cloud with the same restrictions, paste it here, press
+  **Test connection** and, if it works, delete the old one in Google Cloud. With no key here or on the server, the
+  fields work the same without suggestions.
 
 ## Issues and improvements
 

@@ -5,7 +5,7 @@ return [
     'subtitulo' => 'Keys and settings of every external service. What you save here takes priority over the server configuration; if you save nothing, the server\'s is used.',
     'pestanas' => [
         'ia' => 'AI', 'whatsapp' => 'WhatsApp', 'firma' => 'Signing (DocuSeal)', 'sms' => 'SMS', 'ghl' => 'GoHighLevel',
-        'tarmio' => 'TARMIO', 'facturalo' => 'Factúralo', 'correo' => 'Mail', 'google' => 'Google', 'pisos' => 'pisos.com',
+        'tarmio' => 'TARMIO', 'facturalo' => 'Factúralo', 'correo' => 'Mail', 'google' => 'Google', 'places' => 'Google Places (address autocomplete)', 'pisos' => 'pisos.com',
     ],
     'ajustes' => 'Keys and options',
     'ayuda_pestana' => [
@@ -20,6 +20,7 @@ return [
         'facturalo' => 'Sending delivery notes to Factúralo. Real sends need the «Real Factúralo» mode and «Sends enabled».',
         'correo' => 'Outgoing mail (the mailbox the panel sends invitations and notices from) and the incoming mailbox read by «Incoming mail». Hostinger: smtp.hostinger.com 465 SSL and imap.hostinger.com 993.',
         'google' => '«Continue with Google» button on the panel sign-in (Google Cloud → Credentials → OAuth client ID). No connection test: try it by signing in with Google.',
+        'places' => 'Address autocomplete in the panel and in the owner form (/alta): typing a street shows Google suggestions and choosing one fills the postcode and the municipality in the INE format. It is the Google Cloud browser key («Panel CLARTO - autocompletar direcciones»), restricted to Places API (New) and https://panel.clarto.es/*. With no key here or on the server, autocomplete is off and the fields work as before. To remove the panel\'s key, press «Back to the server values».',
         'pisos' => 'Publishing on pisos.com through the agency gateway. Real sends need the «Real API» mode and «Sends enabled».',
     ],
     'campos' => [
@@ -62,12 +63,14 @@ return [
             'imap_folder' => 'Folder',
         ],
         'google' => ['client_id' => 'Client ID', 'client_secret' => 'Client secret'],
+        'places' => ['key' => 'Google Places API key'],
         'pisos' => [
             'driver' => 'Mode', 'enabled' => 'Sends enabled', 'api_key' => 'API key', 'user_id' => 'Agency user ID',
             'agency_id' => 'Agency code', 'contact_phone' => 'Contact phone on the listings',
         ],
     ],
     'ayuda' => [
+        'places' => ['key' => 'To rotate it: create the new one in Google Cloud with the same restrictions, paste it here, press «Test connection» and, if it works, delete the old one in Google Cloud.'],
         'ia' => [
             'openai_api_key' => 'Optional: if empty, the team OpenAI key on the server is used.',
             'writing_model' => 'OpenRouter free models end in «:free».',
@@ -141,6 +144,9 @@ return [
         'tarmio_ok' => 'TARMIO accepts the integration user :usuario',
         'facturalo_ok' => 'Factúralo accepts the key',
         'pisos_ok' => 'pisos.com accepts the key and the agency user',
+        'places_ok' => 'Google accepts the key from :origen (:n suggestions for «Sagunto»)',
+        'places_mal' => 'Google rejects the key from :origen: :motivo. Check in Google Cloud that the key allows Places API (New) and that site.',
+        'places_sin_clave' => 'There is no Google Places key (neither in the panel nor on the server): autocomplete is off.',
         'smtp_ok' => 'Outgoing mail: :servidor accepts the user (nothing was sent)',
         'smtp_no' => 'Outgoing mail: the panel does not send through SMTP («:modo» mode)',
         'imap_ok' => 'Incoming mailbox :buzon: sign-in OK',

@@ -59,7 +59,8 @@ return [
 
     'municipio_ine' => 'Municipio oficial (INE)',
     'municipio_ine_ayuda' => 'Guardado sin código INE. Elige el municipio de la lista para dejarlo en formato oficial.',
-    'municipio_ine_inmueble_ayuda' => 'Elige el municipio de la lista del INE: rellena la ciudad y la región de la pestaña «Ubicación» (y crea la ciudad si el panel no la tiene).',
+    'municipio_ine_inmueble_ayuda' => 'Elige el municipio de la lista del INE: rellena la ciudad (y la región) y crea la ciudad si el panel no la tiene. Con el autocompletar de Google, al elegir la dirección se rellena solo.',
+    'municipio_ine_ciudad_ayuda' => 'Elige el municipio de la lista del INE: pone el nombre oficial y la región de su provincia.',
     'fields' => [
         'display_name' => 'Nombre',
         'name' => 'Nombre',

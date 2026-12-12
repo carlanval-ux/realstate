@@ -1,11 +1,19 @@
-{{-- Google Places (API New), only with GOOGLE_PLACES_KEY (config services.google_places.key; referrer-restricted to the
-     panel's host): suggestions under the address fields marked data-places='{"cp":…,"ine":…,"city":…,"country":…}'.
-     The place chosen fills street and number, postcode and the municipality, which goes through the INE's list ($municipios,
-     same answer as /alta/{codigo}/municipios) like a typed one. Panel (Livewire) and /alta (plain form) alike. Google gets
-     the origin only (referrerPolicy strict-origin: /alta's «no-referrer» would hide what the key is restricted to). --}}
+{{-- Google Places (API New), only with a key (config services.google_places.key: «Proveedores de servicios → Google Places»,
+     else GOOGLE_PLACES_KEY; referrer-restricted to the panel's host): suggestions under the address fields marked
+     data-places='{"cp":…,"ine":…,"city":…,"country":…}' (/alta) or data-places="cp=…;ine=…" (the panel: Filament
+     escapes an attribute's quotes as \", see App\Filament\MunicipalityField::places). The place chosen fills street and number, postcode and the
+     municipality, which goes through the INE's list ($municipios, same answer as /alta/{codigo}/municipios) like a typed one.
+     line (true or 1): a one-line address (no postcode or town fields): «Street, number, postcode Municipality (INE)».
+     Panel (Livewire) and /alta (plain form) alike. Google gets the origin only (referrerPolicy strict-origin: /alta's «no-referrer» would hide what the key is restricted to). --}}
 <script @isset($nonce) nonce="{{ $nonce }}" @endisset>
 (function () {
     var key = @json($key), towns = @json($municipios), lang = (document.documentElement.lang || 'es').slice(0, 2), token = null, timer, picks = {};
+    function options(input) {
+        var raw = input.getAttribute('data-places'), map = {};
+        if (raw.charAt(0) === '{') { return JSON.parse(raw); }
+        raw.split(';').forEach(function (pair) { var kv = pair.split('='); if (kv[0]) { map[kv[0]] = kv[1]; } });
+        return map;
+    }
     function root(input) { return input.form || input.closest('[wire\\:id]') || document; }
     function field(input, name) { return (input.form && input.form.elements[name]) || root(input).querySelector('[id$=".' + name + '"]'); }
     function setter(input) {
@@ -36,15 +44,20 @@
         google('places/' + encodeURIComponent(id) + '?languageCode=' + lang + '&sessionToken=' + token).then(function (place) {
             token = null;
             if (part(place, 'country', true) !== 'ES') { return; }
-            var set = setter(input), cp = part(place, 'postal_code'), town = part(place, 'locality') || part(place, 'administrative_area_level_3');
-            input.value = [part(place, 'route'), part(place, 'street_number')].filter(Boolean).join(', ');
-            input.dispatchEvent(new Event('input', { bubbles: true }));
+            var set = setter(input), cp = part(place, 'postal_code'), town = part(place, 'locality') || part(place, 'administrative_area_level_3'),
+                street = [part(place, 'route'), part(place, 'street_number')].filter(Boolean).join(', ');
+            function write(name) {
+                input.value = map.line ? [street, [cp, name].filter(Boolean).join(' ')].filter(Boolean).join(', ') : street;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            write(town);
             if (map.cp && cp) { set(map.cp, cp); }
             if (!town || !/^\d{5}$/.test(cp)) { return; }
             fetch(towns + (towns.indexOf('?') < 0 ? '?' : '&') + 'q=' + encodeURIComponent(town) + '&cp=' + cp, { headers: { Accept: 'application/json' } })
                 .then(function (r) { return r.json(); })
                 .then(function (answer) {
                     var m = (answer.municipios || [])[0];
+                    if (m && map.line) { write(m.nombre); }
                     if (m && map.city) { set(map.city, m.nombre); }
                     if (m && map.ine) { set(map.ine, m.ine); }
                 });
@@ -53,7 +66,7 @@
     document.addEventListener('input', function (e) {
         var input = e.target;
         if (!e.isTrusted || !input.matches || !input.matches('input[data-places]')) { return; }
-        var map = JSON.parse(input.getAttribute('data-places')), country = map.country && field(input, map.country), dl;
+        var map = options(input), country = map.country && field(input, map.country), dl;
         if (country && country.value && country.value !== 'ES') { return; }
         dl = list(input);
         clearTimeout(timer);

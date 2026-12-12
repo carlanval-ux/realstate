@@ -5,7 +5,7 @@ return [
     'subtitulo' => 'Claves y ajustes de cada servicio externo. Lo que guardes aquí manda sobre la configuración del servidor; si no guardas nada, se usa la del servidor.',
     'pestanas' => [
         'ia' => 'IA', 'whatsapp' => 'WhatsApp', 'firma' => 'Firma (DocuSeal)', 'sms' => 'SMS', 'ghl' => 'GoHighLevel',
-        'tarmio' => 'TARMIO', 'facturalo' => 'Factúralo', 'correo' => 'Correo', 'google' => 'Google', 'pisos' => 'pisos.com',
+        'tarmio' => 'TARMIO', 'facturalo' => 'Factúralo', 'correo' => 'Correo', 'google' => 'Google', 'places' => 'Google Places (autocompletar direcciones)', 'pisos' => 'pisos.com',
     ],
     'ajustes' => 'Claves y opciones',
     'ayuda_pestana' => [
@@ -20,6 +20,7 @@ return [
         'facturalo' => 'Envío de albaranes a Factúralo. Para que salgan de verdad hacen falta el modo «Factúralo real» y «Envíos activados».',
         'correo' => 'Correo saliente (el buzón desde el que el panel envía invitaciones y avisos) y buzón de entrada que lee «Correo entrante». Hostinger: smtp.hostinger.com 465 SSL e imap.hostinger.com 993.',
         'google' => 'Botón «Continuar con Google» del acceso al panel (Google Cloud → Credenciales → ID de cliente OAuth). No tiene prueba de conexión: pruébalo entrando con Google.',
+        'places' => 'Autocompletar direcciones en el panel y en el formulario del propietario (/alta): al escribir una calle salen sugerencias de Google y, al elegir una, se rellenan el código postal y el municipio en formato INE. Es la clave de navegador de Google Cloud («Panel CLARTO - autocompletar direcciones»), restringida a Places API (New) y a https://panel.clarto.es/*. Sin clave aquí ni en el servidor, el autocompletar está apagado y los campos funcionan como siempre. Para quitar la del panel, pulsa «Volver a los valores del servidor».',
         'pisos' => 'Publicación en pisos.com por la pasarela de agencias. Para enviar de verdad hacen falta el modo «API real» y «Envíos activados».',
     ],
     'campos' => [
@@ -62,12 +63,14 @@ return [
             'imap_folder' => 'Carpeta',
         ],
         'google' => ['client_id' => 'ID de cliente', 'client_secret' => 'Secreto de cliente'],
+        'places' => ['key' => 'Clave de API de Google Places'],
         'pisos' => [
             'driver' => 'Modo', 'enabled' => 'Envíos activados', 'api_key' => 'Clave de API', 'user_id' => 'ID de usuario de la agencia',
             'agency_id' => 'Código de agencia', 'contact_phone' => 'Teléfono de contacto en los anuncios',
         ],
     ],
     'ayuda' => [
+        'places' => ['key' => 'Para rotarla: crea la nueva en Google Cloud con las mismas restricciones, pégala aquí, pulsa «Probar conexión» y, si va bien, borra la antigua en Google Cloud.'],
         'ia' => [
             'openai_api_key' => 'Opcional: si la dejas vacía se usa la clave OpenAI del equipo del servidor.',
             'writing_model' => 'Los modelos gratuitos de OpenRouter acaban en «:free».',
@@ -141,6 +144,9 @@ return [
         'tarmio_ok' => 'TARMIO acepta el usuario de integración :usuario',
         'facturalo_ok' => 'Factúralo acepta la clave',
         'pisos_ok' => 'pisos.com acepta la clave y el usuario de la agencia',
+        'places_ok' => 'Google acepta la clave desde :origen (:n sugerencias para «Sagunto»)',
+        'places_mal' => 'Google rechaza la clave desde :origen: :motivo. Revisa en Google Cloud que la clave permite Places API (New) y ese sitio.',
+        'places_sin_clave' => 'No hay clave de Google Places (ni en el panel ni en el servidor): el autocompletar está apagado.',
         'smtp_ok' => 'Correo saliente: :servidor acepta el usuario (no se ha enviado nada)',
         'smtp_no' => 'Correo saliente: el panel no envía por SMTP (modo «:modo»)',
         'imap_ok' => 'Buzón de entrada :buzon: acceso correcto',

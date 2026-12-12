@@ -43,7 +43,8 @@ final class TestProviderSettings extends Command
 
     /** Fictitious keys: none may ever appear on screen or in the log. */
     private const SECRETS = ['ghl-token-servidor-2222', 'ghl-token-panel-9876', 'ds-prod-panel-5555', 'ds-sandbox-servidor-1111', 'pisos-key-servidor-4444',
-        'fact-key-servidor-3333', 'tarmio-pass-servidor-6666', 'sk-or-prueba-panel-7777', 'waha-key-servidor-8888'];
+        'fact-key-servidor-3333', 'tarmio-pass-servidor-6666', 'sk-or-prueba-panel-7777', 'waha-key-servidor-8888',
+        'places-key-servidor-1313', 'places-key-panel-2424'];
 
     private int $pass = 0;
 
@@ -62,7 +63,7 @@ final class TestProviderSettings extends Command
             'tarmio.url' => 'https://tarmio.prueba', 'tarmio.api_key' => 'sb_publishable_prueba', 'tarmio.user' => 'integracion@example.test', 'tarmio.password' => 'tarmio-pass-servidor-6666',
             'whatsapp.url' => 'http://waha.prueba:3000', 'whatsapp.api_key' => 'waha-key-servidor-8888', 'whatsapp.session' => 'default',
             'correo-entrante.username' => null, 'correo-entrante.password' => null,
-            'services.google.client_id' => null, 'services.google.client_secret' => null,
+            'services.google.client_id' => null, 'services.google.client_secret' => null, 'services.google_places.key' => 'places-key-servidor-1313',
             'mail.default' => 'array',
         ]);
         Mail::forgetMailers();
@@ -168,7 +169,9 @@ final class TestProviderSettings extends Command
         $firma = ProviderSettings::test('firma', $by);
         $this->check('probar DocuSeal: comprueba la clave de su entorno', $firma['ok'] && str_contains(implode(' ', $firma['lines']), 'DocuSeal acepta la clave'), implode(' | ', $firma['lines']));
         $this->check('SMS y Google: sin botón de prueba (no se envía nada real)', ! ProviderSettings::testable('sms') && ! ProviderSettings::testable('google') && ProviderSettings::testable('firma'));
-        $this->check('ninguna petición salió fuera (todo simulado)', collect(Http::recorded())->every(fn (array $pair): bool => str_contains($pair[0]->url(), '.prueba') || str_contains($pair[0]->url(), 'openrouter.ai')));
+        $this->places($by);
+        $this->check('ninguna petición salió fuera (todo simulado)', collect(Http::recorded())->every(fn (array $pair): bool => str_contains($pair[0]->url(), '.prueba') || str_contains($pair[0]->url(), 'openrouter.ai')
+            || str_contains($pair[0]->url(), 'places.googleapis.com')));
 
         // 8. Back to the server values.
         $restored = ProviderSettings::restore('ghl', $by);
@@ -211,6 +214,31 @@ final class TestProviderSettings extends Command
         $this->check('el registro nunca guarda una clave', collect(self::SECRETS)->every(fn (string $s): bool => ! str_contains($log, $s)));
     }
 
+    /** Google Places (address autocomplete): panel > .env > off, «Probar conexión» from the panel's origin, the key never shown. */
+    private function places(string $by): void
+    {
+        $this->check('Google Places: sin nada en el panel, la clave del servidor', config('services.google_places.key') === 'places-key-servidor-1313'
+            && ProviderSettings::source('places', 'key') === 'servidor' && ProviderSettings::formState()['places']['key'] === null);
+        $refused = ProviderSettings::test('places', $by);
+        $this->check('Google Places: si Google la rechaza, se dice por qué y sin la clave', ! $refused['ok'] && str_contains(implode(' ', $refused['lines']), 'API_KEY_HTTP_REFERRER_BLOCKED')
+            && ! str_contains(implode(' ', $refused['lines']), 'places-key'), implode(' | ', $refused['lines']));
+
+        ProviderSettings::save('places', ['key' => 'places-key-panel-2424'], $by);
+        $raw = (string) DB::table('clarto_provider_settings')->where('key', 'services.google_places.key')->value('value');
+        $this->check('Google Places: la del panel manda, cifrada y enmascarada', config('services.google_places.key') === 'places-key-panel-2424' && ProviderSettings::source('places', 'key') === 'panel'
+            && ! str_contains($raw, 'places-key') && Crypt::decryptString($raw) === 'places-key-panel-2424' && ProviderSettings::mask('places', 'key') === __('proveedores.guardada', ['fin' => '2424']));
+        $ok = ProviderSettings::test('places', $by);
+        $sent = collect(Http::recorded())->last(fn (array $pair): bool => str_contains($pair[0]->url(), 'places.googleapis.com'))[0] ?? null;
+        $this->check('Google Places: «Probar conexión» con la clave del panel y el origen del panel', $ok['ok'] && $sent?->header('X-Goog-Api-Key') === ['places-key-panel-2424']
+            && $sent->header('Referer') === [rtrim((string) config('app.url'), '/').'/'], implode(' | ', $ok['lines']));
+
+        $this->check('Google Places: «Volver a los valores del servidor» la borra del panel', ProviderSettings::restore('places', $by) === 1 && config('services.google_places.key') === 'places-key-servidor-1313');
+        config(['services.google_places.key' => null]);
+        $off = ProviderSettings::test('places', $by);
+        $this->check('Google Places: sin clave en ningún sitio, apagado', ! $off['ok'] && $off['lines'] === [__('proveedores.prueba.places_sin_clave')], implode(' | ', $off['lines']));
+        ProviderSettings::apply();   // the server's key again
+    }
+
     private function fakeProviders(): void
     {
         Http::fake(function (ClientRequest $request) {
@@ -224,6 +252,9 @@ final class TestProviderSettings extends Command
                 str_contains($url, 'waha.prueba:3000/api/sessions/') => Http::response(['name' => 'default', 'status' => 'WORKING']),
                 str_contains($url, 'docuseal-global.prueba/templates') || str_contains($url, 'docuseal-ue.prueba/templates') => Http::response(['data' => [], 'pagination' => ['count' => 0]]),
                 str_contains($url, 'openrouter.ai/api/v1/key') => Http::response(['data' => ['label' => 'prueba', 'usage' => 0, 'limit' => null, 'is_free_tier' => true]]),
+                str_contains($url, 'places.googleapis.com/v1/places:autocomplete') => $request->header('X-Goog-Api-Key') === ['places-key-panel-2424']
+                    ? Http::response(['suggestions' => [['placePrediction' => ['placeId' => 'ficticio-1', 'text' => ['text' => 'Sagunto, Valencia, España']]]]])
+                    : Http::response(['error' => ['code' => 403, 'message' => 'Requests from this referer are blocked.', 'status' => 'PERMISSION_DENIED', 'details' => [['reason' => 'API_KEY_HTTP_REFERRER_BLOCKED']]]], 403),
                 str_contains($url, 'openrouter.ai/api/v1/chat/completions') => Http::response(['model' => $request->data()['model'] ?? 'x', 'choices' => [['message' => ['content' => 'OK']]]]),
                 default => Http::response(['message' => 'no simulado: '.$url], 599),
             };

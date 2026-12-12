@@ -871,7 +871,7 @@ una cuenta de Google cuyo correo **coincida** con el del panel. Después podrá 
 
 En **Ajustes de la plataforma → Proveedores de servicios** tienes una pestaña por cada servicio externo: **IA**,
 **WhatsApp**, **Firma (DocuSeal)**, **SMS**, **GoHighLevel**, **TARMIO**, **Factúralo**, **Correo** (buzón de salida y
-de entrada), **Google** y **pisos.com**. Solo la ven los administradores.
+de entrada), **Google**, **Google Places (autocompletar direcciones)** y **pisos.com**. Solo la ven los administradores.
 
 * **Arriba, el estado**: «Configurado» o lo que falta, el modo de cada interruptor (por ejemplo «Modo: Simulado»), la
   última prueba de conexión (correcta o por qué falló, cuándo y quién) y el último cambio.
@@ -894,6 +894,11 @@ de entrada), **Google** y **pisos.com**. Solo la ven los administradores.
   sustituida», nunca la clave.
 * La línea de WhatsApp (código QR, número, textos) se sigue vinculando en **Ajustes → WhatsApp**; en la pestaña
   WhatsApp solo está la conexión con el servidor WAHA, que no hace falta tocar.
+* **Google Places (autocompletar direcciones)**: la clave que hace que, al escribir una dirección (inmueble, propietario,
+  colaborador, solicitud, albarán, formulario del propietario), salgan sugerencias de Google y se rellenen solos el código
+  postal y el municipio oficial del INE. Para rotarla: crea la nueva en Google Cloud con las mismas restricciones, pégala
+  aquí, pulsa **Probar conexión** y, si va bien, borra la antigua en Google Cloud. Si no hay clave ni aquí ni en el
+  servidor, los campos funcionan igual pero sin sugerencias.
 
 ## Incidencias y mejoras
 

@@ -8,6 +8,7 @@ use App\Albaranes\Albaran;
 use App\Albaranes\AlbaranLine;
 use App\Albaranes\BillingArticle;
 use App\Filament\AlbaranActions;
+use App\Filament\MunicipalityField;
 use App\Filament\Resources\AlbaranResource\Pages;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -101,7 +102,7 @@ final class AlbaranResource extends Resource
                 TextInput::make('client_tax_id')->label(__('albaranes.fields.client_tax_id'))->maxLength(20)->default(fn (): ?string => self::prefill()['client_tax_id'] ?? null),
                 TextInput::make('client_email')->label(__('albaranes.fields.client_email'))->email()->maxLength(255)->default(fn (): ?string => self::prefill()['client_email'] ?? null),
                 TextInput::make('client_phone')->label(__('albaranes.fields.client_phone'))->maxLength(50)->default(fn (): ?string => self::prefill()['client_phone'] ?? null),
-                TextInput::make('client_address')->label(__('albaranes.fields.client_address'))->maxLength(255)->columnSpanFull()->default(fn (): ?string => self::prefill()['client_address'] ?? null),
+                MunicipalityField::places(TextInput::make('client_address')->label(__('albaranes.fields.client_address'))->maxLength(255)->columnSpanFull()->default(fn (): ?string => self::prefill()['client_address'] ?? null), ['line' => true]),
             ]),
             Section::make(__('albaranes.sections.lines'))->disabled($locked)
                 ->description(__('albaranes.lines_help'))

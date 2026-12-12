@@ -11,6 +11,8 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Illuminate\Database\Eloquent\Model;
+use Liberu\RealEstate\Properties\Models\City;
 
 /**
  * The panel's municipality in the INE's standard form (as /alta and the web's valuations): a search over the official
@@ -64,13 +66,48 @@ final class MunicipalityField
     }
 
     /**
-     * Google Places on an address field (only with GOOGLE_PLACES_KEY, see resources/views/clarto/google-places.blade.php):
-     * the field names, relative to the address, that a chosen place fills.
+     * The INE municipality for a form that keeps the panel's City (property, district): the City's code is shown, and
+     * choosing one sets $city (and $region) to its City, created under its province when the panel lacks it.
+     */
+    public static function city(string $city = 'city_id', ?string $postcode = null, ?string $region = null): Select
+    {
+        return self::make('city_ine', null, $postcode)->label(__('propietarios.municipio_ine'))->helperText(__('propietarios.municipio_ine_inmueble_ayuda'))->dehydrated(false)
+            ->afterStateHydrated(fn (Select $component, ?Model $record) => $component->state($record?->getAttribute($city) ? City::query()->find($record->getAttribute($city))?->ine_code : null))
+            ->afterStateUpdated(function (?string $state, Get $get, Set $set) use ($city, $postcode, $region): void {
+                if (filled($state) && ($found = Places::city(null, $postcode ? $get($postcode) : null, ine: $state)) !== null) {
+                    $set($city, $found->getKey());
+                    $region && $set($region, $found->region_id);
+                }
+            });
+    }
+
+    /** CityResource: the City itself in the INE's form (code, official name, its province's Region). */
+    public static function cityRecord(): Select
+    {
+        return Select::make('ine_code')->label(__('propietarios.municipio_ine'))->helperText(__('propietarios.municipio_ine_ciudad_ayuda'))
+            ->searchable()->live()->unique(ignoreRecord: true)->columnSpanFull()
+            ->getSearchResultsUsing(fn (string $search): array => Places::search($search))
+            ->getOptionLabelUsing(fn (mixed $value): ?string => Places::label((string) $value))
+            ->afterStateUpdated(function (?string $state, Set $set): void {
+                if (($official = Municipalities::name((string) $state)) !== null) {
+                    $set('name', $official);
+                    $set('region_id', Places::region(substr((string) $state, 0, 2))?->getKey());
+                }
+            });
+    }
+
+    /**
+     * Google Places on an address field (key from «Proveedores de servicios → Google Places», else GOOGLE_PLACES_KEY; see
+     * resources/views/clarto/google-places.blade.php): the field names, relative to the address, that a chosen place
+     * fills, or ['line' => true] for a one-line address.
      *
-     * @param  array{cp?: string, ine?: string, city?: string}  $fill
+     * @param  array{cp?: string, ine?: string, city?: string, country?: string, line?: bool}  $fill
      */
     public static function places(TextInput $address, array $fill): TextInput
     {
-        return $address->extraInputAttributes(['data-places' => json_encode($fill)], merge: true);
+        // «cp=postal_code;ine=city_ine»: Filament writes an attribute's quotes as \" (JSON would end the attribute at its first quote).
+        $value = implode(';', array_map(fn (string $key, string|bool $field): string => $key.'='.($field === true ? '1' : $field), array_keys($fill), $fill));
+
+        return $address->extraInputAttributes(['data-places' => $value], merge: true);
     }
 }

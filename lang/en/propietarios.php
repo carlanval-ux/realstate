@@ -59,7 +59,8 @@ return [
 
     'municipio_ine' => 'Official municipality (INE)',
     'municipio_ine_ayuda' => 'Saved without an INE code. Choose the municipality from the list to store it in the official format.',
-    'municipio_ine_inmueble_ayuda' => 'Choose the municipality from the INE list: it fills the city and region of the «Location» tab (and creates the city if the panel lacks it).',
+    'municipio_ine_inmueble_ayuda' => 'Choose the municipality from the INE list: it fills the city (and region) and creates the city if the panel lacks it. With Google autocomplete, choosing the address fills it in.',
+    'municipio_ine_ciudad_ayuda' => 'Choose the municipality from the INE list: it sets the official name and the region of its province.',
     'fields' => [
         'display_name' => 'Name',
         'name' => 'Name',

@@ -134,7 +134,7 @@ final class PropertyResource extends Resource
                         ->description(__('filament.property.sections.location_description'))
                         ->columns(2)
                         ->schema([
-                            Textarea::make('address')->label(__('filament.property.fields.address'))->required()->columnSpanFull(),
+                            ...\App\Filament\PropertyDetailsTab::location(),   // CLARTO: address with Google Places + municipality in the INE's form
                             TextInput::make('postal_code')->label(__('filament.property.fields.postal_code'))->maxLength(20),
                             TextInput::make('country')->label(__('filament.property.fields.country'))->length(2),
                             Select::make('region_id')->label(__('filament.property.fields.region_id'))->relationship('region', 'name')->searchable()->preload(),

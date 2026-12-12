@@ -15,8 +15,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Components\Utilities\Set;
-use App\Support\Places;
 use Filament\Schemas\Components\Tabs\Tab;
 use Liberu\RealEstate\Properties\Models\Property;
 
@@ -37,17 +35,6 @@ final class PropertyDetailsTab
         $maps = fn (?Property $record): ?string => $record?->latitude !== null && $record->longitude !== null
             ? 'https://www.google.com/maps?q='.$record->latitude.','.$record->longitude : null;
         $sections[] = Section::make(__('catalogo.mapa'))->description(__('catalogo.mapa_ayuda'))->columns(3)->schema([
-            // The municipality in the INE's standard form (the module's «Ubicación» tab only lists the panel's cities):
-            // choosing one sets that tab's city and region, creating the City under its province when the panel lacks it.
-            MunicipalityField::make('city_ine', null, 'postal_code')->label(__('propietarios.municipio_ine'))->helperText(__('propietarios.municipio_ine_inmueble_ayuda'))
-                ->dehydrated(false)->columnSpanFull()
-                ->afterStateHydrated(fn (Select $component, ?Property $record) => $component->state($record?->city?->ine_code))
-                ->afterStateUpdated(function (?string $state, Get $get, Set $set): void {
-                    if (filled($state) && ($city = Places::city(null, $get('postal_code'), ine: $state)) !== null) {
-                        $set('city_id', $city->getKey());
-                        $set('region_id', $city->region_id);
-                    }
-                }),
             TextInput::make('latitude')->label(__('catalogo.latitud'))->numeric()->minValue(-90)->maxValue(90)
                 ->hintAction(Action::make('ver_mapa')->label(__('catalogo.ver_mapa'))->icon('heroicon-o-map-pin')->url($maps, shouldOpenInNewTab: true)->visible(fn (?Property $record): bool => $maps($record) !== null)),
             TextInput::make('longitude')->label(__('catalogo.longitud'))->numeric()->minValue(-180)->maxValue(180),
@@ -59,6 +46,22 @@ final class PropertyDetailsTab
                 ->columns(4)->schema(self::termsFields())]);
 
         return Tab::make(__('catalogo.detalles'))->icon('heroicon-o-list-bullet')->schema($sections);
+    }
+
+    /**
+     * Address of the module's «Ubicación» tab (hooked in PropertyResource): one line with Google Places, which fills the
+     * postcode and the INE municipality; the municipality in the INE's standard form sets that tab's city and region
+     * (the module's own selector only lists the panel's cities), creating the City under its province when missing.
+     *
+     * @return list<Field>
+     */
+    public static function location(): array
+    {
+        return [
+            MunicipalityField::places(TextInput::make('address')->label(__('filament.property.fields.address'))->required()->maxLength(255)->columnSpanFull(),
+                ['cp' => 'postal_code', 'ine' => 'city_ine']),
+            MunicipalityField::city('city_id', 'postal_code', 'region_id')->columnSpanFull(),
+        ];
     }
 
     /**
