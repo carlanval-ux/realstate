@@ -16,3 +16,9 @@ Route::prefix('alta/{codigo}')->where(['codigo' => '[A-Za-z0-9]{1,32}'])->middle
     Route::get('/municipios', [OwnerIntakeController::class, 'municipalities'])->middleware('throttle:propietario-municipios')->name('clarto.propietarios.formulario.municipios');
     Route::post('/catastro', [OwnerIntakeController::class, 'catastro'])->middleware('throttle:propietario-catastro')->name('clarto.propietarios.formulario.catastro');
 });
+
+// Panel: municipalities of the INE's list for a town and postcode (the place chosen with Google Places on an address
+// field of the panel, resources/views/clarto/google-places.blade.php). Same answer as /alta/{codigo}/municipios.
+Route::middleware(['web', 'auth', 'throttle:120,1'])->get('/clarto/municipios', function (Illuminate\Http\Request $request): Illuminate\Http\JsonResponse {
+    return response()->json(['municipios' => App\Support\Places::lookup((string) $request->query('q'), (string) $request->query('cp'))]);
+})->name('clarto.municipios');

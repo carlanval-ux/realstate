@@ -20,6 +20,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use App\Filament\MunicipalityField;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Resources\Resource;
@@ -139,7 +140,16 @@ final class CollaboratorResource extends Resource
             WhatsAppChatUi::collaboratorTab(),
             Tab::make($t('firmas'))->id('firmas')->key('firmas', isInheritable: false)->icon('heroicon-o-pencil-square')->schema([
             Section::make(__('colaboradores.sections.contract'))->description(__('colaboradores.sections.contract_help'))->columns(2)->schema([
-                TextInput::make('address')->label(fn (Get $get): string => $company($get) ? $f('address_company') : $f('address'))->maxLength(255)->columnSpanFull(),
+                // The address in parts, INE municipality (the «address» line of the contract is composed from them on save).
+                MunicipalityField::places(TextInput::make('address_street')->label(fn (Get $get): string => ($company($get) ? $f('address_company') : $f('address')).': '.$f('address_street'))
+                    ->maxLength(200)->columnSpanFull()
+                    ->helperText(fn (Get $get): ?string => blank($get('address_street')) && filled($get('address')) ? __('colaboradores.fields.address_saved', ['address' => $get('address')]) : null),
+                    ['cp' => 'address_postal_code', 'ine' => 'address_city_ine']),
+                TextInput::make('address_postal_code')->label($f('address_postal_code'))->maxLength(5)->live(onBlur: true)
+                    ->rule('regex:/^\d{5}$/')->validationMessages(['regex' => __('propietarios.validation.postal_code')]),
+                MunicipalityField::make('address_city_ine', 'address_city', 'address_postal_code')->label($f('address_city'))
+                    ->required(fn (Get $get): bool => filled($get('address_street'))),
+                MunicipalityField::name('address_city', 'address_city_ine', 'address_postal_code'),
                 TextInput::make('mercantile_registry')->label($f('mercantile_registry'))->helperText($f('mercantile_registry_help'))->maxLength(255)->visible($company),
                 TextInput::make('agent_registry')->label($f('agent_registry'))->maxLength(80),
                 TextInput::make('representative_name')->label($f('representative_name'))->maxLength(190)->visible($company),

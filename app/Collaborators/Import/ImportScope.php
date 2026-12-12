@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Collaborators\Import;
 
+use App\Support\Places;
 use Illuminate\Support\Str;
 
 /**
@@ -31,13 +32,16 @@ final class ImportScope
     public static function reason(?array $scope, array $listing): ?string
     {
         $list = fn (string $key): array => array_values(array_filter(array_map(fn ($v) => is_scalar($v) ? trim((string) $v) : '', (array) ($scope[$key] ?? [])), fn (string $v): bool => $v !== ''));
-        $towns = array_map(self::norm(...), $list('municipios'));
+        $towns = array_merge([], ...array_map(self::tokens(...), $list('municipios')));
         $codes = array_map(fn (string $c): string => (string) preg_replace('/\D/', '', $c), $list('codigos_postales'));
-        $provinces = array_map(self::norm(...), $list('provincias'));
+        $provinces = array_merge([], ...array_map(self::tokens(...), $list('provincias')));
 
         if ($towns !== [] || $codes !== [] || $provinces !== []) {
-            $town = self::tokens($listing['municipio'] ?? null);
             $cp = preg_match('/\b\d{5}\b/', (string) ($listing['cp'] ?? ''), $m) ? $m[0] : null;
+            // the listing's town and its INE municipality («Puerto de Sagunto» is in Sagunt/Sagunto)
+            $town = self::tokens($listing['municipio'] ?? null);
+            $official = $town !== [] && $towns !== [] ? Places::official((string) $listing['municipio'], null, $cp, is_scalar($listing['provincia'] ?? null) ? (string) $listing['provincia'] : null)[0] : null;
+            $town = [...$town, ...self::tokens($official['nombre'] ?? null)];
             $province = self::tokens($listing['provincia'] ?? null);
             if ($towns !== [] || $codes !== []) {
                 if ($town === [] && $cp === null) {

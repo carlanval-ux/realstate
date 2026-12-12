@@ -138,7 +138,7 @@
             <div class="card"><h2>{{ __('propietarios.sections.registered_address') }}</h2>
                 <label class="check"><input type="checkbox" id="registered_same_as_fiscal" name="registered_same_as_fiscal" value="1" @checked($sameOffice)> <span>{{ $t('domicilio_social_igual') }}</span></label>
                 <div id="domicilio-social" class="{{ $sameOffice ? 'hidden' : '' }}">
-                    <label for="registered_address">{{ $c('fiscal_address') }}</label><input type="text" id="registered_address" name="registered_address" value="{{ $v('registered_address') }}" required maxlength="255">
+                    <label for="registered_address">{{ $c('fiscal_address') }}</label><input type="text" id="registered_address" name="registered_address" value="{{ $v('registered_address') }}" required maxlength="255" data-places='{"cp":"registered_postal_code","city":"registered_city","ine":"registered_city_ine","country":"registered_country"}'>
                     <div class="grid">
                         <div><label for="registered_postal_code">{{ $c('fiscal_postal_code') }}</label><input type="text" id="registered_postal_code" name="registered_postal_code" value="{{ $v('registered_postal_code') }}" required maxlength="12"></div>
                         <div><label for="registered_city">{{ $c('fiscal_city') }}</label><input type="text" id="registered_city" name="registered_city" value="{{ $v('registered_city') }}" required maxlength="120" list="registered-municipios" data-municipio="registered" data-falta-cp="{{ $t('municipio_cp') }}"><datalist id="registered-municipios"></datalist><input type="hidden" name="registered_city_ine" value="{{ $v('registered_city_ine') }}"></div>
@@ -203,7 +203,7 @@
         </div>
 
         <div class="card"><h2>{{ $t('seccion_domicilio') }}</h2>
-            <label for="fiscal_address">{{ $c('fiscal_address') }}</label><input type="text" id="fiscal_address" name="fiscal_address" value="{{ $v('fiscal_address') }}" required maxlength="255" autocomplete="street-address">
+            <label for="fiscal_address">{{ $c('fiscal_address') }}</label><input type="text" id="fiscal_address" name="fiscal_address" value="{{ $v('fiscal_address') }}" required maxlength="255" autocomplete="street-address" data-places='{"cp":"fiscal_postal_code","city":"fiscal_city","ine":"fiscal_city_ine","country":"fiscal_country"}'>
             <div class="grid">
                 <div><label for="fiscal_postal_code">{{ $c('fiscal_postal_code') }}</label><input type="text" id="fiscal_postal_code" name="fiscal_postal_code" value="{{ $v('fiscal_postal_code') }}" required maxlength="12" autocomplete="postal-code"></div>
                 <div><label for="fiscal_city">{{ $c('fiscal_city') }}</label><input type="text" id="fiscal_city" name="fiscal_city" value="{{ $v('fiscal_city') }}" required maxlength="120" autocomplete="address-level2" list="fiscal-municipios" data-municipio="fiscal" data-falta-cp="{{ $t('municipio_cp') }}"><datalist id="fiscal-municipios"></datalist><input type="hidden" name="fiscal_city_ine" value="{{ $v('fiscal_city_ine') }}"></div>
@@ -220,7 +220,7 @@
                 <option value="">—</option>
                 @foreach (OwnerIntakes::propertyTypes() as $key => $label)<option value="{{ $key }}" {{ $sel('property_type', $key) }}>{{ $label }}</option>@endforeach
             </select>
-            <label for="property_address">{{ $c('property_address') }}</label><input type="text" id="property_address" name="property_address" value="{{ $v('property_address') }}" required maxlength="255">
+            <label for="property_address">{{ $c('property_address') }}</label><input type="text" id="property_address" name="property_address" value="{{ $v('property_address') }}" required maxlength="255" data-places='{"cp":"property_postal_code","city":"property_city","ine":"property_city_ine"}'>
             <div class="grid">
                 <div><label for="property_postal_code">{{ $c('property_postal_code') }}</label><input type="text" id="property_postal_code" name="property_postal_code" value="{{ $v('property_postal_code') }}" required inputmode="numeric" maxlength="5"></div>
                 <div><label for="property_city">{{ $c('property_city') }}</label><input type="text" id="property_city" name="property_city" value="{{ $v('property_city') }}" required maxlength="120" list="property-municipios" data-municipio="property" data-falta-cp="{{ $t('municipio_cp') }}"><datalist id="property-municipios"></datalist><input type="hidden" name="property_city_ine" value="{{ $v('property_city_ine') }}"></div>
@@ -377,5 +377,8 @@
 </div></main>
 <footer><strong>{{ $empresa['razon_social'] ?? 'CLARTO SOLUTIONS, S.L.' }}</strong> · CIF {{ $empresa['cif'] ?? '' }} · {{ $empresa['domicilio'] ?? '' }}<br>
     @if ($contacto){{ $contacto }} · @endif<a href="https://clarto.es" rel="noopener noreferrer">clarto.es</a> · <span class="tag">Lo complejo, claro.</span></footer>
+@if (filled($placesKey ?? null) && isset($action))
+    @include('clarto.google-places', ['key' => $placesKey, 'municipios' => $action.'/municipios'])
+@endif
 </body>
 </html>

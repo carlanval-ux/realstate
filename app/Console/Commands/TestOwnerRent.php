@@ -110,7 +110,6 @@ final class TestOwnerRent extends Command
         $page = Livewire::test(ViewOwner::class, ['record' => $owner->getKey()]);
         $this->check('la pestaña Inmuebles tiene «Añadir inmueble»', str_contains((string) $page->html(), e(__('propietarios.add_property'))));
         $key = $page->instance()->getSchema('infolist')?->getComponent(fn (mixed $c): bool => $c instanceof Actions && $c->getKey(isAbsolute: false) === 'owner_property_actions')?->getKey();
-        $city = City::query()->where('name', 'like', 'Sagunt%')->value('id') ?? City::query()->value('id');
         $add = function (array $data) use ($owner, $key) {
             $p = Livewire::test(ViewOwner::class, ['record' => $owner->getKey()])->call('mountAction', 'add_property', [], ['schemaComponent' => $key]);
             foreach ($data as $field => $value) {
@@ -119,7 +118,7 @@ final class TestOwnerRent extends Command
 
             return $p->call('callMountedAction');
         };
-        $base = ['property_type' => 'apartment', 'deal_type' => 'rent', 'address' => 'Calle Ficticia Renta 5, 2.º B', 'postal_code' => '46500', 'city_id' => $city];
+        $base = ['property_type' => 'apartment', 'deal_type' => 'rent', 'address' => 'Calle Ficticia Renta 5, 2.º B', 'postal_code' => '46500', 'city_ine' => '46220'];
         $count = fn (): int => OwnerProfile::propertyIds($owner)->count();
         $before = $count();
 
@@ -133,7 +132,7 @@ final class TestOwnerRent extends Command
         $property = Property::query()->whereIn('id', OwnerProfile::propertyIds($owner))->latest('id')->first();
         $instruction = $property ? Instruction::query()->where('property_id', $property->getKey())->where('party_id', $owner->getKey())->first() : null;
         $this->check('alta correcta: inmueble en alquiler + encargo que lo une al propietario', $p->errors()->isEmpty() && $count() === $before + 1 && $property?->address === 'Calle Ficticia Renta 5, 2.º B'
-            && ($property->deal_type?->value ?? $property->deal_type) === 'rent' && (int) $property->city_id === (int) $city && $instruction !== null
+            && ($property->deal_type?->value ?? $property->deal_type) === 'rent' && $property->city?->ine_code === '46220' && $instruction !== null
             && str_contains((string) $instruction->subject, $property->reference()), json_encode($p->errors()->toArray(), JSON_UNESCAPED_UNICODE));
         $terms = $property?->clartoTerms()->first();
         $this->check('catastro normalizado y horquilla 1.100–1.250,50 € guardados con el inmueble', $terms?->cadastral_reference === self::RC && $terms->rent_mode === 'negociable'

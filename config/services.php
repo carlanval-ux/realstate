@@ -47,6 +47,12 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI', '/oauth/google/callback'),
     ],
 
+    // Google Places (API New) on address fields, optional: without a key the fields work as before. Browser key,
+    // restricted by HTTP referrer to the panel's host (resources/views/clarto/google-places.blade.php).
+    'google_places' => [
+        'key' => env('GOOGLE_PLACES_KEY'),
+    ],
+
     // Not a Socialite provider — Telegram's Login Widget signs its own
     // redirect payload with the bot token instead of an OAuth handshake.
     // Verified in identity-socialstream's TelegramAuthController.

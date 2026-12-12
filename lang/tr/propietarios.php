@@ -56,6 +56,9 @@ return [
         'envelopes' => 'İmza için belgeler',
     ],
 
+    'municipio_ine' => 'Resmî belediye (INE)',
+    'municipio_ine_ayuda' => 'INE kodu olmadan kaydedilmiş. Resmî biçimde saklamak için belediyeyi listeden seçin.',
+    'municipio_ine_inmueble_ayuda' => 'Belediyeyi INE listesinden seçin: «Konum» sekmesindeki şehir ve bölgeyi doldurur (panelde yoksa şehri oluşturur).',
     'fields' => [
         'legal_form' => 'Hukuki yapı',
         'incorporation_date' => 'Kuruluş tarihi',

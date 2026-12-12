@@ -74,6 +74,11 @@ final class Collaborator extends Model
         self::saving(function (self $c): void {
             $c->email = filled($c->email) ? Str::lower(trim((string) $c->email)) : null;
             $c->whatsapp = filled($c->whatsapp) ? (Phone::e164($c->whatsapp) ?? $c->whatsapp) : null;
+            // Address in parts (INE municipality): the contract's one line follows them; without them it stays as saved.
+            if (filled($c->address_street)) {
+                $province = \App\Support\Places::province($c->address_city_ine);
+                $c->address = implode(', ', array_filter([trim((string) $c->address_street), trim($c->address_postal_code.' '.$c->address_city), $province]));
+            }
         });
         // The panel (SetLocale), its manual and the password e-mails follow users.locale: keep it on the collaborator's language.
         self::saved(function (self $c): void {

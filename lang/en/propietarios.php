@@ -57,6 +57,9 @@ return [
         'representative2' => 'Second representative (joint directors)',
     ],
 
+    'municipio_ine' => 'Official municipality (INE)',
+    'municipio_ine_ayuda' => 'Saved without an INE code. Choose the municipality from the list to store it in the official format.',
+    'municipio_ine_inmueble_ayuda' => 'Choose the municipality from the INE list: it fills the city and region of the «Location» tab (and creates the city if the panel lacks it).',
     'fields' => [
         'display_name' => 'Name',
         'name' => 'Name',

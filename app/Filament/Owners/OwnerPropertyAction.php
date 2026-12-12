@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Owners;
 
+use App\Filament\MunicipalityField;
 use App\Filament\PropertyDetailsTab;
+use App\Support\Places;
 use App\Models\PropertyTerms;
 use App\Owners\OwnerProfile;
 use App\Support\StatusLabel;
@@ -40,13 +42,12 @@ final class OwnerPropertyAction
                         ->options(fn (): array => collect(Property::TYPES)->mapWithKeys(fn (string $label, string $key): array => [$key => StatusLabel::propertyType($key, $label)])->all()),
                     Select::make('deal_type')->label(__('filament.property.fields.deal_type'))->required()->default('rent')->columnSpan(2)
                         ->options(['rent' => __('filament.property.deal_types.rent'), 'sale' => __('filament.property.deal_types.sale')]),
-                    TextInput::make('address')->label(__('propietarios.cols.address'))->required()->maxLength(255)->columnSpan(4)
-                        ->placeholder(__('propietarios.add_property_address_example')),
+                    MunicipalityField::places(TextInput::make('address')->label(__('propietarios.cols.address'))->required()->maxLength(255)->columnSpan(4)
+                        ->placeholder(__('propietarios.add_property_address_example')), ['cp' => 'postal_code', 'ine' => 'city_ine']),
                     TextInput::make('postal_code')->label(__('propietarios.fields.postal_code'))->maxLength(5)
                         ->rule('regex:/^\d{5}$/')->validationMessages(['regex' => __('propietarios.validation.postal_code')]),
-                    Select::make('city_id')->label(__('filament.property.fields.city_id'))->searchable()->columnSpan(3)
-                        ->getSearchResultsUsing(fn (string $search): array => City::query()->where('name', 'like', '%'.$search.'%')->orderBy('name')->limit(30)->pluck('name', 'id')->all())
-                        ->getOptionLabelUsing(fn (mixed $value): ?string => City::query()->whereKey($value)->value('name')),
+                    // Any municipality of the INE's list: the panel's City is found or created on save (Places::city).
+                    MunicipalityField::make('city_ine', null, 'postal_code')->label(__('filament.property.fields.city_id'))->columnSpan(3),
                     ...PropertyDetailsTab::termsFields(),
                 ]),
             ])
@@ -68,7 +69,8 @@ final class OwnerPropertyAction
         $teamId = $owner->team_id ?? Filament::getTenant()?->getKey();
 
         return DB::transaction(function () use ($owner, $data, $actorId, $teamId): Property {
-            $city = filled($data['city_id'] ?? null) ? City::query()->find($data['city_id']) : null;
+            $city = filled($data['city_ine'] ?? null) ? Places::city(null, $data['postal_code'] ?? null, ine: (string) $data['city_ine'])
+                : (filled($data['city_id'] ?? null) ? City::query()->find($data['city_id']) : null);
             $property = app(CreateProperty::class)->handle($teamId, $actorId, [
                 'address' => $data['address'], 'postal_code' => $data['postal_code'] ?? null, 'city_id' => $city?->getKey(), 'region_id' => $city?->region_id,
                 'property_type' => $data['property_type'] ?? 'apartment', 'deal_type' => $data['deal_type'] ?? 'rent', 'country' => 'ES',

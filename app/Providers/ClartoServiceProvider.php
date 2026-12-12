@@ -175,6 +175,10 @@ final class ClartoServiceProvider extends ServiceProvider
         \Livewire\Livewire::component('clarto-manual-chat', \App\Filament\ManualChat::class);
         \Filament\Support\Facades\FilamentView::registerRenderHook(\Filament\View\PanelsRenderHook::BODY_END,
             fn (): string => \App\Filament\ManualChat::renders() ? \Illuminate\Support\Facades\Blade::render('@livewire(\'clarto-manual-chat\')') : '');
+        // Google Places on the panel's address fields (App\Filament\MunicipalityField::places), only with GOOGLE_PLACES_KEY.
+        \Filament\Support\Facades\FilamentView::registerRenderHook(\Filament\View\PanelsRenderHook::BODY_END,
+            fn (): string => filled(config('services.google_places.key')) && auth()->check()
+                ? view('clarto.google-places', ['key' => (string) config('services.google_places.key'), 'municipios' => route('clarto.municipios')])->render() : '');
         // «Buscar en el menú» on top of the staff panels' sidebar (the collaborators' menu is a handful of entries).
         \Filament\Support\Facades\FilamentView::registerRenderHook(\Filament\View\PanelsRenderHook::SIDEBAR_NAV_START,
             fn (): string => in_array(\Filament\Facades\Filament::getCurrentPanel()?->getId(), \App\Filament\PanelScreens::MENU_SEARCH_PANELS, true) && auth()->check() ? view('filament.menu-search')->render() : '');
@@ -282,7 +286,7 @@ final class ClartoServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([CheckPropertyTextLanguages::class, CompareAiModels::class, TestPisosConnector::class, TestGoogleSignIn::class, UserAccess::class, \App\Console\Commands\TestGhlHandoff::class, \App\Console\Commands\TestOwnerProfiles::class, \App\Console\Commands\TestOwnerRent::class, \App\Console\Commands\TestOwnerForm::class, \App\Console\Commands\TestAlbaranes::class, \App\Console\Commands\TestTarmioTasks::class, \App\Console\Commands\TestWhatsApp::class, \App\Console\Commands\TestSigning::class, \App\Console\Commands\CheckDocuseal::class, \App\Console\Commands\TestCommunications::class, \App\Console\Commands\TestProviderSettings::class]);
             $this->commands([\App\Console\Commands\TestImprovementRequests::class]); // Solicitud de mejoras
-            $this->commands([\App\Console\Commands\ReconcileSignatures::class]); // Firmas: seguimiento
+            $this->commands([\App\Console\Commands\ReconcileSignatures::class, \App\Console\Commands\ReviewMunicipalities::class]); // Firmas: seguimiento; municipios INE (solo lectura)
             $this->commands([\App\Console\Commands\TranslateListings::class, \App\Console\Commands\RewriteListings::class]); // Anuncios en es · en · tr · va
         }
     }

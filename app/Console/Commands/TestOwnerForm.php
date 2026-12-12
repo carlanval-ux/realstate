@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use Illuminate\Support\Facades\Artisan;
+use App\Collaborators\Import\ImportScope;
+use App\Collaborators\Import\CollaboratorImports;
+use App\Collaborators\Collaborator;
 use App\Documents\RecordDocument;
 use App\Filament\Owners\OwnerIntakeAction;
 use App\Filament\Owners\OwnerContracts;
@@ -276,6 +280,14 @@ final class TestOwnerForm extends Command
             => str_contains($page, 'href="'.OwnerIntakes::CATASTRO_URL.'" target="_blank" rel="noopener noreferrer">'.e(trans('propietarios.formulario.catastro_enlace', [], $l)).'</a>')
             && str_contains($page, e(trans('propietarios.formulario.catastro_pasos', [], $l))) && str_contains($page, e(trans('propietarios.cadastral_reference_help', [], $l)))));
         $this->findReference($regPath, $pages['es']);
+        config(['services.google_places.key' => 'clave-ficticia-places']);
+        $withKey = $this->http('GET', $regPath);
+        config(['services.google_places.key' => null]);
+        $this->check('Google Places: solo con GOOGLE_PLACES_KEY (CSP con places.googleapis.com y el script); sin clave, la página como antes',
+            str_contains((string) $withKey->headers->get('Content-Security-Policy'), "connect-src 'self' https://places.googleapis.com;") && str_contains((string) $withKey->getContent(), 'places:autocomplete')
+            && str_contains((string) $withKey->getContent(), '"clave-ficticia-places"') && ! str_contains($pages['es'], 'places:autocomplete') && ! str_contains($pages['es'], 'googleapis')
+            && collect(['property', 'fiscal', 'registered'])->every(fn (string $p): bool => str_contains($pages['es'], 'id="'.$p.'_address"') && str_contains($pages['es'], '"ine":"'.$p.'_city_ine"')),
+            (string) $withKey->headers->get('Content-Security-Policy'));
         $list = (array) json_decode((string) $this->http('GET', $regPath.'/municipios?q='.rawurlencode('puerto sagunto').'&cp=46500')->getContent(), true);
         $this->check('autocompletado de municipios (lista oficial del INE): «puerto sagunto» → Sagunt/Sagunto 46220; sin CP no busca; campos con su lista y su código',
             ($list['municipios'][0]['ine'] ?? null) === '46220' && ($list['municipios'][0]['nombre'] ?? null) === 'Sagunt/Sagunto'
@@ -365,6 +377,7 @@ final class TestOwnerForm extends Command
             && $gilet?->name === 'Gilet' && $gilet->ine_code === '46134' && Str::slug((string) $gilet->region?->name) === 'valencia' && (int) $regIntake->property()->first()->region_id === (int) $gilet->region_id,
             json_encode([$values['inmueble_municipio'] ?? null, $gilet?->only(['id', 'name', 'region_id'])], JSON_UNESCAPED_UNICODE));
         $this->places();
+        $this->platform($team, $user);
         $this->retryFailedContract($regIntake, $team);
         $ownerSigner = $request?->signers()->where('role', 'propietario')->first();
         $this->check('el propietario firma con código por SMS a su móvil', $ownerSigner !== null && $ownerSigner->require_phone_2fa && str_ends_with((string) $ownerSigner->phone, '600000103'),
@@ -681,6 +694,53 @@ final class TestOwnerForm extends Command
         } finally {
             $disk->delete($scans);
         }
+    }
+
+    /**
+     * INE municipalities across the platform: the panel's search, «Añadir inmueble» with any INE municipality, the
+     * collaborator's address in parts, the import's scope and towns, GHL's town, the panel's lookup and the read-only review.
+     */
+    private function platform(Team $team, User $user): void
+    {
+        $search = Places::search('puerto sagunto', '46500');
+        $this->check('panel: buscador de municipios INE por la provincia del CP (o en toda España), con nombre oficial y provincia',
+            str_starts_with((string) ($search['46220'] ?? ''), 'Sagunt/Sagunto (Valencia/València)') && isset(Places::search('gilet')['46134'])
+            && Places::label('46250') === 'València (Valencia/València)' && ! isset(Places::search('gilet', '28001')['46134']), json_encode(array_slice($search, 0, 3, true), JSON_UNESCAPED_UNICODE));
+
+        $owner = app(CreateParty::class)->handle($team->getKey(), (int) $user->getKey(), ['type' => 'vendor', 'name' => 'Propietario Ficticio INE', 'email' => 'ine.ficticio@example.com']);
+        $added = OwnerPropertyAction::create($owner, ['address' => 'Calle Ficticia Panel 9', 'postal_code' => '46149', 'city_ine' => '46134', 'property_type' => 'apartment', 'deal_type' => 'rent'], (int) $user->getKey());
+        $this->check('«Añadir inmueble»: cualquier municipio INE; la ciudad del panel sale (o se crea) por su código', $added->city?->ine_code === '46134'
+            && Places::cityName($added->city) === 'Gilet' && (int) $added->region_id === (int) $added->city->region_id, json_encode($added->city?->only(['id', 'name', 'ine_code'])));
+
+        $parts = Collaborator::query()->forceCreate(['team_id' => $team->getKey(), 'kind' => 'persona', 'name' => 'Colaborador Ficticio INE', 'address_street' => 'Calle Ficticia 1',
+            'address_postal_code' => '46500', 'address_city' => 'Sagunt/Sagunto', 'address_city_ine' => '46220']);
+        $legacy = Collaborator::query()->forceCreate(['team_id' => $team->getKey(), 'kind' => 'persona', 'name' => 'Colaborador Ficticio Antiguo', 'address' => 'Calle Vieja Ficticia 2, Sagunto']);
+        $this->check('colaborador: domicilio por partes con municipio INE; la línea del contrato se compone; la guardada antes no se toca',
+            $parts->address === 'Calle Ficticia 1, 46500 Sagunt/Sagunto, Valencia/València' && $legacy->refresh()->address === 'Calle Vieja Ficticia 2, Sagunto', (string) $parts->address);
+
+        $cities = City::query()->count();
+        $gilet = CollaboratorImports::attributes(['municipio' => 'gilet', 'cp' => '46149', 'provincia' => 'Valencia', 'operacion' => 'venta']);
+        $invented = CollaboratorImports::attributes(['municipio' => 'Zona Ficticia Inventada', 'provincia' => 'Valencia', 'operacion' => 'venta']);
+        $this->check('importación de colaboradores: el municipio del anuncio pasa por la lista INE; lo que no es un municipio no crea ciudades',
+            City::query()->find($gilet['city_id'] ?? 0)?->ine_code === '46134' && ! isset($invented['city_id']) && City::query()->count() === $cities,
+            json_encode([$gilet['city_id'] ?? null, $invented['city_id'] ?? null, $cities, City::query()->count()]));
+        $this->check('ámbito de importación: «Sagunt/Sagunto» abarca «Puerto de Sagunto» y «Sagunto»; el antiguo «Sagunto» abarca «Sagunt»; Gilet queda fuera',
+            ImportScope::reason(['municipios' => ['Sagunt/Sagunto']], ['municipio' => 'Puerto de Sagunto', 'cp' => '46520']) === null
+            && ImportScope::reason(['municipios' => ['Sagunt/Sagunto']], ['municipio' => 'Sagunto']) === null
+            && ImportScope::reason(['municipios' => ['Sagunto']], ['municipio' => 'Sagunt', 'cp' => '46500']) === null
+            && ImportScope::reason(['municipios' => ['Sagunt/Sagunto']], ['municipio' => 'Gilet', 'cp' => '46149']) === 'zona'
+            && ImportScope::reason(['provincias' => ['Valencia/València']], ['municipio' => 'Gilet', 'provincia' => 'Valencia']) === null);
+
+        $lookup = Places::lookup('gilet', '46149');
+        $anonymous = $this->http('GET', '/clarto/municipios?q=gilet&cp=46149')->getStatusCode();
+        $this->check('panel: el municipio INE de una dirección (para Google Places); sin sesión no responde', ($lookup[0]['ine'] ?? null) === '46134'
+            && ($lookup[0]['nombre'] ?? null) === 'Gilet' && $anonymous !== 200, $anonymous.' '.json_encode($lookup));
+
+        $unknown = City::query()->create(['region_id' => $added->city->region_id, 'name' => 'Puçol', 'slug' => 'pucol-ficticio']);
+        Artisan::call('clarto:municipios-revisar');
+        $report = Artisan::output();
+        $this->check('clarto:municipios-revisar: lista lo que no está en formato INE con su sugerencia y no cambia nada', str_contains($report, 'Puçol')
+            && str_contains($report, 'Calle Vieja Ficticia 2, Sagunto') && str_contains($report, 'No se ha cambiado nada') && $unknown->refresh()->ine_code === null, mb_substr($report, 0, 600));
     }
 
     /** Places::city: the same town however it is written (capitals, accents, bilingual, Valencian spelling); a new one only when it is not there. */

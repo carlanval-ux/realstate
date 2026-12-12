@@ -31,7 +31,8 @@ final class Municipalities
     /** @var array<string, string>|null INE code => official name */
     private static ?array $ine = null;
 
-    public function __construct(private readonly Catastro $catastro = new Catastro) {}
+    /** @param  bool  $withCatastro  false: the INE's list alone (complete; no call out), as App\Support\Places uses it */
+    public function __construct(private readonly Catastro $catastro = new Catastro, private readonly bool $withCatastro = true) {}
 
     /**
      * The INE's list: code (5 digits) => official name («Sagunt/Sagunto», «El Poble Nou de Benitatxell/Benitachell»).
@@ -79,7 +80,7 @@ final class Municipalities
                 $list[(string) $code] = ['nombre' => $name, 'ine' => (string) $code, 'catastro' => null];
             }
         }
-        if (! $foral && Provinces::catastroName($province) !== null) {
+        if ($this->withCatastro && ! $foral && Provinces::catastroName($province) !== null) {
             try {
                 foreach (self::entries($this->catastro->municipalities($province)) as $e) {
                     $list[$e['ine']] = isset($list[$e['ine']]) ? [...$list[$e['ine']], 'catastro' => $e['catastro']] : $e;
