@@ -40,9 +40,14 @@ final class TestOwnerRent extends Command
 {
     protected $signature = 'clarto:propietario-renta-prueba';
 
-    protected $description = 'Test the owner contract data: address, add property, cadastral reference and rent (nothing is kept)';
+    protected $description = 'Test the owner contract data: address, add property, cadastral reference, rent and sale mandate (nothing is kept)';
 
     /** Parts of the owner contract model (v0.3) that read these keys, as the Word template carries them. */
+    /** The sale mandate's variable parts, as in CLARTO_Contrato_encargo_venta_persona_fisica_v0.2. */
+    private const SALE_CLAUSE = '{{#venta_exclusiva}}En exclusiva. {{/venta_exclusiva}}{{#venta_sin_exclusiva}}Sin exclusividad. {{/venta_sin_exclusiva}}'
+        .'Precio {{precio_venta}} €, comisión {{venta_comision_pct}} % ({{venta_comision_importe}} €), {{venta_duracion_meses}} meses, '
+        .'{{#venta_prorroga_automatica}}prórroga automática.{{/venta_prorroga_automatica}}{{#venta_prorroga_escrita}}prórroga solo por escrito.{{/venta_prorroga_escrita}}';
+
     private const CLAUSE = 'Domicilio: {{propietario_domicilio}}. Inmueble: {{direccion_inmueble}}, referencia catastral {{referencia_catastral}}. '
         .'{{#renta_fija}}La renta solicitada será de {{renta_mensual}} € mensuales.{{/renta_fija}}'
         .'{{#renta_negociable}}La PROPIEDAD autoriza a CLARTO a negociar la renta entre un mínimo de {{renta_minima}} € y un máximo de {{renta_maxima}} € mensuales.{{/renta_negociable}}';
@@ -63,7 +68,8 @@ final class TestOwnerRent extends Command
 
     public function handle(): int
     {
-        $this->check('tabla clarto_property_terms con catastro y renta', Schema::hasColumns('clarto_property_terms', ['property_id', 'cadastral_reference', 'rent_mode', 'rent_fixed', 'rent_min', 'rent_max']));
+        $this->check('tabla clarto_property_terms con catastro, renta y acuerdo de venta', Schema::hasColumns('clarto_property_terms', ['property_id', 'cadastral_reference', 'rent_mode', 'rent_fixed', 'rent_min', 'rent_max',
+            'sale_mandate', 'sale_months', 'sale_renewal', 'sale_commission_pct', 'sale_price']));
         $this->check('las rutas nuevas se ofrecen en los formularios de firma', array_diff(array_values(self::FIELDS) + ['x' => 'propietario.domicilio_fiscal', 'y' => 'propietario.domicilio_postal'], FormTemplateResource::SOURCES) === []);
         $this->check('referencia catastral: 20 caracteres con sus letras de control', PropertyTerms::isValidCadastral(self::RC) && PropertyTerms::isValidCadastral(self::RC2)
             && PropertyTerms::isValidCadastral('9872023 vh5797s 0001 wx') && ! PropertyTerms::isValidCadastral('9872023VH5797S0001WY')
@@ -175,6 +181,39 @@ final class TestOwnerRent extends Command
         $this->check('Word (negociable, desde el inmueble): el propietario sale de su encargo y solo queda la horquilla', $values['propietario_domicilio'] !== null
             && str_contains($text, 'entre un mínimo de 700 € y un máximo de 750 €') && ! str_contains($text, 'renta solicitada') && ! str_contains($text, '{{'), $text);
         $this->check('el contexto de firma nunca lleva el IBAN', ! array_key_exists('iban', (array) data_get(Signing::context($owner->fresh(), null, null), 'propietario.perfil')));
+
+        // ── 5. «Configuración acuerdo de venta»: a property for sale and its mandate terms ─────────────────────
+        $p = $add(['property_type' => 'house', 'deal_type' => 'sale', 'address' => 'Calle Ficticia Venta 9', 'postal_code' => '46500', 'city_ine' => '46220',
+            'cadastral_reference' => self::RC, 'sale_mandate' => 'exclusiva', 'sale_months' => 6, 'sale_renewal' => 'automatica', 'sale_price' => 185000, 'sale_commission_pct' => 4]);
+        $forSale = Property::query()->whereIn('id', OwnerProfile::propertyIds($owner))->where('address', 'Calle Ficticia Venta 9')->first();
+        $terms = $forSale?->clartoTerms()->first();
+        $this->check('alta en venta: el inmueble, su encargo de venta y el acuerdo (exclusiva, 6 meses, prórroga automática, 185.000 €, 4 %)', $p->errors()->isEmpty() && $forSale !== null
+            && ($forSale->deal_type?->value ?? $forSale->deal_type) === 'sale' && $terms?->sale_mandate === 'exclusiva' && $terms->sale_months === 6 && $terms->sale_renewal === 'automatica'
+            && (float) $terms->sale_price === 185000.0 && (float) $terms->sale_commission_pct === 4.0 && $terms->rent_mode === null && $terms->saleCommission() === '7400.00'
+            && str_contains((string) Instruction::query()->where('property_id', $forSale->getKey())->value('subject'), __('propietarios.mandate_subject_sale', ['reference' => $forSale->reference()])),
+            json_encode($p->errors()->toArray(), JSON_UNESCAPED_UNICODE));
+        $p = $add(['property_type' => 'house', 'deal_type' => 'sale', 'address' => 'Calle Ficticia Venta 11', 'sale_commission_pct' => 150]);
+        $this->check('comisión de más del 100 %: no se crea nada', $p->errors()->has('mountedActions.0.data.sale_commission_pct')
+            && ! Property::query()->where('address', 'Calle Ficticia Venta 11')->exists());
+        $html = (string) Livewire::test(ViewOwner::class, ['record' => $owner->getKey()])->html();
+        $this->check('la ficha lista el inmueble en venta con precio, % (importe) y exclusiva', str_contains($html, e('Venta: 185.000 € · 4 % (7.400 €) · Exclusiva')));
+        $f = Livewire::test(EditProperty::class, ['record' => $forSale->getKey()]);
+        $saleHtml = (string) $f->html();
+        $this->check('el inmueble en venta enseña «Configuración acuerdo de venta» con el importe calculado, y no la renta', str_contains($saleHtml, e(__('propietarios.sale_settings')))
+            && str_contains($saleHtml, '7.400,00 €') && ! str_contains($saleHtml, e(__('propietarios.fields.rent_mode'))) && $f->get('data.clartoTerms.sale_price') == 185000);
+        $f->set('data.clartoTerms.sale_mandate', 'sin_exclusiva')->set('data.clartoTerms.sale_renewal', 'escrita')->set('data.clartoTerms.sale_price', 200000)
+            ->set('data.clartoTerms.sale_commission_pct', 3.5)->call('save');
+        $terms = $forSale->clartoTerms()->first();
+        $this->check('ficha del inmueble: pasar a sin exclusiva, prórroga escrita, 200.000 € y 3,5 % se guarda', $f->errors()->isEmpty() && $terms->sale_mandate === 'sin_exclusiva'
+            && $terms->sale_renewal === 'escrita' && (float) $terms->sale_price === 200000.0 && $terms->saleCommission() === '7000.00', json_encode($f->errors()->toArray(), JSON_UNESCAPED_UNICODE));
+
+        $sale = new FormTemplate(['fields' => collect(PropertyTerms::SALE_KEYS)->map(fn (string $k): array => ['key' => $k, 'label' => $k, 'required' => false])->all()]);
+        $values = Signing::prefill($sale, Signing::context($owner->fresh(), $forSale->fresh(), null))['values'];
+        $text = DocxPdf::text(DocxPdf::fill($this->docx(self::SALE_CLAUSE), $values, [], []));
+        $this->check('firma (venta): las claves del contrato salen del acuerdo y el Word deja solo los bloques que aplican', $values['precio_venta'] === '200.000'
+            && $values['venta_comision_pct'] === '3,50' && $values['venta_comision_importe'] === '7.000' && $values['venta_duracion_meses'] === '6' && $values['venta_exclusiva'] === null
+            && str_contains($text, 'Sin exclusividad. Precio 200.000 €, comisión 3,50 % (7.000 €), 6 meses, prórroga solo por escrito.')
+            && ! str_contains($text, 'En exclusiva') && ! str_contains($text, 'automática') && ! str_contains($text, '{{'), $text);
     }
 
     /** A fictitious super admin of the team (signing and owner screens are for administrators). */

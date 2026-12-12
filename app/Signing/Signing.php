@@ -56,7 +56,7 @@ final class Signing
             'operacion' => in_array($property->deal_type?->value ?? $property->deal_type, ['rent', 'daily'], true) ? 'alquiler' : 'venta',
         ] : [];
 
-        // The property's mandate data (cadastral reference, rent: fixed or negotiable) and its full address line.
+        // The property's mandate data (cadastral reference, rent: fixed or negotiable, sale terms) and its full address line.
         if ($property !== null) {
             $terms = $property->clartoTerms;
             $municipio = (string) \App\Support\Places::cityName($property->city);
@@ -67,7 +67,7 @@ final class Signing
                     str_contains($address, (string) $property->postal_code) ? null : $property->postal_code,
                     $municipio !== '' && ! str_contains(mb_strtolower($address), mb_strtolower($municipio)) ? $municipio : null,
                 ]))),
-            ]))] + ($terms?->rentTerms() ?? []);
+            ]))] + ($terms?->rentTerms() ?? []) + ($terms?->saleTerms() ?? []);
         }
 
         // Owner 360 profile (Propietarios: NIF, fiscal address, representative…) when that feature is installed; never the IBAN.
@@ -161,6 +161,8 @@ final class Signing
             'renta_fija' => $inmueble['renta_fija'] ?? null, 'renta_negociable' => $inmueble['renta_negociable'] ?? null, 'renta_mensual' => $inmueble['renta_mensual'] ?? null,
             'renta_minima' => $inmueble['renta_minima'] ?? null, 'renta_maxima' => $inmueble['renta_maxima'] ?? null,
             'fecha_firma' => now('Europe/Madrid')->format('d/m/Y'), 'lugar_firma' => $empresa['localidad'] ?? null,
+            // Sale mandate («Configuración acuerdo de venta»): exclusive or not, months, renewal, % and price.
+            ...array_map(fn (string $k): mixed => $inmueble[$k] ?? null, array_combine(\App\Models\PropertyTerms::SALE_KEYS, \App\Models\PropertyTerms::SALE_KEYS)),
         ] + collect($empresa)->mapWithKeys(fn ($v, string $k): array => ['clarto_'.$k => (string) $v])->all();
     }
 
