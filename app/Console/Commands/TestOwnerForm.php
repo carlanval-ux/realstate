@@ -77,7 +77,7 @@ final class TestOwnerForm extends Command
 
     public function handle(): int
     {
-        config(['firma.driver' => 'simulado', 'firma.sms.driver' => 'simulado', 'mail.default' => 'array', 'app.url' => 'https://panel.prueba']);
+        config(['firma.driver' => 'simulado', 'firma.sms.driver' => 'simulado', 'mail.default' => 'array', 'app.url' => 'https://panel.prueba', 'whatsapp.url' => 'https://waha.prueba']);   // every WhatsApp (sign-ups, signed mandates) to a fake WAHA
         // Whatever the server has (a Places key, its own CATASTRO_URL): the suite checks without a key and with Catastro's own URL.
         config(['services.google_places.key' => null, 'valoraciones.catastro.url' => 'https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero',
             'valoraciones.catastro.url_navegador' => 'https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero']);
@@ -95,7 +95,8 @@ final class TestOwnerForm extends Command
         } finally {
             DB::rollBack();
         }
-        $out = Http::recorded()->reject(fn (array $p): bool => $catastro($p[0]));
+        // waha.prueba: the fake WAHA of the sale notice (scenario «venta»), never a real line.
+        $out = Http::recorded()->reject(fn (array $p): bool => $catastro($p[0]) || parse_url($p[0]->url(), PHP_URL_HOST) === 'waha.prueba');
         $this->check('ninguna llamada HTTP salió fuera (todo simulado; el Catastro, con respuestas grabadas)', $out->isEmpty(), (string) $out->map(fn ($p) => $p[0]->url())->implode(', '));
 
         $this->line(sprintf('RESULT: %d passed, %d failed (signing, SMS and e-mail simulated; database rolled back)', $this->pass, $this->fail));
@@ -404,6 +405,178 @@ final class TestOwnerForm extends Command
         $this->rgpdDocument($team, $user);
         $this->contractsAndKeys($team, $user);
         $this->languagePreference($team, $user);
+        $this->sale($team, $user);
+    }
+
+    /**
+     * «Alta de propietario para venta»: the same link and page with operation «venta», from the owner file and as a
+     * registration link. Only the owner, the property's location (Places, INE, Catastro) and the account: no type, rent,
+     * expenses or notes, and no contract on sending. The property is created for sale and the sales manager (Susel,
+     * config clarto.responsable_venta) gets a WhatsApp with its link through the company line (a fake WAHA here).
+     */
+    private function sale(Team $team, User $user): void
+    {
+        $manager = $this->superAdmin($team);
+        config(['clarto.responsable_venta' => $manager->getKey(), 'whatsapp.url' => 'https://waha.prueba']);
+        \App\WeeklyReport\WeeklySettings::forTeam($team->getKey())->fill(['partners' => [['user_id' => $manager->getKey(), 'whatsapp' => '+34 600 000 190']]])->save();
+        \App\Models\WhatsAppLine::forTeam($team->getKey())->forceFill(['status' => \App\Models\WhatsAppLine::WORKING])->save();
+        $whatsAppOn = \App\Modules\ClartoModules::refusal(\App\Modules\ClartoModules::WHATSAPP) === null;
+
+        $owner = app(CreateParty::class)->handle($team->getKey(), (int) $user->getKey(), ['type' => 'vendor', 'name' => 'Marta Ficticia', 'email' => 'marta.ficticia@example.com', 'phone' => '+34 600 000 191']);
+        $sent = OwnerIntakeAction::send($owner, ['operation' => 'venta', 'channel' => 'email', 'to' => 'marta.ficticia@example.com', 'subject' => __('propietarios.formulario.venta.asunto'),
+            'body' => __('propietarios.formulario.venta.mensaje', ['name' => 'Marta']), 'key' => (string) Str::uuid()], (int) $user->getKey());
+        $intake = OwnerIntake::query()->where('party_id', $owner->getKey())->latest('id')->first();
+        $mail = Communication::query()->where('party_id', $owner->getKey())->latest('id')->first();
+        $path = preg_match('#https://panel\.prueba(/alta/[A-Z0-9]+)#', (string) $mail?->body, $m) ? $m[1] : '/alta/X';
+        $this->check('venta: enlace de alta de venta enviado (mismo /alta/ y mismo sistema de enlaces)', $sent && $intake?->operation === 'venta' && $intake->isSale()
+            && OwnerIntake::resolve(substr($path, 6))['intake']?->is($intake) && str_contains((string) $mail->body, 'la venta de tu inmueble'), (string) $mail?->body);
+
+        $page = (string) $this->http('GET', $path)->getContent();
+        $token = preg_match('/name="_token" value="([^"]+)"/', $page, $m) ? $m[1] : '';
+        $this->check('venta: la página pide solo datos del cliente, ubicación del inmueble y cuenta (sin tipo, renta, gastos ni notas)',
+            str_contains($page, e(__('propietarios.formulario.venta.titulo'))) && str_contains($page, 'name="person_type"') && str_contains($page, 'name="tax_id"')
+            && str_contains($page, 'id="property_address"') && str_contains($page, 'name="property_city_ine"') && str_contains($page, 'id="buscar-rc"') && str_contains($page, 'name="iban"')
+            && str_contains($page, e(__('propietarios.formulario.venta.privacidad_resumen'))) && ! str_contains($page, 'name="property_type"') && ! str_contains($page, 'name="rent_mode"')
+            && ! str_contains($page, 'name="expenses_included"') && ! str_contains($page, 'name="notes"') && ! str_contains($page, 'name="sale_price"'));
+        $this->check('venta: dirección del inmueble con Google Places (desplegable propio) y municipio INE, como en alquiler', collect(['property', 'fiscal'])
+            ->every(fn (string $p): bool => str_contains($page, 'id="'.$p.'_address"') && str_contains($page, '"ine":"'.$p.'_city_ine"')));
+        $this->check('venta: la página en inglés y turco también es la de venta', str_contains((string) $this->http('GET', $path.'?lang=en')->getContent(), e(trans('propietarios.formulario.venta.titulo', [], 'en')))
+            && str_contains((string) $this->http('GET', $path.'?lang=tr')->getContent(), e(trans('propietarios.formulario.venta.titulo', [], 'tr'))));
+
+        $valid = ['person_type' => 'fisica', 'tax_id_type' => 'nif', 'tax_id' => '33333333P', 'first_name' => 'Marta', 'last_name' => 'Ficticia', 'second_last_name' => 'Venta',
+            'phone' => '+34 600 000 191', 'email' => 'marta.ficticia@example.com',
+            'fiscal_address' => 'Calle Ficticia Venta 1', 'fiscal_postal_code' => '46500', 'fiscal_city' => 'Sagunto', 'fiscal_country' => 'ES',
+            'property_address' => 'Calle Ficticia Venta 7, 2.º', 'property_postal_code' => '46520', 'property_city' => 'Puerto de Sagunto',
+            'cadastral_reference' => '9872023 VH5797S 0001 WX', 'iban' => self::IBAN_2, 'privacy' => '1', '_token' => $token];
+        $this->check('venta: sin cuenta bancaria no se guarda', $this->http('POST', $path, ['iban' => ''] + $valid)->getStatusCode() === 422 && $intake->refresh()->used_at === null);
+        $notices = fn (User $u): int => DB::table('notifications')->where('notifiable_id', $u->getKey())->count();
+        $before = $notices($manager);
+        $faked = Http::recorded()->count();
+        // What the agency sets, if someone sends it anyway, is ignored.
+        $r = $this->http('POST', $path, $valid + ['rent_mode' => 'fija', 'rent_fixed' => '999', 'expenses_included' => 'X', 'property_type' => 'land', 'notes' => 'X']);
+        $intake->refresh();
+        $property = $intake->property()->first();
+        $terms = PropertyTerms::query()->where('property_id', $property?->getKey())->first();
+        $deal = $property?->deal_type;
+        $profile = OwnerProfile::query()->where('party_id', $owner->getKey())->first();
+        $this->check('venta: enviado, gracias con el texto de venta', $r->getStatusCode() === 200 && str_contains((string) $r->getContent(), e(__('propietarios.formulario.venta.gracias_texto'))),
+            mb_substr(strip_tags((string) $r->getContent()), 0, 400));
+        $this->check('venta: ficha del propietario actualizada (nombre, documento, cuenta cifrada) y consentimiento con el texto de venta', $owner->fresh()->name === 'Marta Ficticia Venta'
+            && $profile?->tax_id === '33333333P' && $profile->iban === self::IBAN_2 && $profile->privacy_consent_at !== null
+            && ($intake->consent['notice'] ?? null) === trans('propietarios.formulario.venta.privacidad_resumen', [], 'es') && ! array_key_exists('rent_mode', (array) $intake->answers));
+        $this->check('venta: ficha del inmueble precreada en venta, municipio INE y referencia catastral; sin renta ni gastos', $property !== null
+            && ($deal instanceof \BackedEnum ? $deal->value : $deal) === 'sale' && $property->address === 'Calle Ficticia Venta 7, 2.º' && $property->city?->ine_code === '46220'
+            && $terms?->cadastral_reference === '9872023VH5797S0001WX' && $terms->rent_mode === null && $terms->rent_fixed === null && $terms->expenses_included === null
+            && $terms->sale_price === null && $terms->sale_commission_pct === null, json_encode([$deal, $property?->address, $property?->city?->ine_code, $terms?->toArray()], JSON_UNESCAPED_UNICODE));
+        $this->check('venta: no se envía contrato; queda pendiente de la agencia', $intake->outcome === 'pendiente_agencia' && $intake->signature_request_id === null
+            && SignatureRequest::query()->where('party_id', $owner->getKey())->doesntExist(), (string) $intake->outcome.' '.$intake->outcome_detail);
+        $url = \App\Collaborators\Collaborations::propertyUrl($property);
+        $wa = Communication::query()->where('channel', 'whatsapp')->where('phone', '+34600000190')->latest('id')->first();
+        $waha = Http::recorded()->slice($faked)->first(fn (array $p): bool => parse_url($p[0]->url(), PHP_URL_HOST) === 'waha.prueba' && str_ends_with($p[0]->url(), '/api/sendText'));
+        $this->check('venta: WhatsApp a Susel (responsable de ventas) por la línea de la empresa, con el inmueble y el enlace a su ficha', $whatsAppOn
+            && $wa?->status === 'enviado' && str_contains((string) $wa->body, $url) && str_contains((string) $wa->body, 'Marta Ficticia Venta') && str_contains((string) $wa->body, $property->reference())
+            && ($waha[0]['chatId'] ?? null) === '34600000190@c.us' && $intake->outcome_detail === null, json_encode([$whatsAppOn, $wa?->only(['status', 'error', 'body']), $intake->outcome_detail], JSON_UNESCAPED_UNICODE));
+        $this->check('venta: aviso también en el panel a Susel, con «Abrir el inmueble»', $notices($manager) === $before + 1
+            && str_contains((string) DB::table('notifications')->where('notifiable_id', $manager->getKey())->latest('created_at')->value('data'), __('propietarios.formulario.venta.abrir_inmueble')));
+
+        // «Link de registro» for a sale, from the owners list; Susel without a WhatsApp number: the panel notice says so.
+        \App\WeeklyReport\WeeklySettings::forTeam($team->getKey())->fill(['partners' => []])->save();
+        $list = Livewire::test(ListOwners::class)->call('mountAction', 'registrationLink')->set('mountedActions.0.data.operation', 'venta')->call('callMountedAction');
+        $mounted = collect((array) $list->get('mountedActions'))->last();
+        $regPath = (string) parse_url((string) ($mounted['arguments']['url'] ?? ''), PHP_URL_PATH);
+        $reg = OwnerIntake::query()->latest('id')->first();
+        $this->check('venta: «Link de registro» de venta (sin propietario aún) y mensaje de WhatsApp de venta', $reg?->operation === 'venta' && $reg->party_id === null
+            && ($mounted['arguments']['operation'] ?? null) === 'venta' && str_starts_with($regPath, '/alta/'), json_encode($mounted));
+        $regPage = (string) $this->http('GET', $regPath)->getContent();
+        $regToken = preg_match('/name="_token" value="([^"]+)"/', $regPage, $m) ? $m[1] : '';
+        $r = $this->http('POST', $regPath, ['tax_id' => '44444444A', 'first_name' => 'Nuria', 'email' => 'nuria.ficticia@example.com', 'phone' => '+34 600 000 192', '_token' => $regToken] + $valid);
+        $reg->refresh();
+        $newOwner = $reg->party()->first();
+        $this->check('venta: con el link de registro se crea el propietario (pendiente de revisar) y el inmueble en venta', $r->getStatusCode() === 200 && $newOwner?->name === 'Nuria Ficticia Venta'
+            && in_array(__('propietarios.formulario.etiqueta_revisar'), (array) OwnerProfile::query()->where('party_id', $newOwner->getKey())->first()?->tags, true)
+            && ($reg->property()->first()?->deal_type?->value ?? null) === 'sale' && $reg->outcome === 'pendiente_agencia', (string) $reg->outcome);
+        $this->check('venta: sin número de Susel no hay WhatsApp y el aviso del panel lo dice', $reg->outcome_detail === __('propietarios.responsable.sin_whatsapp', ['name' => $manager->name])
+            && Communication::query()->where('channel', 'whatsapp')->where('phone', '+34600000190')->count() === 1, (string) $reg->outcome_detail);
+
+        $this->responsible($team, $user, $manager, $valid);
+    }
+
+    /**
+     * «Persona responsable»: chosen in the owner file among the team's staff; the client's notices (sale sign-up, signed
+     * mandate) go to them, else to the head of the department (Susel); the owners and properties lists show and filter
+     * it, the property inheriting its owner's when it has no agent. A signed mandate tells them once, however many
+     * times the webhook comes.
+     *
+     * @param  array<string, mixed>  $valid  a valid sale sign-up
+     */
+    private function responsible(Team $team, User $user, User $susel, array $valid): void
+    {
+        $jorge = $this->superAdmin($team);
+        $jorge->forceFill(['name' => 'Jorge Ficticio Responsable'])->save();
+        \App\WeeklyReport\WeeklySettings::forTeam($team->getKey())->fill(['partners' => [
+            ['user_id' => $susel->getKey(), 'whatsapp' => '+34 600 000 190'], ['user_id' => $jorge->getKey(), 'whatsapp' => '+34 600 000 193']]])->save();
+        $options = \App\Owners\Responsible::options($team->getKey());
+        $this->check('responsable: el desplegable sale del equipo (no fijo en el código)', isset($options[$jorge->getKey()], $options[$susel->getKey()])
+            && collect($options)->keys()->every(fn ($id): bool => DB::table('team_user')->where('team_id', $team->getKey())->where('user_id', $id)->exists() || (int) $team->user_id === (int) $id));
+
+        $pablo = app(CreateParty::class)->handle($team->getKey(), (int) $user->getKey(), ['type' => 'vendor', 'name' => 'Pablo Ficticio', 'email' => 'pablo.ficticio@example.com', 'phone' => '+34 600 000 194']);
+        OwnerProfile::for($pablo)->forceFill(['responsible_user_id' => $jorge->getKey()])->save();
+        $html = (string) Livewire::test(ViewOwner::class, ['record' => $pablo->getKey()])->html();
+        $this->check('responsable: en la pestaña principal de la ficha, con «Asignar responsable»', str_contains($html, e(__('propietarios.responsable.campo')))
+            && str_contains($html, 'Jorge Ficticio Responsable') && str_contains($html, e(__('propietarios.responsable.asignar'))));
+
+        // The sale sign-up of a client with a responsible other than Susel: the WhatsApp goes to them.
+        [$intake, $url] = OwnerIntake::issue($pablo, null, (int) $user->getKey(), 'email', sentTo: 'pablo.ficticio@example.com', operation: 'venta');
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        $r = $this->http('POST', $path, ['_token' => $intake->formToken(), 'tax_id' => '55555555K', 'first_name' => 'Pablo', 'email' => 'pablo.ficticio@example.com', 'phone' => '+34 600 000 194'] + $valid);
+        $toJorge = Communication::query()->where('channel', 'whatsapp')->where('phone', '+34600000193')->latest('id')->first();
+        $property = $intake->refresh()->property()->first();
+        $this->check('responsable: el alta de venta de su cliente le llega a él, no a Susel', $r->getStatusCode() === 200 && $toJorge?->status === 'enviado'
+            && str_contains((string) $toJorge->body, 'Pablo Ficticia Venta') && Communication::query()->where('phone', '+34600000190')->where('id', '>', $toJorge->getKey() - 1)->doesntExist()
+            && $intake->outcome_detail === null, (string) $intake->outcome_detail);
+
+        // Properties: their own agent, else the owner's responsible, else Susel; the lists show and filter it.
+        $orphan = OwnerPropertyAction::create(app(CreateParty::class)->handle($team->getKey(), (int) $user->getKey(), ['type' => 'vendor', 'name' => 'Rosa Ficticia']),
+            ['address' => 'Calle Ficticia Responsable 2', 'postal_code' => '46500', 'deal_type' => 'sale'], (int) $user->getKey());
+        $agented = OwnerPropertyAction::create($pablo, ['address' => 'Calle Ficticia Responsable 3', 'postal_code' => '46500', 'deal_type' => 'rent'], (int) $user->getKey());
+        $agented->forceFill(['agent_id' => $susel->getKey()])->save();
+        $this->check('responsable: el inmueble hereda el del cliente; su propio agente manda; sin nadie, Susel', \App\Owners\Responsible::forProperty($property)?->is($jorge)
+            && \App\Owners\Responsible::forProperty($agented)?->is($susel) && \App\Owners\Responsible::forProperty($orphan)?->is($susel));
+        $byJorge = Property::query()->whereRaw(\App\Owners\Responsible::propertySql($team->getKey()).' = ?', [$jorge->getKey()])->pluck('id');
+        $bySusel = Property::query()->whereRaw(\App\Owners\Responsible::propertySql($team->getKey()).' = ?', [$susel->getKey()])->pluck('id');
+        $this->check('responsable: filtro de inmuebles por responsable efectivo (para estadísticas)', $byJorge->contains($property->getKey()) && ! $byJorge->contains($agented->getKey())
+            && $bySusel->contains($agented->getKey()) && $bySusel->contains($orphan->getKey()) && ! $bySusel->contains($property->getKey()));
+        $list = Livewire::test(ListOwners::class)->set('tableFilters.responsible.value', (string) $jorge->getKey());
+        $this->check('responsable: columna y filtro en la lista de propietarios', str_contains((string) $list->html(), 'Pablo Ficticia Venta') && ! str_contains((string) $list->html(), 'Rosa Ficticia')
+            && str_contains((string) $list->html(), e(__('propietarios.responsable.columna'))));
+
+        // A signed mandate (the webhook's path: Signing::reconcile), with a responsible, without one, and the webhook again.
+        $signed = function (Party $party, ?Property $prop, string $key) use ($team, $user): SignatureRequest {
+            $request = SignatureRequest::query()->forceCreate(['team_id' => $team->getKey(), 'template_key' => $key, 'title' => 'PRUEBA · '.$key, 'party_id' => $party->getKey(),
+                'property_id' => $prop?->getKey(), 'driver' => 'simulado', 'provider_submission_id' => 'sim-resp-'.Str::random(8), 'status' => 'completada', 'created_by' => $user->getKey()]);
+            Signing::make()->reconcile($request);
+
+            return $request;
+        };
+        $sale = $signed($pablo, $property, OwnerIntakes::SALE_TEMPLATE_KEY);
+        $wa = fn (SignatureRequest $r) => Communication::query()->where('idempotency_key', 'encargo-firmado:'.$r->getKey().':whatsapp')->get();
+        $first = $wa($sale)->first();
+        $this->check('encargo firmado (venta) con responsable: WhatsApp a él con cliente, tipo, inmueble y enlace a la ficha', $wa($sale)->count() === 1 && $first?->phone === '+34600000193'
+            && $first->status === 'enviado' && str_contains((string) $first->body, 'Pablo Ficticia Venta') && str_contains((string) $first->body, 'encargo de venta')
+            && str_contains((string) $first->body, $property->reference()) && str_contains((string) $first->body, '/propietarios/'.$pablo->getKey()), (string) $first?->body);
+        Signing::make()->reconcile($sale->refresh());
+        Signing::make()->reconcile($sale->refresh());
+        $this->check('encargo firmado: el webhook repetido no vuelve a avisar', $wa($sale)->count() === 1 && Communication::query()->where('phone', '+34600000193')
+            ->where('body', 'like', '%encargo de venta%')->count() === 1);
+        $company = $signed($pablo, $property, OwnerIntakes::SALE_TEMPLATE_KEY.'-juridica');   // #16: by key prefix, not by template id
+        $this->check('encargo firmado (venta, persona jurídica «encargo-venta-juridica»): también avisa al responsable', $wa($company)->count() === 1
+            && $wa($company)->first()?->phone === '+34600000193' && str_contains((string) $wa($company)->first()?->body, 'encargo de venta'));
+        $rosa = Party::query()->where('name', 'Rosa Ficticia')->where('team_id', $team->getKey())->latest('id')->first();
+        $rent = $signed($rosa, $orphan, OwnerIntakes::TEMPLATE_KEY.'-juridica-v3');
+        $this->check('encargo firmado (alquiler) sin responsable: a Susel', $wa($rent)->first()?->phone === '+34600000190'
+            && str_contains((string) $wa($rent)->first()?->body, 'encargo de alquiler') && str_contains((string) $wa($rent)->first()?->body, 'Rosa Ficticia'));
+        $other = $signed($rosa, $orphan, 'consentimiento-rgpd-propietario');
+        $this->check('otros documentos (consentimiento, llaves) no son encargos: sin aviso', $wa($other)->isEmpty());
     }
 
     /**

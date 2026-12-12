@@ -13,6 +13,7 @@ use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Resources\Pages\ListRecords;
 
 final class ListOwners extends ListRecords
@@ -40,11 +41,15 @@ final class ListOwners extends ListRecords
             ->requiresConfirmation()->modalIcon('heroicon-o-link')
             ->modalHeading(__('propietarios.formulario.registro'))->modalDescription(__('propietarios.formulario.registro_ayuda', ['days' => OwnerIntake::DAYS]))
             ->modalSubmitActionLabel(__('propietarios.formulario.registro_generar'))
-            ->action(function (): void {
+            ->fillForm(['operation' => 'alquiler'])
+            ->schema([ToggleButtons::make('operation')->label(__('propietarios.formulario.venta.operacion'))->inline()->required()
+                ->options(__('propietarios.formulario.venta.operaciones'))->helperText(__('propietarios.formulario.venta.operacion_ayuda'))])
+            ->action(function (array $data): void {
                 $teamId = Filament::getTenant()?->getKey() ?? auth()->user()?->current_team_id;
                 abort_if($teamId === null, 403);
-                [$intake, $url] = OwnerIntake::issue(null, null, (int) auth()->id(), 'enlace', $teamId);
-                $this->replaceMountedAction('registrationLinkReady', ['url' => $url, 'expires' => $intake->expires_at->timezone('Europe/Madrid')->format('d/m/Y')]);
+                $operation = (string) ($data['operation'] ?? 'alquiler');
+                [$intake, $url] = OwnerIntake::issue(null, null, (int) auth()->id(), 'enlace', $teamId, operation: $operation);
+                $this->replaceMountedAction('registrationLinkReady', ['url' => $url, 'expires' => $intake->expires_at->timezone('Europe/Madrid')->format('d/m/Y'), 'operation' => $intake->operation]);
             });
     }
 
@@ -58,7 +63,7 @@ final class ListOwners extends ListRecords
             ->modalSubmitAction(false)->modalCancelActionLabel(__('propietarios.formulario.cerrar'))
             ->extraModalFooterActions(fn (Action $action): array => [
                 Action::make('shareWhatsApp')->label(__('propietarios.formulario.registro_whatsapp'))->icon('heroicon-o-chat-bubble-left-right')->color('success')
-                    ->url('https://wa.me/?text='.rawurlencode(__('propietarios.formulario.registro_mensaje', ['url' => $action->getArguments()['url'] ?? ''])))
+                    ->url('https://wa.me/?text='.rawurlencode(__('propietarios.formulario.'.(($action->getArguments()['operation'] ?? null) === 'venta' ? 'venta.' : '').'registro_mensaje', ['url' => $action->getArguments()['url'] ?? ''])))
                     ->openUrlInNewTab(),
             ]);
     }

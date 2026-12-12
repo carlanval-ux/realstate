@@ -100,6 +100,7 @@ final class OwnerTabs
                 self::entry('s_name', 'propietarios.fields.display_name', fn (Party $record) => $record->name),
                 self::entry('s_type', 'propietarios.fields.person_type', fn (Party $record) => __(OwnerProfile::PERSON_TYPES[$p($record)->person_type ?? 'fisica'] ?? '—')),
                 self::entry('s_tax_id', 'propietarios.fields.tax_id', fn (Party $record) => $p($record)->displayTaxId()),
+                ResponsibleUi::entry(),
                 self::entry('s_email', 'propietarios.fields.email', fn (Party $record) => $record->email)->copyable(),
                 self::entry('s_phone', 'propietarios.fields.phone', fn (Party $record) => $record->phone),
                 self::entry('s_channel', 'propietarios.fields.preferred_channel', fn (Party $record) => ($c = $p($record)->preferred_channel) ? __('propietarios.channels.'.$c) : null),
@@ -331,6 +332,8 @@ final class OwnerTabs
             ))]),
             'ghl_linked' => __(($properties['new_owner'] ?? false) ? 'propietarios.events.ghl_linked_new' : 'propietarios.events.ghl_linked', ['opportunity' => $properties['opportunity_id'] ?? '—']),
             'owner_created' => __('propietarios.events.owner_created'),
+            'mandate_signed' => __('propietarios.events.mandate_signed', ['kind' => __('propietarios.responsable.tipos.'.($properties['kind'] ?? 'alquiler')),
+                'request' => $properties['request'] ?? '—', 'whatsapp' => $properties['whatsapp'] ?? '—']),
             'owner_form_completed' => __('propietarios.events.owner_form_completed', ['property' => $properties['property'] ?? '—', 'fields' => implode(', ', array_map(fn (string $f): string => (($t = __('propietarios.fields.'.Str::after($f, '.'))) !== 'propietarios.fields.'.Str::after($f, '.') ? $t : $f), (array) ($properties['fields'] ?? [])))])
                 .(($properties['early_start'] ?? false) ? ' · '.__('propietarios.events.early_start') : ''),
             'rgpd_consent' => __('propietarios.rgpd.evento', ['source' => __('propietarios.consent_sources.'.($properties['source'] ?? 'firma')),

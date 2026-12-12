@@ -31,9 +31,16 @@ final class OwnerIntakeAction
             ->visible(fn (): bool => OwnerProfile::canAccess())
             ->modalHeading(__('propietarios.formulario.accion'))->modalDescription(__('propietarios.formulario.accion_ayuda', ['days' => OwnerIntake::DAYS]))
             ->modalSubmitActionLabel(__('propietarios.formulario.accion_enviar'))
-            ->fillForm(fn (Party $record): array => ['channel' => 'whatsapp', 'to' => CommunicationsUi::defaultTo($record, 'whatsapp'),
-                'subject' => __('propietarios.formulario.asunto'), 'body' => __('propietarios.formulario.mensaje', ['name' => Str::before((string) $record->name, ' ')]), 'key' => (string) Str::uuid()])
+            ->fillForm(fn (Party $record): array => ['operation' => 'alquiler', 'channel' => 'whatsapp', 'to' => CommunicationsUi::defaultTo($record, 'whatsapp'),
+                ...self::texts($record, 'alquiler'), 'key' => (string) Str::uuid()])
             ->schema(fn (Party $record): array => [
+                ToggleButtons::make('operation')->label(__('propietarios.formulario.venta.operacion'))->inline()->live()->required()
+                    ->options(__('propietarios.formulario.venta.operaciones'))->helperText(__('propietarios.formulario.venta.operacion_ayuda'))
+                    ->afterStateUpdated(function (?string $state, Set $set) use ($record): void {
+                        foreach (self::texts($record, $state ?? 'alquiler') as $field => $text) {
+                            $set($field, $text);
+                        }
+                    }),
                 Select::make('property_id')->label(__('propietarios.cols.property'))->placeholder(__('propietarios.formulario.inmueble_nuevo'))
                     ->options(Property::query()->whereIn('id', OwnerProfile::propertyIds($record))->get()->mapWithKeys(fn (Property $p): array => [$p->getKey() => $p->reference().' · '.$p->address])->all()),
                 ToggleButtons::make('channel')->hiddenLabel()->inline()->live()->required()
@@ -52,11 +59,19 @@ final class OwnerIntakeAction
             });
     }
 
+    /** @return array{subject: string, body: string} the default message of a rental or a sale link */
+    private static function texts(Party $owner, string $operation): array
+    {
+        $k = 'propietarios.formulario.'.($operation === 'venta' ? 'venta.' : '');
+
+        return ['subject' => __($k.'asunto'), 'body' => __($k.'mensaje', ['name' => Str::before((string) $owner->name, ' ')])];
+    }
+
     /** Issues the link and sends it; a link whose message could not be sent is revoked at once. */
     public static function send(Party $owner, array $data, int $userId): bool
     {
         $property = filled($data['property_id'] ?? null) ? Property::query()->whereIn('id', OwnerProfile::propertyIds($owner))->find($data['property_id']) : null;
-        [$intake, $url] = OwnerIntake::issue($owner, $property, $userId, $data['channel'], sentTo: $data['to']);
+        [$intake, $url] = OwnerIntake::issue($owner, $property, $userId, $data['channel'], sentTo: $data['to'], operation: (string) ($data['operation'] ?? 'alquiler'));
         $body = (string) $data['body'];
         $body = str_contains($body, '{enlace}') ? str_replace('{enlace}', $url, $body) : rtrim($body)."\n\n".$url;
         $sent = CommunicationsUi::deliver($owner, ['to' => $data['to'], 'body' => $body, 'subject' => $data['subject'] ?? null, 'key' => $data['key'] ?? (string) Str::uuid()], $data['channel']);
