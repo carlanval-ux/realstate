@@ -481,7 +481,8 @@ Es el paso anterior al albarán.
 * **Se crea sola** al completarse la firma de un encargo de alquiler («contrato-propietario…») o de venta
   («encargo-venta…»), una sola vez por documento. Queda unida al cliente, al inmueble y al documento firmado.
 * **Importe previsto, sin IVA** (se suma el 21 %): en venta, el % de comisión sobre el precio de venta de
-  «Configuración acuerdo de venta»; en alquiler, una mensualidad de la renta fija. Si falta el dato o la renta es
+  «Configuración acuerdo de venta»; en alquiler, la casilla **Honorarios del encargo de alquiler** de la ficha del inmueble (vacía = una
+  mensualidad de la renta fija; con un importe, si ese encargo es diferente). Si falta el dato o la renta es
   negociable, la nota se crea **sin importe**, con un aviso, y la persona responsable del cliente recibe un aviso en
   el panel para completarlo. El importe nunca se inventa.
 * **Nueva nota** (en la lista, o en la pestaña **Prefactura** de la ficha del cliente o del inmueble): notas a mano,

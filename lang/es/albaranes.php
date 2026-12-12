@@ -91,6 +91,7 @@ return [
             'venta_con' => 'Honorarios del encargo de venta: :pct % de :precio €',
             'alquiler' => 'Honorarios del encargo de alquiler: una mensualidad',
             'alquiler_con' => 'Honorarios del encargo de alquiler: una mensualidad (:renta €)',
+            'alquiler_pactado' => 'Honorarios del encargo de alquiler (:importe €)',
         ],
         'acciones' => [
             'nueva' => 'Nueva nota',
@@ -103,7 +104,7 @@ return [
         'avisos' => [
             'venta' => 'Falta el precio de venta o el % de comisión en «Configuración acuerdo de venta» del inmueble. Completa el importe.',
             'alquiler' => 'Falta la renta en la ficha del inmueble. Completa el importe (una mensualidad).',
-            'negociable' => 'Renta negociable (:resumen): completa el importe cuando se firme el alquiler.',
+            'negociable' => 'Renta negociable (:resumen) y sin «Honorarios del encargo de alquiler» en el inmueble: completa el importe cuando se firme el alquiler.',
             'convertida' => 'Albarán :n creado desde la nota',
             'perdida' => 'Nota dada por perdida',
             'sin_importe_titulo' => 'Nota de cobro :n sin importe',

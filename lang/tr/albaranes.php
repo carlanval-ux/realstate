@@ -91,6 +91,7 @@ return [
             'venta_con' => 'Satış yetkisi komisyonu: :precio € üzerinden % :pct',
             'alquiler' => 'Kiralama yetkisi komisyonu: bir aylık kira',
             'alquiler_con' => 'Kiralama yetkisi komisyonu: bir aylık kira (:renta €)',
+            'alquiler_pactado' => 'Kiralama yetkisi komisyonu (:importe €)',
         ],
         'acciones' => [
             'nueva' => 'Yeni not',
@@ -103,7 +104,7 @@ return [
         'avisos' => [
             'venta' => 'Mülkün «Satış anlaşması ayarları»nda satış fiyatı veya komisyon yüzdesi eksik. Tutarı tamamlayın.',
             'alquiler' => 'Mülkte kira eksik. Tutarı tamamlayın (bir aylık).',
-            'negociable' => 'Pazarlığa açık kira (:resumen): kira sözleşmesi imzalanınca tutarı tamamlayın.',
+            'negociable' => 'Pazarlığa açık kira (:resumen) ve mülkte «Kiralama yetkisi komisyonu» yok: kira sözleşmesi imzalanınca tutarı tamamlayın.',
             'convertida' => 'Nottan :n irsaliyesi oluşturuldu',
             'perdida' => 'Not kayıp olarak işaretlendi',
             'sin_importe_titulo' => ':n tahsilat notu tutarsız',

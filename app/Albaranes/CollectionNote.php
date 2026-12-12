@@ -134,7 +134,8 @@ final class CollectionNote extends Model
 
     /**
      * Expected fees (before VAT) of a mandate, from the property's terms when the mandate was signed:
-     * sale = price × commission % (clause 2.3); rental = one month of a fixed rent (clause 2.2). A negotiable or
+     * sale = price × commission % (clause 2.3); rental = «Honorarios del encargo de alquiler» (PropertyTerms::rentFee(): the
+     * amount set by hand, else one month of a fixed rent, clause 2.2). A negotiable or
      * missing rent, or a sale without price or %, gives no amount and says why.
      *
      * @return array{0: ?float, 1: string, 2: ?string} base, concept, warning
@@ -149,8 +150,11 @@ final class CollectionNote extends Model
 
             return [null, __('albaranes.notas.conceptos.venta'), __('albaranes.notas.avisos.venta')];
         }
-        if ($terms?->rent_mode === 'fija' && is_numeric($terms->rent_fixed)) {
-            return [(float) $terms->rent_fixed, __('albaranes.notas.conceptos.alquiler_con', ['renta' => $eur((float) $terms->rent_fixed)]), null];
+        if (is_numeric($terms?->rent_fee)) {   // «Honorarios del encargo de alquiler» set by hand for this mandate
+            return [(float) $terms->rent_fee, __('albaranes.notas.conceptos.alquiler_pactado', ['importe' => $eur((float) $terms->rent_fee)]), null];
+        }
+        if ($terms?->rentFee() !== null) {
+            return [(float) $terms->rentFee(), __('albaranes.notas.conceptos.alquiler_con', ['renta' => $eur((float) $terms->rent_fixed)]), null];
         }
 
         return [null, __('albaranes.notas.conceptos.alquiler'),

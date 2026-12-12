@@ -77,6 +77,7 @@ final class TestCollectionNotes extends Command
         $ana = (int) DB::table('users')->insertGetId(['name' => "Ana Ficticia {$tag}", 'email' => Str::lower("ana.{$tag}@example.test"),
             'password' => bcrypt(Str::random(20)), 'created_at' => now(), 'updated_at' => now()]);
         $teamId = (int) DB::table('teams')->insertGetId(['user_id' => $ana, 'name' => "Inmobiliaria Ficticia {$tag}", 'personal_team' => false, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('team_user')->insert(['team_id' => $teamId, 'user_id' => $ana, 'created_at' => now(), 'updated_at' => now()]);   // a member: valid agent in the property form
         config(['clarto.responsable_venta' => $ana]);   // the head of the department is fictitious too
 
         $party = Party::query()->create(['team_id' => $teamId, 'created_by' => $ana, 'type' => 'vendor', 'name' => "Propietaria Ficticia {$tag}",
@@ -219,6 +220,26 @@ final class TestCollectionNotes extends Command
         $this->check('gráfica de cobros por responsable', str_contains(Livewire::test(CollectionsChart::class, ['pageFilters' => $range])->html(), 'Cobros por persona responsable'));
         $empty = Kpis::summary(KpiFilters::fromPage($teamId, ['desde' => '2020-01-01', 'hasta' => '2020-01-31']));
         $this->same('sin notas en el periodo: sin datos, no cero', [null, null, null], [$empty['cobros_previstos'], $empty['cobros_convertidos'], $empty['cobros_perdidos']]);
+
+        // 8. «Honorarios del encargo de alquiler» in the property: empty = one month (default), or an amount set by hand.
+        $letting = $property('rent', ['rent_mode' => 'fija', 'rent_fixed' => 850]);
+        $this->same('honorarios de alquiler por defecto: 1 mensualidad (850 €), sin guardar copia de la renta', ['850.00', null],
+            [$letting->clartoTerms()->first()?->rentFee(), $letting->clartoTerms()->first()?->rent_fee]);
+        $form = Livewire::test(\Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\EditProperty::class, ['record' => $letting->getKey()]);
+        $this->check('ficha del inmueble: casilla «Honorarios del encargo de alquiler» con «Automático: 1 mensualidad = 850,00 €»',
+            str_contains((string) $form->html(), 'Honorarios del encargo de alquiler') && str_contains((string) $form->html(), 'Automático: 1 mensualidad = 850,00 €'));
+        $form->set('data.clartoTerms.rent_fee', 1200)->call('save');
+        $terms = $letting->clartoTerms()->first();
+        $this->same('cambiado a mano en la ficha: 1.200 € (la renta sigue en 850 €)', [true, '1200.00', '1200.00', '850.00'],
+            [$form->errors()->isEmpty() ?: json_encode($form->errors()->toArray(), JSON_UNESCAPED_UNICODE), $terms?->rent_fee, $terms?->rentFee(), $terms?->rent_fixed]);
+        $request = $signed('contrato-propietario', $letting);
+        $afterSigned($request);
+        $agreed = $notesOf($request)->first();
+        $this->same('nota del alquiler con el valor cambiado: 1.200 € + IVA, sin aviso', [1200.0, 1452.0, 'Honorarios del encargo de alquiler (1.200 €)', null],
+            [(float) $agreed?->base_amount, $agreed?->total(), $agreed?->concept, $agreed?->amount_warning]);
+        $request = $signed('contrato-propietario', $property('rent', ['rent_mode' => 'negociable', 'rent_min' => 650, 'rent_max' => 750, 'rent_fee' => 700]));
+        $afterSigned($request);
+        $this->same('renta negociable con honorarios puestos a mano: la nota usa esos 700 €', 700.0, (float) $notesOf($request)->first()?->base_amount);
     }
 
     private function check(string $label, bool $ok, string $detail = ''): void

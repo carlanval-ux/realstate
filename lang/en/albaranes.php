@@ -91,6 +91,7 @@ return [
             'venta_con' => 'Sale mandate fees: :pct % of :precio €',
             'alquiler' => 'Letting mandate fees: one month\'s rent',
             'alquiler_con' => 'Letting mandate fees: one month\'s rent (:renta €)',
+            'alquiler_pactado' => 'Letting mandate fees (:importe €)',
         ],
         'acciones' => [
             'nueva' => 'New note',
@@ -103,7 +104,7 @@ return [
         'avisos' => [
             'venta' => 'The property\'s sale price or commission % is missing in «Sale agreement settings». Complete the amount.',
             'alquiler' => 'The rent is missing on the property. Complete the amount (one month).',
-            'negociable' => 'Negotiable rent (:resumen): complete the amount when the lease is signed.',
+            'negociable' => 'Negotiable rent (:resumen) and no «Letting mandate fees» on the property: complete the amount when the lease is signed.',
             'convertida' => 'Albarán :n created from the note',
             'perdida' => 'Note marked as lost',
             'sin_importe_titulo' => 'Collection note :n without amount',
