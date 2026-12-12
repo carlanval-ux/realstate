@@ -25,6 +25,8 @@ return [
 
     'catastro' => [
         'url' => rtrim((string) env('CATASTRO_URL', 'https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero'), '/'),
+        // What a visitor's browser calls (Catastro::fromBrowser, /alta «Buscar mi referencia»): Catastro itself, CORS «*».
+        'url_navegador' => rtrim((string) env('CATASTRO_URL_NAVEGADOR', 'https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero'), '/'),
         'timeout' => (int) env('CATASTRO_TIMEOUT', 8),
         'cache_horas' => (int) env('CATASTRO_CACHE_HORAS', 168),
     ],

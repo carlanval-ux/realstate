@@ -42,11 +42,30 @@ final class Catastro
 
     private ?string $consulted = null;
 
+    /** @var array<string, string>|null Catastro's answers fetched by the visitor's browser (fromBrowser), by call */
+    private ?array $browser = null;
+
     /** @var list<string> */
     private array $services = [];
 
     /**
+     * Catastro from the visitor's browser (the server's IP may be cut off): the same searches, but a call neither cached
+     * here nor among $answers (raw JSON the page fetched, keyed by CatastroNeedsFetch::$key) throws CatastroNeedsFetch
+     * instead of calling out. What the browser sends only answers this request: it never goes into the shared cache.
+     *
+     * @param  array<string, string>  $answers
+     */
+    public function fromBrowser(array $answers): static
+    {
+        $this->browser = $answers;
+
+        return $this;
+    }
+
+    /**
      * @return array{estado: string, candidatos: list<array<string, mixed>>, fuente: array<string, string>, mensaje?: string, sugerencias?: list<string>}
+     *
+     * @throws CatastroNeedsFetch only fromBrowser()
      */
     public function search(?string $address, ?string $municipality, ?string $province, ?string $ine = null): array
     {
@@ -402,6 +421,12 @@ final class Catastro
     {
         $this->services[] = $method;
         $url = config('valoraciones.catastro.url')."/{$service}.svc/json/{$method}";
+        if ($this->browser !== null) {
+            $hit = Cache::get('clarto:catastro:'.sha1($url.'?'.http_build_query($query))) ?? $this->fromPage("{$service}.svc/json/{$method}?".http_build_query($query));
+            $this->consulted = $this->consulted === null || $hit['at'] < $this->consulted ? $hit['at'] : $this->consulted;
+
+            return (array) $hit['json'];
+        }
         $hit = Cache::remember('clarto:catastro:'.sha1($url.'?'.http_build_query($query)), now()->addHours((int) config('valoraciones.catastro.cache_horas', 168)), function () use ($url, $query): array {
             try {
                 $response = Http::timeout((int) config('valoraciones.catastro.timeout', 8))->acceptJson()->get($url, $query);
@@ -418,6 +443,26 @@ final class Catastro
         $this->consulted = $this->consulted === null || $hit['at'] < $this->consulted ? $hit['at'] : $this->consulted;
 
         return (array) $hit['json'];
+    }
+
+    /**
+     * A call's answer as the visitor's browser fetched it.
+     *
+     * @return array{at: string, json: array<string, mixed>}
+     *
+     * @throws CatastroNeedsFetch|CatastroUnavailable
+     */
+    private function fromPage(string $key): array
+    {
+        if (! isset($this->browser[$key])) {
+            throw new CatastroNeedsFetch(config('valoraciones.catastro.url_navegador').'/'.$key, $key);
+        }
+        $json = json_decode($this->browser[$key], true);
+        if (! is_array($json)) {
+            throw new CatastroUnavailable('Catastro (navegador): respuesta no válida');
+        }
+
+        return ['at' => now()->toIso8601String(), 'json' => $json];
     }
 
     /**

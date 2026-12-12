@@ -284,7 +284,7 @@ final class TestOwnerForm extends Command
         $withKey = $this->http('GET', $regPath);
         config(['services.google_places.key' => null]);
         $this->check('Google Places: solo con GOOGLE_PLACES_KEY (CSP con places.googleapis.com y el script); sin clave, la página como antes',
-            str_contains((string) $withKey->headers->get('Content-Security-Policy'), "connect-src 'self' https://places.googleapis.com;") && str_contains((string) $withKey->getContent(), 'places:autocomplete')
+            str_contains((string) $withKey->headers->get('Content-Security-Policy'), "connect-src 'self' https://ovc.catastro.meh.es https://places.googleapis.com;") && str_contains((string) $withKey->getContent(), 'places:autocomplete')
             && str_contains((string) $withKey->getContent(), '"clave-ficticia-places"') && ! str_contains($pages['es'], 'places:autocomplete') && ! str_contains($pages['es'], 'googleapis')
             && collect(['property', 'fiscal', 'registered'])->every(fn (string $p): bool => str_contains($pages['es'], 'id="'.$p.'_address"') && str_contains($pages['es'], '"ine":"'.$p.'_city_ine"')),
             (string) $withKey->headers->get('Content-Security-Policy'));
@@ -814,6 +814,34 @@ final class TestOwnerForm extends Command
         $en = (array) json_decode((string) $ask($sagunto, '?lang=en')->getContent(), true);
         $this->check('en inglés: mensaje y planta/puerta en inglés', ($en['mensaje'] ?? null) === trans('propietarios.formulario.buscar_rc.elige', [], 'en')
             && collect($en['candidatos'] ?? [])->firstWhere('rc', '9342915YJ3994S0002ZR')['texto'] === 'Staircase 1 · Floor 1 · Door 2');
+
+        // From the owner's browser (the VPS's IP cut off by Catastro, 12/12/2026): the server asks for each call it lacks, the
+        // page fetches it from Catastro (simulated here) and asks again. The server's own Catastro URL is never called.
+        $server = (string) config('valoraciones.catastro.url');
+        config(['valoraciones.catastro.url' => 'https://ovc.catastro.meh.es/sin-acceso-desde-el-servidor']);   // nothing of it cached either
+        $answers = [];
+        $asked = [];
+        $before = Http::recorded()->count();
+        for ($round = 0; $round < 10; $round++) {
+            $step = (array) json_decode((string) $this->http('POST', $path.'/catastro', ['_token' => $token, 'modo' => 'navegador', 'respuestas' => json_encode($answers ?: new \stdClass)] + $sagunto)->getContent(), true);
+            if (($step['estado'] ?? null) !== 'necesita') {
+                break;
+            }
+            $asked[] = $step['url'];
+            $answers[$step['clave']] = Http::get($step['url'])->body();   // what the page's fetch() does
+        }
+        $forged = (array) json_decode((string) $this->http('POST', $path.'/catastro', ['_token' => $token, 'modo' => 'navegador',
+            'respuestas' => json_encode(array_fill_keys(array_keys($answers), 'no es json'))] + $sagunto)->getContent(), true);
+        $serverCalls = Http::recorded()->slice($before)->filter(fn (array $p): bool => str_contains($p[0]->url(), 'sin-acceso-desde-el-servidor'))->count();
+        config(['valoraciones.catastro.url' => $server]);
+        $this->check('«Buscar mi referencia» desde el navegador: el servidor pide cada consulta, la página la hace al Catastro y salen las mismas viviendas; el servidor no llama al Catastro',
+            ($step['estado'] ?? null) === 'ok' && collect($step['candidatos'] ?? [])->firstWhere('rc', '9342915YJ3994S0002ZR')['texto'] === 'Escalera 1 · Planta 1 · Puerta 2'
+            && $asked !== [] && collect($asked)->every(fn (string $u): bool => str_starts_with($u, 'https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero/')) && $serverCalls === 0
+            && str_contains((string) $this->http('GET', $path)->headers->get('Content-Security-Policy'), "connect-src 'self' https://ovc.catastro.meh.es;")
+            && str_contains($page, "data.append('modo', 'navegador')") && str_contains($page, '.catch(function () { return ask(fields()); })'),
+            json_encode(['rondas' => count($asked), 'servidor' => $serverCalls, 'estado' => $step['estado'] ?? null, 'pidió' => array_map(fn ($u) => basename((string) parse_url($u, PHP_URL_PATH)), $asked)], JSON_UNESCAPED_UNICODE));
+        $this->check('desde el navegador, una respuesta que no es del Catastro: «no disponible», sin romper nada', ($forged['mensaje'] ?? null) === __('propietarios.formulario.buscar_rc.no_disponible')
+            , json_encode($forged, JSON_UNESCAPED_UNICODE));
 
         $say = fn ($r): ?string => json_decode((string) $r->getContent(), true)['mensaje'] ?? null;
         $this->check('sin número: «no la encontramos», con el enlace manual como salida', $say($ask(['direccion' => 'Calle Castellón', 'municipio' => 'Sagunto', 'cp' => '46520'])) === __('propietarios.formulario.buscar_rc.no_encontrada'));

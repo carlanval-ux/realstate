@@ -1,7 +1,8 @@
 {{-- Google Places (API New), only with GOOGLE_PLACES_KEY (config services.google_places.key; referrer-restricted to the
      panel's host): suggestions under the address fields marked data-places='{"cp":…,"ine":…,"city":…,"country":…}'.
      The place chosen fills street and number, postcode and the municipality, which goes through the INE's list ($municipios,
-     same answer as /alta/{codigo}/municipios) like a typed one. Panel (Livewire) and /alta (plain form) alike. --}}
+     same answer as /alta/{codigo}/municipios) like a typed one. Panel (Livewire) and /alta (plain form) alike. Google gets
+     the origin only (referrerPolicy strict-origin: /alta's «no-referrer» would hide what the key is restricted to). --}}
 <script @isset($nonce) nonce="{{ $nonce }}" @endisset>
 (function () {
     var key = @json($key), towns = @json($municipios), lang = (document.documentElement.lang || 'es').slice(0, 2), token = null, timer, picks = {};
@@ -24,8 +25,8 @@
     }
     function google(path, body) {
         return fetch('https://places.googleapis.com/v1/' + path, body
-            ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key }, body: JSON.stringify(body) }
-            : { headers: { 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'addressComponents' } }).then(function (r) { return r.json(); });
+            ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key }, body: JSON.stringify(body), referrerPolicy: 'strict-origin' }
+            : { headers: { 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'addressComponents' }, referrerPolicy: 'strict-origin' }).then(function (r) { return r.json(); });
     }
     function part(place, type, short) {
         var c = (place.addressComponents || []).find(function (c) { return (c.types || []).indexOf(type) >= 0; });
