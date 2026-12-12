@@ -160,9 +160,12 @@ final class TestStatistics extends Command
         $this->same('reventa: honorarios de la propiedad 6.000 − 3.000 ya conservados = 3.000 por cobrar', ['full' => 6000.0, 'kept' => 3000.0, 'due' => 3000.0],
             DealClosing::resaleOwnerFee($p1Model));
         $this->same('reventa: lo que se propone cobrar a la propiedad (para «Pasar a albarán»)', 3000.0, DealClosing::proposedOwnerFee($p1Model));
-        $sign($owner, 'contrato-propietario', 'completada', '2026-03-05 09:00:00', $p1);
-        $this->same('reventa: con un encargo nuevo firmado después de las arras perdidas, no hay descuento', null, DealClosing::resaleOwnerFee($p1Model));
-        DB::table('clarto_signature_requests')->where('property_id', $p1)->where('completed_at', '2026-03-05 09:00:00')->delete();
+        $saleMandate = $template('encargo-venta', false);
+        $sign($saleMandate, 'encargo-venta', 'completada', '2026-02-01 09:00:00', $p1);
+        $this->same('reventa: un encargo de venta firmado antes de las arras perdidas es el mismo encargo: sigue el descuento', 3000.0, DealClosing::resaleOwnerFee($p1Model)['due'] ?? null);
+        $sign($saleMandate, 'encargo-venta-juridica', 'completada', '2026-03-05 09:00:00', $p1);
+        $this->same('reventa: con un encargo de venta nuevo firmado después de las arras perdidas, no hay descuento', null, DealClosing::resaleOwnerFee($p1Model));
+        DB::table('clarto_signature_requests')->where('form_template_id', $saleMandate)->delete();
         $status($p1, 'available', 'under_offer', '2026-03-10 09:00:00');
         $status($p1, 'under_offer', 'sold', '2026-04-10 09:00:00');
         $closing($p1, DealClosing::SALE, ['deposit_on' => '2026-03-10', 'completion_on' => '2026-04-10', 'final_price' => 95000, 'fee_owner' => DealClosing::proposedOwnerFee($p1Model), 'fee_buyer' => 2500]);

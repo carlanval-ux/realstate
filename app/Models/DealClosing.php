@@ -75,7 +75,7 @@ final class DealClosing extends Model
             return null;
         }
         $mandate = DB::table('clarto_signature_requests')->where('property_id', $property->getKey())->where('status', 'completada')
-            ->where('template_key', 'like', 'contrato-propietario%')->max('completed_at');
+            ->where('template_key', 'like', \App\Owners\OwnerIntakes::SALE_TEMPLATE_KEY.'%')->max('completed_at');   // the SALE mandate (and its company variant)
         $forfeited = self::query()->where('property_id', $property->getKey())->where('operation', self::SALE)->whereNotNull('forfeited_on')
             ->when($mandate !== null, fn ($q) => $q->where('forfeited_on', '>=', substr((string) $mandate, 0, 10)))->orderBy('id')->get();
         $kept = round($forfeited->sum(fn (self $c): float => max(0, (float) $c->fee_owner - (float) $c->owner_refund)), 2);
