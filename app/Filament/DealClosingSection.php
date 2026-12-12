@@ -45,12 +45,12 @@ final class DealClosingSection
         return Action::make('clarto_deal_closing')->label($x('registrar'))->icon('heroicon-o-flag')
             ->modalHeading($x('titulo'))->modalDescription($x('modal_ayuda'))
             ->fillForm(fn (Property $record): array => DealClosing::current($record)?->only(['deposit_on', 'completion_on', 'final_price', 'fee_owner', 'fee_buyer', 'notes'])
-                ?? ['final_price' => $record->price])
+                ?? ['final_price' => $record->price, 'fee_owner' => DealClosing::resaleOwnerFee($record)['due'] ?? null])
             ->schema(fn (Property $record): array => [
                 DatePicker::make('deposit_on')->label($x('arras'))->native(false)->displayFormat('d/m/Y')->visible($isSale($record))->helperText($x('arras_ayuda')),
                 DatePicker::make('completion_on')->label($isSale($record) ? $x('escritura') : $x('contrato'))->native(false)->displayFormat('d/m/Y'),
                 $euros('final_price', $x('precio_final')),
-                $euros('fee_owner', $x('honorarios_propiedad'))->helperText($x('sin_iva')),
+                $euros('fee_owner', $x('honorarios_propiedad'))->helperText(trim(self::resaleText($record).' '.$x('sin_iva'))),
                 $euros('fee_buyer', $isSale($record) ? $x('honorarios_comprador') : $x('honorarios_inquilino'))->helperText($x('sin_iva')),
                 Textarea::make('notes')->label($x('notas'))->rows(2)->maxLength(2000),
             ])
@@ -94,6 +94,15 @@ final class DealClosingSection
             ->send();
     }
 
+    /** «Honorarios X − 50 % ya conservado Y = Z por cobrar» (clause 2.3), or '' when there is no discount. */
+    public static function resaleText(?Property $record): string
+    {
+        $fee = $record === null || DealClosing::current($record) !== null ? null : DealClosing::resaleOwnerFee($record);
+        $money = fn (float $v): string => number_format($v, 2, ',', '.').' €';
+
+        return $fee === null ? '' : __('estadisticas.cierre.descuento_reventa', ['total' => $money($fee['full']), 'conservado' => $money($fee['kept']), 'cobrar' => $money($fee['due'])]);
+    }
+
     private static function summary(?Property $record): HtmlString
     {
         $closings = $record === null ? collect() : DealClosing::query()->where('property_id', $record->getKey())->orderByDesc('id')->get();
@@ -104,7 +113,9 @@ final class DealClosingSection
         $money = fn ($v): string => $v === null ? '—' : number_format((float) $v, 2, ',', '.').' €';
         $x = fn (string $key, array $r = []): string => __('estadisticas.cierre.'.$key, $r);
 
-        return new HtmlString('<ul class="space-y-2 text-sm">'.$closings->map(fn (DealClosing $c): string => '<li'.($c->forfeited_on ? ' class="text-gray-500"' : '').'>'
+        $resale = self::resaleText($record);
+
+        return new HtmlString(($resale === '' ? '' : '<p class="mb-2 text-sm font-medium">'.e($resale).'</p>').'<ul class="space-y-2 text-sm">'.$closings->map(fn (DealClosing $c): string => '<li'.($c->forfeited_on ? ' class="text-gray-500"' : '').'>'
             .'<span class="font-medium">'.e($c->forfeited_on ? $x('estado_perdidas', ['fecha' => $date($c->forfeited_on), 'importe' => $money($c->owner_refund)])
                 : ($c->completion_on ? $x('estado_cerrada') : $x('estado_en_curso'))).'</span> · '
             .e(($c->operation === DealClosing::SALE ? $x('arras').': '.$date($c->deposit_on).' · '.$x('escritura') : $x('contrato')).': '.$date($c->completion_on)).' · '
