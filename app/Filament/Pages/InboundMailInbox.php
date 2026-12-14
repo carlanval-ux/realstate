@@ -243,13 +243,20 @@ final class InboundMailInbox extends Page implements HasTable
         return ActionGroup::make($actions)->label(__('correo.accion.mas'))->tooltip(__('correo.accion.mas'))->color('gray');
     }
 
-    /** Body, attachments, assignment and replies (also on the «Resumen» widget). */
+    /**
+     * Body, attachments, assignment and replies (also on the «Resumen» widget). «Responder» and «Reenviar» also at its foot:
+     * the owner (14/12/2026) opens a mail already answered to follow it up and needs to write again from there.
+     */
     public static function viewAction(): Action
     {
         return Action::make('view')->label(__('correo.accion.ver'))->icon('heroicon-m-eye')->color('gray')
             ->visible(fn (InboundMail $record) => InboundMailAccess::canReadMail(auth()->user(), $record))
             ->modalHeading(fn (InboundMail $record) => (string) $record->subject ?: __('correo.sin_asunto'))
-            ->modalContent(fn (InboundMail $record) => self::preview($record))->modalSubmitAction(false)->modalCancelActionLabel(__('Close'));
+            ->modalContent(fn (InboundMail $record) => self::preview($record))->modalSubmitAction(false)->modalCancelActionLabel(__('Close'))
+            ->extraModalFooterActions(fn (InboundMail $record): array => [
+                self::replyAction()->record($record)->cancelParentActions(),
+                self::forwardAction()->record($record)->cancelParentActions(),
+            ]);
     }
 
     /** «Nuevo correo»: written from scratch (with «Volver a redactar con IA») and sent from the company address. */
