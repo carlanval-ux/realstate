@@ -82,7 +82,8 @@ final class InboundMailSettingsPage extends Page
                 TextInput::make('retention_days')->label($x('retention'))->integer()->required()->minValue(30)->maxValue(3650)->helperText($x('retention_ayuda')),
             ]),
             Section::make($x('responsables'))->description($x('responsables_ayuda'))->columns(3)->schema(
-                collect(InboundMail::OWNER_KEYS)->map(fn (string $k) => TextInput::make('owners.'.$k)->label(__('correo.area.'.$k))->email()->maxLength(320))->all()
+                collect(InboundMail::OWNER_KEYS)->map(fn (string $k) => Select::make('owners.'.$k)->label(__('correo.area.'.$k))->searchable()
+                    ->options(fn (): array => InboundMailAccess::assignableUsers(Filament::getTenant()?->getKey()))->placeholder(__('correo.ajustes.sin_responsable')))->all()
             ),
         ]);
     }
@@ -122,6 +123,7 @@ final class InboundMailSettingsPage extends Page
     {
         $teamId = Filament::getTenant()?->getKey();
         $data = $this->form->getState();
+        $staff = InboundMailAccess::assignableUsers($teamId);   // only people of the team can be in charge of an area
         if ($data['polling'] && InboundMailSettings::query()->where('polling', true)->where('team_id', '!=', $teamId)->exists()) {
             Notification::make()->title(__('correo.error.otra_empresa'))->danger()->send();
 
@@ -130,7 +132,8 @@ final class InboundMailSettingsPage extends Page
         InboundMailSettings::query()->updateOrCreate(['team_id' => $teamId], [
             'polling' => (bool) $data['polling'], 'interval_minutes' => (int) $data['interval_minutes'], 'ai' => (bool) $data['ai'],
             'ai_model' => filled($data['ai_model'] ?? null) ? (string) $data['ai_model'] : null, 'retention_days' => (int) $data['retention_days'],
-            'area_owners' => array_filter(array_map(fn ($v) => filled($v) ? strtolower(trim((string) $v)) : null, (array) ($data['owners'] ?? [])), fn ($v) => $v !== null),
+            'area_owners' => array_map('intval', array_filter(array_intersect_key((array) ($data['owners'] ?? []), array_flip(InboundMail::OWNER_KEYS)),
+                fn ($id) => filled($id) && isset($staff[(int) $id]))),
         ]);
         Notification::make()->title(__('correo.aviso.guardado'))->success()->send();
     }

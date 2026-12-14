@@ -13,6 +13,7 @@ use App\Models\Communication;
 use App\Models\User;
 use App\Modules\ClartoModules;
 use App\Owners\OwnerProfile;
+use App\Owners\Responsible;
 use App\SearchRequests\SearchRequest;
 use App\SearchRequests\SearchRequestRecipient;
 use App\SearchRequests\SearchRequests;
@@ -59,6 +60,12 @@ final class InboundMails
     public const MIN_CONFIDENCE = 0.7;
 
     public const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+
+    /** Where files attached in the panel to a reply, forward or new e-mail wait (disk InboundMail::DISK) until it is sent. */
+    public const OUTGOING_DIR = 'correo-salida';
+
+    /** Most that the attachments of one outgoing e-mail may add up to (mail servers refuse around 25 MB). */
+    public const MAX_OUTGOING_BYTES = 20 * 1024 * 1024;
 
     /** Signal strength order: the first level with a signal decides (two categories at that level = conflict). */
     private const LEVELS = ['hilo' => 1.0, 'referencia' => 0.95, 'regla' => 1.0, 'remitente' => 0.9, 'servicio' => 0.9, 'cabeceras' => 0.8];
@@ -248,11 +255,12 @@ final class InboundMails
             return;
         }
         $mail->forceFill(['method' => $d['method'], 'confidence' => $d['confidence'], 'ai_model' => $d['model'] ?? null])->save();
-        self::route($mail, $d['category'], $d['area'] ?? null, $d['party_id'] ?? null, $d['related'] ?? null);
-
+        // An answer in a thread someone has goes back to them, not to the person in charge of the area.
         $thread = $d['thread'] ?? null;
         $assignee = $thread?->assigned_to !== null && $mail->assigned_to === null ? User::query()->find($thread->assigned_to) : null;
-        if ($assignee !== null && InboundMailAccess::isTeamStaff($assignee, $mail->team_id)) {
+        $assignee = $assignee !== null && InboundMailAccess::isTeamStaff($assignee, $mail->team_id) ? $assignee : null;
+        self::route($mail, $d['category'], $d['area'] ?? null, $d['party_id'] ?? null, $d['related'] ?? null, autoAssign: $assignee === null);
+        if ($assignee !== null) {
             self::assign($mail->refresh(), $assignee, null);
         }
     }
@@ -424,7 +432,8 @@ final class InboundMails
     /**
      * Sends a message where its category says. Returns false when it cannot be routed (it then waits for review).
      */
-    public static function route(InboundMail $mail, string $category, ?string $area = null, ?int $partyId = null, ?Model $related = null, ?Authenticatable $user = null): bool
+    public static function route(InboundMail $mail, string $category, ?string $area = null, ?int $partyId = null, ?Model $related = null, ?Authenticatable $user = null,
+        bool $autoAssign = true): bool
     {
         $by = $user ? ['reviewed_by' => $user->getAuthIdentifier(), 'reviewed_at' => now()] : [];
         $done = fn (array $f) => $mail->forceFill($f + ['category' => $category, 'reason' => null] + $by)->save();
@@ -462,7 +471,10 @@ final class InboundMails
                     'consulta' => $area ?? 'otros', 'colaborador' => 'inmobiliaria', default => null,
                 };
                 $done(['status' => 'entrada', 'route' => 'entrada', 'area' => $area]);
-                if ($category !== 'servicio') {   // ponytail: platform notices get no TARMIO task (noise); add an owner key if one is wanted
+                if ($category !== 'servicio') {   // ponytail: platform notices get no TARMIO task nor owner (noise); add an owner key if one is wanted
+                    if ($autoAssign) {
+                        self::autoAssign($mail);
+                    }
                     self::entryTask($mail);
                 }
 
@@ -528,7 +540,7 @@ final class InboundMails
      * «Reenviar»: the message (header block, text or sanitised HTML, and its saved attachments) to an address a person
      * types, with an optional note above, through the panel's outgoing mail. Logged on the message (not as a reply).
      */
-    public static function forward(InboundMail $mail, Authenticatable $user, string $to, ?string $note = null): Communication
+    public static function forward(InboundMail $mail, Authenticatable $user, string $to, ?string $note = null, array $attachments = []): Communication
     {
         throw_unless(InboundMailAccess::canReadMail($user, $mail), new RuntimeException(__('correo.error.no_reenviar')));
         $to = filter_var(Str::lower(trim($to)), FILTER_VALIDATE_EMAIL) ?: throw new RuntimeException(__('The recipient is not a valid e-mail address.'));
@@ -545,10 +557,13 @@ final class InboundMails
         $files = array_values(array_filter((array) $mail->attachments, fn (array $a) => filled($a['path'] ?? null) && Storage::disk(InboundMail::DISK)->exists($a['path'])));
 
         try {
-            Mail::send(['html' => new HtmlString($html), 'text' => new HtmlString($text)], [], function ($m) use ($to, $subject, $files): void {
+            Mail::send(['html' => new HtmlString($html), 'text' => new HtmlString($text)], [], function ($m) use ($to, $subject, $files, $attachments): void {
                 $m->to($to)->subject($subject);
                 foreach ($files as $a) {
                     $m->attachData((string) Storage::disk(InboundMail::DISK)->get($a['path']), $a['name'], array_filter(['mime' => $a['type'] ?? null]));
+                }
+                foreach ($attachments as [$name, $bytes, $mime]) {
+                    $m->attachData($bytes, $name, ['mime' => $mime]);
                 }
             });
         } catch (Throwable $e) {
@@ -565,7 +580,7 @@ final class InboundMails
      * «Nuevo correo»: an e-mail written from scratch by team staff, sent like a reply (outgoing mail, info@clarto.es) and
      * logged as a communication — of the contact too when the address belongs to one.
      */
-    public static function compose(int|string $teamId, Authenticatable $user, string $to, string $subject, string $content): Communication
+    public static function compose(int|string $teamId, Authenticatable $user, string $to, string $subject, string $content, array $attachments = []): Communication
     {
         throw_unless(InboundMailAccess::isTeamStaff($user, $teamId), new RuntimeException(__('correo.nuevo.sin_permiso')));
         $to = filter_var(Str::lower(trim($to)), FILTER_VALIDATE_EMAIL) ?: throw new RuntimeException(__('The recipient is not a valid e-mail address.'));
@@ -577,7 +592,7 @@ final class InboundMails
 
         $c = Communications::send($teamId, $party, 'email', $to, $text, [
             'subject' => Str::limit(trim($subject) ?: __('correo.sin_asunto'), 240), 'user_id' => $user->getAuthIdentifier(), 'source' => 'correo',
-            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.'</div>',
+            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.'</div>', 'attachments' => $attachments,
         ]);
         throw_if($c->status === 'error', new RuntimeException(__('correo.error.envio', ['e' => (string) $c->error])));
 
@@ -589,7 +604,7 @@ final class InboundMails
      * communication of this message (and of the contact's timeline when there is one). The MessageSending listener adds
      * In-Reply-To / References, so the answer threads in the client's mailbox and their next answer comes back here.
      */
-    public static function reply(InboundMail $mail, Authenticatable $user, string $content): Communication
+    public static function reply(InboundMail $mail, Authenticatable $user, string $content, array $attachments = []): Communication
     {
         throw_unless(InboundMailAccess::canReply($user, $mail), new RuntimeException(__('correo.error.no_responder')));
         $html = $content === strip_tags($content) ? nl2br(e(trim($content)), false) : self::sanitize($content);   // editor HTML, or plain text
@@ -601,11 +616,42 @@ final class InboundMails
 
         $c = Communications::send($mail->team_id, $party, 'email', (string) $mail->from_email, $text."\n\n".$quoteText, [
             'subject' => self::replySubject($mail), 'user_id' => $user->getAuthIdentifier(), 'source' => 'correo', 'related' => $mail,
-            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.$quoteHtml.'</div>',
+            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.$quoteHtml.'</div>', 'attachments' => $attachments,
         ]);
         throw_if($c->status === 'error', new RuntimeException(__('correo.error.envio', ['e' => (string) $c->error])));
 
         return $c;
+    }
+
+    /**
+     * Files attached in the panel to a reply, forward or new e-mail, as [name, bytes, MIME type] for the outgoing e-mail.
+     * They are removed from the disk here, sent or not (the e-mail carries them; nothing else keeps them). Only paths
+     * under OUTGOING_DIR count: the form's state comes from the browser, and nothing else on the disk may leave.
+     *
+     * @param  array<mixed>  $paths  FileUpload state
+     * @param  array<mixed>  $names  stored path → name the file had on the person's computer
+     * @return list<array{0: string, 1: string, 2: string}>
+     *
+     * @throws RuntimeException together over MAX_OUTGOING_BYTES
+     */
+    public static function outgoingAttachments(array $paths, array $names = []): array
+    {
+        $disk = Storage::disk(InboundMail::DISK);
+        $paths = array_values(array_filter($paths, fn ($p) => is_string($p) && str_starts_with($p, self::OUTGOING_DIR.'/') && ! str_contains($p, '..')));
+
+        try {
+            $files = [];
+            foreach (array_filter($paths, fn (string $p) => $disk->exists($p)) as $p) {
+                $name = trim((string) preg_replace('/[\x00-\x1F\x7F\/\\\\]+/', ' ', (string) ($names[$p] ?? ''))) ?: basename($p);
+                $files[] = [Str::limit($name, 150, ''), (string) $disk->get($p), $disk->mimeType($p) ?: 'application/octet-stream'];
+            }
+            throw_if(array_sum(array_map(fn (array $f) => strlen($f[1]), $files)) > self::MAX_OUTGOING_BYTES,
+                new RuntimeException(__('correo.adjuntar.grande', ['mb' => self::MAX_OUTGOING_BYTES / 1024 / 1024])));
+
+            return $files;
+        } finally {
+            $disk->delete($paths);
+        }
     }
 
     /**
@@ -755,12 +801,39 @@ final class InboundMails
         return $id === null ? null : (int) $id;
     }
 
+    /**
+     * An «Entrada» item nobody has yet goes to the person in charge of its area (Ajustes → «Responsable de cada área»,
+     * else the one of «Otros»; nobody: it stays unassigned, as before). They are told once per message — WhatsApp through
+     * Responsible::whatsApp (number in «Informe semanal → Socios»; e-mail when there is none) and a panel notice — with
+     * sender, subject and link, never the body.
+     */
+    private static function autoAssign(InboundMail $mail): void
+    {
+        $owner = $mail->assigned_to === null ? InboundMailSettings::forTeam($mail->team_id)->ownerFor($mail->area ?? $mail->category) : null;
+        if ($owner === null) {
+            return;
+        }
+        $mail->forceFill(['assigned_to' => $owner->getKey(), 'assigned_by' => null, 'assigned_at' => now(), 'assignment_note' => null])->save();
+        $team = Team::query()->find($mail->team_id);
+        $url = rescue(fn () => InboundMailInbox::getUrl(['bandeja' => 'mios'], panel: 'admin', tenant: $team), url('/admin'), report: false);
+        $area = $mail->area ? $mail->areaLabel() : $mail->categoryLabel();
+        $title = __('correo.asignacion.auto_asunto', ['area' => $area, 'n' => $mail->getKey()]);
+        $body = __('correo.asignacion.auto', ['area' => $area, 'n' => $mail->getKey(), 'de' => $mail->sender(),
+            'asunto' => Str::limit(trim((string) $mail->subject) ?: __('correo.sin_asunto'), 150), 'url' => $url]);
+
+        if (Responsible::whatsApp($mail->team_id, $owner, $body, 'correo-asignado:'.$mail->getKey().':'.$owner->getKey()) !== null) {
+            rescue(fn () => Mail::raw($body, fn ($m) => $m->to((string) $owner->email)->subject($title)), report: true);   // no WhatsApp for them
+        }
+        rescue(fn () => Notification::make()->title($title)->body($body)->icon('heroicon-o-envelope-open')
+            ->actions([Action::make('abrir')->label(__('correo.accion.abrir'))->url($url)])->sendToDatabase($owner), report: true);
+    }
+
     private static function entryTask(InboundMail $mail): void
     {
         $settings = InboundMailSettings::forTeam($mail->team_id);
         $team = Team::query()->find($mail->team_id);
         $owner = ($mail->assigned_to !== null ? User::query()->whereKey($mail->assigned_to)->value('email') : null)
-            ?? $settings->ownerFor($mail->area ?? $mail->category) ?? User::query()->whereKey($team?->user_id)->value('email');
+            ?? $settings->ownerFor($mail->area ?? $mail->category)?->email ?? User::query()->whereKey($team?->user_id)->value('email');
         $url = rescue(fn () => InboundMailInbox::getUrl(panel: 'admin', tenant: $team), url('/admin'), report: false);
         // Only the category, area and number leave Liberu (no sender, no subject).
         rescue(fn () => TarmioTask::sync($mail, 'correo_entrada', 'Correo entrante · '.$mail->categoryLabel().($mail->area ? ' · '.$mail->areaLabel() : '').' · #'.$mail->getKey(),
