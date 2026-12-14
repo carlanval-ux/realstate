@@ -13,8 +13,10 @@ use App\InboundMail\MailSignature;
 use App\InboundMail\ReplyRewriter;
 use App\Models\User;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\RichEditor\RichContentRenderer;
@@ -150,19 +152,19 @@ final class InboundMailInbox extends Page implements HasTable
             ->columns([
                 TextColumn::make('created_at')->label(__('correo.campo.recibido'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->sortable(),
                 TextColumn::make('from_email')->label(__('correo.campo.de'))->state(fn (InboundMail $record) => $record->from_name ?: $record->from_email)
-                    ->description(fn (InboundMail $record) => $record->from_name ? $record->from_email : null)->searchable(['from_email', 'from_name']),
+                    ->description(fn (InboundMail $record) => $record->from_name ? $record->from_email : null)->wrap()->searchable(['from_email', 'from_name']),
                 TextColumn::make('subject')->label(__('correo.campo.asunto'))->limit(90)->wrap()->searchable()
                     ->description(fn (InboundMail $record) => trim(($record->attachments ? '📎 '.count($record->attachments).'  ' : '')
                         .($record->replies_count > 0 ? '↩ '.trans_choice('correo.respondido', $record->replies_count, ['n' => $record->replies_count]) : '')) ?: null),
                 TextColumn::make('assigned_to')->label(__('correo.campo.asignado'))->state(fn (InboundMail $record) => $record->assignee?->name ?? '—')
-                    ->description(fn (InboundMail $record) => $record->assignment_note ? Str::limit($record->assignment_note, 60) : null),
+                    ->description(fn (InboundMail $record) => $record->assignment_note ? Str::limit($record->assignment_note, 60) : null)->wrap(),
                 TextColumn::make('category')->label(__('correo.campo.categoria'))->badge()
                     ->state(fn (InboundMail $record) => $record->category ? $record->categoryLabel() : ($record->suggested_category ? __('correo.sugerido', ['c' => $record->categoryLabel($record->suggested_category)]) : '—'))
                     ->color(fn (InboundMail $record) => $record->category ? 'primary' : 'warning')
                     ->description(fn (InboundMail $record) => $record->areaLabel($record->area ?? $record->suggested_area)),
                 TextColumn::make('method')->label(__('correo.campo.como'))
                     ->state(fn (InboundMail $record) => $record->method ? __('correo.metodo.'.$record->method).($record->confidence !== null ? ' · '.round($record->confidence * 100).' %' : '') : '—')
-                    ->description(fn (InboundMail $record) => $record->reason ? __('correo.motivo.'.$record->reason) : ($record->route ? __('correo.ruta.'.$record->route) : null)),
+                    ->description(fn (InboundMail $record) => $record->reason ? __('correo.motivo.'.$record->reason) : ($record->route ? __('correo.ruta.'.$record->route) : null))->wrap(),
                 TextColumn::make('trashed_at')->label(__('correo.papelera.eliminado'))->visible($inTrash)->dateTime('d/m/Y H:i', 'Europe/Madrid')->sortable()
                     ->description(fn (InboundMail $record) => __('correo.papelera.se_borra', ['fecha' => $record->trashed_at?->copy()->addDays(InboundMails::TRASH_DAYS)->timezone('Europe/Madrid')->format('d/m/Y')])),
             ])
@@ -181,48 +183,64 @@ final class InboundMailInbox extends Page implements HasTable
                 BulkAction::make('restore_many')->label(__('correo.accion.recuperar'))->icon('heroicon-m-arrow-uturn-left')->visible($inTrash)->deselectRecordsAfterCompletion()
                     ->action(fn (Collection $records) => self::attempt(fn () => $records->each(fn (InboundMail $m) => InboundMails::trash($m, auth()->user(), false)), __('correo.aviso.recuperado'))),
             ])
+            ->recordAction('view')   // a click on the row opens the message
             ->recordActions([
-                self::viewAction(), self::replyAction(), self::forwardAction(), self::assignAction(),
-                Action::make('trash')->label(__('correo.accion.eliminar'))->icon('heroicon-m-trash')->color('danger')
-                    ->visible(fn (InboundMail $record) => $live($record) && InboundMailAccess::canAssign(auth()->user(), $record))
-                    ->requiresConfirmation()->modalDescription(__('correo.papelera.confirmar', ['dias' => InboundMails::TRASH_DAYS]))
-                    ->action(fn (InboundMail $record) => self::attempt(fn () => InboundMails::trash($record, auth()->user()), __('correo.aviso.eliminado'))),
-                Action::make('restore')->label(__('correo.accion.recuperar'))->icon('heroicon-m-arrow-uturn-left')->color('primary')
-                    ->visible(fn (InboundMail $record) => ! $live($record) && InboundMailAccess::canAssign(auth()->user(), $record))
-                    ->action(fn (InboundMail $record) => self::attempt(fn () => InboundMails::trash($record, auth()->user(), false), __('correo.aviso.recuperado'))),
-                Action::make('archive')->label(__('correo.accion.archivar'))->icon('heroicon-m-archive-box')->color('gray')
-                    ->visible(fn (InboundMail $record) => $live($record) && $record->archived_at === null && InboundMailAccess::canAssign(auth()->user(), $record))
-                    ->action(fn (InboundMail $record) => self::attempt(fn () => InboundMails::archive($record, auth()->user()), __('correo.aviso.archivado'))),
-                Action::make('unarchive')->label(__('correo.accion.desarchivar'))->icon('heroicon-m-archive-box-x-mark')->color('gray')
-                    ->visible(fn (InboundMail $record) => $live($record) && $record->archived_at !== null && InboundMailAccess::canAssign(auth()->user(), $record))
-                    ->action(fn (InboundMail $record) => self::attempt(fn () => InboundMails::archive($record, auth()->user(), false), __('correo.aviso.desarchivado'))),
-                Action::make('confirm')->label(__('correo.accion.confirmar'))->icon('heroicon-m-check')->color('success')
-                    ->visible(fn (InboundMail $record) => $all && $live($record) && $record->status === 'revisar' && filled($record->suggested_category))
-                    ->requiresConfirmation()->modalDescription(fn (InboundMail $record) => __('correo.confirmar_texto', ['c' => $record->categoryLabel($record->suggested_category)]))
-                    ->action(fn (InboundMail $record) => self::attempt(fn () => InboundMails::confirm($record, auth()->user()))),
-                Action::make('correct')->label(fn (InboundMail $record) => $record->status === 'revisar' ? __('correo.accion.clasificar') : __('correo.accion.reclasificar'))
-                    ->icon('heroicon-m-pencil-square')->visible(fn (InboundMail $record) => $all && $live($record) && $record->status !== 'enrutado')
-                    ->fillForm(fn (InboundMail $record): array => ['category' => $record->suggested_category ?? $record->category, 'area' => $record->suggested_area ?? $record->area,
-                        'party_id' => $record->party_id, 'rule' => InboundMailRule::SENDER])
-                    ->schema([
-                        Select::make('category')->label(__('correo.campo.categoria'))->options($categories)->required()->live(),
-                        Select::make('area')->label(__('correo.campo.area'))->options($areas)->visible(fn (Get $get) => $get('category') === 'consulta')->required(fn (Get $get) => $get('category') === 'consulta'),
-                        Select::make('party_id')->label(__('correo.campo.contacto'))->searchable()
-                            ->visible(fn (Get $get) => in_array($get('category'), ['cliente', 'propietario'], true))
-                            ->getSearchResultsUsing(fn (string $search) => Party::query()->forTeam($teamId)
-                                ->where(fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))->limit(30)->pluck('name', 'id')->all())
-                            ->getOptionLabelUsing(fn ($value) => Party::query()->forTeam($teamId)->whereKey($value)->value('name'))
-                            ->helperText(__('correo.ayuda.contacto')),
-                        Select::make('rule')->label(__('correo.campo.regla'))->placeholder(__('correo.regla.ninguna'))
-                            ->options([InboundMailRule::SENDER => __('correo.regla.remitente'), InboundMailRule::DOMAIN => __('correo.regla.dominio')])
-                            ->helperText(__('correo.ayuda.regla')),
-                    ])
-                    ->action(fn (InboundMail $record, array $data) => self::attempt(fn () => InboundMails::correct($record, $data['category'], $data['category'] === 'consulta' ? ($data['area'] ?? null) : null,
-                        filled($data['party_id'] ?? null) ? (int) $data['party_id'] : null, $data['rule'] ?? null, auth()->user()))),
-                Action::make('handled')->label(__('correo.accion.atendido'))->icon('heroicon-m-check-circle')->color('gray')
-                    ->visible(fn (InboundMail $record) => $live($record) && $record->status === 'entrada' && ($all || InboundMailAccess::isAssignee(auth()->user(), $record)))
-                    ->action(fn (InboundMail $record) => InboundMails::markHandled($record, auth()->user())),
+                self::viewAction()->iconButton()->tooltip(__('correo.accion.ver')),
+                self::replyAction()->iconButton()->tooltip(__('correo.accion.responder')),
+                self::moreActions([
+                    self::forwardAction(), self::assignAction(),
+                    Action::make('trash')->label(__('correo.accion.eliminar'))->icon('heroicon-m-trash')->color('danger')
+                        ->visible(fn (InboundMail $record) => $live($record) && InboundMailAccess::canAssign(auth()->user(), $record))
+                        ->requiresConfirmation()->modalDescription(__('correo.papelera.confirmar', ['dias' => InboundMails::TRASH_DAYS]))
+                        ->action(fn (InboundMail $record) => self::attempt(fn () => InboundMails::trash($record, auth()->user()), __('correo.aviso.eliminado'))),
+                    Action::make('restore')->label(__('correo.accion.recuperar'))->icon('heroicon-m-arrow-uturn-left')->color('primary')
+                        ->visible(fn (InboundMail $record) => ! $live($record) && InboundMailAccess::canAssign(auth()->user(), $record))
+                        ->action(fn (InboundMail $record) => self::attempt(fn () => InboundMails::trash($record, auth()->user(), false), __('correo.aviso.recuperado'))),
+                    Action::make('archive')->label(__('correo.accion.archivar'))->icon('heroicon-m-archive-box')->color('gray')
+                        ->visible(fn (InboundMail $record) => $live($record) && $record->archived_at === null && InboundMailAccess::canAssign(auth()->user(), $record))
+                        ->action(fn (InboundMail $record) => self::attempt(fn () => InboundMails::archive($record, auth()->user()), __('correo.aviso.archivado'))),
+                    Action::make('unarchive')->label(__('correo.accion.desarchivar'))->icon('heroicon-m-archive-box-x-mark')->color('gray')
+                        ->visible(fn (InboundMail $record) => $live($record) && $record->archived_at !== null && InboundMailAccess::canAssign(auth()->user(), $record))
+                        ->action(fn (InboundMail $record) => self::attempt(fn () => InboundMails::archive($record, auth()->user(), false), __('correo.aviso.desarchivado'))),
+                    Action::make('confirm')->label(__('correo.accion.confirmar'))->icon('heroicon-m-check')->color('success')
+                        ->visible(fn (InboundMail $record) => $all && $live($record) && $record->status === 'revisar' && filled($record->suggested_category))
+                        ->requiresConfirmation()->modalDescription(fn (InboundMail $record) => __('correo.confirmar_texto', ['c' => $record->categoryLabel($record->suggested_category)]))
+                        ->action(fn (InboundMail $record) => self::attempt(fn () => InboundMails::confirm($record, auth()->user()))),
+                    Action::make('correct')->label(fn (InboundMail $record) => $record->status === 'revisar' ? __('correo.accion.clasificar') : __('correo.accion.reclasificar'))
+                        ->icon('heroicon-m-pencil-square')->visible(fn (InboundMail $record) => $all && $live($record) && $record->status !== 'enrutado')
+                        ->fillForm(fn (InboundMail $record): array => ['category' => $record->suggested_category ?? $record->category, 'area' => $record->suggested_area ?? $record->area,
+                            'party_id' => $record->party_id, 'rule' => InboundMailRule::SENDER])
+                        ->schema([
+                            Select::make('category')->label(__('correo.campo.categoria'))->options($categories)->required()->live(),
+                            Select::make('area')->label(__('correo.campo.area'))->options($areas)->visible(fn (Get $get) => $get('category') === 'consulta')->required(fn (Get $get) => $get('category') === 'consulta'),
+                            Select::make('party_id')->label(__('correo.campo.contacto'))->searchable()
+                                ->visible(fn (Get $get) => in_array($get('category'), ['cliente', 'propietario'], true))
+                                ->getSearchResultsUsing(fn (string $search) => Party::query()->forTeam($teamId)
+                                    ->where(fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))->limit(30)->pluck('name', 'id')->all())
+                                ->getOptionLabelUsing(fn ($value) => Party::query()->forTeam($teamId)->whereKey($value)->value('name'))
+                                ->helperText(__('correo.ayuda.contacto')),
+                            Select::make('rule')->label(__('correo.campo.regla'))->placeholder(__('correo.regla.ninguna'))
+                                ->options([InboundMailRule::SENDER => __('correo.regla.remitente'), InboundMailRule::DOMAIN => __('correo.regla.dominio')])
+                                ->helperText(__('correo.ayuda.regla')),
+                        ])
+                        ->action(fn (InboundMail $record, array $data) => self::attempt(fn () => InboundMails::correct($record, $data['category'], $data['category'] === 'consulta' ? ($data['area'] ?? null) : null,
+                            filled($data['party_id'] ?? null) ? (int) $data['party_id'] : null, $data['rule'] ?? null, auth()->user()))),
+                    Action::make('handled')->label(__('correo.accion.atendido'))->icon('heroicon-m-check-circle')->color('gray')
+                        ->visible(fn (InboundMail $record) => $live($record) && $record->status === 'entrada' && ($all || InboundMailAccess::isAssignee(auth()->user(), $record)))
+                        ->action(fn (InboundMail $record) => InboundMails::markHandled($record, auth()->user())),
+                ]),
             ]);
+    }
+
+    /**
+     * The rest of a row's actions in one «⋮» menu, so the table fits without scrolling sideways (also on the «Resumen»
+     * widget). No visibility of its own: a group gets no record (each action inside decides; an empty menu is hidden).
+     *
+     * @param  list<Action>  $actions
+     */
+    public static function moreActions(array $actions): ActionGroup
+    {
+        return ActionGroup::make($actions)->label(__('correo.accion.mas'))->tooltip(__('correo.accion.mas'))->color('gray');
     }
 
     /** Body, attachments, assignment and replies (also on the «Resumen» widget). */
@@ -247,8 +265,10 @@ final class InboundMailInbox extends Page implements HasTable
                 TextInput::make('to')->label(__('correo.nuevo.para'))->email()->required()->maxLength(320),
                 TextInput::make('subject')->label(__('correo.campo.asunto'))->required()->maxLength(240),
                 self::editor('body')->label(__('correo.nuevo.texto'))->required()->hintAction(self::rewriteAction(null, $teamId)),
+                self::attachField(),
             ])
-            ->action(fn (array $data) => self::attempt(fn () => InboundMails::compose($teamId, auth()->user(), (string) $data['to'], (string) $data['subject'], (string) $data['body']), __('correo.nuevo.enviado')));
+            ->action(fn (array $data) => self::attempt(fn () => InboundMails::compose($teamId, auth()->user(), (string) $data['to'], (string) $data['subject'], (string) $data['body'],
+                self::uploads($data)), __('correo.nuevo.enviado')));
     }
 
     /** Rich-text reply with the writer's «pie de correo» already in place (also on the «Resumen» widget). */
@@ -262,9 +282,10 @@ final class InboundMailInbox extends Page implements HasTable
             ->fillForm(fn (InboundMail $record): array => ['body' => '<p></p><p></p>'.MailSignature::htmlFor(auth()->user(), $record->team_id)])
             ->schema(fn (InboundMail $record): array => [
                 self::editor('body')->label(__('correo.campo.respuesta'))->required()->helperText(__('correo.respuesta.cita_ayuda'))->hintAction(self::rewriteAction($record, $record->team_id)),
+                self::attachField(),
                 Section::make(__('correo.respuesta.original'))->schema([Html::make(self::original($record))])->collapsible()->compact(),
             ])
-            ->action(fn (InboundMail $record, array $data) => self::attempt(fn () => InboundMails::reply($record, auth()->user(), (string) $data['body']), __('correo.aviso.enviado')));
+            ->action(fn (InboundMail $record, array $data) => self::attempt(fn () => InboundMails::reply($record, auth()->user(), (string) $data['body'], self::uploads($data)), __('correo.aviso.enviado')));
     }
 
     /**
@@ -320,9 +341,29 @@ final class InboundMailInbox extends Page implements HasTable
             ->schema(fn (InboundMail $record): array => [
                 TextInput::make('to')->label(__('correo.reenvio.para'))->email()->required()->maxLength(320),
                 Textarea::make('note')->label(__('correo.reenvio.nota'))->rows(3)->maxLength(5000),
+                self::attachField()->label(__('correo.adjuntar.mas')),
                 Section::make(__('correo.respuesta.original'))->schema([Html::make(self::original($record))])->collapsible()->compact(),
             ])
-            ->action(fn (InboundMail $record, array $data) => self::attempt(fn () => InboundMails::forward($record, auth()->user(), (string) $data['to'], $data['note'] ?? null), __('correo.aviso.reenviado')));
+            ->action(fn (InboundMail $record, array $data) => self::attempt(fn () => InboundMails::forward($record, auth()->user(), (string) $data['to'], $data['note'] ?? null,
+                self::uploads($data)), __('correo.aviso.reenviado')));
+    }
+
+    /** Files to send with the e-mail: several, each up to 10 MB, kept on the private disk only until it is sent. */
+    private static function attachField(): FileUpload
+    {
+        return FileUpload::make('files')->label(__('correo.adjuntar.campo'))
+            ->helperText(__('correo.adjuntar.ayuda', ['n' => 10, 'mb' => 10, 'total' => InboundMails::MAX_OUTGOING_BYTES / 1024 / 1024]))
+            ->multiple()->maxFiles(10)->maxSize(10 * 1024)->disk(InboundMail::DISK)->directory(InboundMails::OUTGOING_DIR)->visibility('private')
+            ->storeFileNamesIn('file_names')->previewable(false)->openable(false)->downloadable(false);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return list<array{0: string, 1: string, 2: string}>
+     */
+    private static function uploads(array $data): array
+    {
+        return InboundMails::outgoingAttachments((array) ($data['files'] ?? []), (array) ($data['file_names'] ?? []));
     }
 
     /** The message being answered or forwarded, as a mail program shows it under the reply. */
@@ -333,7 +374,25 @@ final class InboundMailInbox extends Page implements HasTable
 
         return new HtmlString('<div class="text-sm space-y-2"><p class="text-gray-500">'.$e(__('correo.respuesta.cita', ['fecha' => ($mail->sent_at ?? $mail->created_at)?->timezone('Europe/Madrid')->format('d/m/Y H:i'), 'de' => $mail->sender()]))
             .'<br><strong>'.__('correo.campo.asunto').':</strong> '.$e($mail->subject).($files !== '' ? '<br><strong>'.__('correo.campo.adjuntos').':</strong> '.$e($files) : '').'</p>'
-            .'<blockquote style="white-space:pre-wrap;max-height:22rem;overflow:auto;border-left:3px solid #ccc;padding-left:.75rem">'.$e(trim((string) $mail->text_body) ?: '['.__('Message without text').']').'</blockquote></div>');
+            .self::body($mail, '22rem').'</div>');
+    }
+
+    /**
+     * The message as it was written, once: its HTML (sanitised when it arrived) in a sandboxed frame with no scripts and
+     * no remote images; a message without HTML, its text with its line breaks.
+     */
+    private static function body(InboundMail $mail, string $height): string
+    {
+        if (filled($mail->html_body)) {
+            $csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'">'
+                .'<style>body{font-family:Arial,Helvetica,sans-serif;font-size:14px;margin:12px;overflow-wrap:anywhere}</style>';
+
+            return '<iframe sandbox="" referrerpolicy="no-referrer" title="'.e((string) $mail->subject).'" style="width:100%;height:'.$height.';border:1px solid #ddd;border-radius:.375rem;background:#fff" srcdoc="'
+                .e($csp.$mail->html_body).'"></iframe>';
+        }
+
+        return '<div class="rounded border p-3" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:'.$height.';overflow:auto">'
+            .e(trim((string) $mail->text_body) ?: '['.__('Message without text').']').'</div>';
     }
 
     public static function assignAction(): Action
@@ -425,7 +484,7 @@ final class InboundMailInbox extends Page implements HasTable
             .'<div class="border-t p-2 space-y-2">'.$view.'<p class="text-right">'.$download.'</p></div></details>';
     }
 
-    /** Body and attachments: text, and the sanitised HTML in a sandboxed frame (no scripts, no remote images). */
+    /** Header, attachments, assignment, the body (one view, formatted when the message has HTML) and what was sent from here. */
     private static function preview(InboundMail $mail): HtmlString
     {
         $e = fn (?string $s) => e((string) $s);
@@ -435,11 +494,7 @@ final class InboundMailInbox extends Page implements HasTable
             .($files !== '' ? '<div class="space-y-2"><p><strong>'.__('correo.campo.adjuntos').':</strong></p>'.$files.'</div>' : '')
             .($mail->assigned_to ? '<p><strong>'.__('correo.campo.asignado').':</strong> '.$e($mail->assignee?->name)
                 .' · '.$e($mail->assigned_at?->timezone('Europe/Madrid')->format('d/m/Y H:i')).($mail->assignment_note ? ' — «'.$e($mail->assignment_note).'»' : '').'</p>' : '')
-            .'<pre style="white-space:pre-wrap;font-family:inherit" class="rounded border p-3">'.$e($mail->text_body).'</pre>';
-        if (filled($mail->html_body)) {
-            $html .= '<details><summary class="cursor-pointer">'.__('correo.ver_html').'</summary><iframe sandbox="" referrerpolicy="no-referrer" style="width:100%;height:28rem;border:1px solid #ddd;background:#fff" srcdoc="'
-                .$e('<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'">'.$mail->html_body).'"></iframe></details>';
-        }
+            .self::body($mail, '60vh');
 
         $replies = $mail->thread()->with('author:id,name')->oldest('id')->get();
         if ($replies->isNotEmpty()) {

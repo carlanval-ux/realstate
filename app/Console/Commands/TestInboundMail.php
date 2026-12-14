@@ -30,14 +30,17 @@ use App\SearchRequests\SearchRequest;
 use App\SearchRequests\SearchRequests;
 use App\Tarmio\TarmioTask;
 use App\Valuations\ValuationRequest;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\FileUpload;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Section;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -327,7 +330,8 @@ final class TestInboundMail extends Command
         $this->check('pantallas: «Entrada», «Pendiente de revisar» y ajustes se muestran', str_contains($inbox, 'Consulta renovación de residencia') && str_contains($review, 'Hola')
             && ! str_contains($review, 'Consulta renovación') && str_contains($settings, "extranjeria.{$tag}@example.test"),
             json_encode([str_contains($inbox, 'Consulta renovación de residencia'), str_contains($review, 'Hola'), ! str_contains($review, 'Consulta renovación'), str_contains($settings, "extranjeria.{$tag}@example.test")]));
-        $this->check('vista del cuerpo: texto y HTML aislado (sin scripts)', str_contains($preview, 'necesito la renovación') && (! str_contains($preview, '<iframe') || str_contains($preview, 'sandbox=""')));
+        $this->check('vista del cuerpo: un correo sin HTML se ve como texto con sus saltos de línea (sin marco)', str_contains($preview, 'necesito la renovación')
+            && str_contains($preview, 'white-space:pre-wrap') && ! str_contains($preview, 'srcdoc='));
         $html = InboundMails::sanitize('<p onclick="x()">Hola<script>alert(1)</script><img src="https://rastreo.example/p.gif"></p>');
         $this->check('HTML saneado: sin scripts, eventos ni imágenes remotas', ! preg_match('/script|onclick|rastreo/i', $html) && str_contains($html, 'Hola'), $html);
         Auth::logout();
@@ -354,6 +358,7 @@ final class TestInboundMail extends Command
         $this->replyAndAssign($team, $staff, $new, $amb, $collabUser, $outsider, $tag);
         $this->serviceProviders($teamId, $staff, $tag);
         $this->rewriteForwardArchive($team, $staff, $amb->fresh(), $outsider, $tag);
+        $this->menuViewAttachments($team, $staff, $new->fresh(), $amb->fresh(), $tag);
 
         // ── Retention ──────────────────────────────────────────────────────────────────────────────────────────
         $pub->forceFill(['created_at' => now()->subDays(40)])->saveQuietly();
@@ -719,6 +724,89 @@ final class TestInboundMail extends Command
         }
         Auth::logout();
         $this->check('…otra empresa no puede eliminar', $refused && $gmail->fresh()->trashed_at === null);
+    }
+
+    /** Row actions in one menu, one formatted view of the message, and files attached to a reply, a forward or a new e-mail. */
+    private function menuViewAttachments(Team $team, User $staff, InboundMail $new, InboundMail $amb, string $tag): void
+    {
+        $teamId = (int) $team->getKey();
+        $disk = Storage::disk(InboundMail::DISK);
+        $sent = fn () => app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()->map(fn ($m) => $m->getOriginalMessage())->values();
+        $to = fn (Email $m) => $m->getTo()[0]->getAddress();
+        $files = fn (?Email $m) => collect($m?->getAttachments() ?? [])->mapWithKeys(fn ($a) => [(string) $a->getFilename() => (string) $a->getBody()])->all();
+        Auth::login($staff);
+        Filament::setCurrentPanel('admin');
+        Filament::setTenant($team, isQuiet: true);
+
+        // One «⋮» menu per row (Ver and Responder stay as icons): the table fits without scrolling sideways.
+        $page = Livewire::withQueryParams(['bandeja' => 'entrada'])->test(InboundMailInbox::class);
+        $row = $page->instance()->getTable()->getRecordActions();
+        $group = collect($row)->first(fn ($a) => $a instanceof ActionGroup);
+        $inGroup = $group ? array_keys($group->getFlatActions()) : [];
+        $widget = Livewire::test(InboundMailPendingTable::class)->instance()->getTable()->getRecordActions();
+        $this->check('acciones de cada correo: «Ver» y «Responder» como iconos y el resto en un solo desplegable (también en el Resumen)', count($row) === 3
+            && $row[0]->getName() === 'view' && $row[0]->isIconButton() && $row[1]->getName() === 'reply' && $row[1]->isIconButton() && $group !== null
+            && array_diff(['forward', 'assign', 'trash', 'restore', 'archive', 'unarchive', 'confirm', 'correct', 'handled'], $inGroup) === []
+            && count($widget) === 3 && end($widget) instanceof ActionGroup && str_contains($page->html(), e(__('correo.accion.mas'))), json_encode($inGroup));
+
+        // One view, with format: the sanitised HTML in a sandboxed frame and never the plain-text copy as well.
+        $html = InboundMails::ingest($teamId, $this->message(['From' => "Arquitecta <arq.{$tag}@example.test>", 'Subject' => 'Plano con formato', 'Message-ID' => "<html-{$tag}@example.test>"],
+            'multipart', [['text/plain; charset=UTF-8', '8bit', "COPIA EN TEXTO del plano.\n"],
+                ['text/html; charset=UTF-8', '8bit', '<p>Te paso el <strong>plano reformado</strong>.</p><script>alert(1)</script><img src="https://rastreo.example/p.gif">']]));
+        $preview = (string) (fn (InboundMail $m) => self::preview($m))->call(new InboundMailInbox(), $html);
+        $this->check('ver un correo con HTML: solo la versión con formato (aislada y saneada), sin la copia en texto ni selector', filled($html->html_body)
+            && substr_count($preview, 'srcdoc=') === 1 && str_contains($preview, '<iframe sandbox=""') && str_contains($preview, e('<strong>plano reformado</strong>'))
+            && ! str_contains($preview, 'COPIA EN TEXTO') && ! str_contains($preview, '<details><summary') && ! preg_match('/alert\(1\)|rastreo/', $preview), $preview);
+        $tray = collect(InboundMailInbox::TRAYS)->except(['mios', 'papelera'])->search(fn (array $statuses) => in_array($html->status, $statuses, true));
+        $page = Livewire::withQueryParams(['bandeja' => $tray])->test(InboundMailInbox::class)->mountAction(TestAction::make('reply')->table($html));
+        $components = $page->instance()->getSchema('mountedActionSchema0')?->getFlatComponents(withHidden: true) ?? [];
+        $original = collect($components)->filter(fn ($c) => $c instanceof Html)->map(fn ($c) => (string) $c->getContent())->implode('');
+        $upload = collect($components)->first(fn ($c) => $c instanceof FileUpload);
+        $this->check('al responder, el original también se ve con formato (sin la copia en texto)', str_contains($original, e('<strong>plano reformado</strong>')) && ! str_contains($original, 'COPIA EN TEXTO'));
+        $this->check('«Responder» tiene campo de adjuntos: varios archivos, disco privado, 10 MB cada uno', $upload !== null && $upload->isMultiple()
+            && $upload->getDiskName() === InboundMail::DISK && $upload->getVisibility() === 'private' && (int) $upload->getMaxSize() === 10 * 1024 && $upload->getMaxFiles() === 10,
+            json_encode([$upload?->getDiskName(), $upload?->getVisibility(), $upload?->getMaxSize()]));
+
+        // Reply with two files from the panel: both go out attached, through the same outgoing mail, and leave no copy.
+        $n = $sent()->count();
+        $page->set('mountedActions.0.data.body', '<p>Te adjunto el presupuesto y la nota.</p>')
+            ->set('mountedActions.0.data.files', [UploadedFile::fake()->createWithContent('presupuesto.pdf', '%PDF-1.4 presupuesto'), UploadedFile::fake()->createWithContent('nota.txt', 'Nota ficticia')])
+            ->call('callMountedAction');
+        $out = $sent()->slice($n)->first(fn (Email $m) => $to($m) === "arq.{$tag}@example.test");
+        $reply = $html->replies()->latest('id')->first();
+        $this->check('responder con adjuntos: salen los dos archivos con su nombre en el correo de respuesta', $files($out) === ['presupuesto.pdf' => '%PDF-1.4 presupuesto', 'nota.txt' => 'Nota ficticia']
+            && $reply?->status === 'enviado' && (string) $out?->getHeaders()->get(Communications::MAIL_HEADER)?->getBodyAsString() === (string) $reply->getKey() && str_contains((string) $out?->getHtmlBody(), 'presupuesto'),
+            json_encode([array_keys($files($out)), $reply?->status, $reply?->error, $page->instance()->getErrorBag()->all(), session()->get('filament.notifications')], JSON_UNESCAPED_UNICODE));
+        $this->check('…y no quedan copias de esos archivos en el disco', $disk->files(InboundMails::OUTGOING_DIR) === [], json_encode($disk->files(InboundMails::OUTGOING_DIR)));
+
+        // Forward: the original's attachments plus the files added.
+        $n = $sent()->count();
+        Livewire::withQueryParams(['bandeja' => 'entrada'])->test(InboundMailInbox::class)->mountAction(TestAction::make('forward')->table($amb))
+            ->set('mountedActions.0.data.to', "gestoria.{$tag}@example.test")
+            ->set('mountedActions.0.data.files', [UploadedFile::fake()->createWithContent('contrato.pdf', '%PDF-1.4 contrato')])->call('callMountedAction');
+        $fw = $sent()->slice($n)->first(fn (Email $m) => $to($m) === "gestoria.{$tag}@example.test");
+        $this->check('reenviar con adjuntos: van los del correo original y los añadidos', $files($fw) === ['tarifa.pdf' => '%PDF-1.4 tarifa', 'contrato.pdf' => '%PDF-1.4 contrato'], json_encode(array_keys($files($fw))));
+
+        // New e-mail with a file.
+        $n = $sent()->count();
+        InboundMails::compose($teamId, $staff, "nuevo.{$tag}@example.test", 'Documentación', '<p>Adjunto la nota simple.</p>', [['nota-simple.pdf', '%PDF-1.4 nota', 'application/pdf']]);
+        $this->check('nuevo correo con adjunto', $files($sent()->slice($n)->first(fn (Email $m) => $to($m) === "nuevo.{$tag}@example.test")) === ['nota-simple.pdf' => '%PDF-1.4 nota']);
+
+        // Limits: together at most 20 MB (refused, files removed); only files uploaded for sending can leave.
+        $disk->put(InboundMails::OUTGOING_DIR."/a-{$tag}.bin", str_repeat('a', 11 * 1024 * 1024));
+        $disk->put(InboundMails::OUTGOING_DIR."/b-{$tag}.bin", str_repeat('b', 11 * 1024 * 1024));
+        $refused = false;
+        try {
+            InboundMails::outgoingAttachments([InboundMails::OUTGOING_DIR."/a-{$tag}.bin", InboundMails::OUTGOING_DIR."/b-{$tag}.bin"]);
+        } catch (\RuntimeException) {
+            $refused = true;
+        }
+        $this->check('más de 20 MB de adjuntos en total: no se envía y los archivos se borran', $refused && ! $disk->exists(InboundMails::OUTGOING_DIR."/a-{$tag}.bin") && ! $disk->exists(InboundMails::OUTGOING_DIR."/b-{$tag}.bin"));
+        $disk->put("prueba-{$tag}.txt", 'no debe salir');
+        $got = InboundMails::outgoingAttachments(["prueba-{$tag}.txt", InboundMails::OUTGOING_DIR."/../prueba-{$tag}.txt"]);
+        $this->check('solo salen archivos subidos para enviar: otro archivo del disco no se adjunta ni se borra', $got === [] && $disk->get("prueba-{$tag}.txt") === 'no debe salir');
+        $disk->delete("prueba-{$tag}.txt");
+        Auth::logout();
     }
 
     /**

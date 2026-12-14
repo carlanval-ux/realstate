@@ -54,6 +54,9 @@ final class InboundMailPendingTable extends TableWidget
                 TextColumn::make('assigned_to')->label(__('correo.campo.asignado'))->state(fn (InboundMail $record) => $record->assignee?->name ?? __('correo.resumen.sin_asignar')),
             ])
             ->headerActions([Action::make('inbox')->label(__('correo.resumen.ir'))->icon('heroicon-m-arrow-top-right-on-square')->color('gray')->url(fn () => self::inboxUrl())])
-            ->recordActions([InboundMailInbox::viewAction(), InboundMailInbox::replyAction(), InboundMailInbox::assignAction()]);
+            ->recordAction('view')
+            ->recordActions([InboundMailInbox::viewAction()->iconButton()->tooltip(__('correo.accion.ver')),
+                InboundMailInbox::replyAction()->iconButton()->tooltip(__('correo.accion.responder')),
+                InboundMailInbox::moreActions([InboundMailInbox::forwardAction(), InboundMailInbox::assignAction()])]);
     }
 }

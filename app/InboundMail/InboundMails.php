@@ -60,6 +60,12 @@ final class InboundMails
 
     public const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
+    /** Where files attached in the panel to a reply, forward or new e-mail wait (disk InboundMail::DISK) until it is sent. */
+    public const OUTGOING_DIR = 'correo-salida';
+
+    /** Most that the attachments of one outgoing e-mail may add up to (mail servers refuse around 25 MB). */
+    public const MAX_OUTGOING_BYTES = 20 * 1024 * 1024;
+
     /** Signal strength order: the first level with a signal decides (two categories at that level = conflict). */
     private const LEVELS = ['hilo' => 1.0, 'referencia' => 0.95, 'regla' => 1.0, 'remitente' => 0.9, 'servicio' => 0.9, 'cabeceras' => 0.8];
 
@@ -528,7 +534,7 @@ final class InboundMails
      * «Reenviar»: the message (header block, text or sanitised HTML, and its saved attachments) to an address a person
      * types, with an optional note above, through the panel's outgoing mail. Logged on the message (not as a reply).
      */
-    public static function forward(InboundMail $mail, Authenticatable $user, string $to, ?string $note = null): Communication
+    public static function forward(InboundMail $mail, Authenticatable $user, string $to, ?string $note = null, array $attachments = []): Communication
     {
         throw_unless(InboundMailAccess::canReadMail($user, $mail), new RuntimeException(__('correo.error.no_reenviar')));
         $to = filter_var(Str::lower(trim($to)), FILTER_VALIDATE_EMAIL) ?: throw new RuntimeException(__('The recipient is not a valid e-mail address.'));
@@ -545,10 +551,13 @@ final class InboundMails
         $files = array_values(array_filter((array) $mail->attachments, fn (array $a) => filled($a['path'] ?? null) && Storage::disk(InboundMail::DISK)->exists($a['path'])));
 
         try {
-            Mail::send(['html' => new HtmlString($html), 'text' => new HtmlString($text)], [], function ($m) use ($to, $subject, $files): void {
+            Mail::send(['html' => new HtmlString($html), 'text' => new HtmlString($text)], [], function ($m) use ($to, $subject, $files, $attachments): void {
                 $m->to($to)->subject($subject);
                 foreach ($files as $a) {
                     $m->attachData((string) Storage::disk(InboundMail::DISK)->get($a['path']), $a['name'], array_filter(['mime' => $a['type'] ?? null]));
+                }
+                foreach ($attachments as [$name, $bytes, $mime]) {
+                    $m->attachData($bytes, $name, ['mime' => $mime]);
                 }
             });
         } catch (Throwable $e) {
@@ -565,7 +574,7 @@ final class InboundMails
      * «Nuevo correo»: an e-mail written from scratch by team staff, sent like a reply (outgoing mail, info@clarto.es) and
      * logged as a communication — of the contact too when the address belongs to one.
      */
-    public static function compose(int|string $teamId, Authenticatable $user, string $to, string $subject, string $content): Communication
+    public static function compose(int|string $teamId, Authenticatable $user, string $to, string $subject, string $content, array $attachments = []): Communication
     {
         throw_unless(InboundMailAccess::isTeamStaff($user, $teamId), new RuntimeException(__('correo.nuevo.sin_permiso')));
         $to = filter_var(Str::lower(trim($to)), FILTER_VALIDATE_EMAIL) ?: throw new RuntimeException(__('The recipient is not a valid e-mail address.'));
@@ -577,7 +586,7 @@ final class InboundMails
 
         $c = Communications::send($teamId, $party, 'email', $to, $text, [
             'subject' => Str::limit(trim($subject) ?: __('correo.sin_asunto'), 240), 'user_id' => $user->getAuthIdentifier(), 'source' => 'correo',
-            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.'</div>',
+            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.'</div>', 'attachments' => $attachments,
         ]);
         throw_if($c->status === 'error', new RuntimeException(__('correo.error.envio', ['e' => (string) $c->error])));
 
@@ -589,7 +598,7 @@ final class InboundMails
      * communication of this message (and of the contact's timeline when there is one). The MessageSending listener adds
      * In-Reply-To / References, so the answer threads in the client's mailbox and their next answer comes back here.
      */
-    public static function reply(InboundMail $mail, Authenticatable $user, string $content): Communication
+    public static function reply(InboundMail $mail, Authenticatable $user, string $content, array $attachments = []): Communication
     {
         throw_unless(InboundMailAccess::canReply($user, $mail), new RuntimeException(__('correo.error.no_responder')));
         $html = $content === strip_tags($content) ? nl2br(e(trim($content)), false) : self::sanitize($content);   // editor HTML, or plain text
@@ -601,11 +610,42 @@ final class InboundMails
 
         $c = Communications::send($mail->team_id, $party, 'email', (string) $mail->from_email, $text."\n\n".$quoteText, [
             'subject' => self::replySubject($mail), 'user_id' => $user->getAuthIdentifier(), 'source' => 'correo', 'related' => $mail,
-            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.$quoteHtml.'</div>',
+            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.$quoteHtml.'</div>', 'attachments' => $attachments,
         ]);
         throw_if($c->status === 'error', new RuntimeException(__('correo.error.envio', ['e' => (string) $c->error])));
 
         return $c;
+    }
+
+    /**
+     * Files attached in the panel to a reply, forward or new e-mail, as [name, bytes, MIME type] for the outgoing e-mail.
+     * They are removed from the disk here, sent or not (the e-mail carries them; nothing else keeps them). Only paths
+     * under OUTGOING_DIR count: the form's state comes from the browser, and nothing else on the disk may leave.
+     *
+     * @param  array<mixed>  $paths  FileUpload state
+     * @param  array<mixed>  $names  stored path → name the file had on the person's computer
+     * @return list<array{0: string, 1: string, 2: string}>
+     *
+     * @throws RuntimeException together over MAX_OUTGOING_BYTES
+     */
+    public static function outgoingAttachments(array $paths, array $names = []): array
+    {
+        $disk = Storage::disk(InboundMail::DISK);
+        $paths = array_values(array_filter($paths, fn ($p) => is_string($p) && str_starts_with($p, self::OUTGOING_DIR.'/') && ! str_contains($p, '..')));
+
+        try {
+            $files = [];
+            foreach (array_filter($paths, fn (string $p) => $disk->exists($p)) as $p) {
+                $name = trim((string) preg_replace('/[\x00-\x1F\x7F\/\\\\]+/', ' ', (string) ($names[$p] ?? ''))) ?: basename($p);
+                $files[] = [Str::limit($name, 150, ''), (string) $disk->get($p), $disk->mimeType($p) ?: 'application/octet-stream'];
+            }
+            throw_if(array_sum(array_map(fn (array $f) => strlen($f[1]), $files)) > self::MAX_OUTGOING_BYTES,
+                new RuntimeException(__('correo.adjuntar.grande', ['mb' => self::MAX_OUTGOING_BYTES / 1024 / 1024])));
+
+            return $files;
+        } finally {
+            $disk->delete($paths);
+        }
     }
 
     /**
