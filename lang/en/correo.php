@@ -111,6 +111,8 @@ return [
         'texto_respuesta' => 'An answer arrived to a message assigned to you: :que.',
         'nota' => 'Note: «:nota»',
         'abrir' => 'Open it in the panel (Inbound mail → Assigned to me): :url',
+        'auto_asunto' => 'Inbound message for :area assigned to you (#:n)',
+        'auto' => "A message for :area came in (#:n).\nFrom: :de\nSubject: :asunto\nOpen it in the panel: :url",
     ],
     'modulo' => ['falta_buzon' => 'Mailbox missing: the server administrator must run scripts/set-imap.sh with the info@ password.'],
     'sondeo' => [
@@ -127,7 +129,8 @@ return [
         'ai' => 'Classify with AI what rules cannot place', 'ai_ayuda' => 'The AI only gets the subject and a short excerpt without personal data; never attachments.',
         'ai_model' => 'AI model (free)', 'ai_model_defecto' => 'Default: :m', 'ai_model_ayuda' => 'Free OpenRouter models. If the chosen one is withdrawn, the free router is used; on a rate limit the AI rests a few minutes and those messages are retried automatically.',
         'retention' => 'Keep copies (days)', 'retention_ayuda' => 'Default 24 months, as in the privacy policy. Advertising and automatic: 30 days.',
-        'responsables' => 'Owner of each area', 'responsables_ayuda' => 'E-mail of the TARMIO user who gets the task of each inbox item. Empty: «Other», or the company owner.',
+        'responsables' => 'Owner of each area', 'responsables_ayuda' => 'Team member in charge of each area. When the rules or the AI file a message under that area it is assigned to them, they get a WhatsApp notice (the number in «Weekly report → Partners») and one in the panel, and the TARMIO task. None: the one of «Other»; if none either, it stays unassigned and the task goes to the company owner.',
+        'sin_responsable' => 'Nobody',
         'probar' => 'Test connection', 'probar_ok' => 'Connected: :n messages in the inbox (nothing changed).', 'probar_error' => 'Could not connect: :e',
         'sondear' => 'Read now',
     ],

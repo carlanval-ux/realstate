@@ -111,6 +111,8 @@ return [
         'texto_respuesta' => 'Ha llegado la respuesta a un correo que tienes asignado: :que.',
         'nota' => 'Nota: «:nota»',
         'abrir' => 'Ábrelo en el panel (Correo entrante → Asignados a mí): :url',
+        'auto_asunto' => 'Correo entrante de :area asignado a ti (#:n)',
+        'auto' => "Te ha entrado un correo de :area (#:n).\nDe: :de\nAsunto: :asunto\nÁbrelo en el panel: :url",
     ],
     'modulo' => ['falta_buzon' => 'Falta el buzón: el administrador del servidor debe ejecutar scripts/set-imap.sh con la contraseña de info@.'],
     'sondeo' => [
@@ -127,7 +129,8 @@ return [
         'ai' => 'Clasificar con IA lo que no resuelvan las reglas', 'ai_ayuda' => 'A la IA solo se envían el asunto y un extracto breve sin datos personales; nunca adjuntos.',
         'ai_model' => 'Modelo de IA (gratuito)', 'ai_model_defecto' => 'Por defecto: :m', 'ai_model_ayuda' => 'Modelos gratuitos de OpenRouter. Si el elegido deja de estar disponible se usa el enrutador gratuito; si hay límite de uso, la IA descansa unos minutos y esos correos se reintentan solos.',
         'retention' => 'Conservar copias (días)', 'retention_ayuda' => 'Por defecto 24 meses, como la política de privacidad. Publicidad y automáticos: 30 días.',
-        'responsables' => 'Responsable de cada área', 'responsables_ayuda' => 'Correo del usuario de TARMIO que recibe la tarea de cada entrada. Vacío: el de «Otros» o el propietario de la empresa.',
+        'responsables' => 'Responsable de cada área', 'responsables_ayuda' => 'Persona del equipo que lleva cada área. Cuando las reglas o la IA clasifican un correo en esa área, se le asigna sola, le llega un aviso por WhatsApp (el número de «Informe semanal → Socios») y en el panel, y recibe la tarea de TARMIO. Sin responsable: el de «Otros»; si tampoco hay, queda sin asignar y la tarea va al propietario de la empresa.',
+        'sin_responsable' => 'Sin responsable',
         'probar' => 'Probar conexión', 'probar_ok' => 'Conexión correcta: :n correos en la bandeja (no se ha modificado nada).', 'probar_error' => 'No se pudo conectar: :e',
         'sondear' => 'Leer ahora',
     ],

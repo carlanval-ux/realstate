@@ -13,6 +13,7 @@ use App\Models\Communication;
 use App\Models\User;
 use App\Modules\ClartoModules;
 use App\Owners\OwnerProfile;
+use App\Owners\Responsible;
 use App\SearchRequests\SearchRequest;
 use App\SearchRequests\SearchRequestRecipient;
 use App\SearchRequests\SearchRequests;
@@ -254,11 +255,12 @@ final class InboundMails
             return;
         }
         $mail->forceFill(['method' => $d['method'], 'confidence' => $d['confidence'], 'ai_model' => $d['model'] ?? null])->save();
-        self::route($mail, $d['category'], $d['area'] ?? null, $d['party_id'] ?? null, $d['related'] ?? null);
-
+        // An answer in a thread someone has goes back to them, not to the person in charge of the area.
         $thread = $d['thread'] ?? null;
         $assignee = $thread?->assigned_to !== null && $mail->assigned_to === null ? User::query()->find($thread->assigned_to) : null;
-        if ($assignee !== null && InboundMailAccess::isTeamStaff($assignee, $mail->team_id)) {
+        $assignee = $assignee !== null && InboundMailAccess::isTeamStaff($assignee, $mail->team_id) ? $assignee : null;
+        self::route($mail, $d['category'], $d['area'] ?? null, $d['party_id'] ?? null, $d['related'] ?? null, autoAssign: $assignee === null);
+        if ($assignee !== null) {
             self::assign($mail->refresh(), $assignee, null);
         }
     }
@@ -430,7 +432,8 @@ final class InboundMails
     /**
      * Sends a message where its category says. Returns false when it cannot be routed (it then waits for review).
      */
-    public static function route(InboundMail $mail, string $category, ?string $area = null, ?int $partyId = null, ?Model $related = null, ?Authenticatable $user = null): bool
+    public static function route(InboundMail $mail, string $category, ?string $area = null, ?int $partyId = null, ?Model $related = null, ?Authenticatable $user = null,
+        bool $autoAssign = true): bool
     {
         $by = $user ? ['reviewed_by' => $user->getAuthIdentifier(), 'reviewed_at' => now()] : [];
         $done = fn (array $f) => $mail->forceFill($f + ['category' => $category, 'reason' => null] + $by)->save();
@@ -468,7 +471,10 @@ final class InboundMails
                     'consulta' => $area ?? 'otros', 'colaborador' => 'inmobiliaria', default => null,
                 };
                 $done(['status' => 'entrada', 'route' => 'entrada', 'area' => $area]);
-                if ($category !== 'servicio') {   // ponytail: platform notices get no TARMIO task (noise); add an owner key if one is wanted
+                if ($category !== 'servicio') {   // ponytail: platform notices get no TARMIO task nor owner (noise); add an owner key if one is wanted
+                    if ($autoAssign) {
+                        self::autoAssign($mail);
+                    }
                     self::entryTask($mail);
                 }
 
@@ -795,12 +801,39 @@ final class InboundMails
         return $id === null ? null : (int) $id;
     }
 
+    /**
+     * An «Entrada» item nobody has yet goes to the person in charge of its area (Ajustes → «Responsable de cada área»,
+     * else the one of «Otros»; nobody: it stays unassigned, as before). They are told once per message — WhatsApp through
+     * Responsible::whatsApp (number in «Informe semanal → Socios»; e-mail when there is none) and a panel notice — with
+     * sender, subject and link, never the body.
+     */
+    private static function autoAssign(InboundMail $mail): void
+    {
+        $owner = $mail->assigned_to === null ? InboundMailSettings::forTeam($mail->team_id)->ownerFor($mail->area ?? $mail->category) : null;
+        if ($owner === null) {
+            return;
+        }
+        $mail->forceFill(['assigned_to' => $owner->getKey(), 'assigned_by' => null, 'assigned_at' => now(), 'assignment_note' => null])->save();
+        $team = Team::query()->find($mail->team_id);
+        $url = rescue(fn () => InboundMailInbox::getUrl(['bandeja' => 'mios'], panel: 'admin', tenant: $team), url('/admin'), report: false);
+        $area = $mail->area ? $mail->areaLabel() : $mail->categoryLabel();
+        $title = __('correo.asignacion.auto_asunto', ['area' => $area, 'n' => $mail->getKey()]);
+        $body = __('correo.asignacion.auto', ['area' => $area, 'n' => $mail->getKey(), 'de' => $mail->sender(),
+            'asunto' => Str::limit(trim((string) $mail->subject) ?: __('correo.sin_asunto'), 150), 'url' => $url]);
+
+        if (Responsible::whatsApp($mail->team_id, $owner, $body, 'correo-asignado:'.$mail->getKey().':'.$owner->getKey()) !== null) {
+            rescue(fn () => Mail::raw($body, fn ($m) => $m->to((string) $owner->email)->subject($title)), report: true);   // no WhatsApp for them
+        }
+        rescue(fn () => Notification::make()->title($title)->body($body)->icon('heroicon-o-envelope-open')
+            ->actions([Action::make('abrir')->label(__('correo.accion.abrir'))->url($url)])->sendToDatabase($owner), report: true);
+    }
+
     private static function entryTask(InboundMail $mail): void
     {
         $settings = InboundMailSettings::forTeam($mail->team_id);
         $team = Team::query()->find($mail->team_id);
         $owner = ($mail->assigned_to !== null ? User::query()->whereKey($mail->assigned_to)->value('email') : null)
-            ?? $settings->ownerFor($mail->area ?? $mail->category) ?? User::query()->whereKey($team?->user_id)->value('email');
+            ?? $settings->ownerFor($mail->area ?? $mail->category)?->email ?? User::query()->whereKey($team?->user_id)->value('email');
         $url = rescue(fn () => InboundMailInbox::getUrl(panel: 'admin', tenant: $team), url('/admin'), report: false);
         // Only the category, area and number leave Liberu (no sender, no subject).
         rescue(fn () => TarmioTask::sync($mail, 'correo_entrada', 'Correo entrante · '.$mail->categoryLabel().($mail->area ? ' · '.$mail->areaLabel() : '').' · #'.$mail->getKey(),

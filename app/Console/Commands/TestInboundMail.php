@@ -25,15 +25,19 @@ use App\InboundMail\ReplyRewriter;
 use App\Models\AiSetting;
 use App\Models\Communication;
 use App\Models\User;
+use App\Models\WhatsAppLine;
 use App\Modules\ClartoModules;
+use App\Owners\Responsible;
 use App\SearchRequests\SearchRequest;
 use App\SearchRequests\SearchRequests;
 use App\Tarmio\TarmioTask;
 use App\Valuations\ValuationRequest;
+use App\WeeklyReport\WeeklySettings;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Section;
 use Illuminate\Console\Command;
@@ -93,10 +97,16 @@ final class TestInboundMail extends Command
     /** @var list<string> every line the fake IMAP server received */
     private array $imapLog = [];
 
+    private const WAHA = 'http://waha.prueba-correo.test:3000';
+
+    /** @var list<array<string, mixed>> WhatsApps the simulated WAHA received (notices to the person in charge of an area) */
+    private array $whatsappSent = [];
+
     public function handle(): int
     {
         // GHL configured on purpose: collaborators and property requests must never reach it (owner decision).
-        config(['mail.default' => 'array', 'queue.default' => 'sync', 'tarmio.driver' => 'simulado', 'app.staff_only' => false, 'ghl.token' => 'clave-prueba', 'correo-entrante.ai_pause_minutes' => 10]);
+        config(['mail.default' => 'array', 'queue.default' => 'sync', 'tarmio.driver' => 'simulado', 'app.staff_only' => false, 'ghl.token' => 'clave-prueba', 'correo-entrante.ai_pause_minutes' => 10,
+            'whatsapp.url' => self::WAHA, 'whatsapp.api_key' => 'clave-prueba']);
         Cache::forget(InboundMails::AI_PAUSE);
         Http::fake(['openrouter.ai/*' => function (ClientRequest $r) {
             if (! str_contains($r->url(), 'chat/completions')) {
@@ -121,8 +131,16 @@ final class TestInboundMail extends Command
             $answer = collect($this->aiAnswers)->first(fn ($a, string $word) => str_contains($prompt, $word)) ?? ['categoria' => 'otros', 'confianza' => 0.3];
 
             return Http::response(['model' => $model, 'choices' => [['message' => ['content' => json_encode($answer)]]]]);
+        }, self::WAHA.'/*' => function (ClientRequest $r) {   // simulated WAHA: nothing reaches a real number
+            if (str_ends_with(parse_url($r->url(), PHP_URL_PATH) ?: '', '/api/sendText')) {
+                $this->whatsappSent[] = $r->data();
+
+                return Http::response(['id' => 'true_'.($r->data()['chatId'] ?? '').'_PRUEBA'], 201);
+            }
+
+            return Http::response(['name' => 'default', 'status' => 'WORKING', 'me' => ['id' => '34960000000@c.us']]);
         }, '*' => Http::response([], 404)]);
-        app()->instance(ClartoModules::CHOICES, ['clarto-correo' => true, 'clarto-solicitudes' => true, 'clarto-colaboradores' => true] + app(ModuleActivations::class)->all());
+        app()->instance(ClartoModules::CHOICES, ['clarto-correo' => true, 'clarto-solicitudes' => true, 'clarto-colaboradores' => true, 'clarto-whatsapp' => true] + app(ModuleActivations::class)->all());
 
         DB::beginTransaction();
         try {
@@ -151,8 +169,13 @@ final class TestInboundMail extends Command
         // cleanup in handle() only deletes the attachments these scenarios wrote.
         InboundMail::query()->delete();
         InboundMailSettings::query()->delete();
+        // People in charge of two areas (fictitious): Extranjería with a WhatsApp in «Informe semanal → Socios», official notices without one.
+        $extOwner = $this->user('Responsable Extranjería Ficticia', $team, 'staff');
+        $adminOwner = $this->user('Responsable Notificaciones Ficticia', $team, 'staff');
+        WeeklySettings::forTeam($teamId)->fill(['partners' => [['user_id' => $extOwner->getKey(), 'area' => null, 'whatsapp' => '+34600000177', 'idioma' => 'es']]])->save();
+        WhatsAppLine::forTeam($teamId)->forceFill(['status' => WhatsAppLine::WORKING])->save();
         InboundMailSettings::query()->create(['team_id' => $teamId, 'polling' => true, 'interval_minutes' => 5, 'ai' => true, 'ai_model' => 'prueba/gratis:free',
-            'area_owners' => ['extranjeria' => "extranjeria.{$tag}@example.test", 'administracion' => "admin.{$tag}@example.test"]]);
+            'area_owners' => ['extranjeria' => (int) $extOwner->getKey(), 'administracion' => (int) $adminOwner->getKey()]]);
         AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'clave-prueba', 'opencode_api_key' => null, 'opencode_model' => null, 'translation_model' => 'modelo/traduccion', 'writing_model' => 'modelo/redaccion',
             'paid_fallback_model' => 'pago/modelo-prueba', 'paid_fallback_authorized' => true])->save();
         $this->check('módulo «Correo entrante» registrado e implementado', in_array('correo', ClartoModules::keys(), true) && ClartoModules::isImplemented('correo'));
@@ -230,8 +253,22 @@ final class TestInboundMail extends Command
         $new = $get('nueva');
         $task = TarmioTask::query()->where('source_type', (new InboundMail())->getMorphClass())->where('source_id', $new?->getKey())->first();
         $this->check('consulta nueva → «Entrada» de Extranjería clasificada por IA', $new?->status === 'entrada' && $new->category === 'consulta' && $new->area === 'extranjeria' && $new->method === 'ia', $new?->status.' '.$new?->reason);
-        $this->check('…con tarea TARMIO al responsable del área (sin remitente ni asunto)', $task !== null && $task->assignee_email === "extranjeria.{$tag}@example.test"
+        $this->check('…con tarea TARMIO al responsable del área (sin remitente ni asunto)', $task !== null && $task->assignee_email === Str::lower($extOwner->email)
             && ! str_contains($task->title, 'renovación') && ! str_contains($task->title, 'nueva.'), (string) $task?->title);
+        $wa = collect($this->whatsappSent)->filter(fn (array $m) => str_contains((string) ($m['text'] ?? ''), '#'.$new?->getKey().')'))->values();
+        $text = (string) ($wa[0]['text'] ?? '');
+        $this->check('…asignada sola al responsable de Extranjería (asignación del buzón, sin «asignado por»)', (int) $new?->assigned_to === (int) $extOwner->getKey()
+            && $new->assigned_by === null && $new->assigned_at !== null && InboundMails::pendingFor($extOwner, $teamId)->whereKey($new->getKey())->exists(), json_encode([$new?->assigned_to, $extOwner->getKey()]));
+        $this->check('…aviso por WhatsApp (WAHA simulado) a su número de Socios: remitente, asunto y enlace al panel, sin el texto del correo', $wa->count() === 1
+            && ($wa[0]['chatId'] ?? '') === '34600000177@c.us' && str_contains($text, "nueva.{$tag}@example.test") && str_contains($text, 'Consulta renovación de residencia')
+            && str_contains($text, '/correo-entrante') && ! preg_match('/necesito|600 123 456|X1234567L|ES91/', $text), $text);
+        $this->check('…y aviso en el panel', DB::table('notifications')->where('notifiable_id', $extOwner->getKey())->where('notifiable_type', $extOwner->getMorphClass())
+            ->where('data', 'like', '%#'.$new?->getKey().'%')->count() === 1);
+        $sentBefore = count($this->whatsappSent);
+        InboundMails::route($new->fresh(), 'consulta', 'extranjeria');   // classified again: already assigned, no second notice
+        Responsible::whatsApp($teamId, $extOwner, $text, 'correo-asignado:'.$new->getKey().':'.$extOwner->getKey());   // same key: never twice
+        $this->check('…una sola vez: volver a clasificarlo o repetir el aviso no envía otro WhatsApp ni cambia la asignación', count($this->whatsappSent) === $sentBefore
+            && (int) $new->fresh()->assigned_to === (int) $extOwner->getKey(), (string) (count($this->whatsappSent) - $sentBefore));
         $prompt = collect($this->aiPrompts)->first(fn (string $p) => str_contains($p, 'renovación')) ?? '';
         $this->check('la IA usa el modelo gratuito elegido para el correo (no el de traducción)', $this->aiModels !== [] && collect($this->aiModels)->every(fn ($m) => $m === 'prueba/gratis:free')
             && $new?->ai_model === 'prueba/gratis:free', implode(',', $this->aiModels));
@@ -274,10 +311,15 @@ final class TestInboundMail extends Command
             && $before === [InboundMail::query()->count(), Communication::query()->count(), $request->responses()->count(), TarmioTask::query()->count()], json_encode([$r, $before]));
 
         // ── Review: correct → routed, and becomes a rule for the domain ────────────────────────────────────────
+        $sentBefore = count($this->whatsappSent);
         InboundMails::correct($amb, 'administracion', null, null, InboundMailRule::DOMAIN, $staff);
         $amb->refresh();
         $this->check('corregir desde «Pendiente de revisar» la envía a «Entrada» con tarea', $amb->status === 'entrada' && $amb->category === 'administracion' && $amb->method === 'manual'
-            && TarmioTask::query()->where('source_id', $amb->getKey())->where('source_type', $amb->getMorphClass())->value('assignee_email') === "admin.{$tag}@example.test");
+            && TarmioTask::query()->where('source_id', $amb->getKey())->where('source_type', $amb->getMorphClass())->value('assignee_email') === Str::lower($adminOwner->email));
+        $mailNotice = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()->map(fn ($m) => $m->getOriginalMessage())
+            ->first(fn (Email $m) => $m->getTo()[0]->getAddress() === $adminOwner->email && str_contains((string) $m->getSubject(), '#'.$amb->getKey()));
+        $this->check('responsable sin WhatsApp en Socios: se le asigna igual y el aviso le llega por correo', (int) $amb->assigned_to === (int) $adminOwner->getKey()
+            && count($this->whatsappSent) === $sentBefore && $mailNotice !== null && str_contains((string) $mailNotice->getTextBody(), 'Nuestra propuesta comercial'));
         $calls = count($this->aiPrompts);
         $next = InboundMails::ingest($teamId, $this->message(['From' => "facturas@proveedor-{$tag}.example", 'Subject' => 'Requerimiento', 'Message-ID' => "<regla-{$tag}@example.test>"], 'text', 'Texto.'));
         $this->check('la corrección se convierte en regla de dominio (sin IA)', $next->category === 'administracion' && $next->method === 'regla' && count($this->aiPrompts) === $calls, $next->category.' '.$next->method);
@@ -328,8 +370,8 @@ final class TestInboundMail extends Command
         $settings = Livewire::test(InboundMailSettingsPage::class)->html();
         $preview = (string) (fn (InboundMail $m) => self::preview($m))->call(new InboundMailInbox(), $new);
         $this->check('pantallas: «Entrada», «Pendiente de revisar» y ajustes se muestran', str_contains($inbox, 'Consulta renovación de residencia') && str_contains($review, 'Hola')
-            && ! str_contains($review, 'Consulta renovación') && str_contains($settings, "extranjeria.{$tag}@example.test"),
-            json_encode([str_contains($inbox, 'Consulta renovación de residencia'), str_contains($review, 'Hola'), ! str_contains($review, 'Consulta renovación'), str_contains($settings, "extranjeria.{$tag}@example.test")]));
+            && ! str_contains($review, 'Consulta renovación') && str_contains($settings, $extOwner->name),
+            json_encode([str_contains($inbox, 'Consulta renovación de residencia'), str_contains($review, 'Hola'), ! str_contains($review, 'Consulta renovación'), str_contains($settings, $extOwner->name)]));
         $this->check('vista del cuerpo: un correo sin HTML se ve como texto con sus saltos de línea (sin marco)', str_contains($preview, 'necesito la renovación')
             && str_contains($preview, 'white-space:pre-wrap') && ! str_contains($preview, 'srcdoc='));
         $html = InboundMails::sanitize('<p onclick="x()">Hola<script>alert(1)</script><img src="https://rastreo.example/p.gif"></p>');
@@ -359,6 +401,7 @@ final class TestInboundMail extends Command
         $this->serviceProviders($teamId, $staff, $tag);
         $this->rewriteForwardArchive($team, $staff, $amb->fresh(), $outsider, $tag);
         $this->menuViewAttachments($team, $staff, $new->fresh(), $amb->fresh(), $tag);
+        $this->areaOwnerSettings($team, $staff, $collabUser, $extOwner);
 
         // ── Retention ──────────────────────────────────────────────────────────────────────────────────────────
         $pub->forceFill(['created_at' => now()->subDays(40)])->saveQuietly();
@@ -431,7 +474,7 @@ final class TestInboundMail extends Command
                 $refused++;
             }
         }
-        $this->check('no se puede asignar a un colaborador ni a alguien de otra empresa', $refused === 2 && $new->fresh()->assigned_to === null
+        $this->check('no se puede asignar a un colaborador ni a alguien de otra empresa', $refused === 2 && (int) $new->fresh()->assigned_to === (int) $new->assigned_to
             && ! array_key_exists((int) $collabUser->getKey(), InboundMailAccess::assignableUsers($teamId)) && array_key_exists((int) $lawyer->getKey(), InboundMailAccess::assignableUsers($teamId)));
         $n = $sent()->count();
         InboundMails::assign($new->fresh(), $lawyer, $staff, 'Llámala antes de contestar, por favor.');
@@ -807,6 +850,35 @@ final class TestInboundMail extends Command
         $this->check('solo salen archivos subidos para enviar: otro archivo del disco no se adjunta ni se borra', $got === [] && $disk->get("prueba-{$tag}.txt") === 'no debe salir');
         $disk->delete("prueba-{$tag}.txt");
         Auth::logout();
+    }
+
+    /** «Responsable de cada área»: a dropdown of the team's people, and the e-mails typed before become those people. */
+    private function areaOwnerSettings(Team $team, User $staff, User $collabUser, User $extOwner): void
+    {
+        $teamId = (int) $team->getKey();
+        Auth::login($staff);
+        Filament::setCurrentPanel('admin');
+        Filament::setTenant($team, isQuiet: true);
+        $page = Livewire::test(InboundMailSettingsPage::class);
+        $fields = collect($page->instance()->form->getFlatComponents(withHidden: true))->filter(fn ($c) => str_starts_with((string) $c->getStatePath(), 'data.owners.'));
+        $this->check('ajustes: cada área se elige en un desplegable con las personas del equipo (sin colaboradores)', $fields->count() === count(InboundMail::OWNER_KEYS)
+            && $fields->every(fn ($c) => $c instanceof Select && $c->getOptions() === InboundMailAccess::assignableUsers($teamId))
+            && isset($fields->first()->getOptions()[(int) $extOwner->getKey()]) && ! isset($fields->first()->getOptions()[(int) $collabUser->getKey()]),
+            json_encode($fields->map(fn ($c) => class_basename($c))->values()));
+        $page->set('data.owners.fiscal', (string) $extOwner->getKey())->call('save');
+        $saved = (array) InboundMailSettings::forTeam($teamId)->area_owners;
+        $page->set('data.owners.gestoria', (string) $collabUser->getKey())->call('save');
+        $owners = (array) InboundMailSettings::forTeam($teamId)->area_owners;
+        $this->check('…al guardar queda la persona (su id); a quien no es del equipo no se le puede dar un área', ($saved['fiscal'] ?? null) === (int) $extOwner->getKey()
+            && ($saved['extranjeria'] ?? null) === (int) $extOwner->getKey() && $owners === $saved && $page->instance()->getErrorBag()->has('data.owners.gestoria'),
+            json_encode([$saved, $owners, $page->instance()->getErrorBag()->keys()]));
+        Auth::logout();
+
+        // Upgrade: the e-mails typed before become the user with that address; one of nobody is dropped (→ «Otros»).
+        InboundMailSettings::query()->whereKey($teamId)->update(['area_owners' => json_encode(['fiscal' => ' '.Str::upper($extOwner->email), 'gestoria' => 'nadie.ficticio@example.test'])]);
+        (require database_path('migrations/2027_01_18_000001_inbound_mail_area_owners_to_users.php'))->up();
+        $owners = (array) InboundMailSettings::forTeam($teamId)->area_owners;
+        $this->check('migración: el correo escrito antes pasa a ser la persona con ese correo; el que no es de nadie se quita', $owners === ['fiscal' => (int) $extOwner->getKey()], json_encode($owners));
     }
 
     /**
