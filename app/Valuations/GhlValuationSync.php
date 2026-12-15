@@ -484,7 +484,13 @@ final class GhlValuationSync
         if (! $has('idioma')) {
             $values['idioma'] = 'es · Español';
         }
-        foreach (['email', 'whatsapp'] as $channel) {
+        // general: box (b) «any other commercial information» (web form of 10/12/2026); a field not created in GHL is skipped.
+        $channels = ['email', 'whatsapp', 'general'];
+        foreach ($channels as $channel) {
+            if (self::revokedAfter($this->ghl->value($contact, 'contact', "consentimiento_comercial_{$channel}"),
+                $this->ghl->value($contact, 'contact', "consentimiento_comercial_{$channel}_fecha"), $now)) {
+                continue;   // a «BAJA» newer than this request's consent: only a newer request can say «Sí» again
+            }
             if (($commercial[$channel] ?? false) === true) {
                 $values["consentimiento_comercial_{$channel}"] = 'Sí';
                 $values["consentimiento_comercial_{$channel}_fecha"] = $now;
@@ -492,12 +498,12 @@ final class GhlValuationSync
                 $values["consentimiento_comercial_{$channel}"] = 'No';
             }
         }
-        if (in_array(true, [$commercial['email'] ?? false, $commercial['whatsapp'] ?? false], true)) {
+        $given = array_filter($channels, fn (string $channel): bool => ($commercial[$channel] ?? false) === true);
+        if ($given !== []) {
             $values['consentimiento_comercial_version'] = $commercial['version'] ?? $consent['version'] ?? null;
-            $values['consentimiento_comercial_texto'] = trim(implode("\n", array_filter([
-                ($commercial['email'] ?? false) ? ($commercial['texto_email'] ?? null) : null,
-                ($commercial['whatsapp'] ?? false) ? ($commercial['texto_whatsapp'] ?? null) : null,
-            ]))) ?: null;
+            // Box (a) is sent as e-mail and WhatsApp with the same text: once.
+            $values['consentimiento_comercial_texto'] = trim(implode("\n", array_unique(array_filter(
+                array_map(fn (string $channel): ?string => $commercial["texto_{$channel}"] ?? null, $given))))) ?: null;
             $values['consentimiento_comercial_origen'] = $origin;
         }
 
@@ -542,6 +548,25 @@ final class GhlValuationSync
             $code === 'catastro_foral' => 'Foral',
             default => 'Otro',
         };
+    }
+
+    /**
+     * A consent revoked in GHL («BAJA» by WhatsApp, the e-mail link or the advisor, WF-06) after $consentAt. A date-only
+     * value counts as the end of that day; no readable date counts as revoked after (the advisor can fix it by hand).
+     */
+    public static function revokedAfter(mixed $value, mixed $date, string $consentAt): bool
+    {
+        if ($value !== 'Revocado') {
+            return false;
+        }
+        try {
+            $at = Carbon::parse((string) $date);
+        } catch (\Throwable) {
+            return true;
+        }
+
+        // WF-06 writes {{right_now.date}} (no time): that whole day counts as after.
+        return blank($date) || (str_contains((string) $date, ':') ? $at : $at->endOfDay())->gte(Carbon::parse($consentAt));
     }
 
     /** L-14 (captacion.md §6): Caliente / Templado / Frío from the selling horizon and the market situation. */
