@@ -19,6 +19,7 @@ use App\InboundMail\InboundMails;
 use App\InboundMail\InboundMailSettings;
 use App\InboundMail\MailClassifier;
 use App\InboundMail\MailSignature;
+use App\InboundMail\RecipientSearch;
 use App\InboundMail\MimeMessage;
 use App\InboundMail\OpenRouterMailClassifier;
 use App\InboundMail\ReplyRewriter;
@@ -139,7 +140,11 @@ final class TestInboundMail extends Command
             }
 
             return Http::response(['name' => 'default', 'status' => 'WORKING', 'me' => ['id' => '34960000000@c.us']]);
-        }, '*' => Http::response([], 404)]);
+        }, '*/contacts/?locationId=*' => Http::response(['contacts' => [   // simulated GHL contact search («Para» of new e-mails)
+            ['contactName' => 'Fontanería Ficticia SL', 'email' => 'Facturas@Fontaneria-Ficticia.test'],
+            ['firstName' => 'Clienta', 'lastName' => 'Ficticia', 'email' => 'clienta@ficticia.test'],
+            ['contactName' => 'Sin correo', 'email' => null],
+        ]]), '*' => Http::response([], 404)]);
         app()->instance(ClartoModules::CHOICES, ['clarto-correo' => true, 'clarto-solicitudes' => true, 'clarto-colaboradores' => true, 'clarto-whatsapp' => true] + app(ModuleActivations::class)->all());
 
         DB::beginTransaction();
@@ -879,6 +884,21 @@ final class TestInboundMail extends Command
         (require database_path('migrations/2027_01_18_000001_inbound_mail_area_owners_to_users.php'))->up();
         $owners = (array) InboundMailSettings::forTeam($teamId)->area_owners;
         $this->check('migración: el correo escrito antes pasa a ser la persona con ese correo; el que no es de nadie se quita', $owners === ['fiscal' => (int) $extOwner->getKey()], json_encode($owners));
+
+        // ── «Para» de «Nuevo correo» y «Reenviar»: buscador en GHL, el panel y quien ya escribió ─────────────────────
+        config(['ghl.location_id' => 'LOC-PRUEBA']);
+        InboundMail::query()->create(['team_id' => $teamId, 'message_hash' => 'buscador-'.Str::random(8), 'from_email' => 'proveedor@ficticio.test', 'from_name' => 'Fontanería Pérez Ficticia',
+            'subject' => 'Factura', 'status' => 'entrada', 'category' => 'proveedor', 'is_auto' => false]);
+        $hits = RecipientSearch::find($teamId, 'fontaner');
+        $this->check('buscador de destinatarios: contactos de GHL (sin los que no tienen correo) y quien ya escribió, en minúsculas',
+            array_keys($hits) === ['facturas@fontaneria-ficticia.test', 'clienta@ficticia.test', 'proveedor@ficticio.test']
+            && str_contains($hits['proveedor@ficticio.test'], 'Fontanería Pérez Ficticia'), json_encode($hits, JSON_UNESCAPED_UNICODE));
+        $typed = RecipientSearch::find($teamId, 'nuevo@ficticio.test');
+        $this->check('buscador de destinatarios: una dirección completa escrita a mano también se ofrece', isset($typed['nuevo@ficticio.test']), json_encode($typed, JSON_UNESCAPED_UNICODE));
+        config(['ghl.token' => null]);
+        $this->check('buscador de destinatarios: sin GHL sigue buscando en el panel; menos de 2 letras no busca',
+            array_keys(RecipientSearch::find($teamId, 'fontaner')) === ['proveedor@ficticio.test'] && RecipientSearch::find($teamId, 'f') === []);
+        config(['ghl.token' => 'clave-prueba']);
     }
 
     /**

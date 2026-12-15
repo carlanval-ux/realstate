@@ -10,6 +10,7 @@ use App\InboundMail\InboundMailAccess;
 use App\InboundMail\InboundMailRule;
 use App\InboundMail\InboundMails;
 use App\InboundMail\MailSignature;
+use App\InboundMail\RecipientSearch;
 use App\InboundMail\ReplyRewriter;
 use App\Models\User;
 use Filament\Actions\Action;
@@ -269,7 +270,7 @@ final class InboundMailInbox extends Page implements HasTable
             ->modalSubmitActionLabel(__('correo.nuevo.enviar'))->modalWidth('4xl')
             ->fillForm(fn (): array => ['body' => '<p></p><p></p>'.MailSignature::htmlFor(auth()->user(), $teamId)])
             ->schema([
-                TextInput::make('to')->label(__('correo.nuevo.para'))->email()->required()->maxLength(320),
+                self::recipientField(__('correo.nuevo.para'), $teamId),
                 TextInput::make('subject')->label(__('correo.campo.asunto'))->required()->maxLength(240),
                 self::editor('body')->label(__('correo.nuevo.texto'))->required()->hintAction(self::rewriteAction(null, $teamId)),
                 self::attachField(),
@@ -346,13 +347,22 @@ final class InboundMailInbox extends Page implements HasTable
             ->modalDescription(__('correo.reenvio.ayuda', ['desde' => (string) config('mail.from.address')]))
             ->modalSubmitActionLabel(__('correo.accion.reenviar'))->modalWidth('3xl')
             ->schema(fn (InboundMail $record): array => [
-                TextInput::make('to')->label(__('correo.reenvio.para'))->email()->required()->maxLength(320),
+                self::recipientField(__('correo.reenvio.para'), $record->team_id),
                 Textarea::make('note')->label(__('correo.reenvio.nota'))->rows(3)->maxLength(5000),
                 self::attachField()->label(__('correo.adjuntar.mas')),
                 Section::make(__('correo.respuesta.original'))->schema([Html::make(self::original($record))])->collapsible()->compact(),
             ])
             ->action(fn (InboundMail $record, array $data) => self::attempt(fn () => InboundMails::forward($record, auth()->user(), (string) $data['to'], $data['note'] ?? null,
                 self::uploads($data)), __('correo.aviso.reenviado')));
+    }
+
+    /** «Para»: searched by name or e-mail (GHL, contacts, collaborators, past senders), or a full address typed by hand. */
+    private static function recipientField(string $label, int|string $teamId): Select
+    {
+        return Select::make('to')->label($label)->required()->searchable()->rule('email')->helperText(__('correo.destinatario.ayuda'))
+            ->searchPrompt(__('correo.destinatario.buscar'))->noSearchResultsMessage(__('correo.destinatario.sin_resultados'))
+            ->getSearchResultsUsing(fn (string $search): array => RecipientSearch::find($teamId, $search))
+            ->getOptionLabelUsing(fn (mixed $value): ?string => filter_var($value, FILTER_VALIDATE_EMAIL) ? (string) $value : null);
     }
 
     /** Files to send with the e-mail: several, each up to 10 MB, kept on the private disk only until it is sent. */

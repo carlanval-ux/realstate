@@ -35,6 +35,11 @@ return [
         'ayuda' => ':desde adresinden orijinal e-posta ve ekleriyle gönderilir. Bu e-postaya kaydedilir (yanıt sayılmaz).',
         'cabecera' => 'İletilen mesaj', 'etiqueta' => 'İletildi',
     ],
+    'destinatario' => [
+        'ayuda' => 'GHL\'de (müşteriler ve tedarikçiler), paneldeki kişilerde ve iş ortaklarında ve bize daha önce yazanlarda ad veya e-posta ile arayın; ya da tam adresi yazın.',
+        'buscar' => 'Bir ad veya e-posta yazın…', 'sin_resultados' => 'Bu ad veya e-postayla kimse yok. Kullanmak için tam adresi yazın.',
+        'ghl' => 'GHL', 'contacto' => 'kişi', 'colaborador' => 'iş ortağı', 'escribio' => 'bize yazdı', 'escrita' => 'yazılan adres',
+    ],
     'nuevo' => [
         'boton' => 'Yeni e-posta', 'para' => 'Alıcı (e-posta)', 'texto' => 'Mesaj', 'enviar' => 'E-postayı gönder', 'enviado' => 'E-posta gönderildi',
         'ayuda' => ':desde adresinden e-posta alt bilginizle gönderilir. Adres bir kişiye aitse onun zaman çizelgesine kaydedilir. Bir taslak yazıp «Yapay zekâ ile yeniden yaz» düğmesine basabilirsiniz.',
