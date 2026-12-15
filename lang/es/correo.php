@@ -104,7 +104,9 @@ return [
         'confirmar' => 'Va a la papelera: desde allí puedes recuperarlo durante :dias días. Después se borra para siempre, con sus adjuntos.'],
     'pie' => [
         'titulo' => 'Pie de correo',
-        'ayuda' => 'Se añade ya puesto al final de cada respuesta y se puede cambiar en cada una. Si aún no lo has guardado, se propone uno con tu nombre y los datos de la empresa del panel: añade tu cargo y tu teléfono.',
+        'ayuda' => 'Se añade al enviar cada respuesta, correo nuevo o reenvío, con el logotipo de CLARTO SOLUTIONS, tu nombre y los datos de la empresa. Aquí solo eliges tu línea personal.',
+        'linea' => 'Tu línea personal (opcional)', 'linea_ayuda' => 'Por ejemplo: Abogada · Extranjería · 600 000 000. Va debajo de tu nombre.',
+        'al_enviar' => 'Pie de correo (se añade al enviar)',
         'persona' => 'De quién', 'pie' => 'Pie', 'guardado' => 'Pie de correo guardado',
     ],
     'resumen' => [

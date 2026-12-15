@@ -82,15 +82,17 @@ Resumen es del módulo real-estate-application: se añade con un render hook des
   `<clarto-com-{id}@…>`. Queda registrada como comunicación de ese correo (se ve en «Ver», con autor, fecha y estado)
   y, si el remitente es un contacto de la empresa, en su cronología. Si el SMTP falla, se avisa y queda «error».
   El correo sale en HTML (el contenido del editor, saneado) y con su versión en texto plano.
-- **Pie de correo** (botón en la bandeja): uno por persona y empresa. Hasta que se guarda, se propone el de la
-  **identidad v2.0**: el nombre de la persona y debajo el pie de empresa guardado el 30/11/2026 (CLARTO SOLUTIONS,
-  «Lo complejo, claro.», actividad, «T. · E. · web», oficinas y aviso de confidencialidad), ordenado como la firma del
-  manual de marca. Esos datos están en `config/clarto.php` (`pie_correo` y `empresa.telefono`/`correo`). El panel no
-  guarda cargo ni teléfono personal, así que cada cual los añade al editarlo. Los administradores pueden editar el de
-  cualquier persona del equipo. Sin logotipo ni colores: el editor y el saneado solo dejan texto, negrita y enlaces
-  (`https`, `http`, `mailto`; no `tel:`). Los pies **ya guardados no se tocan**; para pasarlos al nuevo,
-  `php artisan clarto:pie-correo-v2 [--equipo=1]` los lista y con `--aplicar` los sustituye (también los escritos a
-  mano). Ver [identidad-v2.md](identidad-v2.md).
+- **Pie de correo** (16/12/2026): **visual**, con el logotipo de CLARTO SOLUTIONS (`public/brand/clarto-solutions-correo.png`,
+  enlazado desde el panel), barra naranja y colores v2.0. No va en el editor (su saneado quitaría imagen y estilos):
+  se **añade al enviar** respuestas, correos nuevos y reenvíos, en HTML y en texto, y se ve plegado bajo el editor
+  («Pie de correo (se añade al enviar)»). Lleva el nombre de la persona, su **línea personal** opcional (cargo, móvil:
+  lo único que se guarda por persona, botón «Pie de correo») y el bloque de empresa de `config/clarto.php`
+  (`pie_correo`, `empresa.telefono`/`correo`). Los administradores pueden editar la línea de cualquiera del equipo.
+  Los pies guardados antes en HTML (solo datos de empresa) cuentan como sin línea. Ver [identidad-v2.md](identidad-v2.md).
+- **Imágenes de los correos recibidos** (16/12/2026): las incrustadas («cid:», el logo del pie de muchos remitentes)
+  se guardan con su Content-ID y el visor las pone en su sitio; las de la web se conservan y se cargan (sin
+  `Referer`), salvo en publicidad y automáticos. Los píxeles de seguimiento de 1×1 se quitan al guardar. Los correos
+  recibidos antes de este cambio no recuperan las imágenes que ya se quitaron.
 - Cuando el cliente contesta a esa respuesta, el hilo la reconoce: misma categoría y área, y vuelve a quien tenía el
   correo asignado (con aviso).
 - **Asignar / Reasignar**: a cualquier persona del **personal de esa empresa** (nunca colaboradores ni otra empresa),

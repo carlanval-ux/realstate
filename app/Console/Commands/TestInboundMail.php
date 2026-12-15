@@ -380,8 +380,9 @@ final class TestInboundMail extends Command
             json_encode([str_contains($inbox, 'Consulta renovación de residencia'), str_contains($review, 'Hola'), ! str_contains($review, 'Consulta renovación'), str_contains($settings, $extOwner->name)]));
         $this->check('vista del cuerpo: un correo sin HTML se ve como texto con sus saltos de línea (sin marco)', str_contains($preview, 'necesito la renovación')
             && str_contains($preview, 'white-space:pre-wrap') && ! str_contains($preview, 'srcdoc='));
-        $html = InboundMails::sanitize('<p onclick="x()">Hola<script>alert(1)</script><img src="https://rastreo.example/p.gif"></p>');
-        $this->check('HTML saneado: sin scripts, eventos ni imágenes remotas', ! preg_match('/script|onclick|rastreo/i', $html) && str_contains($html, 'Hola'), $html);
+        $html = InboundMails::sanitize('<p onclick="x()">Hola<script>alert(1)</script><img src="https://rastreo.example/p.gif" width="1" height="1"><img src="http://inseguro.example/a.png"><img src="https://firma.example/logo.png" width="120"></p>');
+        $this->check('HTML saneado: sin scripts, eventos, píxeles de seguimiento ni imágenes http; las imágenes https (logos de pie) se quedan',
+            ! preg_match('/script|onclick|rastreo|inseguro/i', $html) && str_contains($html, 'Hola') && str_contains($html, 'https://firma.example/logo.png'), $html);
         Auth::logout();
 
         // ── Permissions: other team, staff without content permission ──────────────────────────────────────────
@@ -496,17 +497,21 @@ final class TestInboundMail extends Command
             && ! InboundMailAccess::canReadMail($lawyer, $amb) && $this->get(route('clarto.correo.adjunto', ['mail' => $amb->getKey(), 'index' => 0], false), $lawyer) === 404);
 
         // «Pie de correo»: a default from the panel's data until saved; the administrator edits the lawyer's from the panel.
-        $default = MailSignature::htmlFor($lawyer, $teamId);
-        $this->check('pie de correo por defecto: nombre y datos de empresa del panel (sin guardar nada)', str_contains($default, e($lawyer->name))
-            && str_contains($default, '@') && MailSignature::query()->where('user_id', $lawyer->getKey())->doesntExist(), $default);
+        $default = MailSignature::html($lawyer, $teamId);
+        $this->check('pie de correo visual: nombre, logotipo de CLARTO SOLUTIONS, barra naranja y datos de empresa (sin guardar nada)', str_contains($default, e($lawyer->name))
+            && str_contains($default, asset('brand/clarto-solutions-correo.png')) && str_contains($default, '#EF6500') && str_contains($default, 'mailto:')
+            && MailSignature::line($lawyer, $teamId) === '' && MailSignature::query()->where('user_id', $lawyer->getKey())->doesntExist(), $default);
+        MailSignature::query()->create(['team_id' => $teamId, 'user_id' => $lawyer->getKey(), 'html' => '<p>--<br><strong>CLARTO SOLUTIONS</strong></p>']);
+        $this->check('…un pie guardado antes en HTML cuenta como sin línea personal', MailSignature::line($lawyer, $teamId) === '');
         Auth::login($staff);
         Filament::setCurrentPanel('admin');
         Filament::setTenant($team, isQuiet: true);
         $admin = Livewire::withQueryParams(['bandeja' => 'entrada'])->test(InboundMailInbox::class);
         $admin->mountAction('signature')->set('mountedActions.0.data.user_id', $lawyer->getKey())
-            ->set('mountedActions.0.data.html', '<p>--<br><strong>Abogada Ficticia</strong><br>Área de Extranjería<br>Tel. 600 000 000<br><script>alert(1)</script></p>')->call('callMountedAction');
-        $saved = MailSignature::htmlFor($lawyer, $teamId);
-        $this->check('el administrador edita el pie de otra persona desde el panel (guardado sin scripts)', str_contains($saved, 'Área de Extranjería') && ! str_contains($saved, 'script'),
+            ->set('mountedActions.0.data.line', 'Área de Extranjería · Tel. 600 000 000<script>alert(1)</script>')->call('callMountedAction');
+        $saved = MailSignature::line($lawyer, $teamId);
+        $this->check('el administrador edita la línea personal de otra persona desde el panel (guardada sin etiquetas)', $saved === 'Área de Extranjería · Tel. 600 000 000alert(1)'
+            && str_contains(MailSignature::html($lawyer, $teamId), 'Área de Extranjería'),
             json_encode([$saved, $admin->instance()->getErrorBag()->all()]));
         $this->check('quien no administra solo puede editar su propio pie', ! InboundMailAccess::canEditSignatures($lawyer, $teamId) && InboundMailAccess::canEditSignatures($staff, $teamId));
         // «Actualizar ahora»: reads the mailbox on demand; with a read already running it says so (lock held here, no IMAP contacted).
@@ -533,9 +538,9 @@ final class TestInboundMail extends Command
         // Same steps as Filament's callAction(), without its PHPUnit assertions (PHPUnit is not installed on the server).
         $page->mountAction(TestAction::make('reply')->table($new));
         $filled = json_encode($page->get('mountedActions.0.data.body'), JSON_UNESCAPED_UNICODE);
-        $this->check('al abrir «Responder» el editor ya trae su pie de correo', str_contains((string) $filled, 'Área de Extranjería'), (string) $filled);
+        $this->check('al abrir «Responder» el editor está limpio: el pie se añade al enviar', ! str_contains((string) $filled, 'Área de Extranjería'), (string) $filled);
         $page->set('mountedActions.0.data.body', '<p><strong>Soy la abogada</strong> que lleva tu caso:</p><ul><li>te llamo mañana</li></ul>'
-            .'<table><tbody><tr><td>Cita</td><td>lunes</td></tr></tbody></table>'.$saved)->call('callMountedAction');
+            .'<table><tbody><tr><td>Cita</td><td>lunes</td></tr></tbody></table>')->call('callMountedAction');
         $mine = $new->replies()->latest('id')->first();
         $out = $sent()->slice($n)->first(fn (Email $m) => $to($m) === "nueva.{$tag}@example.test");
         $this->check('la persona asignada responde desde la pantalla (botón «Responder»)', $mine !== null && (int) $mine->user_id === (int) $lawyer->getKey()
@@ -544,6 +549,7 @@ final class TestInboundMail extends Command
         $textPart = (string) $out?->getTextBody();
         $this->check('la respuesta sale en HTML (negrita, lista, tabla, pie y cita) y con su versión en texto', str_contains($htmlPart, '<strong>Soy la abogada</strong>')
             && str_contains($htmlPart, '<li>') && str_contains($htmlPart, '<table') && str_contains($htmlPart, 'Área de Extranjería') && str_contains($htmlPart, '<blockquote')
+            && str_contains($htmlPart, 'brand/clarto-solutions-correo.png') && strpos($htmlPart, 'clarto-solutions-correo.png') < strpos($htmlPart, '<blockquote')
             && ! preg_match('#</?(p|strong|li|ul|table|td|br)\b#i', $textPart) && str_contains($textPart, 'Soy la abogada') && str_contains($textPart, '- te llamo mañana')
             && str_contains($textPart, 'Tel. 600 000 000') && str_contains($textPart, '> Hola, necesito la renovación')
             && trim(str_replace("\r\n", "\n", $textPart)) === trim((string) $mine?->body), $htmlPart.' ||| '.$textPart);
@@ -641,16 +647,14 @@ final class TestInboundMail extends Command
         // The modal's components (the test client does not render modals): a section «Mensaje original» under the editor.
         $components = $page->instance()->getSchema('mountedActionSchema0')?->getFlatComponents(withHidden: true) ?? [];
         $kinds = array_map(fn ($c) => class_basename($c), array_values($components));
-        $section = collect($components)->first(fn ($c) => $c instanceof Section);
+        $section = collect($components)->first(fn ($c) => $c instanceof Section && $c->getHeading() === __('correo.respuesta.original'));
         $html = collect($components)->filter(fn ($c) => $c instanceof Html)->map(fn ($c) => (string) $c->getContent())->implode('');
         $this->check('al responder se ve debajo el mensaje original (fecha, remitente, adjuntos y texto)', $section?->getHeading() === __('correo.respuesta.original')
             && array_search('RichEditor', $kinds, true) < array_search('Section', $kinds, true)
             && str_contains($html, 'Le enviamos nuestra tarifa') && str_contains($html, 'tarifa.pdf') && str_contains($html, e("comercial@proveedor-{$tag}.example")), json_encode($kinds));
 
         // «Volver a redactar con IA».
-        $signature = MailSignature::htmlFor($staff, $teamId);
-        $sigLines = array_values(array_filter(array_map('trim', explode("\n", InboundMails::htmlToText($signature))), fn (string $l) => mb_strlen($l) > 3));
-        $page->set('mountedActions.0.data.body', '<p>Hola, te llamo al 600 111 222 mañana y lo vemos.</p><p></p>'.$signature);
+        $page->set('mountedActions.0.data.body', '<p>Hola, te llamo al 600 111 222 mañana y lo vemos.</p>');
         $n = $sent()->count();
         $asked = count($this->rewritePrompts);
         $page->mountAction(TestAction::make('rewrite')->schemaComponent('body'));
@@ -660,7 +664,7 @@ final class TestInboundMail extends Command
             && str_contains($req['system'], 'Tono profesional') && $req['model'] === 'modelo/redaccion' && $page->get('mountedActions.1.data.tone') === 'profesional',
             json_encode([$first, $req['model'], $page->instance()->getErrorBag()->all()], JSON_UNESCAPED_UNICODE));
         $this->check('…a la IA no llegan el teléfono ni el pie de correo, y el dato vuelve en la propuesta', $req['user'] !== '' && ! str_contains($req['user'], '600 111 222')
-            && str_contains($req['user'], '[dato 1]') && str_contains($req['user'], 'te llamo al') && $sigLines !== [] && collect($sigLines)->every(fn (string $l) => ! str_contains($req['user'], $l))
+            && str_contains($req['user'], '[dato 1]') && str_contains($req['user'], 'te llamo al') && ! str_contains($req['user'], 'CLARTO SOLUTIONS')
             && str_contains($first, '600 111 222') && ! str_contains($first, '[dato'), $req['user']);
         $page->set('mountedActions.1.data.tone', 'corto');
         $short = (string) $page->get('mountedActions.1.data.proposal');
@@ -672,12 +676,13 @@ final class TestInboundMail extends Command
             && str_contains($last['system'], 'Versión corta') && ! str_contains($last['user'], '600 111 222'), $again);
         $page->set('mountedActions.1.data.proposal', $again."\n\nUn saludo.")->call('callMountedAction');
         $body = (string) json_encode($page->get('mountedActions.0.data.body'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $this->check('«Usar esta versión» la pone en el editor y mantiene el pie de correo; la IA no envía nada', str_contains($body, 'Gracias por escribirnos') && str_contains($body, 'Un saludo')
-            && collect($sigLines)->reject(fn (string $l) => str_contains($l, '('))->every(fn (string $l) => str_contains($body, $l)) && $sent()->count() === $n && count($page->instance()->mountedActions) === 1, $body.' '.json_encode([$page->instance()->mountedActions, session()->get('filament.notifications'), $page->instance()->getErrorBag()->all()], JSON_UNESCAPED_UNICODE));
+        $this->check('«Usar esta versión» la pone en el editor (sin pie: se añade al enviar); la IA no envía nada', str_contains($body, 'Gracias por escribirnos') && str_contains($body, 'Un saludo')
+            && ! str_contains($body, 'CLARTO SOLUTIONS') && $sent()->count() === $n && count($page->instance()->mountedActions) === 1, $body.' '.json_encode([$page->instance()->mountedActions, session()->get('filament.notifications'), $page->instance()->getErrorBag()->all()], JSON_UNESCAPED_UNICODE));
         $page->call('callMountedAction');
         $out = $sent()->slice($n)->first(fn (Email $m) => $to($m) === "comercial@proveedor-{$tag}.example");
         $this->check('…y al pulsar «Enviar respuesta» sale la versión elegida, con el original citado', $out !== null && str_contains((string) $out->getTextBody(), 'Gracias por escribirnos')
-            && str_contains((string) $out->getTextBody(), '600 111 222') && str_contains((string) $out->getTextBody(), '> Le enviamos nuestra tarifa'), (string) $out?->getTextBody());
+            && str_contains((string) $out->getTextBody(), '600 111 222') && str_contains((string) $out->getTextBody(), '> Le enviamos nuestra tarifa')
+            && substr_count((string) $out->getHtmlBody(), 'clarto-solutions-correo.png') === 1 && str_contains((string) $out->getTextBody(), $staff->name) && str_contains((string) $out->getTextBody(), 'CLARTO SOLUTIONS'), (string) $out?->getTextBody());
 
         // Without AI: clear warning, the text stays.
         $ai = AiSetting::current();
@@ -801,11 +806,22 @@ final class TestInboundMail extends Command
         // One view, with format: the sanitised HTML in a sandboxed frame and never the plain-text copy as well.
         $html = InboundMails::ingest($teamId, $this->message(['From' => "Arquitecta <arq.{$tag}@example.test>", 'Subject' => 'Plano con formato', 'Message-ID' => "<html-{$tag}@example.test>"],
             'multipart', [['text/plain; charset=UTF-8', '8bit', "COPIA EN TEXTO del plano.\n"],
-                ['text/html; charset=UTF-8', '8bit', '<p>Te paso el <strong>plano reformado</strong>.</p><script>alert(1)</script><img src="https://rastreo.example/p.gif">']]));
+                ['text/html; charset=UTF-8', '8bit', '<p>Te paso el <strong>plano reformado</strong>.</p><script>alert(1)</script><img src="https://rastreo.example/p.gif" width="1" height="1">']]));
         $preview = (string) (fn (InboundMail $m) => self::preview($m))->call(new InboundMailInbox(), $html);
         $this->check('ver un correo con HTML: solo la versión con formato (aislada y saneada), sin la copia en texto ni selector', filled($html->html_body)
             && substr_count($preview, 'srcdoc=') === 1 && str_contains($preview, '<iframe sandbox=""') && str_contains($preview, e('<strong>plano reformado</strong>'))
             && ! str_contains($preview, 'COPIA EN TEXTO') && ! str_contains($preview, '<details><summary') && ! preg_match('/alert\(1\)|rastreo/', $preview), $preview);
+        // Senders' footers: the logo inside the message («cid:») is shown from its attachment; web images load (not in advertising).
+        $png = base64_encode((string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+        $footer = InboundMails::ingest($teamId, $this->message(['From' => "Gestoría Ficticia <pie.{$tag}@example.test>", 'Subject' => 'Con pie', 'Message-ID' => "<pie-{$tag}@example.test>"],
+            'multipart', [['text/html; charset=UTF-8', '8bit', '<p>Un saludo.</p><img src="cid:logo-'.$tag.'@firma" width="120"><img src="https://firma.example/sello.png" width="80">'],
+                ['image/png', 'base64', $png, "inline; filename=\"image001.png\"\r\nContent-ID: <logo-{$tag}@firma>"]]));
+        $footerView = (string) (fn (InboundMail $m) => self::preview($m))->call(new InboundMailInbox(), $footer);
+        $this->check('pie del remitente: la imagen incrustada (cid) se ve en su sitio y las de la web se cargan', ($footer->attachments[0]['cid'] ?? null) === "logo-{$tag}@firma"
+            && str_contains($footerView, e('data:image/png;base64,')) && ! str_contains($footerView, 'cid.invalid') && str_contains($footerView, 'img-src data: https:')
+            && str_contains($footerView, 'firma.example/sello.png'), $footerView);
+        $footer->forceFill(['category' => 'publicidad'])->save();
+        $this->check('…en publicidad no se cargan imágenes de la web', str_contains((string) (fn (InboundMail $m) => self::preview($m))->call(new InboundMailInbox(), $footer), 'img-src data:;'));
         $tray = collect(InboundMailInbox::TRAYS)->except(['mios', 'papelera'])->search(fn (array $statuses) => in_array($html->status, $statuses, true));
         $page = Livewire::withQueryParams(['bandeja' => $tray])->test(InboundMailInbox::class)->mountAction(TestAction::make('reply')->table($html));
         $components = $page->instance()->getSchema('mountedActionSchema0')?->getFlatComponents(withHidden: true) ?? [];

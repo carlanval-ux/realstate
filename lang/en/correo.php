@@ -104,7 +104,9 @@ return [
         'confirmar' => 'It goes to the trash: you can restore it from there for :dias days. After that it is deleted for good, with its attachments.'],
     'pie' => [
         'titulo' => 'E-mail signature',
-        'ayuda' => 'Added at the end of every reply, ready to send, and editable in each one. Until you save yours, one with your name and the company data of the panel is proposed: add your job title and phone.',
+        'ayuda' => 'Added when each reply, new e-mail or forward is sent, with the CLARTO SOLUTIONS logo, your name and the company details. Here you only choose your own line.',
+        'linea' => 'Your own line (optional)', 'linea_ayuda' => 'For example: Lawyer · Immigration · 600 000 000. It goes under your name.',
+        'al_enviar' => 'E-mail signature (added when sending)',
         'persona' => 'Whose', 'pie' => 'Signature', 'guardado' => 'E-mail signature saved',
     ],
     'resumen' => [
