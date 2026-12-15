@@ -87,6 +87,8 @@ return [
         'ayuda' => 'Sent from :desde with the original message and its attachments. Logged on this message (it does not count as a reply).',
         'cabecera' => 'Forwarded message', 'etiqueta' => 'Forwarded',
     ],
+    'filtro' => ['desde' => 'Received from', 'hasta' => 'Received until', 'sin_asignar' => 'Unassigned', 'respondido' => 'Reply', 'todos' => 'All',
+        'con_respuesta' => 'Replied', 'sin_respuesta' => 'Not replied', 'con_adjuntos' => 'With attachments', 'sin_adjuntos' => 'Without attachments'],
     'destinatario' => [
         'ayuda' => 'Search by name or e-mail in GHL (clients and suppliers), the panel\'s contacts and collaborators and people who already wrote to us; or type the full address.',
         'buscar' => 'Type a name or an e-mail…', 'sin_resultados' => 'Nobody with that name or e-mail. Type the full address to use it.',

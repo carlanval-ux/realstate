@@ -87,6 +87,8 @@ return [
         'ayuda' => 'Se envía desde :desde con el correo original y sus adjuntos. Queda anotado en este correo (no cuenta como respuesta).',
         'cabecera' => 'Mensaje reenviado', 'etiqueta' => 'Reenviado',
     ],
+    'filtro' => ['desde' => 'Recibido desde', 'hasta' => 'Recibido hasta', 'sin_asignar' => 'Sin asignar', 'respondido' => 'Respuesta', 'todos' => 'Todos',
+        'con_respuesta' => 'Respondidos', 'sin_respuesta' => 'Sin responder', 'con_adjuntos' => 'Con adjuntos', 'sin_adjuntos' => 'Sin adjuntos'],
     'destinatario' => [
         'ayuda' => 'Busca por nombre o correo en GHL (clientes y proveedores), los contactos y colaboradores del panel y quien ya nos ha escrito; o escribe la dirección completa.',
         'buscar' => 'Escribe un nombre o un correo…', 'sin_resultados' => 'Nadie con ese nombre o correo. Escribe la dirección completa para usarla.',

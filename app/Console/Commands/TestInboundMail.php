@@ -12,6 +12,7 @@ use App\Filament\Widgets\InboundMailPendingStats;
 use App\Filament\Widgets\InboundMailPendingTable;
 use App\Http\Controllers\InboundMailAttachmentController;
 use App\InboundMail\ImapMailbox;
+use Carbon\Carbon;
 use App\InboundMail\InboundMail;
 use App\InboundMail\InboundMailAccess;
 use App\InboundMail\InboundMailRule;
@@ -899,6 +900,27 @@ final class TestInboundMail extends Command
         $this->check('buscador de destinatarios: sin GHL sigue buscando en el panel; menos de 2 letras no busca',
             array_keys(RecipientSearch::find($teamId, 'fontaner')) === ['proveedor@ficticio.test'] && RecipientSearch::find($teamId, 'f') === []);
         config(['ghl.token' => 'clave-prueba']);
+
+        // ── Gestor de correo: ordenar por remitente y filtros (fechas, remitente, adjuntos, asignado, respuesta) ─────
+        Auth::login($staff);
+        Filament::setTenant($team, isQuiet: true);
+        $r = Str::lower(Str::random(5));
+        $zoe = InboundMail::query()->forceCreate(['team_id' => $teamId, 'message_hash' => 'filtros-a-'.$r, 'from_email' => "zoe.{$r}@ficticio.test", 'from_name' => 'Zoe Ficticia',
+            'subject' => 'Con adjunto', 'status' => 'entrada', 'category' => 'consulta', 'is_auto' => false, 'attachments' => [['name' => 'plano.pdf']],
+            'created_at' => Carbon::parse('2026-01-10 10:00', 'Europe/Madrid')->utc()]);
+        $ana = InboundMail::query()->forceCreate(['team_id' => $teamId, 'message_hash' => 'filtros-b-'.$r, 'from_email' => "ana.{$r}@ficticio.test", 'from_name' => null,
+            'subject' => 'Sin adjunto', 'status' => 'entrada', 'category' => 'consulta', 'is_auto' => false, 'assigned_to' => $staff->getKey(),
+            'created_at' => Carbon::parse('2026-01-20 23:30', 'Europe/Madrid')->utc()]);
+        $mine = fn ($c): array => $c->instance()->getTableRecords()->pluck('from_email')->filter(fn ($e) => str_contains((string) $e, ".{$r}@"))->values()->all();
+        $inbox = fn () => Livewire::withQueryParams(['bandeja' => 'entrada'])->test(InboundMailInbox::class)->set('tableFilters.from_email.values', [$zoe->from_email, $ana->from_email]);
+        $byName = $inbox()->call('sortTable', 'from_email', 'asc');
+        $this->check('gestor de correo: filtro por remitente y orden por nombre (sin distinguir mayúsculas)', $mine($byName) === [$ana->from_email, $zoe->from_email], json_encode($mine($byName)));
+        $this->check('…orden por nombre al revés', $mine($inbox()->call('sortTable', 'from_email', 'desc')) === [$zoe->from_email, $ana->from_email]);
+        $this->check('…filtro de fechas (el último día entero, hora de Madrid)', $mine($inbox()->set('tableFilters.fecha.desde', '2026-01-15')->set('tableFilters.fecha.hasta', '2026-01-20')) === [$ana->from_email]
+            && $mine($inbox()->set('tableFilters.fecha.hasta', '2026-01-10')) === [$zoe->from_email]);
+        $this->check('…filtros «con adjuntos» y «sin asignar»', $mine($inbox()->set('tableFilters.adjuntos.value', true)) === [$zoe->from_email]
+            && $mine($inbox()->set('tableFilters.adjuntos.value', false)) === [$ana->from_email] && $mine($inbox()->set('tableFilters.assigned_to.value', 'sin')) === [$zoe->from_email]);
+        $this->check('…filtro «Sin responder»', count($mine($inbox()->set('tableFilters.respondido.value', false))) === 2 && $mine($inbox()->set('tableFilters.respondido.value', true)) === []);
     }
 
     /**

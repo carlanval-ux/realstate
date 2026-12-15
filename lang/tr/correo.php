@@ -35,6 +35,8 @@ return [
         'ayuda' => ':desde adresinden orijinal e-posta ve ekleriyle gönderilir. Bu e-postaya kaydedilir (yanıt sayılmaz).',
         'cabecera' => 'İletilen mesaj', 'etiqueta' => 'İletildi',
     ],
+    'filtro' => ['desde' => 'Alındığı tarih (başlangıç)', 'hasta' => 'Alındığı tarih (bitiş)', 'sin_asignar' => 'Atanmamış', 'respondido' => 'Yanıt', 'todos' => 'Tümü',
+        'con_respuesta' => 'Yanıtlananlar', 'sin_respuesta' => 'Yanıtlanmayanlar', 'con_adjuntos' => 'Ekli', 'sin_adjuntos' => 'Eksiz'],
     'destinatario' => [
         'ayuda' => 'GHL\'de (müşteriler ve tedarikçiler), paneldeki kişilerde ve iş ortaklarında ve bize daha önce yazanlarda ad veya e-posta ile arayın; ya da tam adresi yazın.',
         'buscar' => 'Bir ad veya e-posta yazın…', 'sin_resultados' => 'Bu ad veya e-postayla kimse yok. Kullanmak için tam adresi yazın.',

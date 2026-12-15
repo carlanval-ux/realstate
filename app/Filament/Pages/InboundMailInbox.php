@@ -17,6 +17,7 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\RichEditor;
@@ -36,9 +37,12 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\HtmlString;
@@ -148,20 +152,22 @@ final class InboundMailInbox extends Page implements HasTable
 
         return $table
             ->query(self::trayQuery($this->tray(), $teamId)->with('assignee:id,name')->withCount('replies'))
-            ->defaultSort('id', 'desc')
+            ->defaultSort('created_at', 'desc')->persistSortInSession()->paginated([25, 50, 100])
+            ->filtersLayout(FiltersLayout::AboveContentCollapsible)->filtersFormColumns(4)->deferFilters(false)
             ->emptyStateHeading(__('correo.vacio'))
             ->columns([
                 TextColumn::make('created_at')->label(__('correo.campo.recibido'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->sortable(),
                 TextColumn::make('from_email')->label(__('correo.campo.de'))->state(fn (InboundMail $record) => $record->from_name ?: $record->from_email)
-                    ->description(fn (InboundMail $record) => $record->from_name ? $record->from_email : null)->wrap()->searchable(['from_email', 'from_name']),
-                TextColumn::make('subject')->label(__('correo.campo.asunto'))->limit(90)->wrap()->searchable()
+                    ->description(fn (InboundMail $record) => $record->from_name ? $record->from_email : null)->wrap()->searchable(['from_email', 'from_name'])
+                    ->sortable(query: fn (Builder $query, string $direction) => $query->orderByRaw("lower(coalesce(nullif(from_name, ''), from_email)) ".($direction === 'asc' ? 'asc' : 'desc'))),
+                TextColumn::make('subject')->label(__('correo.campo.asunto'))->limit(90)->wrap()->searchable()->sortable()
                     ->description(fn (InboundMail $record) => trim(($record->attachments ? '📎 '.count($record->attachments).'  ' : '')
                         .($record->replies_count > 0 ? '↩ '.trans_choice('correo.respondido', $record->replies_count, ['n' => $record->replies_count]) : '')) ?: null),
                 TextColumn::make('assigned_to')->label(__('correo.campo.asignado'))->state(fn (InboundMail $record) => $record->assignee?->name ?? '—')
                     ->description(fn (InboundMail $record) => $record->assignment_note ? Str::limit($record->assignment_note, 60) : null)->wrap(),
                 TextColumn::make('category')->label(__('correo.campo.categoria'))->badge()
                     ->state(fn (InboundMail $record) => $record->category ? $record->categoryLabel() : ($record->suggested_category ? __('correo.sugerido', ['c' => $record->categoryLabel($record->suggested_category)]) : '—'))
-                    ->color(fn (InboundMail $record) => $record->category ? 'primary' : 'warning')
+                    ->color(fn (InboundMail $record) => $record->category ? 'primary' : 'warning')->sortable(['category', 'suggested_category'])
                     ->description(fn (InboundMail $record) => $record->areaLabel($record->area ?? $record->suggested_area)),
                 TextColumn::make('method')->label(__('correo.campo.como'))
                     ->state(fn (InboundMail $record) => $record->method ? __('correo.metodo.'.$record->method).($record->confidence !== null ? ' · '.round($record->confidence * 100).' %' : '') : '—')
@@ -170,6 +176,32 @@ final class InboundMailInbox extends Page implements HasTable
                     ->description(fn (InboundMail $record) => __('correo.papelera.se_borra', ['fecha' => $record->trashed_at?->copy()->addDays(InboundMails::TRASH_DAYS)->timezone('Europe/Madrid')->format('d/m/Y')])),
             ])
             ->filters([
+                Filter::make('fecha')->columnSpan(2)->columns(2)
+                    ->schema([DatePicker::make('desde')->label(__('correo.filtro.desde')), DatePicker::make('hasta')->label(__('correo.filtro.hasta'))])
+                    ->query(fn (Builder $query, array $data) => $query
+                        ->when($data['desde'] ?? null, fn ($q, $d) => $q->where('created_at', '>=', Carbon::parse($d, 'Europe/Madrid')->startOfDay()->utc()))
+                        ->when($data['hasta'] ?? null, fn ($q, $d) => $q->where('created_at', '<=', Carbon::parse($d, 'Europe/Madrid')->endOfDay()->utc())))
+                    ->indicateUsing(fn (array $data): array => array_values(array_filter([
+                        filled($data['desde'] ?? null) ? __('correo.filtro.desde').' '.Carbon::parse($data['desde'])->format('d/m/Y') : null,
+                        filled($data['hasta'] ?? null) ? __('correo.filtro.hasta').' '.Carbon::parse($data['hasta'])->format('d/m/Y') : null,
+                    ]))),
+                SelectFilter::make('from_email')->label(__('correo.campo.de'))->multiple()->searchable()
+                    ->getSearchResultsUsing(fn (string $search): array => self::senders($teamId, $search))
+                    ->getOptionLabelsUsing(fn (array $values): array => self::senders($teamId, values: $values)),
+                SelectFilter::make('assigned_to')->label(__('correo.campo.asignado'))->visible($all)
+                    ->options(fn (): array => ['sin' => __('correo.filtro.sin_asignar')] + InboundMailAccess::assignableUsers($teamId))
+                    ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
+                        null, '' => $query,
+                        'sin' => $query->whereNull('assigned_to'),
+                        default => $query->where('assigned_to', (int) $data['value']),
+                    }),
+                TernaryFilter::make('respondido')->label(__('correo.filtro.respondido'))->placeholder(__('correo.filtro.todos'))
+                    ->trueLabel(__('correo.filtro.con_respuesta'))->falseLabel(__('correo.filtro.sin_respuesta'))
+                    ->queries(true: fn ($query) => $query->has('replies'), false: fn ($query) => $query->doesntHave('replies')),
+                TernaryFilter::make('adjuntos')->label(__('correo.campo.adjuntos'))->placeholder(__('correo.filtro.todos'))
+                    ->trueLabel(__('correo.filtro.con_adjuntos'))->falseLabel(__('correo.filtro.sin_adjuntos'))
+                    ->queries(true: fn ($query) => $query->whereNotNull('attachments')->where('attachments', '!=', '[]'),
+                        false: fn ($query) => $query->where(fn ($q) => $q->whereNull('attachments')->orWhere('attachments', '[]'))),
                 SelectFilter::make('category')->label(__('correo.campo.categoria'))->options($categories),
                 SelectFilter::make('area')->label(__('correo.campo.area'))->options($areas),
                 TernaryFilter::make('archived')->label(__('correo.archivo.filtro'))->placeholder(__('correo.archivo.ocultos'))
@@ -233,6 +265,20 @@ final class InboundMailInbox extends Page implements HasTable
             ]);
     }
 
+    /**
+     * Senders for the «De» filter, found as the person types (or the labels of those chosen): «Nombre <correo>».
+     *
+     * @param  list<string>|null  $values
+     * @return array<string, string>
+     */
+    private static function senders(int|string|null $teamId, ?string $search = null, ?array $values = null): array
+    {
+        return InboundMail::query()->where('team_id', $teamId)->whereNotNull('from_email')
+            ->when($values !== null, fn ($q) => $q->whereIn('from_email', $values))
+            ->when(filled($search), fn ($q) => $q->where(fn ($q) => $q->where('from_email', 'like', '%'.$search.'%')->orWhere('from_name', 'like', '%'.$search.'%')))
+            ->latest('id')->limit(200)->get(['from_email', 'from_name'])->unique('from_email')->take(50)
+            ->mapWithKeys(fn (InboundMail $m) => [$m->from_email => $m->from_name ? $m->from_name.' <'.$m->from_email.'>' : $m->from_email])->all();
+    }
     /**
      * The rest of a row's actions in one «⋮» menu, so the table fits without scrolling sideways (also on the «Resumen»
      * widget). No visibility of its own: a group gets no record (each action inside decides; an empty menu is hidden).
