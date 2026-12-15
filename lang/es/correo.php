@@ -87,6 +87,8 @@ return [
         'ayuda' => 'Se envía desde :desde con el correo original y sus adjuntos. Queda anotado en este correo (no cuenta como respuesta).',
         'cabecera' => 'Mensaje reenviado', 'etiqueta' => 'Reenviado',
     ],
+    'filtro' => ['desde' => 'Recibido desde', 'hasta' => 'Recibido hasta', 'sin_asignar' => 'Sin asignar', 'respondido' => 'Respuesta', 'todos' => 'Todos',
+        'con_respuesta' => 'Respondidos', 'sin_respuesta' => 'Sin responder', 'con_adjuntos' => 'Con adjuntos', 'sin_adjuntos' => 'Sin adjuntos'],
     'destinatario' => [
         'ayuda' => 'Busca por nombre o correo en GHL (clientes y proveedores), los contactos y colaboradores del panel y quien ya nos ha escrito; o escribe la dirección completa.',
         'buscar' => 'Escribe un nombre o un correo…', 'sin_resultados' => 'Nadie con ese nombre o correo. Escribe la dirección completa para usarla.',
@@ -100,11 +102,7 @@ return [
     'archivo' => ['filtro' => 'Archivados', 'ocultos' => 'Sin los archivados', 'solo' => 'Solo los archivados', 'todos' => 'Todos (también archivados)'],
     'papelera' => ['eliminado' => 'En la papelera desde', 'se_borra' => 'Se borra para siempre el :fecha',
         'confirmar' => 'Va a la papelera: desde allí puedes recuperarlo durante :dias días. Después se borra para siempre, con sus adjuntos.'],
-    'pie' => [
-        'titulo' => 'Pie de correo',
-        'ayuda' => 'Se añade ya puesto al final de cada respuesta y se puede cambiar en cada una. Si aún no lo has guardado, se propone uno con tu nombre y los datos de la empresa del panel: añade tu cargo y tu teléfono.',
-        'persona' => 'De quién', 'pie' => 'Pie', 'guardado' => 'Pie de correo guardado',
-    ],
+    'pie' => ['al_enviar' => 'Pie de correo de la empresa (se añade al enviar)'],
     'resumen' => [
         'titulo' => 'Correo pendiente de responder', 'contador' => 'Correos pendientes', 'ir' => 'Abrir la bandeja',
         'vacio' => 'No hay correos pendientes de responder', 'sin_asignar' => 'Sin asignar',

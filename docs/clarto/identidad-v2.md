@@ -35,7 +35,7 @@ y no está aquí.
 | Logotipos e isotipos (SVG) y PNG para correo | `public/brand/` |
 | Favicon (`favicon.svg`, `favicon.ico` 16/32/48, `favicon-32.png`), `apple-touch-icon.png`, iconos 192/512, `site.webmanifest` | `public/` |
 | Tema de los correos de aviso de Laravel (colores) y cabecera con logotipo | `resources/views/vendor/mail/html/` |
-| Pie de correo por defecto y datos de empresa | `App\InboundMail\MailSignature::defaultHtml`, `config/clarto.php` (`pie_correo`) |
+| Pie de correo (visual, con logotipo) y datos de empresa | `App\InboundMail\MailSignature::html`, `config/clarto.php` (`pie_correo`) |
 
 **Si cambia el logotipo**: se sustituyen los SVG de `public/brand/` (mismos nombres) y se regeneran los PNG
 (`clarto-solutions-correo.png`, `clarto-solutions-negativo-correo.png`, iconos y favicon). Los PDF leen los SVG en
@@ -63,19 +63,9 @@ desplegar las dos cosas juntas. El cambio toca `modules/real-estate-application`
 - **Correos**: avisos de Laravel (invitaciones, restablecer contraseña, documentación de empresa…) con logotipo y
   botón verde; correo de la valoración con la paleta v2.0 y el logotipo negativo; páginas públicas del informe y de
   solicitudes con la paleta v2.0.
-- **Pie de correo** (Correo entrante): ver [correo-entrante.md](correo-entrante.md). El nuevo pie por defecto mantiene
-  el texto de empresa guardado el 30/11/2026 y lo ordena como la firma del manual (nombre, CLARTO SOLUTIONS, lema,
-  actividad, «T. · E. · web», oficinas y aviso). Sin logotipo ni colores: el editor del panel y el saneado de HTML no
-  admiten estilos ni imágenes externas, y `tel:` no es un esquema permitido. **Los pies ya guardados no cambian.**
-  Para pasarlos al nuevo (decisión del propietario):
-
-  ```
-  php artisan clarto:pie-correo-v2 --equipo=1            # lista quién cambiaría
-  php artisan clarto:pie-correo-v2 --equipo=1 --aplicar  # los sustituye
-  ```
-
-  En staging, el 30/11/2026, los 6 pies del equipo 1 cambiarían (se añade el nombre de cada persona arriba y
-  «Tel.» pasa a «T.»).
+- **Pie de correo** (Correo entrante): ver [correo-entrante.md](correo-entrante.md). Desde el 16/12/2026 es el de empresa,
+  visual: barra naranja, logotipo CLARTO SOLUTIONS, lema, «Inmobiliario · Jurídico · Gestoría», «T. · E. · web» en azul,
+  oficinas y aviso; se añade al enviar (no en el editor).
 
 ## Pendiente o fuera de alcance
 

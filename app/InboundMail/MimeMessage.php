@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\InboundMail;
 
+use Illuminate\Support\Str;
+
 /**
  * Small RFC 822 / MIME reader for what triage needs: decoded headers, the text and HTML bodies (UTF-8) and the
  * attachments. Nested multiparts are walked; an attached message (message/rfc822) is kept as an .eml attachment.
@@ -17,7 +19,7 @@ final class MimeMessage
 
     public string $html = '';
 
-    /** @var list<array{name: string, type: string, content: string}> */
+    /** @var list<array{name: string, type: string, content: string, cid: ?string}> cid: Content-ID of an inline part (an image the HTML shows as «cid:…») */
     public array $attachments = [];
 
     public static function parse(string $raw): self
@@ -105,7 +107,9 @@ final class MimeMessage
             if ($type === 'message/delivery-status' || $type === 'message/disposition-notification') {
                 $this->text .= ($this->text === '' ? '' : "\n").self::utf8($content, 'UTF-8');
             }
-            $this->attachments[] = ['name' => self::safeName($name ?? ($type === 'message/rfc822' ? 'mensaje.eml' : 'adjunto')), 'type' => $type, 'content' => $content];
+            $cid = trim((string) ($headers['content-id'][0] ?? ''), ' <>');
+            $this->attachments[] = ['name' => self::safeName($name ?? ($type === 'message/rfc822' ? 'mensaje.eml' : (str_starts_with($type, 'image/') ? 'imagen.'.Str::after($type, '/') : 'adjunto'))),
+                'type' => $type, 'content' => $content, 'cid' => $cid !== '' ? Str::limit($cid, 250, '') : null];
 
             return;
         }

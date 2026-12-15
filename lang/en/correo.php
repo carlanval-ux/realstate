@@ -87,6 +87,8 @@ return [
         'ayuda' => 'Sent from :desde with the original message and its attachments. Logged on this message (it does not count as a reply).',
         'cabecera' => 'Forwarded message', 'etiqueta' => 'Forwarded',
     ],
+    'filtro' => ['desde' => 'Received from', 'hasta' => 'Received until', 'sin_asignar' => 'Unassigned', 'respondido' => 'Reply', 'todos' => 'All',
+        'con_respuesta' => 'Replied', 'sin_respuesta' => 'Not replied', 'con_adjuntos' => 'With attachments', 'sin_adjuntos' => 'Without attachments'],
     'destinatario' => [
         'ayuda' => 'Search by name or e-mail in GHL (clients and suppliers), the panel\'s contacts and collaborators and people who already wrote to us; or type the full address.',
         'buscar' => 'Type a name or an e-mail…', 'sin_resultados' => 'Nobody with that name or e-mail. Type the full address to use it.',
@@ -100,11 +102,7 @@ return [
     'archivo' => ['filtro' => 'Archived', 'ocultos' => 'Without archived', 'solo' => 'Archived only', 'todos' => 'All (archived too)'],
     'papelera' => ['eliminado' => 'In the trash since', 'se_borra' => 'Deleted for good on :fecha',
         'confirmar' => 'It goes to the trash: you can restore it from there for :dias days. After that it is deleted for good, with its attachments.'],
-    'pie' => [
-        'titulo' => 'E-mail signature',
-        'ayuda' => 'Added at the end of every reply, ready to send, and editable in each one. Until you save yours, one with your name and the company data of the panel is proposed: add your job title and phone.',
-        'persona' => 'Whose', 'pie' => 'Signature', 'guardado' => 'E-mail signature saved',
-    ],
+    'pie' => ['al_enviar' => 'Company e-mail signature (added when sending)'],
     'resumen' => [
         'titulo' => 'E-mail waiting for an answer', 'contador' => 'Pending e-mails', 'ir' => 'Open the inbox',
         'vacio' => 'No e-mails waiting for an answer', 'sin_asignar' => 'Unassigned',

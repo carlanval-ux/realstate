@@ -180,7 +180,7 @@ final class InboundMails
                 'subject' => Str::limit(trim((string) $msg->header('Subject')), 995), 'sent_at' => $date,
                 'in_reply_to' => $msg->header('In-Reply-To'), 'references' => $msg->header('References'),
                 'is_auto' => self::isAutomatic($msg, $email), 'text_body' => Str::limit(trim($msg->text), 200000),
-                'html_body' => $msg->html !== '' ? self::sanitize($msg->html) : null, 'status' => 'revisar',
+                'html_body' => $msg->html !== '' ? self::sanitize(self::cidToUrl($msg->html)) : null, 'status' => 'revisar',
             ]);
         } catch (UniqueConstraintViolationException) {
             return InboundMail::query()->where('team_id', $teamId)->where('message_hash', $hash)->firstOrFail();
@@ -193,7 +193,7 @@ final class InboundMails
             if ($path !== null) {
                 Storage::disk(InboundMail::DISK)->put($path, $a['content']);
             }
-            $files[] = ['name' => $a['name'], 'type' => $a['type'], 'size' => $size, 'path' => $path];
+            $files[] = ['name' => $a['name'], 'type' => $a['type'], 'size' => $size, 'path' => $path] + (filled($a['cid'] ?? null) ? ['cid' => $a['cid']] : []);
         }
         $mail->forceFill(['attachments' => $files ?: null])->save();
 
@@ -550,9 +550,9 @@ final class InboundMails
         $head = [__('correo.campo.de') => $mail->sender(), __('correo.campo.fecha') => ($mail->sent_at ?? $mail->created_at)?->timezone('Europe/Madrid')->format('d/m/Y H:i'),
             __('correo.campo.asunto') => (string) $mail->subject, __('correo.campo.para') => (string) $mail->to];
         $intro = '---------- '.__('correo.reenvio.cabecera').' ----------';
-        $text = ($note !== '' ? $note."\n\n" : '').$intro."\n".collect($head)->map(fn ($v, $k) => $k.': '.$v)->implode("\n")."\n\n".trim((string) $mail->text_body);
+        $text = ($note !== '' ? $note."\n\n" : '').MailSignature::text()."\n\n".$intro."\n".collect($head)->map(fn ($v, $k) => $k.': '.$v)->implode("\n")."\n\n".trim((string) $mail->text_body);
         $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.($note !== '' ? '<p>'.nl2br(e($note), false).'</p>' : '')
-            .'<p style="color:#666">'.e($intro).'<br>'.collect($head)->map(fn ($v, $k) => '<strong>'.e($k).':</strong> '.e((string) $v))->implode('<br>').'</p>'
+            .MailSignature::html().'<p style="color:#666;margin-top:24px">'.e($intro).'<br>'.collect($head)->map(fn ($v, $k) => '<strong>'.e($k).':</strong> '.e((string) $v))->implode('<br>').'</p>'
             .(filled($mail->html_body) ? self::sanitize((string) $mail->html_body) : '<p>'.nl2br(e(trim((string) $mail->text_body)), false).'</p>').'</div>';
         $files = array_values(array_filter((array) $mail->attachments, fn (array $a) => filled($a['path'] ?? null) && Storage::disk(InboundMail::DISK)->exists($a['path'])));
 
@@ -590,9 +590,9 @@ final class InboundMails
         $partyId = Communications::partyFor($teamId, null, $to);
         $party = $partyId !== null ? Party::query()->forTeam($teamId)->find($partyId) : null;
 
-        $c = Communications::send($teamId, $party, 'email', $to, $text, [
+        $c = Communications::send($teamId, $party, 'email', $to, $text."\n\n".MailSignature::text(), [
             'subject' => Str::limit(trim($subject) ?: __('correo.sin_asunto'), 240), 'user_id' => $user->getAuthIdentifier(), 'source' => 'correo',
-            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.'</div>', 'attachments' => $attachments,
+            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.MailSignature::html().'</div>', 'attachments' => $attachments,
         ]);
         throw_if($c->status === 'error', new RuntimeException(__('correo.error.envio', ['e' => (string) $c->error])));
 
@@ -614,9 +614,9 @@ final class InboundMails
         $party = $partyId !== null ? Party::query()->forTeam($mail->team_id)->find($partyId) : null;
         [$quoteText, $quoteHtml] = self::quote($mail);
 
-        $c = Communications::send($mail->team_id, $party, 'email', (string) $mail->from_email, $text."\n\n".$quoteText, [
+        $c = Communications::send($mail->team_id, $party, 'email', (string) $mail->from_email, $text."\n\n".MailSignature::text()."\n\n".$quoteText, [
             'subject' => self::replySubject($mail), 'user_id' => $user->getAuthIdentifier(), 'source' => 'correo', 'related' => $mail,
-            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.$quoteHtml.'</div>', 'attachments' => $attachments,
+            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.MailSignature::html().$quoteHtml.'</div>', 'attachments' => $attachments,
         ]);
         throw_if($c->status === 'error', new RuntimeException(__('correo.error.envio', ['e' => (string) $c->error])));
 
@@ -729,13 +729,21 @@ final class InboundMails
             || (bool) preg_match('/^\s*(le[ií]do|read|entregado|delivered|undeliverable|undelivered|no entregado|mail delivery failed|returned mail|delivery status notification|respuesta autom[aá]tica|automatic reply|auto(matic)?[- ]?reply|out of office|fuera de la oficina|ausente)\b/iu', (string) $msg->header('Subject'));
     }
 
+    /** Where an inline image («cid:…», often with «@») points once stored: the sanitizer drops «cid:» URLs, «.invalid» never resolves, and the viewer swaps it for the attachment. */
+    public const CID_URL = 'https://cid.invalid/';
+
+    private static function cidToUrl(string $html): string
+    {
+        return (string) preg_replace_callback('#(src\s*=\s*["\']?)cid:([^"\'\s>]+)#i', fn (array $m) => $m[1].self::CID_URL.rawurlencode(html_entity_decode($m[2])), $html);
+    }
     public static function sanitize(string $html): string
     {
         $config = (new HtmlSanitizerConfig())->allowSafeElements()->allowLinkSchemes(['https', 'http', 'mailto'])
-            ->allowMediaSchemes(['data', 'cid'])->allowRelativeMedias(false)->allowRelativeLinks(false)
+            ->allowMediaSchemes(['data', 'cid', 'https'])->allowRelativeMedias(false)->allowRelativeLinks(false)
             ->forceAttribute('a', 'rel', 'noopener noreferrer nofollow')->forceAttribute('a', 'target', '_blank')->withMaxInputLength(2_000_000);
 
-        return (new HtmlSanitizer($config))->sanitize($html);
+        // Images on the web stay (senders' footers, logos), except 1×1 / 0×0 «tracking pixels»; the viewer decides whether to load them.
+        return (string) preg_replace('#<img\b(?=[^>]*\b(?:width|height)\s*=\s*"?[01](?:px)?"?[\s/>])[^>]*>#i', '', (new HtmlSanitizer($config))->sanitize($html));
     }
 
     /** Days a message stays in the «Papelera» before it is deleted for good. */

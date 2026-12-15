@@ -74,36 +74,6 @@ final class ReplyRewriter
         return implode('', array_map(fn (string $b) => '<p>'.nl2br(e(trim($b)), false).'</p>', array_filter($blocks, fn (string $b) => trim($b) !== '')));
     }
 
-    /**
-     * The person's text without their «pie de correo» (the last lines, when they are the signature's).
-     *
-     * @return array{0: string, 1: bool} text, whether the signature was found (and removed)
-     */
-    public static function withoutSignature(string $text, string $signatureText): array
-    {
-        $lines = fn (string $s) => array_values(array_filter(array_map('trim', explode("\n", str_replace("\r\n", "\n", $s))), fn (string $l) => $l !== ''));
-        $all = $lines($text);
-        $sig = $lines($signatureText);
-        if ($sig !== [] && count($all) >= count($sig) && array_slice($all, -count($sig)) === $sig) {
-            return [self::cut($text, $sig), true];
-        }
-
-        return [trim($text), false];
-    }
-
-    /** $text up to the line where the signature's first line starts (searched from the end). @param list<string> $sig */
-    private static function cut(string $text, array $sig): string
-    {
-        $raw = explode("\n", str_replace("\r\n", "\n", $text));
-        for ($i = count($raw) - 1; $i >= 0; $i--) {
-            if (trim($raw[$i]) === $sig[0] && array_values(array_filter(array_map('trim', array_slice($raw, $i)), fn (string $l) => $l !== '')) === $sig) {
-                return trim(implode("\n", array_slice($raw, 0, $i)));
-            }
-        }
-
-        return trim($text);
-    }
-
     /** Personal identifiers → [dato N] (same patterns as the assistant's Text::mask); $values maps them back. @param array<string, string> $values */
     private static function mask(string $text, array &$values): string
     {
