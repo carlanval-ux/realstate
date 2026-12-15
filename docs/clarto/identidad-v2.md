@@ -63,9 +63,9 @@ desplegar las dos cosas juntas. El cambio toca `modules/real-estate-application`
 - **Correos**: avisos de Laravel (invitaciones, restablecer contraseña, documentación de empresa…) con logotipo y
   botón verde; correo de la valoración con la paleta v2.0 y el logotipo negativo; páginas públicas del informe y de
   solicitudes con la paleta v2.0.
-- **Pie de correo** (Correo entrante): ver [correo-entrante.md](correo-entrante.md). Desde el 16/12/2026 es visual:
-  nombre en verde, línea personal, barra naranja, logotipo CLARTO SOLUTIONS, lema, «T. · E. · web» en azul, oficinas y
-  aviso; se añade al enviar (no en el editor).
+- **Pie de correo** (Correo entrante): ver [correo-entrante.md](correo-entrante.md). Desde el 16/12/2026 es el de empresa,
+  visual: barra naranja, logotipo CLARTO SOLUTIONS, lema, «Inmobiliario · Jurídico · Gestoría», «T. · E. · web» en azul,
+  oficinas y aviso; se añade al enviar (no en el editor).
 
 ## Pendiente o fuera de alcance
 

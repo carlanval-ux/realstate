@@ -496,24 +496,15 @@ final class TestInboundMail extends Command
             && ! InboundMailAccess::canView($lawyer, $teamId) && InboundMailAccess::canReadMail($lawyer, $new) && InboundMailAccess::canReply($lawyer, $new) && InboundMailAccess::canAssign($lawyer, $new)
             && ! InboundMailAccess::canReadMail($lawyer, $amb) && $this->get(route('clarto.correo.adjunto', ['mail' => $amb->getKey(), 'index' => 0], false), $lawyer) === 404);
 
-        // «Pie de correo»: a default from the panel's data until saved; the administrator edits the lawyer's from the panel.
-        $default = MailSignature::html($lawyer, $teamId);
-        $this->check('pie de correo visual: nombre, logotipo de CLARTO SOLUTIONS, barra naranja y datos de empresa (sin guardar nada)', str_contains($default, e($lawyer->name))
-            && str_contains($default, asset('brand/clarto-solutions-correo.png')) && str_contains($default, '#EF6500') && str_contains($default, 'mailto:')
-            && MailSignature::line($lawyer, $teamId) === '' && MailSignature::query()->where('user_id', $lawyer->getKey())->doesntExist(), $default);
-        MailSignature::query()->create(['team_id' => $teamId, 'user_id' => $lawyer->getKey(), 'html' => '<p>--<br><strong>CLARTO SOLUTIONS</strong></p>']);
-        $this->check('…un pie guardado antes en HTML cuenta como sin línea personal', MailSignature::line($lawyer, $teamId) === '');
+        // «Pie de correo»: the company's (info@ is a generic mailbox), visual, the same for everyone.
+        $default = MailSignature::html();
+        $this->check('pie de correo de empresa: logotipo de CLARTO SOLUTIONS, barra naranja, «Inmobiliario · Jurídico · Gestoría», sin nombre de persona', str_contains($default, asset('brand/clarto-solutions-correo.png'))
+            && str_contains($default, '#EF6500') && str_contains($default, 'mailto:') && str_contains($default, e('Inmobiliario · Jurídico · Gestoría'))
+            && ! str_contains($default, e($lawyer->name)) && ! str_contains($default, e($staff->name)), $default);
         Auth::login($staff);
         Filament::setCurrentPanel('admin');
         Filament::setTenant($team, isQuiet: true);
         $admin = Livewire::withQueryParams(['bandeja' => 'entrada'])->test(InboundMailInbox::class);
-        $admin->mountAction('signature')->set('mountedActions.0.data.user_id', $lawyer->getKey())
-            ->set('mountedActions.0.data.line', 'Área de Extranjería · Tel. 600 000 000<script>alert(1)</script>')->call('callMountedAction');
-        $saved = MailSignature::line($lawyer, $teamId);
-        $this->check('el administrador edita la línea personal de otra persona desde el panel (guardada sin etiquetas)', $saved === 'Área de Extranjería · Tel. 600 000 000alert(1)'
-            && str_contains(MailSignature::html($lawyer, $teamId), 'Área de Extranjería'),
-            json_encode([$saved, $admin->instance()->getErrorBag()->all()]));
-        $this->check('quien no administra solo puede editar su propio pie', ! InboundMailAccess::canEditSignatures($lawyer, $teamId) && InboundMailAccess::canEditSignatures($staff, $teamId));
         // «Actualizar ahora»: reads the mailbox on demand; with a read already running it says so (lock held here, no IMAP contacted).
         $lock = Cache::lock('clarto:correo-sondeo', 30);
         $lock->get();
@@ -538,7 +529,7 @@ final class TestInboundMail extends Command
         // Same steps as Filament's callAction(), without its PHPUnit assertions (PHPUnit is not installed on the server).
         $page->mountAction(TestAction::make('reply')->table($new));
         $filled = json_encode($page->get('mountedActions.0.data.body'), JSON_UNESCAPED_UNICODE);
-        $this->check('al abrir «Responder» el editor está limpio: el pie se añade al enviar', ! str_contains((string) $filled, 'Área de Extranjería'), (string) $filled);
+        $this->check('al abrir «Responder» el editor está limpio: el pie se añade al enviar', ! str_contains((string) $filled, 'CLARTO SOLUTIONS'), (string) $filled);
         $page->set('mountedActions.0.data.body', '<p><strong>Soy la abogada</strong> que lleva tu caso:</p><ul><li>te llamo mañana</li></ul>'
             .'<table><tbody><tr><td>Cita</td><td>lunes</td></tr></tbody></table>')->call('callMountedAction');
         $mine = $new->replies()->latest('id')->first();
@@ -548,10 +539,10 @@ final class TestInboundMail extends Command
         $htmlPart = (string) $out?->getHtmlBody();
         $textPart = (string) $out?->getTextBody();
         $this->check('la respuesta sale en HTML (negrita, lista, tabla, pie y cita) y con su versión en texto', str_contains($htmlPart, '<strong>Soy la abogada</strong>')
-            && str_contains($htmlPart, '<li>') && str_contains($htmlPart, '<table') && str_contains($htmlPart, 'Área de Extranjería') && str_contains($htmlPart, '<blockquote')
+            && str_contains($htmlPart, '<li>') && str_contains($htmlPart, '<table') && str_contains($htmlPart, '<blockquote')
             && str_contains($htmlPart, 'brand/clarto-solutions-correo.png') && strpos($htmlPart, 'clarto-solutions-correo.png') < strpos($htmlPart, '<blockquote')
             && ! preg_match('#</?(p|strong|li|ul|table|td|br)\b#i', $textPart) && str_contains($textPart, 'Soy la abogada') && str_contains($textPart, '- te llamo mañana')
-            && str_contains($textPart, 'Tel. 600 000 000') && str_contains($textPart, '> Hola, necesito la renovación')
+            && str_contains($textPart, 'CLARTO SOLUTIONS') && str_contains($textPart, '> Hola, necesito la renovación')
             && trim(str_replace("\r\n", "\n", $textPart)) === trim((string) $mine?->body), $htmlPart.' ||| '.$textPart);
         Auth::logout();
 
@@ -682,7 +673,7 @@ final class TestInboundMail extends Command
         $out = $sent()->slice($n)->first(fn (Email $m) => $to($m) === "comercial@proveedor-{$tag}.example");
         $this->check('…y al pulsar «Enviar respuesta» sale la versión elegida, con el original citado', $out !== null && str_contains((string) $out->getTextBody(), 'Gracias por escribirnos')
             && str_contains((string) $out->getTextBody(), '600 111 222') && str_contains((string) $out->getTextBody(), '> Le enviamos nuestra tarifa')
-            && substr_count((string) $out->getHtmlBody(), 'clarto-solutions-correo.png') === 1 && str_contains((string) $out->getTextBody(), $staff->name) && str_contains((string) $out->getTextBody(), 'CLARTO SOLUTIONS'), (string) $out?->getTextBody());
+            && substr_count((string) $out->getHtmlBody(), 'clarto-solutions-correo.png') === 1 && str_contains((string) $out->getTextBody(), 'Inmobiliario · Jurídico · Gestoría'), (string) $out?->getTextBody());
 
         // Without AI: clear warning, the text stays.
         $ai = AiSetting::current();

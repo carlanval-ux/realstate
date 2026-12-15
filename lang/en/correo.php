@@ -102,13 +102,7 @@ return [
     'archivo' => ['filtro' => 'Archived', 'ocultos' => 'Without archived', 'solo' => 'Archived only', 'todos' => 'All (archived too)'],
     'papelera' => ['eliminado' => 'In the trash since', 'se_borra' => 'Deleted for good on :fecha',
         'confirmar' => 'It goes to the trash: you can restore it from there for :dias days. After that it is deleted for good, with its attachments.'],
-    'pie' => [
-        'titulo' => 'E-mail signature',
-        'ayuda' => 'Added when each reply, new e-mail or forward is sent, with the CLARTO SOLUTIONS logo, your name and the company details. Here you only choose your own line.',
-        'linea' => 'Your own line (optional)', 'linea_ayuda' => 'For example: Lawyer · Immigration · 600 000 000. It goes under your name.',
-        'al_enviar' => 'E-mail signature (added when sending)',
-        'persona' => 'Whose', 'pie' => 'Signature', 'guardado' => 'E-mail signature saved',
-    ],
+    'pie' => ['al_enviar' => 'Company e-mail signature (added when sending)'],
     'resumen' => [
         'titulo' => 'E-mail waiting for an answer', 'contador' => 'Pending e-mails', 'ir' => 'Open the inbox',
         'vacio' => 'No e-mails waiting for an answer', 'sin_asignar' => 'Unassigned',

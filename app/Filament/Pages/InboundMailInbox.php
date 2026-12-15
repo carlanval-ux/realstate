@@ -121,7 +121,6 @@ final class InboundMailInbox extends Page implements HasTable
                 Notification::make()->title(__('correo.sondeo.'.$r['estado'], ['n' => $r['nuevos'] ?? 0, 'e' => $r['error'] ?? '']))
                     ->status(in_array($r['estado'], ['ok', 'en_curso'], true) ? 'success' : 'warning')->send();
             });
-        $actions[] = self::signatureAction($teamId);
         if ($all) {
             $actions[] = Action::make('settings')->label(__('correo.ajustes.titulo'))->icon('heroicon-m-cog-6-tooth')->color('gray')->url(InboundMailSettingsPage::getUrl());
         }
@@ -319,7 +318,7 @@ final class InboundMailInbox extends Page implements HasTable
                 self::recipientField(__('correo.nuevo.para'), $teamId),
                 TextInput::make('subject')->label(__('correo.campo.asunto'))->required()->maxLength(240),
                 self::editor('body')->label(__('correo.nuevo.texto'))->required()->hintAction(self::rewriteAction(null, $teamId)),
-                self::signaturePreview($teamId),
+                self::signaturePreview(),
                 self::attachField(),
             ])
             ->action(fn (array $data) => self::attempt(fn () => InboundMails::compose($teamId, auth()->user(), (string) $data['to'], (string) $data['subject'], (string) $data['body'],
@@ -336,7 +335,7 @@ final class InboundMailInbox extends Page implements HasTable
             ->modalSubmitActionLabel(__('correo.accion.enviar'))->modalWidth('4xl')
             ->schema(fn (InboundMail $record): array => [
                 self::editor('body')->label(__('correo.campo.respuesta'))->required()->helperText(__('correo.respuesta.cita_ayuda'))->hintAction(self::rewriteAction($record, $record->team_id)),
-                self::signaturePreview($record->team_id),
+                self::signaturePreview(),
                 self::attachField(),
                 Section::make(__('correo.respuesta.original'))->schema([Html::make(self::original($record))])->collapsible()->compact(),
             ])
@@ -393,7 +392,7 @@ final class InboundMailInbox extends Page implements HasTable
             ->schema(fn (InboundMail $record): array => [
                 self::recipientField(__('correo.reenvio.para'), $record->team_id),
                 Textarea::make('note')->label(__('correo.reenvio.nota'))->rows(3)->maxLength(5000),
-                self::signaturePreview($record->team_id),
+                self::signaturePreview(),
                 self::attachField()->label(__('correo.adjuntar.mas')),
                 Section::make(__('correo.respuesta.original'))->schema([Html::make(self::original($record))])->collapsible()->compact(),
             ])
@@ -486,37 +485,16 @@ final class InboundMailInbox extends Page implements HasTable
             ->action(fn (InboundMail $record, array $data) => self::attempt(fn () => InboundMails::assign($record, User::query()->findOrFail((int) $data['user_id']), auth()->user(), $data['note'] ?? null), __('correo.aviso.asignado')));
     }
 
-    /** «Pie de correo»: one's own; team administrators can also edit anyone's on the team. */
-    private static function signatureAction(int|string $teamId): Action
+    /** The company footer the message will carry, folded under the editor (added when sending, not written in the editor). */
+    private static function signaturePreview(): Section
     {
-        $admin = InboundMailAccess::canEditSignatures(auth()->user(), $teamId);
-
-        return Action::make('signature')->label(__('correo.pie.titulo'))->icon('heroicon-m-pencil-square')->color('gray')
-            ->modalHeading(__('correo.pie.titulo'))->modalDescription(__('correo.pie.ayuda'))->modalWidth('3xl')
-            ->fillForm(fn (): array => ['user_id' => auth()->id(), 'line' => MailSignature::line(auth()->user(), $teamId)])
-            ->schema([
-                Select::make('user_id')->label(__('correo.pie.persona'))->options(fn () => InboundMailAccess::assignableUsers($teamId))->visible($admin)->required($admin)->live()
-                    ->afterStateUpdated(fn ($state, Set $set) => $set('line', ($u = User::query()->find($state)) ? MailSignature::line($u, $teamId) : '')),
-                TextInput::make('line')->label(__('correo.pie.linea'))->helperText(__('correo.pie.linea_ayuda'))->maxLength(300)->live(debounce: 600),
-                Html::make(fn (Get $get) => self::signatureCard(($admin && ($u = User::query()->find($get('user_id')))) ? $u : auth()->user(), $teamId, (string) $get('line'))),
-            ])
-            ->action(fn (array $data) => self::attempt(function () use ($data, $teamId, $admin): void {
-                $target = $admin && filled($data['user_id'] ?? null) ? User::query()->findOrFail((int) $data['user_id']) : auth()->user();
-                throw_unless(InboundMailAccess::isTeamStaff($target, $teamId), new \RuntimeException(__('correo.error.no_es_del_equipo')));
-                MailSignature::store($target, $teamId, $data['line'] ?? null);
-            }, __('correo.pie.guardado')));
-    }
-
-    /** The footer the message will carry, folded under the editor (it is added when sending, not written in the editor). */
-    private static function signaturePreview(int|string $teamId): Section
-    {
-        return Section::make(__('correo.pie.al_enviar'))->schema([Html::make(fn () => self::signatureCard(auth()->user(), $teamId))])->collapsible()->collapsed()->compact();
+        return Section::make(__('correo.pie.al_enviar'))->schema([Html::make(fn () => self::signatureCard())])->collapsible()->collapsed()->compact();
     }
 
     /** On white, as the recipient sees it (the panel may be in dark mode). */
-    private static function signatureCard(User $user, int|string $teamId, ?string $line = null): HtmlString
+    private static function signatureCard(): HtmlString
     {
-        return new HtmlString('<div style="background:#fff;padding:4px 16px 16px;border-radius:.5rem;overflow-x:auto">'.MailSignature::html($user, $teamId, $line).'</div>');
+        return new HtmlString('<div style="background:#fff;padding:4px 16px 16px;border-radius:.5rem;overflow-x:auto">'.MailSignature::html().'</div>');
     }
 
     /** Word-like editor: bold, italic, lists, links, tables (no file attachments). */

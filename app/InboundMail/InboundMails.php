@@ -550,9 +550,9 @@ final class InboundMails
         $head = [__('correo.campo.de') => $mail->sender(), __('correo.campo.fecha') => ($mail->sent_at ?? $mail->created_at)?->timezone('Europe/Madrid')->format('d/m/Y H:i'),
             __('correo.campo.asunto') => (string) $mail->subject, __('correo.campo.para') => (string) $mail->to];
         $intro = '---------- '.__('correo.reenvio.cabecera').' ----------';
-        $text = ($note !== '' ? $note."\n\n" : '').MailSignature::text($user, $mail->team_id)."\n\n".$intro."\n".collect($head)->map(fn ($v, $k) => $k.': '.$v)->implode("\n")."\n\n".trim((string) $mail->text_body);
+        $text = ($note !== '' ? $note."\n\n" : '').MailSignature::text()."\n\n".$intro."\n".collect($head)->map(fn ($v, $k) => $k.': '.$v)->implode("\n")."\n\n".trim((string) $mail->text_body);
         $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.($note !== '' ? '<p>'.nl2br(e($note), false).'</p>' : '')
-            .MailSignature::html($user, $mail->team_id).'<p style="color:#666;margin-top:24px">'.e($intro).'<br>'.collect($head)->map(fn ($v, $k) => '<strong>'.e($k).':</strong> '.e((string) $v))->implode('<br>').'</p>'
+            .MailSignature::html().'<p style="color:#666;margin-top:24px">'.e($intro).'<br>'.collect($head)->map(fn ($v, $k) => '<strong>'.e($k).':</strong> '.e((string) $v))->implode('<br>').'</p>'
             .(filled($mail->html_body) ? self::sanitize((string) $mail->html_body) : '<p>'.nl2br(e(trim((string) $mail->text_body)), false).'</p>').'</div>';
         $files = array_values(array_filter((array) $mail->attachments, fn (array $a) => filled($a['path'] ?? null) && Storage::disk(InboundMail::DISK)->exists($a['path'])));
 
@@ -590,9 +590,9 @@ final class InboundMails
         $partyId = Communications::partyFor($teamId, null, $to);
         $party = $partyId !== null ? Party::query()->forTeam($teamId)->find($partyId) : null;
 
-        $c = Communications::send($teamId, $party, 'email', $to, $text."\n\n".MailSignature::text($user, $teamId), [
+        $c = Communications::send($teamId, $party, 'email', $to, $text."\n\n".MailSignature::text(), [
             'subject' => Str::limit(trim($subject) ?: __('correo.sin_asunto'), 240), 'user_id' => $user->getAuthIdentifier(), 'source' => 'correo',
-            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.MailSignature::html($user, $teamId).'</div>', 'attachments' => $attachments,
+            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.MailSignature::html().'</div>', 'attachments' => $attachments,
         ]);
         throw_if($c->status === 'error', new RuntimeException(__('correo.error.envio', ['e' => (string) $c->error])));
 
@@ -614,9 +614,9 @@ final class InboundMails
         $party = $partyId !== null ? Party::query()->forTeam($mail->team_id)->find($partyId) : null;
         [$quoteText, $quoteHtml] = self::quote($mail);
 
-        $c = Communications::send($mail->team_id, $party, 'email', (string) $mail->from_email, $text."\n\n".MailSignature::text($user, $mail->team_id)."\n\n".$quoteText, [
+        $c = Communications::send($mail->team_id, $party, 'email', (string) $mail->from_email, $text."\n\n".MailSignature::text()."\n\n".$quoteText, [
             'subject' => self::replySubject($mail), 'user_id' => $user->getAuthIdentifier(), 'source' => 'correo', 'related' => $mail,
-            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.MailSignature::html($user, $mail->team_id).$quoteHtml.'</div>', 'attachments' => $attachments,
+            'html' => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">'.$html.MailSignature::html().$quoteHtml.'</div>', 'attachments' => $attachments,
         ]);
         throw_if($c->status === 'error', new RuntimeException(__('correo.error.envio', ['e' => (string) $c->error])));
 

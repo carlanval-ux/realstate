@@ -82,13 +82,12 @@ Resumen es del módulo real-estate-application: se añade con un render hook des
   `<clarto-com-{id}@…>`. Queda registrada como comunicación de ese correo (se ve en «Ver», con autor, fecha y estado)
   y, si el remitente es un contacto de la empresa, en su cronología. Si el SMTP falla, se avisa y queda «error».
   El correo sale en HTML (el contenido del editor, saneado) y con su versión en texto plano.
-- **Pie de correo** (16/12/2026): **visual**, con el logotipo de CLARTO SOLUTIONS (`public/brand/clarto-solutions-correo.png`,
-  enlazado desde el panel), barra naranja y colores v2.0. No va en el editor (su saneado quitaría imagen y estilos):
-  se **añade al enviar** respuestas, correos nuevos y reenvíos, en HTML y en texto, y se ve plegado bajo el editor
-  («Pie de correo (se añade al enviar)»). Lleva el nombre de la persona, su **línea personal** opcional (cargo, móvil:
-  lo único que se guarda por persona, botón «Pie de correo») y el bloque de empresa de `config/clarto.php`
-  (`pie_correo`, `empresa.telefono`/`correo`). Los administradores pueden editar la línea de cualquiera del equipo.
-  Los pies guardados antes en HTML (solo datos de empresa) cuentan como sin línea. Ver [identidad-v2.md](identidad-v2.md).
+- **Pie de correo** (16/12/2026): el **de la empresa** (info@ es un buzón genérico: sin nombre de persona), **visual**,
+  con el logotipo de CLARTO SOLUTIONS (`public/brand/clarto-solutions-correo.png`, enlazado desde el panel), barra
+  naranja y colores v2.0; lema y actividad «Inmobiliario · Jurídico · Gestoría» (como en las redes), «T. · E. · web»,
+  oficinas y aviso, de `config/clarto.php` (`pie_correo`). No va en el editor (su saneado quitaría imagen y estilos):
+  se **añade al enviar** respuestas, correos nuevos y reenvíos, en HTML y en texto, y se ve plegado bajo el editor.
+  Ya no hay pie por persona (la tabla `clarto_mail_signatures` queda sin uso). Ver [identidad-v2.md](identidad-v2.md).
 - **Imágenes de los correos recibidos** (16/12/2026): las incrustadas («cid:», el logo del pie de muchos remitentes)
   se guardan con su Content-ID y el visor las pone en su sitio; las de la web se conservan y se cargan (sin
   `Referer`), salvo en publicidad y automáticos. Los píxeles de seguimiento de 1×1 se quitan al guardar. Los correos

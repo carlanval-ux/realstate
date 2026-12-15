@@ -102,13 +102,7 @@ return [
     'archivo' => ['filtro' => 'Archivados', 'ocultos' => 'Sin los archivados', 'solo' => 'Solo los archivados', 'todos' => 'Todos (también archivados)'],
     'papelera' => ['eliminado' => 'En la papelera desde', 'se_borra' => 'Se borra para siempre el :fecha',
         'confirmar' => 'Va a la papelera: desde allí puedes recuperarlo durante :dias días. Después se borra para siempre, con sus adjuntos.'],
-    'pie' => [
-        'titulo' => 'Pie de correo',
-        'ayuda' => 'Se añade al enviar cada respuesta, correo nuevo o reenvío, con el logotipo de CLARTO SOLUTIONS, tu nombre y los datos de la empresa. Aquí solo eliges tu línea personal.',
-        'linea' => 'Tu línea personal (opcional)', 'linea_ayuda' => 'Por ejemplo: Abogada · Extranjería · 600 000 000. Va debajo de tu nombre.',
-        'al_enviar' => 'Pie de correo (se añade al enviar)',
-        'persona' => 'De quién', 'pie' => 'Pie', 'guardado' => 'Pie de correo guardado',
-    ],
+    'pie' => ['al_enviar' => 'Pie de correo de la empresa (se añade al enviar)'],
     'resumen' => [
         'titulo' => 'Correo pendiente de responder', 'contador' => 'Correos pendientes', 'ir' => 'Abrir la bandeja',
         'vacio' => 'No hay correos pendientes de responder', 'sin_asignar' => 'Sin asignar',
