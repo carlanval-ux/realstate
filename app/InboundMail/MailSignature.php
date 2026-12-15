@@ -44,8 +44,9 @@ final class MailSignature
                 $contact,
             ])))
             .(filled($d['offices']) ? $row('padding:8px 0 0;font-size:11px;color:#777;line-height:1.45', $e($d['offices'])) : '')
-            .(filled($d['notice']) ? $row('padding:8px 0 0;font-size:10px;color:#999;line-height:1.4', $e($d['notice'])
-                .(filled($d['privacy']) ? ' <a href="'.$e($d['privacy']).'" style="color:#999">'.$e(Str::after($d['privacy'], '://')).'</a>.' : '')) : '')
+            .collect($d['notices'])->map(fn (string $text, string $title) => $row('padding:8px 0 0;font-size:10px;color:#999;line-height:1.4',
+                '<strong style="color:#888">'.$e($title).'</strong><br>'.$e($text)
+                .($title === array_key_last($d['notices']) && filled($d['privacy']) ? ' <a href="'.$e($d['privacy']).'" style="color:#999">'.$e(Str::after($d['privacy'], '://')).'</a>.' : '')))->implode('')
             .'</table>';
     }
 
@@ -54,11 +55,14 @@ final class MailSignature
     {
         $d = self::data();
 
+        $notices = collect($d['notices'])->map(fn (string $text, string $title) => $title.': '.$text
+            .($title === array_key_last($d['notices']) && filled($d['privacy']) ? ' '.$d['privacy'] : ''))->implode("\n\n");
+
         return implode("\n", array_filter(['--', trim($d['brand'].(filled($d['claim']) ? ' · '.$d['claim'] : '')), $d['activity'],
-            implode(' · ', array_filter([filled($d['phone']) ? 'T. '.$d['phone'] : null, $d['email'], $d['web']])), $d['offices']]));
+            implode(' · ', array_filter([filled($d['phone']) ? 'T. '.$d['phone'] : null, $d['email'], $d['web']])), $d['offices'], $notices !== '' ? "\n".$notices : null]));
     }
 
-    /** @return array{brand: string, claim: string, activity: string, phone: string, email: string, web: string, offices: string, notice: string, privacy: string} */
+    /** @return array{brand: string, claim: string, activity: string, phone: string, email: string, web: string, offices: string, notices: array<string, string>, privacy: string} */
     private static function data(): array
     {
         $site = rescue(fn () => app(\Liberu\Foundation\Settings\Settings\SiteSettings::class), null, report: false);
@@ -73,7 +77,7 @@ final class MailSignature
             'email' => $email,
             'web' => (string) ($pie['web'] ?? Str::after($email, '@')),
             'offices' => (string) ($pie['oficinas'] ?? ''),
-            'notice' => (string) ($pie['aviso'] ?? ''),
+            'notices' => array_filter(array_map('strval', (array) ($pie['avisos'] ?? []))),   // title => text: confidentiality, data protection
             'privacy' => (string) ($pie['privacidad'] ?? ''),
         ];
     }

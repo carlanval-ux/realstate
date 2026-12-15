@@ -41,8 +41,12 @@ return [
         'lema' => 'Lo complejo, claro.',
         'actividad' => 'Inmobiliario · Jurídico · Gestoría',
         'web' => 'clarto.es',
-        'oficinas' => "Valencia: C/ Garrigues, 15, piso 5, puerta 9, 46001 · Puerto de Sagunto: C/ San Pedro, 46, bajo, 46520 · Bellreguard: Av. d'Alacant, 185, 46713",
-        'aviso' => 'Este mensaje y sus anexos son confidenciales y van dirigidos exclusivamente a su destinatario. Si lo has recibido por error, avísanos respondiendo a este correo y bórralo. Información sobre protección de datos:',
+        'oficinas' => "Domicilio social: C/ Garrigues, 15, piso 5, puerta 9, 46001 Valencia · Sedes: Puerto de Sagunto, C/ San Pedro, 46, bajo, 46520 · Bellreguard, Av. d'Alacant, 185, 46713",
+        // Avisos legales (16/12/2026, texto del propietario adaptado a CLARTO SOLUTIONS, S.L.): confidencialidad y RGPD/LOPDGDD.
+        'avisos' => [
+            'Aviso de confidencialidad' => 'Este correo electrónico y, en su caso, sus archivos adjuntos contienen información confidencial dirigida exclusivamente a su destinatario o destinatarios. Queda prohibida su divulgación, copia o distribución a terceros sin la autorización previa, expresa y por escrito de su autor. Si lo has recibido por error, avísanos cuanto antes respondiendo a este correo y bórralo. Gracias.',
+            'Protección de datos personales' => 'En cumplimiento del Reglamento (UE) 2016/679 (RGPD) y de la Ley Orgánica 3/2018 (LOPDGDD), te informamos de que el responsable del tratamiento de los datos personales que nos facilites o puedas facilitar a CLARTO SOLUTIONS, S.L., a sus profesionales o a su personal es CLARTO SOLUTIONS, S.L., con CIF B32512428 y domicilio social y fiscal en C/ Garrigues, 15, piso 5, puerta 9, 46001 Valencia. Las finalidades del tratamiento pueden ser, según el caso: gestión de clientes y de encargos de servicios inmobiliarios, de asesoramiento y defensa jurídica y de gestoría; gestión económica, contable y fiscal; gestión de la página web y del blog; gestión de recursos humanos; y atención de los derechos y obligaciones del RGPD. Puedes ejercer tus derechos de acceso, rectificación, supresión, portabilidad, limitación y oposición escribiendo a info@clarto.es, y presentar una reclamación ante la Agencia Española de Protección de Datos (www.aepd.es). Más información:',
+        ],
         'privacidad' => 'https://clarto.es/privacidad',
     ],
 

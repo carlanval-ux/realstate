@@ -501,6 +501,10 @@ final class TestInboundMail extends Command
         $this->check('pie de correo de empresa: logotipo de CLARTO SOLUTIONS, barra naranja, «Inmobiliario · Jurídico · Gestoría», sin nombre de persona', str_contains($default, asset('brand/clarto-solutions-correo.png'))
             && str_contains($default, '#EF6500') && str_contains($default, 'mailto:') && str_contains($default, e('Inmobiliario · Jurídico · Gestoría'))
             && ! str_contains($default, e($lawyer->name)) && ! str_contains($default, e($staff->name)), $default);
+        $this->check('…con los avisos de confidencialidad y de protección de datos de CLARTO SOLUTIONS, S.L. (CIF, domicilio, derechos, AEPD), también en texto',
+            str_contains($default, 'Aviso de confidencialidad') && str_contains($default, 'CLARTO SOLUTIONS, S.L.') && str_contains($default, 'B32512428')
+            && str_contains($default, 'C/ Garrigues, 15, piso 5, puerta 9, 46001 Valencia') && str_contains($default, 'Agencia Española de Protección de Datos')
+            && str_contains($default, 'href="https://clarto.es/privacidad"') && str_contains(MailSignature::text(), 'B32512428') && str_contains(MailSignature::text(), 'https://clarto.es/privacidad'), $default);
         Auth::login($staff);
         Filament::setCurrentPanel('admin');
         Filament::setTenant($team, isQuiet: true);
