@@ -87,6 +87,11 @@ return [
         'ayuda' => 'Se envía desde :desde con el correo original y sus adjuntos. Queda anotado en este correo (no cuenta como respuesta).',
         'cabecera' => 'Mensaje reenviado', 'etiqueta' => 'Reenviado',
     ],
+    'destinatario' => [
+        'ayuda' => 'Busca por nombre o correo en GHL (clientes y proveedores), los contactos y colaboradores del panel y quien ya nos ha escrito; o escribe la dirección completa.',
+        'buscar' => 'Escribe un nombre o un correo…', 'sin_resultados' => 'Nadie con ese nombre o correo. Escribe la dirección completa para usarla.',
+        'ghl' => 'GHL', 'contacto' => 'contacto', 'colaborador' => 'colaborador', 'escribio' => 'nos ha escrito', 'escrita' => 'dirección escrita',
+    ],
     'nuevo' => [
         'boton' => 'Nuevo correo', 'para' => 'Para (correo electrónico)', 'texto' => 'Mensaje', 'enviar' => 'Enviar correo', 'enviado' => 'Correo enviado',
         'ayuda' => 'Se envía desde :desde con tu pie de correo. Queda en la cronología del contacto si esa dirección es de uno. Puedes escribir un borrador y pulsar «Volver a redactar con IA».',

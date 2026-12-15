@@ -87,6 +87,11 @@ return [
         'ayuda' => 'Sent from :desde with the original message and its attachments. Logged on this message (it does not count as a reply).',
         'cabecera' => 'Forwarded message', 'etiqueta' => 'Forwarded',
     ],
+    'destinatario' => [
+        'ayuda' => 'Search by name or e-mail in GHL (clients and suppliers), the panel\'s contacts and collaborators and people who already wrote to us; or type the full address.',
+        'buscar' => 'Type a name or an e-mail…', 'sin_resultados' => 'Nobody with that name or e-mail. Type the full address to use it.',
+        'ghl' => 'GHL', 'contacto' => 'contact', 'colaborador' => 'collaborator', 'escribio' => 'wrote to us', 'escrita' => 'typed address',
+    ],
     'nuevo' => [
         'boton' => 'New e-mail', 'para' => 'To (e-mail)', 'texto' => 'Message', 'enviar' => 'Send e-mail', 'enviado' => 'E-mail sent',
         'ayuda' => 'Sent from :desde with your e-mail footer. Logged on the contact\'s timeline when the address belongs to one. You can write a draft and press «Rewrite with AI».',
