@@ -268,6 +268,21 @@ final class TestValuations extends Command
             $this->api('POST', '/api/v1/valoraciones/solicitudes', $this->body(['rc' => null, 'direccion_confirmada' => 'x', 'municipio' => 'Gandia', 'tipo' => 'piso'], ['telefono' => null]))->getStatusCode() === 422
             && $this->api('POST', '/api/v1/valoraciones/solicitudes', $this->body(['rc' => null, 'direccion_confirmada' => 'x', 'municipio' => 'Gandia', 'tipo' => 'piso'], ['telefono' => '12345']))->getStatusCode() === 422
             && \App\WhatsApp\Phone::e164('+44 7700 900123') === '+447700900123');
+        $contract = $this->body(['rc' => null, 'direccion_confirmada' => 'Calle Mayor 1', 'municipio' => 'Gandia', 'municipio_ine' => '46131', 'tipo' => 'piso', 'superficie_construida_m2' => 80]);
+        $contract['idioma'] = 'ca';
+        $contract['consentimiento']['comercial'] = ['email' => true, 'whatsapp' => true, 'solicitud' => true, 'general' => true, 'texto_email' => 'Acepto correos', 'texto_whatsapp' => 'Acepto WhatsApp',
+            'texto_solicitud' => 'Acepto que tracten la meva sol·licitud', 'texto_general' => 'Acepto comunicaciones comerciales', 'version' => 'comercial-2026-12', 'fecha' => now()->toIso8601String()];
+        $accepted = $this->api('POST', '/api/v1/valoraciones/solicitudes', $contract);
+        $stored = ValuationRequest::query()->where('request_id', $contract['request_id'])->first();
+        $wrongLanguage = $contract;
+        $wrongLanguage['request_id'] = (string) Str::uuid();
+        $wrongLanguage['idioma'] = 'fr';
+        $this->check(self::SIM, 'contrato web 18/12: se guardan los consentimientos «solicitud» y «general» con sus textos y el idioma (es/ca/en/tr); otro idioma → 422',
+            in_array($accepted->getStatusCode(), [200, 201], true) && $stored !== null
+            && ($stored->consent['comercial']['solicitud'] ?? null) === true && ($stored->consent['comercial']['general'] ?? null) === true
+            && ($stored->consent['comercial']['texto_solicitud'] ?? null) === 'Acepto que tracten la meva sol·licitud' && ($stored->consent['comercial']['texto_general'] ?? null) === 'Acepto comunicaciones comerciales'
+            && ($stored->contact['idioma'] ?? null) === 'ca' && ($stored->property['municipio_ine'] ?? null) === '46131'
+            && $this->api('POST', '/api/v1/valoraciones/solicitudes', $wrongLanguage)->getStatusCode() === 422);
 
         // 2. Puerto de Sagunto: ambiguous address (26 flats) → the visitor picks one.
         $search = $this->json($this->api('GET', '/api/v1/valoraciones/catastro?'.http_build_query(['direccion' => 'C/ Castellón 2', 'municipio' => 'Puerto de Sagunto'])));

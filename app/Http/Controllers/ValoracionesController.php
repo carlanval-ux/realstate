@@ -79,6 +79,9 @@ final class ValoracionesController
     {
         $data = $request->validate(self::rules());
         $data['contacto']['telefono'] = \App\WhatsApp\Phone::e164((string) $data['contacto']['telefono']);
+        if (filled($data['idioma'] ?? null)) {
+            $data['contacto']['idioma'] = $data['idioma'];
+        }
         $existing = ValuationRequest::query()->where('request_id', $data['request_id'])->first();
         if ($existing === null && ($refusal = ClartoModules::refusal(self::MODULE)) !== null) {
             return response()->json(['message' => $refusal, 'estado' => 'desactivado'], 403);
@@ -318,11 +321,16 @@ final class ValoracionesController
             'consentimiento.comercial' => ['nullable', 'array'],
             'consentimiento.comercial.email' => ['nullable', 'boolean'],
             'consentimiento.comercial.whatsapp' => ['nullable', 'boolean'],
+            'consentimiento.comercial.solicitud' => ['nullable', 'boolean'],   // web contract 18/12/2026: kept as proof of what was accepted (RGPD)
+            'consentimiento.comercial.general' => ['nullable', 'boolean'],
             'consentimiento.comercial.version' => ['nullable', 'string', 'max:40'],
             'consentimiento.comercial.texto_email' => ['nullable', 'string', 'max:500'],
             'consentimiento.comercial.texto_whatsapp' => ['nullable', 'string', 'max:500'],
+            'consentimiento.comercial.texto_solicitud' => ['nullable', 'string', 'max:2000'],
+            'consentimiento.comercial.texto_general' => ['nullable', 'string', 'max:2000'],
             'consentimiento.comercial.fecha' => ['nullable', 'date'],
             'atribucion' => ['nullable', 'array'],
+            'idioma' => ['nullable', Rule::in(['es', 'ca', 'en', 'tr'])],   // language of the form, kept with the contact
         ];
     }
 }
