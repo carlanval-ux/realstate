@@ -44,6 +44,9 @@ return [
         'ibi' => 'Emlak vergisi makbuzu (IBI)',
         'licencia' => 'Lisans (turistik kiralama, inşaat…)',
         'comunidad' => 'Kat malikleri yönetimi',
+        'estudio_mercado' => 'Pazar araştırması (analiz)',
+        'informe_valoracion' => 'Değerleme raporu (analiz)',
+        'dosier_propietario' => 'Mülk sahibi dosyası (analiz)',
         'otro' => 'Diğer',
     ],
     'generated' => [
