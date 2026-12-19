@@ -49,6 +49,9 @@ return [
         'ibi' => 'Property tax receipt (IBI)',
         'licencia' => 'Licence (holiday let, works…)',
         'comunidad' => 'Owners’ association',
+        'estudio_mercado' => 'Market study (intelligence)',
+        'informe_valoracion' => 'Valuation report (intelligence)',
+        'dosier_propietario' => 'Owner dossier (intelligence)',
         'otro' => 'Other',
     ],
     'generated' => [
