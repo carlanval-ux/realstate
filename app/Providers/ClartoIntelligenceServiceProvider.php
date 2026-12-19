@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Filament\Intelligence\ComparablesPage;
+use App\Filament\Intelligence\IntelligenceScreens;
 use App\Filament\Intelligence\Prompts\AiInstructionsPage;
+use App\Filament\Intelligence\StudyResource;
 use App\Filament\Pages\ServiceProviders;
 use App\Intelligence\Data\Models\Retention;
 use App\Intelligence\Data\ProviderRegistry;
@@ -32,11 +35,14 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
 {
     /** @var list<class-string> panel pages (staff panel), filtered by class_exists */
     public const PAGES = [
+        ComparablesPage::class,      // block 4
         AiInstructionsPage::class,   // block 6
     ];
 
     /** @var list<class-string> panel resources, filtered by class_exists */
-    public const RESOURCES = [];
+    public const RESOURCES = [
+        StudyResource::class,
+    ];
 
     public function register(): void
     {
@@ -86,6 +92,7 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
         Sources::boot($this->app); // Block 2 (sources and history)
         // Block 3 (valuation and market engine):
         // Block 4 (screens and study flow):
+        IntelligenceScreens::boot();
         // Block 5 (documents and links):
         // Block 6 (AI): page in PAGES; flows in App\Intelligence\Ai\AiFlows (another block adds its own with AiFlows::define(...) here).
     }
