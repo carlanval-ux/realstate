@@ -3,7 +3,7 @@
 return [
     'modulo' => [
         'nombre' => 'Real estate intelligence',
-        'descripcion' => 'Market studies, valuations and investment analysis from the property record, with a single data engine that keeps the provenance and licence of every data point. Lystos is the priority provider. An internal team tool, separate from the website\'s free valuation.',
+        'descripcion' => 'Market studies, valuations and investment analysis from the property record, with a single data engine that keeps the provenance and licence of every data point. Only direct sources (official, our own and comparables added by hand), no paid APIs. An internal team tool, separate from the website\'s free valuation.',
     ],
     'menu' => 'Intelligence',
     'procedencia' => [

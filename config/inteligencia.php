@@ -2,23 +2,18 @@
 
 /*
  * «Inteligencia inmobiliaria» (docs/clarto/inteligencia-inmobiliaria.md §4). What the server sets; «Proveedores de
- * servicios» (app/Support/ProviderSettings.php, tabs lystos, idealista_data, casafari, inteligencia) overrides it.
+ * servicios» (app/Support/ProviderSettings.php, tabs idealista_data and inteligencia) overrides it.
  *
  * modo: off | simulado | http. limite_mensual: queries per user and month (empty = no limit).
  */
 return [
-    // Priority by default: Lystos first (owner, 19/12/2026), then the complementary providers, official sources, ours.
-    'orden' => array_values(array_filter(explode(',', (string) env('INTELIGENCIA_ORDEN', 'lystos,idealista,casafari,catastro,mivau,ine,notariado,registradores,clarto')))),
+    // Only direct sources (owner, 19/12/2026, #221): official first, then ours and the manual ones. A provider registered
+    // later (idealista/data, only if it is ever hired) goes after them unless the panel puts it elsewhere.
+    'orden' => array_values(array_filter(explode(',', (string) env('INTELIGENCIA_ORDEN', 'catastro,mivau,ine,registradores,mvi,gva,valencia,notariado,clarto,manual')))),
 
     // Retries after a provider failure (growing wait: 1 s, 2 s, 4 s).
     'reintentos' => 3,
 
-    'lystos' => [
-        'modo' => env('LYSTOS_MODO', 'off'),
-        'url' => env('LYSTOS_URL'),
-        'api_key' => env('LYSTOS_API_KEY'),
-        'limite_mensual' => env('LYSTOS_LIMITE_MENSUAL'),
-    ],
     'idealista' => [
         'modo' => env('IDEALISTA_DATA_MODO', 'off'),
         'url' => env('IDEALISTA_DATA_URL'),
@@ -32,11 +27,5 @@ return [
         // forbid extracting data, even by hand, without written permission (owner, 19/12/2026). Internal analysis
         // still counts them. Empty the list (INTELIGENCIA_PROCEDENCIAS_NO_CLIENTE=) once a provider allows it.
         'procedencias_no_cliente' => array_values(array_filter(array_map('trim', explode(',', (string) env('INTELIGENCIA_PROCEDENCIAS_NO_CLIENTE', 'lystos'))))),
-    ],
-    'casafari' => [
-        'modo' => env('CASAFARI_MODO', 'off'),
-        'url' => env('CASAFARI_URL'),
-        'api_key' => env('CASAFARI_API_KEY'),
-        'limite_mensual' => env('CASAFARI_LIMITE_MENSUAL'),
     ],
 ];

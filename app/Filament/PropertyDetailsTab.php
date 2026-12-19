@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament;
 
+use App\Filament\Intelligence\IntelligenceSection;
 use App\Models\PropertyTerms;
 use App\Support\PropertyDetails;
 use Closure;
@@ -31,7 +32,7 @@ final class PropertyDetailsTab
     {
         $sections = [];
         foreach (PropertyDetails::GROUPS as $group => $keys) {
-            $sections[] = Section::make(__('catalogo.grupo.'.$group))->columns(3)->schema(array_map(self::field(...), array_keys($keys)));
+            $sections[] = Section::make(PropertyDetails::groupLabel($group, app()->getLocale()))->columns(3)->schema(array_map(self::field(...), array_keys($keys)));
         }
 
         // Exact location, panel only: the catalog publishes it rounded (config catalogo.precision_ubicacion).
@@ -48,6 +49,7 @@ final class PropertyDetailsTab
                 ->mutateRelationshipDataBeforeCreateUsing(fn (array $data): array => $data + ['team_id' => Filament::getTenant()?->getKey()])
                 ->columns(4)->schema(self::termsFields('../', building: true))]);
         $sections[] = DealClosingSection::section();   // «Cierre de la operación»: arras, escritura o contrato, precio final y honorarios
+        $sections[] = IntelligenceSection::section();  // «Inteligencia»: valorar, estudio de mercado y análisis de inversión desde la ficha
 
         return Tab::make(__('catalogo.detalles'))->icon('heroicon-o-list-bullet')->schema($sections);
     }

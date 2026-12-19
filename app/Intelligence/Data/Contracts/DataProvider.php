@@ -14,7 +14,7 @@ namespace App\Intelligence\Data\Contracts;
  */
 interface DataProvider
 {
-    /** Same key as clarto_ii_sources.clave and config('inteligencia.<key>'): lystos, idealista, casafari, catastro… */
+    /** Same key as clarto_ii_sources.clave and config('inteligencia.<key>'): catastro, mivau, mvi, clarto… */
     public function key(): string;
 
     /** A paid provider: its queries count against the monthly limit and the registry never falls silently to another. */

@@ -39,14 +39,8 @@ final class MviImport
 
     public const CITATION = 'MVI – Colegio de Registradores';
 
-    /** The clarto_ii_sources row, created on the first import if #221 has not seeded it yet (that issue owns it after). */
-    public const SOURCE_ROW = [
-        'nombre' => self::CITATION, 'tipo_dato' => 'testigos de compraventas inscritas (consulta manual)', 'procedencia' => 'oficial',
-        'licencia' => 'Certificado personal de quien consulta: uso interno y citado en documentos, sin publicar la base.',
-        'estado' => 'activa', 'conservacion_dias' => null, 'atribucion' => self::CITATION,
-        'notas' => 'Se consulta a mano y se importa el fichero que exporta el MVI (#219).',
-        'usos' => ['almacenar' => 'si', 'mostrar_equipo' => 'si', 'mostrar_cliente' => 'si', 'pdf_terceros' => 'si', 'ia' => 'pendiente', 'entrenamiento' => 'no'],
-    ];
+    /** The clarto_ii_sources row (seeded since #221; still created on the first import of a database seeded before). */
+    public const SOURCE_ROW = Source::DEFAULTS[self::SOURCE];
 
     /** Field => headers that name it, normalised (lowercase, no accents, letters and digits only). */
     private const COLUMNS = [

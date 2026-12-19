@@ -30,7 +30,8 @@ use Throwable;
  * The data engine's entry to providers (docs/clarto/inteligencia-inmobiliaria.md §4, D5). Adapters register here
  * (one line per block in ClartoIntelligenceServiceProvider::boot()) and the registry decides, for every query:
  *
- *  - order: config('inteligencia.orden'), Lystos first by default, editable by «inteligencia.proveedores»;
+ *  - order: config('inteligencia.orden'), official sources first by default (no paid API, #221), editable by
+ *    «inteligencia.proveedores»;
  *  - mode per provider: off (skipped), simulado (answers marked simulated) or http; sources without a settings tab
  *    (official, our own) are http;
  *  - limit per paid provider, user and month (clarto_ii_usage): once reached the query to it is refused with a clear

@@ -3,7 +3,7 @@
 return [
     'modulo' => [
         'nombre' => 'Intel·ligència immobiliària',
-        'descripcion' => 'Estudis de mercat, valoracions i anàlisis d’inversió des de la fitxa de l’immoble, amb un sol motor de dades que guarda la procedència i la llicència de cada dada. Lystos és el proveïdor prioritari. Eina interna de l’equip, separada de la valoració gratuïta de la web.',
+        'descripcion' => 'Estudis de mercat, valoracions i anàlisis d’inversió des de la fitxa de l’immoble, amb un sol motor de dades que guarda la procedència i la llicència de cada dada. Només fonts directes (oficials, pròpies i comparables apuntats a mà), sense API de pagament. Eina interna de l’equip, separada de la valoració gratuïta de la web.',
     ],
     'menu' => 'Intel·ligència',
     'procedencia' => [

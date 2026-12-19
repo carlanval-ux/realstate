@@ -201,7 +201,30 @@ final class PropertyDetails
             ]],
             'placas_solares' => ['one', self::YES_NO],
         ],
+        // «Inteligencia inmobiliaria» (#192): what a valuation or an investment analysis needs from the file, with the
+        // origin of each surface (the cadastral surface is never the useful one). Panel only: see PRIVATE_GROUPS.
+        // Labels: lang/*/inteligencia_pantallas.php (`detalles.*`), see trans().
+        'inteligencia' => [
+            'superficie_construida_origen' => ['one', self::SURFACE_ORIGINS],
+            'superficie_util_origen' => ['one', self::SURFACE_ORIGINS],
+            'superficie_catastral' => ['m2'],
+            'ano_reforma' => ['year'],
+            'vistas' => ['many', [
+                'mar' => ['mar', 'sea'], 'montana' => ['montana', 'mountain'], 'ciudad' => ['ciudad', 'city'],
+                'parque' => ['parque', 'park'], 'despejadas' => ['despejad', 'open'], 'interior' => ['interior', 'patio de luces'],
+            ]],
+            'ocupacion' => ['one', [
+                'libre' => ['libre', 'vacia', 'vacant'], 'propietario' => ['propietario', 'owner'], 'alquilado' => ['alquilad', 'rented', 'let'],
+                'ocupado_sin_titulo' => ['sin titulo', 'okupa', 'squat'],
+            ]],
+        ],
     ];
+
+    /** Groups never shown on the website nor given to the AI writer: internal data of the file. */
+    public const PRIVATE_GROUPS = ['inteligencia'];
+
+    /** Where a surface comes from (same keys as App\Intelligence\Data\Models\Concerns\HasSurfaces::SURFACE_ORIGINS). */
+    private const SURFACE_ORIGINS = ['catastro' => [], 'escritura' => [], 'visita' => [], 'declarado' => [], 'anuncio' => []];
 
     /** Import: «label → value» rows of a listing («otros») that may hold a detail, by ascii-lowercased label. */
     private const IMPORT_LABELS = [
@@ -376,7 +399,7 @@ final class PropertyDetails
     public static function rows(Property $p, string $locale): array
     {
         $groups = [];
-        foreach (self::GROUPS as $group => $keys) {
+        foreach (array_diff_key(self::GROUPS, array_flip(self::PRIVATE_GROUPS)) as $group => $keys) {
             $rows = [];
             foreach (array_keys($keys) as $key) {
                 if (($value = self::value($p, $key)) === null) {
@@ -401,6 +424,9 @@ final class PropertyDetails
     {
         $out = [];
         foreach (array_keys(self::all()) as $key) {
+            if (self::isPrivate($key)) {
+                continue;
+            }
             if (($value = self::value($p, $key)) !== null) {
                 $out[self::label($key)] = self::display($key, $value);
             }
@@ -649,12 +675,33 @@ final class PropertyDetails
         return null;
     }
 
+    /** Is the detail internal (a PRIVATE_GROUPS one)? */
+    public static function isPrivate(string $key): bool
+    {
+        foreach (self::PRIVATE_GROUPS as $group) {
+            if (array_key_exists($key, self::GROUPS[$group])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Title of a group in a language. */
+    public static function groupLabel(string $group, string $locale = 'es'): string
+    {
+        return self::trans('grupo.'.$group, $locale) ?? $group;
+    }
+
+    /** catalogo.php first; the internal details of «Inteligencia» have their texts in inteligencia_pantallas.php (`detalles.*`). */
     private static function trans(string $key, string $locale): ?string
     {
-        foreach ([$locale, 'es'] as $lang) {
-            $text = trans('catalogo.'.$key, [], $lang);
-            if (is_string($text) && $text !== 'catalogo.'.$key) {
-                return $text;
+        foreach (['catalogo.', 'inteligencia_pantallas.detalles.'] as $file) {
+            foreach ([$locale, 'es'] as $lang) {
+                $text = trans($file.$key, [], $lang);
+                if (is_string($text) && $text !== $file.$key) {
+                    return $text;
+                }
             }
         }
 

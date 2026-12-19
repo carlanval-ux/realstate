@@ -54,117 +54,129 @@ final class IiFakeProvider implements ListingSource
     }
 }
 
+/** The default order after #221: only direct sources, no paid API. */
+const II_DIRECT_ORDER = ['catastro', 'mivau', 'ine', 'registradores', 'mvi', 'gva', 'valencia', 'notariado', 'clarto', 'manual'];
+
 beforeEach(function () {
     Sleep::fake();
     $this->registry = new ProviderRegistry();
     $this->user = User::factory()->create();
     $this->team = Team::factory()->create(['user_id' => $this->user->id]);
     $this->query = new MarketQuery(tipologia: 'piso', municipioIne: '46250', filtros: ['dormitorios_min' => 2]);
-    config(['inteligencia.lystos.modo' => 'http', 'inteligencia.idealista.modo' => 'http', 'inteligencia.casafari.modo' => 'http',
-        'inteligencia.lystos.limite_mensual' => null, 'inteligencia.casafari.limite_mensual' => null]);
-    foreach ([['clarto', false], ['casafari', true], ['lystos', true]] as [$key, $paid]) {
+    // No paid API is hired (#221). The registry still serves one if it ever is: idealista/data (its tab stays) and a
+    // hypothetical future API, registered without touching the module.
+    Source::query()->create(['clave' => 'api_futura', 'nombre' => 'API futura', 'tipo_dato' => 'anuncios', 'procedencia' => 'observado',
+        'estado' => 'pendiente', 'usos' => array_fill_keys(Source::USES, 'pendiente')]);
+    config(['inteligencia.idealista.modo' => 'http', 'inteligencia.idealista.limite_mensual' => null,
+        'inteligencia.api_futura' => ['modo' => 'http', 'limite_mensual' => null]]);
+    foreach ([['clarto', false], ['idealista', true], ['api_futura', true]] as [$key, $paid]) {
         $this->registry->register($this->{$key} = new IiFakeProvider($key, $paid));
     }
 });
 
-it('asks the providers in priority order, Lystos first by default', function () {
+it('asks the direct sources first by default and a paid API only after them', function () {
     $result = $this->registry->query(ListingSource::class, $this->query, $this->team->id, $this->user);
 
-    expect(array_slice($this->registry->order(), 0, 3))->toBe(['lystos', 'idealista', 'casafari'])
-        ->and($result->used)->toBe(['lystos', 'casafari', 'clarto'])
-        ->and(array_map(fn (Observation $o): string => $o->source, $result->observations))->toBe(['lystos', 'casafari', 'clarto'])
+    expect(config('inteligencia.orden'))->toBe(II_DIRECT_ORDER)
+        ->and($this->registry->order())->toBe([...II_DIRECT_ORDER, 'idealista', 'api_futura'])
+        ->and($this->registry->order())->not->toContain('lystos')->not->toContain('casafari')
+        ->and($result->used)->toBe(['clarto', 'idealista', 'api_futura'])
+        ->and(array_map(fn (Observation $o): string => $o->source, $result->observations))->toBe(['clarto', 'idealista', 'api_futura'])
         ->and($result->missing)->toBe([])
         ->and($result->simulado)->toBeFalse()
         ->and($result->observations[0]->atributos['municipio_ine'])->toBe('46250');
 
-    config(['inteligencia.orden' => ['clarto', 'casafari', 'lystos']]);
-    expect($this->registry->query(ListingSource::class, $this->query, $this->team->id, $this->user)->used)->toBe(['clarto', 'casafari', 'lystos']);
+    config(['inteligencia.orden' => ['api_futura', 'idealista', 'clarto']]);
+    expect($this->registry->query(ListingSource::class, $this->query, $this->team->id, $this->user)->used)->toBe(['api_futura', 'idealista', 'clarto']);
 });
 
 it('skips a provider that is off and marks simulated answers', function () {
-    config(['inteligencia.casafari.modo' => 'off', 'inteligencia.lystos.modo' => 'simulado']);
+    config(['inteligencia.api_futura.modo' => 'off', 'inteligencia.idealista.modo' => 'simulado']);
     $result = $this->registry->query(ListingSource::class, $this->query, $this->team->id, $this->user);
 
-    expect($result->used)->toBe(['lystos', 'clarto'])
-        ->and($this->casafari->calls)->toBe(0)
+    expect($result->used)->toBe(['clarto', 'idealista'])
+        ->and($this->api_futura->calls)->toBe(0)
         ->and($result->simulado)->toBeTrue()
-        ->and($result->observations[0]->simulado)->toBeTrue()
-        ->and($result->observations[1]->simulado)->toBeFalse()
-        ->and(Usage::query()->where('source_id', Source::key('lystos')->id)->exists())->toBeFalse();
+        ->and($result->observations[0]->simulado)->toBeFalse()
+        ->and($result->observations[1]->simulado)->toBeTrue()
+        ->and(Usage::query()->where('source_id', Source::key('idealista')->id)->exists())->toBeFalse();
 });
 
 it('records queries and cost per provider, user and month', function () {
     $this->registry->query(ListingSource::class, $this->query, $this->team->id, $this->user);
     $this->registry->query(ListingSource::class, $this->query, $this->team->id, $this->user);
 
-    $row = Usage::query()->where(['team_id' => $this->team->id, 'user_id' => $this->user->id, 'source_id' => Source::key('lystos')->id, 'mes' => now()->format('Y-m')])->first();
+    $row = Usage::query()->where(['team_id' => $this->team->id, 'user_id' => $this->user->id, 'source_id' => Source::key('idealista')->id, 'mes' => now()->format('Y-m')])->first();
     expect($row->consultas)->toBe(2)->and($row->coste)->toBe(0.5)->and($row->fallos)->toBe(0)
         ->and(Usage::queriesThisMonth($this->team->id, $this->user->id, Source::key('clarto')->id))->toBe(2);
 });
 
 it('retries a failing provider three times with a growing wait and goes on without it, never logging the key', function () {
-    config(['inteligencia.lystos.api_key' => 'lys-secret-key-9876']);
+    config(['inteligencia.idealista.api_key' => 'ide-secret-key-9876']);
     Log::spy();
-    $this->registry->register($failing = new IiFakeProvider('lystos', true, failures: 99, error: 'cURL error 28 https://api.lystos.test/?api_key=lys-secret-key-9876'));
+    $this->registry->register($failing = new IiFakeProvider('idealista', true, failures: 99, error: 'cURL error 28 https://api.idealista.test/?apikey=ide-secret-key-9876'));
 
     $result = $this->registry->query(ListingSource::class, $this->query, $this->team->id, $this->user);
 
     expect($failing->calls)->toBe(4)
-        ->and($result->used)->toBe(['casafari', 'clarto'])
+        ->and($result->used)->toBe(['clarto', 'api_futura'])
         ->and($result->missing)->toHaveCount(1)
-        ->and($result->missing[0]['source'])->toBe('lystos')
-        ->and($result->missing[0]['reason'])->toContain('Lystos')->not->toContain('lys-secret-key-9876')
-        ->and(Usage::query()->where('source_id', Source::key('lystos')->id)->value('fallos'))->toBe(1);
+        ->and($result->missing[0]['source'])->toBe('idealista')
+        ->and($result->missing[0]['reason'])->toContain('idealista/data')->not->toContain('ide-secret-key-9876')
+        ->and(Usage::query()->where('source_id', Source::key('idealista')->id)->value('fallos'))->toBe(1);
     Sleep::assertSequence([Sleep::for(1)->seconds(), Sleep::for(2)->seconds(), Sleep::for(4)->seconds()]);
-    Log::shouldHaveReceived('warning')->times(4)->withArgs(fn (string $message, array $context): bool => ! str_contains(json_encode($context), 'lys-secret-key-9876'));
+    Log::shouldHaveReceived('warning')->times(4)->withArgs(fn (string $message, array $context): bool => ! str_contains(json_encode($context), 'ide-secret-key-9876'));
 });
 
 it('uses a provider that recovers after a retry', function () {
-    $this->registry->register($flaky = new IiFakeProvider('lystos', true, failures: 2));
+    $this->registry->register($flaky = new IiFakeProvider('idealista', true, failures: 2));
 
     $result = $this->registry->query(ListingSource::class, $this->query, $this->team->id, $this->user);
 
-    expect($flaky->calls)->toBe(3)->and($result->used)->toBe(['lystos', 'casafari', 'clarto'])->and($result->missing)->toBe([]);
+    expect($flaky->calls)->toBe(3)->and($result->used)->toBe(['clarto', 'idealista', 'api_futura'])->and($result->missing)->toBe([]);
 });
 
 it('refuses a paid provider over its monthly limit and never falls silently to another paid one', function () {
-    config(['inteligencia.lystos.limite_mensual' => 2]);
-    Usage::record($this->team->id, $this->user->id, Source::key('lystos')->id, queries: 2);
+    config(['inteligencia.idealista.limite_mensual' => 2]);
+    Usage::record($this->team->id, $this->user->id, Source::key('idealista')->id, queries: 2);
 
     $result = $this->registry->query(ListingSource::class, $this->query, $this->team->id, $this->user);
 
-    expect($this->lystos->calls)->toBe(0)
-        ->and($this->casafari->calls)->toBe(0)
+    expect($this->idealista->calls)->toBe(0)
+        ->and($this->api_futura->calls)->toBe(0)
         ->and($result->used)->toBe(['clarto'])
-        ->and(array_column($result->missing, 'source'))->toBe(['lystos', 'casafari'])
-        ->and($result->missing[0]['reason'])->toBe(__('inteligencia.errores.limite', ['fuente' => 'Lystos', 'limite' => 2]))
-        ->and($result->missing[1]['reason'])->toContain('Lystos');
-    expect(fn () => $this->registry->ensureWithinLimit($this->lystos, $this->team->id, $this->user))->toThrow(UsageLimitReached::class);
+        ->and(array_column($result->missing, 'source'))->toBe(['idealista', 'api_futura'])
+        ->and($result->missing[0]['reason'])->toBe(__('inteligencia.errores.limite', ['fuente' => 'idealista/data', 'limite' => 2]))
+        ->and($result->missing[1]['reason'])->toContain('idealista/data');
+    expect(fn () => $this->registry->ensureWithinLimit($this->idealista, $this->team->id, $this->user))->toThrow(UsageLimitReached::class);
 
     // Another person of the team still has their own quota.
     $colleague = User::factory()->create();
-    expect($this->registry->query(ListingSource::class, $this->query, $this->team->id, $colleague)->used)->toBe(['lystos', 'casafari', 'clarto']);
+    expect($this->registry->query(ListingSource::class, $this->query, $this->team->id, $colleague)->used)->toBe(['clarto', 'idealista', 'api_futura']);
 });
 
-it('tests the connection from «Proveedores de servicios» through the registry', function () {
+it('has no Lystos or CASAFARI tab and tests idealista/data through the registry', function () {
     app()->instance(ProviderRegistry::class, $this->registry);
 
-    expect(ProviderSettings::test('lystos', 'prueba@clarto.test'))->toBe(['ok' => true, 'lines' => ['lystos ok (http)']])
-        ->and(ProviderSettings::test('idealista_data', 'prueba@clarto.test')['ok'])->toBeFalse();
-    config(['inteligencia.casafari.modo' => 'off']);
-    expect(ProviderSettings::test('casafari', 'prueba@clarto.test')['lines'])->toBe([__('inteligencia.registro.apagado')])
-        ->and(ProviderSettings::fields('lystos'))->toHaveKeys(['modo', 'url', 'api_key', 'limite_mensual'])
-        ->and(ProviderSettings::fields('lystos')['api_key']['type'])->toBe('secret');
+    expect(ProviderSettings::FIELDS)->not->toHaveKey('lystos')->not->toHaveKey('casafari')->toHaveKeys(['idealista_data', 'inteligencia'])
+        ->and(ProviderSettings::INTELLIGENCE_TABS)->toBe(['idealista_data' => 'idealista'])
+        ->and(config('inteligencia'))->not->toHaveKey('lystos')->not->toHaveKey('casafari')
+        ->and(ProviderSettings::test('idealista_data', 'prueba@clarto.test'))->toBe(['ok' => true, 'lines' => ['idealista ok (http)']])
+        ->and(ProviderSettings::test('lystos', 'prueba@clarto.test')['ok'])->toBeFalse()
+        ->and(ProviderSettings::fields('idealista_data')['api_key']['type'])->toBe('secret');
+    config(['inteligencia.idealista.modo' => 'off']);
+    expect(ProviderSettings::test('idealista_data', 'prueba@clarto.test')['lines'])->toBe([__('inteligencia.registro.apagado')])
+        ->and(__('proveedores.pestanas'))->not->toHaveKey('lystos')->not->toHaveKey('casafari');
 });
 
 it('saves the provider keys encrypted and never shows them', function () {
-    ProviderSettings::save('lystos', ['api_key' => 'lys-panel-key-4321', 'modo' => 'simulado'], 'prueba@clarto.test');
+    ProviderSettings::save('idealista_data', ['api_key' => 'ide-panel-key-4321', 'modo' => 'simulado'], 'prueba@clarto.test');
 
-    $stored = ProviderSetting::query()->where('key', 'inteligencia.lystos.api_key')->first();
-    expect(config('inteligencia.lystos.api_key'))->toBe('lys-panel-key-4321')
-        ->and(config('inteligencia.lystos.modo'))->toBe('simulado')
-        ->and($stored->getRawOriginal('value'))->not->toContain('lys-panel-key-4321')
-        ->and(ProviderSettings::formState()['lystos']['api_key'])->toBeNull()
-        ->and(ProviderSettings::mask('lystos', 'api_key'))->toBe(__('proveedores.guardada', ['fin' => '4321']))
-        ->and(ProviderSettingEvent::query()->where('provider', 'lystos')->pluck('detail')->implode(' '))->not->toContain('lys-panel-key-4321');
+    $stored = ProviderSetting::query()->where('key', 'inteligencia.idealista.api_key')->first();
+    expect(config('inteligencia.idealista.api_key'))->toBe('ide-panel-key-4321')
+        ->and(config('inteligencia.idealista.modo'))->toBe('simulado')
+        ->and($stored->getRawOriginal('value'))->not->toContain('ide-panel-key-4321')
+        ->and(ProviderSettings::formState()['idealista_data']['api_key'])->toBeNull()
+        ->and(ProviderSettings::mask('idealista_data', 'api_key'))->toBe(__('proveedores.guardada', ['fin' => '4321']))
+        ->and(ProviderSettingEvent::query()->where('provider', 'idealista_data')->pluck('detail')->implode(' '))->not->toContain('ide-panel-key-4321');
 });
