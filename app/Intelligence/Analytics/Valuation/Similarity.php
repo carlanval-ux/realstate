@@ -10,10 +10,13 @@ use DateTimeImmutable;
 /**
  * Similarity score 0–100 of a comparable to the subject: Σ weight × closeness, each closeness between 0 and 1.
  * A feature unknown on either side scores a neutral 0,5 and says so: missing data neither rewards nor punishes.
+ * `datos` counts the components known on both sides (0–9): with manual comparables (3 to 15, often price, surface,
+ * date and address only) it tells how much of the score rests on real data.
  *
  * | Component        | Weight | Closeness                                                                     |
  * |------------------|-------:|-------------------------------------------------------------------------------|
- * | distancia        |     25 | 1 − d / 1.500 m (0 beyond); no coordinates: same postcode 0,6, other 0,2      |
+ * | distancia        |     25 | 1 − d / 1.500 m (0 beyond); without coordinates (the usual manual comparable): |
+ * |                  |        | same neighbourhood 0,7, same postcode 0,6, same municipality 0,4, other 0,2    |
  * | superficie       |     20 | 1 − (|Δ| / subject) / 0,5 (0 at a 50 % difference), on the surface used       |
  * | dormitorios      |     10 | 1 − |Δ| / 3                                                                   |
  * | banos            |      5 | 1 − |Δ| / 2                                                                   |
@@ -34,8 +37,11 @@ final class Similarity
 
     private const NEUTRAL = 0.5;
 
+    /** Every note of a component without data starts like this. */
+    public const MISSING = 'sin dato';
+
     /**
-     * @return array{puntuacion: float, componentes: array<string, array{cercania: float, puntos: float, nota: string}>}
+     * @return array{puntuacion: float, datos: int, componentes: array<string, array{cercania: float, puntos: float, nota: string}>}
      */
     public static function score(Features $subject, Comparable $comparable, string $surfaceKind, DateTimeImmutable $date): array
     {
@@ -57,7 +63,9 @@ final class Similarity
             $out[$key] = ['cercania' => $closeness, 'puntos' => round($closeness * self::WEIGHTS[$key], 2), 'nota' => $note];
         }
 
-        return ['puntuacion' => round(array_sum(array_column($out, 'puntos')), 1), 'componentes' => $out];
+        $known = count(array_filter($out, fn (array $p): bool => ! str_starts_with($p['nota'], self::MISSING)));
+
+        return ['puntuacion' => round(array_sum(array_column($out, 'puntos')), 1), 'datos' => $known, 'componentes' => $out];
     }
 
     /** @return array{0: float, 1: string} */
@@ -68,18 +76,25 @@ final class Similarity
 
             return [1 - $d / self::RADIUS_M, 'a '.Features::n($d).' m'];
         }
-        if ($s->codigoPostal !== null && $c->codigoPostal !== null) {
-            return $s->codigoPostal === $c->codigoPostal ? [0.6, 'sin coordenadas; mismo código postal'] : [0.2, 'sin coordenadas; otro código postal'];
-        }
+        $same = fn (?string $a, ?string $b): ?bool => $a === null || $b === null || trim($a) === '' || trim($b) === '' ? null : mb_strtolower(trim($a)) === mb_strtolower(trim($b));
+        $hood = $same($s->barrio, $c->barrio);
+        $postcode = $same($s->codigoPostal, $c->codigoPostal);
+        $town = $same($s->municipioIne, $c->municipioIne);
 
-        return [self::NEUTRAL, 'sin ubicación comparable'];
+        return match (true) {
+            $hood === true && $town !== false => [0.7, 'sin coordenadas; mismo barrio'],
+            $postcode === true => [0.6, 'sin coordenadas; mismo código postal'],
+            $town === true => [0.4, 'sin coordenadas; mismo municipio'],
+            $hood === false || $postcode === false || $town === false => [0.2, 'sin coordenadas; otra zona'],
+            default => [self::NEUTRAL, self::MISSING.' de ubicación'],
+        };
     }
 
     /** @return array{0: float, 1: string} */
     private static function surface(?float $s, ?float $c): array
     {
         if ($s === null || $c === null) {
-            return [self::NEUTRAL, 'sin dato'];
+            return [self::NEUTRAL, self::MISSING];
         }
         $gap = abs($s - $c) / $s;
 
@@ -90,7 +105,7 @@ final class Similarity
     private static function count(?int $s, ?int $c, int $span, string $what): array
     {
         if ($s === null || $c === null) {
-            return [self::NEUTRAL, 'sin dato'];
+            return [self::NEUTRAL, self::MISSING];
         }
 
         return [1 - abs($s - $c) / $span, $c === $s ? "mismos {$what}" : "{$c} frente a {$s} {$what}"];
@@ -99,8 +114,13 @@ final class Similarity
     /** @return array{0: float, 1: string} */
     private static function floorAndLift(Features $s, Features $c): array
     {
-        $floor = $s->planta !== null && $c->planta !== null ? 1 - abs($s->planta - $c->planta) / 5 : self::NEUTRAL;
-        $lift = $s->ascensor !== null && $c->ascensor !== null ? ($s->ascensor === $c->ascensor ? 1.0 : 0.0) : self::NEUTRAL;
+        $floorKnown = $s->planta !== null && $c->planta !== null;
+        $liftKnown = $s->ascensor !== null && $c->ascensor !== null;
+        if (! $floorKnown && ! $liftKnown) {
+            return [self::NEUTRAL, self::MISSING];
+        }
+        $floor = $floorKnown ? 1 - abs($s->planta - $c->planta) / 5 : self::NEUTRAL;
+        $lift = $liftKnown ? ($s->ascensor === $c->ascensor ? 1.0 : 0.0) : self::NEUTRAL;
         $note = ($c->planta === null ? 'planta sin dato' : "planta {$c->planta}").', '
             .($c->ascensor === null ? 'ascensor sin dato' : ($c->ascensor ? 'con ascensor' : 'sin ascensor'));
 
@@ -112,7 +132,7 @@ final class Similarity
     {
         $order = array_flip(Features::STATES);
         if ($s === null || $c === null || ! isset($order[$s], $order[$c])) {
-            return [self::NEUTRAL, 'sin dato'];
+            return [self::NEUTRAL, self::MISSING];
         }
 
         return [1 - abs($order[$s] - $order[$c]) / 3, str_replace('_', ' ', $c)];
@@ -128,7 +148,7 @@ final class Similarity
         ];
         $known = array_filter($pairs, fn (array $p): bool => $p[0] !== null && $p[1] !== null);
         if ($known === []) {
-            return [self::NEUTRAL, 'sin dato'];
+            return [self::NEUTRAL, self::MISSING];
         }
         $different = array_keys(array_filter($known, fn (array $p): bool => $p[0] !== $p[1]));
 

@@ -17,8 +17,10 @@ use DateTimeImmutable;
  * Offers count only while active; a withdrawn listing is never a sale. Every exclusion is counted in the sheet's notes.
  *
  * Minimum sample: 5 for means and medians, 10 for percentiles and the distribution. Reliability by sample size:
- * alta ≥ 30, media ≥ 10, baja ≥ 5. Indicators that need a provider's history (time on market, months of inventory,
- * asking vs closing gap, sales / new listings ratio) answer «requiere fuente» until Phase 2.
+ * alta ≥ 30, media ≥ 10, baja ≥ 5. Indicators that need a dated history of new listings, withdrawals and closings
+ * (time on market, months of inventory, asking vs closing gap, sales / new listings ratio) answer «requiere fuente»
+ * until that history exists: there are no paid data APIs (owner's decision), so it will come from CLARTO's own
+ * history and direct sources.
  */
 final class MarketIndicators
 {
@@ -212,9 +214,9 @@ final class MarketIndicators
     private function needSource(DateTimeImmutable $date): array
     {
         $make = fn (string $key, string $name, string $definition): IndicatorSheet => new IndicatorSheet(
-            $key, $name, $definition, 'Necesita el histórico de altas, bajas y cierres de un proveedor de datos (Fase 2).',
+            $key, $name, $definition, 'Necesita un histórico fechado de altas, retiradas y cierres de la zona (propio o de una fuente directa), que hoy no hay.',
             IndicatorSheet::NEEDS_SOURCE, null, null, $date->format('Y-m-d'), null, [], 0, 'insuficiente', Provenance::Observado,
-            'Requiere fuente: sin proveedor contratado no hay histórico suficiente; un anuncio retirado no se puede tomar como venta');
+            'Requiere fuente: no hay histórico suficiente de altas, retiradas y cierres; un anuncio retirado no se puede tomar como venta');
 
         return [
             $make('tiempo_comercializacion', 'Tiempo de comercialización', 'Días entre la publicación de un anuncio y su venta.'),

@@ -165,7 +165,7 @@ it('sin periodo del año anterior compara con el periodo previo y lo dice', func
         ->and($ipv->notas)->toBe(['El organismo no publica el tamaño de la muestra']);
 });
 
-it('los indicadores que necesitan proveedor responden «requiere fuente»', function (string $key): void {
+it('los indicadores que necesitan un histórico de altas, retiradas y cierres responden «requiere fuente»', function (string $key): void {
     $sheet = (new MarketIndicators())->compute(b3m_golden(), [], b3m_date())[$key];
 
     expect($sheet->estado)->toBe(IndicatorSheet::NEEDS_SOURCE)->and($sheet->valor)->toBeNull()->and($sheet->motivo)->toStartWith('Requiere fuente');

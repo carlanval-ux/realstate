@@ -9,7 +9,8 @@ use App\Intelligence\Data\Contracts\Provenance;
 /**
  * An indicator with its methodological sheet (§3): definition, method, date, sources, sample size, reliability and
  * provenance mark. When it cannot be computed, `valor` is null and `motivo` says why: «no calculable» (sample too
- * small) or «requiere fuente» (needs a provider, Phase 2). Never a number without enough data.
+ * small) or «requiere fuente» (needs a dated history of listings and closings we do not have yet). Never a number
+ * without enough data.
  */
 final readonly class IndicatorSheet
 {

@@ -152,13 +152,70 @@ it('excluye un atípico con la regla de Tukey y lo explica', function (): void {
         ->and($r['resultado']['eur_m2'])->toBe(2000.0);
 });
 
-it('con menos de cinco comparables no aplica la regla de atípicos y lo avisa', function (): void {
+it('con 3 o 4 comparables no excluye atípicos: marca para revisar el que se aleja más de un 25 % de la mediana', function (): void {
+    // €/m²: 1.900, 2.000 y 4.000; mediana 2.000 → «c» se aleja un 100 %, «a» un 5 %.
     $r = (new ComparablesValuation())->value(b3_subject(), [b3_twin('a', 190000), b3_twin('b', 200000), b3_twin('c', 400000)], b3_date())->toArray();
+    $by = array_column($r['comparables'], null, 'id');
 
     expect($r['atipicos']['limites'])->toBeNull()
         ->and($r['resumen']['incluidos'])->toBe(3)
-        ->and($r['avisos'])->toContain('Con menos de 5 comparables no se aplica la regla de atípicos')
+        ->and($by['c']['incluido'])->toBeTrue()
+        ->and($by['c']['revisar'])->toBe('Su €/m² ajustado (4.000) se aleja un 100,0 % de la mediana (2.000): confirma que es comparable o exclúyelo a mano')
+        ->and($by['a']['revisar'])->toBeNull()
+        ->and($by['b']['revisar'])->toBeNull()
+        ->and($r['avisos'])->toContain('Con menos de 5 comparables no se aplica la regla de atípicos: se marca para revisar el que se aleja más de un 25 % de la mediana')
+        ->and($r['avisos'])->toContain('Revisa c: su €/m² ajustado (4.000) se aleja un 100,0 % de la mediana (2.000): confirma que es comparable o exclúyelo a mano')
+        ->and($r['avisos'])->toContain('Muestra pequeña: 3 comparables. La cifra es orientativa; con 6 o más, parecidos y poco dispersos, la confianza puede ser alta')
         ->and($r['resultado']['confianza']['nivel'])->toBe('baja');
+
+    // Con 3 gemelos casi iguales la confianza sigue siendo baja: 3 no bastan.
+    $tight = (new ComparablesValuation())->value(b3_subject(), [b3_twin('a', 199000), b3_twin('b', 200000), b3_twin('c', 201000)], b3_date())->toArray();
+    expect($tight['resultado']['confianza']['nivel'])->toBe('baja')->and($tight['resultado']['intervalo']['margen'])->toBe(0.12);
+});
+
+it('sin muestra pequeña ni pocos datos no avisa de ninguna de las dos', function (): void {
+    $comparables = array_map(fn (int $i): Comparable => b3_twin("c{$i}", 195000 + $i * 2000), range(0, 5));
+    $avisos = implode(' | ', (new ComparablesValuation())->value(b3_subject(), $comparables, b3_date())->toArray()['avisos']);
+
+    expect($avisos)->not->toContain('Muestra pequeña')->not->toContain('pocos datos');
+});
+
+it('puntúa la ubicación de un comparable manual sin coordenadas por barrio, código postal o municipio', function (): void {
+    $here = ['lat' => null, 'lng' => null, 'barrio' => 'Russafa', 'codigoPostal' => '46006', 'municipioIne' => '46250'];
+    $subject = b3_subject($here);
+    $cases = [
+        'barrio' => [[...$here, 'barrio' => 'russafa '], 0.7],
+        'cp' => [[...$here, 'barrio' => 'Gran Vía'], 0.6],
+        'municipio' => [[...$here, 'barrio' => null, 'codigoPostal' => '46010'], 0.4],
+        'otra' => [[...$here, 'barrio' => null, 'codigoPostal' => '46500', 'municipioIne' => '46220'], 0.2],
+        'nada' => [['lat' => null, 'lng' => null, 'codigoPostal' => null], 0.5],
+    ];
+    $comparables = array_map(fn (string $id): Comparable => b3_twin($id, 200000, $cases[$id][0]), array_keys($cases));
+    $by = array_column((new ComparablesValuation())->value($subject, $comparables, b3_date())->toArray()['comparables'], null, 'id');
+
+    foreach ($cases as $id => [, $closeness]) {
+        expect($by[$id]['similitud']['componentes']['distancia']['cercania'])->toBe($closeness);
+    }
+    expect($by['nada']['similitud']['componentes']['distancia']['nota'])->toBe('sin dato de ubicación')
+        ->and($by['nada']['similitud']['datos'])->toBe(8)
+        ->and($by['barrio']['similitud']['datos'])->toBe(9);
+});
+
+it('con comparables manuales de pocos datos avisa y no da confianza alta', function (): void {
+    // Lo típico de un comparable apuntado a mano: precio, superficie, fecha y código postal.
+    $thin = fn (string $id, float $price): Comparable => new Comparable($id, Comparable::OFFER, $price, new DateTimeImmutable('2026-11-15'),
+        new Features(superficieConstruida: 100.0, superficieConstruidaOrigen: 'anuncio', codigoPostal: '46006'), 'Lystos (apuntado a mano)');
+    $comparables = array_map(fn (int $i): Comparable => $thin("m{$i}", 220000 + $i * 1000), range(0, 6));
+    $r = (new ComparablesValuation())->value(b3_subject(), $comparables, b3_date())->toArray();
+    $first = $r['comparables'][0]['similitud'];
+
+    // Datos conocidos: ubicación (CP), superficie y fecha = 3 de 9; el resto, neutro (0,5).
+    expect($first['datos'])->toBe(3)
+        ->and($r['estado'])->toBe('calculado')
+        ->and($r['resultado']['confianza']['datos_medios'])->toBe(3.0)
+        ->and($r['resultado']['confianza']['nivel'])->not->toBe('alta')
+        ->and($r['resultado']['confianza']['motivos'])->toContain('3,0 de 9 características conocidas de media')
+        ->and(implode(' | ', $r['avisos']))->toContain('Los comparables tienen pocos datos (de media 3,0 de 9 características conocidas)');
 });
 
 it('permite incluir a mano un atípico y excluir otro, siempre con motivo y usuario', function (): void {

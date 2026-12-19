@@ -22,7 +22,9 @@ use InvalidArgumentException;
  *  3. Similarity (Similarity, 0–100) and adjustments (Adjustments). Excluded: similarity below 40, or adjustments
  *     beyond ±30 % (without the asking → closing step).
  *  4. Manual decisions: exclusion always applies; inclusion overrides rules 3 and 5, with reason and user.
- *  5. Outliers, with 5 or more candidates: adjusted €/m² outside Tukey's fences (Q1 − 1,5·IQR, Q3 + 1,5·IQR).
+ *  5. Outliers, with 5 or more candidates: adjusted €/m² outside Tukey's fences (Q1 − 1,5·IQR, Q3 + 1,5·IQR). With 3
+ *     or 4, a statistical rule would be guesswork: a comparable more than 25 % from the median is kept
+ *     but flagged «revisar», for the professional to decide by hand.
  *  6. Fewer than 3 comparables left → «datos insuficientes», no figure, and the official contrast if given.
  *  7. €/m² = mean of the adjusted €/m² weighted by similarity (halved for a comparable with discrepant surfaces).
  *  8. Confidence and interval (confidence()); three scenarios (scenarios()).
@@ -40,6 +42,15 @@ final class ComparablesValuation
     public const MIN_FOR_OUTLIERS = 5;
 
     public const TUKEY_K = 1.5;
+
+    /** With 3–4 comparables (no Tukey): one further than this from the median is flagged for review. */
+    public const REVIEW_GAP = 0.25;
+
+    /** Below this many included comparables the result carries the small-sample warning (manual samples: 3 to 15). */
+    public const SMALL_SAMPLE = 6;
+
+    /** Mean of known similarity components (of 9) below which the comparables are flagged as thin on data. */
+    public const MIN_MEAN_DATA = 6;
 
     /** Interval half-width floor by confidence; the coefficient of variation widens it, up to MARGIN_MAX. */
     public const MARGIN = ['alta' => 0.05, 'media' => 0.08, 'baja' => 0.12];
@@ -122,7 +133,7 @@ final class ComparablesValuation
             'eur_m2' => $m2 !== null && $c->precio !== null && $c->precio > 0 ? round($c->precio / $m2, 2) : null,
             'discrepancias' => $c->caracteristicas->discrepancies(),
             'incluido' => true, 'codigo' => null, 'motivo' => null, 'similitud' => null, 'ajustes' => null,
-            'eur_m2_ajustado' => null, 'peso' => null, 'manual' => $decision?->toArray(), 'regla_firme' => false,
+            'eur_m2_ajustado' => null, 'peso' => null, 'manual' => $decision?->toArray(), 'revisar' => null, 'regla_firme' => false,
         ];
         $family = $subject->family();
         $hard = match (true) {
@@ -202,6 +213,15 @@ final class ComparablesValuation
     {
         $candidates = array_filter($rows, fn (array $r): bool => $r['incluido']);
         if (count($candidates) < self::MIN_FOR_OUTLIERS) {
+            $median = count($candidates) >= self::MIN_COMPARABLES ? Statistics::median(array_values(array_map(fn (array $r): float => $r['eur_m2_ajustado'], $candidates))) : null;
+            foreach ($median === null ? [] : $candidates as $id => $r) {
+                $gap = $r['eur_m2_ajustado'] / $median - 1;
+                if (abs($gap) > self::REVIEW_GAP) {
+                    $rows[$id]['revisar'] = sprintf('Su €/m² ajustado (%s) se aleja un %s %% de la mediana (%s): confirma que es comparable o exclúyelo a mano',
+                        Features::n($r['eur_m2_ajustado']), Features::n(abs($gap) * 100, 1), Features::n($median));
+                }
+            }
+
             return null;
         }
         [$low, $high] = Statistics::tukeyFences(array_values(array_map(fn (array $r): float => $r['eur_m2_ajustado'], $candidates)), self::TUKEY_K);
@@ -226,6 +246,7 @@ final class ComparablesValuation
     private function build(Features $subject, ?string $kind, DateTimeImmutable $date, array $rows, ?array $fences, ?array $contraste): array
     {
         $included = array_values(array_filter($rows, fn (array $r): bool => $r['incluido']));
+        $n = count($included);
         $warnings = $subject->discrepancies();
         if ($kind === 'catastral') {
             $warnings[] = 'El €/m² se calcula sobre la superficie catastral: no es la útil ni está verificada';
@@ -237,7 +258,19 @@ final class ComparablesValuation
             $warnings[] = 'Todos los comparables son ofertas: el precio de cierre se estima con la hipótesis de negociación ('.Adjustments::pct(InHouseEstimator::OFFER_TO_CLOSING).')';
         }
         if ($fences === null) {
-            $warnings[] = 'Con menos de '.self::MIN_FOR_OUTLIERS.' comparables no se aplica la regla de atípicos';
+            $warnings[] = 'Con menos de '.self::MIN_FOR_OUTLIERS.' comparables no se aplica la regla de atípicos: se marca para revisar el que se aleja más de un '.Features::n(self::REVIEW_GAP * 100).' % de la mediana';
+        }
+        foreach ($included as $r) {
+            if ($r['revisar'] !== null) {
+                $warnings[] = "Revisa {$r['id']}: ".mb_lcfirst($r['revisar']);
+            }
+        }
+        if ($n >= self::MIN_COMPARABLES && $n < self::SMALL_SAMPLE) {
+            $warnings[] = 'Muestra pequeña: '.$n.' comparables. La cifra es orientativa; con '.self::SMALL_SAMPLE.' o más, parecidos y poco dispersos, la confianza puede ser alta';
+        }
+        $meanData = $included === [] ? null : Statistics::mean(array_map(fn (array $r): float => (float) $r['similitud']['datos'], $included));
+        if ($meanData !== null && $meanData < self::MIN_MEAN_DATA) {
+            $warnings[] = 'Los comparables tienen pocos datos (de media '.Features::n($meanData, 1).' de 9 características conocidas): la similitud es orientativa; añade planta, estado, año o ubicación si los tienes';
         }
         $simulated = array_filter($included, fn (array $r): bool => $r['simulado']) !== [];
         if ($simulated) {
@@ -254,15 +287,15 @@ final class ComparablesValuation
                 'caracteristicas' => $subject->toArray(),
             ],
             'comparables' => array_map(fn (array $r): array => array_diff_key($r, ['regla_firme' => 1]), $rows),
-            'resumen' => ['total' => count($rows), 'incluidos' => count($included), 'excluidos' => array_count_values(array_filter(array_column(array_filter($rows, fn (array $r): bool => ! $r['incluido']), 'codigo')))],
+            'resumen' => ['total' => count($rows), 'incluidos' => $n, 'excluidos' => array_count_values(array_filter(array_column(array_filter($rows, fn (array $r): bool => ! $r['incluido']), 'codigo')))],
             'atipicos' => ['regla' => 'Tukey, '.Features::n(self::TUKEY_K, 1).' × rango intercuartílico del €/m² ajustado, con '.self::MIN_FOR_OUTLIERS.' o más comparables', 'limites' => $fences],
             'simulado' => $simulated,
             'avisos' => $warnings,
         ];
 
-        if (count($included) < self::MIN_COMPARABLES) {
+        if ($n < self::MIN_COMPARABLES) {
             return [...$base, 'estado' => 'datos_insuficientes',
-                'motivo' => 'Hay '.count($included).' comparables válidos y hacen falta al menos '.self::MIN_COMPARABLES.': no se da cifra'.($contraste !== null ? '; consulta el contraste oficial' : ''),
+                'motivo' => 'Hay '.$n.' comparables válidos y hacen falta al menos '.self::MIN_COMPARABLES.': no se da cifra'.($contraste !== null ? '; consulta el contraste oficial' : ''),
                 'resultado' => null, 'escenarios' => null, 'contraste_oficial' => $contraste === null ? null : [...$contraste, 'diferencia' => null]];
         }
 
@@ -271,7 +304,7 @@ final class ComparablesValuation
         $eurM2 = round(Statistics::weightedMean($values, $weights), 2);
         $cv = $eurM2 > 0 ? Statistics::weightedStdDev($values, $weights) / $eurM2 : 0.0;
         $meanSim = Statistics::mean(array_map(fn (array $r): float => $r['similitud']['puntuacion'], $included));
-        [$level, $reasons] = self::confidence(count($included), $cv, $meanSim, $subject->discrepancies() !== []);
+        [$level, $reasons] = self::confidence($n, $cv, $meanSim, (float) $meanData, $subject->discrepancies() !== []);
         $margin = min(self::MARGIN_MAX, max(self::MARGIN[$level], $cv)) + ($subject->discrepancies() !== [] ? self::MARGIN_DISCREPANCY : 0.0);
         $m2 = (float) $subject->surface((string) $kind);
         $value = $eurM2 * $m2;
@@ -281,7 +314,7 @@ final class ComparablesValuation
                 'eur_m2' => $eurM2, 'eur_m2_mediana' => round(Statistics::median($values), 2), 'valor' => round($value, 2), 'valor_redondeado' => self::round($value),
                 'intervalo' => ['inferior' => self::round($value * (1 - $margin)), 'superior' => self::round($value * (1 + $margin)), 'margen' => round($margin, 4),
                     'regla' => 'Valor ± el mayor entre el margen mínimo por confianza ('.implode(', ', array_map(fn (string $k, float $v): string => $k.' '.Features::n($v * 100).' %', array_keys(self::MARGIN), self::MARGIN)).') y el coeficiente de variación, hasta '.Features::n(self::MARGIN_MAX * 100).' %; +'.Features::n(self::MARGIN_DISCREPANCY * 100).' puntos si las superficies del inmueble no cuadran'],
-                'confianza' => ['nivel' => $level, 'motivos' => $reasons, 'muestra' => count($included), 'coeficiente_variacion' => round($cv, 4), 'similitud_media' => round($meanSim, 1)],
+                'confianza' => ['nivel' => $level, 'motivos' => $reasons, 'muestra' => $n, 'coeficiente_variacion' => round($cv, 4), 'similitud_media' => round($meanSim, 1), 'datos_medios' => round((float) $meanData, 1)],
             ],
             'escenarios' => self::scenarios($value, $margin, $m2),
             'contraste_oficial' => $contraste === null ? null : [...$contraste, 'diferencia' => round(self::round($value) / (float) $contraste['valor'] - 1, 4)],
@@ -289,19 +322,20 @@ final class ComparablesValuation
     }
 
     /**
-     * alta: 6+ comparables, coefficient of variation ≤ 10 % and mean similarity ≥ 70; media: 4+, ≤ 20 % and ≥ 55;
-     * else baja. Discrepant surfaces on the subject lower it one step.
+     * Thought for manual samples of 3 to 15 comparables. alta: 6+ comparables, coefficient of variation ≤ 10 %, mean
+     * similarity ≥ 70 and at least 6 of the 9 similarity features known on average; media: 4+, ≤ 20 % and ≥ 55; else
+     * baja (always with 3). Discrepant surfaces on the subject lower it one step.
      *
      * @return array{0: string, 1: list<string>}
      */
-    public static function confidence(int $n, float $cv, float $meanSimilarity, bool $discrepancy): array
+    public static function confidence(int $n, float $cv, float $meanSimilarity, float $meanData, bool $discrepancy): array
     {
         $level = match (true) {
-            $n >= 6 && $cv <= 0.10 && $meanSimilarity >= 70 => 'alta',
+            $n >= self::SMALL_SAMPLE && $cv <= 0.10 && $meanSimilarity >= 70 && $meanData >= self::MIN_MEAN_DATA => 'alta',
             $n >= 4 && $cv <= 0.20 && $meanSimilarity >= 55 => 'media',
             default => 'baja',
         };
-        $reasons = ["{$n} comparables", 'dispersión (coeficiente de variación) del '.Features::n($cv * 100, 1).' %', 'similitud media de '.Features::n($meanSimilarity, 1)];
+        $reasons = ["{$n} comparables", 'dispersión (coeficiente de variación) del '.Features::n($cv * 100, 1).' %', 'similitud media de '.Features::n($meanSimilarity, 1), Features::n($meanData, 1).' de 9 características conocidas de media'];
         if ($discrepancy) {
             $level = $level === 'alta' ? 'media' : 'baja';
             $reasons[] = 'las superficies del inmueble no cuadran: baja un nivel';
