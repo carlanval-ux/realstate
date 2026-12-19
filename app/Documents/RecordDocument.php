@@ -42,6 +42,10 @@ final class RecordDocument extends Model
         'dni_representante' => RentalAccess::IDENTITY,
         'solvencia' => RentalAccess::SOLVENCY,
         'cuenta_bancaria' => RentalAccess::SOLVENCY,
+        // Inteligencia inmobiliaria: documents shared from a validated study (App\Intelligence\Documents\StudyLinks)
+        'estudio_mercado' => null,
+        'informe_valoracion' => null,
+        'dosier_propietario' => null,
         'otro' => null,
     ];
 
@@ -55,6 +59,10 @@ final class RecordDocument extends Model
         'licencia' => null,
         'comunidad' => null,
         'contrato' => null,
+        // Inteligencia inmobiliaria (StudyLinks)
+        'estudio_mercado' => null,
+        'informe_valoracion' => null,
+        'dosier_propietario' => null,
         'otro' => null,
     ];
 

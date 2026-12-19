@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Filament\Pages\ServiceProviders;
 use App\Intelligence\Data\Models\Retention;
 use App\Intelligence\Data\ProviderRegistry;
+use App\Intelligence\Documents\StudyDocuments;
 use App\Intelligence\IntelligenceAccess;
 use App\Modules\ClartoModules;
 use Filament\Navigation\NavigationGroup;
@@ -83,6 +84,7 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
         // Block 3 (valuation and market engine):
         // Block 4 (screens and study flow):
         // Block 5 (documents and links):
+        StudyDocuments::boot();
         // Block 6 (AI):
     }
 }

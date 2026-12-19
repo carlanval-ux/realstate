@@ -49,6 +49,9 @@ return [
         'ibi' => 'Recibo del IBI',
         'licencia' => 'Licencia (VUT, obras…)',
         'comunidad' => 'Comunidad de propietarios',
+        'estudio_mercado' => 'Estudio de mercado (inteligencia)',
+        'informe_valoracion' => 'Informe de valoración (inteligencia)',
+        'dosier_propietario' => 'Dosier para el propietario (inteligencia)',
         'otro' => 'Otro',
     ],
     'generated' => [
