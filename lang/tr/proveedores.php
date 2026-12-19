@@ -6,7 +6,7 @@ return [
     'pestanas' => [
         'ia' => 'Yapay zekâ', 'whatsapp' => 'WhatsApp', 'firma' => 'İmza (DocuSeal)', 'sms' => 'SMS', 'ghl' => 'GoHighLevel',
         'tarmio' => 'TARMIO', 'facturalo' => 'Factúralo', 'correo' => 'E-posta', 'google' => 'Google', 'places' => 'Google Places (adres tamamlama)', 'pisos' => 'pisos.com',
-        'lystos' => 'Lystos', 'idealista_data' => 'idealista/data', 'casafari' => 'CASAFARI', 'inteligencia' => 'Zekâ: kaynak sırası',
+        'idealista_data' => 'idealista/data', 'inteligencia' => 'Zekâ: kaynak sırası',
     ],
     'ajustes' => 'Anahtarlar ve seçenekler',
     'ayuda_pestana' => [
@@ -23,10 +23,8 @@ return [
         'google' => 'Panel girişindeki «Google ile devam et» düğmesi (Google Cloud → Kimlik bilgileri → OAuth istemci kimliği). Bağlantı testi yok: Google ile giriş yaparak dene.',
         'places' => 'Panelde ve mal sahibi formunda (/alta) adres otomatik tamamlama: bir sokak yazınca Google önerileri çıkar, birini seçince posta kodu ve INE biçiminde belediye doldurulur. Google Cloud tarayıcı anahtarıdır («Panel CLARTO - autocompletar direcciones»), Places API (New) ve https://panel.clarto.es/* ile sınırlıdır. Ne burada ne sunucuda anahtar yoksa otomatik tamamlama kapalıdır ve alanlar eskisi gibi çalışır. Paneldeki anahtarı kaldırmak için «Sunucu değerlerine dön»e bas.',
         'pisos' => 'Ajans geçidi üzerinden pisos.com\'da yayın. Gerçek gönderim için «Gerçek API» modu ve «Gönderimler açık» gerekir.',
-        'lystos' => 'Lystos, «Gayrimenkul zekâsı»nın öncelikli veri sağlayıcısı (ilanlar, emsaller, kadastro, değerleme ve piyasa verileri). «Simülasyon» kayıtlı yanıtları kullanır ve panelde ve PDF’lerde simülasyon olarak işaretlenir; «Gerçek (API)» API’sini sorgular ve aylık sınıra sayılır. Lisans imzalanana kadar verilerinden hiçbiri saklanmaz.',
-        'idealista_data' => 'idealista/data, «Gayrimenkul zekâsı»nın tamamlayıcı sağlayıcısı (ilanlar, değerleme, metrikler ve noter kapanışları). Lystos ile aynı modlar.',
-        'casafari' => 'CASAFARI, «Gayrimenkul zekâsı»nın tamamlayıcı sağlayıcısı (tekilleştirilmiş ilanlar, emsaller ve geçmiş). Verileri hesap açık kaldığı sürece ve 30 gün daha saklanır. Lystos ile aynı modlar.',
-        'inteligencia' => '«Gayrimenkul zekâsı»nın kaynakları sorgulama sırası: ilki belirleyicidir, diğerleri tamamlar. Varsayılan: lystos, idealista, casafari, catastro, mivau, ine, notariado, registradores, clarto. «inteligencia.proveedores» iznine sahip olan da değiştirebilir.',
+        'idealista_data' => 'idealista/data, «Gayrimenkul zekâsı»nın ücretli sağlayıcısı (ilanlar, değerleme, metrikler ve noter kapanışları). Sözleşmesi yok: sözleşme yapılana kadar «Kapalı» bırakın. «Simülasyon» kayıtlı yanıtları kullanır ve panelde ve PDF’lerde simülasyon olarak işaretlenir; «Gerçek (API)» API’sini sorgular ve aylık sınıra sayılır.',
+        'inteligencia' => '«Gayrimenkul zekâsı»nın kaynakları sorgulama sırası: ilki belirleyicidir, diğerleri tamamlar. Yalnızca doğrudan kaynaklar, ücretli API yok. Varsayılan: catastro, mivau, ine, registradores, mvi, gva, valencia, notariado, clarto, manual. Lystos uygulamasında elle incelenir ve kullanılan veri manuel emsal olarak girilir. «inteligencia.proveedores» iznine sahip olan da değiştirebilir.',
     ],
     'campos' => [
         'ia' => [
@@ -73,9 +71,7 @@ return [
             'driver' => 'Mod', 'enabled' => 'Gönderimler açık', 'api_key' => 'API anahtarı', 'user_id' => 'Ajans kullanıcı kimliği',
             'agency_id' => 'Ajans kodu', 'contact_phone' => 'İlanlardaki iletişim telefonu',
         ],
-        'lystos' => ['modo' => 'Mod', 'url' => 'API adresi', 'api_key' => 'API anahtarı', 'limite_mensual' => 'Kişi başına aylık sorgu sınırı'],
         'idealista_data' => ['modo' => 'Mod', 'url' => 'API adresi', 'api_key' => 'API anahtarı', 'api_secret' => 'API gizli anahtarı', 'limite_mensual' => 'Kişi başına aylık sorgu sınırı'],
-        'casafari' => ['modo' => 'Mod', 'url' => 'API adresi', 'api_key' => 'API belirteci', 'limite_mensual' => 'Kişi başına aylık sorgu sınırı'],
         'inteligencia' => ['orden' => 'Kaynak sırası'],
     ],
     'ayuda' => [
@@ -92,9 +88,7 @@ return [
         'facturalo' => ['base_url' => 'Örneğin https://sirketin.facturalo.redtelecom.app', 'codserie' => 'Boş: Factúralo\'nun varsayılanı.'],
         'correo' => ['smtp_enabled' => 'Kapalı: sunucunun e-postası kullanılır (staging\'de test posta kutusu).', 'smtp_from_address' => 'Boş: kullanıcıyla aynı.'],
         'pisos' => ['user_id' => 'İlanları kaldırmak ve yeniden etkinleştirmek için gerekir.'],
-        'lystos' => ['limite_mensual' => 'Boş veya 0: sınır yok. Sınıra ulaşınca sorgu reddedilir ve yerine başka ücretli sağlayıcı kullanılmaz.'],
         'idealista_data' => ['limite_mensual' => 'Boş veya 0: sınır yok. Sınıra ulaşınca sorgu reddedilir ve yerine başka ücretli sağlayıcı kullanılmaz.'],
-        'casafari' => ['limite_mensual' => 'Boş veya 0: sınır yok. Sınıra ulaşınca sorgu reddedilir ve yerine başka ücretli sağlayıcı kullanılmaz.'],
         'inteligencia' => ['orden' => 'Virgülle ayrılmış anahtarlar. Yazmadıkların varsayılan sırayla arkaya eklenir.'],
     ],
     'opciones' => [

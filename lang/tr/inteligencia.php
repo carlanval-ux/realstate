@@ -3,7 +3,7 @@
 return [
     'modulo' => [
         'nombre' => 'Gayrimenkul zekâsı',
-        'descripcion' => 'Mülk kartından piyasa araştırmaları, değerlemeler ve yatırım analizleri; her verinin kaynağını ve lisansını saklayan tek bir veri motoru. Lystos öncelikli sağlayıcıdır. Ekibin iç aracıdır, web sitesindeki ücretsiz değerlemeden ayrıdır.',
+        'descripcion' => 'Mülk kartından piyasa araştırmaları, değerlemeler ve yatırım analizleri; her verinin kaynağını ve lisansını saklayan tek bir veri motoru. Yalnızca doğrudan kaynaklar (resmî, kendi verilerimiz ve elle eklenen emsaller), ücretli API yok. Ekibin iç aracıdır, web sitesindeki ücretsiz değerlemeden ayrıdır.',
     ],
     'menu' => 'Zekâ',
     'procedencia' => [
