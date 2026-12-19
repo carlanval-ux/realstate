@@ -26,6 +26,13 @@ return [
         'api_secret' => env('IDEALISTA_DATA_API_SECRET'),
         'limite_mensual' => env('IDEALISTA_DATA_LIMITE_MENSUAL'),
     ],
+    'documentos' => [
+        // Provenances whose comparables never appear in documents for clients (block 5): matched, ignoring case and
+        // accents, against the source key and name and the citation recorded with the comparable. Lystos: its terms
+        // forbid extracting data, even by hand, without written permission (owner, 19/12/2026). Internal analysis
+        // still counts them. Empty the list (INTELIGENCIA_PROCEDENCIAS_NO_CLIENTE=) once a provider allows it.
+        'procedencias_no_cliente' => array_values(array_filter(array_map('trim', explode(',', (string) env('INTELIGENCIA_PROCEDENCIAS_NO_CLIENTE', 'lystos'))))),
+    ],
     'casafari' => [
         'modo' => env('CASAFARI_MODO', 'off'),
         'url' => env('CASAFARI_URL'),
