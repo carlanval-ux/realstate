@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Filament\Intelligence\ComparablesPage;
+use App\Filament\Intelligence\IntelligenceScreens;
+use App\Filament\Intelligence\StudyResource;
 use App\Filament\Pages\ServiceProviders;
 use App\Intelligence\Data\Models\Retention;
 use App\Intelligence\Data\ProviderRegistry;
@@ -29,10 +32,14 @@ use Livewire\Livewire;
 final class ClartoIntelligenceServiceProvider extends ServiceProvider
 {
     /** @var list<class-string> panel pages (staff panel), filtered by class_exists */
-    public const PAGES = [];
+    public const PAGES = [
+        ComparablesPage::class,
+    ];
 
     /** @var list<class-string> panel resources, filtered by class_exists */
-    public const RESOURCES = [];
+    public const RESOURCES = [
+        StudyResource::class,
+    ];
 
     public function register(): void
     {
@@ -82,6 +89,7 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
         // Block 2 (sources and history): $this->app->make(ProviderRegistry::class)->register(new \App\Intelligence\Data\Providers\LystosProvider); …
         // Block 3 (valuation and market engine):
         // Block 4 (screens and study flow):
+        IntelligenceScreens::boot();
         // Block 5 (documents and links):
         // Block 6 (AI):
     }

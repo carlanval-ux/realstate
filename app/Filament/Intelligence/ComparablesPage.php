@@ -1,0 +1,275 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Intelligence;
+
+use App\Filament\MunicipalityField;
+use App\Intelligence\Data\Models\Listing;
+use App\Intelligence\Data\Models\Transaction;
+use App\Intelligence\IntelligenceAccess;
+use App\Intelligence\Studies\ManualComparables;
+use App\Intelligence\Studies\MarketArea;
+use BackedEnum;
+use DomainException;
+use Filament\Actions\Action;
+use Filament\Facades\Filament;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ToggleButtons;
+use Filament\Forms\Components\ViewField;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Schemas\Components\Callout;
+use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+
+/**
+ * «Inteligencia › Comparables» (#188): the offers and closings the team typed by hand while no provider is contracted.
+ * A quick form (price, surface, date, source and link are enough; the rest helps the match) warns of a possible
+ * duplicate before saving. They are «observado manual», belong to the team and feed every study of the team.
+ */
+final class ComparablesPage extends Page implements HasTable
+{
+    use InteractsWithTable;
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-list';
+
+    protected static ?int $navigationSort = 20;
+
+    protected static ?string $slug = 'inteligencia/comparables';
+
+    /** «oferta» or «cierre»: which of the two tables is shown. */
+    public string $vista = 'oferta';
+
+    public static function getNavigationGroup(): ?string
+    {
+        return __('inteligencia.menu');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('inteligencia_pantallas.comparables.menu');
+    }
+
+    public function getTitle(): string
+    {
+        return __('inteligencia_pantallas.comparables.menu');
+    }
+
+    public static function canAccess(): bool
+    {
+        return IntelligenceAccess::menuVisible(auth()->user(), Filament::getTenant()?->getKey());
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            Text::make(__('inteligencia_pantallas.comparables.ayuda')),
+            EmbeddedTable::make(),
+        ]);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            $this->addAction('oferta')->icon('heroicon-m-tag'),
+            $this->addAction('cierre')->icon('heroicon-m-key')->color('success'),
+        ];
+    }
+
+    public function table(Table $table): Table
+    {
+        $t = fn (string $key): string => __('inteligencia_pantallas.comparables.'.$key);
+        $offers = $this->vista !== 'cierre';
+        $surface = fn (Model $r): ?float => (float) ($r->superficie_construida ?? $r->superficie_util ?? 0) ?: null;
+
+        return $table
+            ->query(fn (): Builder => ($offers ? Listing::query() : Transaction::query())
+                ->where('team_id', Filament::getTenant()?->getKey())->where('atributos->alta', 'manual'))
+            ->headerActions([
+                Action::make('ver_ofertas')->label($t('ofertas'))->color($offers ? 'primary' : 'gray')->action(fn () => $this->show('oferta')),
+                Action::make('ver_cierres')->label($t('cierres'))->color($offers ? 'gray' : 'primary')->action(fn () => $this->show('cierre')),
+            ])
+            ->columns([
+                TextColumn::make($offers ? 'publicado_en' : 'fecha_cierre')->label($t('fecha'))->date('d/m/Y')->sortable(),
+                TextColumn::make('precio')->label($t('precio'))->formatStateUsing(fn ($state): string => StudyReport::euros($state))->sortable(),
+                TextColumn::make('superficie')->label($t('superficie'))
+                    ->state(fn (Model $r): string => ($s = $surface($r)) ? number_format($s, 0, ',', '.').' m²'.($r->superficie_construida === null ? ' ('.$t('util').')' : '') : '—'),
+                TextColumn::make('eur_m2')->label('€/m²')
+                    ->state(fn (Model $r): string => ($s = $surface($r)) ? number_format((float) $r->precio / $s, 0, ',', '.').' €/m²' : '—'),
+                TextColumn::make('tipologia')->label($t('tipologia'))->placeholder('—')
+                    ->formatStateUsing(fn (?string $state): string => $state ? __('inteligencia_pantallas.tipologias.'.$state) : '—'),
+                TextColumn::make('lugar')->label($t('lugar'))->wrap()
+                    ->state(fn (Model $r): string => implode(' · ', array_filter([
+                        $r->getAttribute('direccion') ?? data_get($r->atributos, 'direccion'),
+                        $r->getAttribute('barrio') ?? data_get($r->atributos, 'barrio'),
+                        $r->codigo_postal,
+                    ])) ?: '—'),
+                TextColumn::make('fuente')->label($t('fuente'))->html()
+                    ->state(fn (Model $r): HtmlString => new HtmlString(e((string) data_get($r->atributos, 'fuente', '—'))
+                        .(is_string($l = data_get($r->atributos, 'enlace')) && preg_match('#^https?://#i', $l)
+                            ? ' · <a href="'.e($l).'" target="_blank" rel="noopener noreferrer" class="text-primary-600 underline">'.e($t('ver')).'</a>' : ''))),
+                TextColumn::make('evidencia')->label($t('evidencia_col'))->visible(! $offers)
+                    ->formatStateUsing(fn (?string $state): string => $state ? $t('evidencias.'.$state) : '—'),
+                TextColumn::make('procedencia')->label($t('procedencia'))->html()
+                    ->state(fn (Model $r): HtmlString => new HtmlString(StudyReport::provenanceBadge((string) ($r->procedencia?->value ?? 'observado')))),
+            ])
+            ->recordActions([
+                Action::make('borrar')->label($t('borrar'))->icon('heroicon-m-trash')->color('danger')->requiresConfirmation()
+                    ->modalDescription($t('borrar_ayuda'))
+                    ->visible(fn (Model $record): bool => ManualComparables::canDelete($record, auth()->user()))
+                    ->action(function (Model $record): void {
+                        if (ManualComparables::canDelete($record, auth()->user())) {
+                            $record->delete();
+                            Notification::make()->success()->title($this->t('borrado'))->send();
+                        }
+                    }),
+            ])
+            ->emptyStateHeading($offers ? $t('vacio_ofertas') : $t('vacio_cierres'))
+            ->emptyStateDescription($t('vacio_manual'))
+            ->defaultSort('id', 'desc');
+    }
+
+    private function show(string $kind): void
+    {
+        $this->vista = $kind;
+        $this->resetTable();
+    }
+
+    private function t(string $key): string
+    {
+        return __('inteligencia_pantallas.comparables.'.$key);
+    }
+
+    /** «Añadir oferta» / «Añadir cierre»: the quick form; a possible duplicate is shown before saving. */
+    private function addAction(string $kind): Action
+    {
+        $t = fn (string $key): string => $this->t($key);
+        $team = fn (): int|string|null => Filament::getTenant()?->getKey();
+        $closing = $kind === 'cierre';
+
+        return Action::make('nueva_'.$kind)->label($t('nueva_'.$kind))->modalWidth('4xl')->modalSubmitActionLabel($t('guardar'))
+            ->visible(fn (): bool => IntelligenceAccess::allows(auth()->user(), $team(), IntelligenceAccess::COMPARABLES))
+            ->schema([
+                Section::make($t('lo_minimo'))->columns(6)->schema([
+                    ToggleButtons::make('operacion')->label(__('inteligencia_pantallas.mercado.operacion'))->inline()->default('venta')->columnSpan(2)
+                        ->options(['venta' => __('inteligencia_pantallas.mercado.venta'), 'alquiler' => __('inteligencia_pantallas.mercado.alquiler')]),
+                    TextInput::make('precio')->label($closing ? $t('precio_cierre') : $t('precio_anuncio'))->numeric()->minValue(1)->suffix('€')->required()->columnSpan(2),
+                    DatePicker::make('fecha')->label($closing ? $t('fecha_cierre') : $t('fecha_anuncio'))->native(false)->displayFormat('d/m/Y')->maxDate(now())
+                        ->default(now())->required()->columnSpan(2),
+                    TextInput::make('superficie')->label($t('superficie'))->numeric()->minValue(5)->maxValue(100000)->suffix('m²')->required()->live(onBlur: true)->columnSpan(2),
+                    ToggleButtons::make('superficie_tipo')->label($t('superficie_tipo'))->inline()->default('construida')->columnSpan(2)
+                        ->options(['construida' => $t('construida'), 'util' => Str::ucfirst($t('util'))]),
+                    Select::make('tipologia')->label($t('tipologia'))->required()->default('piso')->columnSpan(2)
+                        ->options(collect(MarketArea::TYPES)->mapWithKeys(fn (string $type): array => [$type => __('inteligencia_pantallas.tipologias.'.$type)])->all()),
+                    TextInput::make('fuente')->label($t('fuente'))->required()->maxLength(120)->columnSpan(2)
+                        ->helperText($closing ? $t('fuente_cierre_ayuda') : $t('fuente_ayuda')),
+                    TextInput::make('enlace')->label($t('enlace'))->url()->maxLength(500)->columnSpan(4),
+                    Select::make('evidencia')->label($t('evidencia_col'))->visible($closing)->required($closing)->columnSpan(3)
+                        ->options(collect(ManualComparables::EVIDENCE)->mapWithKeys(fn (string $e): array => [$e => $t('evidencias.'.$e)])->all())
+                        ->helperText($t('evidencia_ayuda')),
+                ]),
+                Section::make($t('donde'))->description($t('donde_ayuda'))->columns(6)->schema([
+                    MunicipalityField::places(TextInput::make('direccion')->label(__('inteligencia_pantallas.mercado.direccion'))->maxLength(200)->columnSpan(6),
+                        ['cp' => 'codigo_postal', 'ine' => 'municipio_ine']),
+                    TextInput::make('codigo_postal')->label(__('inteligencia_pantallas.mercado.codigo_postal'))->length(5)->live(onBlur: true)->columnSpan(2),
+                    MunicipalityField::make('municipio_ine', 'municipio', 'codigo_postal')->label(__('inteligencia_pantallas.mercado.municipio'))->columnSpan(4),
+                    MunicipalityField::name('municipio', 'municipio_ine', 'codigo_postal'),
+                    TextInput::make('distrito')->label(__('inteligencia_pantallas.mercado.distrito'))->maxLength(100)->columnSpan(3),
+                    TextInput::make('barrio')->label(__('inteligencia_pantallas.mercado.barrio'))->maxLength(100)->columnSpan(3),
+                    TextInput::make('coordenadas')->label($t('coordenadas'))->helperText($t('coordenadas_ayuda'))->maxLength(60)->live(onBlur: true)->columnSpan(6)
+                        ->afterStateUpdated(function (?string $state, Set $set): void {
+                            [$lat, $lng] = ManualComparables::coordinates(['coordenadas' => $state]);
+                            if ($lat !== null) {
+                                $set('punto.lat', $lat);
+                                $set('punto.lng', $lng);
+                            }
+                        }),
+                    Group::make()->statePath('punto')->columnSpanFull()->schema([
+                        TextInput::make('lat')->hidden()->dehydratedWhenHidden(),
+                        TextInput::make('lng')->hidden()->dehydratedWhenHidden(),
+                    ]),
+                    ViewField::make('punto')->hiddenLabel()->view('inteligencia::map-field')->viewData(['mode' => 'punto'])->columnSpanFull(),
+                ]),
+                Section::make($t('detalles'))->columns(6)->collapsible()->collapsed()->schema([
+                    TextInput::make('referencia_catastral')->label($t('referencia_catastral'))->maxLength(20)->live(onBlur: true)->columnSpan(3),
+                    TextInput::make('planta')->label($t('planta'))->maxLength(10)->live(onBlur: true)->columnSpan(1),
+                    TextInput::make('dormitorios')->label($t('dormitorios'))->integer()->minValue(0)->maxValue(20)->columnSpan(1),
+                    TextInput::make('banos')->label($t('banos'))->integer()->minValue(0)->maxValue(20)->columnSpan(1),
+                    Select::make('ascensor')->label(__('inteligencia_pantallas.mercado.ascensor'))->columnSpan(2)
+                        ->options(['si' => __('inteligencia_pantallas.si'), 'no' => __('inteligencia_pantallas.no')]),
+                    Select::make('conservacion')->label($t('conservacion'))->columnSpan(2)
+                        ->options(collect(ManualComparables::CONDITIONS)->mapWithKeys(fn (string $c): array => [$c => $t('conservaciones.'.$c)])->all()),
+                    TextInput::make('ano_construccion')->label($t('ano_construccion'))->integer()->minValue(1700)->maxValue((int) date('Y') + 5)->columnSpan(2),
+                    Textarea::make('nota')->label($t('nota'))->maxLength(500)->rows(2)->columnSpan(6),
+                ]),
+                Callout::make(__('inteligencia_pantallas.comparables.duplicado'))->warning()
+                    ->description(fn (Get $get): HtmlString => self::duplicateWarning(self::typed($get), $team()))
+                    ->visible(fn (Get $get): bool => ManualComparables::duplicates(self::typed($get), (string) $team())->isNotEmpty()),
+            ])
+            ->action(function (array $data) use ($kind, $team, $t): void {
+                try {
+                    ManualComparables::create(['tipo' => $kind] + self::data($data), $team(), auth()->user());
+                } catch (AuthorizationException|DomainException|InvalidArgumentException $e) {
+                    Notification::make()->danger()->title($e->getMessage())->send();
+
+                    return;
+                }
+                Notification::make()->success()->title($t('guardado'))->body($t('guardado_ayuda'))->send();
+                $this->show($kind);
+            });
+    }
+
+    /**
+     * The form's data with the map point flattened (ManualComparables reads lat/lng at the top).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function data(array $data): array
+    {
+        return array_replace($data, array_filter((array) ($data['punto'] ?? []), fn ($v): bool => $v !== null && $v !== ''));
+    }
+
+    /**
+     * What the duplicate check needs, read from the form while typing.
+     *
+     * @return array<string, mixed>
+     */
+    private static function typed(Get $get): array
+    {
+        return self::data(['referencia_catastral' => $get('referencia_catastral'), 'superficie' => $get('superficie'), 'planta' => $get('planta'),
+            'coordenadas' => $get('coordenadas'), 'punto' => ['lat' => $get('punto.lat'), 'lng' => $get('punto.lng')]]);
+    }
+
+    /** @param array<string, mixed> $data */
+    private static function duplicateWarning(array $data, int|string|null $team): HtmlString
+    {
+        $rows = ManualComparables::duplicates($data, (string) $team)->take(5)->map(fn (Model $r): string => '<li>'.e(implode(' · ', array_filter([
+            StudyReport::euros($r->precio),
+            ($s = $r->superficie_construida ?? $r->superficie_util) ? number_format((float) $s, 0, ',', '.').' m²' : null,
+            ($d = $r->publicado_en ?? $r->fecha_cierre) ? $d->format('d/m/Y') : null,
+            data_get($r->atributos, 'fuente') ?? $r->source?->nombre,
+        ]))).'</li>')->implode('');
+
+        return new HtmlString(e(__('inteligencia_pantallas.comparables.duplicado_ayuda')).'<ul style="list-style: disc; padding-inline-start: 1.25rem">'.$rows.'</ul>');
+    }
+}
