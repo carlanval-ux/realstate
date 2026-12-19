@@ -1,0 +1,25 @@
+{
+    "$schema": "https://schemas.liberu.dev/module/v1.json",
+    "name": "clarto-inteligencia",
+    "display_name": "inteligencia.modulo.nombre",
+    "description": "inteligencia.modulo.descripcion",
+    "version": "0.1.0",
+    "category": "product",
+    "module_type": "feature",
+    "provider": "App\\Providers\\ClartoIntelligenceServiceProvider",
+    "requires": {
+        "php": "^8.5",
+        "laravel": "^13.0",
+        "packages": {}
+    },
+    "suggests": [],
+    "capabilities": ["clarto.inteligencia"],
+    "default_enabled": true,
+    "features": ["Market studies, valuations and investment analysis from the property record", "One data engine with provenance and licences per data point", "Interchangeable data providers, Lystos first", "Permissions by role: sales, analyst, manager, administrator"],
+    "clarto": {
+        "key": "inteligencia",
+        "implementation": "host",
+        "branch": "feat/inteligencia-cimientos",
+        "gates": ["Nuevo estudio", "Validar", "Compartir", "Consultar un proveedor"]
+    }
+}

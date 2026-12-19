@@ -6,4 +6,5 @@ return [
     ModuleManagerServiceProvider::class,
     App\Providers\ClartoServiceProvider::class,
     App\Providers\ClartoModulesServiceProvider::class,
+    App\Providers\ClartoIntelligenceServiceProvider::class,
 ];
