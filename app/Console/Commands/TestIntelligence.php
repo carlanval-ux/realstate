@@ -392,17 +392,21 @@ final class TestIntelligence extends Command
                 && str_starts_with($pdf, '%PDF') && data_get($client->r, 'cifras.central') == data_get($russafa->fresh()->resultado, 'valor'),
                 json_encode(['retirados' => $client->withheld, 'lystos' => $lystos($client->included)]));
         }
+        $offers = fn (StudyReport $r): mixed => data_get(collect((array) data_get($r->r, 'mercado.indicadores', []))->first(fn (array $i): bool => str_contains((string) $i['nombre'], 'oferta activa')), 'valor');
+        $client = StudyReport::from($russafa->fresh(), 'informe_valoracion', 'es', StudyReport::THIRD_PARTY);
+        $this->check('indicadores del documento para el cliente: calculados sin el comparable de Lystos', is_numeric($offers($team)) && $offers($client) == $offers($team) - 1
+            && $client->r['mercado']['indicadores'] != $team->r['mercado']['indicadores'], json_encode(['equipo' => $offers($team), 'cliente' => $offers($client)]));
 
         $link = StudyLinks::prepare($russafa->fresh(), 'informe_valoracion', 'es', $this->analyst);
         $approved = StudyLinks::approve($link, $this->analyst, reviewed: true);
         $code = basename((string) parse_url($approved['url'], PHP_URL_PATH));
         auth()->guard('web')->logout();
-        $page = $this->get('/r/e/'.$code, null);
+        $page = $this->get($approved['url'], null);
         $this->check('enlace compartido: abre sin sesión, sin Lystos, y el estudio queda «compartido»', $page->getStatusCode() === 200
             && ! str_contains(Str::lower((string) $page->getContent()), 'lystos') && $russafa->fresh()->estado === 'compartido' && (int) $approved['link']->comparables_retirados === 1,
             $page->getStatusCode().' '.$russafa->fresh()->estado);
         StudyLinks::revoke($approved['link'], $this->analyst);
-        $this->check('enlace revocado: deja de abrirse', in_array($this->get('/r/e/'.$code, null)->getStatusCode(), [404, 410], true));
+        $this->check('enlace revocado: deja de abrirse', in_array($this->get($approved['url'], null)->getStatusCode(), [404, 410], true));
     }
 
     /** 9. The AI analyst with a SIMULATED provider: a query into a definition, a comment that may only cite known figures. */

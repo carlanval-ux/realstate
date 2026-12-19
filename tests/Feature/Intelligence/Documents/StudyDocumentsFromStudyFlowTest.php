@@ -2,6 +2,7 @@
 
 use App\Intelligence\Data\Contracts\Provenance;
 use App\Intelligence\Data\Models\Indicator;
+use App\Intelligence\Data\Models\Listing;
 use App\Intelligence\Data\Models\Source;
 use App\Intelligence\Documents\StudyPdf;
 use App\Intelligence\Documents\StudyReport;
@@ -55,6 +56,20 @@ it('documents a valuation as block 4 calculates and validates it, with the valid
             expect(StudyPdf::render(StudyReport::from($study, $document, $locale)))->toStartWith('%PDF-');
         }
     }
+});
+
+it('recomputes the indicators of a client document without the comparables a client may not see (Lystos)', function () {
+    Listing::query()->orderBy('id')->first()->update(['atributos' => ['alta' => 'manual', 'fuente' => 'Lystos']]);
+    $study = StudyFlow::start('mercado', $this->team->id, $this->sales, $this->property);
+    StudyFlow::calculate($study, $this->sales);
+    StudyFlow::validate($study->fresh(), $this->analyst);
+    $offers = fn (StudyReport $r): mixed => collect($r->r['mercado']['indicadores'])->first(fn (array $i): bool => str_contains($i['nombre'], 'oferta activa'))['valor'] ?? null;
+    $team = StudyReport::from($study->refresh(), 'estudio_mercado', 'es', StudyReport::TEAM);
+    $client = StudyReport::from($study, 'estudio_mercado', 'es');
+
+    expect($client->withheld)->toBe(1)->and($offers($team))->toBe(5)->and($offers($client))->toBe(4)
+        ->and($client->r['mercado']['indicadores'])->not->toBe($team->r['mercado']['indicadores'])
+        ->and($study->fresh()->resultado)->toBe($study->resultado);   // the stored result keeps every comparable
 });
 
 it('documents a market study as block 4 calculates and validates it', function () {

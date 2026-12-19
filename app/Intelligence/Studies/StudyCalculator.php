@@ -138,13 +138,14 @@ final class StudyCalculator
 
     /**
      * The market indicators (block 3) of the included comparables, with the official series of the study's municipality,
-     * postcode and province (team's or shared). Each sheet says whether it could be calculated and why not.
+     * postcode and province (team's or shared). Each sheet says whether it could be calculated and why not. Public for the
+     * client documents (block 5), which recompute them without the comparables a client may not see.
      *
      * @param  array<string, mixed>  $definition
      * @param  Collection<int, StudyItem>  $included
      * @return array<string, array<string, mixed>>
      */
-    private static function indicators(Study $study, array $definition, Collection $included): array
+    public static function indicators(Study $study, array $definition, Collection $included): array
     {
         $samples = [];
         foreach ($included as $item) {
