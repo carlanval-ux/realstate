@@ -11,8 +11,10 @@ use App\Intelligence\Data\Models\Indicator;
 use App\Intelligence\Data\Models\Source;
 use App\Intelligence\Data\Models\Study;
 use App\Intelligence\Data\Models\StudyItem;
+use App\Intelligence\Studies\StudyCalculator;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -84,7 +86,7 @@ final class StudyReport
 
     private function __construct(public readonly Study $study, public readonly string $document, public readonly string $locale, public readonly string $audience)
     {
-        [$included, $excluded, $simulated, $withheld] = [[], [], (bool) $study->simulado, 0];
+        [$included, $excluded, $simulated, $withheld, $kept] = [[], [], (bool) $study->simulado, 0, new EloquentCollection()];
         foreach ($study->items()->with(['listing.source', 'transaction.source'])->orderByDesc('puntuacion')->orderBy('id')->get() as $item) {
             $row = self::comparable($item);
             $simulated = $simulated || $row['simulado'];
@@ -96,6 +98,7 @@ final class StudyReport
             }
             if ($item->incluido) {
                 $included[] = $row;
+                $kept->push($item);
             } else {
                 $excluded[] = $row;
             }
@@ -104,7 +107,9 @@ final class StudyReport
         $this->excluded = $excluded;
         $this->simulated = $simulated;
         $this->withheld = $withheld;
-        $this->r = self::view($study, count($included));
+        // The stored indicators were computed with every included comparable: a client document recomputes them without the withheld ones.
+        $indicators = $audience === self::THIRD_PARTY && $withheld > 0 ? StudyCalculator::indicators($study, (array) $study->definicion, $kept) : null;
+        $this->r = self::view($study, count($included), $indicators);
         $this->validator = $study->validado_por !== null ? User::query()->whereKey($study->validado_por)->value('name') : null;
         $this->sources = $this->usedSources();
     }
@@ -233,11 +238,15 @@ final class StudyReport
      * stores them, the place and subject of `definicion`, deterministic texts where the professional wrote none, and
      * any view key the study stores itself on top (an assoc value replaces key by key; a list or scalar, whole).
      *
+     * @param  array<string, array<string, mixed>>|null  $indicators  sheets to use instead of the stored ones (a client document without its withheld comparables)
      * @return array<string, mixed>
      */
-    private static function view(Study $study, int $comparables): array
+    private static function view(Study $study, int $comparables, ?array $indicators = null): array
     {
         $stored = (array) ($study->getAttribute('resultado') ?? []);
+        if ($indicators !== null) {
+            $stored['indicadores'] = $indicators;
+        }
         $definition = (array) ($study->getAttribute('definicion') ?? []);
         $view = self::fromValuation((array) ($stored['valoracion'] ?? []));
         if (is_numeric($stored['valor'] ?? null) && isset($view['cifras'])) {
