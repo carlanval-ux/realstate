@@ -7,30 +7,39 @@ informes y dosieres, y analista inmobiliario IA.
 
 * Encargo del propietario (19/12/2026): `orquestacion/inteligencia-inmobiliaria/encargo-propietario.md` (fuera del
   repositorio). Este documento cita sus apartados como §1…§13.
-* Estado: **Fase 0** (auditoría, documento maestro, issues). No hay código nuevo en esta rama.
-* Investigación de proveedores: la hace otra sesión y deja sus resultados en
-  `orquestacion/inteligencia-inmobiliaria/proveedores/`. Donde este documento dice **[PENDIENTE proveedores]**, el dato
-  sale de esa investigación y se completará aquí cuando esté.
+* Estado: Fase 0 cerrada (#181). En `integracion/modulos`, sin desplegar: cimientos (#218) y motor financiero (#217).
+* Investigación de proveedores (19/12/2026): `orquestacion/inteligencia-inmobiliaria/proveedores/` (fuera del
+  repositorio: `matriz-proveedores.md`, `lystos.md`, `resumen-para-propietario.md`). Con la decisión del §0 ya no hace
+  falta completar los huecos de proveedores de pago.
 
 ---
 
-## 0. Decisión del propietario: Lystos, proveedor prioritario (19/12/2026)
+## 0. Decisión del propietario: sin APIs de pago, solo fuentes directas (19/12/2026)
 
-> «Lystos será una de las herramientas que utilizaremos obligatoriamente dentro de nuestro ecosistema inmobiliario
-> […] Diseña su integración como proveedor prioritario de datos inmobiliarios, sin impedir la incorporación
-> complementaria de Idealista Data, CASAFARI y fuentes oficiales.» — propietario, 19/12/2026.
+> «no porque voy a contratar pero la versión que no tiene api, la de api es muy caro, no puedo asumirlo. solo fuentes
+> directas» — propietario, 19/12/2026.
 
-Consecuencias en este diseño:
+**Sustituye a la decisión «Lystos, proveedor prioritario» (§0.2, que se conserva como histórico).**
 
-1. **Lystos es el primer adaptador que se construye** y el primero que consulta el motor de datos para oferta,
-   comparables, históricos y precios de cierre, siempre que su licencia lo permita para ese uso.
-2. **No se duplica lo que Lystos ya da** (deduplicación de anuncios, históricos de oferta, estudios de zona si los
-   ofrece): se consume por API y se guarda con su procedencia. Lo que construimos nosotros es lo diferencial (§10.3).
-3. **Idealista Data, CASAFARI, Notariado, Registradores, Catastro, INE y MIVAU** quedan como adaptadores
-   complementarios, intercambiables, detrás del mismo contrato. Ninguna pieza del módulo depende del nombre de un
-   proveedor.
-4. Solo se pedirán las credenciales y contrataciones imprescindibles, y siempre con aprobación del propietario. Esta
-   sesión **no ha pedido credenciales ni contratado nada**.
+1. **No se integra ninguna API de pago.** Ni la de Lystos (Business, 300 €/mes publicados) ni la de CASAFARI.
+2. **Lystos se contrata en su versión de aplicación, sin API**, y el equipo la usa a mano. Lo que el comercial vea allí
+   y quiera usar entra como **comparable manual**, con su procedencia («Lystos, aplicación, fecha de consulta») y sin
+   copiar en bloque.
+3. El módulo se alimenta **solo de fuentes directas**:
+   * **oficiales**: Catastro, MIVAU, INE, Registradores Open Data, GVA (incluidas las fianzas de alquiler) y datos
+     abiertos municipales (València);
+   * **consulta manual**: Notariado (penotariado.com) y MVI de Registradores. Del MVI se **importa el fichero Excel o
+     XML** que exporta cada consulta;
+   * **propias**: inventario e histórico de CLARTO;
+   * **comparables añadidos a mano** por el equipo, siempre con su procedencia.
+4. **idealista/data** entra solo si su respuesta trae un precio asumible. El propietario ya les escribió. Hasta
+   entonces su adaptador queda bloqueado.
+5. **El registro de adaptadores se mantiene** (`ProviderRegistry`, contratos por capacidad). Si un día se contrata una
+   API, se añade un adaptador sin reescribir el módulo.
+6. **Escenarios del motor financiero:** el propietario acepta los estándar como **valores por defecto editables**,
+   marcados como «estimación del sistema» y no como dato verificado.
+7. Consecuencia para la hoja de ruta (§11): la Fase 2 deja de ser «integrar proveedores de pago» y pasa a
+   **«automatizar fuentes directas y entrada manual asistida»**.
 
 ### 0.1 Alcance: la valoración gratuita de la web no cambia (19/12/2026)
 
@@ -60,9 +69,21 @@ Consecuencias en este diseño:
   primer día.
 * Otras respuestas del propietario del mismo día: zonas y tipología de arranque **Russafa (València),
   Sagunto/Puerto de Sagunto y Gandia, pisos**; formato de los estudios a nuestro criterio (estándar propio);
-  **CLARTO aún no tiene ventas cerradas** (no hay datos propios para calibrar: pesan más los históricos autorizados de
-  proveedores, y todo lo nuestro se registra desde el primer día); usuarios: **todo el equipo**, con permisos por rol.
-  Correo a idealista/data: envío aprobado. Correos a Lystos y CASAFARI: pendientes de aprobación.
+  **CLARTO aún no tiene ventas cerradas** (no hay datos propios para calibrar: se apoya en cierres oficiales —MIVAU, Registradores, Notariado y MVI
+  consultados a mano— y todo lo nuestro se registra desde el primer día); usuarios: **todo el equipo**, con permisos
+  por rol. idealista/data: el propietario ya les escribió; Lystos y CASAFARI por API: descartados (§0).
+
+### 0.2 Decisión anterior (histórico): Lystos, proveedor prioritario (19/12/2026, sustituida el mismo día)
+
+> «Lystos será una de las herramientas que utilizaremos obligatoriamente dentro de nuestro ecosistema inmobiliario
+> […] Diseña su integración como proveedor prioritario de datos inmobiliarios, sin impedir la incorporación
+> complementaria de Idealista Data, CASAFARI y fuentes oficiales.» — propietario, 19/12/2026.
+
+Se diseñó Lystos como primer adaptador por API, con Idealista Data y CASAFARI como complementarios. La investigación
+de proveedores dio el precio de la API de Lystos (Business, 300 €/mes) y el propietario lo descartó: Lystos se queda
+como herramienta de consulta manual (§0). Lo que de esa decisión ya está en código (#218: pestañas `lystos` y
+`casafari` en «Proveedores externos», `lystos` primero en el orden por defecto, filas en `clarto_ii_sources`) se
+retira o se reordena en #221.
 
 ---
 
@@ -95,7 +116,7 @@ Documentado en `docs/clarto/valoraciones.md`. Todo en el host (sobrevive al desp
 | Pieza | Evidencia | Qué hace | Veredicto para el módulo |
 |---|---|---|---|
 | Contrato de proveedor | `ValuationProvider.php:11-28` | `key()`, `name()`, `simulated()`, `estimate($subject)`; `null` = «sin respuesta, pregunta al siguiente» | **Ampliar**: base de los adaptadores por capacidad (§4); solo devuelve un valor, no comparables ni series |
-| Adaptador AVM externo | `ExternalAvm.php:22-165` (`REQUEST_FIELDS :24`, `VALUE_PATHS/MIN/MAX :26-30`) | idealista/Tinsa en modo `off`/`simulado`/`http`; lee el valor por rutas JSON candidatas; **nunca probado contra un proveedor real** | **Reutilizar el patrón** (modos, credenciales, simulado marcado); un adaptador Lystos/Idealista propio por capacidad |
+| Adaptador AVM externo | `ExternalAvm.php:22-165` (`REQUEST_FIELDS :24`, `VALUE_PATHS/MIN/MAX :26-30`) | idealista/Tinsa en modo `off`/`simulado`/`http`; lee el valor por rutas JSON candidatas; **nunca probado contra un proveedor real** | **Reutilizar el patrón** (modos, credenciales, simulado marcado) si algún día se contrata una API (§0) |
 | Cadena de proveedores | `ValuationEngine.php:186-235` | AVM activos primero, estimador propio al final; errores por proveedor sin romper el cálculo | **Reutilizar el patrón** en `ProviderRegistry` con prioridad configurable |
 | Normalización del inmueble | `ValuationEngine.php:82-183` | superficies declarada/útil/catastral separadas con origen y discrepancia, INE, CP, coordenadas, planta, ascensor, extras | **Reutilizar / extraer** a un normalizador común (capa 1) |
 | Estimador propio 2.0.0 | `InHouseEstimator.php:28-573` (`ADJUSTMENTS :39`, `sufficiency() :408`, `adjustments() :438`, `source() :538`) | MIVAU €/m² × m² × ajustes; suficiencia 0–100; intervalo; fuentes con licencia | **Reutilizar tal cual** como método de respaldo y para «contraste oficial»; sin comparables reales |
@@ -123,9 +144,10 @@ distrito.
 | **Catastro** (OVC, sin clave, vía Worker de Cloudflare `CATASTRO_URL`) | `app/Valuations/Catastro.php:20-484` (`search() :70`, `byParcel() :113`, `byReference() :154`, `detail() :179`, `source() :192`); `app/Filament/CatastroActions.php:31-108`, usado en la ficha (`app/Filament/PropertyDetailsTab.php:89`) | Real, con caché (168 h) y respuestas grabadas para pruebas; separa vivienda, comunes y anexos; forales fuera | **Reutilizar tal cual** como `CadastreSource`; uso comercial pendiente de confirmar |
 | **INE municipios** | `app/Valuations/Municipalities.php:22-306` (`NUCLEOS :25`, `search() :107`, `apply() :126`), `resources/valoraciones/municipios-ine.json` (8.132), `app/Filament/MunicipalityField.php:23-106`, `clarto:municipios-revisar` | Real; nombres oficiales, núcleos y alias; campo de municipio con Places | **Reutilizar tal cual** |
 | **INE IPV** (tabla 80270) y **MIVAU** valor tasado (35103500, 35101000, 35103000) | `resources/valoraciones/precios.json` (claves `datos`, `ambitos`, `provincias`, `ipv`, `fuentes`, versión `2026-11-21`); importador `app/Console/Commands/ImportValuationPrices.php:32` (`clarto:valoraciones-datos`); lector `app/Valuations/Xls.php` | Real, **instantánea en fichero** (no tabla), actualización manual por PR cada trimestre | **Ampliar**: volcar las series a `clarto_ii_indicators` con periodo y ámbito, para estudios y gráficos de evolución; el fichero sigue sirviendo a la valoración gratuita |
-| **Notariado** | `app/Valuations/NotarialPrices.php:20-102`, tabla `clarto_notarial_prices` (`2026_12_10_000002`), `clarto:notariado-importar` | Preparado, **apagado** hasta autorización del CGN | **Reutilizar** como `ClosedTransactionSource` agregado cuando haya licencia |
-| **Registradores** | solo en `precios.json` (contexto provincial) | Agregado provincial ODbL | Contexto; insuficiente para micromercados |
-| **Datos abiertos municipales/autonómicos** | — | No integrados | **Falta** (barrios y distritos de València, GVA) **[PENDIENTE proveedores]** |
+| **Notariado** | `app/Valuations/NotarialPrices.php:20-102`, tabla `clarto_notarial_prices` (`2026_12_10_000002`), `clarto:notariado-importar` | Preparado, **apagado** hasta autorización del CGN | **Consulta manual** (§0): el comercial anota el dato con su procedencia; la tabla se reutiliza si llega la autorización |
+| **Registradores Open Data** | solo en `precios.json` (contexto provincial) | Agregado provincial ODbL | Contexto; insuficiente para micromercados |
+| **MVI de Registradores** | — | Aplicación web de pago (50 €/mes según reventa, a confirmar), sin API, certificado electrónico personal; cada consulta exporta PDF, Excel o XML con testigos inscritos (dirección, fecha, precio, €/m²) | **Falta**: importador del Excel/XML como cierres `oficial` (§4) |
+| **GVA y datos abiertos municipales** | — | No integrados. GVA: fianzas de alquiler por municipio y CP (2020–2026), viviendas turísticas; València: barrios y distritos | **Falta**: importadores con descarga directa (§4) |
 
 ### 1.4 Fichas: inmuebles, propietarios, clientes, demandas e inversores
 
@@ -165,7 +187,7 @@ lee, o se engancha con una línea `// CLARTO:` que pwb reaplica como parche).
 | Instrucciones de IA | constantes `SYSTEM` en `MarketValuationAgent.php:31`, `app/Processes/Assistant/Assistant.php:45`, `app/InboundMail/ReplyRewriter.php:31`… | Sin versiones ni edición desde el panel | **Falta**: `clarto_ai_prompts` versionada |
 | Auditoría de IA | `clarto_assistant_queries` (`2026_11_28_000001_create_clarto_assistant_tables.php:42-70`): modelo, caracteres, latencia, retención | Solo para el asistente | **Reutilizar el patrón** |
 | Histórico de cambios | `spatie/laravel-activitylog` (`composer.json:236`) y `modules/audit` (`AuditRecorder`, `modules/audit/src/Contracts/AuditRecorder.php:9`, visor en `modules/audit-filament`); ningún modelo de `app/` lo usa | Disponible, sin uso en CLARTO | **Reutilizar** `AuditRecorder` para cambios; versiones inmutables tipo `ValuationRun` para estudios |
-| Proveedores externos | `app/Support/ProviderSettings.php` (`FIELDS :43-139`, `apply() :147-179`, `probe() :394-443`, `redact() :577-593`), tabla `clarto_provider_settings` cifrada, eventos `ProviderSettingEvent`; página `app/Filament/Pages/ServiceProviders.php` (solo administración) | Funciona: claves cifradas, nunca se muestran, prueba de conexión | **Reutilizar tal cual**: pestañas `lystos`, `idealista_data`, `casafari` |
+| Proveedores externos | `app/Support/ProviderSettings.php` (`FIELDS :43-139`, `apply() :147-179`, `probe() :394-443`, `redact() :577-593`), tabla `clarto_provider_settings` cifrada, eventos `ProviderSettingEvent`; página `app/Filament/Pages/ServiceProviders.php` (solo administración) | Funciona: claves cifradas, nunca se muestran, prueba de conexión | **Reutilizar tal cual**. #218 añadió pestañas `lystos`, `idealista_data` y `casafari`; con la decisión del §0 solo se mantiene `idealista_data` (apagada) |
 | Interruptor de módulos | `app/Modules/ClartoModules.php` (descubrimiento `:84-98`, `enabled()/ensureEnabled()` `:148-184`), `module_activations` | Funciona | **Reutilizar**: manifiesto `app/Modules/manifests/clarto-inteligencia/module.json` + `ClartoModules::implement('inteligencia', …)` |
 
 ### 1.6 Multiempresa (`Team`)
@@ -199,7 +221,8 @@ propia por comparables con escenarios y simulador (lee la valoración manual, si
 año de reforma, vistas, ocupación, superficie catastral; demandas → cliente y requisitos estructurados; traducciones
 `inteligencia.php`; `BrandPdf` → tablas y gráficos.
 
-**Falta**: almacén de mercado con procedencia y licencias; adaptadores Lystos/Idealista/CASAFARI; deduplicación;
+**Falta**: almacén de mercado con procedencia y licencias; importadores de fuentes directas (GVA, València, MVI) y
+entrada manual asistida de comparables; deduplicación;
 indicadores con ficha metodológica; estudios de mercado; comparables reales y similitud; motor financiero; radar;
 perfil inversor y matching; instrucciones de IA versionadas, auditoría y coste de IA; roles «Analista» y
 «Responsable»; polígonos y barrios oficiales; enlace valoración profesional ↔ ficha; histórico propio unificado.
@@ -231,7 +254,7 @@ no necesitarla.
         └───────────────────────────────────────┬───────────────────────────────────────┘
         ┌───────────────────────────────────────┴───────────────────────────────────────┐
         │ 1. MOTOR DE DATOS (app/Intelligence/Data)                                       │
-        │  adaptadores de proveedores (Lystos primero) → normalización → geolocalización │
+        │  fuentes directas y entrada manual → normalización → geolocalización           │
         │  → deduplicación → control de calidad → almacén con procedencia y licencia.     │
         └───────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -250,10 +273,10 @@ Reglas entre capas:
 
 | Paso | Qué hace | Se apoya en |
 |---|---|---|
-| Ingesta | Cada adaptador trae observaciones de su fuente (anuncios, cierres, índices, catastro) en su formato | `ValuationProvider`/`ExternalAvm` (patrón actual) |
+| Ingesta | Cada adaptador trae observaciones de su fuente directa (índices oficiales, cierres, catastro, inventario) o las recibe de un fichero importado o de un formulario manual | `ValuationProvider`/`ExternalAvm` (patrón actual), `Xls` para ficheros |
 | Normalización | Convierte a un esquema común: tipología, superficies separadas (construida, útil, catastral), planta, ascensor, estado, año, extras, precio, fecha, operación | `ValuationEngine::subject()` (`ValuationEngine.php:82`) |
 | Geolocalización | Coordenadas, municipio INE, código postal, distrito/barrio; dirección con Google Places | `Catastro`, `Municipalities`, `MunicipalityField`, clave Places del panel |
-| Deduplicación | Agrupa el mismo inmueble anunciado varias veces (Lystos la da hecha; para el resto: referencia catastral → coordenadas + superficie + planta + precio) | nuevo |
+| Deduplicación | Agrupa el mismo inmueble que llega por varias vías (comparable manual repetido, inventario propio, cierre del MVI): referencia catastral → dirección normalizada → coordenadas + superficie + planta + precio | nuevo |
 | Calidad | Marca atípicos, superficies incoherentes, fechas viejas, campos que faltan; nunca borra: marca y explica | reglas de `InHouseEstimator` (umbrales, discrepancias) |
 | Procedencia | Cada dato guarda fuente, fecha de obtención, licencia, tipo (observado / oficial / estimado / proyectado) y caducidad de almacenamiento | `InHouseEstimator::source()` (`InHouseEstimator.php:538`), `Catastro::source()` |
 
@@ -298,11 +321,11 @@ datos de mercado externos llevan además `licencia_id` y `conservar_hasta`.
 
 | Tabla | Para qué | Claves |
 |---|---|---|
-| `clarto_ii_sources` | Catálogo de fuentes y licencias: proveedor, producto, tipo de dato, licencia, usos permitidos (mostrar, PDF a terceros, IA, entrenamiento), plazo de conservación, atribución obligatoria | `clave` (`lystos`, `idealista`, `casafari`, `mivau`, `ine`, `catastro`, `notariado`, `registradores`, `clarto`) |
+| `clarto_ii_sources` | Catálogo de fuentes y licencias: proveedor, producto, tipo de dato, licencia, usos permitidos (mostrar, PDF a terceros, IA, entrenamiento), plazo de conservación, atribución obligatoria | `clave` (`catastro`, `mivau`, `ine`, `registradores`, `mvi`, `gva`, `valencia`, `notariado`, `clarto`, `manual`; `idealista` solo si se contrata) |
 | `clarto_ii_listings` | Anuncio único deduplicado (el «inmueble de mercado») con sus atributos normalizados y su ubicación | `team_id`, `source_id`, `id_externo`, `grupo_dedup` |
 | `clarto_ii_listing_events` | Histórico de cada anuncio: alta, cambio de precio, retirada, reaparición; precio y fecha | `listing_id`, `tipo`, `fecha` |
 | `clarto_ii_transactions` | Operaciones cerradas: notariales/registrales (si la licencia lo permite) y **propias de CLARTO** | `origen` (`proveedor` / `clarto`), `precio`, `fecha_cierre` |
-| `clarto_ii_indicators` | Series oficiales y de proveedor ya agregadas (MIVAU, INE IPV, Notariado, índices de Lystos…) por ámbito y periodo | `ambito` (municipio/CP/distrito/barrio), `periodo` |
+| `clarto_ii_indicators` | Series oficiales ya agregadas (MIVAU, INE IPV, Registradores, GVA fianzas…) por ámbito y periodo | `ambito` (municipio/CP/distrito/barrio), `periodo` |
 | `clarto_ii_studies` | Estudio (de mercado, valoración, inversión) con su definición de mercado, versión, estado y autor; **una sola tabla con `tipo`** | `team_id`, `tipo`, `property_id` (ficha, opcional), `version` |
 | `clarto_ii_study_items` | Comparables y observaciones usados en un estudio: incluido/excluido, motivo, puntuación, ajustes | `study_id`, `listing_id` o `transaction_id` |
 | `clarto_ii_scenarios` | Hipótesis y resultados de inversión por escenario (pesimista/base/optimista) | `study_id`, `escenario` |
@@ -329,7 +352,7 @@ Cada valor que se muestra lleva una de estas cuatro marcas (§3, §6), en el pan
 
 | Marca | Qué es | Ejemplo | Cómo se muestra |
 |---|---|---|---|
-| **Observado** | Dato de mercado tal como lo publica una fuente (anuncio, cierre notarial) | precio anunciado de un comparable en Lystos | cifra normal + fuente y fecha |
+| **Observado** | Dato de mercado tal como lo publica una fuente (anuncio, cierre notarial) | precio de un comparable que el comercial anotó desde la aplicación de Lystos o un portal | cifra normal + fuente y fecha |
 | **Oficial** | Estadística pública o registro oficial | MIVAU valor tasado, IPV del INE, superficie de Catastro | cifra normal + organismo, periodo y licencia |
 | **Estimado** | Calculado por nuestro motor a partir de observados/oficiales | precio de mercado por comparables, €/m² ajustado | cifra + intervalo + método y versión |
 | **Proyectado** | Escenario a futuro o hipótesis | precio a 12 meses, renta en el año 5 | cifra en cursiva + «proyección» + supuestos |
@@ -340,52 +363,56 @@ usuario se distingue de un dato verificado (§6).
 
 ---
 
-## 4. Arquitectura de adaptadores de proveedores (§4)
+## 4. Arquitectura de fuentes y adaptadores (§4)
 
 Evolución del contrato actual `App\Valuations\ValuationProvider` (`app/Valuations/ValuationProvider.php:11`), que ya
 sirve para encadenar AVM externos y el estimador propio (`ValuationEngine::providers()`, `ValuationEngine.php:186`).
-El módulo necesita más que «un valor»: comparables, históricos, cierres e indicadores. Se separa por **capacidades**:
+El módulo necesita más que «un valor»: comparables, cierres e indicadores. Se separa por **capacidades**, y cada
+fuente directa implementa solo las que tiene (decisión del §0: sin APIs de pago):
 
-| Capacidad (interfaz) | Devuelve | Lystos | Idealista Data | CASAFARI | Oficiales |
-|---|---|---|---|---|---|
-| `ListingSource` | anuncios activos e históricos, deduplicados, con eventos de precio | **[PENDIENTE proveedores]** | [PENDIENTE] | [PENDIENTE] | — |
-| `ClosedTransactionSource` | operaciones cerradas comparables | [PENDIENTE] | testigos con cierres notariales (desde 05/2026, según su nota de prensa) | [PENDIENTE] | Notariado (con autorización), Registradores (agregado) |
-| `MarketIndicatorSource` | indicadores de zona por periodo | [PENDIENTE] | métricas hasta barrio | [PENDIENTE] | MIVAU, INE IPV |
-| `AvmSource` | valor + intervalo de un inmueble | [PENDIENTE] | API de valoraciones | [PENDIENTE] | — (estimador propio) |
-| `CadastreSource` | datos catastrales | — | enriquecimiento catastral | — | Catastro (OVC) |
+| Fuente | Cómo entra | Capacidad | Procedencia |
+|---|---|---|---|
+| Catastro (OVC) | servicio web, ya en uso (`app/Valuations/Catastro.php`) | `CadastreSource` | oficial |
+| MIVAU valor tasado, INE IPV | descarga de ficheros oficiales (importador `clarto:valoraciones-datos`, lector `Xls`) | `MarketIndicatorSource` | oficial |
+| Registradores Open Data | descarga (ODbL) | `MarketIndicatorSource` (cierres agregados) | oficial |
+| GVA: fianzas de alquiler, viviendas turísticas | descarga de datos abiertos (#220) | `MarketIndicatorSource` (alquiler) | oficial |
+| Datos abiertos de València | descarga (barrios y distritos en GeoJSON, indicadores) | ámbitos geográficos | oficial |
+| **MVI de Registradores** | **consulta manual** en su aplicación + **importación del Excel/XML** que exporta (#219) | `ClosedTransactionSource` (testigos inscritos) | oficial |
+| Notariado (penotariado.com) | **consulta manual**; el comercial anota la cifra con su fecha | dato manual de cierre | oficial (manual) |
+| Inventario y histórico de CLARTO | lectura de las tablas propias | `ListingSource`, `ClosedTransactionSource` | observado propio |
+| **Comparables manuales** | formulario asistido: dirección con Google + INE, Catastro autocompleta superficies, el comercial pone precio, fecha y fuente (Lystos app, portal, visita) | `ListingSource` (manual) | observado |
+| idealista/data | solo si su precio es asumible (`bloqueado:proveedor`) | las que contrate | observado |
 
 Diseño:
 
-* Una clase por proveedor (`app/Intelligence/Data/Providers/LystosProvider.php`…) que implementa solo las capacidades
-  que tiene. Un registro (`ProviderRegistry`) ordena por prioridad **configurable en el panel**; por defecto
-  `lystos` primero, luego `idealista`, `casafari`, oficiales y propios.
-* Cada adaptador tiene tres modos, como `ExternalAvm` hoy: `off`, `simulado` (respuestas grabadas, marcadas como datos
-  simulados en panel y PDF) y `http`. Las credenciales se guardan cifradas con `APP_KEY` en la configuración del
-  panel, como `ValuationSetting` (`app/Valuations/ValuationSetting.php:49`), o en «Proveedores externos». Nunca en el
+* **El registro se mantiene** (`ProviderRegistry`, ya en #218): orden **configurable en el panel**; por defecto las
+  oficiales, luego las propias y las manuales. Si un día se contrata una API, se añade una clase en
+  `app/Intelligence/Data/Providers/` sin tocar el resto.
+* Modos `off`, `simulado` (respuestas grabadas, marcadas en panel y PDF) y `http`, como `ExternalAvm`, para las fuentes
+  con servicio web. Las de fichero se importan con un comando o desde el panel y guardan el fichero original con su
+  `sha256` (como `RecordDocument`).
+* **Entrada manual asistida**: un comparable manual nunca se queda sin fuente, fecha ni autor. Se avisa si ya existe
+  (deduplicación, §2.1) y se marca como `observado` (manual), nunca como cierre si es un anuncio.
+* Importación del MVI: valida columnas, municipio INE y fechas; rechaza la fila que no cuadre y explica por qué;
+  repetir el mismo fichero no duplica testigos. La licencia del MVI (certificado personal) se registra en
+  `clarto_ii_sources` y limita el uso: dentro del equipo y citado en los documentos, sin publicar la base.
+* Las credenciales que hagan falta (hoy ninguna de pago) se guardan cifradas en «Proveedores externos». Nunca en el
   repositorio.
-* Las respuestas del proveedor se guardan **en crudo** (JSON, con fecha) solo si la licencia lo permite y durante el
-  plazo que permita (`conservar_hasta`); una tarea diaria purga lo caducado.
-* Límite de consultas y coste por proveedor, usuario y mes (`clarto_ii_usage`); al superarlo, la consulta se rechaza
-  con un mensaje claro, sin caer en silencio a otro proveedor de pago.
-* Fallo de un proveedor: se registra, se reintenta con espera creciente (máx. 3) y el estudio sigue con las demás
-  fuentes, diciendo en el resultado qué faltó (patrón de `ValuationEngine::estimate()`, `ValuationEngine.php:204`).
-* **Sin scraping** de portales que no lo permitan (§4).
+* Fallo de una fuente: se registra, se reintenta con espera creciente (máx. 3) y el estudio sigue con las demás,
+  diciendo qué faltó (patrón de `ValuationEngine::estimate()`, `ValuationEngine.php:204`).
+* **Sin scraping** de portales ni de la aplicación de Lystos (§4 y condiciones de uso).
 
-### 4.1 Qué resuelve Lystos y qué construimos nosotros
+### 4.1 Qué hace el equipo a mano y qué hace el módulo
 
-Hipótesis de trabajo, a confirmar con la investigación **[PENDIENTE proveedores]** y con la documentación de su API
-(`https://www.lystos.com/api`):
-
-| Necesidad | Lystos (si se confirma) | Nosotros |
+| Necesidad | A mano (equipo) | Módulo |
 |---|---|---|
-| Anuncios deduplicados, alta/baja, cambios de precio | Consumir su API; no reconstruir la deduplicación | Guardar con procedencia; deduplicar solo fuentes que no la traigan |
-| Comparables y testigos | Consumir | Similitud, ajustes trazables, exclusión de atípicos, selección manual, aprobación |
-| Estudios de mercado de zona | Consumir sus indicadores si los da | Definición de mercado (polígono, radio, barrio), indicadores con ficha metodológica, comparación de micromercados, escenarios |
-| Precios de cierre | Consumir si los da y la licencia lo permite | Diferencia oferta/cierre solo con muestras comparables |
-| Valoración | Su AVM como una fuente más | Metodología CLARTO, 3 escenarios, simulador, validación profesional |
-| Inversión, radar, matching | — (salvo alertas de mercado) | Todo: es el valor diferencial |
-| Informes y dosieres | — | Todo, con marca CLARTO y atribución de la fuente |
-| Histórico propio | — | Todo (§8) |
+| Oferta actual de la zona | consultar Lystos (aplicación) y portales | formulario de comparables, deduplicación, indicadores con lo anotado + inventario propio |
+| Cierres | consultar MVI y Notariado | importar el Excel/XML del MVI; guardar la cifra del Notariado con su fecha; cruzar con MIVAU y Registradores |
+| Estudio de mercado | definir la zona y elegir comparables | ámbito (polígono, radio, barrio), indicadores con ficha metodológica, comparación de micromercados |
+| Valoración | revisar y validar | similitud, ajustes trazables, exclusión de atípicos, 3 escenarios, simulador |
+| Inversión, radar, matching | revisar | todo el cálculo (motor financiero de #217) |
+| Informes y dosieres | revisar antes de entregar | todo, con marca CLARTO y atribución de cada fuente |
+| Histórico propio | registrar visitas, ofertas y cierres | todo (§8) |
 
 ---
 
@@ -400,8 +427,8 @@ desde una demanda o un inversor.
 
 | Área | Qué hace | Fase |
 |---|---|---|
-| 1. Estudios de mercado | Formulario o lenguaje natural («dos dormitorios, 60–90 m², con ascensor, en Russafa»); ámbito por municipio, barrio, distrito, CP, dirección, radio o polígono en mapa; indicadores de §3 con ficha metodológica; datos observados/oficiales/estimados/proyectados diferenciados | 1 (oficiales + inventario propio + comparables manuales) · 2 (Lystos) |
-| 2. Valoraciones | Comparables con similitud y ajustes, atípicos, intervalo, confianza, selección manual, aprobación profesional, tres escenarios (venta rápida, mercado, aspiracional), simulador de precio; nunca «tasación» | 1 (comparables manuales + estimador actual) · 2 (automáticos) |
+| 1. Estudios de mercado | Formulario o lenguaje natural («dos dormitorios, 60–90 m², con ascensor, en Russafa»); ámbito por municipio, barrio, distrito, CP, dirección, radio o polígono en mapa; indicadores de §3 con ficha metodológica; datos observados/oficiales/estimados/proyectados diferenciados | 1 (oficiales + inventario propio + comparables manuales) · 2 (importadores GVA/València/MVI y entrada asistida) |
+| 2. Valoraciones | Comparables con similitud y ajustes, atípicos, intervalo, confianza, selección manual, aprobación profesional, tres escenarios (venta rápida, mercado, aspiracional), simulador de precio; nunca «tasación» | 1 (comparables manuales + estimador actual) · 2 (cierres del MVI y sugerencia de comparables entre lo ya guardado) |
 | 3. Análisis de inversión | Motor financiero determinista; hipótesis del usuario vs estimaciones del sistema vs datos verificados; escenarios y sensibilidad; precio máximo para rentabilidad objetivo | 3 (el motor puede adelantarse a Fase 1: no depende de proveedores) |
 | 4. Radar de oportunidades | Búsquedas guardadas; detección de infravalorados, bajadas, exceso de tiempo, reforma, alquiler, captación; puntuación explicable; alertas en el panel con frecuencia configurable; sin contacto automático | 3 |
 | 5. Informes y dosieres | Del mismo estudio validado: estudio de mercado, informe de valoración, dosier de propietario, propuesta de comercialización, viabilidad, Investment Memorandum, ficha comparativa, seguimiento periódico; contenidos para redes y argumentarios; es, va, en, tr | 1 (valoración y estudio con datos de Fase 1) · 2–3 (resto) |
@@ -453,11 +480,13 @@ Lo verificado hasta hoy (investigación de valoraciones, 21/11/2026 y 10/12/2026
 | INE (IPV, municipios) | oficial | CC BY 4.0 | **En uso** |
 | Registradores Open Data | oficial, agregado | ODbL 1.0 | Solo contexto provincial |
 | Notariado (penotariado.com) | oficial, cierres | uso personal; prohíbe bases de datos comerciales sin autorización del CGN | Preparado (`clarto_notarial_prices`), apagado hasta autorización |
-| Fotocasa índice | observado | términos no verificados | No se usa |
-| **Lystos** | observado + ¿cierres? | **[PENDIENTE proveedores]** | Prioritario (decisión 19/12/2026) |
-| Idealista Data | observado + AVM + cierres notariales | **[PENDIENTE proveedores]**; correo preparado en noviembre | Adaptador `ExternalAvm` preparado, apagado |
-| CASAFARI | observado | **[PENDIENTE proveedores]** | — |
-| Datos abiertos municipales/autonómicos (València, GVA) | oficial | **[PENDIENTE proveedores]** | — |
+| **MVI de Registradores** | oficial, testigos de cierre inscritos | aplicación de pago (50 €/mes según reventa, a confirmar), sin API, certificado electrónico personal; exporta PDF, Excel o XML; uso interno citando la fuente, sin publicar la base | Consulta manual + **importación del Excel/XML** (§4) |
+| GVA (fianzas de alquiler, viviendas turísticas) | oficial | datos abiertos de la Generalitat (licencia a registrar en `clarto_ii_sources` al importar) | Falta el importador |
+| Datos abiertos de València (barrios, distritos) | oficial | datos abiertos municipales (ídem) | Falta el importador |
+| Fotocasa índice / Datavenues | observado | sin API publicada; términos no verificados | No se usa |
+| **Lystos (aplicación, sin API)** | observado + cierres notariales | sus condiciones prohíben almacenar sus datos sin permiso escrito | **Consulta manual** del equipo; lo que se use entra como comparable manual con procedencia, sin copiar en bloque (§0) |
+| Lystos API, CASAFARI API | observado | API Business de Lystos 300 €/mes; CASAFARI 249 €/mes por equipo | **Descartadas** por el propietario (19/12/2026) |
+| idealista/data | observado + AVM + cierres notariales | no publica precio ni condiciones | **En espera** de su respuesta: entra solo si el precio es asumible |
 | **Histórico propio CLARTO** | observado propio | nuestro | Parcial (§8) |
 
 Por cada fuente contratada, `clarto_ii_sources` guarda: usos permitidos (mostrar al equipo, mostrar al cliente, PDF
@@ -474,7 +503,7 @@ dato** en un documento o en una llamada a la IA.
 | D2 | Un módulo nuevo `clarto-inteligencia` en «Módulos» (`app/Modules/manifests/`), **independiente** de `clarto-valoraciones`, que sigue igual | Interruptor propio; la valoración gratuita no cambia (§0.1) |
 | D3 | Una tabla de estudios con `tipo`, no tres | Un solo motor y un solo flujo de versiones y validación |
 | D4 | Cálculos en PHP puro, deterministas, con pruebas Pest y casos dorados | Reproducibles y auditables; la IA no calcula |
-| D5 | Adaptadores por capacidad con prioridad configurable, Lystos primero | Decisión del propietario y proveedores intercambiables |
+| D5 | Adaptadores por capacidad con prioridad configurable; solo fuentes directas, entrada manual asistida e importación de ficheros (MVI) | Decisión del propietario del 19/12/2026 (§0): sin APIs de pago; el registro queda para una API futura |
 | D6 | Procedencia obligatoria en cada observación y cada cifra mostrada | §3 y §12 |
 | D7 | Geometría con lat/lng + polígono en GeoJSON y filtro en PHP (punto en polígono) | La base de datos actual no garantiza extensiones espaciales; suficiente para volúmenes de zona |
 | D8 | Instrucciones de IA en base de datos, versionadas | §10: el equipo las edita sin desplegar |
@@ -502,8 +531,9 @@ Desde la Fase 1 se registra, con fecha y autor, en `clarto_ii_listing_events` y 
 
 Uso: calibrar los ajustes del estimador y de los comparables con operaciones reales, medir error (MdAPE) por zona y
 versión, y alimentar el modelo de supervivencia. Datos de terceros: solo dentro de su licencia y plazo; **nunca para
-entrenar modelos** si la licencia no lo permite. Se pedirá a Lystos/Idealista/CASAFARI si pueden dar **históricos
-autorizados** para no esperar meses **[PENDIENTE proveedores]**.
+entrenar modelos** si la licencia no lo permite. Sin históricos de pago (§0), los cierres de arranque salen de las
+fuentes oficiales: testigos del MVI importados, agregados de Registradores y MIVAU y consultas al Notariado. Si
+idealista/data entra con un precio asumible, se le pedirá un histórico autorizado.
 
 ---
 
@@ -553,15 +583,15 @@ gobernando solo la valoración gratuita y la manual.
 
 ---
 
-## 11. Hoja de ruta por fases (§13), adaptada a Lystos
+## 11. Hoja de ruta por fases (§13), solo fuentes directas
 
 | Fase | Qué se entrega | Depende de |
 |---|---|---|
-| **0** | Auditoría, este documento, issues | — (hecha en esta PR) |
-| **1** | Modelo de datos y procedencia; contrato de adaptadores con adaptadores oficiales (MIVAU, INE, Catastro, Notariado) y **adaptador Lystos en modo simulado** a partir de su documentación pública; inventario propio como fuente; acciones desde la ficha; **histórico propio desde el primer día (prioritario: CLARTO aún no tiene ventas cerradas)**; valoración por comparables manuales con 3 escenarios y simulador; estudio de mercado con Catastro, precios oficiales, inventario y comparables manuales; motor financiero; informe, dosier y kit de contenido completos (§5.1); permisos; instrucciones de IA versionadas y auditoría. **Sin cambios en la valoración gratuita** (no regresión en cada PR) | **Nada que contratar** |
-| **2** | Lystos en modo `http` (prioritario) y **carga de sus históricos autorizados**, que pesan más mientras no haya calibración propia; comparables automáticos; estudios de mercado completos; Idealista Data y/o CASAFARI si se contratan | Credenciales Lystos (y de los complementarios) |
-| **3** | Radar de oportunidades, matching con inversores, dosieres de inversión, analista IA con herramientas | Fase 1 (motor financiero) y datos de Fase 2 para el radar externo |
-| **4** | Modelos predictivos validados (supervivencia), automatización y seguimiento periódico, coordinación con Hermes | Histórico suficiente (propio + autorizado) |
+| **0** | Auditoría, este documento, issues | — (hecha, #181) |
+| **1** | Modelo de datos y procedencia; contrato de adaptadores con adaptadores oficiales (MIVAU, INE, Catastro) y el registro para el futuro; inventario propio como fuente; acciones desde la ficha; **histórico propio desde el primer día (prioritario: CLARTO aún no tiene ventas cerradas)**; valoración por comparables manuales con 3 escenarios y simulador; estudio de mercado con Catastro, precios oficiales, inventario y comparables manuales; motor financiero (#217; escenarios estándar como valores por defecto editables); informe, dosier y kit de contenido completos (§5.1); permisos; instrucciones de IA versionadas y auditoría. **Sin cambios en la valoración gratuita** (no regresión en cada PR) | **Nada que contratar** |
+| **2** | **Automatizar fuentes directas y entrada manual asistida**: importador del Excel/XML del MVI; importadores de GVA (fianzas, viviendas turísticas) y de barrios y distritos de València; actualización programada de MIVAU, INE y Registradores; formulario asistido de comparables (dirección, Catastro, aviso de duplicado); sugerencia de comparables entre lo ya guardado; estudios de mercado completos. idealista/data solo si su precio es asumible | **Nada que contratar** (salvo la cuenta del MVI, de uso manual) |
+| **3** | Radar de oportunidades (sobre inventario propio, comparables guardados y datos oficiales), matching con inversores, dosieres de inversión, analista IA con herramientas | Fase 1 (motor financiero) y datos de Fase 2 |
+| **4** | Modelos predictivos validados (supervivencia), automatización y seguimiento periódico, coordinación con Hermes | Histórico suficiente (propio + testigos oficiales) |
 | **5** | Metodologías por tipología: hoteles, edificios y carteras, locales, suelo y promoción, cesiones de crédito y de remate | Fases 2–3 |
 
 Ninguna funcionalidad se da por terminada con solo interfaz, integración simulada o código sin pruebas (§13).
@@ -591,4 +621,4 @@ Para lanzar sesiones en paralelo sin que choquen. Cada bloque toca solo sus fich
 
 Únicos puntos compartidos: una línea por bloque en `ClartoIntelligenceServiceProvider::boot()` (conflicto trivial) y migraciones con fecha propia de cada bloque. Cada bloque usa su propio fichero de idioma para no pisarse. `app/Filament/PropertyDetailsTab.php` y `BrandPdf.php` solo los toca un bloque (4 y 5). Las pruebas de la valoración gratuita (`clarto:valoraciones-prueba`, `clarto:valoraciones-manuales-prueba`, `clarto:enlaces-prueba`) deben seguir en verde en cada PR.
 
-Épica con todos los issues: #216.
+Épica con todos los issues: #216. Tras la decisión del §0: cerrados como «no planificado» #202 (Lystos API) y #204 (CASAFARI); #203 (idealista/data) en espera de su precio; reescritos #201 y #205; nuevos #219 (MVI), #220 (fuentes oficiales directas) y #221 (retirar Lystos/CASAFARI de la configuración, Fase 1).

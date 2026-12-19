@@ -6,10 +6,12 @@ namespace App\Providers;
 
 use App\Filament\Intelligence\ComparablesPage;
 use App\Filament\Intelligence\IntelligenceScreens;
+use App\Filament\Intelligence\Prompts\AiInstructionsPage;
 use App\Filament\Intelligence\StudyResource;
 use App\Filament\Pages\ServiceProviders;
 use App\Intelligence\Data\Models\Retention;
 use App\Intelligence\Data\ProviderRegistry;
+use App\Intelligence\Data\Providers\Sources;
 use App\Intelligence\IntelligenceAccess;
 use App\Modules\ClartoModules;
 use Filament\Navigation\NavigationGroup;
@@ -33,7 +35,8 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
 {
     /** @var list<class-string> panel pages (staff panel), filtered by class_exists */
     public const PAGES = [
-        ComparablesPage::class,
+        ComparablesPage::class,      // block 4
+        AiInstructionsPage::class,   // block 6
     ];
 
     /** @var list<class-string> panel resources, filtered by class_exists */
@@ -86,11 +89,11 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
         });
 
         // ── Phase 1 blocks: one line each ───────────────────────────────────────────────────────────────────
-        // Block 2 (sources and history): $this->app->make(ProviderRegistry::class)->register(new \App\Intelligence\Data\Providers\LystosProvider); …
+        Sources::boot($this->app); // Block 2 (sources and history)
         // Block 3 (valuation and market engine):
         // Block 4 (screens and study flow):
         IntelligenceScreens::boot();
         // Block 5 (documents and links):
-        // Block 6 (AI):
+        // Block 6 (AI): page in PAGES; flows in App\Intelligence\Ai\AiFlows (another block adds its own with AiFlows::define(...) here).
     }
 }
