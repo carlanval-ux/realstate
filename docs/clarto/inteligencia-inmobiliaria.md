@@ -529,3 +529,22 @@ completa (dosier, Investment Memorandum) sigue en la Fase 3.
 Issues en GitHub: etiquetas `modulo:inteligencia`, `fase:0`…`fase:5`, `area:*`, `listo:sin-contratar` (se puede
 hacer ya), `bloqueado:proveedor` (espera contratación o credenciales) y `bloqueado:datos` (espera histórico). La
 épica enlaza todas.
+
+### 11.1 Reparto de la Fase 1 en bloques paralelos
+
+Para lanzar sesiones en paralelo sin que choquen. Cada bloque toca solo sus ficheros; todo en el host, nada en `modules/`.
+
+| Bloque | Issues | Ficheros que toca | Depende de |
+|---|---|---|---|
+| **0. Cimientos** (primero, una sesión) | #182, #183, #184 | `app/Modules/manifests/clarto-inteligencia/`, `app/Providers/ClartoIntelligenceServiceProvider.php`, `bootstrap/providers.php`, `app/Intelligence/IntelligenceAccess.php`, `app/Intelligence/Data/{Models,Contracts}/`, `app/Intelligence/Data/ProviderRegistry.php`, migraciones `clarto_ii_*` y de permisos y roles, pestañas nuevas en `app/Support/ProviderSettings.php` + `lang/*/proveedores.php`, `lang/{es,en,tr}/inteligencia.php` | — |
+| **1. Motor financiero** (puede empezar ya, a la vez que el 0) | #194 | `app/Intelligence/Analytics/Finance/`, `tests/Unit/Intelligence/Finance/` | nada (PHP puro) |
+| **2. Fuentes e histórico** | #185, #186, #187 | `app/Intelligence/Data/Providers/`, `app/Intelligence/History/`, `app/Console/Commands/Intelligence/`, `tests/Feature/Intelligence/Data/` | bloque 0 |
+| **3. Motor de valoración e indicadores** | #189, #190 | `app/Intelligence/Analytics/{Valuation,Market}/`, `tests/Unit/Intelligence/{Valuation,Market}/` | bloque 0 (solo modelos) |
+| **4. Pantallas y flujo de estudio** | #188, #191, #192, #193 | `app/Intelligence/Studies/`, `app/Filament/Intelligence/`, `app/Filament/PropertyDetailsTab.php`, `app/Support/PropertyDetails.php`, `lang/{es,en,tr}/inteligencia_pantallas.php` | bloque 0; usa los servicios de 2 y 3 por su interfaz |
+| **5. Documentos y enlaces** | #195, #196, #199 | `app/Valuations/BrandPdf.php` (solo métodos nuevos), `app/Intelligence/Documents/`, `app/Documents/RecordDocument.php` (categorías), `lang/{es,va,en,tr}/inteligencia_informes.php` | bloque 0; #199 también #197 |
+| **6. IA** | #197, #198 | `app/Ai/AiClient.php`, migraciones `clarto_ai_*`, `app/Intelligence/Ai/`, `app/Filament/Intelligence/Prompts/` | bloque 0 |
+| **Cierre** | #200 | `app/Console/Commands/TestIntelligence.php` | todos |
+
+Únicos puntos compartidos: una línea por bloque en `ClartoIntelligenceServiceProvider::boot()` (conflicto trivial) y migraciones con fecha propia de cada bloque. Cada bloque usa su propio fichero de idioma para no pisarse. `app/Filament/PropertyDetailsTab.php` y `BrandPdf.php` solo los toca un bloque (4 y 5). Las pruebas de la valoración gratuita (`clarto:valoraciones-prueba`, `clarto:valoraciones-manuales-prueba`, `clarto:enlaces-prueba`) deben seguir en verde en cada PR.
+
+Épica con todos los issues: #216.
