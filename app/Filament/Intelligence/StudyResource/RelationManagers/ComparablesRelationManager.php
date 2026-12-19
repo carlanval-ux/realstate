@@ -8,6 +8,7 @@ use App\Filament\Intelligence\StudyReport;
 use App\Filament\Intelligence\StudyResource;
 use App\Intelligence\Data\Models\Study;
 use App\Intelligence\Data\Models\StudyItem;
+use App\Intelligence\Studies\StudyCalculator;
 use App\Intelligence\Studies\StudyFlow;
 use DomainException;
 use Filament\Actions\Action;
@@ -75,7 +76,11 @@ final class ComparablesRelationManager extends RelationManager
                 TextColumn::make('procedencia')->label($t('procedencia'))->html()
                     ->state(fn (StudyItem $item): HtmlString => new HtmlString(StudyReport::provenanceBadge((string) ($row($item)?->procedencia?->value ?? 'observado')))),
                 IconColumn::make('incluido')->label($t('incluido'))->boolean(),
+                TextColumn::make('puntuacion')->label($t('similitud'))->placeholder('—')
+                    ->formatStateUsing(fn ($state): string => number_format((float) $state, 0, ',', '.').' / 100'),
                 TextColumn::make('motivo')->label($t('motivo'))->wrap()->placeholder('—'),
+                TextColumn::make('revisar')->label(__('inteligencia_pantallas.resultado.revisar'))->wrap()->placeholder('—')->color('warning')
+                    ->state(fn (StudyItem $item): ?string => ($text = self::review($study(), $item)) !== null ? StudyReport::comparableNames($text) : null),
             ])
             ->filters([TernaryFilter::make('incluido')->label($t('incluido'))])
             ->recordActions([
@@ -103,6 +108,14 @@ final class ComparablesRelationManager extends RelationManager
         }
         Notification::make()->success()->title(__('inteligencia_pantallas.avisos.recalcular'))->send();
         $this->redirect(StudyResource::getUrl('edit', ['record' => $this->getOwnerRecord()]));
+    }
+
+    /** What the valuation engine (block 3) asks to check about this comparable (an €/m² far from the rest in a small sample), from the last calculation. */
+    private static function review(Study $study, StudyItem $item): ?string
+    {
+        $row = collect((array) data_get($study->resultado, 'valoracion.comparables', []))->firstWhere('id', StudyCalculator::comparableId($item));
+
+        return is_array($row) && is_string($row['revisar'] ?? null) ? $row['revisar'] : null;
     }
 
     /** «Idealista · ver anuncio» or «CLARTO (manual) · …»: the source and, when typed, the link to check it. */

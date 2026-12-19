@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Comparables a salesperson adds by hand (#188). No paid API is contracted (owner, 19/12/2026), so this quick entry is
@@ -178,6 +179,26 @@ final class ManualComparables
         }
 
         return __('inteligencia_pantallas.comparables.fuentes.'.$kind).($detail !== '' ? ' · '.$detail : '');
+    }
+
+    /**
+     * The chosen source is one whose data may not go into client documents (block 5 filters them by
+     * config inteligencia.documentos.procedencias_no_cliente; matched the same way: no case, no accents, against the
+     * kind and the citation). Today: Lystos, until it allows it in writing.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function internalOnly(array $data): bool
+    {
+        $names = array_map(fn (string $name): string => Str::lower(Str::ascii($name)), [(string) ($data['fuente_tipo'] ?? ''), (string) self::sourceText($data)]);
+        foreach ((array) config('inteligencia.documentos.procedencias_no_cliente', ['lystos']) as $term) {
+            $term = Str::lower(Str::ascii(trim((string) $term)));
+            if ($term !== '' && array_filter($names, fn (string $name): bool => str_contains($name, $term)) !== []) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** «245.000 €», «85,5 m²», «1.234,56» or «85.5» => a positive number, or null. */

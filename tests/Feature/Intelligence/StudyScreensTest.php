@@ -7,9 +7,12 @@ use App\Filament\Intelligence\StudyResource;
 use App\Filament\Intelligence\StudyResource\Pages\CreateStudy;
 use App\Filament\Intelligence\StudyResource\Pages\EditStudy;
 use App\Filament\Intelligence\StudyResource\Pages\ListStudies;
+use App\Filament\Intelligence\StudyResource\RelationManagers\ComparablesRelationManager;
+use App\Intelligence\Analytics\Valuation\ComparablesValuation;
 use App\Intelligence\Data\Models\Listing;
 use App\Intelligence\Data\Models\Study;
 use App\Intelligence\Data\Models\Transaction;
+use App\Intelligence\History\ValuationLinks;
 use App\Intelligence\IntelligenceAccess;
 use App\Intelligence\Studies\ManualComparables;
 use App\Intelligence\Studies\StudyFlow;
@@ -17,6 +20,8 @@ use App\Models\User;
 use App\Support\PropertyDetails;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Liberu\Foundation\Organizations\Models\Team;
 use Livewire\Livewire;
 
@@ -202,6 +207,20 @@ it('asks for the link of a portal and a detail for «Otra»', function () {
     expect($offer->atributos['fuente'])->toBe('Portal (enlace) · Idealista');
 });
 
+it('warns that a Lystos comparable is for internal use only', function () {
+    expect(ManualComparables::internalOnly(['fuente_tipo' => 'lystos']))->toBeTrue()
+        ->and(ManualComparables::internalOnly(['fuente_tipo' => 'otra', 'fuente' => 'Consulta en LYSTOS']))->toBeTrue()
+        ->and(ManualComparables::internalOnly(['fuente_tipo' => 'portal', 'fuente' => 'Idealista']))->toBeFalse();
+    config(['inteligencia.documentos.procedencias_no_cliente' => []]);
+    expect(ManualComparables::internalOnly(['fuente_tipo' => 'lystos']))->toBeFalse();
+    config(['inteligencia.documentos.procedencias_no_cliente' => ['lystos']]);
+    $this->actingAs($this->sales);
+
+    Livewire::test(ComparablesPage::class)->mountAction('nueva_oferta')
+        ->fillForm(['fuente_tipo' => 'portal'])->assertSchemaComponentExists('solo_interno', checkComponentUsing: fn ($c): bool => ! $c->isVisible())
+        ->fillForm(['fuente_tipo' => 'lystos'])->assertSchemaComponentExists('solo_interno', checkComponentUsing: fn ($c): bool => $c->isVisible());
+});
+
 it('pastes several comparables at once, all or nothing', function () {
     $common = ['tipo' => 'oferta', 'operacion' => 'venta', 'tipologia' => 'piso', 'fuente_tipo' => 'lystos', 'consultado_en' => now()->toDateString(),
         'fecha' => now()->toDateString(), 'codigo_postal' => '46006', 'municipio_ine' => '46250'];
@@ -298,4 +317,58 @@ it('has every screen text in the four languages', function () {
     foreach (['va', 'en', 'tr'] as $locale) {
         expect(array_values(array_diff($es, $flatten(require lang_path($locale.'/inteligencia_pantallas.php')))))->toBe([], $locale);
     }
+});
+
+it('values with block 3: decides the comparables, flags the one to review and keeps the validated value', function () {
+    $near = [b4Listing(), b4Listing(['lat' => 39.4620, 'lng' => -0.3735, 'precio' => 252000]), b4Listing(['lat' => 39.4633, 'lng' => -0.3750, 'precio' => 375000])];
+    $study = StudyFlow::start('valoracion', $this->team->id, $this->sales, $this->property);
+    StudyFlow::calculate($study, $this->sales);
+    $study->refresh();
+    $valuation = $study->resultado['valoracion'];
+    $far = collect($valuation['comparables'])->firstWhere('id', 'listing:'.$near[2]->id);
+
+    expect($study->estado)->toBe('para_revisar')
+        ->and($valuation['estado'])->toBe('calculado')
+        ->and($valuation['resultado']['valor_redondeado'])->toBeGreaterThan(0)
+        ->and($far['revisar'])->toContain('se aleja')
+        ->and(collect($valuation['avisos'])->contains(fn (string $w): bool => str_starts_with($w, 'Muestra pequeña')))->toBeTrue()
+        ->and($study->items()->whereNull('puntuacion')->count())->toBe(0)
+        ->and($study->resultado['indicadores']['oferta_muestras']['valor'])->toBe(3)
+        ->and($study->metodologia_version)->toBe(ComparablesValuation::VERSION);
+
+    Livewire::test(EditStudy::class, ['record' => $study->getRouteKey()])
+        ->assertSee('Valoración por comparables')->assertSee('Revisa antes de validar')->assertSee('Muestra pequeña')
+        ->assertSee('Revisa oferta '.$near[2]->id)->assertSee('Indicadores de mercado');
+    Livewire::test(ComparablesRelationManager::class, ['ownerRecord' => $study, 'pageClass' => EditStudy::class])
+        ->assertSee('se aleja');
+
+    // An exclusion by hand reaches the engine as a manual decision with its reason.
+    StudyFlow::toggleComparable($study->items()->where('listing_id', $near[2]->id)->first(), $this->analyst, false, 'Áticos de lujo');
+    StudyFlow::calculate($study->fresh(), $this->sales);
+    expect(collect($study->fresh()->resultado['valoracion']['comparables'])->firstWhere('id', 'listing:'.$near[2]->id))
+        ->toMatchArray(['incluido' => false, 'codigo' => 'exclusion_manual'])
+        ->and($study->fresh()->estado)->toBe('datos_insuficientes');
+
+    StudyFlow::toggleComparable($study->items()->where('listing_id', $near[2]->id)->first(), $this->analyst, true);
+    StudyFlow::calculate($study->fresh(), $this->sales);
+    StudyFlow::validate($study->fresh(), $this->analyst);
+    $study->refresh();
+    expect($study->resultado['valor'])->toBe($study->resultado['valoracion']['resultado']['valor_redondeado'])
+        ->and(ValuationLinks::deviations($this->team->id))->toBeArray();
+});
+
+it('imports the file of an MVI consultation from «Importar MVI»', function () {
+    Storage::fake('local');
+    $csv = "Fecha inscripción;Dirección;Municipio;CP;Superficie construida;Precio\n"
+        ."14/05/2026;Calle Sintética 4;Sagunto;46520;90;185.000\n2026-03-02;Avenida Prueba 12;Sagunto;46520;100;210.000\n31/02/2026;Calle Falsa 1;Sagunto;46520;80;150.000\n";
+
+    Livewire::test(ComparablesPage::class)
+        ->callAction('importar_mvi', data: ['fichero' => UploadedFile::fake()->createWithContent('mvi.csv', $csv), 'consultado_en' => now()->toDateString()])
+        ->assertHasNoActionErrors()
+        ->assertNotified('MVI: 2 cierres importados, 0 repetidos y 1 filas rechazadas.')
+        ->assertSet('vista', 'cierre')
+        ->assertCanSeeTableRecords(Transaction::query()->where('team_id', $this->team->id)->get());
+
+    expect(Transaction::query()->where('team_id', $this->team->id)->where('evidencia', 'registral')->count())->toBe(2)
+        ->and(Storage::disk('local')->files('inteligencia/mvi/subidas'))->toBe([]);
 });

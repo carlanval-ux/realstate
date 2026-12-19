@@ -60,14 +60,12 @@ final class StudyReport
         }
         $count = (array) ($result['comparables'] ?? []);
         $html = '<p class="text-sm">'.$t('comparables', ['ofertas' => (int) ($count['ofertas'] ?? 0), 'cierres' => (int) ($count['cierres'] ?? 0), 'incluidos' => (int) ($count['incluidos'] ?? 0)]).'</p>';
-        $html .= isset($result['indicadores']) && is_array($result['indicadores'])
-            ? self::indicators($result['indicadores'])
-            : '<p class="text-sm mt-2 text-gray-500 dark:text-gray-400">'.$t('sin_indicadores').'</p>';
         if ($study->tipo === 'valoracion') {
-            $html .= isset($result['valoracion']) && is_array($result['valoracion'])
-                ? self::keyValues($result['valoracion'])
+            $html .= is_array($result['valoracion'] ?? null) ? self::valuation($result['valoracion'])
                 : '<p class="text-sm mt-2 text-gray-500 dark:text-gray-400">'.$t('sin_valoracion').'</p>';
+            $html .= is_numeric($result['valor'] ?? null) ? '<p class="text-sm font-semibold mt-2" style="color:#16a34a">'.$t('valor_validado', ['valor' => self::euros($result['valor'])]).'</p>' : '';
         }
+        $html .= self::indicators((array) ($result['indicadores'] ?? []));
 
         return new HtmlString($when.$html.'<p class="text-xs text-gray-500 dark:text-gray-400 mt-3">'.$t('procedencia_ayuda').'</p>');
     }
@@ -211,21 +209,89 @@ final class StudyReport
             .'<p class="text-xs text-gray-500 dark:text-gray-400 mt-3">'.$t('metodologia', ['version' => (string) ($base['metodologia'] ?? '')]).'</p>';
     }
 
-    /** Indicators from the market engine: name, value, unit, provenance, sample, source and date when given. @param array<int|string, mixed> $indicators */
-    private static function indicators(array $indicators): string
+    /**
+     * The comparables valuation (block 3, ValuationResult::toArray()): the figure with its range, €/m², confidence and
+     * scenarios, or why there is none; then the engine's warnings (small sample, few data, comparables to review).
+     *
+     * @param  array<string, mixed>  $v
+     */
+    private static function valuation(array $v): string
     {
-        $rows = collect($indicators)->map(fn ($i, $k): string => '<tr style="border-bottom:1px solid rgba(128,128,128,.18)"><td style="padding:.3rem 1rem .3rem 0">'.e((string) (is_array($i) ? ($i['nombre'] ?? $k) : $k))
-            .'</td><td style="padding:.3rem 1rem .3rem 0"><strong>'.e(is_array($i) ? trim(($i['valor'] ?? '—').' '.($i['unidad'] ?? '')) : (string) $i).'</strong></td><td style="padding:.3rem 1rem .3rem 0">'
-            .(is_array($i) && isset($i['procedencia']) ? self::provenanceBadge((string) $i['procedencia']) : '').'</td><td style="padding:.3rem 0;font-size:.75rem;opacity:.7">'
-            .e(is_array($i) ? implode(' · ', array_filter([isset($i['muestra']) ? 'n = '.$i['muestra'] : null, $i['fuente'] ?? null, $i['fecha'] ?? null, $i['fiabilidad'] ?? null])) : '').'</td></tr>')->implode('');
+        $t = fn (string $key, array $r = []): string => e(__('inteligencia_pantallas.resultado.'.$key, $r));
+        $td = 'style="padding:.3rem 1rem .3rem 0"';
+        $html = '<h3 class="font-semibold mt-4" style="font-size:1rem">'.$t('valoracion').'</h3>';
+        if (($v['estado'] ?? null) !== 'calculado') {
+            $html .= '<p class="text-sm font-semibold" style="color:#b45309">'.e((string) ($v['motivo'] ?? __('inteligencia_pantallas.resultado.sin_valoracion'))).'</p>';
+        } else {
+            $r = (array) $v['resultado'];
+            $html .= '<p style="font-size:1.5rem;font-weight:700">'.e(self::euros($r['valor_redondeado'])).'</p>'
+                .'<p class="text-sm">'.$t('intervalo', ['min' => self::euros(data_get($r, 'intervalo.inferior')), 'max' => self::euros(data_get($r, 'intervalo.superior'))])
+                .' · '.e(self::number((float) $r['eur_m2'])).' €/m² · '.self::provenanceBadge((string) ($v['procedencia'] ?? 'estimado')).'</p>'
+                .'<p class="text-sm mt-1">'.$t('confianza', ['nivel' => __('inteligencia_pantallas.resultado.niveles.'.data_get($r, 'confianza.nivel'))])
+                .' <span class="text-xs text-gray-500 dark:text-gray-400">'.e(implode(' · ', (array) data_get($r, 'confianza.motivos', []))).'</span></p>'
+                .'<table class="text-sm mt-2" style="max-width:36rem;width:100%"><tbody>'
+                .collect((array) ($v['escenarios'] ?? []))->map(fn (array $s, string $k): string => '<tr style="border-bottom:1px solid rgba(128,128,128,.18)"><td '.$td.'>'.$t('escenarios.'.$k)
+                    .'</td><td '.$td.'><strong>'.e(self::euros($s['precio'] ?? null)).'</strong></td><td style="padding:.3rem 0">'.e(is_numeric($s['eur_m2'] ?? null) ? self::number((float) $s['eur_m2']).' €/m²' : '').'</td></tr>')->implode('')
+                .'</tbody></table>';
+        }
+        $warnings = collect((array) ($v['avisos'] ?? []))->map(fn (string $w): string => '<li>'.e(self::comparableNames($w)).'</li>')->implode('');
+        if ($warnings !== '') {
+            $html .= '<p class="text-sm font-semibold mt-3" style="color:#b45309">'.$t('avisos').'</p><ul class="text-sm" style="list-style:disc;padding-inline-start:1.25rem">'.$warnings.'</ul>';
+        }
 
-        return '<table class="text-sm w-full mt-2"><tbody>'.$rows.'</tbody></table>';
+        return $html.'<p class="text-xs text-gray-500 dark:text-gray-400 mt-2">'.$t('metodologia', ['version' => (string) ($v['version'] ?? '')]).'</p>';
     }
 
-    /** @param array<string, mixed> $values */
-    private static function keyValues(array $values): string
+    /**
+     * The market indicators (block 3, IndicatorSheet::toArray()): each calculated one with its value, provenance,
+     * sample, sources, period and reliability; below, those that could not be calculated and why.
+     *
+     * @param  array<int|string, mixed>  $sheets
+     */
+    private static function indicators(array $sheets): string
     {
-        return self::indicators($values);
+        $t = fn (string $key): string => e(__('inteligencia_pantallas.resultado.'.$key));
+        $rows = '';
+        $missing = '';
+        foreach ($sheets as $s) {
+            if (! is_array($s)) {
+                continue;
+            }
+            if (($s['estado'] ?? null) !== 'calculado') {
+                $missing .= '<li>'.e((string) $s['nombre']).': '.e((string) ($s['motivo'] ?? $s['estado'])).'</li>';
+
+                continue;
+            }
+            $rows .= '<tr style="border-bottom:1px solid rgba(128,128,128,.18)"><td style="padding:.3rem 1rem .3rem 0">'.e((string) $s['nombre'])
+                .'</td><td style="padding:.3rem 1rem .3rem 0"><strong>'.e(self::indicatorValue($s['valor'] ?? null, (string) ($s['unidad'] ?? ''))).'</strong></td><td style="padding:.3rem 1rem .3rem 0">'
+                .self::provenanceBadge((string) ($s['tipo'] ?? '')).'</td><td style="padding:.3rem 0;font-size:.75rem;opacity:.7">'
+                .e(implode(' · ', array_filter([($s['muestra'] ?? 0) > 0 ? 'n = '.$s['muestra'] : null, implode(', ', (array) ($s['fuentes'] ?? [])), $s['periodo'] ?? null,
+                    isset($s['fiabilidad']) ? __('inteligencia_pantallas.resultado.fiabilidad', ['nivel' => $s['fiabilidad']]) : null]))).'</td></tr>';
+        }
+
+        return '<h3 class="font-semibold mt-4" style="font-size:1rem">'.$t('indicadores').'</h3>'
+            .($rows !== '' ? '<table class="text-sm w-full mt-2"><tbody>'.$rows.'</tbody></table>' : '<p class="text-sm text-gray-500 dark:text-gray-400">'.$t('sin_indicadores').'</p>')
+            .($missing !== '' ? '<details class="mt-2"><summary class="cursor-pointer text-sm">'.$t('no_calculados').'</summary><ul class="text-xs text-gray-500 dark:text-gray-400 mt-1" style="list-style:disc;padding-inline-start:1.25rem">'.$missing.'</ul></details>' : '');
+    }
+
+    /** A sheet's value in words: a number with its unit, an official series' last value and change, or the percentiles; a distribution is left to the documents. */
+    private static function indicatorValue(mixed $value, string $unit): string
+    {
+        $n = fn (mixed $x): string => is_numeric($x) ? self::number((float) $x, fmod((float) $x, 1.0) === 0.0 ? 0 : 2) : '—';
+
+        return match (true) {
+            is_numeric($value) => trim($n($value).' '.$unit),
+            is_array($value) && array_key_exists('ultimo', $value) => trim($n($value['ultimo']).' '.$unit).' ('.$value['periodo'].')'
+                .(is_numeric($value['variacion'] ?? null) ? ' · '.self::percent($value['variacion'], true) : ''),
+            is_array($value) && isset($value['p50']) => implode(' · ', array_map(fn (string $k, mixed $x): string => strtoupper($k).' '.$n($x), array_keys($value), $value)).' '.$unit,
+            default => '—',
+        };
+    }
+
+    /** «listing:12» / «transaction:7» in the engine's texts => «oferta 12» / «cierre 7», as the comparables table names them. */
+    public static function comparableNames(string $text): string
+    {
+        return (string) preg_replace_callback('/\b(listing|transaction):(\d+)/', fn (array $m): string => mb_strtolower(__('inteligencia_pantallas.comparables.'.($m[1] === 'listing' ? 'oferta' : 'cierre'))).' '.$m[2], $text);
     }
 
     public static function stateBadge(string $state): string

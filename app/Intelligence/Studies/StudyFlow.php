@@ -122,7 +122,10 @@ final class StudyFlow
             throw new DomainException(__('inteligencia_pantallas.flujo.solo_para_revisar'));
         }
         self::moveTo($study, 'validado', $user);
-        $study->forceFill(['validado_por' => $user->getKey(), 'validado_en' => now()])->save();
+        // The validated figure, where the closings history (block 2, ValuationLinks::deviations) reads it.
+        $value = data_get($study->resultado, 'valoracion.resultado.valor_redondeado');
+        $study->forceFill(['validado_por' => $user->getKey(), 'validado_en' => now()]
+            + (is_numeric($value) ? ['resultado' => [...(array) $study->resultado, 'valor' => $value]] : []))->save();
     }
 
     /**

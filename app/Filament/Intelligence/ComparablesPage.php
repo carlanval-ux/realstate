@@ -7,14 +7,18 @@ namespace App\Filament\Intelligence;
 use App\Filament\MunicipalityField;
 use App\Intelligence\Data\Models\Listing;
 use App\Intelligence\Data\Models\Transaction;
+use App\Intelligence\Data\Providers\MviImport;
 use App\Intelligence\IntelligenceAccess;
 use App\Intelligence\Studies\ManualComparables;
 use App\Intelligence\Studies\MarketArea;
+use App\Intelligence\Studies\StudyFlow;
 use BackedEnum;
+use Carbon\CarbonImmutable;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -39,9 +43,11 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * «Inteligencia › Comparables» (#188): the offers and closings the team typed by hand while no provider is contracted.
@@ -99,6 +105,7 @@ final class ComparablesPage extends Page implements HasTable
             $this->addAction('oferta')->icon('heroicon-m-tag'),
             $this->addAction('cierre')->icon('heroicon-m-key')->color('success'),
             $this->pasteAction(),
+            $this->mviAction(),
         ];
     }
 
@@ -110,7 +117,8 @@ final class ComparablesPage extends Page implements HasTable
 
         return $table
             ->query(fn (): Builder => ($offers ? Listing::query() : Transaction::query())
-                ->where('team_id', Filament::getTenant()?->getKey())->where('atributos->alta', 'manual'))
+                ->where('team_id', Filament::getTenant()?->getKey())
+                ->where(fn (Builder $q) => $q->where('atributos->alta', 'manual')->when(! $offers, fn (Builder $q) => $q->orWhere('atributos->cita', MviImport::CITATION))))
             ->headerActions([
                 Action::make('ver_ofertas')->label($t('ofertas'))->color($offers ? 'primary' : 'gray')->action(fn () => $this->show('oferta')),
                 Action::make('ver_cierres')->label($t('cierres'))->color($offers ? 'gray' : 'primary')->action(fn () => $this->show('cierre')),
@@ -131,11 +139,11 @@ final class ComparablesPage extends Page implements HasTable
                         $r->codigo_postal,
                     ])) ?: '—'),
                 TextColumn::make('fuente')->label($t('fuente'))->html()
-                    ->state(fn (Model $r): HtmlString => new HtmlString(e((string) data_get($r->atributos, 'fuente', '—'))
+                    ->state(fn (Model $r): HtmlString => new HtmlString(e((string) (data_get($r->atributos, 'fuente') ?? data_get($r->atributos, 'cita', '—')))
                         .(is_string($l = data_get($r->atributos, 'enlace')) && preg_match('#^https?://#i', $l)
                             ? ' · <a href="'.e($l).'" target="_blank" rel="noopener noreferrer" class="text-primary-600 underline">'.e($t('ver')).'</a>' : ''))),
                 TextColumn::make('consultado')->label($t('consultado_col'))->placeholder('—')
-                    ->state(fn (Model $r): ?string => ($d = data_get($r->atributos, 'consultado_en')) ? date('d/m/Y', strtotime((string) $d)) : null),
+                    ->state(fn (Model $r): ?string => ($d = data_get($r->atributos, 'consultado_en') ?? data_get($r->atributos, 'fecha_consulta')) ? date('d/m/Y', strtotime((string) $d)) : null),
                 TextColumn::make('evidencia')->label($t('evidencia_col'))->visible(! $offers)
                     ->formatStateUsing(fn (?string $state): string => $state ? $t('evidencias.'.$state) : '—'),
                 TextColumn::make('procedencia')->label($t('procedencia'))->html()
@@ -268,12 +276,53 @@ final class ComparablesPage extends Page implements HasTable
         return [
             Select::make('fuente_tipo')->label($t('fuente'))->required()->live()->columnSpan(2)
                 ->options(collect(ManualComparables::SOURCES)->mapWithKeys(fn (string $s): array => [$s => $t('fuentes.'.$s)])->all()),
-            TextInput::make('fuente')->label($t('fuente_detalle'))->maxLength(120)->columnSpan(2)
+            TextInput::make('fuente')->label($t('fuente_detalle'))->maxLength(120)->columnSpan(2)->live(onBlur: true)
                 ->required(fn (Get $get): bool => $get('fuente_tipo') === 'otra')
                 ->helperText($closing ? $t('fuente_cierre_ayuda') : $t('fuente_ayuda')),
             DatePicker::make('consultado_en')->label($t('consultado_en'))->native(false)->displayFormat('d/m/Y')->maxDate(now())
                 ->default(now())->required()->columnSpan(2),
+            Callout::make($t('solo_interno'))->key('solo_interno')->warning()->columnSpanFull()
+                ->visible(fn (Get $get): bool => ManualComparables::internalOnly(['fuente_tipo' => $get('fuente_tipo'), 'fuente' => $get('fuente')])),
         ];
+    }
+
+    /**
+     * «Importar MVI»: the file a person exported from a manual consultation of the MVI of the Registradores (#219),
+     * imported for this team as registry closings, exactly as «php artisan clarto:inteligencia-mvi-importar» does. The
+     * upload is only a vehicle: MviImport keeps the original (by its sha256) and the same file never duplicates a closing.
+     */
+    private function mviAction(): Action
+    {
+        $t = fn (string $key, array $r = []): string => __('inteligencia_pantallas.comparables.'.$key, $r);
+        $team = fn (): int|string|null => Filament::getTenant()?->getKey();
+
+        return Action::make('importar_mvi')->label($t('mvi'))->icon('heroicon-m-arrow-up-tray')->color('gray')
+            ->modalDescription($t('mvi_ayuda'))->modalSubmitActionLabel($t('mvi_importar'))
+            ->visible(fn (): bool => IntelligenceAccess::allows(auth()->user(), $team(), IntelligenceAccess::COMPARABLES))
+            ->schema([
+                FileUpload::make('fichero')->label($t('mvi_fichero'))->required()->disk('local')->directory('inteligencia/mvi/subidas')
+                    ->visibility('private')->storeFileNamesIn('fichero_nombre')->maxSize(20480),
+                DatePicker::make('consultado_en')->label($t('consultado_en'))->native(false)->displayFormat('d/m/Y')->maxDate(now())->default(now())->required(),
+                MunicipalityField::make('municipio_ine')->label($t('mvi_municipio'))->helperText($t('mvi_municipio_ayuda')),
+            ])
+            ->action(function (array $data) use ($t, $team): void {
+                $path = (string) $data['fichero'];
+                try {
+                    StudyFlow::authorize(auth()->user(), $team(), IntelligenceAccess::COMPARABLES);
+                    $summary = MviImport::import((string) Storage::disk('local')->get($path), (string) ($data['fichero_nombre'] ?? basename($path)), (int) $team(),
+                        auth()->id(), CarbonImmutable::parse((string) $data['consultado_en']), filled($data['municipio_ine'] ?? null) ? (string) $data['municipio_ine'] : null);
+                } catch (AuthorizationException|RuntimeException|InvalidArgumentException $e) {
+                    Notification::make()->danger()->title($e->getMessage())->persistent()->send();
+
+                    return;
+                } finally {
+                    Storage::disk('local')->delete($path);
+                }
+                Notification::make()->title($t('mvi_resultado', ['importadas' => $summary['importadas'], 'repetidas' => $summary['repetidas'], 'rechazadas' => $summary['rechazadas']]))
+                    ->body(collect($summary['rechazos'])->take(10)->map(fn (array $r): string => $t('mvi_fila', ['fila' => $r['fila'], 'motivo' => $r['motivo']]))->implode("\n") ?: null)
+                    ->status($summary['rechazadas'] > 0 ? 'warning' : 'success')->persistent()->send();
+                $this->show('cierre');
+            });
     }
 
     /** «Pegar varios»: rows copied from a spreadsheet or a note, one comparable per line, sharing kind, source and place. */
