@@ -67,13 +67,13 @@ function b5Text(string $pdf): string
  *
  * @param  array<string, mixed>  $override  result keys to replace
  */
-function b5Study(Team $team, User $validator, bool $simulated, string $tipo = 'valoracion', array $override = [], ?int $propertyId = null): Study
+function b5Study(Team $team, User $validator, bool $simulated, string $tipo = 'valoracion', array $override = [], ?int $propertyId = null, bool $validate = true): Study
 {
     $clarto = Source::key('clarto')->id;
     $study = Study::query()->create([
-        'team_id' => $team->id, 'tipo' => $tipo, 'estado' => 'validado', 'titulo' => 'Piso en Russafa (DATOS SINTÉTICOS)', 'version' => 1,
+        'team_id' => $team->id, 'tipo' => $tipo, 'estado' => 'para_revisar', 'titulo' => 'Piso en Russafa (DATOS SINTÉTICOS)', 'version' => 1,
         'property_id' => $propertyId, 'metodologia_version' => 'comparables-1.0.0', 'simulado' => $simulated,
-        'validado_por' => $validator->id, 'validado_en' => now()->subHour(), 'created_by' => $validator->id,
+        'created_by' => $validator->id,
         'resultado' => array_replace([
             'confianza' => 'media',
             'conclusion' => ['es' => 'El piso se sitúa en la franja media de Russafa: su valor de mercado estimado es de 268.000 €, con un intervalo de 252.000 € a 284.000 €.',
@@ -128,6 +128,14 @@ function b5Study(Team $team, User $validator, bool $simulated, string $tipo = 'v
         'codigo_postal' => '46006', 'lat' => 39.4622, 'lng' => -0.3760]);
     StudyItem::query()->create(['study_id' => $study->id, 'transaction_id' => $sale->id, 'incluido' => true, 'puntuacion' => 90, 'ajustes' => [['concepto' => 'Fecha', 'porcentaje' => 1.5]]]);
 
+    return $validate ? b5Validate($study, $validator) : $study->refresh();
+}
+
+/** Validates a study once its comparables are in: block 4 locks a validated study and its comparables (StudyFlow::guard). */
+function b5Validate(Study $study, User $validator): Study
+{
+    $study->forceFill(['estado' => 'validado', 'validado_por' => $validator->id, 'validado_en' => now()->subHour()])->save();
+
     return $study->refresh();
 }
 
@@ -175,9 +183,9 @@ function b5EngineStudy(Team $team, User $validator, string $tipo = 'valoracion')
 
     // As block 4 stores it: StudyCalculator::run() (valoracion, indicadores) and StudyFlow::validate() (valor, a number).
     $study = Study::query()->create([
-        'team_id' => $team->id, 'tipo' => $tipo, 'estado' => 'validado', 'titulo' => 'Piso en Russafa (DATOS SINTÉTICOS, motor del bloque 3)', 'version' => 1,
+        'team_id' => $team->id, 'tipo' => $tipo, 'estado' => 'para_revisar', 'titulo' => 'Piso en Russafa (DATOS SINTÉTICOS, motor del bloque 3)', 'version' => 1,
         'metodologia_version' => ComparablesValuation::VERSION, 'simulado' => false,
-        'validado_por' => $validator->id, 'validado_en' => now()->subHour(), 'created_by' => $validator->id,
+        'created_by' => $validator->id,
         'definicion' => ['operacion' => 'venta', 'tipologia' => 'piso', 'ambito' => 'radio', 'municipio_ine' => '46250', 'municipio' => 'València', 'codigo_postal' => '46006',
             'barrio' => 'Russafa', 'direccion' => 'Calle Ficticia de Prueba 12, 3.º', 'zona' => ['lat' => 39.4627, 'lng' => -0.3737, 'radio_m' => 500, 'poligono' => []],
             'sujeto' => ['superficie_construida' => 84.0, 'superficie_util' => 80.0, 'dormitorios' => 3, 'banos' => 1, 'planta' => '3', 'ascensor' => true, 'ano_construccion' => 1962]],
@@ -190,7 +198,7 @@ function b5EngineStudy(Team $team, User $validator, string $tipo = 'valoracion')
             'motivo' => $row['motivo'], 'puntuacion' => $row['similitud']['puntuacion'] ?? null, 'ajustes' => $row['ajustes']]);
     }
 
-    return [$study->refresh(), $valuation, $market];
+    return [b5Validate($study, $validator), $valuation, $market];
 }
 
 beforeEach(function () {
@@ -244,8 +252,7 @@ it('prints only figures of the study and never calls a withdrawn listing a sale'
 });
 
 it('only documents a validated study, never shares simulated data and refuses missing figures', function () {
-    $draft = b5Study($this->team, $this->analyst, simulated: false);
-    $draft->forceFill(['estado' => 'para_revisar'])->save();
+    $draft = b5Study($this->team, $this->analyst, simulated: false, validate: false);
     expect(fn () => StudyReport::from($draft, 'informe_valoracion', 'es'))->toThrow(DocumentRefused::class, 'Solo un estudio validado');
 
     $simulated = b5Study($this->team, $this->analyst, simulated: true);
@@ -405,7 +412,7 @@ it('documents the real output of the block 3 engines: valuation, comparables, ad
         ->toContain('Calle Ficticia de Prueba 12')->toContain('2.410');   // the subject from definicion, the official series from clarto_ii_indicators
 
     // resultado.valor stays the validated NUMBER (block 2 reads it) and is the figure the documents print.
-    $study->forceFill(['resultado' => [...$study->resultado, 'valor' => 250000]])->save();
+    Study::withoutEvents(fn () => $study->forceFill(['resultado' => [...$study->resultado, 'valor' => 250000]])->save());   // another validated number, past the lock
     $edited = StudyReport::from($study->refresh(), 'informe_valoracion', 'en');
     expect($study->resultado['valor'])->toBe(250000)->and($edited->r['cifras']['central'])->toBe(250000)
         ->and($edited->r['cifras']['min'])->toEqual($valuation['resultado']['intervalo']['inferior'])
