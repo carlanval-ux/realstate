@@ -132,9 +132,9 @@ final class StudyPdf
         $c->pdf->roundRect(Canvas::LEFT, $top, Canvas::RIGHT - Canvas::LEFT, 84, 14, ReportChrome::DARK);
         if ($this->r->isValuation()) {
             $c->pdf->text(Canvas::LEFT + 18, $top + 22, $this->upper($this->t('resumen.cifra_valor')), 'heading', 8, ReportChrome::ORANGE_LIGHT, 1.2);
-            $c->pdf->text(Canvas::LEFT + 18, $top + 52, $this->eur($res['valor']['central']), 'display', 26, 'FFFFFF');
-            $c->pdf->text(Canvas::LEFT + 18, $top + 72, $this->t('resumen.intervalo').': '.$this->eur($res['valor']['min']).' – '.$this->eur($res['valor']['max'])
-                .' · '.$this->num($res['valor']['eur_m2']).' €/m² · '.$this->t('marcas.estimado'), 'text', 9, 'FFFFFF');
+            $c->pdf->text(Canvas::LEFT + 18, $top + 52, $this->eur($res['cifras']['central']), 'display', 26, 'FFFFFF');
+            $c->pdf->text(Canvas::LEFT + 18, $top + 72, $this->t('resumen.intervalo').': '.$this->eur($res['cifras']['min']).' – '.$this->eur($res['cifras']['max'])
+                .' · '.$this->num($res['cifras']['eur_m2']).' €/m² · '.$this->t('marcas.estimado'), 'text', 9, 'FFFFFF');
         } else {
             $main = $res['mercado']['indicadores'][0];
             $c->pdf->text(Canvas::LEFT + 18, $top + 22, $this->upper($this->r->text($main['nombre'])), 'heading', 8, ReportChrome::ORANGE_LIGHT, 1.2);
@@ -294,7 +294,7 @@ final class StudyPdf
     private function conclusion(bool $short): void
     {
         $c = $this->c;
-        $v = $this->r->r['valor'];
+        $v = $this->r->r['cifras'];
         $c->heading($this->t('secciones.valor'));
         $c->room(130);
         $c->subheading($this->t('valor.escenarios'));

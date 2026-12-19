@@ -214,4 +214,13 @@ return [
     'archivo' => [
         'titulo' => ':documento · estudio nº :id v:version (:idioma) · :fecha',
     ],
+    'textos' => [
+        'conclusion_valoracion' => 'El valor de mercado estimado es de :valor, con un intervalo de :min a :max.',
+        'conclusion_mercado' => 'Estudio de mercado de :ambito con :n comparables y :m indicadores calculados.',
+        'clave_comparables' => ':n comparables de la zona, puntuados por su parecido con el inmueble y ajustados uno a uno.',
+        'clave_indicadores' => ':n indicadores de mercado calculados, cada uno con su fuente y su fiabilidad.',
+        'clave_oficial' => 'Contraste con la serie oficial: :nombre.',
+        'metodologia_valoracion' => 'Método de comparación: los comparables de la zona se puntúan por su parecido con el inmueble, se ajustan por sus diferencias (planta, estado, superficie, antigüedad, extras y negociación), se descartan los atípicos y el profesional revisa el resultado. Los indicadores de mercado y las series oficiales sirven de contraste.',
+        'metodologia_mercado' => 'Indicadores calculados sobre los comparables de la zona, cada uno con su ficha (definición, muestra, periodo y fiabilidad), y series oficiales como contraste. Lo que no se puede calcular con los datos disponibles se indica en las limitaciones.',
+    ],
 ];

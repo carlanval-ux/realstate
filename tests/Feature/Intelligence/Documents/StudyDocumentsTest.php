@@ -1,6 +1,7 @@
 <?php
 
 use App\Documents\RecordDocument;
+use App\Intelligence\Analytics\Market\IndicatorSheet;
 use App\Intelligence\Analytics\Market\MarketIndicators;
 use App\Intelligence\Analytics\Market\MarketSample;
 use App\Intelligence\Analytics\Market\OfficialPoint;
@@ -8,6 +9,7 @@ use App\Intelligence\Analytics\Valuation\Comparable;
 use App\Intelligence\Analytics\Valuation\ComparablesValuation;
 use App\Intelligence\Analytics\Valuation\Features;
 use App\Intelligence\Data\Contracts\Provenance;
+use App\Intelligence\Data\Models\Indicator;
 use App\Intelligence\Data\Models\Listing;
 use App\Intelligence\Data\Models\Source;
 use App\Intelligence\Data\Models\Study;
@@ -77,7 +79,7 @@ function b5Study(Team $team, User $validator, bool $simulated, string $tipo = 'v
             'conclusion' => ['es' => 'El piso se sitúa en la franja media de Russafa: su valor de mercado estimado es de 268.000 €, con un intervalo de 252.000 € a 284.000 €.',
                 'en' => 'The flat sits in the middle band of Russafa: its estimated market value is €268,000, within a €252,000–€284,000 range.'],
             'claves' => ['Cinco comparables muy próximos (menos de 450 m), cuatro de oferta y un cierre inscrito (MVI).', 'La superficie catastral (84 m²) difiere de la declarada (80 m² útiles).', 'Demanda sostenida en el barrio: el valor tasado oficial sube un 6,1 % en un año.'],
-            'valor' => ['min' => 252000, 'central' => 268000, 'max' => 284000, 'eur_m2' => 3190, 'escenarios' => ['venta_rapida' => 255000, 'mercado' => 268000, 'aspiracional' => 286000]],
+            'cifras' => ['min' => 252000, 'central' => 268000, 'max' => 284000, 'eur_m2' => 3190, 'escenarios' => ['venta_rapida' => 255000, 'mercado' => 268000, 'aspiracional' => 286000]],
             'simulador' => [['precio' => 255000, 'plazo_meses' => 2, 'probabilidad' => 0.8], ['precio' => 268000, 'plazo_meses' => 4, 'probabilidad' => 0.6], ['precio' => 286000, 'plazo_meses' => 8, 'probabilidad' => 0.3]],
             'inmueble' => [
                 'direccion' => 'Calle Ficticia de Prueba 12, 3.º', 'municipio' => 'València', 'lat' => 39.4627, 'lng' => -0.3737,
@@ -163,25 +165,24 @@ function b5EngineStudy(Team $team, User $validator, string $tipo = 'valoracion')
     $subject = new Features(superficieConstruida: 84.0, superficieConstruidaOrigen: 'ficha', superficieUtil: 80.0, superficieUtilOrigen: 'declarado', tipologia: 'piso',
         dormitorios: 3, banos: 1, planta: 3, ascensor: true, conservacion: 'buen_estado', anoConstruccion: 1962, lat: 39.4627, lng: -0.3737, codigoPostal: '46006', municipioIne: '46250', barrio: 'Russafa');
     $valuation = (new ComparablesValuation())->value($subject, [...array_map(fn (Listing $l): Comparable => Comparable::fromListing($l), $listings), Comparable::fromTransaction($sale)], $today)->toArray();
-    $official = array_map(fn (array $p): OfficialPoint => new OfficialPoint('valor_tasado', 'municipio', '46250', $p[0], $p[1], 'MIVAU (valor tasado)', '€/m²', 612),
-        [['2024-T3', 2105.0], ['2024-T4', 2140.0], ['2025-T1', 2190.0], ['2025-T2', 2235.0], ['2025-T3', 2272.0], ['2025-T4', 2310.0], ['2026-T1', 2350.0], ['2026-T2', 2385.0], ['2026-T3', 2410.0]]);
-    $market = StudyReport::fromIndicators((new MarketIndicators())->compute([...array_map(fn (Listing $l): MarketSample => MarketSample::fromListing($l->load('source')), $listings), MarketSample::fromTransaction($sale->load('source'))], $official, $today), $official);
+    $official = [];
+    foreach ([['2024-T3', 2105.0], ['2024-T4', 2140.0], ['2025-T1', 2190.0], ['2025-T2', 2235.0], ['2025-T3', 2272.0], ['2025-T4', 2310.0], ['2026-T1', 2350.0], ['2026-T2', 2385.0], ['2026-T3', 2410.0]] as [$period, $v]) {
+        $official[] = OfficialPoint::fromIndicator(Indicator::query()->firstOrCreate(['source_id' => Source::key('mivau')->id, 'indicador' => 'valor_tasado', 'ambito' => 'municipio', 'ambito_codigo' => '46250', 'periodo' => $period],
+            ['valor' => $v, 'unidad' => '€/m²', 'muestra' => 612, 'procedencia' => Provenance::Oficial, 'obtenido_en' => now()])->load('source'));
+    }
+    $sheets = array_map(fn (IndicatorSheet $s): array => $s->toArray(), (new MarketIndicators())->compute([...array_map(fn (Listing $l): MarketSample => MarketSample::fromListing($l->load('source')), $listings), MarketSample::fromTransaction($sale->load('source'))], $official, $today));
+    $market = StudyReport::fromIndicators($sheets, $official);
 
-    $value = StudyReport::fromValuation($valuation);
-    $eur = fn (mixed $v): string => number_format((float) $v, 0, ',', '.').' €';
+    // As block 4 stores it: StudyCalculator::run() (valoracion, indicadores) and StudyFlow::validate() (valor, a number).
     $study = Study::query()->create([
         'team_id' => $team->id, 'tipo' => $tipo, 'estado' => 'validado', 'titulo' => 'Piso en Russafa (DATOS SINTÉTICOS, motor del bloque 3)', 'version' => 1,
         'metodologia_version' => ComparablesValuation::VERSION, 'simulado' => false,
         'validado_por' => $validator->id, 'validado_en' => now()->subHour(), 'created_by' => $validator->id,
-        'resultado' => array_replace_recursive($tipo === 'valoracion' ? $value : ['confianza' => 'media'], [
-            'conclusion' => $tipo === 'valoracion' ? 'El valor de mercado estimado es de '.$eur($value['valor']['central']).', con un intervalo de '.$eur($value['valor']['min']).' a '.$eur($value['valor']['max']).'.'
-                : 'La oferta de Russafa se mueve en una franja estrecha de €/m².',
-            'claves' => ['Comparables de la zona puntuados y ajustados por el motor de valoración.', 'Serie oficial del valor tasado como contraste.'],
-            'inmueble' => $tipo === 'valoracion' ? ['direccion' => 'Calle Ficticia de Prueba 12, 3.º', 'municipio' => 'València', 'lat' => 39.4627, 'lng' => -0.3737,
-                'datos' => [['campo' => 'tipologia', 'valor' => 'Piso', 'origen' => 'ficha'], ['campo' => 'dormitorios', 'valor' => 3, 'origen' => 'visita']]] : null,
-            'mercado' => ['ambito' => ['descripcion' => 'Russafa (València), pisos de 2 a 4 dormitorios', 'radio_m' => 500]] + array_diff_key($market, ['limitaciones' => 1]),
-            'metodologia' => ['descripcion' => 'Método de comparación del motor de valoración (bloque 3) e indicadores de mercado con su ficha metodológica.', 'limitaciones' => $market['limitaciones']],
-        ]),
+        'definicion' => ['operacion' => 'venta', 'tipologia' => 'piso', 'ambito' => 'radio', 'municipio_ine' => '46250', 'municipio' => 'València', 'codigo_postal' => '46006',
+            'barrio' => 'Russafa', 'direccion' => 'Calle Ficticia de Prueba 12, 3.º', 'zona' => ['lat' => 39.4627, 'lng' => -0.3737, 'radio_m' => 500, 'poligono' => []],
+            'sujeto' => ['superficie_construida' => 84.0, 'superficie_util' => 80.0, 'dormitorios' => 3, 'banos' => 1, 'planta' => '3', 'ascensor' => true, 'ano_construccion' => 1962]],
+        'resultado' => ['calculado_en' => now()->toIso8601String(), 'comparables' => ['ofertas' => 7, 'cierres' => 1, 'incluidos' => 0], 'indicadores' => $sheets]
+            + ($tipo === 'valoracion' ? ['valoracion' => $valuation, 'valor' => $valuation['resultado']['valor_redondeado']] : []),
     ]);
     foreach ($valuation['comparables'] as $row) {
         [$kind, $id] = explode(':', (string) $row['id']);
@@ -250,8 +251,8 @@ it('only documents a validated study, never shares simulated data and refuses mi
     $simulated = b5Study($this->team, $this->analyst, simulated: true);
     expect(fn () => StudyReport::from($simulated, 'informe_valoracion', 'es', StudyReport::THIRD_PARTY))->toThrow(DocumentRefused::class, 'datos simulados');
 
-    $noValue = b5Study($this->team, $this->analyst, simulated: false, override: ['valor' => null]);
-    expect(fn () => StudyReport::from($noValue, 'informe_valoracion', 'es'))->toThrow(DocumentRefused::class, 'valor.min')
+    $noValue = b5Study($this->team, $this->analyst, simulated: false, override: ['cifras' => null]);
+    expect(fn () => StudyReport::from($noValue, 'informe_valoracion', 'es'))->toThrow(DocumentRefused::class, 'cifras.min')
         ->and(StudyReport::from($noValue, 'estudio_mercado', 'es'))->toBeInstanceOf(StudyReport::class);
 
     $market = b5Study($this->team, $this->analyst, simulated: false, tipo: 'mercado');
@@ -375,7 +376,7 @@ it('maps a comparables valuation (block 3) into the valuation part of the contra
 
     expect(StudyReport::fromValuation($valuation))->toBe([
         'confianza' => 'media',
-        'valor' => ['min' => 247000, 'central' => 268000, 'max' => 289000, 'eur_m2' => 3190.5, 'escenarios' => ['venta_rapida' => 247000, 'mercado' => 268000, 'aspiracional' => 281000]],
+        'cifras' => ['min' => 247000, 'central' => 268000, 'max' => 289000, 'eur_m2' => 3190.5, 'escenarios' => ['venta_rapida' => 247000, 'mercado' => 268000, 'aspiracional' => 281000]],
         'inmueble' => ['superficies' => ['construida' => ['valor' => 84.0, 'origen' => 'ficha'], 'util' => ['valor' => null, 'origen' => null], 'catastral' => ['valor' => 80.0, 'origen' => 'catastro']], 'discrepancias' => ['construida/catastral 5 %']],
     ])->and(StudyReport::fromValuation(['estado' => 'datos_insuficientes', 'resultado' => null]))->toBe([]);
 });
@@ -398,7 +399,17 @@ it('documents the real output of the block 3 engines: valuation, comparables, ad
         ->toContain('Requiere fuente')->toContain('MVI – Colegio de Registradores, consulta manual')->toContain('Anuncio de portal, consulta manual')
         ->toContain(__('inteligencia_informes.comparables.factores.'.$factor['factor'], [], 'es'))
         ->toContain(number_format(round($included->first()['similitud']['puntuacion']), 0, ',', '.').' %')
-        ->and(count($client->included))->toBe($included->count());
+        ->and(count($client->included))->toBe($included->count())
+        ->and($text)->toContain(__('inteligencia_informes.textos.conclusion_valoracion', ['valor' => $eur($valuation['resultado']['valor_redondeado']),
+            'min' => $eur($valuation['resultado']['intervalo']['inferior']), 'max' => $eur($valuation['resultado']['intervalo']['superior'])], 'es'))
+        ->toContain('Calle Ficticia de Prueba 12')->toContain('2.410');   // the subject from definicion, the official series from clarto_ii_indicators
+
+    // resultado.valor stays the validated NUMBER (block 2 reads it) and is the figure the documents print.
+    $study->forceFill(['resultado' => [...$study->resultado, 'valor' => 250000]])->save();
+    $edited = StudyReport::from($study->refresh(), 'informe_valoracion', 'en');
+    expect($study->resultado['valor'])->toBe(250000)->and($edited->r['cifras']['central'])->toBe(250000)
+        ->and($edited->r['cifras']['min'])->toEqual($valuation['resultado']['intervalo']['inferior'])
+        ->and($edited->text($edited->r['conclusion']))->toContain('€250,000');
     foreach (StudyReport::LOCALES as $locale) {
         foreach (['estudio_mercado', 'informe_valoracion', 'dosier_propietario'] as $document) {
             expect(StudyPdf::render(StudyReport::from($study, $document, $locale)))->toStartWith('%PDF-');

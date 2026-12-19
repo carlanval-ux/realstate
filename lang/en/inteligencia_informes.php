@@ -214,4 +214,13 @@ return [
     'archivo' => [
         'titulo' => ':documento · study no. :id v:version (:idioma) · :fecha',
     ],
+    'textos' => [
+        'conclusion_valoracion' => 'The estimated market value is :valor, within a range of :min to :max.',
+        'conclusion_mercado' => 'Market study of :ambito with :n comparables and :m calculated indicators.',
+        'clave_comparables' => ':n comparables in the area, scored by their similarity to the property and adjusted one by one.',
+        'clave_indicadores' => ':n market indicators calculated, each with its source and reliability.',
+        'clave_oficial' => 'Checked against the official series: :nombre.',
+        'metodologia_valoracion' => 'Comparison method: comparables in the area are scored by their similarity to the property, adjusted for their differences (floor, condition, size, age, extras and negotiation), outliers are discarded and a professional reviews the result. Market indicators and official series serve as a cross-check.',
+        'metodologia_mercado' => 'Indicators calculated on the comparables in the area, each with its sheet (definition, sample, period and reliability), and official series as a cross-check. What cannot be calculated with the available data is listed under limitations.',
+    ],
 ];

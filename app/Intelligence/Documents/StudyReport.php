@@ -7,10 +7,12 @@ namespace App\Intelligence\Documents;
 use App\Intelligence\Analytics\Market\IndicatorSheet;
 use App\Intelligence\Analytics\Market\OfficialPoint;
 use App\Intelligence\Data\Contracts\Provenance;
+use App\Intelligence\Data\Models\Indicator;
 use App\Intelligence\Data\Models\Source;
 use App\Intelligence\Data\Models\Study;
 use App\Intelligence\Data\Models\StudyItem;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -20,25 +22,30 @@ use Illuminate\Support\Str;
  * nothing a source's licence does not allow for that audience. Nothing here calculates a new figure: the €/m² of a
  * comparable is its own price over its own surface, and the histogram groups those same values.
  *
- * Contract of `clarto_ii_studies.resultado` read by the documents (written by the study flow, block 4; `fromValuation()` maps
- * block 3's comparables valuation into `valor`, `confianza` and the surfaces). Free
- * texts may be a string or a map locale => string (`es` is the fallback):
+ * What the documents read is a VIEW built from what the study flow (block 4) stores, never written back:
  *
- *     confianza   alta | media | baja
- *     conclusion  text (validated by the professional)
+ *     resultado.valoracion   ValuationResult::toArray() of the comparables engine (block 3)  → cifras, confianza, superficies
+ *     resultado.valor        the validated rounded value, a NUMBER (block 2 reads it)         → cifras.central
+ *     resultado.indicadores  MarketIndicators sheets by key (block 3)                         → mercado.indicadores, limitations
+ *     definicion             subject (sujeto), address, municipality and area (ambito, zona)  → inmueble, mercado.ambito
+ *     clarto_ii_study_items  the comparables, with the engine's `puntuacion` (0–100) and `ajustes` (Adjustments::between())
+ *
+ * Where the professional wrote no text, the view uses deterministic texts built from those figures (conclusion, key
+ * points, methodology). A study may also store any of the view's own keys in `resultado` and they win: free texts are a
+ * string or a map locale => string (`es` is the fallback). The view's keys:
+ *
+ *     confianza   alta | media | baja                                                                valuation
+ *     conclusion  text
  *     claves      list<text>, 1–5
- *     valor       {min, central, max, eur_m2, escenarios: {venta_rapida, mercado, aspiracional}}      valuation documents
+ *     cifras      {min, central, max, eur_m2, escenarios: {venta_rapida, mercado, aspiracional}}      valuation documents
  *     simulador   list<{precio, plazo_meses, probabilidad?}>                                         optional
  *     inmueble    {direccion, municipio, datos: list<{campo, valor, origen}>,
  *                  superficies: {construida|util|catastral: {valor, origen}}, discrepancias: list<text>,
  *                  foto?: {ruta (local disk), autorizada: bool}, lat?, lng?}                          valuation documents
- *     mercado     {ambito: {descripcion, radio_m?}, indicadores: list<{nombre, valor, unidad, procedencia, fuente (clave),
- *                  periodo, muestra?, fiabilidad, definicion}>, evolucion?: {nombre, unidad, fuente, procedencia,
- *                  serie: list<{periodo, valor}>}, micromercados?: list<{nombre, valor, unidad, muestra?, fuente}>}
+ *     mercado     {ambito: {descripcion, radio_m?}, indicadores: list<{nombre, valor, unidad, procedencia, fuente (clave
+ *                  or list of claves), periodo, muestra?, fiabilidad, definicion}>, evolucion?: {nombre, unidad, fuente,
+ *                  procedencia, serie: list<{periodo, valor}>}, micromercados?: list<{nombre, valor, unidad, muestra?, fuente}>}
  *     metodologia {descripcion, limitaciones: list<text>}
- *
- * Comparables are the study's items (clarto_ii_study_items) with their listing or closed transaction; `ajustes` is a
- * list of {concepto, porcentaje} (or concepto => porcentaje).
  */
 final class StudyReport
 {
@@ -77,8 +84,6 @@ final class StudyReport
 
     private function __construct(public readonly Study $study, public readonly string $document, public readonly string $locale, public readonly string $audience)
     {
-        $result = $study->getAttribute('resultado');
-        $this->r = is_array($result) ? $result : [];
         [$included, $excluded, $simulated, $withheld] = [[], [], (bool) $study->simulado, 0];
         foreach ($study->items()->with(['listing.source', 'transaction.source'])->orderByDesc('puntuacion')->orderBy('id')->get() as $item) {
             $row = self::comparable($item);
@@ -99,6 +104,7 @@ final class StudyReport
         $this->excluded = $excluded;
         $this->simulated = $simulated;
         $this->withheld = $withheld;
+        $this->r = self::view($study, count($included));
         $this->validator = $study->validado_por !== null ? User::query()->whereKey($study->validado_por)->value('name') : null;
         $this->sources = $this->usedSources();
     }
@@ -140,9 +146,8 @@ final class StudyReport
     }
 
     /**
-     * The valuation part of this contract from a comparables valuation (`ValuationResult::toArray()`, block 3): `valor`,
-     * `confianza` and the surfaces of `inmueble`. The study flow merges it with the texts the professional validates
-     * (conclusion, claves, address…) before saving `resultado`. Empty when the valuation was not calculated.
+     * The valuation part of the view from a comparables valuation (`ValuationResult::toArray()`, block 3): `cifras`,
+     * `confianza` and the surfaces of `inmueble`. Empty when the valuation was not calculated.
      *
      * @param  array<string, mixed>  $valuation
      * @return array<string, mixed>
@@ -157,7 +162,7 @@ final class StudyReport
 
         return [
             'confianza' => data_get($res, 'confianza.nivel'),
-            'valor' => ['min' => data_get($res, 'intervalo.inferior'), 'central' => $res['valor_redondeado'], 'max' => data_get($res, 'intervalo.superior'),
+            'cifras' => ['min' => data_get($res, 'intervalo.inferior'), 'central' => $res['valor_redondeado'], 'max' => data_get($res, 'intervalo.superior'),
                 'eur_m2' => $res['eur_m2'], 'escenarios' => ['venta_rapida' => $price('venta_rapida'), 'mercado' => $price('mercado'), 'aspiracional' => $price('salida_aspiracional')]],
             'inmueble' => [
                 'superficies' => array_map(fn (?array $s): ?array => $s === null ? null : ['valor' => $s['m2'] ?? null, 'origen' => $s['origen'] ?? null], (array) data_get($valuation, 'inmueble.superficies', [])),
@@ -216,11 +221,97 @@ final class StudyReport
         if ($longest !== false && count($longest) >= 2) {
             ksort($longest);
             $last = end($longest);
-            $out['evolucion'] = ['nombre' => "{$last->indicador} ({$last->ambito})", 'unidad' => (string) ($last->unidad ?? ''), 'fuente' => $key($last->fuente), 'procedencia' => Provenance::Oficial->value,
+            $out['evolucion'] = ['nombre' => str_replace('_', ' ', $last->indicador)." ($last->ambito)", 'unidad' => (string) ($last->unidad ?? ''), 'fuente' => $key($last->fuente), 'procedencia' => Provenance::Oficial->value,
                 'serie' => array_values(array_map(fn (OfficialPoint $p): array => ['periodo' => $p->periodo, 'valor' => $p->valor], $longest))];
         }
 
         return $out;
+    }
+
+    /**
+     * The view of a study the documents read (see the class docblock): block 3's valuation and indicators as block 4
+     * stores them, the place and subject of `definicion`, deterministic texts where the professional wrote none, and
+     * any view key the study stores itself on top (an assoc value replaces key by key; a list or scalar, whole).
+     *
+     * @return array<string, mixed>
+     */
+    private static function view(Study $study, int $comparables): array
+    {
+        $stored = (array) ($study->getAttribute('resultado') ?? []);
+        $definition = (array) ($study->getAttribute('definicion') ?? []);
+        $view = self::fromValuation((array) ($stored['valoracion'] ?? []));
+        if (is_numeric($stored['valor'] ?? null) && isset($view['cifras'])) {
+            $view['cifras']['central'] = $stored['valor'];   // the validated figure (block 2 reads it there)
+        }
+        if (is_array($stored['indicadores'] ?? null) && $stored['indicadores'] !== []) {
+            $market = self::fromIndicators($stored['indicadores'], self::officialPoints($study, $definition));
+            $view['mercado'] = array_diff_key($market, ['limitaciones' => 1]);
+            $main = array_key_first(array_filter($market['indicadores'], fn (array $i): bool => str_starts_with($i['unidad'], '€')));   // the headline: a price, not a count
+            if ($main !== null) {
+                $view['mercado']['indicadores'] = [$market['indicadores'][$main], ...array_values(array_diff_key($market['indicadores'], [$main => 1]))];
+            }
+            $view['metodologia']['limitaciones'] = $market['limitaciones'];
+        }
+
+        $subject = (array) ($definition['sujeto'] ?? []);
+        $fields = ['referencia_catastral' => 'referencia_catastral', 'dormitorios' => 'dormitorios', 'banos' => 'banos', 'planta' => 'planta', 'ascensor' => 'ascensor',
+            'ano_construccion' => 'anio_construccion', 'terraza' => 'terraza', 'garajes' => 'garaje', 'trastero' => 'trastero'];
+        $data = filled($definition['tipologia'] ?? null) ? [['campo' => 'tipologia', 'valor' => Str::ucfirst(str_replace('_', ' ', (string) $definition['tipologia'])), 'origen' => 'ficha']] : [];
+        foreach ($fields as $from => $field) {
+            if (! in_array($subject[$from] ?? null, [null, ''], true)) {
+                $data[] = ['campo' => $field, 'valor' => $subject[$from], 'origen' => $from === 'referencia_catastral' ? 'catastro' : 'ficha'];
+            }
+        }
+        $view['inmueble'] = array_filter(['direccion' => $definition['direccion'] ?? null, 'municipio' => $definition['municipio'] ?? null, 'datos' => $data,
+            'lat' => data_get($definition, 'zona.lat'), 'lng' => data_get($definition, 'zona.lng')], fn (mixed $v): bool => $v !== null) + ($view['inmueble'] ?? []);
+        $place = implode(', ', array_filter([$definition['barrio'] ?? null, $definition['distrito'] ?? null, $definition['codigo_postal'] ?? null, $definition['municipio'] ?? null]));
+        $view['mercado']['ambito'] = array_filter(['descripcion' => $place, 'radio_m' => ($definition['ambito'] ?? null) === 'radio' ? data_get($definition, 'zona.radio_m') : null], fn (mixed $v): bool => $v !== null);
+
+        $texts = fn (string $key, callable $replace): array => array_combine(self::LOCALES, array_map(fn (string $l): string => __('inteligencia_informes.textos.'.$key, $replace($l), $l), self::LOCALES));
+        $eur = fn (string $l, mixed $v): string => $l === 'en' ? '€'.number_format((float) $v) : number_format((float) $v, 0, ',', '.').' €';
+        $indicators = count((array) data_get($view, 'mercado.indicadores', []));
+        if (isset($view['cifras'])) {
+            $c = $view['cifras'];
+            $view['conclusion'] = $texts('conclusion_valoracion', fn (string $l): array => ['valor' => $eur($l, $c['central']), 'min' => $eur($l, $c['min']), 'max' => $eur($l, $c['max'])]);
+            $view['metodologia']['descripcion'] = $texts('metodologia_valoracion', fn (): array => []);
+        } else {
+            $view['conclusion'] = $texts('conclusion_mercado', fn (): array => ['ambito' => $place, 'n' => $comparables, 'm' => $indicators]);
+            $view['metodologia']['descripcion'] = $texts('metodologia_mercado', fn (): array => []);
+        }
+        $view['claves'] = array_values(array_filter([
+            $comparables > 0 && isset($view['cifras']) ? $texts('clave_comparables', fn (): array => ['n' => $comparables]) : null,
+            $indicators > 0 ? $texts('clave_indicadores', fn (): array => ['n' => $indicators]) : null,
+            isset($view['mercado']['evolucion']) ? $texts('clave_oficial', fn (): array => ['nombre' => $view['mercado']['evolucion']['nombre']]) : null,
+        ]));
+        $view['metodologia']['limitaciones'] ??= [];
+        if (! isset($view['confianza']) && isset($view['mercado']['indicadores'][0])) {   // a market study: the reliability of its main indicator
+            $view['confianza'] = in_array($r = $view['mercado']['indicadores'][0]['fiabilidad'], ['alta', 'media'], true) ? $r : 'baja';
+        }
+
+        foreach (array_diff_key($stored, array_flip(['valor', 'valoracion', 'indicadores', 'comparables', 'calculado_en', 'inversion'])) as $key => $value) {
+            $view[$key] = is_array($value) && ! array_is_list($value) && is_array($view[$key] ?? null) ? array_replace($view[$key], $value) : $value;
+        }
+
+        return $view;
+    }
+
+    /**
+     * The official points of the study's municipality, postcode and province (team's or shared) for the evolution chart:
+     * the same series block 4 gives the indicators engine.
+     *
+     * @param  array<string, mixed>  $definition
+     * @return list<OfficialPoint>
+     */
+    private static function officialPoints(Study $study, array $definition): array
+    {
+        $ine = (string) ($definition['municipio_ine'] ?? '');
+        $scopes = array_filter(['municipio' => $ine, 'cp' => (string) ($definition['codigo_postal'] ?? ''), 'provincia' => substr($ine, 0, 2)]);
+
+        // ponytail: same query as StudyCalculator::indicators() (block 4, private); share it if a third reader appears
+        return $scopes === [] ? [] : Indicator::query()->with('source')
+            ->where(fn (Builder $q) => $q->whereNull('team_id')->orWhere('team_id', $study->team_id))
+            ->where(fn (Builder $q) => collect($scopes)->each(fn (string $code, string $scope) => $q->orWhere(fn (Builder $w) => $w->where('ambito', $scope)->where('ambito_codigo', $code))))
+            ->get()->map(fn (Indicator $i): OfficialPoint => OfficialPoint::fromIndicator($i))->values()->all();
     }
 
     public function isValuation(): bool
@@ -255,8 +346,8 @@ final class StudyReport
     {
         $need = ['confianza', 'conclusion', 'claves', 'mercado.ambito.descripcion', 'mercado.indicadores', 'metodologia.descripcion'];
         if ($this->isValuation()) {
-            $need = [...$need, 'valor.min', 'valor.central', 'valor.max', 'valor.eur_m2', 'valor.escenarios.venta_rapida', 'valor.escenarios.mercado',
-                'valor.escenarios.aspiracional', 'inmueble.direccion', 'inmueble.municipio', 'inmueble.superficies'];
+            $need = [...$need, 'cifras.min', 'cifras.central', 'cifras.max', 'cifras.eur_m2', 'cifras.escenarios.venta_rapida', 'cifras.escenarios.mercado',
+                'cifras.escenarios.aspiracional', 'inmueble.direccion', 'inmueble.municipio', 'inmueble.superficies'];
         }
         $missing = array_values(array_filter($need, fn (string $key): bool => in_array(data_get($this->r, $key), [null, '', []], true)));
         if ($this->texts($this->r['claves'] ?? []) === [] && ! in_array('claves', $missing, true)) {

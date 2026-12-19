@@ -214,4 +214,13 @@ return [
     'archivo' => [
         'titulo' => ':documento · çalışma no. :id v:version (:idioma) · :fecha',
     ],
+    'textos' => [
+        'conclusion_valoracion' => 'Tahmini piyasa değeri :valor olup aralık :min ile :max arasındadır.',
+        'conclusion_mercado' => ':ambito için :n emsal ve hesaplanan :m gösterge ile piyasa çalışması.',
+        'clave_comparables' => 'Bölgedeki :n emsal, mülke benzerliklerine göre puanlandı ve tek tek düzeltildi.',
+        'clave_indicadores' => 'Her biri kaynağı ve güvenilirliğiyle birlikte hesaplanan :n piyasa göstergesi.',
+        'clave_oficial' => 'Resmî seri ile karşılaştırma: :nombre.',
+        'metodologia_valoracion' => 'Karşılaştırma yöntemi: bölgedeki emsaller mülke benzerliklerine göre puanlanır, farklılıklarına göre (kat, durum, alan, yaş, ek özellikler ve pazarlık) düzeltilir, aykırı değerler çıkarılır ve sonucu bir uzman gözden geçirir. Piyasa göstergeleri ve resmî seriler karşılaştırma için kullanılır.',
+        'metodologia_mercado' => 'Bölgedeki emsaller üzerinden hesaplanan göstergeler, her biri kendi fişiyle (tanım, örneklem, dönem ve güvenilirlik), ve karşılaştırma için resmî seriler. Mevcut verilerle hesaplanamayanlar sınırlamalarda belirtilir.',
+    ],
 ];

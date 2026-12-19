@@ -214,4 +214,13 @@ return [
     'archivo' => [
         'titulo' => ':documento · estudi núm. :id v:version (:idioma) · :fecha',
     ],
+    'textos' => [
+        'conclusion_valoracion' => 'El valor de mercat estimat és de :valor, amb un interval de :min a :max.',
+        'conclusion_mercado' => 'Estudi de mercat de :ambito amb :n comparables i :m indicadors calculats.',
+        'clave_comparables' => ':n comparables de la zona, puntuats per la seua semblança amb l\'immoble i ajustats un a un.',
+        'clave_indicadores' => ':n indicadors de mercat calculats, cadascun amb la seua font i la seua fiabilitat.',
+        'clave_oficial' => 'Contrast amb la sèrie oficial: :nombre.',
+        'metodologia_valoracion' => 'Mètode de comparació: els comparables de la zona es puntuen per la seua semblança amb l\'immoble, s\'ajusten per les seues diferències (planta, estat, superfície, antiguitat, extres i negociació), es descarten els atípics i el professional revisa el resultat. Els indicadors de mercat i les sèries oficials servixen de contrast.',
+        'metodologia_mercado' => 'Indicadors calculats sobre els comparables de la zona, cadascun amb la seua fitxa (definició, mostra, període i fiabilitat), i sèries oficials com a contrast. El que no es pot calcular amb les dades disponibles s\'indica en les limitacions.',
+    ],
 ];
