@@ -16,7 +16,8 @@ use App\Models\User;
  * nothing a source's licence does not allow for that audience. Nothing here calculates a new figure: the €/m² of a
  * comparable is its own price over its own surface, and the histogram groups those same values.
  *
- * Contract of `clarto_ii_studies.resultado` read by the documents (written by the study flow, blocks 3 and 4). Free
+ * Contract of `clarto_ii_studies.resultado` read by the documents (written by the study flow, block 4; `fromValuation()` maps
+ * block 3's comparables valuation into `valor`, `confianza` and the surfaces). Free
  * texts may be a string or a map locale => string (`es` is the fallback):
  *
  *     confianza   alta | media | baja
@@ -118,6 +119,33 @@ final class StudyReport
         }
 
         return $report;
+    }
+
+    /**
+     * The valuation part of this contract from a comparables valuation (`ValuationResult::toArray()`, block 3): `valor`,
+     * `confianza` and the surfaces of `inmueble`. The study flow merges it with the texts the professional validates
+     * (conclusion, claves, address…) before saving `resultado`. Empty when the valuation was not calculated.
+     *
+     * @param  array<string, mixed>  $valuation
+     * @return array<string, mixed>
+     */
+    public static function fromValuation(array $valuation): array
+    {
+        if (($valuation['estado'] ?? null) !== 'calculado') {
+            return [];
+        }
+        $res = $valuation['resultado'];
+        $price = fn (string $k): mixed => data_get($valuation, "escenarios.$k.precio");
+
+        return [
+            'confianza' => data_get($res, 'confianza.nivel'),
+            'valor' => ['min' => data_get($res, 'intervalo.inferior'), 'central' => $res['valor_redondeado'], 'max' => data_get($res, 'intervalo.superior'),
+                'eur_m2' => $res['eur_m2'], 'escenarios' => ['venta_rapida' => $price('venta_rapida'), 'mercado' => $price('mercado'), 'aspiracional' => $price('salida_aspiracional')]],
+            'inmueble' => [
+                'superficies' => array_map(fn (?array $s): ?array => $s === null ? null : ['valor' => $s['m2'] ?? null, 'origen' => $s['origen'] ?? null], (array) data_get($valuation, 'inmueble.superficies', [])),
+                'discrepancias' => (array) data_get($valuation, 'inmueble.discrepancias', []),
+            ],
+        ];
     }
 
     public function isValuation(): bool

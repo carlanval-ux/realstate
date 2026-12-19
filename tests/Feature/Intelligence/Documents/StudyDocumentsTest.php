@@ -277,6 +277,19 @@ it('answers 410 when the link has expired and redacts codes in logs', function (
         ->and(StudyLink::query()->visibleTo($this->sales)->count())->toBe(1);
 });
 
+it('maps a comparables valuation (block 3) into the valuation part of the contract', function () {
+    $valuation = ['estado' => 'calculado',
+        'inmueble' => ['superficies' => ['construida' => ['m2' => 84.0, 'origen' => 'ficha'], 'util' => ['m2' => null, 'origen' => null], 'catastral' => ['m2' => 80.0, 'origen' => 'catastro']], 'discrepancias' => ['construida/catastral 5 %']],
+        'resultado' => ['eur_m2' => 3190.5, 'valor_redondeado' => 268000, 'intervalo' => ['inferior' => 247000, 'superior' => 289000, 'margen' => 0.08], 'confianza' => ['nivel' => 'media', 'motivos' => []]],
+        'escenarios' => ['venta_rapida' => ['precio' => 247000], 'mercado' => ['precio' => 268000], 'salida_aspiracional' => ['precio' => 281000]]];
+
+    expect(StudyReport::fromValuation($valuation))->toBe([
+        'confianza' => 'media',
+        'valor' => ['min' => 247000, 'central' => 268000, 'max' => 289000, 'eur_m2' => 3190.5, 'escenarios' => ['venta_rapida' => 247000, 'mercado' => 268000, 'aspiracional' => 281000]],
+        'inmueble' => ['superficies' => ['construida' => ['valor' => 84.0, 'origen' => 'ficha'], 'util' => ['valor' => null, 'origen' => null], 'catastral' => ['valor' => 80.0, 'origen' => 'catastro']], 'discrepancias' => ['construida/catastral 5 %']],
+    ])->and(StudyReport::fromValuation(['estado' => 'datos_insuficientes', 'resultado' => null]))->toBe([]);
+});
+
 it('writes the sample PDFs (synthetic data) when II_EJEMPLOS is set', function () {
     $dir = getenv('II_EJEMPLOS');
     if (! $dir) {
