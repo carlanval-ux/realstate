@@ -15,7 +15,7 @@
     "suggests": [],
     "capabilities": ["clarto.inteligencia"],
     "default_enabled": true,
-    "features": ["Market studies, valuations and investment analysis from the property record", "One data engine with provenance and licences per data point", "Interchangeable data providers, Lystos first", "Permissions by role: sales, analyst, manager, administrator"],
+    "features": ["Market studies, valuations and investment analysis from the property record", "One data engine with provenance and licences per data point", "Direct sources only (official, own and manual), interchangeable adapters for a future API", "Permissions by role: sales, analyst, manager, administrator"],
     "clarto": {
         "key": "inteligencia",
         "implementation": "host",

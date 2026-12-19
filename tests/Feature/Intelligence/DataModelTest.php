@@ -10,6 +10,7 @@ use App\Intelligence\Data\Models\Study;
 use App\Intelligence\Data\Models\StudyItem;
 use App\Intelligence\Data\Models\Transaction;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Liberu\Foundation\Organizations\Models\Team;
 
@@ -21,21 +22,48 @@ function iiListing(array $attributes = []): Listing
     ]);
 }
 
-it('seeds every source with its permitted uses, providers pending', function () {
+it('seeds only direct sources: Lystos as a manual app, CASAFARI discarded, providers pending', function () {
     expect(Source::query()->orderBy('clave')->pluck('clave')->all())
-        ->toBe(['casafari', 'catastro', 'clarto', 'idealista', 'ine', 'lystos', 'mivau', 'notariado', 'registradores']);
+        ->toBe(['casafari', 'catastro', 'clarto', 'gva', 'idealista', 'ine', 'lystos', 'manual', 'mivau', 'mvi', 'notariado', 'registradores', 'valencia']);
 
-    foreach (['lystos', 'idealista', 'casafari'] as $provider) {
-        $source = Source::key($provider);
-        expect($source->estado)->toBe('pendiente')
-            ->and($source->usos['almacenar'])->toBe('pendiente')
+    foreach (['lystos', 'idealista', 'gva', 'valencia'] as $pending) {
+        $source = Source::key($pending);
+        expect($source->usos['almacenar'])->toBe('pendiente')
             ->and($source->allows('almacenar'))->toBeFalse()
             ->and(array_keys($source->usos))->toBe(Source::USES);
     }
-    expect(Source::key('casafari')->usos['entrenamiento'])->toBe('no')
+    expect(Source::key('lystos')->estado)->toBe('manual')
+        ->and(Source::key('lystos')->tipo_dato)->toContain('consulta manual')
+        ->and(Source::key('idealista')->estado)->toBe('pendiente')
+        ->and(Source::key('casafari')->estado)->toBe('descartada')
+        ->and(array_unique(Source::key('casafari')->usos))->toBe(['almacenar' => 'no'])
+        ->and(Source::key('mvi')->procedencia)->toBe('oficial')
+        ->and(Source::key('mvi')->allows('pdf_terceros'))->toBeTrue()
+        ->and(Source::key('manual')->allows('almacenar'))->toBeTrue()
+        ->and(Source::key('manual')->allows('entrenamiento'))->toBeFalse()
         ->and(Source::key('notariado')->allows('mostrar_equipo'))->toBeFalse()
         ->and(Source::key('ine')->procedencia)->toBe('oficial')
         ->and(Source::key('clarto')->allows('pdf_terceros'))->toBeTrue();
+});
+
+it('brings sources seeded before the decision «only direct sources» up to date, idempotently', function () {
+    $migration = require database_path('migrations/2027_02_01_000003_update_clarto_ii_sources_direct.php');
+    $migration->down();
+    DB::table('clarto_ii_sources')->whereIn('clave', ['gva', 'valencia', 'manual'])->delete();
+    DB::table('clarto_ii_sources')->where('clave', 'mvi')->update(['notas' => 'creada por la primera importación']);
+    $mvi = Source::key('mvi')->id;
+    expect(Source::key('lystos')->estado)->toBe('pendiente')->and(Source::key('casafari')->estado)->toBe('pendiente');
+
+    $migration->up();
+    $migration->up();
+
+    expect(Source::query()->count())->toBe(13)
+        ->and(Source::key('lystos')->estado)->toBe('manual')
+        ->and(Source::key('casafari')->estado)->toBe('descartada')
+        ->and(Source::key('mvi')->id)->toBe($mvi)
+        ->and(Source::key('mvi')->notas)->toBe('creada por la primera importación')
+        ->and(Source::key('gva')->nombre)->toBe('Generalitat Valenciana (datos abiertos)')
+        ->and(Source::key('manual')->estado)->toBe('activa');
 });
 
 it('keeps the provenance of every observation', function () {

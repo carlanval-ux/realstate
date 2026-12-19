@@ -137,13 +137,8 @@ final class ProviderSettings
             'agency_id' => ['type' => 'text', 'config' => 'pisos.agency_id', 'env' => 'PISOS_AGENCY_ID'],
             'contact_phone' => ['type' => 'text', 'config' => 'pisos.contacto.telefono', 'env' => 'PISOS_CONTACTO_TELEFONO'],
         ],
-        // «Inteligencia inmobiliaria» data providers (config/inteligencia.php, App\Intelligence\Data\ProviderRegistry).
-        'lystos' => [
-            'modo' => ['type' => 'select', 'config' => 'inteligencia.lystos.modo', 'env' => 'LYSTOS_MODO', 'options' => ['off', 'simulado', 'http'], 'switch' => true],
-            'url' => ['type' => 'url', 'config' => 'inteligencia.lystos.url', 'env' => 'LYSTOS_URL'],
-            'api_key' => ['type' => 'secret', 'config' => 'inteligencia.lystos.api_key', 'env' => 'LYSTOS_API_KEY', 'required' => true],
-            'limite_mensual' => ['type' => 'number', 'config' => 'inteligencia.lystos.limite_mensual', 'env' => 'LYSTOS_LIMITE_MENSUAL'],
-        ],
+        // «Inteligencia inmobiliaria» data providers (config/inteligencia.php, App\Intelligence\Data\ProviderRegistry). No
+        // paid API is hired (19/12/2026, #221): idealista/data stays, off, in case its price is ever affordable.
         'idealista_data' => [
             'modo' => ['type' => 'select', 'config' => 'inteligencia.idealista.modo', 'env' => 'IDEALISTA_DATA_MODO', 'options' => ['off', 'simulado', 'http'], 'switch' => true],
             'url' => ['type' => 'url', 'config' => 'inteligencia.idealista.url', 'env' => 'IDEALISTA_DATA_URL'],
@@ -151,19 +146,13 @@ final class ProviderSettings
             'api_secret' => ['type' => 'secret', 'config' => 'inteligencia.idealista.api_secret', 'env' => 'IDEALISTA_DATA_API_SECRET', 'required' => true],
             'limite_mensual' => ['type' => 'number', 'config' => 'inteligencia.idealista.limite_mensual', 'env' => 'IDEALISTA_DATA_LIMITE_MENSUAL'],
         ],
-        'casafari' => [
-            'modo' => ['type' => 'select', 'config' => 'inteligencia.casafari.modo', 'env' => 'CASAFARI_MODO', 'options' => ['off', 'simulado', 'http'], 'switch' => true],
-            'url' => ['type' => 'url', 'config' => 'inteligencia.casafari.url', 'env' => 'CASAFARI_URL'],
-            'api_key' => ['type' => 'secret', 'config' => 'inteligencia.casafari.api_key', 'env' => 'CASAFARI_API_KEY', 'required' => true],
-            'limite_mensual' => ['type' => 'number', 'config' => 'inteligencia.casafari.limite_mensual', 'env' => 'CASAFARI_LIMITE_MENSUAL'],
-        ],
         'inteligencia' => [
             'orden' => ['type' => 'list', 'config' => 'inteligencia.orden', 'env' => 'INTELIGENCIA_ORDEN'],
         ],
     ];
 
     /** Data provider tabs => their key in clarto_ii_sources and the ProviderRegistry. */
-    public const INTELLIGENCE_TABS = ['lystos' => 'lystos', 'idealista_data' => 'idealista', 'casafari' => 'casafari'];
+    public const INTELLIGENCE_TABS = ['idealista_data' => 'idealista'];
 
     /** Tabs without a connection test: an SMS test would send a real SMS, and Google is tested by signing in. */
     public const UNTESTABLE = ['sms', 'google', 'inteligencia'];
@@ -465,9 +454,7 @@ final class ProviderSettings
             case 'places':
                 return self::probePlaces();
 
-            case 'lystos':
             case 'idealista_data':
-            case 'casafari':
                 return app(ProviderRegistry::class)->probe(self::INTELLIGENCE_TABS[$tab]);
         }
 
