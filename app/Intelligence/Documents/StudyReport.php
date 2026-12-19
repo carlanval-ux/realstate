@@ -9,6 +9,7 @@ use App\Intelligence\Data\Models\Source;
 use App\Intelligence\Data\Models\Study;
 use App\Intelligence\Data\Models\StudyItem;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * What a document may say about a study, read once and checked (docs/clarto/inteligencia-inmobiliaria.md §5.1, §9):
@@ -238,6 +239,22 @@ final class StudyReport
     }
 
     /** @return array<string, mixed> */
+    /**
+     * How the comparable is cited, as it was recorded: the source a salesperson typed for a manual comparable (block 4,
+     * `atributos.fuente`, e.g. «Lystos») or the citation of an import (block 2, `atributos.cita`, e.g. the MVI), else the
+     * source's name. `manual`: it comes from a person's consultation (typed by hand, or exported on `fecha_consulta`).
+     *
+     * @return array{nombre: string, manual: bool}
+     */
+    private static function citation(?Model $data): array
+    {
+        $attributes = (array) ($data?->atributos ?? []);
+        $manual = ($attributes['alta'] ?? null) === 'manual';
+        $name = $attributes['cita'] ?? ($manual ? ($attributes['fuente'] ?? null) : null) ?? $data?->source?->nombre;
+
+        return ['nombre' => trim((string) ($name ?? '')) ?: '—', 'manual' => $manual || filled($attributes['fecha_consulta'] ?? null)];
+    }
+
     private static function comparable(StudyItem $item): array
     {
         $listing = $item->listing;
@@ -273,6 +290,7 @@ final class StudyReport
             'zona' => (string) ($listing?->barrio ?: $listing?->distrito ?: $data?->codigo_postal ?: ''),
             'dormitorios' => $listing?->dormitorios,
             'fuente' => $data?->source,
+            'cita' => self::citation($data),
             'procedencia' => $data?->procedencia,
             'lat' => $data?->lat !== null ? (float) $data->lat : null,
             'lng' => $data?->lng !== null ? (float) $data->lng : null,

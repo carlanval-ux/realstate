@@ -105,6 +105,7 @@ return [
         'tabla' => 'Included comparables',
         'excluidos' => 'Excluded comparables and reason',
         'sin_excluidos' => 'No comparable was excluded.',
+        'consulta_manual' => 'manual search',
         'n' => 'No.',
         'tipo' => 'Type',
         'zona' => 'Area',

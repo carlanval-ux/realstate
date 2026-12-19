@@ -105,6 +105,7 @@ return [
         'tabla' => 'Comparables inclosos',
         'excluidos' => 'Comparables exclosos i motiu',
         'sin_excluidos' => 'No s\'ha exclòs cap comparable.',
+        'consulta_manual' => 'consulta manual',
         'n' => 'Núm.',
         'tipo' => 'Tipus',
         'zona' => 'Zona',

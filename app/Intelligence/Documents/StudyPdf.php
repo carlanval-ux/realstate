@@ -264,7 +264,7 @@ final class StudyPdf
                 $row['precio'] !== null ? $this->eur($row['precio']) : '—', $row['superficie'] !== null ? $this->num($row['superficie']) : '—',
                 $row['eur_m2'] !== null ? $this->num($row['eur_m2']) : '—', $this->date($row['fecha']),
                 $row['puntuacion'] !== null ? $this->num($row['puntuacion'] * 100).' %' : '—', $this->adjustments($row['ajustes']),
-                ($row['fuente']?->nombre ?? '—').($row['procedencia'] instanceof Provenance ? ' · '.$this->mark($row['procedencia']->value) : '')];
+                $this->citation($row['cita']).($row['procedencia'] instanceof Provenance ? ' · '.$this->mark($row['procedencia']->value) : '')];
         }
         $c->subheading($this->t('comparables.tabla'));
         $c->table([[$this->t('comparables.n'), 0.6, 'c'], [$this->t('comparables.tipo'), 1.8], [$this->t('comparables.zona'), 1.7], [$this->t('comparables.precio'), 1.7, 'r'],
@@ -283,7 +283,7 @@ final class StudyPdf
         $c->table([[$this->t('comparables.tipo'), 1.6], [$this->t('comparables.zona'), 1.6], [$this->t('comparables.precio'), 1.5, 'r'], [$this->t('comparables.eur_m2'), 1, 'r'],
             [$this->t('comparables.fuente'), 1.6], [$this->t('comparables.motivo'), 4]], array_map(fn (array $row): array => [
                 $this->t('comparables.'.$row['tipo']), $row['zona'] ?: '—', $row['precio'] !== null ? $this->eur($row['precio']) : '—',
-                $row['eur_m2'] !== null ? $this->num($row['eur_m2']) : '—', $row['fuente']?->nombre ?? '—', $row['motivo'] !== '' ? $row['motivo'] : '—',
+                $row['eur_m2'] !== null ? $this->num($row['eur_m2']) : '—', $this->citation($row['cita']), $row['motivo'] !== '' ? $row['motivo'] : '—',
             ], $this->r->excluded), 7.6);
     }
 
@@ -471,6 +471,12 @@ final class StudyPdf
     }
 
     /** @param list<array{0: string, 1: float}> $adjustments */
+    /** @param array{nombre: string, manual: bool} $citation */
+    private function citation(array $citation): string
+    {
+        return $citation['nombre'].($citation['manual'] ? ', '.$this->t('comparables.consulta_manual') : '');
+    }
+
     private function adjustments(array $adjustments): string
     {
         if ($adjustments === []) {

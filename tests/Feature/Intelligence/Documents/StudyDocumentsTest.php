@@ -54,7 +54,7 @@ function b5Text(string $pdf): string
 }
 
 /**
- * A validated SYNTHETIC study: a flat in Russafa (València) with six comparables (one excluded, one a CLARTO sale).
+ * A validated SYNTHETIC study: a flat in Russafa (València) with six comparables (one excluded, one a registry witness of the MVI).
  * $simulated marks it as test data (the shared documents then refuse it).
  *
  * @param  array<string, mixed>  $override  result keys to replace
@@ -70,7 +70,7 @@ function b5Study(Team $team, User $validator, bool $simulated, string $tipo = 'v
             'confianza' => 'media',
             'conclusion' => ['es' => 'El piso se sitúa en la franja media de Russafa: su valor de mercado estimado es de 268.000 €, con un intervalo de 252.000 € a 284.000 €.',
                 'en' => 'The flat sits in the middle band of Russafa: its estimated market value is €268,000, within a €252,000–€284,000 range.'],
-            'claves' => ['Cinco comparables muy próximos (menos de 450 m), cuatro de oferta y un cierre de CLARTO.', 'La superficie catastral (84 m²) difiere de la declarada (80 m² útiles).', 'Demanda sostenida en el barrio: el valor tasado oficial sube un 6,1 % en un año.'],
+            'claves' => ['Cinco comparables muy próximos (menos de 450 m), cuatro de oferta y un cierre inscrito (MVI).', 'La superficie catastral (84 m²) difiere de la declarada (80 m² útiles).', 'Demanda sostenida en el barrio: el valor tasado oficial sube un 6,1 % en un año.'],
             'valor' => ['min' => 252000, 'central' => 268000, 'max' => 284000, 'eur_m2' => 3190, 'escenarios' => ['venta_rapida' => 255000, 'mercado' => 268000, 'aspiracional' => 286000]],
             'simulador' => [['precio' => 255000, 'plazo_meses' => 2, 'probabilidad' => 0.8], ['precio' => 268000, 'plazo_meses' => 4, 'probabilidad' => 0.6], ['precio' => 286000, 'plazo_meses' => 8, 'probabilidad' => 0.3]],
             'inmueble' => [
@@ -110,10 +110,12 @@ function b5Study(Team $team, User $validator, bool $simulated, string $tipo = 'v
     foreach ($rows as $i => [$rooms, $street, $price, $m2, $lat, $lng, $score, $adjustments, $included, $reason]) {
         $listing = Listing::query()->create($source() + ['team_id' => $team->id, 'id_externo' => 'sint-'.$study->id.'-'.$i, 'operacion' => 'venta', 'tipologia' => 'piso',
             'estado' => $i === 2 ? 'retirado' : 'activo', 'precio' => $price, 'superficie_construida' => $m2, 'superficie_construida_origen' => 'anuncio',
-            'dormitorios' => $rooms, 'direccion' => $street, 'barrio' => 'Russafa', 'codigo_postal' => '46006', 'lat' => $lat, 'lng' => $lng, 'publicado_en' => now()->subDays(20 + 9 * $i)]);
+            'dormitorios' => $rooms, 'direccion' => $street, 'barrio' => 'Russafa', 'codigo_postal' => '46006', 'lat' => $lat, 'lng' => $lng, 'publicado_en' => now()->subDays(20 + 9 * $i),
+            'atributos' => $i === 1 ? ['alta' => 'manual', 'fuente' => 'Lystos'] : null]);   // a comparable typed by hand from a manual search (block 4)
         StudyItem::query()->create(['study_id' => $study->id, 'listing_id' => $listing->id, 'incluido' => $included, 'motivo' => $reason, 'puntuacion' => $score, 'ajustes' => $adjustments]);
     }
-    $sale = Transaction::query()->create($source() + ['team_id' => $team->id, 'origen' => 'clarto', 'evidencia' => 'cierre_clarto', 'operacion' => 'venta', 'tipologia' => 'piso',
+    $sale = Transaction::query()->create(['procedencia' => Provenance::Oficial] + $source() + ['team_id' => $team->id, 'origen' => 'proveedor', 'evidencia' => 'registral',   // an MVI witness (block 2)
+        'atributos' => ['cita' => 'MVI – Colegio de Registradores', 'fecha_consulta' => now()->subDays(3)->toDateString()], 'operacion' => 'venta', 'tipologia' => 'piso',
         'precio' => 262000, 'fecha_cierre' => now()->subMonths(2)->toDateString(), 'superficie_construida' => 83, 'superficie_construida_origen' => 'escritura',
         'codigo_postal' => '46006', 'lat' => 39.4622, 'lng' => -0.3760]);
     StudyItem::query()->create(['study_id' => $study->id, 'transaction_id' => $sale->id, 'incluido' => true, 'puntuacion' => 0.9, 'ajustes' => [['concepto' => 'Fecha', 'porcentaje' => 1.5]]]);
@@ -165,9 +167,10 @@ it('prints only figures of the study and never calls a withdrawn listing a sale'
     expect($text)->toContain('268.000 €')->toContain('252.000 €')->toContain('284.000 €')->toContain('3.190')
         ->toContain('Oferta retirada')->toContain('Cierre')->toContain('Atípico: ático reformado')
         ->toContain('Planta +2 %; Estado –3 %')->toContain('Analista Sintético')
-        ->and(substr_count($text, 'Cierre'))->toBe(1);   // the CLARTO sale only; the withdrawn listing is an offer
+        ->toContain('Lystos, consulta manual')->toContain('MVI – Colegio de Registradores, consulta manual')
+        ->and(substr_count($text, 'Cierre'))->toBe(1);   // the MVI witness only; the withdrawn listing is an offer
     $en = b5Text(StudyPdf::render(StudyReport::from($study, 'informe_valoracion', 'en', StudyReport::TEAM)));
-    expect($en)->toContain('€268,000')->toContain('The flat sits in the middle band');
+    expect($en)->toContain('€268,000')->toContain('Lystos, manual search')->toContain('The flat sits in the middle band');
 });
 
 it('only documents a validated study, never shares simulated data and refuses missing figures', function () {

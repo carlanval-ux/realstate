@@ -105,6 +105,7 @@ return [
         'tabla' => 'Dahil edilen emsaller',
         'excluidos' => 'Hariç tutulan emsaller ve nedeni',
         'sin_excluidos' => 'Hiçbir emsal hariç tutulmadı.',
+        'consulta_manual' => 'manuel sorgu',
         'n' => 'No',
         'tipo' => 'Tür',
         'zona' => 'Bölge',

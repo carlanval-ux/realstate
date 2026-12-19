@@ -105,6 +105,7 @@ return [
         'tabla' => 'Comparables incluidos',
         'excluidos' => 'Comparables excluidos y motivo',
         'sin_excluidos' => 'No se ha excluido ningún comparable.',
+        'consulta_manual' => 'consulta manual',
         'n' => 'Nº',
         'tipo' => 'Tipo',
         'zona' => 'Zona',
