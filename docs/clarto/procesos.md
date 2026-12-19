@@ -39,6 +39,16 @@ Grupo de menú «Procesos y conocimiento» justo después de «Inicio».
   aprobador** y aparecen en «Gestión de procesos → Responsables sin asignar», donde «Asignar responsable y aprobador»
   los completa sin crear versión (también en la ficha, menú «Más»). Con `--sin-ejemplos` solo carga el mapa.
   Idempotente. Si existe `clarto:asistente-reindexar`, lo llama.
+* `php artisan clarto:procesos-ecosistema [--team=ID]`: carga el área **ECO · «ECOSISTEMA DEL DESPACHO — ROSABAL /
+  CLARTO»** (propuesta) con **14 procesos** `ECO-01…ECO-14` (captación, cualificación, «Ganado» y prealta, traspaso,
+  contrato, DocuSeal, formalización, portal/Facturízate/Tarmio, inicio, postventa, desistimiento, caducidad de firma,
+  distribución por servicio, agentes de IA por fase) desde `database/data/procesos-ecosistema.json`, más 3 puestos
+  propuestos y sus entradas del mapa. Cada uno conserva una `category` válida (la categoría nombrada es el área).
+  **Todo queda en borrador**: no se publica nada (publicar procedimientos reales exige el doble control del
+  propietario), sin responsable ni aprobador (salen en «Responsables sin asignar») y sin personas creadas. Cada
+  proceso marca en «Estado real» lo que **no existe todavía** (eventos `opportunity.accepted`/`contract.*`,
+  estados de contrato, Facturízate, motor de plantillas por servicio). Idempotente; no toca lo ya existente.
+  Prueba: `vendor/bin/pest --filter=ProcessesEcosystemTest` (incluye que cada diagrama se dibuja con `MermaidSvg`).
 * `php artisan clarto:procesos-revisiones`: tarea diaria (07:00); tarea de TARMIO `revision_proceso` 30 días antes de
   la próxima revisión, al responsable.
 * `php artisan clarto:procesos-prueba`: prueba completa en una transacción que se deshace (68 comprobaciones).

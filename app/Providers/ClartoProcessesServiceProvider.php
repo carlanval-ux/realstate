@@ -90,7 +90,7 @@ final class ClartoProcessesServiceProvider extends ServiceProvider
 
         if ($this->app->runningInConsole()) {
             $this->commands(array_values(array_filter([
-                'App\\Console\\Commands\\TestProcesses', 'App\\Console\\Commands\\ProcessesDemo', 'App\\Console\\Commands\\ProcessReviewReminders',
+                'App\\Console\\Commands\\TestProcesses', 'App\\Console\\Commands\\ProcessesDemo', 'App\\Console\\Commands\\ProcessesEcosystem', 'App\\Console\\Commands\\ProcessReviewReminders',
             ], 'class_exists')));
         }
         $this->callAfterResolving(\Illuminate\Console\Scheduling\Schedule::class, function (\Illuminate\Console\Scheduling\Schedule $schedule): void {
