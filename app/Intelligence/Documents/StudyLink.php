@@ -31,7 +31,7 @@ final class StudyLink extends Model
     protected function casts(): array
     {
         return ['expires_at' => 'datetime', 'revoked_at' => 'datetime', 'last_opened_at' => 'datetime', 'revisado_en' => 'datetime',
-            'opens' => 'integer', 'study_version' => 'integer'];
+            'opens' => 'integer', 'study_version' => 'integer', 'comparables_retirados' => 'integer'];
     }
 
     /** @return BelongsTo<Study, $this> */

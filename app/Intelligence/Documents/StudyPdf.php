@@ -271,6 +271,9 @@ final class StudyPdf
             [$this->t('comparables.superficie'), 0.9, 'r'], [$this->t('comparables.eur_m2'), 1.1, 'r'], [$this->t('comparables.fecha'), 1.4], [$this->t('comparables.similitud'), 1.2, 'r'],
             [$this->t('comparables.ajustes'), 2.2], [$this->t('comparables.fuente'), 2]], $rows, 7.6);
         $c->paragraph($this->t('comparables.nota'), 'text', 7.8, Canvas::MUTED);
+        if ($this->r->audience === StudyReport::TEAM && $this->r->withheld > 0) {
+            $c->paragraph($this->t('comparables.retirados_cliente', ['n' => $this->r->withheld]), 'text-bold', 8, ReportChrome::ORANGE_TEXT);
+        }
         if ($short) {
             return;
         }

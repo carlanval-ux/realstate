@@ -69,7 +69,7 @@ final class StudyLinks
         return StudyLink::query()->create([
             'team_id' => $study->team_id, 'study_id' => $study->getKey(), 'study_version' => $study->version,
             'documento' => $document, 'idioma' => $locale, 'pdf_path' => $path, 'pdf_sha256' => hash('sha256', $bytes),
-            'huella' => $report->fingerprint(), 'created_by' => $user?->getKey(),
+            'huella' => $report->fingerprint(), 'comparables_retirados' => $report->withheld, 'created_by' => $user?->getKey(),
         ]);
     }
 

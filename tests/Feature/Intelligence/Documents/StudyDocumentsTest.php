@@ -280,6 +280,24 @@ it('answers 410 when the link has expired and redacts codes in logs', function (
         ->and(StudyLink::query()->visibleTo($this->sales)->count())->toBe(1);
 });
 
+it('leaves out of client documents the comparables of provenances not allowed for clients, by setting, with an internal note', function () {
+    $study = b5Study($this->team, $this->analyst, simulated: false);   // comparable 2 was typed by hand from Lystos
+    $team = StudyReport::from($study, 'informe_valoracion', 'es', StudyReport::TEAM);
+    $client = StudyReport::from($study, 'dosier_propietario', 'es');
+    expect($team->withheld)->toBe(1)->and($client->withheld)->toBe(1)
+        ->and(count($client->included))->toBe(count($team->included) - 1)
+        ->and(b5Text(StudyPdf::render($team)))->toContain('Lystos, consulta manual')->toContain('para documentos de cliente: 1.')
+        ->and(b5Text(StudyPdf::render($client)))->not->toContain('Lystos')->not->toContain('Nota interna')
+        ->and(StudyLinks::prepare($study, 'informe_valoracion', 'en', $this->sales)->comparables_retirados)->toBe(1);
+
+    // With written permission only the setting changes; with every included comparable withheld there is nothing to share.
+    config(['inteligencia.documentos.procedencias_no_cliente' => []]);
+    expect(b5Text(StudyPdf::render(StudyReport::from($study, 'informe_valoracion', 'es'))))->toContain('Lystos, consulta manual');
+    config(['inteligencia.documentos.procedencias_no_cliente' => ['LYSTOS', 'clarto', 'Colegio de Registradores']]);
+    expect(fn () => StudyReport::from($study, 'informe_valoracion', 'es'))->toThrow(DocumentRefused::class, 'Añade comparables de otras fuentes')
+        ->and(StudyReport::from($study, 'informe_valoracion', 'es', StudyReport::TEAM)->withheld)->toBe(6);
+});
+
 it('maps a comparables valuation (block 3) into the valuation part of the contract', function () {
     $valuation = ['estado' => 'calculado',
         'inmueble' => ['superficies' => ['construida' => ['m2' => 84.0, 'origen' => 'ficha'], 'util' => ['m2' => null, 'origen' => null], 'catastral' => ['m2' => 80.0, 'origen' => 'catastro']], 'discrepancias' => ['construida/catastral 5 %']],

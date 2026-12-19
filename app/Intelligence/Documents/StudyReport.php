@@ -10,6 +10,7 @@ use App\Intelligence\Data\Models\Study;
 use App\Intelligence\Data\Models\StudyItem;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
  * What a document may say about a study, read once and checked (docs/clarto/inteligencia-inmobiliaria.md §5.1, §9):
@@ -69,13 +70,22 @@ final class StudyReport
 
     public readonly ?string $validator;
 
+    /** Comparables from a provenance not allowed in client documents (config inteligencia.documentos.procedencias_no_cliente): left out of a third-party document, counted in the team one. */
+    public readonly int $withheld;
+
     private function __construct(public readonly Study $study, public readonly string $document, public readonly string $locale, public readonly string $audience)
     {
         $this->r = (array) ($study->resultado ?? []);
-        [$included, $excluded, $simulated] = [[], [], (bool) $study->simulado];
+        [$included, $excluded, $simulated, $withheld] = [[], [], (bool) $study->simulado, 0];
         foreach ($study->items()->with(['listing.source', 'transaction.source'])->orderByDesc('puntuacion')->orderBy('id')->get() as $item) {
             $row = self::comparable($item);
             $simulated = $simulated || $row['simulado'];
+            if (self::clientRestricted($row)) {
+                $withheld++;
+                if ($audience === self::THIRD_PARTY) {
+                    continue;
+                }
+            }
             if ($item->incluido) {
                 $included[] = $row;
             } else {
@@ -85,6 +95,7 @@ final class StudyReport
         $this->included = $included;
         $this->excluded = $excluded;
         $this->simulated = $simulated;
+        $this->withheld = $withheld;
         $this->validator = $study->validado_por !== null ? User::query()->whereKey($study->validado_por)->value('name') : null;
         $this->sources = $this->usedSources();
     }
@@ -108,6 +119,9 @@ final class StudyReport
         $report = new self($study, $document, $locale, $audience);
         if ($audience === self::THIRD_PARTY && $report->simulated) {
             throw new DocumentRefused($t('simulado'));
+        }
+        if ($audience === self::THIRD_PARTY && $report->isValuation() && $report->included === [] && $report->withheld > 0) {
+            throw new DocumentRefused($t('solo_no_cliente', ['n' => $report->withheld]));
         }
         if (($missing = $report->missing()) !== []) {
             throw new DocumentRefused($t('incompleto', ['faltan' => implode(', ', $missing)]));
@@ -239,6 +253,20 @@ final class StudyReport
     }
 
     /** @return array<string, mixed> */
+    /** @param array<string, mixed> $row a comparable whose source or citation is in the provenances not allowed for clients */
+    private static function clientRestricted(array $row): bool
+    {
+        $names = array_map(fn (mixed $name): string => Str::lower(Str::ascii((string) $name)), [$row['cita']['nombre'], $row['fuente']?->clave, $row['fuente']?->nombre]);
+        foreach ((array) config('inteligencia.documentos.procedencias_no_cliente', []) as $term) {
+            $term = Str::lower(Str::ascii(trim((string) $term)));
+            if ($term !== '' && array_filter($names, fn (string $name): bool => str_contains($name, $term)) !== []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * How the comparable is cited, as it was recorded: the source a salesperson typed for a manual comparable (block 4,
      * `atributos.fuente`, e.g. «Lystos») or the citation of an import (block 2, `atributos.cita`, e.g. the MVI), else the

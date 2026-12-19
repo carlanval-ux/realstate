@@ -28,6 +28,7 @@ return new class() extends Migration
             $table->timestamp('expires_at')->nullable();
             $table->timestamp('revoked_at')->nullable();
             $table->unsignedBigInteger('revoked_by')->nullable();
+            $table->unsignedSmallInteger('comparables_retirados')->default(0); // left out for clients (inteligencia.documentos.procedencias_no_cliente)
             $table->unsignedInteger('opens')->default(0);
             $table->timestamp('last_opened_at')->nullable();
             $table->unsignedBigInteger('property_document_id')->nullable(); // clarto_documents copy on the property
