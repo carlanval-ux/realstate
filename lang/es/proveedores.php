@@ -6,6 +6,7 @@ return [
     'pestanas' => [
         'ia' => 'IA', 'whatsapp' => 'WhatsApp', 'firma' => 'Firma (DocuSeal)', 'sms' => 'SMS', 'ghl' => 'GoHighLevel',
         'tarmio' => 'TARMIO', 'facturalo' => 'Factúralo', 'correo' => 'Correo', 'google' => 'Google', 'places' => 'Google Places (autocompletar direcciones)', 'pisos' => 'pisos.com',
+        'lystos' => 'Lystos', 'idealista_data' => 'idealista/data', 'casafari' => 'CASAFARI', 'inteligencia' => 'Inteligencia: orden de fuentes',
     ],
     'ajustes' => 'Claves y opciones',
     'ayuda_pestana' => [
@@ -22,6 +23,10 @@ return [
         'google' => 'Botón «Continuar con Google» del acceso al panel (Google Cloud → Credenciales → ID de cliente OAuth). No tiene prueba de conexión: pruébalo entrando con Google.',
         'places' => 'Autocompletar direcciones en el panel y en el formulario del propietario (/alta): al escribir una calle salen sugerencias de Google y, al elegir una, se rellenan el código postal y el municipio en formato INE. Es la clave de navegador de Google Cloud («Panel CLARTO - autocompletar direcciones»), restringida a Places API (New) y a https://panel.clarto.es/*. Sin clave aquí ni en el servidor, el autocompletar está apagado y los campos funcionan como siempre. Para quitar la del panel, pulsa «Volver a los valores del servidor».',
         'pisos' => 'Publicación en pisos.com por la pasarela de agencias. Para enviar de verdad hacen falta el modo «API real» y «Envíos activados».',
+        'lystos' => 'Lystos, proveedor prioritario de datos de «Inteligencia inmobiliaria» (anuncios, comparables, catastro, valoración y datos de mercado). «Simulado» usa respuestas grabadas, marcadas como simuladas en el panel y en los PDF; «Real (API)» consulta su API y cuenta para el límite mensual. Mientras no haya licencia firmada no se guarda ningún dato suyo.',
+        'idealista_data' => 'idealista/data, proveedor complementario de «Inteligencia inmobiliaria» (anuncios, valoración, métricas y cierres notariales). Mismos modos que Lystos.',
+        'casafari' => 'CASAFARI, proveedor complementario de «Inteligencia inmobiliaria» (anuncios deduplicados, comparables e históricos). Sus datos se conservan mientras la cuenta siga abierta y 30 días más. Mismos modos que Lystos.',
+        'inteligencia' => 'Orden en que «Inteligencia inmobiliaria» consulta las fuentes: la primera manda y las demás completan. Por defecto: lystos, idealista, casafari, catastro, mivau, ine, notariado, registradores, clarto. También lo puede cambiar quien tenga el permiso «inteligencia.proveedores».',
     ],
     'campos' => [
         'ia' => [
@@ -68,6 +73,10 @@ return [
             'driver' => 'Modo', 'enabled' => 'Envíos activados', 'api_key' => 'Clave de API', 'user_id' => 'ID de usuario de la agencia',
             'agency_id' => 'Código de agencia', 'contact_phone' => 'Teléfono de contacto en los anuncios',
         ],
+        'lystos' => ['modo' => 'Modo', 'url' => 'Dirección de la API', 'api_key' => 'Clave de API', 'limite_mensual' => 'Límite de consultas por persona y mes'],
+        'idealista_data' => ['modo' => 'Modo', 'url' => 'Dirección de la API', 'api_key' => 'Clave de API', 'api_secret' => 'Secreto de API', 'limite_mensual' => 'Límite de consultas por persona y mes'],
+        'casafari' => ['modo' => 'Modo', 'url' => 'Dirección de la API', 'api_key' => 'Token de API', 'limite_mensual' => 'Límite de consultas por persona y mes'],
+        'inteligencia' => ['orden' => 'Orden de las fuentes'],
     ],
     'ayuda' => [
         'places' => ['key' => 'Para rotarla: crea la nueva en Google Cloud con las mismas restricciones, pégala aquí, pulsa «Probar conexión» y, si va bien, borra la antigua en Google Cloud.'],
@@ -85,10 +94,14 @@ return [
         'facturalo' => ['base_url' => 'Por ejemplo https://tuempresa.facturalo.redtelecom.app', 'codserie' => 'Vacío: el valor por defecto de tu Factúralo.'],
         'correo' => ['smtp_enabled' => 'Apagado: se usa el correo del servidor (en staging, el buzón de pruebas).', 'smtp_from_address' => 'Vacío: el mismo que el usuario.'],
         'pisos' => ['user_id' => 'Lo necesitan las bajas y reactivaciones.'],
+        'lystos' => ['limite_mensual' => 'Vacío o 0: sin límite. Al llegar al límite, la consulta se rechaza y no se pasa a otro proveedor de pago.'],
+        'idealista_data' => ['limite_mensual' => 'Vacío o 0: sin límite. Al llegar al límite, la consulta se rechaza y no se pasa a otro proveedor de pago.'],
+        'casafari' => ['limite_mensual' => 'Vacío o 0: sin límite. Al llegar al límite, la consulta se rechaza y no se pasa a otro proveedor de pago.'],
+        'inteligencia' => ['orden' => 'Claves separadas por comas. Las que no pongas van detrás, en el orden por defecto.'],
     ],
     'opciones' => [
         'openrouter' => 'OpenRouter', 'openai' => 'OpenAI (directo)',
-        'simulado' => 'Simulado (no sale nada)', 'docuseal' => 'DocuSeal real', 'redtelecom' => 'Red Telecom real', 'http' => 'TARMIO real',
+        'simulado' => 'Simulado (no sale nada)', 'docuseal' => 'DocuSeal real', 'redtelecom' => 'Red Telecom real', 'http' => 'Real (API)', 'off' => 'Apagado',
         'facturalo' => 'Factúralo real', 'api' => 'API real',
         'sandbox' => 'Pruebas (nube global)', 'production' => 'Producción (nube UE)',
         'ssl' => 'SSL (465)', 'tls' => 'STARTTLS (587)', 'none' => 'Ninguno',

@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers;
+
+use App\Filament\Pages\ServiceProviders;
+use App\Intelligence\Data\Models\Retention;
+use App\Intelligence\Data\ProviderRegistry;
+use App\Intelligence\IntelligenceAccess;
+use App\Modules\ClartoModules;
+use Filament\Navigation\NavigationGroup;
+use Filament\PanelRegistry;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\ServiceProvider;
+use Livewire\Finder\Finder;
+use Livewire\Livewire;
+
+/**
+ * «Inteligencia inmobiliaria» (docs/clarto/inteligencia-inmobiliaria.md), module clarto-inteligencia, separate from
+ * «Valoraciones automáticas» (it reads their tables, never writes them). Registered in bootstrap/providers.php;
+ * touches no module file.
+ *
+ * Where the Phase 1 blocks plug in (one line each, so parallel branches only meet in trivial conflicts):
+ *  - Filament pages and resources (block 4, also 6): a class name in PAGES or RESOURCES. Panel classes have to be
+ *    added in register(), not boot(), or their routes are missing; the «Inteligencia» group appears with them.
+ *  - Everything else: one line per block in boot() (adapters in the registry, commands, schedules, gates).
+ */
+final class ClartoIntelligenceServiceProvider extends ServiceProvider
+{
+    /** @var list<class-string> panel pages (staff panel), filtered by class_exists */
+    public const PAGES = [];
+
+    /** @var list<class-string> panel resources, filtered by class_exists */
+    public const RESOURCES = [];
+
+    public function register(): void
+    {
+        $this->app->singleton(ProviderRegistry::class);
+
+        ClartoModules::implement(IntelligenceAccess::MODULE,
+            settingsUrl: fn (): ?string => rescue(fn () => ServiceProviders::tabUrl('lystos'), null, false));
+
+        $pages = array_values(array_filter(self::PAGES, 'class_exists'));
+        $resources = array_values(array_filter(self::RESOURCES, 'class_exists'));
+        if ($pages === [] && $resources === []) {
+            return;
+        }
+        $add = function (PanelRegistry $registry) use ($pages, $resources): void {
+            foreach ($registry->all() as $panel) {
+                if ($panel->getId() === 'admin' && ! in_array($pages[0] ?? $resources[0], [...$panel->getPages(), ...$panel->getResources()], true)) {
+                    $panel->pages($pages)->resources($resources)
+                        ->navigationGroups([NavigationGroup::make(fn (): string => __('inteligencia.menu'))]);
+                }
+            }
+            $components = $pages;
+            foreach ($resources as $resource) {
+                foreach ($resource::getPages() as $page) {
+                    $components[] = $page->getPage();
+                }
+            }
+            foreach ($components as $class) {
+                [, $name] = app(Finder::class)->parseNamespaceAndName($class);
+                Livewire::component($name, $class);
+            }
+        };
+        $this->app->resolved(PanelRegistry::class)
+            ? $add($this->app->make(PanelRegistry::class))
+            : $this->app->resolving(PanelRegistry::class, $add);
+    }
+
+    public function boot(): void
+    {
+        IntelligenceAccess::defineGates();
+
+        // Daily purge of what a licence no longer lets us keep (conservar_hasta).
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            $schedule->call(fn () => Retention::purgeExpired())->name('clarto-inteligencia-purga')->dailyAt('03:30')->onOneServer()->withoutOverlapping();
+        });
+
+        // ── Phase 1 blocks: one line each ───────────────────────────────────────────────────────────────────
+        // Block 2 (sources and history): $this->app->make(ProviderRegistry::class)->register(new \App\Intelligence\Data\Providers\LystosProvider); …
+        // Block 3 (valuation and market engine):
+        // Block 4 (screens and study flow):
+        // Block 5 (documents and links):
+        // Block 6 (AI):
+    }
+}

@@ -6,6 +6,7 @@ return [
     'pestanas' => [
         'ia' => 'AI', 'whatsapp' => 'WhatsApp', 'firma' => 'Signing (DocuSeal)', 'sms' => 'SMS', 'ghl' => 'GoHighLevel',
         'tarmio' => 'TARMIO', 'facturalo' => 'Factúralo', 'correo' => 'Mail', 'google' => 'Google', 'places' => 'Google Places (address autocomplete)', 'pisos' => 'pisos.com',
+        'lystos' => 'Lystos', 'idealista_data' => 'idealista/data', 'casafari' => 'CASAFARI', 'inteligencia' => 'Intelligence: source order',
     ],
     'ajustes' => 'Keys and options',
     'ayuda_pestana' => [
@@ -22,6 +23,10 @@ return [
         'google' => '«Continue with Google» button on the panel sign-in (Google Cloud → Credentials → OAuth client ID). No connection test: try it by signing in with Google.',
         'places' => 'Address autocomplete in the panel and in the owner form (/alta): typing a street shows Google suggestions and choosing one fills the postcode and the municipality in the INE format. It is the Google Cloud browser key («Panel CLARTO - autocompletar direcciones»), restricted to Places API (New) and https://panel.clarto.es/*. With no key here or on the server, autocomplete is off and the fields work as before. To remove the panel\'s key, press «Back to the server values».',
         'pisos' => 'Publishing on pisos.com through the agency gateway. Real sends need the «Real API» mode and «Sends enabled».',
+        'lystos' => 'Lystos, the priority data provider of «Real estate intelligence» (listings, comparables, cadastre, valuation and market data). «Simulated» uses recorded answers, marked as simulated in the panel and in the PDFs; «Real (API)» queries its API and counts against the monthly limit. No data of theirs is stored until a licence is signed.',
+        'idealista_data' => 'idealista/data, complementary provider of «Real estate intelligence» (listings, valuation, metrics and notarial closings). Same modes as Lystos.',
+        'casafari' => 'CASAFARI, complementary provider of «Real estate intelligence» (deduplicated listings, comparables and history). Its data is kept while the account is open and 30 more days. Same modes as Lystos.',
+        'inteligencia' => 'Order in which «Real estate intelligence» asks the sources: the first one leads and the others complete it. By default: lystos, idealista, casafari, catastro, mivau, ine, notariado, registradores, clarto. Whoever holds «inteligencia.proveedores» can also change it.',
     ],
     'campos' => [
         'ia' => [
@@ -68,6 +73,10 @@ return [
             'driver' => 'Mode', 'enabled' => 'Sends enabled', 'api_key' => 'API key', 'user_id' => 'Agency user ID',
             'agency_id' => 'Agency code', 'contact_phone' => 'Contact phone on the listings',
         ],
+        'lystos' => ['modo' => 'Mode', 'url' => 'API address', 'api_key' => 'API key', 'limite_mensual' => 'Query limit per person and month'],
+        'idealista_data' => ['modo' => 'Mode', 'url' => 'API address', 'api_key' => 'API key', 'api_secret' => 'API secret', 'limite_mensual' => 'Query limit per person and month'],
+        'casafari' => ['modo' => 'Mode', 'url' => 'API address', 'api_key' => 'API token', 'limite_mensual' => 'Query limit per person and month'],
+        'inteligencia' => ['orden' => 'Source order'],
     ],
     'ayuda' => [
         'places' => ['key' => 'To rotate it: create the new one in Google Cloud with the same restrictions, paste it here, press «Test connection» and, if it works, delete the old one in Google Cloud.'],
@@ -85,10 +94,14 @@ return [
         'facturalo' => ['base_url' => 'For example https://yourcompany.facturalo.redtelecom.app', 'codserie' => 'Empty: your Factúralo default.'],
         'correo' => ['smtp_enabled' => 'Off: the server mail is used (on staging, the test mailbox).', 'smtp_from_address' => 'Empty: same as the user.'],
         'pisos' => ['user_id' => 'Needed to withdraw and reactivate listings.'],
+        'lystos' => ['limite_mensual' => 'Empty or 0: no limit. When the limit is reached the query is refused and no other paid provider is used instead.'],
+        'idealista_data' => ['limite_mensual' => 'Empty or 0: no limit. When the limit is reached the query is refused and no other paid provider is used instead.'],
+        'casafari' => ['limite_mensual' => 'Empty or 0: no limit. When the limit is reached the query is refused and no other paid provider is used instead.'],
+        'inteligencia' => ['orden' => 'Keys separated by commas. Those you leave out go after, in the default order.'],
     ],
     'opciones' => [
         'openrouter' => 'OpenRouter', 'openai' => 'OpenAI (direct)',
-        'simulado' => 'Simulated (nothing is sent)', 'docuseal' => 'Real DocuSeal', 'redtelecom' => 'Real Red Telecom', 'http' => 'Real TARMIO',
+        'simulado' => 'Simulated (nothing is sent)', 'docuseal' => 'Real DocuSeal', 'redtelecom' => 'Real Red Telecom', 'http' => 'Real (API)', 'off' => 'Off',
         'facturalo' => 'Real Factúralo', 'api' => 'Real API',
         'sandbox' => 'Testing (global cloud)', 'production' => 'Production (EU cloud)',
         'ssl' => 'SSL (465)', 'tls' => 'STARTTLS (587)', 'none' => 'None',
