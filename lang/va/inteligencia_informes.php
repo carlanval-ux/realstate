@@ -36,7 +36,7 @@ return [
         'claves' => 'Claus',
     ],
     'confianza' => ['alta' => 'Alta', 'media' => 'Mitjana', 'baja' => 'Baixa'],
-    'fiabilidad' => ['alta' => 'alta', 'media' => 'mitjana', 'baja' => 'baixa'],
+    'fiabilidad' => ['alta' => 'alta', 'media' => 'mitjana', 'baja' => 'baixa', 'insuficiente' => 'insuficient'],
     'inmueble' => [
         'direccion' => 'Adreça',
         'municipio' => 'Municipi',
@@ -106,6 +106,7 @@ return [
         'excluidos' => 'Comparables exclosos i motiu',
         'sin_excluidos' => 'No s\'ha exclòs cap comparable.',
         'consulta_manual' => 'consulta manual',
+        'factores' => ['antiguedad' => 'Antiguitat', 'atico' => 'Àtic', 'conservacion' => 'Estat', 'garaje' => 'Garatge', 'interior' => 'Interior/exterior', 'planta_ascensor' => 'Planta i ascensor', 'tamano' => 'Grandària', 'terraza' => 'Terrassa', 'trastero' => 'Traster', 'negociacion' => 'Negociació'],
         'retirados_cliente' => 'Nota interna, no ix en la versió per a clients. Comparables llevats per vindre de fonts sense permís per a documents de client: :n. En aquesta anàlisi sí que compten.',
         'n' => 'Núm.',
         'tipo' => 'Tipus',

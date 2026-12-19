@@ -263,7 +263,7 @@ final class StudyPdf
             $rows[] = [(string) ($i + 1), $this->t('comparables.'.$row['tipo']).($row['dormitorios'] !== null ? ' · '.$row['dormitorios'].'d' : ''), $row['zona'] ?: '—',
                 $row['precio'] !== null ? $this->eur($row['precio']) : '—', $row['superficie'] !== null ? $this->num($row['superficie']) : '—',
                 $row['eur_m2'] !== null ? $this->num($row['eur_m2']) : '—', $this->date($row['fecha']),
-                $row['puntuacion'] !== null ? $this->num($row['puntuacion'] * 100).' %' : '—', $this->adjustments($row['ajustes']),
+                $row['puntuacion'] !== null ? $this->num($row['puntuacion']).' %' : '—', $this->adjustments($row['ajustes']),
                 $this->citation($row['cita']).($row['procedencia'] instanceof Provenance ? ' · '.$this->mark($row['procedencia']->value) : '')];
         }
         $c->subheading($this->t('comparables.tabla'));
@@ -468,25 +468,26 @@ final class StudyPdf
         };
     }
 
-    private function sourceName(string $key): string
+    /** @param string|list<string> $key a source key, or several */
+    private function sourceName(string|array $key): string
     {
-        return ($this->r->sources[$key] ?? null)?->nombre ?? $key;
+        return implode(', ', array_map(fn (string $k): string => ($this->r->sources[$k] ?? null)->nombre ?? $k, (array) $key));
     }
 
-    /** @param list<array{0: string, 1: float}> $adjustments */
     /** @param array{nombre: string, manual: bool} $citation */
     private function citation(array $citation): string
     {
         return $citation['nombre'].($citation['manual'] ? ', '.$this->t('comparables.consulta_manual') : '');
     }
 
+    /** @param list<array{0: string, 1: float}> $adjustments a factor of block 3 comes as «factor:<key>» */
     private function adjustments(array $adjustments): string
     {
         if ($adjustments === []) {
             return $this->t('comparables.sin_ajustes');
         }
 
-        return implode('; ', array_map(fn (array $a): string => $a[0].' '.($a[1] >= 0 ? '+' : '–').$this->num(abs($a[1]), abs($a[1]) < 10 && floor(abs($a[1])) !== abs($a[1]) ? 1 : 0).' %', $adjustments));
+        return implode('; ', array_map(fn (array $a): string => (str_starts_with($a[0], 'factor:') ? $this->t('comparables.factores.'.substr($a[0], 7)) : $a[0]).' '.($a[1] >= 0 ? '+' : '–').$this->num(abs($a[1]), abs($a[1]) < 10 && floor(abs($a[1])) !== abs($a[1]) ? 1 : 0).' %', $adjustments));
     }
 
     /** The property's photo only when the study says it is authorised and it is a JPEG on the private disk. */

@@ -107,12 +107,12 @@ final class StudyLinks
         $party = null;
         if ($partyId !== null) {
             $party = Party::query()->whereKey($partyId)->first();
-            if ($party === null || (string) $party->team_id !== (string) $study->team_id) {
+            if ($party === null || (string) $party->getAttribute('team_id') !== (string) $study->team_id) {
                 throw new DocumentRefused($t('otra_empresa'));
             }
         }
         $property = $study->property_id !== null ? Property::query()->whereKey($study->property_id)->first() : null;
-        if ($property !== null && (string) $property->team_id !== (string) $study->team_id) {
+        if ($property !== null && (string) $property->getAttribute('team_id') !== (string) $study->team_id) {
             throw new DocumentRefused($t('otra_empresa'));
         }
 

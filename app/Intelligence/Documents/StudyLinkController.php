@@ -74,7 +74,7 @@ final class StudyLinkController
         if ($found['estado'] !== 'activo') {
             $estado = $found['estado'] === 'pendiente' ? 'desconocido' : $found['estado'];
 
-            return [null, self::page($estado, $estado === 'desconocido' ? 404 : 410, [], ['locale' => $found['link']?->idioma ?? 'es'])];
+            return [null, self::page($estado, $estado === 'desconocido' ? 404 : 410, [], ['locale' => $found['link']->idioma ?? 'es'])];
         }
 
         return [$found['link'], null];

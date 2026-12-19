@@ -36,7 +36,7 @@ return [
         'claves' => 'Claves',
     ],
     'confianza' => ['alta' => 'Alta', 'media' => 'Media', 'baja' => 'Baja'],
-    'fiabilidad' => ['alta' => 'alta', 'media' => 'media', 'baja' => 'baja'],
+    'fiabilidad' => ['alta' => 'alta', 'media' => 'media', 'baja' => 'baja', 'insuficiente' => 'insuficiente'],
     'inmueble' => [
         'direccion' => 'Dirección',
         'municipio' => 'Municipio',
@@ -106,6 +106,7 @@ return [
         'excluidos' => 'Comparables excluidos y motivo',
         'sin_excluidos' => 'No se ha excluido ningún comparable.',
         'consulta_manual' => 'consulta manual',
+        'factores' => ['antiguedad' => 'Antigüedad', 'atico' => 'Ático', 'conservacion' => 'Estado', 'garaje' => 'Garaje', 'interior' => 'Interior/exterior', 'planta_ascensor' => 'Planta y ascensor', 'tamano' => 'Tamaño', 'terraza' => 'Terraza', 'trastero' => 'Trastero', 'negociacion' => 'Negociación'],
         'retirados_cliente' => 'Nota interna, no sale en la versión para clientes. Comparables quitados por venir de fuentes sin permiso para documentos de cliente: :n. En este análisis sí cuentan.',
         'n' => 'Nº',
         'tipo' => 'Tipo',

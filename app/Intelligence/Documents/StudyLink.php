@@ -9,10 +9,14 @@ use App\Intelligence\IntelligenceAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 /**
  * A document generated from a study and its public link (StudyLinks). Holds the SHA-256 of the code, never the code.
+ *
+ * @property Carbon|null $expires_at
+ * @property Carbon|null $revoked_at
  */
 final class StudyLink extends Model
 {

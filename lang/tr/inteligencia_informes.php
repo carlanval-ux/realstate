@@ -36,7 +36,7 @@ return [
         'claves' => 'Öne çıkanlar',
     ],
     'confianza' => ['alta' => 'Yüksek', 'media' => 'Orta', 'baja' => 'Düşük'],
-    'fiabilidad' => ['alta' => 'yüksek', 'media' => 'orta', 'baja' => 'düşük'],
+    'fiabilidad' => ['alta' => 'yüksek', 'media' => 'orta', 'baja' => 'düşük', 'insuficiente' => 'yetersiz'],
     'inmueble' => [
         'direccion' => 'Adres',
         'municipio' => 'Belediye',
@@ -106,6 +106,7 @@ return [
         'excluidos' => 'Hariç tutulan emsaller ve nedeni',
         'sin_excluidos' => 'Hiçbir emsal hariç tutulmadı.',
         'consulta_manual' => 'manuel sorgu',
+        'factores' => ['antiguedad' => 'Bina yaşı', 'atico' => 'Çatı katı', 'conservacion' => 'Durum', 'garaje' => 'Garaj', 'interior' => 'İç/dış cephe', 'planta_ascensor' => 'Kat ve asansör', 'tamano' => 'Büyüklük', 'terraza' => 'Teras', 'trastero' => 'Depo', 'negociacion' => 'Pazarlık'],
         'retirados_cliente' => 'İç not, müşteri sürümünde yer almaz. Kaynaklarının müşteri belgeleri için izni olmadığından çıkarılan emsaller: :n. Bu analizde sayılırlar.',
         'n' => 'No',
         'tipo' => 'Tür',

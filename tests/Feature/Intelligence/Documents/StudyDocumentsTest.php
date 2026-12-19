@@ -1,6 +1,12 @@
 <?php
 
 use App\Documents\RecordDocument;
+use App\Intelligence\Analytics\Market\MarketIndicators;
+use App\Intelligence\Analytics\Market\MarketSample;
+use App\Intelligence\Analytics\Market\OfficialPoint;
+use App\Intelligence\Analytics\Valuation\Comparable;
+use App\Intelligence\Analytics\Valuation\ComparablesValuation;
+use App\Intelligence\Analytics\Valuation\Features;
 use App\Intelligence\Data\Contracts\Provenance;
 use App\Intelligence\Data\Models\Listing;
 use App\Intelligence\Data\Models\Source;
@@ -101,11 +107,11 @@ function b5Study(Team $team, User $validator, bool $simulated, string $tipo = 'v
     ]);
     $source = fn (): array => ['source_id' => $clarto, 'procedencia' => Provenance::Observado, 'obtenido_en' => now()->subDays(3), 'simulado' => $simulated];
     $rows = [
-        [3, 'Calle Sueca (ficticia)', 270000, 82, 39.4635, -0.3745, 0.92, [['concepto' => 'Planta', 'porcentaje' => 2], ['concepto' => 'Estado', 'porcentaje' => -3]], true, null],
-        [3, 'Calle Cádiz (ficticia)', 289000, 88, 39.4618, -0.3729, 0.88, [['concepto' => 'Superficie', 'porcentaje' => -4]], true, null],
-        [2, 'Calle Denia (ficticia)', 241000, 76, 39.4641, -0.3722, 0.81, [], true, null],
-        [3, 'Calle Literato Azorín (ficticia)', 276000, 86, 39.4609, -0.3751, 0.79, ['Reforma' => -5], true, null],
-        [4, 'Calle Puerto Rico (ficticia)', 410000, 96, 39.4598, -0.3712, 0.52, [], false, 'Atípico: ático reformado de lujo, fuera del rango de precio'],
+        [3, 'Calle Sueca (ficticia)', 270000, 82, 39.4635, -0.3745, 92, [['concepto' => 'Planta', 'porcentaje' => 2], ['concepto' => 'Estado', 'porcentaje' => -3]], true, null],
+        [3, 'Calle Cádiz (ficticia)', 289000, 88, 39.4618, -0.3729, 88, [['concepto' => 'Superficie', 'porcentaje' => -4]], true, null],
+        [2, 'Calle Denia (ficticia)', 241000, 76, 39.4641, -0.3722, 81, [], true, null],
+        [3, 'Calle Literato Azorín (ficticia)', 276000, 86, 39.4609, -0.3751, 79, ['Reforma' => -5], true, null],
+        [4, 'Calle Puerto Rico (ficticia)', 410000, 96, 39.4598, -0.3712, 52, [], false, 'Atípico: ático reformado de lujo, fuera del rango de precio'],
     ];
     foreach ($rows as $i => [$rooms, $street, $price, $m2, $lat, $lng, $score, $adjustments, $included, $reason]) {
         $listing = Listing::query()->create($source() + ['team_id' => $team->id, 'id_externo' => 'sint-'.$study->id.'-'.$i, 'operacion' => 'venta', 'tipologia' => 'piso',
@@ -118,9 +124,72 @@ function b5Study(Team $team, User $validator, bool $simulated, string $tipo = 'v
         'atributos' => ['cita' => 'MVI – Colegio de Registradores', 'fecha_consulta' => now()->subDays(3)->toDateString()], 'operacion' => 'venta', 'tipologia' => 'piso',
         'precio' => 262000, 'fecha_cierre' => now()->subMonths(2)->toDateString(), 'superficie_construida' => 83, 'superficie_construida_origen' => 'escritura',
         'codigo_postal' => '46006', 'lat' => 39.4622, 'lng' => -0.3760]);
-    StudyItem::query()->create(['study_id' => $study->id, 'transaction_id' => $sale->id, 'incluido' => true, 'puntuacion' => 0.9, 'ajustes' => [['concepto' => 'Fecha', 'porcentaje' => 1.5]]]);
+    StudyItem::query()->create(['study_id' => $study->id, 'transaction_id' => $sale->id, 'incluido' => true, 'puntuacion' => 90, 'ajustes' => [['concepto' => 'Fecha', 'porcentaje' => 1.5]]]);
 
     return $study->refresh();
+}
+
+/**
+ * A validated SYNTHETIC study whose figures come from the real engines of block 3 — ComparablesValuation over the
+ * study's own comparables and MarketIndicators over the same samples and an official MIVAU series — through the
+ * adapters StudyReport::fromValuation() and fromIndicators(). Only the professional's texts are written by hand.
+ *
+ * @return array{0: Study, 1: array<string, mixed>, 2: array<string, mixed>} the study, the valuation and the market part
+ */
+function b5EngineStudy(Team $team, User $validator, string $tipo = 'valoracion'): array
+{
+    $clarto = Source::key('clarto')->id;
+    $today = new DateTimeImmutable('today');
+    $flats = [   // planta, dormitorios, precio, m² construidos, conservación, lat, lng, días publicado, estado
+        ['2', 3, 259000, 81, 'buen_estado', 39.4631, -0.3741, 18, 'activo'], ['4', 3, 289000, 88, 'reformado', 39.4618, -0.3729, 25, 'activo'],
+        ['1', 2, 236000, 76, 'buen_estado', 39.4641, -0.3722, 31, 'activo'], ['3', 3, 276000, 86, 'buen_estado', 39.4609, -0.3751, 40, 'activo'],
+        ['5', 3, 268000, 83, 'buen_estado', 39.4622, -0.3760, 12, 'activo'], ['2', 3, 252000, 82, 'a_reformar', 39.4636, -0.3748, 55, 'retirado'],
+        ['6', 4, 412000, 97, 'reformado', 39.4598, -0.3712, 21, 'activo'],
+    ];
+    $listings = [];
+    foreach ($flats as $i => [$floor, $rooms, $price, $m2, $state, $lat, $lng, $days, $status]) {
+        $listings[] = Listing::query()->create(['team_id' => $team->id, 'source_id' => $clarto, 'id_externo' => 'motor-'.$tipo.'-'.$i, 'operacion' => 'venta', 'tipologia' => 'piso',
+            'estado' => $status, 'precio' => $price, 'superficie_construida' => $m2, 'superficie_construida_origen' => 'anuncio', 'dormitorios' => $rooms, 'banos' => 1,
+            'planta' => $floor, 'ascensor' => true, 'atributos' => ['conservacion' => $state, 'alta' => 'manual', 'fuente' => 'Anuncio de portal'],
+            'direccion' => 'Calle Sintética '.($i + 1), 'barrio' => 'Russafa', 'codigo_postal' => '46006', 'municipio_ine' => '46250', 'lat' => $lat, 'lng' => $lng,
+            'publicado_en' => $today->modify("-{$days} days")->format('Y-m-d'), 'retirado_en' => $status === 'retirado' ? $today->modify('-5 days')->format('Y-m-d') : null,
+            'procedencia' => Provenance::Observado, 'obtenido_en' => now()->subDays(2), 'simulado' => false]);
+    }
+    $sale = Transaction::query()->create(['team_id' => $team->id, 'source_id' => $clarto, 'origen' => 'proveedor', 'evidencia' => 'registral', 'operacion' => 'venta', 'tipologia' => 'piso',
+        'precio' => 262000, 'fecha_cierre' => $today->modify('-60 days')->format('Y-m-d'), 'superficie_construida' => 84, 'superficie_construida_origen' => 'escritura',
+        'codigo_postal' => '46006', 'municipio_ine' => '46250', 'lat' => 39.4626, 'lng' => -0.3733, 'procedencia' => Provenance::Oficial, 'obtenido_en' => now()->subDays(2), 'simulado' => false,
+        'atributos' => ['cita' => 'MVI – Colegio de Registradores', 'fecha_consulta' => $today->modify('-2 days')->format('Y-m-d'), 'conservacion' => 'buen_estado']]);
+
+    $subject = new Features(superficieConstruida: 84.0, superficieConstruidaOrigen: 'ficha', superficieUtil: 80.0, superficieUtilOrigen: 'declarado', tipologia: 'piso',
+        dormitorios: 3, banos: 1, planta: 3, ascensor: true, conservacion: 'buen_estado', anoConstruccion: 1962, lat: 39.4627, lng: -0.3737, codigoPostal: '46006', municipioIne: '46250', barrio: 'Russafa');
+    $valuation = (new ComparablesValuation())->value($subject, [...array_map(fn (Listing $l): Comparable => Comparable::fromListing($l), $listings), Comparable::fromTransaction($sale)], $today)->toArray();
+    $official = array_map(fn (array $p): OfficialPoint => new OfficialPoint('valor_tasado', 'municipio', '46250', $p[0], $p[1], 'MIVAU (valor tasado)', '€/m²', 612),
+        [['2024-T3', 2105.0], ['2024-T4', 2140.0], ['2025-T1', 2190.0], ['2025-T2', 2235.0], ['2025-T3', 2272.0], ['2025-T4', 2310.0], ['2026-T1', 2350.0], ['2026-T2', 2385.0], ['2026-T3', 2410.0]]);
+    $market = StudyReport::fromIndicators((new MarketIndicators())->compute([...array_map(fn (Listing $l): MarketSample => MarketSample::fromListing($l->load('source')), $listings), MarketSample::fromTransaction($sale->load('source'))], $official, $today), $official);
+
+    $value = StudyReport::fromValuation($valuation);
+    $eur = fn (mixed $v): string => number_format((float) $v, 0, ',', '.').' €';
+    $study = Study::query()->create([
+        'team_id' => $team->id, 'tipo' => $tipo, 'estado' => 'validado', 'titulo' => 'Piso en Russafa (DATOS SINTÉTICOS, motor del bloque 3)', 'version' => 1,
+        'metodologia_version' => ComparablesValuation::VERSION, 'simulado' => false,
+        'validado_por' => $validator->id, 'validado_en' => now()->subHour(), 'created_by' => $validator->id,
+        'resultado' => array_replace_recursive($tipo === 'valoracion' ? $value : ['confianza' => 'media'], [
+            'conclusion' => $tipo === 'valoracion' ? 'El valor de mercado estimado es de '.$eur($value['valor']['central']).', con un intervalo de '.$eur($value['valor']['min']).' a '.$eur($value['valor']['max']).'.'
+                : 'La oferta de Russafa se mueve en una franja estrecha de €/m².',
+            'claves' => ['Comparables de la zona puntuados y ajustados por el motor de valoración.', 'Serie oficial del valor tasado como contraste.'],
+            'inmueble' => $tipo === 'valoracion' ? ['direccion' => 'Calle Ficticia de Prueba 12, 3.º', 'municipio' => 'València', 'lat' => 39.4627, 'lng' => -0.3737,
+                'datos' => [['campo' => 'tipologia', 'valor' => 'Piso', 'origen' => 'ficha'], ['campo' => 'dormitorios', 'valor' => 3, 'origen' => 'visita']]] : null,
+            'mercado' => ['ambito' => ['descripcion' => 'Russafa (València), pisos de 2 a 4 dormitorios', 'radio_m' => 500]] + array_diff_key($market, ['limitaciones' => 1]),
+            'metodologia' => ['descripcion' => 'Método de comparación del motor de valoración (bloque 3) e indicadores de mercado con su ficha metodológica.', 'limitaciones' => $market['limitaciones']],
+        ]),
+    ]);
+    foreach ($valuation['comparables'] as $row) {
+        [$kind, $id] = explode(':', (string) $row['id']);
+        StudyItem::query()->create(['study_id' => $study->id, $kind === 'listing' ? 'listing_id' : 'transaction_id' => (int) $id, 'incluido' => $row['incluido'],
+            'motivo' => $row['motivo'], 'puntuacion' => $row['similitud']['puntuacion'] ?? null, 'ajustes' => $row['ajustes']]);
+    }
+
+    return [$study->refresh(), $valuation, $market];
 }
 
 beforeEach(function () {
@@ -311,13 +380,39 @@ it('maps a comparables valuation (block 3) into the valuation part of the contra
     ])->and(StudyReport::fromValuation(['estado' => 'datos_insuficientes', 'resultado' => null]))->toBe([]);
 });
 
-it('writes the sample PDFs (synthetic data) when II_EJEMPLOS is set', function () {
+it('documents the real output of the block 3 engines: valuation, comparables, adjustments and indicator sheets', function () {
+    [$study, $valuation, $market] = b5EngineStudy($this->team, $this->analyst);
+    expect($valuation['estado'])->toBe('calculado')
+        ->and(collect($market['indicadores'])->pluck('fuente')->flatten()->unique()->sort()->values()->all())->toBe(['clarto', 'mivau'])   // found by name
+        ->and($market['evolucion']['serie'])->toHaveCount(9)
+        ->and(implode(' ', $market['limitaciones']))->toContain('Tiempo de comercialización: Requiere fuente');
+
+    $eur = fn (mixed $v): string => number_format((float) $v, 0, ',', '.').' €';
+    $client = StudyReport::from($study, 'informe_valoracion', 'es');   // licences of CLARTO and MIVAU allow third-party PDFs
+    $text = b5Text(StudyPdf::render($client));
+    $included = collect($valuation['comparables'])->where('incluido', true);
+    $factor = collect($included->first()['ajustes']['ajustes'])->first();
+    expect($text)->toContain($eur($valuation['resultado']['valor_redondeado']))->toContain($eur($valuation['resultado']['intervalo']['inferior']))
+        ->toContain($eur($valuation['resultado']['intervalo']['superior']))->toContain($eur($valuation['escenarios']['salida_aspiracional']['precio']))
+        ->toContain('Precio medio (precio anunciado)')->toContain('Variación interanual · Evolución oficial')->toContain('MIVAU (valor tasado)')
+        ->toContain('Requiere fuente')->toContain('MVI – Colegio de Registradores, consulta manual')->toContain('Anuncio de portal, consulta manual')
+        ->toContain(__('inteligencia_informes.comparables.factores.'.$factor['factor'], [], 'es'))
+        ->toContain(number_format(round($included->first()['similitud']['puntuacion']), 0, ',', '.').' %')
+        ->and(count($client->included))->toBe($included->count());
+    foreach (StudyReport::LOCALES as $locale) {
+        foreach (['estudio_mercado', 'informe_valoracion', 'dosier_propietario'] as $document) {
+            expect(StudyPdf::render(StudyReport::from($study, $document, $locale)))->toStartWith('%PDF-');
+        }
+    }
+});
+
+it('writes the sample PDFs (synthetic data, real block 3 engines) when II_EJEMPLOS is set', function () {
     $dir = getenv('II_EJEMPLOS');
     if (! $dir) {
         $this->markTestSkipped('II_EJEMPLOS not set');
     }
-    $valuation = b5Study($this->team, $this->analyst, simulated: true);
-    $market = b5Study($this->team, $this->analyst, simulated: true, tipo: 'mercado', override: ['inmueble' => null]);
+    [$valuation] = b5EngineStudy($this->team, $this->analyst);
+    [$market] = b5EngineStudy($this->team, $this->analyst, 'mercado');
     @mkdir($dir, 0775, true);
     foreach (StudyReport::LOCALES as $locale) {
         foreach ([[$market, 'estudio_mercado'], [$valuation, 'informe_valoracion'], [$valuation, 'dosier_propietario']] as [$study, $document]) {

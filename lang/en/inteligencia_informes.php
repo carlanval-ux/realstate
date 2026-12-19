@@ -36,7 +36,7 @@ return [
         'claves' => 'Key points',
     ],
     'confianza' => ['alta' => 'High', 'media' => 'Medium', 'baja' => 'Low'],
-    'fiabilidad' => ['alta' => 'high', 'media' => 'medium', 'baja' => 'low'],
+    'fiabilidad' => ['alta' => 'high', 'media' => 'medium', 'baja' => 'low', 'insuficiente' => 'insufficient'],
     'inmueble' => [
         'direccion' => 'Address',
         'municipio' => 'Municipality',
@@ -106,6 +106,7 @@ return [
         'excluidos' => 'Excluded comparables and reason',
         'sin_excluidos' => 'No comparable was excluded.',
         'consulta_manual' => 'manual search',
+        'factores' => ['antiguedad' => 'Age', 'atico' => 'Penthouse', 'conservacion' => 'Condition', 'garaje' => 'Garage', 'interior' => 'Interior/exterior', 'planta_ascensor' => 'Floor and lift', 'tamano' => 'Size', 'terraza' => 'Terrace', 'trastero' => 'Storage room', 'negociacion' => 'Negotiation'],
         'retirados_cliente' => 'Internal note, not in the client version. Comparables left out because their sources have no permission for client documents: :n. They do count in this analysis.',
         'n' => 'No.',
         'tipo' => 'Type',

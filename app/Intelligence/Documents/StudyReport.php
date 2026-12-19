@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Intelligence\Documents;
 
+use App\Intelligence\Analytics\Market\IndicatorSheet;
+use App\Intelligence\Analytics\Market\OfficialPoint;
 use App\Intelligence\Data\Contracts\Provenance;
 use App\Intelligence\Data\Models\Source;
 use App\Intelligence\Data\Models\Study;
@@ -75,7 +77,8 @@ final class StudyReport
 
     private function __construct(public readonly Study $study, public readonly string $document, public readonly string $locale, public readonly string $audience)
     {
-        $this->r = (array) ($study->resultado ?? []);
+        $result = $study->getAttribute('resultado');
+        $this->r = is_array($result) ? $result : [];
         [$included, $excluded, $simulated, $withheld] = [[], [], (bool) $study->simulado, 0];
         foreach ($study->items()->with(['listing.source', 'transaction.source'])->orderByDesc('puntuacion')->orderBy('id')->get() as $item) {
             $row = self::comparable($item);
@@ -163,6 +166,63 @@ final class StudyReport
         ];
     }
 
+    /**
+     * The market part of this contract from the market indicators (`MarketIndicators::compute()`, block 3) and the
+     * official points behind them: the calculated indicators with a single value for the table (an official series
+     * gives its last value and its change), the longest official series for the evolution chart, and one limitation
+     * line per indicator that could not be calculated («no calculable», «requiere fuente»). Percentiles and the
+     * distribution stay in their sheets: the document draws its own from the comparables. Sources go by key
+     * (clarto_ii_sources.clave), found by the name the sheets carry, so their licence is checked. The study flow adds
+     * `mercado.ambito` and, if any, `micromercados`, and merges `limitaciones` into `metodologia.limitaciones`.
+     *
+     * @param  iterable<IndicatorSheet|array<string, mixed>>  $sheets
+     * @param  list<OfficialPoint>  $official
+     * @return array{indicadores: list<array<string, mixed>>, evolucion?: array<string, mixed>, limitaciones: list<string>}
+     */
+    public static function fromIndicators(iterable $sheets, array $official = []): array
+    {
+        $sheets = array_values(array_map(fn (mixed $s): array => $s instanceof IndicatorSheet ? $s->toArray() : (array) $s, [...$sheets]));
+        $names = array_unique([...array_merge(...array_map(fn (array $s): array => (array) ($s['fuentes'] ?? []), $sheets ?: [[]])), ...array_map(fn (OfficialPoint $p): string => $p->fuente, $official)]);
+        $keys = $names === [] ? [] : Source::query()->whereIn('nombre', $names)->pluck('clave', 'nombre')->all();
+        $key = fn (string $name): string => $keys[$name] ?? $name;
+
+        $out = ['indicadores' => [], 'limitaciones' => []];
+        foreach ($sheets as $s) {
+            if (($s['estado'] ?? null) !== IndicatorSheet::CALCULATED) {
+                $out['limitaciones'][] = rtrim($s['nombre'].': '.($s['motivo'] ?? $s['estado']), '.').'.';
+
+                continue;
+            }
+            $row = ['procedencia' => $s['tipo'], 'fuente' => array_values(array_unique(array_map($key, (array) $s['fuentes']))),
+                'muestra' => $s['muestra'] ?: null, 'fiabilidad' => $s['fiabilidad'], 'definicion' => $s['definicion'], 'unidad' => (string) ($s['unidad'] ?? '')];
+            $value = $s['valor'];
+            if (is_int($value) || is_float($value)) {
+                $out['indicadores'][] = $row + ['nombre' => $s['nombre'], 'valor' => $value, 'periodo' => $s['periodo'] ?? $s['fecha']];
+            } elseif (is_array($value) && isset($value['ultimo'])) {
+                $out['indicadores'][] = $row + ['nombre' => $s['nombre'], 'valor' => $value['ultimo'], 'periodo' => $value['periodo']];
+                if ($value['variacion'] !== null) {
+                    $out['indicadores'][] = ['nombre' => ($value['interanual'] ? 'Variación interanual · ' : 'Variación · ').$s['nombre'], 'valor' => round($value['variacion'] * 100, 1),
+                        'unidad' => '%', 'periodo' => $value['periodo_anterior'].' – '.$value['periodo']] + $row;
+                }
+            }
+        }
+
+        $series = [];
+        foreach ($official as $p) {
+            $series["{$p->indicador}|{$p->ambito}|{$p->ambitoCodigo}|{$p->fuente}"][$p->periodo] = $p;
+        }
+        uasort($series, fn (array $a, array $b): int => count($b) <=> count($a));
+        $longest = reset($series);
+        if ($longest !== false && count($longest) >= 2) {
+            ksort($longest);
+            $last = end($longest);
+            $out['evolucion'] = ['nombre' => "{$last->indicador} ({$last->ambito})", 'unidad' => (string) ($last->unidad ?? ''), 'fuente' => $key($last->fuente), 'procedencia' => Provenance::Oficial->value,
+                'serie' => array_values(array_map(fn (OfficialPoint $p): array => ['periodo' => $p->periodo, 'valor' => $p->valor], $longest))];
+        }
+
+        return $out;
+    }
+
     public function isValuation(): bool
     {
         return $this->document !== 'estudio_mercado';
@@ -233,7 +293,7 @@ final class StudyReport
                 $keys[$row['fuente']->clave] = $row['fuente'];
             }
         }
-        $named = array_column((array) data_get($this->r, 'mercado.indicadores', []), 'fuente');
+        $named = array_merge([], ...array_map(fn (mixed $f): array => (array) $f, array_column((array) data_get($this->r, 'mercado.indicadores', []), 'fuente')));   // a key or a list of keys
         $named[] = data_get($this->r, 'mercado.evolucion.fuente');
         $named = [...$named, ...array_column((array) data_get($this->r, 'mercado.micromercados', []), 'fuente')];
         $origins = [...array_column((array) data_get($this->r, 'inmueble.datos', []), 'origen'), ...array_column((array) data_get($this->r, 'inmueble.superficies', []), 'origen')];
@@ -276,9 +336,10 @@ final class StudyReport
      */
     private static function citation(?Model $data): array
     {
-        $attributes = (array) ($data?->atributos ?? []);
+        $attributes = $data?->getAttribute('atributos');
+        $attributes = is_array($attributes) ? $attributes : [];
         $manual = ($attributes['alta'] ?? null) === 'manual';
-        $name = $attributes['cita'] ?? ($manual ? ($attributes['fuente'] ?? null) : null) ?? $data?->source?->nombre;
+        $name = $attributes['cita'] ?? ($manual ? ($attributes['fuente'] ?? null) : null) ?? $data?->getRelationValue('source')?->getAttribute('nombre');
 
         return ['nombre' => trim((string) ($name ?? '')) ?: '—', 'manual' => $manual || filled($attributes['fecha_consulta'] ?? null)];
     }
@@ -295,8 +356,15 @@ final class StudyReport
         }
         $price = $data?->precio !== null ? (float) $data->precio : null;
         $adjustments = [];
-        foreach ((array) ($item->ajustes ?? []) as $key => $value) {
-            if (is_array($value) && isset($value['concepto'])) {
+        $raw = $item->getAttribute('ajustes');
+        $raw = is_array($raw) ? $raw : [];
+        if (is_array($raw['ajustes'] ?? null)) {
+            $raw = $raw['ajustes'];   // block 3: Adjustments::between(), each {factor, valor as a fraction, motivo}
+        }
+        foreach ($raw as $key => $value) {
+            if (is_array($value) && isset($value['factor'])) {
+                $adjustments[] = ['factor:'.$value['factor'], round((float) ($value['valor'] ?? 0) * 100, 2)];
+            } elseif (is_array($value) && isset($value['concepto'])) {
                 $adjustments[] = [(string) $value['concepto'], (float) ($value['porcentaje'] ?? 0)];
             } elseif (is_string($key) && is_numeric($value)) {
                 $adjustments[] = [$key, (float) $value];
@@ -314,7 +382,7 @@ final class StudyReport
             'superficie' => $surface,
             'superficie_origen' => $surfaceOrigin,
             'eur_m2' => $price !== null && $surface !== null && $surface > 0 ? $price / $surface : null,
-            'fecha' => $sale !== null ? $sale->fecha_cierre : ($listing?->publicado_en ?? $listing?->obtenido_en),
+            'fecha' => $sale !== null ? $sale->fecha_cierre : ($listing->publicado_en ?? $listing?->getAttribute('obtenido_en')),
             'zona' => (string) ($listing?->barrio ?: $listing?->distrito ?: $data?->codigo_postal ?: ''),
             'dormitorios' => $listing?->dormitorios,
             'fuente' => $data?->source,
@@ -322,7 +390,7 @@ final class StudyReport
             'procedencia' => $data?->procedencia,
             'lat' => $data?->lat !== null ? (float) $data->lat : null,
             'lng' => $data?->lng !== null ? (float) $data->lng : null,
-            'simulado' => (bool) ($data?->simulado ?? false),
+            'simulado' => (bool) $data?->getAttribute('simulado'),
         ];
     }
 }
