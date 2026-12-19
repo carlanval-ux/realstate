@@ -11,15 +11,19 @@ use App\Intelligence\Data\Models\StudyItem;
 use App\Intelligence\Data\Models\Transaction;
 use App\Intelligence\IntelligenceAccess;
 use App\Models\User;
+use Carbon\Exceptions\InvalidFormatException;
 use DomainException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Comparables a salesperson adds by hand while no provider is contracted (#188, owner 19/12/2026): price, surface (built
- * or useful), date, source and link. An offer is a Listing, a closed sale a Transaction with its evidence (a withdrawn
- * ad is never a sale). Both are «observado», source CLARTO, marked `alta = manual`, and belong to the team: reused by
- * all its studies, never seen by another team.
+ * Comparables a salesperson adds by hand (#188). No paid API is contracted (owner, 19/12/2026), so this quick entry is
+ * the main way market data comes in, one at a time or several pasted rows at once: price, surface (built or useful),
+ * date, source (one of SOURCES plus a detail), link and the day it was looked up. An offer is a Listing, a closed sale
+ * a Transaction with its evidence (a withdrawn ad is never a sale). Both are «observado», source CLARTO, marked
+ * `alta = manual`, and belong to the team: reused by all its studies, never seen by another team.
  */
 final class ManualComparables
 {
@@ -27,6 +31,12 @@ final class ManualComparables
 
     /** What may prove a closing typed by hand (Transaction::EVIDENCE without the provider's). */
     public const EVIDENCE = ['escritura', 'notarial', 'registral', 'cierre_clarto'];
+
+    /** Where a manual comparable was seen. «portal» needs its link; «otra» needs the detail. */
+    public const SOURCES = ['lystos', 'mvi_registradores', 'portal', 'agencia', 'otra'];
+
+    /** Columns of a pasted row, in order; only the first three are needed. */
+    public const PASTE_COLUMNS = ['precio', 'superficie', 'fecha', 'enlace', 'direccion', 'barrio'];
 
     /** State of repair, as the valuation engine (block 3) names it. */
     public const CONDITIONS = ['a_reformar', 'buen_estado', 'reformado', 'obra_nueva'];
@@ -44,8 +54,20 @@ final class ManualComparables
         $kind = in_array($data['tipo'] ?? null, self::KINDS, true) ? $data['tipo'] : throw new DomainException(__('inteligencia_pantallas.comparables.tipo'));
         $surface = (float) ($data['superficie'] ?? 0);
         $surfaceType = ($data['superficie_tipo'] ?? 'construida') === 'util' ? 'util' : 'construida';
-        if ((float) ($data['precio'] ?? 0) <= 0 || $surface <= 0 || blank($data['fecha'] ?? null) || blank($data['fuente'] ?? null)) {
+        $sourceText = self::sourceText($data);
+        if ((float) ($data['precio'] ?? 0) <= 0 || $surface <= 0 || blank($data['fecha'] ?? null) || $sourceText === null) {
             throw new DomainException(__('inteligencia_pantallas.comparables.obligatorios'));
+        }
+        $link = filled($data['enlace'] ?? null) ? trim((string) $data['enlace']) : null;
+        if ($link !== null && ! preg_match('#^https?://\S+$#i', $link)) {
+            throw new DomainException(__('inteligencia_pantallas.comparables.enlace_mal'));
+        }
+        if (($data['fuente_tipo'] ?? null) === 'portal' && $link === null) {
+            throw new DomainException(__('inteligencia_pantallas.comparables.enlace_portal'));
+        }
+        $lookedUp = filled($data['consultado_en'] ?? null) ? Carbon::parse((string) $data['consultado_en'])->startOfDay() : now()->startOfDay();
+        if ($lookedUp->isFuture()) {
+            throw new DomainException(__('inteligencia_pantallas.comparables.consulta_futura'));
         }
         [$lat, $lng] = self::coordinates($data);
         $origin = $kind === 'oferta' ? 'anuncio' : ($data['evidencia'] === 'escritura' ? 'escritura' : 'declarado');
@@ -55,10 +77,11 @@ final class ManualComparables
             "superficie_{$surfaceType}" => $surface, "superficie_{$surfaceType}_origen" => $origin,
             'referencia_catastral' => filled($data['referencia_catastral'] ?? null) ? strtoupper(str_replace(' ', '', (string) $data['referencia_catastral'])) : null,
             'codigo_postal' => $data['codigo_postal'] ?? null, 'municipio_ine' => $data['municipio_ine'] ?? null, 'lat' => $lat, 'lng' => $lng,
-            'procedencia' => Provenance::Observado, 'obtenido_en' => now(), 'licencia' => $source->licencia, 'simulado' => false,
+            'procedencia' => Provenance::Observado, 'obtenido_en' => $lookedUp, 'licencia' => $source->licencia, 'simulado' => false,
         ];
         $attributes = array_filter([
-            'alta' => 'manual', 'fuente' => (string) $data['fuente'], 'enlace' => $data['enlace'] ?? null, 'nota' => $data['nota'] ?? null, 'user_id' => $user->getKey(),
+            'alta' => 'manual', 'fuente' => $sourceText, 'fuente_tipo' => in_array($data['fuente_tipo'] ?? null, self::SOURCES, true) ? $data['fuente_tipo'] : null,
+            'enlace' => $link, 'consultado_en' => $lookedUp->toDateString(), 'nota' => $data['nota'] ?? null, 'user_id' => $user->getKey(),
             // Same keys the valuation engine (block 3) reads from `atributos`.
             'conservacion' => in_array($data['conservacion'] ?? null, self::CONDITIONS, true) ? $data['conservacion'] : null,
             'ano_construccion' => self::int($data['ano_construccion'] ?? null),
@@ -81,6 +104,111 @@ final class ManualComparables
             'atributos' => $attributes + array_filter($features + ['direccion' => $data['direccion'] ?? null, 'distrito' => $data['distrito'] ?? null, 'barrio' => $data['barrio'] ?? null],
                 fn ($v): bool => $v !== null && $v !== ''),
         ]);
+    }
+
+    /**
+     * Several comparables pasted at once, one per line, copied from a spreadsheet or a note: tab, «;» or «|» between
+     * columns, in the order of PASTE_COLUMNS. $common holds what the rows share (kind, operation, type, source, lookup
+     * date, postcode, municipality, evidence). All or nothing: if a line is wrong, nothing is saved and each bad line
+     * is named.
+     *
+     * @param  array<string, mixed>  $common
+     * @return array{guardados: int, errores: list<string>, duplicados: list<int>}
+     */
+    public static function paste(string $text, array $common, int|string $teamId, User $user): array
+    {
+        StudyFlow::authorize($user, $teamId, IntelligenceAccess::COMPARABLES);
+        $rows = [];
+        $errors = [];
+        foreach (preg_split('/\R/', $text) ?: [] as $i => $line) {
+            if (trim($line) === '') {
+                continue;
+            }
+            $cells = array_map('trim', preg_split('/\t|;|\|/', $line) ?: []);
+            if ($i === 0 && ! preg_match('/\d/', $cells[0] ?? '')) {
+                continue;   // a header row
+            }
+            $count = count(self::PASTE_COLUMNS);
+            $row = array_combine(self::PASTE_COLUMNS, array_pad(array_slice($cells, 0, $count), $count, ''));
+            $row['precio'] = self::number($row['precio']);
+            $row['superficie'] = self::number($row['superficie']);
+            $row['fecha'] = $row['fecha'] === '' ? ($common['fecha'] ?? null) : self::date($row['fecha']);
+            if ($row['precio'] === null || $row['superficie'] === null || $row['fecha'] === null) {
+                $errors[] = __('inteligencia_pantallas.comparables.pegar_linea', ['n' => $i + 1, 'linea' => mb_strimwidth($line, 0, 60, '…')]);
+
+                continue;
+            }
+            $rows[$i + 1] = array_filter($row, fn ($v): bool => $v !== '') + $common;
+        }
+        if ($errors !== [] || $rows === []) {
+            return ['guardados' => 0, 'errores' => $errors ?: [__('inteligencia_pantallas.comparables.pegar_vacio')], 'duplicados' => []];
+        }
+        $duplicates = [];
+        try {
+            DB::transaction(function () use ($rows, $teamId, $user, &$duplicates): void {
+                foreach ($rows as $n => $row) {
+                    if (self::duplicates($row, $teamId)->isNotEmpty()) {
+                        $duplicates[] = $n;
+                    }
+                    try {
+                        self::create($row, $teamId, $user);
+                    } catch (DomainException $e) {
+                        throw new DomainException(__('inteligencia_pantallas.comparables.pegar_fallo', ['n' => $n, 'motivo' => $e->getMessage()]));
+                    }
+                }
+            });
+        } catch (DomainException $e) {
+            return ['guardados' => 0, 'errores' => [$e->getMessage()], 'duplicados' => []];
+        }
+
+        return ['guardados' => count($rows), 'errores' => [], 'duplicados' => $duplicates];
+    }
+
+    /**
+     * «Lystos (consulta manual) · detail»: the source as the tables show it; null if there is none.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function sourceText(array $data): ?string
+    {
+        $kind = in_array($data['fuente_tipo'] ?? null, self::SOURCES, true) ? $data['fuente_tipo'] : null;
+        $detail = trim((string) ($data['fuente'] ?? ''));
+        if ($kind === null || $kind === 'otra') {
+            return $detail !== '' ? $detail : null;
+        }
+
+        return __('inteligencia_pantallas.comparables.fuentes.'.$kind).($detail !== '' ? ' · '.$detail : '');
+    }
+
+    /** «245.000 €», «85,5 m²», «1.234,56» or «85.5» => a positive number, or null. */
+    public static function number(string $text): ?float
+    {
+        $clean = preg_replace('/[^\d,.]/', '', $text) ?? '';
+        $clean = match (true) {
+            str_contains($clean, ',') => str_replace(['.', ','], ['', '.'], $clean),
+            (bool) preg_match('/^\d{1,3}(\.\d{3})+$/', $clean) => str_replace('.', '', $clean),
+            default => $clean,
+        };
+
+        return is_numeric($clean) && (float) $clean > 0 ? (float) $clean : null;
+    }
+
+    /** «19/12/2026», «19-12-26» or «2026-12-19» => Y-m-d; null if it is not a date or it is in the future. */
+    public static function date(string $text): ?string
+    {
+        $text = trim($text);
+        foreach (['d/m/Y', 'd-m-Y', 'd/m/y', 'd-m-y', 'Y-m-d'] as $format) {
+            try {
+                $date = Carbon::createFromFormat('!'.$format, $text);
+            } catch (InvalidFormatException) {
+                continue;
+            }
+            if ($date instanceof Carbon && $date->format($format) === $text) {
+                return $date->isFuture() ? null : $date->toDateString();
+            }
+        }
+
+        return null;
     }
 
     /**

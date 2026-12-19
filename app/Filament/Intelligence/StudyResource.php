@@ -307,6 +307,7 @@ final class StudyResource extends Resource
                 Toggle::make('vivienda_habitual')->label($t('vivienda_habitual'))->inline(false),
             ]),
             ...$sections,
+            ...self::scenarioFields(),
             Section::make($t('objetivo'))->description($t('objetivo_ayuda'))->columns(3)->schema([
                 Select::make('objetivo.metrica')->label($t('objetivo_metrica'))->live()
                     ->options(collect(InvestmentInputs::TARGETS)->mapWithKeys(fn (string $m): array => [$m => $t('metricas.'.$m)])->all()),
@@ -314,5 +315,30 @@ final class StudyResource extends Resource
                     ->suffix(fn (Get $get): string => in_array($get('objetivo.metrica'), ['cash_flow_mensual', 'van'], true) ? '€' : '%'),
             ]),
         ])];
+    }
+
+    /**
+     * Pessimistic and optimistic scenarios: the engine's standard values, editable per study. An empty box keeps the
+     * standard value (shown as the placeholder).
+     *
+     * @return list<Component>
+     */
+    private static function scenarioFields(): array
+    {
+        if (! InvestmentInputs::available()) {
+            return [];
+        }
+        $t = fn (string $key): string => __('inteligencia_pantallas.inversion.'.$key);
+        $standard = InvestmentInputs::standardScenarios();
+        $fields = [];
+        foreach (array_keys($standard['pesimista']) as $key) {
+            $suffix = in_array($key, InvestmentInputs::SCENARIO_POINTS, true) ? $t('puntos') : '%';
+            foreach (['pesimista', 'optimista'] as $case) {
+                $fields[] = TextInput::make("escenarios.{$case}.{$key}")->label($t('escenario_'.$case).' · '.$t('campos.'.$key))
+                    ->numeric()->suffix($suffix)->placeholder($standard[$case][$key] ?? '');
+            }
+        }
+
+        return [Section::make($t('escenarios'))->description($t('escenarios_ayuda'))->collapsible()->collapsed()->columns(2)->schema($fields)];
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+use App\Intelligence\Analytics\Finance\Provenance;
+use App\Intelligence\Analytics\Finance\Residential\ScenarioSet;
 use App\Intelligence\Data\Models\Study;
 use App\Intelligence\Data\Models\StudyItem;
 use App\Intelligence\IntelligenceAccess;
@@ -179,4 +181,23 @@ it('analyses an investment with the financial engine, with provenance, scenarios
         ->and($analysis['precio_maximo']['estado'])->toBe('encontrado')
         ->and(round((float) $analysis['precio_maximo']['precio_maximo']))->toBe(round(1100 * 12 / 0.07))
         ->and($analysis['base'])->not->toHaveKey('financiacion.cuadro');
+});
+
+it('starts the investment with the standard scenarios, editable per study', function () {
+    if (! InvestmentInputs::available()) {
+        $this->markTestSkipped('Sin el motor financiero (bloque 1).');
+    }
+    $study = StudyFlow::start('inversion', $this->team->id, $this->sales, $this->property);
+    $investment = $study->definicion['inversion'];
+
+    expect($investment['escenarios']['pesimista'])->toBe(['renta_mensual' => '-10', 'vacancia' => '5', 'reforma' => '20', 'precio_reventa' => '-10', 'tipo_interes' => '1'])
+        ->and($investment['escenarios']['optimista']['tipo_interes'])->toBe('-0.5')
+        ->and(InvestmentInputs::scenarioSet($investment)->source)->toBe(ScenarioSet::STANDARD_SOURCE)
+        ->and(InvestmentInputs::scenarioSet([])->source)->toBe(ScenarioSet::STANDARD_SOURCE);
+
+    $edited = InvestmentInputs::scenarioSet(array_replace_recursive($investment, ['escenarios' => ['pesimista' => ['renta_mensual' => '-15', 'vacancia' => '']]]));
+    expect($edited->provenance)->toBe(Provenance::UserAssumption)
+        ->and((float) $edited->pessimistic['renta_mensual'])->toBe(-0.15)
+        ->and((float) $edited->pessimistic['vacancia'])->toBe(0.05)
+        ->and($edited->source)->toBe('Escenarios ajustados en este estudio');
 });

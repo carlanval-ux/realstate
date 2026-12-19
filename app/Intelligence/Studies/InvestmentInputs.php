@@ -13,6 +13,7 @@ use App\Intelligence\Analytics\Finance\Residential\MaxPurchasePrice;
 use App\Intelligence\Analytics\Finance\Residential\ResidentialInput;
 use App\Intelligence\Analytics\Finance\Residential\ResidentialMethodology;
 use App\Intelligence\Analytics\Finance\Residential\ScenarioAnalysis;
+use App\Intelligence\Analytics\Finance\Residential\ScenarioSet;
 use App\Intelligence\Analytics\Finance\Residential\Sensitivity;
 use App\Intelligence\Analytics\Finance\Residential\Variable;
 use App\Intelligence\Analytics\Finance\Tax\ComunitatValencianaTaxes;
@@ -49,6 +50,9 @@ final class InvestmentInputs
 
     /** Targets offered for the maximum purchase price. */
     public const TARGETS = ['tir', 'rentabilidad_neta', 'rentabilidad_bruta', 'rentabilidad_capital_aportado', 'cash_flow_mensual', 'van'];
+
+    /** Scenario variables moved in points; the rest move in % of their value. */
+    public const SCENARIO_POINTS = ['vacancia', 'tipo_interes'];
 
     private const RELATIVE_STEPS = ['-0.1', '-0.05', '0', '0.05', '0.1'];
 
@@ -101,7 +105,53 @@ final class InvestmentInputs
             $inputs[self::key('monthlyRent')] = $entry((float) $subject['alquiler_mensual']);
         }
 
-        return ['operacion_fiscal' => 'segunda_mano', 'vivienda_habitual' => false, 'entradas' => $inputs, 'objetivo' => ['metrica' => 'tir', 'valor' => null]];
+        return ['operacion_fiscal' => 'segunda_mano', 'vivienda_habitual' => false, 'entradas' => $inputs,
+            'escenarios' => self::available() ? self::standardScenarios() : [], 'objetivo' => ['metrica' => 'tir', 'valor' => null]];
+    }
+
+    /**
+     * The engine's standard scenarios (approved by the owner as editable defaults), as the screen shows them: -10 = -10 %
+     * for amounts, 5 = +5 points for rates.
+     *
+     * @return array{pesimista: array<string, string>, optimista: array<string, string>}
+     */
+    public static function standardScenarios(): array
+    {
+        $set = ScenarioSet::standard();
+        $percent = fn (string $fraction): string => rtrim(rtrim(number_format((float) $fraction * 100, 4, '.', ''), '0'), '.');
+
+        return ['pesimista' => array_map($percent, $set->pessimistic), 'optimista' => array_map($percent, $set->optimistic)];
+    }
+
+    /**
+     * The scenarios of this study: the standard ones (a system estimate) unless the user changed a value, then the
+     * user's hypothesis. An empty box keeps the standard value.
+     *
+     * @param  array<string, mixed>  $investment
+     */
+    public static function scenarioSet(array $investment): ScenarioSet
+    {
+        $standard = self::standardScenarios();
+        $typed = (array) ($investment['escenarios'] ?? []);
+        $changed = false;
+        $sets = ['pesimista' => [], 'optimista' => []];
+        foreach ($standard as $case => $values) {
+            foreach ($values as $key => $default) {
+                $raw = str_replace(',', '.', trim((string) data_get($typed, $case.'.'.$key, '')));
+                $raw = $raw === '' ? $default : $raw;
+                if (! is_numeric($raw)) {
+                    throw new InvalidFinanceInput(__('inteligencia_pantallas.inversion.no_numero', [
+                        'campo' => __('inteligencia_pantallas.inversion.escenario_'.$case).' · '.__('inteligencia_pantallas.inversion.campos.'.$key),
+                    ]));
+                }
+                $changed = $changed || (float) $raw !== (float) $default;
+                $sets[$case][$key] = number_format((float) $raw / 100, 6, '.', '');
+            }
+        }
+
+        return $changed
+            ? new ScenarioSet($sets['pesimista'], $sets['optimista'], Provenance::UserAssumption, __('inteligencia_pantallas.inversion.escenarios_fuente'))
+            : ScenarioSet::standard();
     }
 
     /**
@@ -173,7 +223,7 @@ final class InvestmentInputs
 
         return [
             'base' => $base,
-            'escenarios' => ScenarioAnalysis::run($input)->toArray(),
+            'escenarios' => ScenarioAnalysis::run($input, self::scenarioSet($investment))->toArray(),
             'sensibilidad' => [
                 $sensitivity->oneWay($input, Variable::PurchasePrice, self::RELATIVE_STEPS, $metrics),
                 $sensitivity->oneWay($input, Variable::MonthlyRent, self::RELATIVE_STEPS, $metrics),

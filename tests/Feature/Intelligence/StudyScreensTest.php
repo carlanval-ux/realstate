@@ -160,14 +160,100 @@ it('lists and adds manual comparables from «Inteligencia › Comparables»', fu
         ->assertCanSeeTableRecords([$offer])
         ->assertCanNotSeeTableRecords([$foreign])
         ->callAction('nueva_cierre', data: ['operacion' => 'venta', 'precio' => 205000, 'fecha' => now()->subMonth()->toDateString(), 'superficie' => 80,
-            'superficie_tipo' => 'construida', 'tipologia' => 'piso', 'fuente' => 'Notaría de Gandia', 'evidencia' => 'notarial', 'codigo_postal' => '46730',
+            'superficie_tipo' => 'construida', 'tipologia' => 'piso', 'fuente_tipo' => 'otra', 'fuente' => 'Notaría de Gandia', 'evidencia' => 'notarial', 'codigo_postal' => '46730',
             'municipio_ine' => '46131', 'coordenadas' => '38.9680, -0.1810'])
         ->assertHasNoActionErrors();
 
     $closing = Transaction::query()->where('team_id', $this->team->id)->firstOrFail();
     expect((float) $closing->precio)->toBe(205000.0)
         ->and($closing->evidencia)->toBe('notarial')
-        ->and((float) $closing->lat)->toBe(38.968);
+        ->and((float) $closing->lat)->toBe(38.968)
+        ->and($closing->atributos['fuente'])->toBe('Notaría de Gandia')
+        ->and($closing->atributos['consultado_en'])->toBe(now()->toDateString());
+});
+
+it('keeps the source, day and place for the next one with «Guardar y añadir otro»', function () {
+    $this->actingAs($this->sales);
+
+    Livewire::test(ComparablesPage::class)
+        ->mountAction('nueva_oferta')
+        ->fillForm(['operacion' => 'venta', 'precio' => 240000, 'superficie' => 85, 'tipologia' => 'piso', 'fuente_tipo' => 'lystos',
+            'consultado_en' => now()->subDay()->toDateString(), 'codigo_postal' => '46006', 'municipio_ine' => '46250', 'barrio' => 'Russafa'])
+        ->callMountedAction(['otro' => true])
+        ->assertHasNoFormErrors()
+        ->assertActionMounted('nueva_oferta')
+        ->assertActionDataSet(['fuente_tipo' => 'lystos', 'barrio' => 'Russafa', 'precio' => null, 'superficie' => null]);
+
+    $offer = Listing::query()->where('team_id', $this->team->id)->sole();
+    expect($offer->atributos['fuente'])->toBe('Lystos (consulta manual)')
+        ->and($offer->atributos['fuente_tipo'])->toBe('lystos')
+        ->and($offer->atributos['consultado_en'])->toBe(now()->subDay()->toDateString())
+        ->and($offer->obtenido_en->toDateString())->toBe(now()->subDay()->toDateString());
+});
+
+it('asks for the link of a portal and a detail for «Otra»', function () {
+    expect(fn () => ManualComparables::create(b4Offer(['fuente_tipo' => 'portal', 'fuente' => 'Idealista', 'enlace' => null]), $this->team->id, $this->sales))
+        ->toThrow(DomainException::class, 'enlace del anuncio')
+        ->and(fn () => ManualComparables::create(b4Offer(['fuente_tipo' => 'otra', 'fuente' => '']), $this->team->id, $this->sales))->toThrow(DomainException::class)
+        ->and(fn () => ManualComparables::create(b4Offer(['enlace' => 'javascript:alert(1)']), $this->team->id, $this->sales))->toThrow(DomainException::class)
+        ->and(fn () => ManualComparables::create(b4Offer(['consultado_en' => now()->addDay()->toDateString()]), $this->team->id, $this->sales))->toThrow(DomainException::class);
+
+    $offer = ManualComparables::create(b4Offer(['fuente_tipo' => 'portal', 'fuente' => 'Idealista']), $this->team->id, $this->sales);
+    expect($offer->atributos['fuente'])->toBe('Portal (enlace) · Idealista');
+});
+
+it('pastes several comparables at once, all or nothing', function () {
+    $common = ['tipo' => 'oferta', 'operacion' => 'venta', 'tipologia' => 'piso', 'fuente_tipo' => 'lystos', 'consultado_en' => now()->toDateString(),
+        'fecha' => now()->toDateString(), 'codigo_postal' => '46006', 'municipio_ine' => '46250'];
+    $text = "Precio\tm²\tFecha\n245.000 €\t85\t12/12/2026\thttps://example.com/a\tCarrer de Sueca 20\tRussafa\n198000; 70,5; ; ; ; Ruzafa\n\n1.234,56|90|2026-12-01";
+
+    expect(ManualComparables::paste("245000; 85\nmucho; 70", $common, $this->team->id, $this->sales))
+        ->toMatchArray(['guardados' => 0])
+        ->and(ManualComparables::paste("245000; 85\nmucho; 70", $common, $this->team->id, $this->sales)['errores'][0])->toContain('Línea 2')
+        ->and(Listing::query()->where('team_id', $this->team->id)->count())->toBe(0);
+    expect(fn () => ManualComparables::paste($text, $common, $this->other->id, $this->sales))->toThrow(AuthorizationException::class);
+
+    $result = ManualComparables::paste($text, $common, $this->team->id, $this->sales);
+    $rows = Listing::query()->where('team_id', $this->team->id)->orderBy('id')->get();
+    expect($result['guardados'])->toBe(3)
+        ->and($rows->pluck('precio')->map(fn ($p): float => (float) $p)->all())->toBe([245000.0, 198000.0, 1234.56])
+        ->and((float) $rows[1]->superficie_construida)->toBe(70.5)
+        ->and($rows[0]->publicado_en->toDateString())->toBe('2026-12-12')
+        ->and($rows[1]->publicado_en->toDateString())->toBe(now()->toDateString())
+        ->and($rows[0]->barrio)->toBe('Russafa')
+        ->and($rows[0]->atributos['enlace'])->toBe('https://example.com/a')
+        ->and($rows[2]->atributos['fuente'])->toBe('Lystos (consulta manual)');
+});
+
+it('pastes rows from «Pegar varios» and names the wrong lines', function () {
+    $this->actingAs($this->sales);
+    $common = ['tipo' => 'oferta', 'operacion' => 'venta', 'tipologia' => 'piso', 'fuente_tipo' => 'lystos', 'consultado_en' => now()->toDateString(),
+        'superficie_tipo' => 'construida', 'codigo_postal' => '46006'];
+
+    Livewire::test(ComparablesPage::class)
+        ->callAction('pegar', data: $common + ['filas' => "245000; 85\nmucho; 70"])
+        ->assertNotified('No se ha guardado nada: corrige estas líneas')
+        ->assertActionMounted('pegar');
+    expect(Listing::query()->where('team_id', $this->team->id)->count())->toBe(0);
+
+    Livewire::test(ComparablesPage::class)
+        ->callAction('pegar', data: $common + ['filas' => "245000; 85\n198000; 70"])
+        ->assertNotified('2 comparables guardados.');
+
+    expect(Listing::query()->where('team_id', $this->team->id)->count())->toBe(2);
+});
+
+it('reads Spanish numbers and dates from a pasted row', function () {
+    expect(ManualComparables::number('245.000 €'))->toBe(245000.0)
+        ->and(ManualComparables::number('85,5 m²'))->toBe(85.5)
+        ->and(ManualComparables::number('85.5'))->toBe(85.5)
+        ->and(ManualComparables::number('1.234.567,8'))->toBe(1234567.8)
+        ->and(ManualComparables::number('—'))->toBeNull()
+        ->and(ManualComparables::date('19/12/2026'))->toBe('2026-12-19')
+        ->and(ManualComparables::date('01-02-26'))->toBe('2026-02-01')
+        ->and(ManualComparables::date('2026-12-01'))->toBe('2026-12-01')
+        ->and(ManualComparables::date('31/02/2026'))->toBeNull()
+        ->and(ManualComparables::date(now()->addDays(2)->format('d/m/Y')))->toBeNull();
 });
 
 it('offers «Valorar», «Estudio de mercado» and «Análisis de inversión» on the file only to the team', function () {
