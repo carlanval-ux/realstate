@@ -35,6 +35,23 @@ datos o contacto de otra subcuenta; 403 módulo WhatsApp desactivado; 503 GHL no
 `baja-whatsapp`, baja local, W2 sin `consentimiento_comercial_whatsapp = Sí`. En cola mientras la línea no esté
 vinculada; al caducar, `whatsapp-error` + nota.
 
+## Eventos entrantes `opportunity.accepted` (C1) — NOT DEPLOYED, apagado por defecto
+
+`POST /api/v1/eventos` (contrato `CONTRATO-EVENTOS.md` §1–§2 del repositorio teleco-viabilidad). Sobre `teleco.evt/1`,
+`type: opportunity.accepted`, `source: ghl`, `hops <= 3`, `data.opportunity_id` (sin PII: el contacto y el NIF se
+releen de GHL). Cabecera `Teleco-Signature: kid=<id>,t=<unix>,v1=<hex>` con
+`v1 = HMAC-SHA256(secreto, t.'.'.<id del sobre>.'.'.sha256(cuerpo))`, ventana de 300 s, tope de 64 KB, 401 uniforme.
+El tenant (equipo) sale del `kid` en el servidor; un `tenant` del cuerpo que no coincida da 401.
+
+* Env: `EVENTOS_KIDS` = JSON `{"<kid>": {"secret": "…", "team_id": 1}}` (opcional `"tenant"` si el sobre lleva otro
+  valor que el id del equipo). Vacío (por defecto) = ruta responde 404. Dos `kid` del mismo equipo = rotación.
+* Bandeja idempotente `clarto_integration_events` (equipo, `idempotency_key`): misma clave y contenido → 200
+  `duplicado`; mismo clave y otro contenido → 409; un 503 borra la fila para que el reintento procese.
+* Procesa con `GhlHandoff::process($id, null, $equipoId)`: propietario, inmueble en borrador y encargo del equipo del
+  `kid`; la ruta heredada `v1/ghl/oportunidad-ganada` sigue igual (equipo más antiguo). Una oportunidad ya abierta en
+  otro equipo responde `ignorado` sin ids. Limitación: la subcuenta/pipeline de GHL sigue siendo la global (`GHL_*`).
+* Respuesta: solo ids técnicos (`propietario`, `inmueble`, `encargo`). No emite eventos de vuelta (C3).
+
 ## Nutrición por WhatsApp (L-18…L-21, anexo B.3 v2 §5)
 
 Decisión del propietario: los WhatsApp de nutrición los envía Liberu por WAHA, fuera de GHL. GHL lleva los correos y el
