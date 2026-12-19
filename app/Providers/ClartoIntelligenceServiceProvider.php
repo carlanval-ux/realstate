@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Filament\Intelligence\Prompts\AiInstructionsPage;
 use App\Filament\Pages\ServiceProviders;
 use App\Intelligence\Data\Models\Retention;
 use App\Intelligence\Data\ProviderRegistry;
+use App\Intelligence\Data\Providers\Sources;
 use App\Intelligence\Documents\StudyDocuments;
 use App\Intelligence\IntelligenceAccess;
 use App\Modules\ClartoModules;
@@ -30,7 +32,9 @@ use Livewire\Livewire;
 final class ClartoIntelligenceServiceProvider extends ServiceProvider
 {
     /** @var list<class-string> panel pages (staff panel), filtered by class_exists */
-    public const PAGES = [];
+    public const PAGES = [
+        AiInstructionsPage::class,   // block 6
+    ];
 
     /** @var list<class-string> panel resources, filtered by class_exists */
     public const RESOURCES = [];
@@ -80,11 +84,11 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
         });
 
         // ── Phase 1 blocks: one line each ───────────────────────────────────────────────────────────────────
-        // Block 2 (sources and history): $this->app->make(ProviderRegistry::class)->register(new \App\Intelligence\Data\Providers\LystosProvider); …
+        Sources::boot($this->app); // Block 2 (sources and history)
         // Block 3 (valuation and market engine):
         // Block 4 (screens and study flow):
         // Block 5 (documents and links):
         StudyDocuments::boot();
-        // Block 6 (AI):
+        // Block 6 (AI): page in PAGES; flows in App\Intelligence\Ai\AiFlows (another block adds its own with AiFlows::define(...) here).
     }
 }

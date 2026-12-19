@@ -57,23 +57,32 @@ final class AiClient implements TextCompleter
     }
 
     /**
-     * @param  'writing'|'translation'  $task
-     * @return array{content: string, model: string}
+     * «analysis» (Inteligencia inmobiliaria, app/Intelligence/Ai): the writing model unless the flow names one, a low
+     * temperature, and OpenRouter is asked to report the call's cost. «writing» and «translation» send exactly what
+     * they sent before; every answer now also carries the token counts and cost the provider reports (null if not).
+     *
+     * @param  'writing'|'translation'|'analysis'  $task
+     * @return array{content: string, model: string, usage: array{entrada: ?int, salida: ?int, coste: ?float}}
      */
     public function complete(string $task, string $system, string $user, ?string $model = null, bool $paidFallback = true, ?int $timeout = null): array
     {
-        $model ??= $task === 'writing' ? $this->settings->writing_model : $this->settings->translation_model;
+        $model ??= $task === 'translation' ? $this->settings->translation_model : $this->settings->writing_model;
         if (blank($model)) {
             throw new AiUnavailable(__('No AI model is configured for this task.'));
         }
 
-        $temperature = $task === 'writing' ? 0.5 : 0.2;
+        $temperature = match ($task) {
+            'writing' => 0.5,
+            'analysis' => 0.1,
+            default => 0.2,
+        };
+        $usage = $task === 'analysis';
         try {
             if ($this->openCodeConfigured() && self::isFreeOpenRouterModel($model) && Cache::has(self::FREE_DAY_USED)) {
                 throw new AiQuotaExceeded(__('The AI quota is used up (:what, HTTP :s). What was already generated is saved; try again later or choose another model.', ['what' => $model, 's' => 429]));
             }
 
-            return $this->request($model, $system, $user, $temperature, $timeout);
+            return $this->request($model, $system, $user, $temperature, $timeout, usage: $usage);
         } catch (AiQuotaExceeded|AiEmptyAnswer $quota) {
             // 1st alternative: OpenCode (its API models; free ones only work inside the OpenCode client).
             if ($this->openCodeConfigured()) {
@@ -89,7 +98,7 @@ final class AiClient implements TextCompleter
             $fallback = $this->settings->paid_fallback_model;
             if ($paidFallback && $this->settings->paid_fallback_authorized && filled($fallback) && $fallback !== $model) {
                 try {
-                    return $this->request($fallback, $system, $user, $temperature, $timeout);
+                    return $this->request($fallback, $system, $user, $temperature, $timeout, usage: $usage);
                 } catch (AiQuotaExceeded $paid) {
                     // A one-off empty answer stays one: the paid model without credits must not pause the whole import.
                     throw $quota instanceof AiEmptyAnswer ? $quota : $paid;
@@ -157,9 +166,10 @@ final class AiClient implements TextCompleter
 
     /**
      * @param  int|null  $timeout  seconds; when given, one attempt only (a caller in a hurry, e.g. a queued job, prefers no answer to a late one)
-     * @return array{content: string, model: string}
+     * @param  bool  $usage  ask OpenRouter for the call's cost (analysis only, so the other tasks' requests stay as they were)
+     * @return array{content: string, model: string, usage: array{entrada: ?int, salida: ?int, coste: ?float}}
      */
-    private function request(string $model, string $system, string $user, float $temperature, ?int $timeout = null, ?string $endpoint = null, ?string $key = null): array
+    private function request(string $model, string $system, string $user, float $temperature, ?int $timeout = null, ?string $endpoint = null, ?string $key = null, bool $usage = false): array
     {
         $url = $endpoint ?? ($this->settings->provider === 'openai'
             ? (string) config('services.openai.endpoint', 'https://api.openai.com/v1/chat/completions')
@@ -178,6 +188,9 @@ final class AiClient implements TextCompleter
         if ($endpoint === null && $this->settings->provider === 'openrouter') {
             // Reasoning models would otherwise spend the answer thinking (empty content); ignored by the others.
             $body['reasoning'] = ['effort' => 'low', 'exclude' => true];
+            if ($usage) {
+                $body['usage'] = ['include' => true];
+            }
         }
 
         // Free models are rate-limited per minute: wait and retry twice before reporting the quota as used up.
@@ -212,7 +225,13 @@ final class AiClient implements TextCompleter
             throw new AiEmptyAnswer(__('The model :model returned an empty answer.', ['model' => $model]));
         }
 
-        return ['content' => $content, 'model' => (string) ($response->json('model') ?: $model)];
+        $number = fn (string $path): mixed => is_numeric($response->json($path)) ? $response->json($path) : null;
+
+        return ['content' => $content, 'model' => (string) ($response->json('model') ?: $model), 'usage' => [
+            'entrada' => ($n = $number('usage.prompt_tokens')) !== null ? (int) $n : null,
+            'salida' => ($n = $number('usage.completion_tokens')) !== null ? (int) $n : null,
+            'coste' => ($n = $number('usage.cost')) !== null ? (float) $n : null,
+        ]];
     }
 
     private function http(?string $key = null)
