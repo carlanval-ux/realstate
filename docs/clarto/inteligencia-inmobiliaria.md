@@ -1,8 +1,8 @@
 # Inteligencia inmobiliaria — documento maestro
 
-Módulo provisional **«Inteligencia inmobiliaria»** del panel de CLARTO (Liberu, panel.clarto.es). Evoluciona el
-módulo actual de valoraciones automáticas (`docs/clarto/valoraciones.md`) hasta cubrir, como **un solo módulo con un
-solo motor de datos**, seis áreas: estudios de mercado, valoraciones, análisis de inversión, radar de oportunidades,
+Módulo provisional **«Inteligencia inmobiliaria»** del panel de CLARTO (Liberu, panel.clarto.es). Es un **módulo
+nuevo, separado** de «Valoraciones automáticas» (`docs/clarto/valoraciones.md`), que **lee** sus datos y reutiliza sus
+servicios sin cambiarlos (§0.1), y cubre, como **un solo módulo con un solo motor de datos**, seis áreas: estudios de mercado, valoraciones, análisis de inversión, radar de oportunidades,
 informes y dosieres, y analista inmobiliario IA.
 
 * Encargo del propietario (19/12/2026): `orquestacion/inteligencia-inmobiliaria/encargo-propietario.md` (fuera del
@@ -38,12 +38,26 @@ Consecuencias en este diseño:
 > la venta y hemos cerrado o cerrando la operación o acabando de captar el cliente» — propietario, 19/12/2026.
 
 * La valoración automática gratuita de clarto.es (formulario, cálculo, PDF, correo, WhatsApp, GHL) **se queda tal
-  cual**: ni su informe, ni su metodología, ni su flujo. Ninguna issue de este módulo cambia el comportamiento de
-  `app/Valuations/`; como mucho **extrae** piezas reutilizables con sus pruebas actuales en verde
-  (`clarto:valoraciones-prueba`, `clarto:valoraciones-manuales-prueba`, `clarto:enlaces-prueba`).
-* «Inteligencia inmobiliaria» es una **herramienta interna del equipo**: captación, propietario recién captado,
-  preparación o cierre de una operación, trabajo con inversores. Sus documentos los genera y revisa el equipo antes de
-  entregarlos.
+  cual**: ni su informe, ni su metodología, ni su flujo.
+* «Inteligencia inmobiliaria» es **otro módulo**, separado de «Valoraciones automáticas» (`clarto-valoraciones`):
+  1. **Propio**: interruptor en «Módulos» (`clarto-inteligencia`), permisos `inteligencia.*`, tablas `clarto_ii_*` y
+     `clarto_ai_*`, rutas `routes/clarto-inteligencia.php`, menú «Inteligencia» y código en `app/Intelligence/`.
+  2. **Lee, no escribe**, los datos de valoraciones: solicitudes, cálculos, Catastro guardado, valoraciones manuales y
+     precios (`clarto_valuation_requests`, `clarto_valuation_runs`, `clarto_market_valuations`,
+     `clarto_notarial_prices`, `precios.json`), y usa sus servicios compartidos (`Catastro`, `Municipalities`,
+     `InHouseEstimator` como contraste, `BrandPdf`, `ReportChrome`).
+  3. **Ningún cambio** en el código, las tablas ni el flujo de `clarto-valoraciones`: ni columnas nuevas en sus tablas
+     ni cambios en sus clases, comandos o prompts (incluida la valoración manual y su agente IA).
+  4. **Si hay que compartir una pieza** (p. ej. `Catastro`, `BrandPdf`, `ReportLinks`), se **extrae de forma compatible**:
+     solo se añaden métodos o se mueve detrás de una clase que la valoración sigue usando igual, y la PR adjunta la
+     **prueba de no regresión**: `clarto:valoraciones-prueba` (83), `clarto:valoraciones-manuales-prueba` (34) y
+     `clarto:enlaces-prueba` en verde, y los PDF de la valoración idénticos (mismas páginas y mismo texto) en los tres
+     formatos.
+* Es una **herramienta interna del equipo** para el final del embudo: captando o recién captado el propietario,
+  preparando o cerrando la operación, o con inversores. El equipo la genera y la revisa antes de entregarla.
+* Fase 1 sin contratar nada: estudio con Catastro, precios oficiales, inventario de CLARTO y comparables que añade a
+  mano el comercial (precio, m², fecha); informe, dosier y kit de contenido completos; histórico propio desde el
+  primer día.
 * Otras respuestas del propietario del mismo día: zonas y tipología de arranque **Russafa (València),
   Sagunto/Puerto de Sagunto y Gandia, pisos**; formato de los estudios a nuestro criterio (estándar propio);
   **CLARTO aún no tiene ventas cerradas** (no hay datos propios para calibrar: pesan más los históricos autorizados de
@@ -85,15 +99,15 @@ Documentado en `docs/clarto/valoraciones.md`. Todo en el host (sobrevive al desp
 | Cadena de proveedores | `ValuationEngine.php:186-235` | AVM activos primero, estimador propio al final; errores por proveedor sin romper el cálculo | **Reutilizar el patrón** en `ProviderRegistry` con prioridad configurable |
 | Normalización del inmueble | `ValuationEngine.php:82-183` | superficies declarada/útil/catastral separadas con origen y discrepancia, INE, CP, coordenadas, planta, ascensor, extras | **Reutilizar / extraer** a un normalizador común (capa 1) |
 | Estimador propio 2.0.0 | `InHouseEstimator.php:28-573` (`ADJUSTMENTS :39`, `sufficiency() :408`, `adjustments() :438`, `source() :538`) | MIVAU €/m² × m² × ajustes; suficiencia 0–100; intervalo; fuentes con licencia | **Reutilizar tal cual** como método de respaldo y para «contraste oficial»; sin comparables reales |
-| Peritaje y valoración manual | `MarketValuation.php:18-211`, `MarketSurvey.php`, `MarketValuationAgent.php:21-426`, tabla `clarto_market_valuations` (migración `2027_01_14_000001`) | peritaje completo, testigos manuales, propuesta IA validada en PHP (±15 %/±30 %), auditor con historial (`recordChanges() :195`), cierre y PDF | **Ampliar**: es lo más cercano a la «valoración profesional» (§5). Falta similitud, exclusión justificada, 3 escenarios, simulador, versión inmutable |
+| Peritaje y valoración manual | `MarketValuation.php:18-211`, `MarketSurvey.php`, `MarketValuationAgent.php:21-426`, tabla `clarto_market_valuations` (migración `2027_01_14_000001`) | peritaje completo, testigos manuales, propuesta IA validada en PHP (±15 %/±30 %), auditor con historial (`recordChanges() :195`), cierre y PDF | **No se toca**. Es lo más cercano a la «valoración profesional», pero el módulo nuevo construye la suya (similitud, exclusión justificada, 3 escenarios, simulador, versión inmutable) y puede **leer** una valoración manual para precargar un estudio |
 | Cálculos guardados | `ValuationRun.php`, tabla `clarto_valuation_runs` (`2026_11_25_000001:41-58`) | cada cálculo es una fila con versión, proveedor, simulado, resultado y PDF | **Reutilizar el patrón** de versiones inmutables para los estudios |
 | Cola | `ProcessValuation.php:19-49` (`ShouldQueue`) | resumen IA, GHL y entrega fuera de la petición | **Reutilizar el patrón** (Horizon) para estudios largos |
-| PDF de marca | `BrandPdf.php:19-499` (lienzo propio, fuentes embebidas, turco `:34`), `ReportChrome.php:48-90` | dibujo vectorial, texto, imágenes, enlaces; usado por `ValuationReport`, `ValuationBrochure`, `ValuationDossier`, `MarketValuationReport` y `WeeklyReports` | **Reutilizar**; **ampliar** con tablas multipágina y gráficos (no los tiene: nota `ponytail` en `BrandPdf.php:17-18`) |
-| Enlaces seguros | `ReportLinks.php:21-202`, tabla `clarto_valuation_report_links` (`2026_11_30_000001`), `InformeEnlaceController` | 128 bits, solo SHA-256, caducidad, revocación, aperturas, redacción en logs | **Ampliar**: está atado a `ValuationRequest`/`ValuationRun` (`:74-95`); generalizar a documentos de estudio sin cambiar el comportamiento actual |
+| PDF de marca | `BrandPdf.php:19-499` (lienzo propio, fuentes embebidas, turco `:34`), `ReportChrome.php:48-90` | dibujo vectorial, texto, imágenes, enlaces; usado por `ValuationReport`, `ValuationBrochure`, `ValuationDossier`, `MarketValuationReport` y `WeeklyReports` | **Reutilizar**; tablas multipágina y gráficos (no los tiene: nota `ponytail` en `BrandPdf.php:17-18`) en clases nuevas que dibujan sobre él; dentro de `BrandPdf`, como mucho métodos nuevos con prueba de no regresión |
+| Enlaces seguros | `ReportLinks.php:21-202`, tabla `clarto_valuation_report_links` (`2026_11_30_000001`), `InformeEnlaceController` | 128 bits, solo SHA-256, caducidad, revocación, aperturas, redacción en logs | **Reutilizar el esquema**: está atado a `ValuationRequest`/`ValuationRun` (`:74-95`); el módulo nuevo copia el esquema en tabla y clase propias; `ReportLinks` no cambia |
 | IA en valoraciones | `ValuationEngine::improveSummary() :273`, `onlyKnownNumbers() :316` | resumen con IA solo si cita números conocidos; si no, plantilla | **Reutilizar** `onlyKnownNumbers` como guarda de la capa 3 |
 | GHL | `GhlValuationSync.php:34-578` (`sync() :128`, `reportDelivery() :169`) | contacto + oportunidad, campos de valoración, ganada → `GhlHandoff` | **Reutilizar tal cual** para avisar al comercial (§8 del encargo); sin crear contactos duplicados |
 | Permisos | `ValuationAccess.php:17-61` | `valoraciones.ver` / `valoraciones.gestionar` por equipo | **Reutilizar el patrón** (§10) |
-| Credenciales de proveedores | `ValuationSetting.php:13-73` (`PROVIDERS :15`, `DRIVERS :17`) | modo, URL, cliente y secreto cifrados | **Sustituir** por «Proveedores externos» (`app/Support/ProviderSettings.php`) para los proveedores nuevos |
+| Credenciales de proveedores | `ValuationSetting.php:13-73` (`PROVIDERS :15`, `DRIVERS :17`) | modo, URL, cliente y secreto cifrados | **No se toca**; los proveedores nuevos van en «Proveedores externos» (`app/Support/ProviderSettings.php`) |
 | Conservación | `Retention.php`, `clarto:valoraciones-conservacion` | anonimiza a los 24 meses | **Reutilizar el patrón** para la caducidad de datos de proveedores |
 | Pruebas | `TestValuations.php` (83 comprobaciones), `TestMarketValuations.php` (34), `TestReportLinks.php` | comandos artisan en transacción revertida | **Mantener en verde**; el módulo nuevo añade pruebas Pest (`tests/`) para el motor y comandos de prueba de extremo a extremo |
 
@@ -165,7 +179,8 @@ lee, o se engancha con una línea `// CLARTO:` que pwb reaplica como parche).
 * Llevan `team_id`: `clarto_valuation_requests` (`2026_11_25_000001…:20`), `clarto_market_valuations`
   (`2027_01_14_000001…:21`) y casi todas las `clarto_*` principales. Las hijas (`_runs`, `_report_links`) lo heredan
   del padre; `clarto_notarial_prices` y los ajustes son globales.
-* `clarto_market_valuations` **no tiene `property_id`**: falta enlazar la valoración profesional con la ficha.
+* `clarto_market_valuations` **no tiene `property_id`**. Como esa tabla no se toca (§0.1), el enlace con la ficha
+  vive en el módulo nuevo (`clarto_ii_studies.property_id` + referencia a la valoración).
 * **Veredicto**: replicar el patrón manual (es el que ya funciona y prueban los comandos de prueba). Datos de mercado
   de proveedores: globales solo si la licencia es de la empresa; si no, con `team_id`.
 
@@ -177,8 +192,9 @@ lee, o se engancha con una línea `// CLARTO:` que pwb reaplica como parche).
 `AuditRecorder`; GHL (`GhlValuationSync`, `GhlHandoff`); historial de precio y estado del paquete; cierres propios
 (`clarto_deal_closings`); stock importado (`clarto_imported_properties`); `CalculateMatchScore`; KPI de tiempos.
 
-**Se amplía**: contrato `ValuationProvider` → adaptadores por capacidad; valoración manual (`MarketValuation`) →
-valoración profesional por comparables con escenarios y simulador; `ReportLinks` → documentos de estudio;
+**Se amplía**: contrato `ValuationProvider` → adaptadores por capacidad; valoración profesional
+propia por comparables con escenarios y simulador (lee la valoración manual, sin cambiarla); esquema de `ReportLinks`
+→ enlaces propios de estudio;
 `RecordDocument` → categorías de estudio; `AiClient` → tarea de análisis y lectura de consumo; `PropertyDetails` →
 año de reforma, vistas, ocupación, superficie catastral; demandas → cliente y requisitos estructurados; traducciones
 `inteligencia.php`; `BrandPdf` → tablas y gráficos.
@@ -263,8 +279,8 @@ Reglas entre capas:
   configurables en «Inteligencia artificial» del panel. No se crea otro cliente.
 * **Instrucciones versionadas en base de datos** (tabla nueva `clarto_ai_prompts`: flujo, versión, texto, autor,
   fecha, activa). El equipo autorizado las edita desde el panel; cada cambio crea versión nueva y la anterior se
-  conserva. Hoy las instrucciones están en constantes PHP (`MarketValuationAgent::SYSTEM`,
-  `MarketValuationAgent.php:31`): se migran como versión 1.
+  conserva. Solo para los flujos del módulo nuevo: las instrucciones de la valoración manual
+  (`MarketValuationAgent::SYSTEM`, `MarketValuationAgent.php:31`) y del resto de módulos **no se tocan** (§0.1).
 * **Auditoría de ejecuciones** (tabla nueva `clarto_ai_runs`): flujo, versión de instrucciones, modelo, tokens, coste
   estimado, duración, usuario, equipo, herramientas llamadas, resultado o error. Base para el control de coste por
   usuario y proveedor (§12).
@@ -296,10 +312,12 @@ datos de mercado externos llevan además `licencia_id` y `conservar_hasta`.
 | `clarto_ii_usage` | Consumo por usuario, proveedor y mes (consultas, coste) | `team_id`, `user_id`, `source_id`, `mes` |
 | `clarto_ai_prompts`, `clarto_ai_runs` | Instrucciones versionadas y auditoría de IA (§2.3) | — |
 
-Se **reutilizan sin duplicar ni cambiar**: `clarto_valuation_requests`/`_runs` (la valoración gratuita de la web
-sigue siendo el embudo de captación; el módulo solo la **lee**, p. ej. para precargar un estudio), `clarto_market_valuations` (valoraciones manuales: pasan a ser un `tipo` de estudio o
-se enlazan desde `clarto_ii_studies`, a decidir en el issue de modelo de datos), `clarto_notarial_prices` (se lee
-como una fuente más), `clarto_valuation_report_links` (su patrón se generaliza a documentos de estudio, §9),
+Se **leen sin cambiarlas** (ni columnas nuevas): `clarto_valuation_requests`/`_runs` (la valoración gratuita sigue
+siendo el embudo de captación; el módulo la lee para precargar un estudio), `clarto_market_valuations` (valoración
+manual: un estudio puede **referenciarla** con `clarto_ii_studies.market_valuation_id` o
+`valuation_request_id`; el enlace con la ficha vive en `clarto_ii_studies.property_id`, no en sus tablas),
+`clarto_notarial_prices` (una fuente más), `clarto_valuation_report_links` (su **patrón** se copia en una tabla propia
+de enlaces de estudio, §9; la tabla y la clase de valoraciones no cambian),
 `clarto_imported_properties` (observaciones de oferta), `clarto_deal_closings` (cierres propios),
 `real_estate_property_history` (cambios de precio y estado), `real_estate_match_profiles` + `CalculateMatchScore`
 (matching) y `clarto_documents` (archivado en la ficha). El inmueble de la cartera **no se copia**:
@@ -392,7 +410,32 @@ desde una demanda o un inversor.
 **Matching con demanda e inversores (§8).** Cruza demandas (`app/SearchRequests`) y perfiles de inversor con la
 cartera propia y con oportunidades externas utilizables; explica el encaje, prepara la ficha y el análisis preliminar
 y **avisa al comercial responsable** (no al cliente). GHL sigue siendo el CRM de captación: se reutiliza
-`GhlClient`/`GhlValuationSync` y no se crean contactos ni oportunidades duplicados.
+`GhlClient` (el cliente común; `GhlValuationSync` es de la valoración gratuita y no se toca) y no se crean contactos
+ni oportunidades duplicados.
+
+### 5.1 Estándar profesional del estudio y del dosier
+
+No hay estudios hechos a mano que sirvan de modelo (propietario, 19/12/2026); este es el estándar propio. Todo
+documento sale de un estudio **validado** y sigue esta estructura, en es, va, en o tr:
+
+1. **Portada**: tipo de documento, inmueble o zona, fecha, versión, profesional que lo valida.
+2. **Resumen ejecutivo** (1 página): conclusión, cifra o intervalo principal, nivel de confianza y 3–5 claves.
+3. **Inmueble**: datos de la ficha con origen de cada uno (Catastro, declarado, visita), superficies construida, útil y
+   catastral por separado, y discrepancias.
+4. **Mercado**: ámbito delimitado (mapa), indicadores con su ficha (definición, fecha, fuente, muestra, fiabilidad),
+   evolución oficial y comparación con micromercados próximos cuando haya datos.
+5. **Comparables**: tabla con similitud, ajustes, incluidos y excluidos con su motivo; nunca un anuncio retirado como
+   venta.
+6. **Conclusión de valor** (valoración) o **análisis financiero** (inversión): tres escenarios, simulador o
+   sensibilidad, hipótesis marcadas como del usuario, del sistema o verificadas.
+7. **Metodología y fuentes**: versión del método, fuentes con licencia y atribución, limitaciones.
+8. **Advertencias**: «no es una tasación oficial (Orden ECO/805/2003)», datos estimados y proyectados señalados,
+   datos simulados prohibidos en documentos a terceros.
+
+El **dosier de propietario** y el **kit comercial** (argumentario, guion de reunión, resumen ejecutivo comercial, reel,
+carrusel y publicaciones) reutilizan los puntos 2, 4, 5 y 6 en formato corto y conservan las advertencias del 8. Los
+ejemplos de referencia se generan con las zonas de arranque (Russafa, Puerto de Sagunto, Gandia) y se revisan con el
+propietario antes de dar el estándar por cerrado.
 
 Estados de un estudio: `borrador → calculando → para revisar → validado → compartido`, con `error` y `datos
 insuficientes` explícitos. Solo un estudio **validado** genera documentos para terceros (§12).
@@ -435,10 +478,11 @@ dato** en un documento o en una llamada a la IA.
 | D6 | Procedencia obligatoria en cada observación y cada cifra mostrada | §3 y §12 |
 | D7 | Geometría con lat/lng + polígono en GeoJSON y filtro en PHP (punto en polígono) | La base de datos actual no garantiza extensiones espaciales; suficiente para volúmenes de zona |
 | D8 | Instrucciones de IA en base de datos, versionadas | §10: el equipo las edita sin desplegar |
-| D9 | PDF con el lienzo `BrandPdf` existente, ampliado con tablas y gráficos vectoriales | Sin dependencias nuevas; marca y fuentes ya resueltas |
-| D10 | Enlaces externos con el mismo esquema de `ReportLinks` (128 bits, solo hash, caducidad, revocación) | Ya probado en producción |
+| D9 | PDF con el lienzo `BrandPdf` existente: tablas y gráficos en clases nuevas de `app/Intelligence/Documents/` que dibujan sobre `BrandPdf`; si hace falta algo dentro de `BrandPdf`, solo métodos nuevos, con prueba de no regresión de los PDF de valoración | Sin dependencias nuevas; la valoración gratuita no cambia |
+| D10 | Enlaces externos con el mismo **esquema** que `ReportLinks` (128 bits, solo hash, caducidad, revocación), en tabla y clase propias | Probado en producción; `ReportLinks` y su tabla no cambian |
 | D11 | Probabilidades de venta solo con modelo de supervivencia validado | §5: no inventar probabilidades |
 | D12 | Hermes/JARVIS como cliente de la API, no como dependencia | §10 |
+| D13 | Módulo separado de `clarto-valoraciones`: solo lectura de sus tablas; piezas compartidas extraídas de forma compatible con prueba de no regresión | Decisión del propietario (§0.1) |
 
 ---
 
@@ -514,8 +558,8 @@ gobernando solo la valoración gratuita y la manual.
 | Fase | Qué se entrega | Depende de |
 |---|---|---|
 | **0** | Auditoría, este documento, issues | — (hecha en esta PR) |
-| **1** | Modelo de datos y procedencia; contrato de adaptadores con adaptadores oficiales (MIVAU, INE, Catastro, Notariado) y **adaptador Lystos en modo simulado** a partir de su documentación pública; inventario propio como fuente; acciones desde la ficha; valoración por comparables manuales con 3 escenarios y simulador; estudio de mercado básico con datos disponibles; motor financiero; histórico propio; PDF de estudio y valoración; permisos; instrucciones de IA versionadas y auditoría | **Nada que contratar** |
-| **2** | Lystos en modo `http` (prioritario); comparables automáticos; estudios de mercado completos; Idealista Data y/o CASAFARI si se contratan | Credenciales Lystos (y de los complementarios) |
+| **1** | Modelo de datos y procedencia; contrato de adaptadores con adaptadores oficiales (MIVAU, INE, Catastro, Notariado) y **adaptador Lystos en modo simulado** a partir de su documentación pública; inventario propio como fuente; acciones desde la ficha; **histórico propio desde el primer día (prioritario: CLARTO aún no tiene ventas cerradas)**; valoración por comparables manuales con 3 escenarios y simulador; estudio de mercado con Catastro, precios oficiales, inventario y comparables manuales; motor financiero; informe, dosier y kit de contenido completos (§5.1); permisos; instrucciones de IA versionadas y auditoría. **Sin cambios en la valoración gratuita** (no regresión en cada PR) | **Nada que contratar** |
+| **2** | Lystos en modo `http` (prioritario) y **carga de sus históricos autorizados**, que pesan más mientras no haya calibración propia; comparables automáticos; estudios de mercado completos; Idealista Data y/o CASAFARI si se contratan | Credenciales Lystos (y de los complementarios) |
 | **3** | Radar de oportunidades, matching con inversores, dosieres de inversión, analista IA con herramientas | Fase 1 (motor financiero) y datos de Fase 2 para el radar externo |
 | **4** | Modelos predictivos validados (supervivencia), automatización y seguimiento periódico, coordinación con Hermes | Histórico suficiente (propio + autorizado) |
 | **5** | Metodologías por tipología: hoteles, edificios y carteras, locales, suelo y promoción, cesiones de crédito y de remate | Fases 2–3 |
