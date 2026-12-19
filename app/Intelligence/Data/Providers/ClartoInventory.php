@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Intelligence\Data\Providers;
 
 use App\Collaborators\Import\ImportedProperty;
+use App\Intelligence\Data\Contracts\ClosedTransactionSource;
 use App\Intelligence\Data\Contracts\ListingSource;
 use App\Intelligence\Data\Contracts\MarketQuery;
 use App\Intelligence\Data\Contracts\Observation;
@@ -30,9 +31,9 @@ use Liberu\RealEstate\Properties\Models\Property;
  *
  * The data is per company: the query must carry filtros['team_id'] (the registry's adapters receive no team), and
  * without it nothing is answered. Filters understood: operacion, tipologia, municipioIne, codigoPostal, lat/lng/radio
- * and filtros dormitorios_min, superficie_min/max, precio_min/max.
+ * and filtros dormitorios_min, superficie_min/max, precio_min/max. Its closed sales (#187) come from StoredClosings.
  */
-final class ClartoInventory implements ListingSource
+final class ClartoInventory implements ClosedTransactionSource, ListingSource
 {
     public const LICENCE_OWN = 'propia';
 
@@ -108,6 +109,12 @@ final class ClartoInventory implements ListingSource
         return $out;
     }
 
+    /** @return list<Observation> CLARTO's own closings (cierre_clarto), stored by OwnHistory */
+    public function closedTransactions(MarketQuery $query, ProviderMode $mode): array
+    {
+        return (new StoredClosings($this->key()))->closedTransactions($query, $mode);
+    }
+
     /**
      * The observation of one property, named as the clarto_ii_listings columns (the property is referenced, not copied).
      *
@@ -137,6 +144,19 @@ final class ClartoInventory implements ListingSource
             'ascensor' => match ($c['ascensor'] ?? null) {
                 'si' => true, 'no' => false, default => null
             },
+            // Named as block 3's Features::fromModel() reads them (PropertyDetails keys → valuation keys).
+            'conservacion' => $c['estado'] ?? null,
+            'ano_construccion' => $p->year_built === null ? null : (int) $p->year_built,
+            'garaje' => match (true) {
+                (int) ($c['garajes'] ?? 0) > 0 || ($c['parking'] ?? null) === 'si' => true,
+                ($c['parking'] ?? null) === 'no' => false,
+                default => null,
+            },
+            'trastero' => match ($c['trastero'] ?? null) {
+                'si' => true, 'no' => false, default => null
+            },
+            'orientacion' => is_array($c['orientacion'] ?? null) ? ($c['orientacion'][0] ?? null) : ($c['orientacion'] ?? null),
+            'eficiencia' => $p->energy_rating,
             'referencia_catastral' => $cadastralReference,
             'codigo_postal' => $p->postal_code,
             'municipio_ine' => $p->city?->ine_code,
