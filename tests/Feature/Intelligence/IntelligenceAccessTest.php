@@ -110,13 +110,13 @@ it('keeps the valuation permissions as they were', function () {
 });
 
 it('only lets «inteligencia.proveedores» change the source order', function () {
-    expect(fn () => app(ProviderRegistry::class)->setOrder(['casafari', 'lystos'], $this->manager, $this->team->id))
+    expect(fn () => app(ProviderRegistry::class)->setOrder(['clarto', 'mvi'], $this->manager, $this->team->id))
         ->toThrow(AuthorizationException::class);
 
     $admin = User::find($this->team->user_id);
-    app(ProviderRegistry::class)->setOrder(['casafari', 'lystos'], $admin, $this->team->id);
+    app(ProviderRegistry::class)->setOrder(['clarto', 'mvi'], $admin, $this->team->id);
 
-    expect(array_slice(app(ProviderRegistry::class)->order(), 0, 3))->toBe(['casafari', 'lystos', 'idealista']);
+    expect(array_slice(app(ProviderRegistry::class)->order(), 0, 3))->toBe(['clarto', 'mvi', 'catastro']);
 });
 
 it('is a module of its own with a switch that stops new operations without deleting anything', function () {

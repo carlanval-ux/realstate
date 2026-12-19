@@ -43,7 +43,7 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
         $this->app->singleton(ProviderRegistry::class);
 
         ClartoModules::implement(IntelligenceAccess::MODULE,
-            settingsUrl: fn (): ?string => rescue(fn () => ServiceProviders::tabUrl('lystos'), null, false));
+            settingsUrl: fn (): ?string => rescue(fn () => ServiceProviders::tabUrl('inteligencia'), null, false));
 
         $pages = array_values(array_filter(self::PAGES, 'class_exists'));
         $resources = array_values(array_filter(self::RESOURCES, 'class_exists'));
