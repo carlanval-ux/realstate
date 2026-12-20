@@ -1,0 +1,17 @@
+{
+    "success": true,
+    "result": {
+        "name": "viv-reg-fia-2026",
+        "license_id": "cc-by",
+        "resources": [
+            {
+                "format": "JSON",
+                "url": "https://dadesobertes.gva.es/prueba/fianzas-2026.json"
+            },
+            {
+                "format": "CSV",
+                "url": "https://dadesobertes.gva.es/prueba/fianzas-2026.csv"
+            }
+        ]
+    }
+}
