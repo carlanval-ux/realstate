@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Model;
 /** «Nuevo estudio» without a property file (from the file, the «Inteligencia» section of its «Detalles» tab). */
 final class CreateStudy extends CreateRecord
 {
+    use AsksAnalyst;
+
     protected static string $resource = StudyResource::class;
 
     public function form(Schema $schema): Schema
@@ -27,6 +29,7 @@ final class CreateStudy extends CreateRecord
         if (filled($data['titulo'] ?? null)) {
             $study->forceFill(['titulo' => $data['titulo']])->save();
         }
+        $this->logAnalyst($study);
 
         return $study;
     }

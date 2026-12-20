@@ -8,9 +8,16 @@ use App\Intelligence\Data\Models\Study;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use LogicException;
 
-/** One line of a study's history (clarto_ii_study_changes): who, what, before and after. Never edited. */
+/**
+ * One line of a study's history (clarto_ii_study_changes): who, what, before and after. Never edited.
+ *
+ * @property array<string, mixed>|null $antes
+ * @property array<string, mixed>|null $despues
+ * @property Carbon|null $created_at
+ */
 final class StudyChange extends Model
 {
     public const UPDATED_AT = null;
