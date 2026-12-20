@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Intelligence;
 
+use App\Intelligence\Ai\StudyAssistant;
 use App\Intelligence\Data\Models\Study;
 use App\Intelligence\Studies\InvestmentInputs;
 use App\Intelligence\Studies\StudyChange;
@@ -70,6 +71,49 @@ final class StudyReport
         return new HtmlString($when.$html.'<p class="text-xs text-gray-500 dark:text-gray-400 mt-3">'.$t('procedencia_ayuda').'</p>');
     }
 
+    /** The latest «Explicar con IA» of the current result, marked as AI text (it never replaces a figure above). */
+    public static function aiExplanation(?Study $study): HtmlString
+    {
+        $change = StudyAssistant::latestExplanation($study);
+        if ($change === null) {
+            return new HtmlString('');
+        }
+        $t = fn (string $key, array $r = []): string => e(__('inteligencia_pantallas.ia.'.$key, $r));
+
+        return new HtmlString('<div class="mt-4" style="border:1px dashed #7c3aed88;border-radius:.75rem;padding:.75rem 1rem">'
+            .'<p class="text-sm font-semibold" style="color:#7c3aed">'.$t('texto_ia').'</p>'
+            .'<p class="text-sm mt-1" style="white-space:pre-line">'.e((string) ($change->despues['texto'] ?? '')).'</p>'
+            .'<p class="text-xs text-gray-500 dark:text-gray-400 mt-2">'.$t('texto_ia_pie', ['quien' => (string) ($change->user->name ?? '—'),
+                'fecha' => (string) $change->created_at?->timezone('Europe/Madrid')->format('d/m/Y H:i')]).'</p></div>');
+    }
+
+    /**
+     * What the analyst proposed (AsksAnalyst): whether it came from the AI or the form is needed, its questions and
+     * what the study cannot filter yet.
+     *
+     * @param  array{origen: string, preguntas: list<string>, notas: list<string>, aviso: ?string}|null  $proposal
+     */
+    public static function analystProposal(?array $proposal): HtmlString
+    {
+        if ($proposal === null) {
+            return new HtmlString('');
+        }
+        $t = fn (string $key): string => e(__('inteligencia_pantallas.ia.'.$key));
+        $list = fn (array $items): string => '<ul class="text-sm" style="list-style:disc;padding-inline-start:1.25rem">'.implode('', array_map(fn (string $i): string => '<li>'.e($i).'</li>', $items)).'</ul>';
+        if ($proposal['origen'] !== 'ia') {
+            return new HtmlString('<p class="text-sm font-semibold" style="color:#b45309">'.e((string) $proposal['aviso']).'</p>');
+        }
+        $html = '<p class="text-sm font-semibold" style="color:#7c3aed">'.$t('propuesta_ia').'</p>';
+        if ($proposal['preguntas'] !== []) {
+            $html .= '<p class="text-sm mt-2">'.$t('preguntas').'</p>'.$list($proposal['preguntas']);
+        }
+        if ($proposal['notas'] !== []) {
+            $html .= '<p class="text-sm mt-2">'.$t('notas').'</p>'.$list($proposal['notas']);
+        }
+
+        return new HtmlString($html.($proposal['aviso'] ? '<p class="text-xs mt-2" style="color:#b45309">'.e($proposal['aviso']).'</p>' : ''));
+    }
+
     /** The subject as the file gave it, with the origin of each surface. */
     public static function subject(?Study $study): HtmlString
     {
@@ -130,6 +174,7 @@ final class StudyReport
             $value === null => '—',
             $change->accion === 'estado' => __('inteligencia.estados.'.($value['v'] ?? $value['estado'] ?? '')).(isset($value['nota']) ? ' · '.$value['nota'] : ''),
             $change->accion === 'creado' => __('inteligencia.tipos.'.($value['tipo'] ?? '')),
+            $change->accion === 'ia' => (string) ($value['texto'] ?? $value['consulta'] ?? ''),
             default => StudyChange::show($value),
         };
     }

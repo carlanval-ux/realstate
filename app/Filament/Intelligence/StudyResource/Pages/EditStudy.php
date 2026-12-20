@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Intelligence\StudyResource\Pages;
 
 use App\Filament\Intelligence\StudyResource;
+use App\Intelligence\Ai\StudyAssistant;
 use App\Intelligence\Data\Models\Study;
 use App\Intelligence\IntelligenceAccess;
 use App\Intelligence\Studies\StudyFlow;
@@ -26,6 +27,8 @@ use Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource;
  */
 final class EditStudy extends EditRecord
 {
+    use AsksAnalyst;
+
     protected static string $resource = StudyResource::class;
 
     public function getTitle(): string
@@ -65,6 +68,14 @@ final class EditStudy extends EditRecord
                     Notification::make()->success()->title(__('inteligencia_pantallas.avisos.compartido'))->send();
                     $this->reopen();
                 })),
+            Action::make('explicar')->label(__('inteligencia_pantallas.ia.explicar'))->icon('heroicon-o-sparkles')->color('gray')
+                ->visible(fn (): bool => StudyAssistant::canExplain($this->study(), auth()->user()))
+                ->action(fn () => $this->attempt(function (): void {
+                    $draft = StudyAssistant::explain($this->study(), auth()->user());
+                    $draft->fromAi()
+                        ? Notification::make()->success()->title(__('inteligencia_pantallas.ia.explicacion_lista'))->body($draft->aviso)->send()
+                        : Notification::make()->warning()->title(__('inteligencia_pantallas.ia.explicacion_fallo'))->body($draft->motivo)->persistent()->send();
+                })),
             Action::make('nueva_version')->label($t('nueva_version'))->icon('heroicon-o-document-duplicate')->color('gray')
                 ->visible(fn (): bool => $state(...StudyFlow::LOCKED) && $can(IntelligenceAccess::CREATE) && $child() === null)
                 ->requiresConfirmation()->modalDescription($t('nueva_version_ayuda'))
@@ -99,8 +110,11 @@ final class EditStudy extends EditRecord
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         /** @var Study $record */
-        return $this->attempt(fn (): Study => StudyFlow::update($record, auth()->user(),
+        $study = $this->attempt(fn (): Study => StudyFlow::update($record, auth()->user(),
             array_replace((array) $record->definicion, (array) ($data['definicion'] ?? [])), $data['titulo'] ?? $record->titulo), rethrow: true);
+        $this->logAnalyst($study);
+
+        return $study;
     }
 
     protected function getRedirectUrl(): ?string

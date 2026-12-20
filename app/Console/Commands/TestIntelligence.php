@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Ai\Contracts\TextCompleter;
 use App\Intelligence\Ai\AiRun;
 use App\Intelligence\Ai\StudyAnalyst;
+use App\Intelligence\Ai\StudyAssistant;
 use App\Intelligence\Data\Contracts\DataProvider;
 use App\Intelligence\Data\Contracts\ListingSource;
 use App\Intelligence\Data\Contracts\MarketQuery;
@@ -23,6 +24,7 @@ use App\Intelligence\History\ValuationLinks;
 use App\Intelligence\IntelligenceAccess;
 use App\Intelligence\Studies\InvestmentInputs;
 use App\Intelligence\Studies\ManualComparables;
+use App\Intelligence\Studies\StudyChange;
 use App\Intelligence\Studies\StudyFlow;
 use App\Models\User;
 use App\Modules\ClartoModules;
@@ -52,7 +54,7 @@ use Throwable;
  * with «analista» and «responsable», studies in Russafa, Puerto de Sagunto and Gandia, manual comparables (one from
  * Lystos) and a synthetic MVI file, valuation and indicators (block 3), investment with the standard scenarios (block 1),
  * validation by the «responsable», client documents without the Lystos comparable and the shared link (block 5), the AI
- * analyst with a SIMULATED provider (block 6), edge cases (no data, duplicates, surfaces that disagree, a source down,
+ * analyst with a SIMULATED provider (block 6) and inside the studies («Pregunta al analista», «Explicar con IA»), edge cases (no data, duplicates, surfaces that disagree, a source down,
  * another company) and permissions. No provider is called (Http::preventStrayRequests). Database rolled back, the private
  * disk faked.
  *
@@ -468,6 +470,38 @@ final class TestIntelligence extends Command
         $none = StudyAnalyst::make()->propose('Pisos en Gandia', $this->analyst, $this->team->id);
         $this->check('sin IA: lo dice y deja el formulario', $none->origen === 'formulario' && str_contains((string) $none->aviso, 'Sin clave'));
         $this->check('cada llamada queda auditada sin textos (clarto_ai_runs)', AiRun::query()->where('team_id', $this->team->id)->count() - $runsBefore === 4);
+
+        // Inside the studies: «Pregunta al analista» fills the market, «Explicar con IA» comments the stored figures.
+        $this->info('9b. El analista dentro de los estudios (proveedor simulado)');
+        $fake->missing = null;
+        $question = 'pisos de 3 habitaciones en Russafa vendidos en el último año';
+        $fake->answers = [(string) json_encode(['operacion' => 'venta', 'tipologia' => 'piso', 'barrio' => 'Russafa', 'dormitorios_min' => 3, 'dormitorios_max' => 3, 'preguntas' => []])];
+        $out = StudyAssistant::propose($question, $this->analyst, $this->team->id);
+        $this->check('«Pregunta al analista»: barrio, tipología, dormitorios y periodo en el mercado del estudio; pregunta el municipio en vez de inventarlo',
+            $out['origen'] === 'ia' && ($out['definicion']['ambito'] ?? null) === 'barrio' && $out['definicion']['municipio_ine'] === null
+            && ($out['definicion']['filtros']['desde'] ?? null) === now()->subYear()->toDateString() && str_contains(implode(' ', $out['preguntas']), 'municipio'), json_encode($out));
+        $asked = StudyFlow::start('mercado', $this->team->id, $this->analyst, null, [...$out['definicion'], 'municipio_ine' => '46250']);
+        StudyAssistant::logProposal($asked, $out, $this->analyst);
+        $this->check('al aceptarlo (con el municipio corregido) se crea el estudio y su historial dice de qué consulta salió', data_get($asked->definicion, 'barrio') === 'Russafa'
+            && StudyChange::query()->where('study_id', $asked->id)->where('accion', 'ia')->first()?->despues['consulta'] === $question);
+
+        $closed = $russafa->fresh();
+        $before = [$closed->estado, $closed->resultado];
+        $fake->answers = ['El valor estimado es de '.number_format($value, 0, ',', '.').' €.', 'Según Idealista, el valor es de '.number_format($value, 0, ',', '.').' €.'];
+        $draft = StudyAssistant::explain($closed, $this->analyst);
+        $this->check('«Explicar con IA» en el estudio validado: queda en el historial como texto de IA y el valor validado no cambia', $draft->origen === 'ia'
+            && StudyAssistant::latestExplanation($closed)?->despues['texto'] === $draft->texto && [$russafa->fresh()->estado, $russafa->fresh()->resultado] === $before, $draft->texto);
+        $this->check('a la IA no le llega el nombre de ningún proveedor de pago', ! preg_match(StudyAssistant::PAID, (string) end($fake->sent)));
+        $this->check('una explicación que nombra un proveedor de pago se descarta', StudyAssistant::explain($closed, $this->analyst)->origen === 'plantilla');
+        $fake->missing = 'Sin clave de IA (simulado).';
+        $this->check('sin IA: aviso claro y el estudio sigue a mano', StudyAssistant::explain($closed, $this->analyst)->motivo === 'Sin clave de IA (simulado).'
+            && StudyAssistant::propose($question, $this->analyst, $this->team->id)['origen'] === 'formulario');
+        $this->check('otra empresa no pide explicaciones de este estudio', $this->throws(fn () => StudyAssistant::explain($closed, $this->outsider), AuthorizationException::class));
+        $create = $this->get("/admin/{$this->team->id}/inteligencia/estudios/nuevo", $this->analyst);
+        $screen = $this->get("/admin/{$this->team->id}/inteligencia/estudios/{$russafa->id}", $this->analyst);
+        $this->check('pantallas: «Pregunta al analista» al crear; «Explicar con IA» y el texto marcado como IA en el estudio',
+            str_contains((string) $create->getContent(), 'Pregunta al analista') && str_contains((string) $screen->getContent(), 'Explicar con IA')
+            && str_contains((string) $screen->getContent(), 'Texto generado por IA'), $this->describe($create).' | '.$this->describe($screen));
         app()->forgetInstance(TextCompleter::class);
     }
 

@@ -14,15 +14,18 @@ use App\Intelligence\IntelligenceAccess;
 use App\Intelligence\Studies\InvestmentInputs;
 use App\Intelligence\Studies\MarketArea;
 use App\Intelligence\Studies\StudyFlow;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Forms\Components\ViewField;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
@@ -175,6 +178,7 @@ final class StudyResource extends Resource
         $t = fn (string $key): string => __('inteligencia_pantallas.'.$key);
 
         return $schema->components([
+            self::analystSection(),
             Section::make($t('estudios.nuevo'))->description($t('estudios.nuevo_ayuda'))->columns(3)->columnSpanFull()->schema([
                 ToggleButtons::make('tipo')->label($t('estudios.tipo'))->options(fn (): array => (array) __('inteligencia.tipos'))->default('mercado')->inline()->live()->required()->columnSpan(2),
                 TextInput::make('titulo')->label($t('estudios.titulo'))->maxLength(200),
@@ -194,6 +198,7 @@ final class StudyResource extends Resource
             Tabs::make('estudio')->columnSpanFull()->persistTabInQueryString()->tabs([
                 Tab::make($t('pestanas.resultado'))->icon('heroicon-m-chart-bar')->schema([
                     Text::make(fn (?Study $record) => StudyReport::result($record)),
+                    Text::make(fn (?Study $record) => StudyReport::aiExplanation($record)),
                 ]),
                 $investment
                     ? Tab::make($t('pestanas.inversion'))->icon('heroicon-m-banknotes')->schema([
@@ -201,6 +206,7 @@ final class StudyResource extends Resource
                         ...self::investmentFields(),
                     ])
                     : Tab::make($t('pestanas.mercado'))->icon('heroicon-m-map')->schema([
+                        self::analystSection()->visible(fn (?Study $record): bool => StudyResource::editable($record)),
                         TextInput::make('titulo')->label($t('estudios.titulo'))->maxLength(200),
                         ...self::marketFields(),
                     ]),
@@ -211,6 +217,24 @@ final class StudyResource extends Resource
                     Text::make(fn (?Study $record) => StudyReport::history($record)),
                 ]),
             ]),
+        ]);
+    }
+
+    /**
+     * «Pregunta al analista»: a question in plain words → the market below, filled in for the user to check, correct and
+     * accept by creating or saving the study (AsksAnalyst on the pages). Nothing is saved until then.
+     */
+    public static function analystSection(): Section
+    {
+        $t = fn (string $key): string => __('inteligencia_pantallas.ia.'.$key);
+
+        return Section::make($t('analista'))->description($t('analista_ayuda'))->icon('heroicon-o-sparkles')->collapsible()->columnSpanFull()->schema([
+            Textarea::make('analista_pregunta')->hiddenLabel()->placeholder($t('analista_ejemplo'))->rows(2)->maxLength(1000)->dehydrated(false),
+            Actions::make([
+                Action::make('preguntar_analista')->label($t('proponer'))->icon('heroicon-m-sparkles')
+                    ->action(fn (object $livewire) => $livewire->askAnalyst()),
+            ]),
+            Text::make(fn (object $livewire) => StudyReport::analystProposal($livewire->analystProposal ?? null)),
         ]);
     }
 
