@@ -244,10 +244,15 @@ it('loads the MIVAU appraised value of every quarter straight from the ministry,
         ->and($sagunt->muestra)->toBeGreaterThan(100)
         ->and($sagunt->unidad)->toBe('€/m²')
         ->and(iiRow('mivau', 'valor_tasado_mas_5_anos', 'municipio', '46220', '2026-Q2'))->not->toBeNull()
+        ->and(iiRow('mivau', 'valor_tasado', 'municipio', '46181', '2026-Q2')->valor)->toBe(1503.5)                // Oliva (València)…
+        ->and(iiRow('mivau', 'valor_tasado', 'municipio', '35014', '2026-Q2')->valor)->toBe(3299.6)                // …is not «Oliva, La» (Las Palmas)
         ->and(iiRow('mivau', 'valor_tasado', 'municipio', '46250', '2005-Q1'))->not->toBeNull()                 // old layout: total only
         ->and(iiRow('mivau', 'valor_tasado_hasta_5_anos', 'municipio', '46250', '2005-Q1'))->toBeNull()
         ->and(iiRow('mivau', 'valor_tasado', 'provincia', '46', '2026-Q1')->muestra)->toBeGreaterThan(1000)      // with the number of appraisals
         ->and(Indicator::query()->where('source_id', Source::key('mivau')->id)->where('ambito', 'provincia')->distinct()->count('periodo'))->toBeGreaterThanOrEqual(13);
+
+    // Again: nothing changes (one row per municipality, indicator and quarter).
+    expect(Artisan::call('clarto:inteligencia-mivau'))->toBe(0)->and(Artisan::output())->toContain(' 0 actualizadas');
 
     // The free valuation's snapshot copy (clarto:inteligencia-oficiales) leaves a row obtained later as it is.
     $sagunt->forceFill(['valor' => 1234.5])->save();

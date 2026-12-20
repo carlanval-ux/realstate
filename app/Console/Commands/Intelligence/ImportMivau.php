@@ -219,11 +219,23 @@ final class ImportMivau extends OfficialImport
     {
         $key = InHouseEstimator::placeKey($name);
         $code = Provinces::code(preg_match('/^(.*?)\s*\((.*?)\s*\)$/u', $province, $m) ? trim($m[2].' '.$m[1]) : $province);
-        $ine = $known[$key] ?? InHouseEstimator::municipalityCode(null, $name, $code);
+        // The sheet writes the province on its capital's row, not on the group's first row («Almuñecar» comes before
+        // «Granada»), so the province is a check, not the truth: a name unique in Spain needs no province, a repeated one
+        // («Oliva, La» in Las Palmas, «Oliva» in València) must match it.
+        $inProvince = fn (?string $ine): ?string => $ine !== null && ($code === null || str_starts_with($ine, $code)) ? $ine : null;
+        $hits = fn (?string $code): array => array_map(fn (int|string $c): string => str_pad((string) $c, 5, '0', STR_PAD_LEFT), array_keys(array_filter(Municipalities::ine(),
+            fn (string $official, int|string $c): bool => ($code === null || str_starts_with(str_pad((string) $c, 5, '0', STR_PAD_LEFT), $code))
+                && in_array($key, array_map(InHouseEstimator::placeKey(...), [$official, ...explode('/', $official)]), true), ARRAY_FILTER_USE_BOTH)));
+        $ine = $inProvince($known[$key] ?? null) ?? $inProvince(InHouseEstimator::municipalityCode(null, $name, $code));
         if ($ine === null) {
-            $hits = array_keys(array_filter(Municipalities::ine(), fn (string $official, int|string $c): bool => ($code === null || str_starts_with(str_pad((string) $c, 5, '0', STR_PAD_LEFT), $code))
-                && in_array($key, array_map(InHouseEstimator::placeKey(...), [$official, ...explode('/', $official)]), true), ARRAY_FILTER_USE_BOTH));
-            $ine = count($hits) === 1 ? str_pad((string) $hits[0], 5, '0', STR_PAD_LEFT) : null;
+            $local = $code === null ? [] : $hits($code);
+            $national = $hits(null);
+            $ine = match (true) {
+                count($local) === 1 => $local[0],
+                count($national) === 1 => $national[0],
+                $national === [] => $known[$key] ?? null,   // a name written its own way («Almazora/Almassora»), known from the snapshot
+                default => null,
+            };
         }
         if ($ine === null && ! in_array("{$name} ({$province})", $this->unmatched, true)) {
             $this->unmatched[] = "{$name} ({$province})";
