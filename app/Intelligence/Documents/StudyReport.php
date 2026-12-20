@@ -11,6 +11,7 @@ use App\Intelligence\Data\Models\Indicator;
 use App\Intelligence\Data\Models\Source;
 use App\Intelligence\Data\Models\Study;
 use App\Intelligence\Data\Models\StudyItem;
+use App\Intelligence\Data\Providers\OfficialAreas;
 use App\Intelligence\Studies\StudyCalculator;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -313,8 +314,7 @@ final class StudyReport
      */
     private static function officialPoints(Study $study, array $definition): array
     {
-        $ine = (string) ($definition['municipio_ine'] ?? '');
-        $scopes = array_filter(['municipio' => $ine, 'cp' => (string) ($definition['codigo_postal'] ?? ''), 'provincia' => substr($ine, 0, 2)]);
+        $scopes = OfficialAreas::scopes($definition);   // municipio, cp, provincia, ccaa, distrito and barrio (#220)
 
         // ponytail: same query as StudyCalculator::indicators() (block 4, private); share it if a third reader appears
         return $scopes === [] ? [] : Indicator::query()->with('source')

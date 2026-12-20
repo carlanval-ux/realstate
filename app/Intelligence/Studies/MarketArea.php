@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Intelligence\Studies;
 
 use App\Intelligence\Data\Contracts\MarketQuery;
+use App\Intelligence\Data\Providers\OfficialAreas;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -162,7 +163,10 @@ final class MarketArea
         return match ($definition['ambito'] ?? null) {
             'municipio' => $sameTown(),
             'codigo_postal' => self::value($row, 'codigo_postal') === (string) ($definition['codigo_postal'] ?? ''),
-            'distrito', 'barrio' => $sameTown() && self::place((string) self::value($row, $definition['ambito'])) === self::place((string) ($definition[$definition['ambito']] ?? '')),
+            // The official polygon decides when there is one for that place and the row has its point (#220); else the names.
+            'distrito', 'barrio' => $sameTown() && (($lat !== null && $lng !== null
+                ? OfficialAreas::contains((string) $definition['municipio_ine'], $definition['ambito'], (string) ($definition[$definition['ambito']] ?? ''), $lat, $lng) : null)
+                ?? self::place((string) self::value($row, $definition['ambito'])) === self::place((string) ($definition[$definition['ambito']] ?? ''))),
             'radio' => $lat !== null && $lng !== null && is_numeric($zone['lat'] ?? null) && is_numeric($zone['lng'] ?? null)
                 && self::distance((float) $zone['lat'], (float) $zone['lng'], $lat, $lng) <= self::radius($definition),
             'poligono' => $lat !== null && $lng !== null && self::inPolygon($lat, $lng, (array) ($zone['poligono'] ?? [])),

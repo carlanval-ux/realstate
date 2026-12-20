@@ -22,6 +22,7 @@ use App\Intelligence\Data\Models\Study;
 use App\Intelligence\Data\Models\StudyItem;
 use App\Intelligence\Data\Models\Transaction;
 use App\Intelligence\Data\ProviderRegistry;
+use App\Intelligence\Data\Providers\OfficialAreas;
 use App\Intelligence\Documents\StudyReport;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -216,8 +217,7 @@ final class StudyCalculator
                 continue;
             }
         }
-        $ine = (string) ($definition['municipio_ine'] ?? '');
-        $scopes = array_filter(['municipio' => $ine, 'cp' => (string) ($definition['codigo_postal'] ?? ''), 'provincia' => substr($ine, 0, 2)]);
+        $scopes = OfficialAreas::scopes($definition);   // municipio, cp, provincia, ccaa, distrito and barrio (#220)
         $official = $scopes === [] ? [] : Indicator::query()->with('source')
             ->where(fn (Builder $q) => $q->whereNull('team_id')->orWhere('team_id', $study->team_id))
             ->where(fn (Builder $q) => collect($scopes)->each(fn (string $code, string $scope) => $q->orWhere(fn (Builder $w) => $w->where('ambito', $scope)->where('ambito_codigo', $code))))
