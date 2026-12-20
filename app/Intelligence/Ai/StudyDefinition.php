@@ -61,8 +61,8 @@ final class StudyDefinition
     ];
 
     private const OPERATIONS = [
-        'venta' => 'venta|ventas|vender|vende|compra|comprar|venda|sale|sales|buy|buying',
-        'alquiler' => 'alquiler|alquileres|alquilar|alquila|arrendamiento|lloguer|llogar|rent|rental|renting|let',
+        'venta' => 'venta|ventas|vender|vende|vendido|vendidos|vendida|vendidas|compra|comprar|venda|venut|venuts|venuda|venudes|sale|sales|sold|buy|buying',
+        'alquiler' => 'alquiler|alquileres|alquilar|alquila|alquilado|alquilados|alquilada|alquiladas|arrendamiento|lloguer|llogar|llogat|llogats|rent|rental|rented|renting|let',
     ];
 
     /** Number words (es, va, en). «un/una/one» only count before a room word, or «un piso» would justify 1. */

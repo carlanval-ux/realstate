@@ -14,10 +14,11 @@ use App\Valuations\Provinces;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Official series already loaded into clarto_ii_indicators by `clarto:inteligencia-oficiales` (#185): one instance per
- * source key — mivau (valor tasado per municipality, by age, and per province), ine (IPV per autonomous community) and
- * registradores (sales per province). For a query's municipality it answers its own series, its province's and its
- * autonomous community's, every period loaded (the evolution), each with its scope, period, sample and licence.
+ * Official series already loaded into clarto_ii_indicators (#185, #220): one instance per source key — mivau (valor
+ * tasado per municipality, by age, and per province), ine (IPV per autonomous community, IPVA per municipality and
+ * district), registradores (sales per province) and gva (rents from deposits and tourist dwellings per municipality and
+ * postcode). For a query's municipality and postcode it answers their series, its province's and its autonomous
+ * community's, every period loaded (the evolution), each with its scope, period, sample and licence.
  */
 final readonly class OfficialSeries implements MarketIndicatorSource
 {
@@ -41,10 +42,11 @@ final readonly class OfficialSeries implements MarketIndicatorSource
     public function ping(ProviderMode $mode): string
     {
         $rows = $this->rows();
+        $down = Source::key($this->key)?->estado === 'caida' ? ' Fuente caída en la última actualización: se muestran los datos anteriores.' : '';
 
         return $rows->exists()
-            ? sprintf('%d series cargadas; último periodo %s.', $rows->count(), $rows->max('periodo'))
-            : 'Sin series cargadas: ejecuta «php artisan clarto:inteligencia-oficiales».';
+            ? sprintf('%d series cargadas; último periodo %s.%s', $rows->count(), $rows->max('periodo'), $down)
+            : "Sin series cargadas: ejecuta «php artisan clarto:inteligencia-{$this->key}».{$down}";
     }
 
     /** @return list<Observation> */
@@ -55,7 +57,7 @@ final readonly class OfficialSeries implements MarketIndicatorSource
             return [];
         }
         $province = substr($ine, 0, 2);
-        $scopes = array_filter(['municipio' => $ine, 'provincia' => $province, 'ccaa' => Provinces::ccaa($province)]);
+        $scopes = array_filter(['municipio' => $ine, 'cp' => (string) $query->codigoPostal, 'provincia' => $province, 'ccaa' => Provinces::ccaa($province)]);
 
         return $this->rows()
             ->where(fn (Builder $q) => collect($scopes)->each(fn (string $code, string $scope) => $q->orWhere(fn (Builder $q) => $q->where('ambito', $scope)->where('ambito_codigo', $code))))

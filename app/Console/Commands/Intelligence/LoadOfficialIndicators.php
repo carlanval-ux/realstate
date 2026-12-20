@@ -23,7 +23,8 @@ use Illuminate\Console\Command;
  *  - MIVAU and Registradores per province;
  *  - INE IPV per autonomous community (ambito «ccaa»), every quarter of the snapshot.
  *
- * Idempotent: one row per source, indicator, scope, code and period; a new quarter adds rows, the old ones stay.
+ * Idempotent: one row per source, indicator, scope, code and period; a new quarter adds rows, the old ones stay. A row
+ * a direct importer (#220: clarto:inteligencia-mivau, -ine, -registradores) obtained after the snapshot is left as it is.
  * Notariado and Fotocasa are not copied: their licences do not allow storing them (Notariado is only read, by hand).
  */
 final class LoadOfficialIndicators extends Command
@@ -98,6 +99,11 @@ final class LoadOfficialIndicators extends Command
         $row = Indicator::query()->firstOrNew([
             'team_id' => null, 'source_id' => $this->sources[$source] ??= Source::key($source)?->id, 'indicador' => $indicator, 'ambito' => $scope, 'ambito_codigo' => $code, 'periodo' => self::period($period),
         ]);
+        if ($row->exists && $row->obtenido_en !== null && CarbonImmutable::parse($row->obtenido_en)->greaterThan($obtained)) {
+            $this->counts['sin_cambios']++;
+
+            return;
+        }
         $row->fill([
             'valor' => round($value, 4), 'unidad' => $unit, 'muestra' => is_numeric($sample) ? (int) $sample : null, 'metodologia' => $method,
             'procedencia' => Provenance::Oficial, 'licencia' => $licence, 'simulado' => false, 'conservar_hasta' => null,

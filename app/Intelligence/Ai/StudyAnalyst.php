@@ -57,6 +57,7 @@ final class StudyAnalyst
         - No inventes datos, tendencias ni probabilidades. Si la muestra es pequeña o la fiabilidad es baja, dilo.
         - Distingue lo observado, lo oficial, lo estimado y lo proyectado cuando DATOS lo indique.
         - Nunca lo llames tasación.
+        - No nombres proveedores, portales ni bases de datos comerciales: habla de «las fuentes» o «los comparables».
         - Sin títulos, sin listas y sin formato: solo el texto.
         TXT;
 
