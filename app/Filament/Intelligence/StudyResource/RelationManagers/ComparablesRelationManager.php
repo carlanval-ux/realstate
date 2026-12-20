@@ -89,7 +89,8 @@ final class ComparablesRelationManager extends RelationManager
                     ->schema([Textarea::make('motivo')->label($t('motivo'))->required()->maxLength(500)->helperText($t('motivo_ayuda'))])
                     ->action(fn (StudyItem $record, array $data) => $this->toggle($record, false, $data['motivo'])),
                 Action::make('incluir')->label($t('incluir'))->icon('heroicon-m-plus-circle')->color('success')
-                    ->visible(fn (StudyItem $record): bool => ! $record->incluido && $manage())
+                    ->visible(fn (StudyItem $record): bool => ! $record->incluido && $manage()
+                        && ! ($study()->tipo === 'valoracion' && StudyCalculator::withheldFromValue($record) !== null))
                     ->action(fn (StudyItem $record) => $this->toggle($record, true, null)),
             ])
             ->emptyStateHeading($t('vacio'))

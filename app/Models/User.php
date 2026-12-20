@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Collaborators\Collaborations;
+use App\Collaborators\CollaboratorAccess;
+use App\Intelligence\IntelligenceAccess;
 use Filament\Panel;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Support\Facades\Hash;
@@ -39,10 +42,12 @@ class User extends \Liberu\RealEstate\Application\Models\User implements HasLoca
             return false;
         }
         // Colaboradores: only their own panel, only while enabled; never /admin or /app (App\Collaborators\CollaboratorAccess).
-        if ($panel->getId() === \App\Collaborators\CollaboratorAccess::PANEL) {
-            return \App\Collaborators\Collaborations::enabled() && \App\Collaborators\CollaboratorAccess::collaboratorFor($this) !== null;
+        if ($panel->getId() === CollaboratorAccess::PANEL) {
+            return Collaborations::enabled() && CollaboratorAccess::collaboratorFor($this) !== null;
         }
 
-        return ! \App\Collaborators\CollaboratorAccess::isCollaborator($this) && parent::canAccessPanel($panel);
+        return ! CollaboratorAccess::isCollaborator($this) && (parent::canAccessPanel($panel)
+            // «analista» / «responsable» of «Inteligencia inmobiliaria» work in /admin without also holding «staff».
+            || ($panel->getId() === 'admin' && IntelligenceAccess::holdsModuleRole($this)));
     }
 }

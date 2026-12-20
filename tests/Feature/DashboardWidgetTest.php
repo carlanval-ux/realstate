@@ -24,7 +24,7 @@ it('shows role-specific statistics and only properties from the active workspace
     $team = Team::factory()->create(['user_id' => $user->id]);
     $user->forceFill(['current_team_id' => $team->id])->save();
     setPermissionsTeamId($team->id);
-    $user->assignRole(Role::query()->create(['name' => $role, 'guard_name' => 'web', 'team_id' => $team->id]));
+    $user->assignRole(Role::findOrCreate($role, 'web'));   // «staff» already exists in a new company
     $this->actingAs($user);
     foreach ([$team->id, $team->id + 100] as $teamId) {
         Property::query()->create(['team_id' => $teamId, 'created_by' => $user->id, 'property_type' => 'house', 'address' => 'Private workspace property', 'status' => 'available']);
@@ -54,7 +54,7 @@ it('returns no workspace statistics for guests and teamless users', function ():
     expect((fn () => $this->getStats())->call(new RoleStatsWidget()))->toBe([]);
     $team = Team::factory()->create(['user_id' => $user->id]);
     setPermissionsTeamId($team->id);
-    Role::query()->create(['name' => 'staff', 'guard_name' => 'web', 'team_id' => $team->id]);
+    Role::findOrCreate('staff', 'web');   // a new company already has it (IntelligenceAccess::ensureTeamRoles)
     $user->assignRole('staff');
     expect((new RoleWelcomeWidget())->quickLinks())->toHaveCount(5);
 });

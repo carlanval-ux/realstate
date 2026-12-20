@@ -88,6 +88,7 @@ return [
 
     'calculo' => [
         'muestra_corta' => 'Yalnızca :n emsal dahil; en az :minimo gerekli.',
+        'uso_interno' => 'Yalnızca dahili kullanım: :fuente henüz müşteri değerlemelerinde kullanımına izin vermiyor',
         'error' => 'Hesaplama hatası: :error',
     ],
 
@@ -445,7 +446,7 @@ return [
             'otra' => 'Diğer',
         ],
         'consultado_en' => 'Sorgu tarihi',
-        'solo_interno' => 'Yalnızca dahili kullanım içindir: Lystos yazılı olarak izin verene kadar Lystos verileri müşteri belgelerinde yer almayacak.',
+        'solo_interno' => 'Yalnızca dahili kullanım içindir: Lystos yazılı olarak izin verene kadar Lystos verileri değerleme rakamına katılmayacak ve müşteri belgelerinde yer almayacak.',
         'similitud' => 'Benzerlik',
         'incluido_a_mano' => 'Elle dahil edildi',
         'mvi' => 'MVI içe aktar',

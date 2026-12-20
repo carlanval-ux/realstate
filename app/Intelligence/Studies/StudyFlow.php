@@ -181,6 +181,9 @@ final class StudyFlow
         if (! $included && blank($reason)) {
             throw new DomainException(__('inteligencia_pantallas.flujo.motivo_exclusion'));
         }
+        if ($included && $study->tipo === 'valoracion' && ($withheld = StudyCalculator::withheldFromValue($item)) !== null) {
+            throw new DomainException($withheld);   // it would be dropped again at the next calculation
+        }
         $before = ['incluido' => $item->incluido, 'motivo' => $item->motivo];
         $item->forceFill(['incluido' => $included, 'motivo' => $reason, 'user_id' => $user->getKey()])->save();
         StudyChange::log($study, 'comparable', 'comparable#'.($item->listing_id ? 'oferta-'.$item->listing_id : 'cierre-'.$item->transaction_id), $before, ['incluido' => $included, 'motivo' => $reason], $user->getKey());

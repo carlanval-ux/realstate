@@ -88,6 +88,7 @@ return [
 
     'calculo' => [
         'muestra_corta' => 'Només hi ha :n comparables inclosos; en calen almenys :minimo.',
+        'uso_interno' => 'Ús intern: :fuente encara no autoritza el seu ús en valoracions per a clients',
         'error' => 'Error en calcular: :error',
     ],
 
@@ -445,7 +446,7 @@ return [
             'otra' => 'Una altra',
         ],
         'consultado_en' => 'Data de consulta',
-        'solo_interno' => 'Només per a ús intern: les dades de Lystos no eixiran en documents per a clients fins que Lystos ho autoritze per escrit.',
+        'solo_interno' => 'Només per a ús intern: les dades de Lystos no compten en el valor de les valoracions ni eixiran en documents per a clients fins que Lystos ho autoritze per escrit.',
         'similitud' => 'Similitud',
         'incluido_a_mano' => 'Inclòs a mà',
         'mvi' => 'Importar MVI',

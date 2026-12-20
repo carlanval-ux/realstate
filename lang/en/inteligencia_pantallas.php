@@ -88,6 +88,7 @@ return [
 
     'calculo' => [
         'muestra_corta' => 'Only :n comparables are included; at least :minimo are needed.',
+        'uso_interno' => 'Internal use: :fuente does not yet allow its use in valuations for clients',
         'error' => 'Calculation error: :error',
     ],
 
@@ -445,7 +446,7 @@ return [
             'otra' => 'Other',
         ],
         'consultado_en' => 'Lookup date',
-        'solo_interno' => 'Internal use only: Lystos data will not appear in client documents until Lystos authorises it in writing.',
+        'solo_interno' => 'Internal use only: Lystos data does not count in valuation figures and will not appear in client documents until Lystos authorises it in writing.',
         'similitud' => 'Similarity',
         'incluido_a_mano' => 'Included by hand',
         'mvi' => 'Import MVI',

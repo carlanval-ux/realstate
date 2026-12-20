@@ -137,12 +137,11 @@ final class TestIntelligence extends Command
         $this->otherTeam = Team::withoutEvents(fn () => Team::query()->forceCreate(['user_id' => $owner->id, 'name' => "Otra Inmobiliaria Ficticia {$this->tag}", 'personal_team' => false]));
         IntelligenceAccess::ensureTeamRoles($this->team->id);
         IntelligenceAccess::ensureTeamRoles($this->otherTeam->id);
-        // «staff» opens /admin (hasAdminAccess); in a company created after the migration that role holds no «inteligencia.*».
-        $this->analyst = $this->user("Analista Ficticia {$this->tag}", $this->team, ['staff', IntelligenceAccess::ANALYST]);
-        $this->manager = $this->user("Responsable Ficticio {$this->tag}", $this->team, ['staff', IntelligenceAccess::MANAGER]);
+        // «analista» and «responsable» alone open /admin (no «staff» needed); «staff» here holds nothing (created by hand, not by the company).
+        $this->analyst = $this->user("Analista Ficticia {$this->tag}", $this->team, [IntelligenceAccess::ANALYST]);
+        $this->manager = $this->user("Responsable Ficticio {$this->tag}", $this->team, [IntelligenceAccess::MANAGER]);
         $this->plain = $this->user("Comercial Ficticio Sin Inteligencia {$this->tag}", $this->team, ['staff']);
-        $this->outsider = $this->user("Analista Ficticio Otra Empresa {$this->tag}", $this->otherTeam, ['staff', IntelligenceAccess::ANALYST]);
-        $onlyAnalyst = $this->user("Solo Analista Ficticio {$this->tag}", $this->team, [IntelligenceAccess::ANALYST]);
+        $this->outsider = $this->user("Analista Ficticio Otra Empresa {$this->tag}", $this->otherTeam, [IntelligenceAccess::ANALYST]);
 
         ClartoModules::disable(IntelligenceAccess::MODULE);
         $refused = $this->throws(fn () => StudyFlow::start('mercado', $this->team->id, $this->analyst, null, ['ambito' => 'municipio', 'municipio_ine' => '46131']), ModuleDisabled::class);
@@ -160,8 +159,19 @@ final class TestIntelligence extends Command
             && ! IntelligenceAccess::menuVisible($this->plain, $this->team->id));
         $this->check('el analista de otra empresa no tiene permisos en la primera', ! $can($this->outsider, IntelligenceAccess::VIEW)
             && IntelligenceAccess::allows($this->outsider, $this->otherTeam->id, IntelligenceAccess::VIEW));
-        // Known gap (reported in the PR): «analista» or «responsable» alone does not open /admin; the person also needs «staff».
-        $this->check('con solo el rol «analista» no se entra en /admin (hace falta además «staff»)', $this->get('/admin/'.$this->team->id.'/inteligencia/estudios', $onlyAnalyst)->getStatusCode() === 403);
+        $entered = array_map(fn (User $u): int => $this->get('/admin/'.$this->team->id.'/inteligencia/estudios', $u)->getStatusCode(), [$this->analyst, $this->manager]);
+        $this->check('con solo «analista» o solo «responsable» se entra en /admin y en «Inteligencia»', $entered === [200, 200], json_encode($entered));
+
+        // A company created now (with its events, as from the panel): «staff» gets the comercial set and the property permissions.
+        $fresh = Team::query()->forceCreate(['user_id' => $owner->id, 'name' => "Inmobiliaria Ficticia Nueva {$this->tag}", 'personal_team' => false]);
+        $held = fn (string $role): array => DB::table('roles as r')->join('role_has_permissions as rp', 'rp.role_id', '=', 'r.id')->join('permissions as p', 'p.id', '=', 'rp.permission_id')
+            ->where('r.team_id', $fresh->id)->where('r.name', $role)->pluck('p.name')->all();
+        $properties = array_values(array_intersect(IntelligenceAccess::PROPERTY_PERMISSIONS, DB::table('permissions')->pluck('name')->all()));
+        $this->check('empresa nueva: «staff», «analista» y «responsable» creados con sus permisos de Inteligencia y de inmuebles', $properties !== []
+            && array_diff([...IntelligenceAccess::ROLE_PERMISSIONS['staff'], ...$properties], $held('staff')) === []
+            && array_diff([...IntelligenceAccess::ROLE_PERMISSIONS[IntelligenceAccess::ANALYST], ...$properties], $held(IntelligenceAccess::ANALYST)) === []
+            && ! in_array(IntelligenceAccess::PROVIDERS, $held('staff'), true) && ! in_array('Delete:Property', $held(IntelligenceAccess::MANAGER), true),
+            json_encode(['staff' => $held('staff'), 'analista' => $held(IntelligenceAccess::ANALYST)]));
     }
 
     /** 2. Russafa (València): manual offers (one from Lystos, one duplicate), a closing, a valuation with indicators. */
@@ -203,11 +213,13 @@ final class TestIntelligence extends Command
             && (float) data_get($v, 'resultado.valor_redondeado') > 0 && data_get($v, 'resultado.intervalo.inferior') < data_get($v, 'resultado.intervalo.superior')
             && filled(data_get($v, 'resultado.confianza.nivel')) && (float) data_get($v, 'escenarios.mercado.precio') > 0,
             json_encode([$study->estado, $v['estado'] ?? null, $v['motivo'] ?? null, $study->faltas]));
-        $this->check('el comparable de Lystos entra en el cálculo interno', (bool) ($row($lystos)['incluido'] ?? false), json_encode($row($lystos)));
+        $lystosItem = $study->items()->where('listing_id', $lystos->id)->first();
+        $this->check('el comparable de Lystos no cuenta en el valor: excluido con «Uso interno…», a la vista del equipo', $row($lystos) === [] && $lystosItem !== null
+            && ! $lystosItem->incluido && $lystosItem->motivo === 'Uso interno: Lystos no autoriza aún su uso en valoraciones para clientes', json_encode($lystosItem?->only(['incluido', 'motivo'])));
         $this->check('el duplicado se cuenta una vez (código «duplicado»)', ($row($duplicate)['codigo'] ?? null) === 'duplicado' || ($row($saved[0])['codigo'] ?? null) === 'duplicado',
             json_encode([$row($duplicate), $row($saved[0])]));
         $this->check('el cierre a mano llega al motor con su prueba', $row($closing) !== [], json_encode(array_column($v['comparables'] ?? [], 'id')));
-        $this->check('cada comparable guarda similitud y ajustes', $study->items()->count() >= 7 && $study->items()->whereNull('puntuacion')->count() === 0);
+        $this->check('cada comparable guarda similitud y ajustes', $study->items()->count() >= 7 && $study->items()->whereNull('puntuacion')->count() === 1);   // Lystos: never scored
         $sheets = collect((array) data_get($study->resultado, 'indicadores', []));
         $this->check('indicadores de mercado calculados con los comparables incluidos; los demás dicen por qué no', $sheets->where('estado', 'calculado')->isNotEmpty()
             && $sheets->where('estado', '!=', 'calculado')->every(fn (array $s): bool => filled($s['motivo'] ?? null)), json_encode($sheets->pluck('estado', 'clave')));
@@ -384,7 +396,7 @@ final class TestIntelligence extends Command
         }
         $lystos = fn (array $rows): int => collect($rows)->filter(fn (array $r): bool => str_contains(Str::lower(Str::ascii(json_encode($r, JSON_UNESCAPED_UNICODE) ?: '')), 'lystos'))->count();
         $team = StudyReport::from($russafa->fresh(), 'informe_valoracion', 'es', StudyReport::TEAM);
-        $this->check('versión del equipo: conserva el comparable de Lystos', $lystos($team->included) === 1, (string) $lystos($team->included));
+        $this->check('versión del equipo: el comparable de Lystos no cuenta (excluido del valor)', $lystos($team->included) === 0, (string) $lystos($team->included));
         foreach (['informe_valoracion', 'dosier_propietario'] as $document) {
             $client = StudyReport::from($russafa->fresh(), $document, 'es', StudyReport::THIRD_PARTY);
             $pdf = StudyPdf::render($client);
@@ -394,8 +406,8 @@ final class TestIntelligence extends Command
         }
         $offers = fn (StudyReport $r): mixed => data_get(collect((array) data_get($r->r, 'mercado.indicadores', []))->first(fn (array $i): bool => str_contains((string) $i['nombre'], 'oferta activa')), 'valor');
         $client = StudyReport::from($russafa->fresh(), 'informe_valoracion', 'es', StudyReport::THIRD_PARTY);
-        $this->check('indicadores del documento para el cliente: calculados sin el comparable de Lystos', is_numeric($offers($team)) && $offers($client) == $offers($team) - 1
-            && $client->r['mercado']['indicadores'] != $team->r['mercado']['indicadores'], json_encode(['equipo' => $offers($team), 'cliente' => $offers($client)]));
+        $this->check('indicadores: ya calculados sin el comparable de Lystos, iguales para el equipo y para el cliente', is_numeric($offers($team)) && $offers($client) == $offers($team)
+            && $client->r['mercado']['indicadores'] == $team->r['mercado']['indicadores'], json_encode(['equipo' => $offers($team), 'cliente' => $offers($client)]));
 
         $link = StudyLinks::prepare($russafa->fresh(), 'informe_valoracion', 'es', $this->analyst);
         $approved = StudyLinks::approve($link, $this->analyst, reviewed: true);
@@ -468,6 +480,9 @@ final class TestIntelligence extends Command
         $this->check('analista: ve la lista de estudios de su empresa', $list->getStatusCode() === 200 && str_contains((string) $list->getContent(), 'Carrer Ficticio de Sueca'), $this->describe($list));
         $this->check('analista: abre un estudio y la pantalla de comparables', $this->get("/admin/{$a}/inteligencia/estudios/{$sagunto->id}", $this->analyst)->getStatusCode() === 200
             && $this->get("/admin/{$a}/inteligencia/comparables", $this->analyst)->getStatusCode() === 200);
+        $file = $this->get("/admin/{$a}/properties/{$russafa->property_id}/edit", $this->analyst);
+        $this->check('analista: abre la ficha del inmueble (con su sección «Inteligencia»); no puede borrarlo', $file->getStatusCode() === 200
+            && str_contains((string) $file->getContent(), 'Inteligencia') && ! $this->analyst->can('delete', Property::query()->find($russafa->property_id)), $this->describe($file));
         $plain = array_map(fn (string $path): Response => $this->get("/admin/{$a}/inteligencia/{$path}", $this->plain), ['estudios', "estudios/{$sagunto->id}", 'comparables']);
         $this->check('sin «inteligencia.*»: ni lista, ni estudio, ni comparables', collect($plain)->every(fn (Response $r): bool => $this->denied($r)),
             implode(' | ', array_map(fn (Response $r): string => $this->describe($r), $plain)));
@@ -519,6 +534,7 @@ final class TestIntelligence extends Command
     /** A GET through the HTTP kernel as $user (null = without a session), as a real request. */
     private function get(string $uri, ?User $user): Response
     {
+        app('session.store')->flush();   // each request its own session, as two people would (Filament ties a session to one password hash)
         $user !== null ? auth()->guard('web')->setUser($user) : auth()->guard('web')->forgetUser();
         $request = Request::create($uri, 'GET', server: ['HTTP_ACCEPT_LANGUAGE' => 'es-ES']);
         $request->setUserResolver(fn ($guard = null) => auth()->guard($guard === 'sanctum' ? 'web' : $guard)->user());

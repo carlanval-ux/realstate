@@ -88,6 +88,7 @@ return [
 
     'calculo' => [
         'muestra_corta' => 'Solo hay :n comparables incluidos; hacen falta al menos :minimo.',
+        'uso_interno' => 'Uso interno: :fuente no autoriza aún su uso en valoraciones para clientes',
         'error' => 'Error al calcular: :error',
     ],
 
@@ -445,7 +446,7 @@ return [
             'otra' => 'Otra',
         ],
         'consultado_en' => 'Fecha de consulta',
-        'solo_interno' => 'Solo para uso interno: los datos de Lystos no saldrán en documentos para clientes hasta que Lystos lo autorice por escrito.',
+        'solo_interno' => 'Solo para uso interno: los datos de Lystos no cuentan en el valor de las valoraciones ni saldrán en documentos para clientes hasta que Lystos lo autorice por escrito.',
         'similitud' => 'Similitud',
         'incluido_a_mano' => 'Incluido a mano',
         'mvi' => 'Importar MVI',
