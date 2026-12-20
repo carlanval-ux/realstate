@@ -26,7 +26,7 @@ it('seeds only direct sources: Lystos as a manual app, CASAFARI discarded, provi
     expect(Source::query()->orderBy('clave')->pluck('clave')->all())
         ->toBe(['casafari', 'catastro', 'clarto', 'gva', 'idealista', 'ine', 'lystos', 'manual', 'mivau', 'mvi', 'notariado', 'registradores', 'valencia']);
 
-    foreach (['lystos', 'idealista', 'gva', 'valencia'] as $pending) {
+    foreach (['lystos', 'idealista'] as $pending) {
         $source = Source::key($pending);
         expect($source->usos['almacenar'])->toBe('pendiente')
             ->and($source->allows('almacenar'))->toBeFalse()
@@ -43,6 +43,8 @@ it('seeds only direct sources: Lystos as a manual app, CASAFARI discarded, provi
         ->and(Source::key('manual')->allows('entrenamiento'))->toBeFalse()
         ->and(Source::key('notariado')->allows('mostrar_equipo'))->toBeFalse()
         ->and(Source::key('ine')->procedencia)->toBe('oficial')
+        ->and(Source::key('gva')->allows('pdf_terceros'))->toBeTrue()          // CC BY 4.0, verified with its importer (#220)
+        ->and(Source::key('valencia')->allows('pdf_terceros'))->toBeTrue()
         ->and(Source::key('clarto')->allows('pdf_terceros'))->toBeTrue();
 });
 

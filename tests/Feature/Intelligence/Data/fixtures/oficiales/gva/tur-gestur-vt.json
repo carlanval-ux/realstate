@@ -1,0 +1,13 @@
+{
+    "success": true,
+    "result": {
+        "name": "tur-gestur-vt",
+        "license_id": "cc-by",
+        "resources": [
+            {
+                "format": "CSV",
+                "url": "https://dadesobertes.gva.es/prueba/viviendas-turisticas.csv"
+            }
+        ]
+    }
+}
