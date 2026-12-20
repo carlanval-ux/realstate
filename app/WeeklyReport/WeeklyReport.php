@@ -18,9 +18,9 @@ final class WeeklyReport extends Model
         return ['sent_at' => 'datetime'];   // week stays 'Y-m-d' text: queried by equality
     }
 
-    /** What is sent and exported: summary first, then the body. */
+    /** What is sent: (a) the summary in bullets, then (b) the development (the body), each under its heading. */
     public function fullText(): string
     {
-        return trim(__('informe.texto.resumen', [], 'es')."\n".trim((string) $this->summary)."\n\n".trim((string) $this->body));
+        return trim(__('informe.texto.resumen', [], 'es')."\n".trim((string) $this->summary)."\n\n".__('informe.texto.desarrollo', [], 'es')."\n".trim((string) $this->body));
     }
 }
