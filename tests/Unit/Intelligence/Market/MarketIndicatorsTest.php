@@ -165,10 +165,10 @@ it('sin periodo del año anterior compara con el periodo previo y lo dice', func
         ->and($ipv->notas)->toBe(['El organismo no publica el tamaño de la muestra']);
 });
 
-it('los indicadores que necesitan un histórico de altas, retiradas y cierres responden «requiere fuente»', function (string $key): void {
+it('sin histórico de altas, retiradas ni cierres, esos indicadores son «no calculable» con el motivo, sin cifra', function (string $key): void {
     $sheet = (new MarketIndicators())->compute(b3m_golden(), [], b3m_date())[$key];
 
-    expect($sheet->estado)->toBe(IndicatorSheet::NEEDS_SOURCE)->and($sheet->valor)->toBeNull()->and($sheet->motivo)->toStartWith('Requiere fuente');
+    expect($sheet->estado)->toBe(IndicatorSheet::NOT_COMPUTABLE)->and($sheet->valor)->toBeNull()->and($sheet->motivo)->not->toBeEmpty();
 })->with(['tiempo_comercializacion', 'meses_inventario', 'diferencia_oferta_cierre', 'ratio_ventas_altas']);
 
 it('es reproducible aunque cambie el orden de las muestras', function (): void {

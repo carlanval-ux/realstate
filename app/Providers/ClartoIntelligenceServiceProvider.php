@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Console\Commands\Intelligence\FindDuplicates;
 use App\Filament\Intelligence\ComparablesPage;
 use App\Filament\Intelligence\IntelligenceScreens;
 use App\Filament\Intelligence\Prompts\AiInstructionsPage;
@@ -20,6 +21,7 @@ use Filament\Navigation\NavigationGroup;
 use Filament\PanelRegistry;
 use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
+use Illuminate\Console\Application as Artisan;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
 use Liberu\Foundation\Organizations\Models\Team;
@@ -105,5 +107,13 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
         // Block 5 (documents and links):
         StudyDocuments::boot();
         // Block 6 (AI): page in PAGES; flows in App\Intelligence\Ai\AiFlows (another block adds its own with AiFlows::define(...) here).
+        // Phase 2 (#205, duplicates across sources): command and nightly matching after the own history.
+        Artisan::starting(function (Artisan $artisan): void {
+            $artisan->resolveCommands([FindDuplicates::class]);
+        });
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            $schedule->command('clarto:inteligencia-duplicados')->dailyAt('03:55')->when(fn (): bool => ClartoModules::enabled(IntelligenceAccess::MODULE))
+                ->onOneServer()->withoutOverlapping();
+        });
     }
 }

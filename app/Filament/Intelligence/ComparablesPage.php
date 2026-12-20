@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Filament\Intelligence;
 
 use App\Filament\MunicipalityField;
+use App\Intelligence\Data\Dedup\DuplicateScore;
+use App\Intelligence\Data\Dedup\PropertyLink;
+use App\Intelligence\Data\Dedup\PropertyLinks;
 use App\Intelligence\Data\Models\Listing;
 use App\Intelligence\Data\Models\Transaction;
 use App\Intelligence\Data\Providers\MviImport;
@@ -148,8 +151,11 @@ final class ComparablesPage extends Page implements HasTable
                     ->formatStateUsing(fn (?string $state): string => $state ? $t('evidencias.'.$state) : '—'),
                 TextColumn::make('procedencia')->label($t('procedencia'))->html()
                     ->state(fn (Model $r): HtmlString => new HtmlString(StudyReport::provenanceBadge((string) ($r->procedencia?->value ?? 'observado')))),
+                TextColumn::make('duplicado')->label(__('inteligencia_duplicados.columna'))->html()->wrap()
+                    ->state(fn (Model $r): HtmlString => self::duplicateState($r)),
             ])
             ->recordActions([
+                $this->duplicateAction(),
                 Action::make('borrar')->label($t('borrar'))->icon('heroicon-m-trash')->color('danger')->requiresConfirmation()
                     ->modalDescription($t('borrar_ayuda'))
                     ->visible(fn (Model $record): bool => ManualComparables::canDelete($record, auth()->user()))
@@ -163,6 +169,57 @@ final class ComparablesPage extends Page implements HasTable
             ->emptyStateHeading($offers ? $t('vacio_ofertas') : $t('vacio_cierres'))
             ->emptyStateDescription($t('vacio_manual'))
             ->defaultSort('id', 'desc');
+    }
+
+    /** «= oferta 12 (unido)» / «¿= cierre 7? (posible, 62 puntos)» for each pair of the record. */
+    private static function duplicateState(Model $record): HtmlString
+    {
+        $key = self::key($record);
+        $links = PropertyLinks::linksOf((string) Filament::getTenant()?->getKey(), $key)->where('estado', '!=', PropertyLinks::SEPARATED);
+
+        return new HtmlString($links->map(fn (PropertyLink $l): string => '<span style="color:'.($l->estado === PropertyLinks::JOINED ? '#16a34a' : '#d97706').'">'
+            .e(__('inteligencia_duplicados.'.$l->estado, ['registro' => StudyReport::comparableNames($l->other($key)), 'puntos' => $l->puntuacion])).'</span>')->implode('<br>') ?: '—');
+    }
+
+    private static function key(Model $record): string
+    {
+        return ($record instanceof Listing ? 'listing:' : 'transaction:').$record->getKey();
+    }
+
+    /**
+     * «Duplicados»: the pairs of this comparable with their score and criteria; a salesperson says «es el mismo» (joins
+     * it) or «no es el mismo» (undoes a join, discards a suggestion). Nothing is deleted: both records stay.
+     */
+    private function duplicateAction(): Action
+    {
+        $t = fn (string $key, array $r = []): string => __('inteligencia_duplicados.'.$key, $r);
+        $team = fn (): string => (string) Filament::getTenant()?->getKey();
+
+        return Action::make('duplicados')->label($t('revisar'))->icon('heroicon-m-square-2-stack')->color('gray')
+            ->modalDescription($t('ayuda'))->modalSubmitActionLabel($t('guardar'))
+            ->visible(fn (Model $record): bool => IntelligenceAccess::allows(auth()->user(), $team(), IntelligenceAccess::COMPARABLES)
+                && PropertyLinks::linksOf($team(), self::key($record))->isNotEmpty())
+            ->schema(fn (Model $record): array => [
+                Select::make('otro')->label($t('par'))->required()
+                    ->options(PropertyLinks::linksOf($team(), self::key($record))->mapWithKeys(fn (PropertyLink $l): array => [$l->other(self::key($record)) => StudyReport::comparableNames(
+                        $t($l->estado, ['registro' => $l->other(self::key($record)), 'puntos' => $l->puntuacion]).' · '.$t('origenes.'.$l->origen)
+                        .' — '.DuplicateScore::explain($l->criterios).(filled($l->motivo) ? ' — «'.$l->motivo.'»' : ''))])->all()),
+                ToggleButtons::make('decision')->label($t('decision'))->inline()->required()
+                    ->options([PropertyLinks::JOINED => $t('es_el_mismo'), PropertyLinks::SEPARATED => $t('no_es_el_mismo')]),
+                TextInput::make('motivo')->label($t('motivo'))->maxLength(255),
+            ])
+            ->action(function (array $data, Model $record) use ($t, $team): void {
+                try {
+                    $data['decision'] === PropertyLinks::JOINED
+                        ? PropertyLinks::join($team(), self::key($record), (string) $data['otro'], auth()->user(), $data['motivo'] ?? null)
+                        : PropertyLinks::separate($team(), self::key($record), (string) $data['otro'], auth()->user(), $data['motivo'] ?? null);
+                } catch (AuthorizationException|DomainException $e) {
+                    Notification::make()->danger()->title($e->getMessage())->send();
+
+                    return;
+                }
+                Notification::make()->success()->title($t($data['decision'] === PropertyLinks::JOINED ? 'unido_ok' : 'separado_ok'))->body($t('recalcular'))->send();
+            });
     }
 
     private function show(string $kind): void
@@ -247,7 +304,8 @@ final class ComparablesPage extends Page implements HasTable
             ])
             ->action(function (array $data, array $arguments, Schema $schema, Action $action) use ($kind, $team, $t): void {
                 try {
-                    ManualComparables::create(['tipo' => $kind] + self::data($data), $team(), auth()->user());
+                    $saved = ManualComparables::create(['tipo' => $kind] + self::data($data), $team(), auth()->user());
+                    rescue(fn () => PropertyLinks::refresh($team(), [self::key($saved)]), report: true);   // its duplicates show at once (#205)
                 } catch (AuthorizationException|DomainException|InvalidArgumentException $e) {
                     Notification::make()->danger()->title($e->getMessage())->send();
                     $action->halt();
