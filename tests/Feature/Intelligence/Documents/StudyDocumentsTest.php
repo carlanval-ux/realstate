@@ -393,7 +393,7 @@ it('documents the real output of the block 3 engines: valuation, comparables, ad
     expect($valuation['estado'])->toBe('calculado')
         ->and(collect($market['indicadores'])->pluck('fuente')->flatten()->unique()->sort()->values()->all())->toBe(['clarto', 'mivau'])   // found by name
         ->and($market['evolucion']['serie'])->toHaveCount(9)
-        ->and(implode(' ', $market['limitaciones']))->toContain('Tiempo de comercialización: Requiere fuente');
+        ->and(implode(' ', $market['limitaciones']))->toContain('Tiempo de comercialización (días hasta la venta): ');   // phase 2 (#206): computed or «no calculable» with its reason
 
     $eur = fn (mixed $v): string => number_format((float) $v, 0, ',', '.').' €';
     $client = StudyReport::from($study, 'informe_valoracion', 'es');   // licences of CLARTO and MIVAU allow third-party PDFs
@@ -403,7 +403,7 @@ it('documents the real output of the block 3 engines: valuation, comparables, ad
     expect($text)->toContain($eur($valuation['resultado']['valor_redondeado']))->toContain($eur($valuation['resultado']['intervalo']['inferior']))
         ->toContain($eur($valuation['resultado']['intervalo']['superior']))->toContain($eur($valuation['escenarios']['salida_aspiracional']['precio']))
         ->toContain('Precio medio (precio anunciado)')->toContain('Variación interanual · Evolución oficial')->toContain('MIVAU (valor tasado)')
-        ->toContain('Requiere fuente')->toContain('MVI – Colegio de Registradores, consulta manual')->toContain('Anuncio de portal, consulta manual')
+        ->toContain('Diferencia entre oferta y cierre: ')->toContain('MVI – Colegio de Registradores, consulta manual')->toContain('Anuncio de portal, consulta manual')
         ->toContain(__('inteligencia_informes.comparables.factores.'.$factor['factor'], [], 'es'))
         ->toContain(number_format(round($included->first()['similitud']['puntuacion']), 0, ',', '.').' %')
         ->and(count($client->included))->toBe($included->count())

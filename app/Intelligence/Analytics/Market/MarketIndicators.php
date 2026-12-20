@@ -17,14 +17,24 @@ use DateTimeImmutable;
  * Offers count only while active; a withdrawn listing is never a sale. Every exclusion is counted in the sheet's notes.
  *
  * Minimum sample: 5 for means and medians, 10 for percentiles and the distribution. Reliability by sample size:
- * alta ≥ 30, media ≥ 10, baja ≥ 5. Indicators that need a dated history of new listings, withdrawals and closings
- * (time on market, months of inventory, asking vs closing gap, sales / new listings ratio) answer «requiere fuente»
- * until that history exists: there are no paid data APIs (owner's decision), so it will come from CLARTO's own
- * history and direct sources.
+ * alta ≥ 30, media ≥ 10, baja ≥ 5.
+ *
+ * Market history (#206), on the data CLARTO has (own inventory with its events, imported stock, manual comparables,
+ * MVI witnesses and own closings; no paid data APIs, owner's decision): new listings, withdrawals, price cuts and
+ * rises of the last 12 months and month by month; time to sale, to withdrawal and age of the active offer; months of
+ * inventory and sales per new listing; and the gap between the asking and the closing price of the same home. The
+ * history counts every offer of the area (active or withdrawn) once, also those sold (the same listing seen twice is
+ * left out, not an offer and its sale). Each sheet says what it could not use and why; without enough data it is «no
+ * calculable» with the reason, never a figure. A withdrawal is never a sale. Ratios that mix offers and closings
+ * (months of inventory, sales per new listing) are «estimado» with reliability at most «baja»: CLARTO sees only part of
+ * the area's offers and sales.
  */
 final class MarketIndicators
 {
-    public const VERSION = 'mercado-1.0.0';
+    public const VERSION = 'mercado-1.1.0';
+
+    /** Months of the market history. */
+    public const HISTORY_MONTHS = 12;
 
     public const MIN_CENTRAL = 5;
 
@@ -68,10 +78,15 @@ final class MarketIndicators
             $notes[] = "{$count} {$texts[$reason]}";
         }
 
-        $dups = Duplicates::find(array_map(fn (MarketSample $s): array => [
+        $row = fn (MarketSample $s): array => [
             'id' => $s->id, 'clave' => Duplicates::key($s->grupoDedup, $s->referenciaCatastral), 'precio' => $s->precio, 'm2' => $s->superficieConstruida,
             'dormitorios' => $s->dormitorios, 'lat' => $s->lat, 'lng' => $s->lng, 'orden' => [$s->tipo === MarketSample::CLOSING ? 0 : 1, -$s->fecha->getTimestamp()],
-        ], $usable));
+        ];
+        // The history counts every offer once, sold or not: duplicates among offers only.
+        $allOffers = array_values(array_filter($usable, fn (MarketSample $s): bool => $s->tipo === MarketSample::OFFER));
+        $offerDups = Duplicates::find(array_map($row, $allOffers));
+        $history = array_values(array_filter($allOffers, fn (MarketSample $s): bool => ! isset($offerDups[$s->id])));
+        $dups = Duplicates::find(array_map($row, $usable));
         $usable = array_values(array_filter($usable, fn (MarketSample $s): bool => ! isset($dups[$s->id])));
         if ($dups !== []) {
             $notes[] = count($dups).' duplicados descartados (mismo inmueble contado una sola vez)';
@@ -94,7 +109,7 @@ final class MarketIndicators
         foreach ($this->officialSheets($official, $date) as $sheet) {
             $out[$sheet->clave] = $sheet;
         }
-        foreach ($this->needSource($date) as $sheet) {
+        foreach ((new MarketHistory())->sheets($history, $offers, $closings, $date, $notes) as $sheet) {
             $out[$sheet->clave] = $sheet;
         }
 
@@ -208,21 +223,5 @@ final class MarketIndicators
         }
 
         return $out;
-    }
-
-    /** @return list<IndicatorSheet> */
-    private function needSource(DateTimeImmutable $date): array
-    {
-        $make = fn (string $key, string $name, string $definition): IndicatorSheet => new IndicatorSheet(
-            $key, $name, $definition, 'Necesita un histórico fechado de altas, retiradas y cierres de la zona (propio o de una fuente directa), que hoy no hay.',
-            IndicatorSheet::NEEDS_SOURCE, null, null, $date->format('Y-m-d'), null, [], 0, 'insuficiente', Provenance::Observado,
-            'Requiere fuente: no hay histórico suficiente de altas, retiradas y cierres; un anuncio retirado no se puede tomar como venta');
-
-        return [
-            $make('tiempo_comercializacion', 'Tiempo de comercialización', 'Días entre la publicación de un anuncio y su venta.'),
-            $make('meses_inventario', 'Meses de inventario', 'Oferta activa entre ventas mensuales: meses que tardaría en venderse toda la oferta.'),
-            $make('diferencia_oferta_cierre', 'Diferencia entre oferta y cierre', 'Diferencia entre el precio anunciado y el de cierre de inmuebles comparables.'),
-            $make('ratio_ventas_altas', 'Ventas por nueva incorporación', 'Compraventas del periodo entre anuncios nuevos del mismo periodo.'),
-        ];
     }
 }

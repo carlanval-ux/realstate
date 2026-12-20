@@ -15,6 +15,7 @@ use App\Intelligence\Analytics\Valuation\Features;
 use App\Intelligence\Analytics\Valuation\ManualDecision;
 use App\Intelligence\Data\Contracts\ClosedTransactionSource;
 use App\Intelligence\Data\Contracts\ListingSource;
+use App\Intelligence\Data\Dedup\PropertyLinks;
 use App\Intelligence\Data\Models\Indicator;
 use App\Intelligence\Data\Models\Listing;
 use App\Intelligence\Data\Models\Study;
@@ -70,16 +71,35 @@ final class StudyCalculator
         $sales = $within(Transaction::query())->get()->filter(fn (Transaction $t): bool => MarketArea::contains($definition, $t));
         self::syncItems($study, $listings->modelKeys(), $sales->modelKeys());
 
-        $items = $study->items()->with(['listing.source', 'transaction.source'])->get();
+        // The same property or sale arriving by several ways counts once (#205): match the market's records, then
+        // every record joined to a better one of the market stays in the table, excluded with the reason.
+        $keys = [...$listings->map(fn (Listing $l): string => 'listing:'.$l->getKey()), ...$sales->map(fn (Transaction $t): string => 'transaction:'.$t->getKey())];
+        PropertyLinks::refresh($study->team_id, $keys);
+        $duplicates = PropertyLinks::duplicatesAmong($study->team_id, $keys, sameKind: $study->tipo !== 'valoracion');
+
+        $items = $study->items()->with(['listing.source', 'listing.events', 'transaction.source'])->get();
         $result = ['calculado_en' => now()->toIso8601String()];
         if ($study->tipo === 'valoracion') {
-            $result['valoracion'] = self::valuation($definition, $items);
+            // Without the records that never count in a value (Lystos), so that a property they share counts through another.
+            $valued = $items->filter(fn (StudyItem $i): bool => self::withheldFromValue($i) === null)->map(fn (StudyItem $i): string => self::comparableId($i))->values()->all();
+            $result['valoracion'] = self::valuation($definition, $items, PropertyLinks::duplicatesAmong($study->team_id, $valued));
             $included = $items->filter(fn (StudyItem $i): bool => (bool) data_get(collect($result['valoracion']['comparables'])->firstWhere('id', self::comparableId($i)), 'incluido'))->values();
         } else {
+            // A market study counts an offer and the closing of its sale apart (offer and closing figures): only the
+            // same listing or the same sale seen twice is left out.
+            foreach ($items->whereNull('user_id') as $item) {
+                $twin = $duplicates[self::comparableId($item)] ?? null;
+                $reason = $twin !== null ? Str::limit($twin['motivo'], 250) : null;
+                $item->forceFill(['incluido' => $reason === null, 'motivo' => $reason]);
+                if ($item->isDirty()) {
+                    $item->save();
+                }
+            }
             $included = $items->where('incluido', true)->values();
         }
         $simulated = $simulated || $included->contains(fn (StudyItem $i): bool => (bool) ($i->listing?->simulado ?? $i->transaction?->simulado));
-        $result['comparables'] = ['ofertas' => $listings->count(), 'cierres' => $sales->count(), 'incluidos' => $included->count()];
+        $result['comparables'] = ['ofertas' => $listings->count(), 'cierres' => $sales->count(), 'incluidos' => $included->count()]
+            + ($duplicates !== [] ? ['duplicados' => count($duplicates)] : []);
         $result['indicadores'] = self::indicators($study, $definition, $included);
         $short = true;
         if ($included->count() < self::MIN_SAMPLE) {
@@ -115,9 +135,10 @@ final class StudyCalculator
      *
      * @param  array<string, mixed>  $definition
      * @param  Collection<int, StudyItem>  $items
+     * @param  array<string, array{de: string, relacion: string, motivo: string}>  $duplicates  PropertyLinks::duplicatesAmong()
      * @return array<string, mixed>
      */
-    private static function valuation(array $definition, Collection $items): array
+    private static function valuation(array $definition, Collection $items, array $duplicates = []): array
     {
         $comparables = [];
         $decisions = [];
@@ -127,6 +148,11 @@ final class StudyCalculator
                 $restricted[$item->id] = $reason;
 
                 continue;   // a provenance not allowed for clients never counts in the figure (owner, 20/12/2026)
+            }
+            if ($item->user_id === null && isset($duplicates[self::comparableId($item)])) {
+                $restricted[$item->id] = Str::limit($duplicates[self::comparableId($item)]['motivo'], 250);
+
+                continue;   // the same property counts once (#205): its principal record is valued in its place
             }
             try {
                 $comparables[] = $item->listing ? Comparable::fromListing($item->listing) : Comparable::fromTransaction($item->transaction);
@@ -169,10 +195,23 @@ final class StudyCalculator
      */
     public static function indicators(Study $study, array $definition, Collection $included): array
     {
+        // The offer each closing was sold from (#205/#206), for the asking vs closing gap and the time on market. An
+        // offer of a provenance not allowed for clients (Lystos) is never used: the pair would carry it into a document.
+        $sold = PropertyLinks::soldOffers($study->team_id, $included->pluck('transaction_id')->filter()->map(fn ($id): int => (int) $id)->values()->all());
+        $offers = $sold === [] ? collect() : Listing::query()->with('source')->whereIn('id', array_merge(...array_values($sold)))->get()
+            ->reject(fn (Listing $l): bool => StudyReport::restrictedProvenance((new StudyItem())->setRelation('listing', $l)->setRelation('transaction', null)) !== null)
+            ->keyBy('id');
         $samples = [];
         foreach ($included as $item) {
             try {
-                $samples[] = $item->listing ? MarketSample::fromListing($item->listing) : MarketSample::fromTransaction($item->transaction);
+                if ($item->listing) {
+                    $samples[] = MarketSample::fromListing($item->listing);
+
+                    continue;
+                }
+                $offer = collect($sold[(int) $item->transaction_id] ?? [])->map(fn (int $id): ?Listing => $offers->get($id))->filter()
+                    ->sortByDesc(fn (Listing $l): string => (string) $l->publicado_en)->first();
+                $samples[] = MarketSample::fromTransaction($item->transaction, $offer);
             } catch (InvalidArgumentException) {
                 continue;
             }

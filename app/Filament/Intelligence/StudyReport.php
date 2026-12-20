@@ -283,6 +283,9 @@ final class StudyReport
             is_numeric($value) => trim($n($value).' '.$unit),
             is_array($value) && array_key_exists('ultimo', $value) => trim($n($value['ultimo']).' '.$unit).' ('.$value['periodo'].')'
                 .(is_numeric($value['variacion'] ?? null) ? ' · '.self::percent($value['variacion'], true) : ''),
+            is_array($value) && isset($value['meses']) && is_array($value['meses']) && $value['meses'] !== [] => __('inteligencia_duplicados.historico', [
+                'altas' => array_sum(array_column($value['meses'], 'altas')), 'retiradas' => array_sum(array_column($value['meses'], 'retiradas')),
+                'activos' => (int) (end($value['meses'])['activos'] ?? 0), 'meses' => count($value['meses'])]),
             is_array($value) && isset($value['p50']) => implode(' · ', array_map(fn (string $k, mixed $x): string => strtoupper($k).' '.$n($x), array_keys($value), $value)).' '.$unit,
             default => '—',
         };

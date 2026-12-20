@@ -11,6 +11,7 @@ use App\Intelligence\Data\Contracts\DataProvider;
 use App\Intelligence\Data\Contracts\ListingSource;
 use App\Intelligence\Data\Contracts\MarketQuery;
 use App\Intelligence\Data\Contracts\ProviderMode;
+use App\Intelligence\Data\Dedup\PropertyLinks;
 use App\Intelligence\Data\Models\Listing;
 use App\Intelligence\Data\Models\Study;
 use App\Intelligence\Data\Models\Transaction;
@@ -120,6 +121,7 @@ final class TestIntelligence extends Command
         $russafa = $this->russafa();
         $sagunto = $this->puertoDeSagunto();
         $this->gandia();
+        $this->alzira();
         $this->edgeCases();
         $investment = $this->investment();
         $this->validation($russafa, $investment);
@@ -280,6 +282,71 @@ final class TestIntelligence extends Command
         $study->refresh();
         $this->check('con 4 ofertas: estudio para revisar con indicadores', $study->estado === 'para_revisar'
             && collect((array) data_get($study->resultado, 'indicadores', []))->where('estado', 'calculado')->isNotEmpty(), json_encode([$study->estado, $study->faltas]));
+    }
+
+    /**
+     * 4b. Phase 2 in Alzira (#205, #206): five flats offered and later sold (manual offer + manual closing with the same
+     * cadastral reference), the first one also offered by another agency, a sixth pair whose offer is from Lystos; a
+     * market study counts each home once, pairs offers with their sales (never the Lystos one), gives the market
+     * history, and a salesperson undoes a join.
+     */
+    private function alzira(): void
+    {
+        $this->info('4b. Alzira: duplicados entre fuentes, pares oferta-cierre e histórico de la oferta');
+        $rc = fn (int $i): string => sprintf('%07dYJ2799N%04dZZ', 9990000 + $i, $i);
+        $base = fn (int $i, array $data): array => ['operacion' => 'venta', 'superficie_tipo' => 'construida', 'tipologia' => 'piso',
+            'consultado_en' => now()->toDateString(), 'codigo_postal' => '46600', 'municipio_ine' => '46017', 'municipio' => 'Alzira', 'dormitorios' => 3,
+            'referencia_catastral' => $rc($i), 'coordenadas' => (39.150 + $i / 500).', -0.435', 'superficie' => 80 + 4 * $i, ...$data];
+        $offers = [];
+        $closings = [];
+        foreach (range(1, 6) as $i) {
+            $asking = 120000 + 8000 * $i;
+            $lystos = $i === 6;
+            $offers[$i] = ManualComparables::create($base($i, ['tipo' => 'oferta', 'precio' => $asking, 'fecha' => now()->subDays(200 - 10 * $i)->toDateString(),
+                'fuente_tipo' => $lystos ? 'lystos' : 'portal', 'fuente' => $lystos ? 'Lystos (consulta manual) ficticia' : "Portal Ficticio {$this->tag}",
+                'enlace' => $lystos ? null : "https://portal.ficticio.test/alzira/{$i}"]), $this->team->id, $this->analyst);
+            $closings[$i] = ManualComparables::create($base($i, ['tipo' => 'cierre', 'evidencia' => 'escritura', 'precio' => round($asking * (1 - 0.02 * $i)),
+                'fecha' => now()->subDays(60 - 5 * $i)->toDateString(), 'fuente_tipo' => 'otra', 'fuente' => "Operación Ficticia {$this->tag}"]), $this->team->id, $this->analyst);
+        }
+        $twin = ManualComparables::create($base(1, ['tipo' => 'oferta', 'precio' => 127000, 'fecha' => now()->subDays(185)->toDateString(),
+            'fuente_tipo' => 'agencia', 'fuente' => "Agencia Ficticia de Alzira {$this->tag}"]), $this->team->id, $this->analyst);
+
+        $study = StudyFlow::start('mercado', $this->team->id, $this->analyst, null, ['ambito' => 'municipio', 'municipio_ine' => '46017', 'municipio' => 'Alzira', 'tipologia' => 'piso']);
+        StudyFlow::calculate($study, $this->analyst);
+        $study->refresh();
+        $twinItem = $study->items()->where('listing_id', $twin->id)->first();
+        $pairOf1 = $study->items()->where('listing_id', $offers[1]->id)->first();
+        $this->check('duplicados: el mismo piso anunciado por dos agencias (misma referencia catastral) queda unido y cuenta una vez, con el motivo',
+            $twinItem !== null && $pairOf1 !== null && $twinItem->incluido !== $pairOf1->incluido && str_starts_with((string) ($twinItem->incluido ? $pairOf1 : $twinItem)->motivo, 'Mismo inmueble que listing:'),
+            json_encode([$twinItem?->only(['incluido', 'motivo']), $pairOf1?->only(['incluido', 'motivo'])]));
+        $links = PropertyLinks::linksOf($this->team->id, 'listing:'.$twin->id);
+        $this->check('la unión no borra nada: los dos anuncios siguen guardados, con su fuente y la puntuación explicada',
+            Listing::query()->whereKey([$twin->id, $offers[1]->id])->count() === 2 && $links->contains(fn ($l): bool => $l->estado === PropertyLinks::JOINED
+                && collect($l->criterios)->contains('criterio', 'referencia_catastral')), json_encode($links->toArray()));
+        $this->check('oferta y su cierre (mismo piso) siguen contando cada uno en lo suyo en el estudio de mercado',
+            $study->items()->whereIn('transaction_id', collect($closings)->pluck('id'))->where('incluido', true)->count() === 6
+            && $study->items()->whereIn('listing_id', collect($offers)->pluck('id'))->where('incluido', true)->count() === 6);
+        $sheets = collect((array) data_get($study->resultado, 'indicadores', []));
+        $gap = (array) $sheets->get('diferencia_oferta_cierre', []);
+        $this->check('diferencia oferta-cierre con 5 pares del mismo inmueble (el de Lystos no entra), mediana −6 %',
+            ($gap['estado'] ?? null) === 'calculado' && ($gap['muestra'] ?? null) === 5 && abs((float) ($gap['valor'] ?? 0) + 6.0) < 0.01, json_encode($gap));
+        $time = (array) $sheets->get('tiempo_comercializacion', []);
+        $this->check('tiempo de comercialización calculado con las ventas de esos anuncios (días hasta el cierre)',
+            ($time['estado'] ?? null) === 'calculado' && (float) ($time['valor'] ?? 0) > 100, json_encode($time));
+        $this->check('histórico: altas de 12 meses calculadas; meses de inventario estimados con fiabilidad baja; ningún indicador sin dato da cifra',
+            data_get($sheets, 'altas_12m.estado') === 'calculado' && data_get($sheets, 'meses_inventario.tipo') === 'estimado'
+            && in_array(data_get($sheets, 'meses_inventario.fiabilidad'), ['baja', 'insuficiente'], true)
+            && $sheets->where('estado', '!=', 'calculado')->every(fn (array $s): bool => $s['valor'] === null && filled($s['motivo'] ?? null)),
+            json_encode($sheets->map(fn (array $s): array => [$s['estado'], $s['valor'], $s['motivo']])->only(['altas_12m', 'meses_inventario', 'bajadas_precio_12m'])));
+        $this->check('otra empresa no ve las uniones de esta', PropertyLinks::linksOf($this->otherTeam->id, 'listing:'.$twin->id)->isEmpty());
+
+        PropertyLinks::separate($this->team->id, 'listing:'.$twin->id, 'listing:'.$offers[1]->id, $this->analyst, 'Ficticio: son dos pisos distintos');
+        StudyFlow::calculate($study->fresh(), $this->analyst);
+        $this->check('deshacer la unión: los dos anuncios vuelven a contar y la unión automática no se rehace',
+            $study->items()->whereIn('listing_id', [$twin->id, $offers[1]->id])->where('incluido', true)->count() === 2
+            && PropertyLinks::linksOf($this->team->id, 'listing:'.$twin->id)->first(fn ($l): bool => $l->other('listing:'.$twin->id) === 'listing:'.$offers[1]->id)?->estado === PropertyLinks::SEPARATED);
+        $this->check('quien no tiene «inteligencia.comparables» no puede deshacer una unión',
+            $this->throws(fn () => PropertyLinks::join($this->team->id, 'listing:'.$twin->id, 'listing:'.$offers[1]->id, $this->plain), AuthorizationException::class));
     }
 
     /** 5. A source that is down and a property whose surfaces disagree. */
