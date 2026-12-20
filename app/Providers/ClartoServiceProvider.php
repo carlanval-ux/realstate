@@ -52,7 +52,9 @@ final class ClartoServiceProvider extends ServiceProvider
         $addServiceProviders = function (\Filament\PanelRegistry $registry): void {
             foreach ($registry->all() as $panel) {
                 if ($panel->getId() === 'admin' && ! in_array(\App\Filament\Pages\ServiceProviders::class, $panel->getPages(), true)) {
-                    $panel->pages([\App\Filament\Pages\ServiceProviders::class]);
+                    $panel->pages([\App\Filament\Pages\ServiceProviders::class])
+                        // Screens that only asked for panel access now ask for their permission or the company's administration.
+                        ->middleware([\App\Http\Middleware\AdminScreenFence::class], isPersistent: true);
                 }
             }
             [, $name] = app(\Livewire\Finder\Finder::class)->parseNamespaceAndName(\App\Filament\Pages\ServiceProviders::class);
@@ -199,6 +201,7 @@ final class ClartoServiceProvider extends ServiceProvider
 
         // Technical menu entries are listed only for super administrators.
         \Filament\Support\Facades\FilamentView::registerRenderHook(\Filament\View\PanelsRenderHook::HEAD_END, fn (): string => \App\Filament\ClartoNavigation::technicalNavigationCss());
+        \Filament\Support\Facades\FilamentView::registerRenderHook(\Filament\View\PanelsRenderHook::HEAD_END, fn (): string => \App\Http\Middleware\AdminScreenFence::navigationCss());
 
         // The overview's «setup» button (real-estate-application Dashboard) has a literal English label: translate it
         // through lang/*.json («Installation settings», «Set up platform») without touching the module.

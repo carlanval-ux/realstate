@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament;
 
 use App\Filament\Pages\UserManual;
+use App\Http\Middleware\AdminScreenFence;
 use Filament\Facades\Filament;
 use Filament\GlobalSearch\GlobalSearchResult;
 use Filament\GlobalSearch\GlobalSearchResults;
@@ -18,7 +19,13 @@ final class ManualGlobalSearchProvider extends DefaultGlobalSearchProvider
 {
     public function getResults(string $query): ?GlobalSearchResults
     {
-        $results = parent::getResults($query) ?? GlobalSearchResults::make();
+        $results = GlobalSearchResults::make();
+        foreach ((parent::getResults($query) ?? GlobalSearchResults::make())->getCategories() as $name => $found) {
+            $found = collect($found)->filter(fn (GlobalSearchResult $result): bool => AdminScreenFence::allowsUrl($result->url));
+            if ($found->isNotEmpty()) {
+                $results->category($name, $found); // never a record of a screen the user may not open
+            }
+        }
         $manual = self::manualPage();
         if ($manual === null) {
             return $results;
