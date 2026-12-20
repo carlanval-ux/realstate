@@ -9,6 +9,7 @@ use App\Ai\AiUnavailable;
 use App\Communications\Communications;
 use App\Filament\Pages\WeeklyReportPage;
 use App\Filament\Pages\WeeklyUpdateForm;
+use App\Models\AiSetting;
 use App\Models\ImprovementRequest;
 use App\Models\User;
 use App\Modules\ClartoModules;
@@ -50,7 +51,27 @@ final class WeeklyReports
         You receive JSON {"summary": "...", "body": "..."}. Answer ONLY with that JSON, same two keys, each text translated.
         Keep every line break and every line's marker exactly as it is: lines starting with "## ", "- " or "1. ", and lines
         in capital letters stay in capital letters. Keep people's and companies' names, addresses, amounts, dates and
-        references unchanged. Do not add, remove or summarise anything.
+        references unchanged. Keep every token in double square brackets, such as [[P1]] (a person) or [[D2]] (a contact
+        detail), exactly as it is. Do not add, remove or summarise anything.
+        TXT;
+
+    /** Seconds the report's AI may take (generation or translation): one attempt, the page is waiting. */
+    public const AI_TIMEOUT = 60;
+
+    /** A person's label in what the AI reads and writes: «Socio A» (a partner who sent), «Persona B» (anyone else). */
+    private const LABEL = '/(?<!\pL)(?i:socio|persona)\s+[A-Z]{1,2}(?!\pL)/u';
+
+    private const REPORT_AI = <<<'TXT'
+        Eres el redactor del informe semanal interno de los socios de una inmobiliaria. Recibes las novedades que ha enviado cada socio esta semana. Cada socio aparece con una etiqueta («Socio A», «Socio B»…) y su área; las demás personas, como «Persona A», «Persona B»… Devuelve SOLO un objeto JSON, sin texto alrededor, con esta forma:
+        {"pendientes":[{"socio":"Socio A","texto":"…"}],"dependencias":[{"socio":"Socio A","texto":"…","de_quien":"… o null"}],"plan":[{"socio":"Socio A","texto":"…"}],"desarrollo":[{"socio":"Socio A","puntos":["…"]}]}
+        Reglas:
+        - «pendientes»: lo que sigue abierto de cada socio: lo que quedó de la semana anterior sin terminar, lo que tiene en curso (con su fecha prevista si la hay) y sus acuerdos del jueves sin hacer.
+        - «dependencias»: los bloqueos y necesidades: qué hace falta y, en «de_quien», de quién depende (tal como lo dice el socio o su etiqueta); null si no lo dice.
+        - «plan»: lo que cada socio va a hacer esta semana (sus trabajos previstos).
+        - «desarrollo»: un elemento por cada socio que ha enviado, en el mismo orden, con frases claras que expliquen cada punto de sus novedades: lo que dijo, sus aclaraciones respondidas y cómo van sus acuerdos del jueves.
+        - En «socio» va la etiqueta del socio. Para nombrar a alguien en un texto usa su etiqueta tal cual, sin artículo («Socio B lo revisa»). Nunca escribas nombres de personas que no estén en el texto. Los datos de contacto aparecen como [[D1]], [[D2]]…: si hacen falta, cópialos tal cual.
+        - Escribe en castellano, con frases breves. No añadas nada que no esté en las novedades: ni tareas, ni fechas, ni personas, ni cifras. Copia las cifras y las fechas tal como aparecen.
+        - Si un apartado no tiene nada, devuelve una lista vacía.
         TXT;
 
     /** Monday (date) of the week that contains $at, Madrid time. */
@@ -273,30 +294,25 @@ final class WeeklyReports
     }
 
     /**
-     * The consolidated report built from the partners' updates: a 3–4 line summary to rewrite, one section per
-     * area, the decisions for Thursday and the follow-up of last week's agreements. The coordinator edits it.
+     * The consolidated report built by rules from the partners' updates, in two parts the coordinator edits:
+     * summary = (a) bullets: what is pending, dependencies and blocks (what, from whom) and what is going to be done,
+     * by partner; body = (b) development: each partner's points and answered clarifications, who has not sent, the
+     * decisions for Thursday and the follow-up of last week's agreements. aiDraft() writes the same two parts with AI.
      *
      * @return array{summary: string, body: string}
      */
     public static function draft(int|string $teamId, CarbonInterface|string $week): array
     {
-        $week = self::week($week);
-        self::ensureRows($teamId, $week);
-        $updates = WeeklyUpdate::query()->with('user:id,name')->where('team_id', $teamId)->where('week', $week->toDateString())->orderBy('area')->orderBy('id')->get();
-        $sent = $updates->where('status', 'enviado');
-        $missing = $updates->where('status', '!=', 'enviado')->map(fn ($u) => $u->user?->name)->filter()->values();
-        $count = fn (string $section): int => $sent->sum(fn ($u) => count(array_filter((array) ($u->content[$section] ?? []), fn ($i) => filled(implode('', array_map('strval', (array) $i))))));
-        $agreements = self::agreementsToFollow($teamId, $week);
+        $r = self::reportData($teamId, $week);
+        $items = fn (string ...$sections): array => $r['sent']->flatMap(fn (WeeklyUpdate $u) => collect($sections)
+            ->flatMap(fn (string $s) => WeeklyUpdate::items((array) $u->content, $s, 'es'))->map(fn (string $line) => '- '.self::who($u).': '.$line))->values()->all();
+        $open = $r['agreements']->where('status', '!=', 'hecho')->map(fn (WeeklyAgreement $a) => '- '.self::t('texto.acuerdo', ['acuerdo' => self::agreementLine($a)]))->values()->all();
+        $summary = self::bullets($r, ['pendientes' => [...$items('pendientes', 'en_curso'), ...$open], 'dependencias' => $items('bloqueos'), 'plan' => $items('previstos')]);
 
-        $summary = [self::t('borrador.enviaron', ['n' => $sent->count(), 'total' => $updates->count()]).($missing->isNotEmpty() ? ' '.self::t('borrador.faltan', ['nombres' => $missing->implode(', ')]) : '')];
-        $summary[] = self::t('borrador.cifras', ['previstos' => $count('previstos'), 'curso' => $count('en_curso'), 'bloqueos' => $count('bloqueos'), 'decisiones' => $count('decisiones')]);
-        $summary[] = self::t('borrador.acuerdos', ['hechos' => $agreements->where('status', 'hecho')->count(), 'total' => $agreements->count()]);
-        $summary[] = self::t('borrador.reescribe');
-
-        $body = [mb_strtoupper(self::t('texto.areas'))];
-        foreach ($sent as $u) {
+        $body = [];
+        foreach ($r['sent'] as $u) {
             $body[] = '';
-            $body[] = '## '.($u->area ?: self::t('texto.sin_area')).' — '.($u->user?->name ?? '');
+            $body[] = '## '.self::who($u);
             $body[] = WeeklyUpdate::text((array) $u->content, withEmpty: false, locale: 'es') ?: '- '.self::t('texto.nada');
             foreach ((array) $u->clarifications as $c) {
                 if (filled($c['answer'] ?? null)) {
@@ -304,6 +320,280 @@ final class WeeklyReports
                 }
             }
         }
+
+        return ['summary' => $summary, 'body' => trim(implode("\n", [...$body, ...self::tail($r)]))];
+    }
+
+    /**
+     * The same two parts written by the AI of «Ajustes de IA» (the writing model, never the paid fallback, one attempt
+     * of AI_TIMEOUT seconds), from the sent updates without names, e-mails or phone numbers. Its answer is used only
+     * when validAiReport() accepts it (nothing invented); otherwise, or with no AI, draft() and why.
+     *
+     * @return array{summary: string, body: string, ia: bool, motivo: ?string} motivo: sin_ia | nadie | fallo | invalida
+     */
+    public static function aiDraft(int|string $teamId, CarbonInterface|string $week): array
+    {
+        $rules = fn (string $why): array => self::draft($teamId, $week) + ['ia' => false, 'motivo' => $why];
+        if (! self::aiAvailable()) {
+            return $rules('sin_ia');
+        }
+        $r = self::reportData($teamId, $week);
+        if ($r['sent']->isEmpty()) {
+            return $rules('nadie');
+        }
+        [$source, $labels, $sent, $kept] = self::aiSource($teamId, $r);
+        try {
+            $reply = AiClient::forReading()->complete('writing', self::REPORT_AI, $source, paidFallback: false, timeout: self::AI_TIMEOUT)['content'];
+        } catch (AiUnavailable) {
+            return $rules('fallo');   // quota, timeout, no answer: the rules
+        } catch (Throwable $e) {
+            report($e);
+
+            return $rules('fallo');
+        }
+        $data = self::validAiReport($reply, $source, array_keys($labels), array_keys($sent));
+        if ($data === null) {
+            return $rules('invalida');
+        }
+        $name = fn (string $text): string => strtr((string) preg_replace_callback(self::LABEL, fn (array $m): string => $labels[self::label($m[0])] ?? $m[0], $text), $kept);
+        $who = fn (array $item): string => '- '.self::who($sent[$item['socio']]).': ';
+        $summary = self::bullets($r, [
+            'pendientes' => array_map(fn (array $i) => $who($i).$name($i['texto']), $data['pendientes']),
+            'dependencias' => array_map(fn (array $i) => $who($i).$name($i['texto']).(filled($i['de_quien']) ? ' → '.self::t('texto.de_quien', ['quien' => $name($i['de_quien'])]) : ''), $data['dependencias']),
+            'plan' => array_map(fn (array $i) => $who($i).$name($i['texto']), $data['plan']),
+        ]);
+        $body = [];
+        foreach ($data['desarrollo'] as $d) {
+            $body[] = '';
+            $body[] = '## '.self::who($sent[$d['socio']]);
+            foreach ($d['puntos'] as $point) {
+                $body[] = '- '.$name($point);
+            }
+        }
+
+        return ['summary' => $summary, 'body' => trim(implode("\n", [...$body, ...self::tail($r)])), 'ia' => true, 'motivo' => null];
+    }
+
+    /** The report's AI and the PDF translation: the writing model of «Ajustes de IA» with its key (no switch of its own). */
+    public static function aiAvailable(): bool
+    {
+        $s = AiSetting::query()->first() ?? AiSetting::defaults();
+
+        return filled($s->apiKey()) && filled($s->writing_model);
+    }
+
+    /**
+     * What the AI reads: each sent update, its answered clarifications and its Thursday agreements, with the partners
+     * as «Socio A»… and everybody else in the company as «Persona A»…, e-mails and phone numbers as «[[D1]]»… (mask()).
+     *
+     * @param  array{updates: \Illuminate\Support\Collection<int, WeeklyUpdate>, sent: \Illuminate\Support\Collection<int, WeeklyUpdate>, missing: \Illuminate\Support\Collection<int, string>, agreements: Collection<int, WeeklyAgreement>}  $r
+     * @return array{0: string, 1: array<string, string>, 2: array<string, WeeklyUpdate>, 3: array<string, string>} the text, label => name, sent label => update, token => e-mail or phone
+     */
+    private static function aiSource(int|string $teamId, array $r): array
+    {
+        $labels = [];
+        $sent = [];
+        $byUser = [];
+        foreach ($r['sent']->values() as $i => $u) {
+            $label = 'Socio '.self::letters($i);
+            $sent[$label] = $u;
+            $labels[$label] = (string) ($u->user?->name ?? '');
+            $byUser[(int) $u->user_id] = $label;
+        }
+        foreach (array_values(array_diff_key(self::members($teamId), $byUser)) as $i => $name) {
+            $labels['Persona '.self::letters($i)] = $name;
+        }
+
+        $out = [self::t('texto.titulo', ['semana' => self::date($r['week'])]), self::t('borrador.enviaron', ['n' => $r['sent']->count(), 'total' => $r['updates']->count()])];
+        foreach ($sent as $label => $u) {
+            $out[] = '';
+            $out[] = '### '.$label.' · '.self::t('campo.area').': '.($u->area ?: self::t('texto.sin_area'));
+            $out[] = WeeklyUpdate::text((array) $u->content, withEmpty: false, locale: 'es');
+            $answers = collect((array) $u->clarifications)->filter(fn ($c) => filled($c['answer'] ?? null));
+            if ($answers->isNotEmpty()) {
+                $out[] = self::t('texto.aclaraciones').':';
+                $answers->each(function ($c) use (&$out): void {
+                    $out[] = '- '.self::t('texto.aclaracion', ['punto' => $c['point'] ?? '', 'respuesta' => $c['answer']]);
+                });
+            }
+            $mine = $r['agreements']->where('user_id', $u->user_id);
+            if ($mine->isNotEmpty()) {
+                $out[] = self::t('texto.sus_acuerdos').':';
+                $mine->each(function (WeeklyAgreement $a) use (&$out): void {
+                    $out[] = '- '.self::agreementLine($a, withWho: false);
+                });
+            }
+        }
+
+        $kept = [];
+        $source = self::mask(implode("\n", $out), $labels, $kept);
+
+        return [$source, $labels, $sent, $kept];
+    }
+
+    /**
+     * $text without personal data for the AI: each person's full name (any case) and first name (capitalised, when only
+     * one person has it) becomes their label (label => name); e-mails and phone numbers become «[[Dn]]», kept in $kept
+     * (token => original) to put them back in what the AI returns.
+     *
+     * @param  array<string, string>  $labels
+     * @param  array<string, string>  $kept
+     */
+    private static function mask(string $text, array $labels, array &$kept = []): string
+    {
+        $text = (string) preg_replace_callback('/[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<![\w.,])\+?\d(?:[ -]?\d){8,}(?![\w.,])/u', function (array $m) use (&$kept): string {
+            $token = array_search($m[0], $kept, true) ?: '[[D'.(count($kept) + 1).']]';
+            $kept[$token] = $m[0];
+
+            return $token;
+        }, $text);
+        $full = collect($labels)->map(fn (string $n): string => trim($n))->filter(fn (string $n): bool => mb_strlen($n) >= 3);
+        $first = $full->map(fn (string $n): string => (string) Str::before($n, ' '))->filter(fn (string $f): bool => mb_strlen($f) >= 3);
+        $first = $first->reject(fn (string $f): bool => $first->filter(fn (string $g): bool => mb_strtolower($g) === mb_strtolower($f))->count() > 1 || $full->contains($f));
+        $patterns = [...$full->map(fn (string $n, string $l): array => [$n, 'iu', $l])->values(), ...$first->map(fn (string $f, string $l): array => [$f, 'u', $l])->values()];
+        usort($patterns, fn (array $a, array $b): int => mb_strlen($b[0]) <=> mb_strlen($a[0]));   // «Ana Ficticia» before «Ana»
+        foreach ($patterns as [$name, $flags, $label]) {
+            $text = (string) preg_replace('/(?<!\pL)'.preg_quote($name, '/').'(?!\pL)/'.$flags, $label, $text);
+        }
+
+        return $text;
+    }
+
+    /**
+     * The AI's report, accepted only with the expected shape, every partner who sent developed once, sensible lengths,
+     * no unknown person, and no figure or date that is not in what it was given (nothing invented). Labels come back
+     * as written in $labels.
+     *
+     * @param  list<string>  $labels  every label the AI was given
+     * @param  list<string>  $sent  the labels of the partners who sent
+     * @return array{pendientes: list<array{socio: string, texto: string}>, dependencias: list<array{socio: string, texto: string, de_quien: ?string}>, plan: list<array{socio: string, texto: string}>, desarrollo: list<array{socio: string, puntos: list<string>}>}|null
+     */
+    public static function validAiReport(string $reply, string $source, array $labels, array $sent): ?array
+    {
+        if (! preg_match('/\{.*\}/s', $reply, $m) || ! is_array($data = json_decode($m[0], true))) {
+            return null;
+        }
+        $text = fn ($v, int $max): bool => is_string($v) && trim($v) !== '' && mb_strlen($v) <= $max;
+        $out = [];
+        $written = [];
+        foreach (['pendientes', 'dependencias', 'plan'] as $key) {
+            $list = $data[$key] ?? [];
+            if (! is_array($list) || ! array_is_list($list) || count($list) > 80) {
+                return null;
+            }
+            $out[$key] = [];
+            foreach ($list as $item) {
+                $who = is_array($item) && is_string($item['socio'] ?? null) ? self::label($item['socio']) : '';
+                $from = $item['de_quien'] ?? null;
+                if (! in_array($who, $sent, true) || ! $text($item['texto'] ?? null, 600) || ($key === 'dependencias' && $from !== null && ! $text($from, 200))) {
+                    return null;
+                }
+                $out[$key][] = ['socio' => $who, 'texto' => trim($item['texto'])] + ($key === 'dependencias' ? ['de_quien' => $from === null ? null : trim($from)] : []);
+                $written[] = $item['texto'].' '.$from;
+            }
+        }
+        $developed = [];
+        foreach (is_array($data['desarrollo'] ?? null) && array_is_list($data['desarrollo']) ? $data['desarrollo'] : [] as $d) {
+            $who = is_array($d) && is_string($d['socio'] ?? null) ? self::label($d['socio']) : '';
+            $points = is_array($d['puntos'] ?? null) && array_is_list($d['puntos']) ? $d['puntos'] : [];
+            if (! in_array($who, $sent, true) || isset($developed[$who]) || $points === [] || count($points) > 40
+                || collect($points)->contains(fn ($p) => ! $text($p, 800))) {
+                return null;
+            }
+            $developed[$who] = array_map('trim', $points);
+            $written = [...$written, ...$points];
+        }
+        if (count($developed) !== count($sent)) {   // each one is a partner who sent, once: so all of them
+            return null;
+        }
+        $out['desarrollo'] = array_map(fn (string $who): array => ['socio' => $who, 'puntos' => $developed[$who]], $sent);
+        $all = implode("\n", $written);
+        preg_match_all(self::LABEL, $all, $mentioned);
+        if (array_diff(array_map(self::label(...), $mentioned[0]), $labels) !== [] || mb_strlen($all) > 3 * mb_strlen($source) + 1000
+            || array_diff(self::numbers($all), self::numbers($source, joined: true)) !== []) {
+            return null;
+        }
+
+        return $out;
+    }
+
+    /** @return list<string> the runs of digits in $text (no leading zeros); joined: «289.000» also as «289000» */
+    private static function numbers(string $text, bool $joined = false): array
+    {
+        preg_match_all('/\d+/', $text, $m);
+        $numbers = $m[0];
+        if ($joined && preg_match_all('/\d{1,3}(?:[.,]\d{3})+/', $text, $j)) {
+            $numbers = [...$numbers, ...array_map(fn (string $n): string => (string) preg_replace('/\D/', '', $n), $j[0])];
+        }
+
+        return array_values(array_unique(array_map(fn (string $n): string => ltrim($n, '0') ?: '0', $numbers)));
+    }
+
+    /** «socio a» → «Socio A». */
+    private static function label(string $label): string
+    {
+        return preg_match('/^\s*(socio|persona)\s+([a-z]{1,2})\s*$/iu', $label, $m) ? ucfirst(mb_strtolower($m[1])).' '.strtoupper($m[2]) : trim($label);
+    }
+
+    /** 0 → A, 25 → Z, 26 → AA… */
+    private static function letters(int $i): string
+    {
+        return ($i >= 26 ? chr(65 + intdiv($i, 26) - 1) : '').chr(65 + $i % 26);
+    }
+
+    /**
+     * @return array{updates: \Illuminate\Support\Collection<int, WeeklyUpdate>, sent: \Illuminate\Support\Collection<int, WeeklyUpdate>, missing: \Illuminate\Support\Collection<int, string>, agreements: Collection<int, WeeklyAgreement>}
+     */
+    private static function reportData(int|string $teamId, CarbonInterface|string $week): array
+    {
+        $week = self::week($week);
+        self::ensureRows($teamId, $week);
+        $updates = WeeklyUpdate::query()->with('user:id,name')->where('team_id', $teamId)->where('week', $week->toDateString())->orderBy('area')->orderBy('id')->get();
+
+        return ['week' => $week, 'updates' => $updates, 'sent' => $updates->where('status', 'enviado')->values(),
+            'missing' => $updates->where('status', '!=', 'enviado')->map(fn ($u) => $u->user?->name)->filter()->values(),
+            'agreements' => self::agreementsToFollow($teamId, $week)];
+    }
+
+    private static function who(WeeklyUpdate $u): string
+    {
+        return ($u->area ?: self::t('texto.sin_area')).' — '.($u->user?->name ?? '');
+    }
+
+    private static function agreementLine(WeeklyAgreement $a, bool $withWho = true): string
+    {
+        return $a->what.($withWho ? ' — '.($a->user?->name ?? '—') : '').($a->due_on ? ' — '.self::t('texto.para', ['fecha' => self::date($a->due_on)]) : '').' — '.self::t('acuerdo.estado.'.$a->status);
+    }
+
+    /**
+     * (a): who sent and last week's agreements, then pending, dependencies and plan, «nada» where empty.
+     *
+     * @param  array{updates: \Illuminate\Support\Collection<int, WeeklyUpdate>, missing: \Illuminate\Support\Collection<int, string>, agreements: Collection<int, WeeklyAgreement>, sent: \Illuminate\Support\Collection<int, WeeklyUpdate>}  $r
+     * @param  array<string, list<string>>  $sections  pendientes, dependencias, plan
+     */
+    private static function bullets(array $r, array $sections): string
+    {
+        $out = [self::t('borrador.enviaron', ['n' => $r['sent']->count(), 'total' => $r['updates']->count()]).($r['missing']->isNotEmpty() ? ' '.self::t('borrador.faltan', ['nombres' => $r['missing']->implode(', ')]) : ''),
+            self::t('borrador.acuerdos', ['hechos' => $r['agreements']->where('status', 'hecho')->count(), 'total' => $r['agreements']->count()])];
+        foreach ($sections as $key => $lines) {
+            $out[] = '';
+            $out[] = '## '.self::t('borrador.'.$key);
+            $out = [...$out, ...($lines === [] ? ['- '.self::t('texto.nada')] : $lines)];
+        }
+
+        return implode("\n", $out);
+    }
+
+    /**
+     * The end of (b), the same with or without AI: who has not sent, the decisions for Thursday, the agreements' follow-up.
+     *
+     * @param  array{sent: \Illuminate\Support\Collection<int, WeeklyUpdate>, missing: \Illuminate\Support\Collection<int, string>, agreements: Collection<int, WeeklyAgreement>}  $r
+     * @return list<string>
+     */
+    private static function tail(array $r): array
+    {
+        [$sent, $missing, $agreements] = [$r['sent'], $r['missing'], $r['agreements']];
+        $body = [];
         foreach ($missing as $name) {
             $body[] = '';
             $body[] = '## '.self::t('texto.sin_enviar', ['nombre' => $name]);
@@ -326,19 +616,20 @@ final class WeeklyReports
         $body[] = '';
         $body[] = mb_strtoupper(self::t('texto.seguimiento'));
         foreach ($agreements as $a) {
-            $body[] = '- '.$a->what.' — '.($a->user?->name ?? '—').($a->due_on ? ' — '.self::t('texto.para', ['fecha' => self::date($a->due_on)]) : '').' — '.self::t('acuerdo.estado.'.$a->status);
+            $body[] = '- '.self::agreementLine($a);
         }
         if ($agreements->isEmpty()) {
             $body[] = '- '.self::t('texto.sin_acuerdos');
         }
 
-        return ['summary' => implode("\n", $summary), 'body' => implode("\n", $body)];
+        return $body;
     }
 
     /**
      * The report as a CLARTO PDF in $lang (es|en|tr): saved or sent, or an unsaved automatic draft (a new WeeklyReport).
      * The report is written in Spanish: in English or Turkish its text is the AI translation, said on the first page,
-     * or the Spanish original, also said, when the AI switch is off or the translation fails. Headings, dates and notices are in $lang.
+     * or the Spanish original, also said, when there is no AI or the translation fails. Headings, dates and notices are
+     * in $lang. Two parts: (a) the summary in bullets and (b) the development (the body).
      */
     public static function pdf(WeeklyReport $report, string $lang = 'es'): string
     {
@@ -346,20 +637,20 @@ final class WeeklyReports
         $t = fn (string $key, array $replace = []): string => self::t('pdf.'.$key, $replace, $lang);
         $texts = ['summary' => trim((string) $report->summary), 'body' => trim((string) $report->body)];
         $note = null;
-        if ($lang !== 'es' && ! self::canTranslate($report->team_id)) {
-            $note = $t('ia_apagada');   // the owner's switch: with it off, nothing of the report leaves for the AI
+        if ($lang !== 'es' && ! self::canTranslate()) {
+            $note = $t('sin_ia');
         } elseif ($lang !== 'es') {
-            $translated = self::translateReport($texts, $lang);
+            $translated = self::translateReport($texts, $lang, $report->team_id);
             $note = $t($translated === null ? 'sin_traducir' : 'traducido');
             $texts = $translated ?? $texts;
         }
         $status = $report->sent_at ? $t('enviado', ['fecha' => $report->sent_at->timezone(self::TZ)->format('d/m/Y H:i')]) : $t($report->exists ? 'guardado' : 'automatico');
         $week = self::date($report->week);
         // The brand fonts have no ğ, ş or İ: a report with them is set in Helvetica throughout, not a line here and there.
-        $plain = (bool) preg_match('/[ğĞşŞİ]/u', implode(' ', [...$texts, $note, $status, $t('titulo'), $t('resumen'), $t('interno'), $t('pagina')]));
+        $plain = (bool) preg_match('/[ğĞşŞİ]/u', implode(' ', [...$texts, $note, $status, $t('titulo'), $t('resumen'), $t('desarrollo'), $t('interno'), $t('pagina')]));
         $f = $plain ? ['title' => 'bold', 'heading' => 'bold', 'text' => 'regular'] : ['title' => 'display', 'heading' => 'heading', 'text' => 'text'];
 
-        $pdf = new BrandPdf;
+        $pdf = new BrandPdf();
         [$left, $width, $bottom] = [48.0, 499.0, 770.0];
         $y = 0.0;
         $page = function () use ($pdf, $t, $f, $week, &$y): void {
@@ -396,47 +687,62 @@ final class WeeklyReports
         if ($note !== null) {
             $write($note, $f['heading'], 9.5, ReportChrome::ORANGE_TEXT, 6);
         }
-        $heading($t('resumen'));
-        $write($texts['summary'] !== '' ? $texts['summary'] : '—', $f['text'], 10, ReportChrome::NAVY);
-        foreach (preg_split('/\R/u', $texts['body']) ?: [] as $line) {
-            $line = trim($line);
-            if ($line === '') {
-                $y += 4;
-            } elseif (str_starts_with($line, '## ')) {
-                $write(substr($line, 3), $f['heading'], 11, ReportChrome::DARK, 6);
-            } elseif (preg_match('/\p{L}/u', $line) && $line === mb_strtoupper($line) && mb_strlen($line) < 90) {
-                $heading($line);
-            } else {
-                $write($line, $f['text'], 9.8, ReportChrome::NAVY, 1);
+        $lines = function (string $text) use ($write, $heading, $f, &$y): void {
+            foreach (preg_split('/\R/u', $text !== '' ? $text : '—') ?: [] as $line) {
+                $line = trim($line);
+                if ($line === '') {
+                    $y += 4;
+                } elseif (str_starts_with($line, '## ')) {
+                    $write(substr($line, 3), $f['heading'], 11, ReportChrome::DARK, 6);
+                } elseif (preg_match('/\p{L}/u', $line) && $line === mb_strtoupper($line) && mb_strlen($line) < 90) {
+                    $heading($line);
+                } else {
+                    $write($line, $f['text'], 9.8, ReportChrome::NAVY, 1);
+                }
             }
-        }
+        };
+        $heading($t('resumen'));
+        $lines($texts['summary']);
+        $heading($t('desarrollo'));
+        $lines($texts['body']);
 
         return $pdf->output($t('titulo').' · '.$week, $t('eyebrow'));
     }
 
-    /** The PDF is translated only with the weekly report's AI switch on («Pulir y ordenar con la IA gratuita»), the owner's decision. */
-    public static function canTranslate(int|string|null $teamId): bool
+    /** The PDF is translated by the report's AI (aiAvailable()): it does not depend on the WhatsApp agent's AI switch. */
+    public static function canTranslate(): bool
     {
-        return $teamId !== null && WeeklySettings::forTeam($teamId)->whatsapp_ai;
+        return self::aiAvailable();
     }
 
     /**
-     * The report's texts translated by the free AI model (one attempt, never the paid one, as the WhatsApp agent):
-     * null when the AI is not set up, fails or answers something unusable. A good translation is kept two weeks, so
-     * downloading again does not ask again while the texts stay the same.
+     * The report's texts translated by the writing model (one attempt, never the paid one, as the report's AI):
+     * null when the AI is not set up, fails or answers something unusable. The company's people go as «[[P1]]»… and
+     * e-mails and phones as «[[D1]]»… (mask()), put back afterwards; a translation that loses one is not used. A good
+     * translation is kept two weeks, so downloading again does not ask again while the texts stay the same.
      *
      * @param  array{summary: string, body: string}  $texts
      * @return array{summary: string, body: string}|null
      */
-    public static function translateReport(array $texts, string $lang): ?array
+    public static function translateReport(array $texts, string $lang, int|string|null $teamId = null): ?array
     {
         $cacheKey = 'clarto.informe-pdf.'.$lang.'.'.sha1((string) json_encode($texts));
         if (is_array($cached = Cache::get($cacheKey))) {
             return $cached;
         }
+        $people = [];
+        foreach (array_values($teamId === null ? [] : self::members($teamId)) as $i => $name) {
+            $people['[[P'.($i + 1).']]'] = $name;
+        }
+        $kept = [];
+        $masked = [];
+        foreach ($texts as $key => $text) {
+            $masked[$key] = self::mask($text, $people, $kept);   // a loop, not array_map(fn): $kept is filled by reference
+        }
+        $tokens = $people + $kept;
         try {
             $reply = AiClient::forReading()->complete('writing', sprintf(self::TRANSLATE, ['en' => 'English', 'tr' => 'Turkish'][$lang]),
-                (string) json_encode($texts, JSON_UNESCAPED_UNICODE), paidFallback: false, timeout: 60)['content'];
+                (string) json_encode($masked, JSON_UNESCAPED_UNICODE), paidFallback: false, timeout: self::AI_TIMEOUT)['content'];
         } catch (AiUnavailable) {
             return null;   // no key or model: nothing to report
         } catch (Throwable $e) {
@@ -448,12 +754,14 @@ final class WeeklyReports
             return null;
         }
         $out = [];
-        foreach ($texts as $key => $was) {
+        foreach ($masked as $key => $was) {
             $now = is_string($data[$key] ?? null) ? trim($data[$key]) : '';
-            if (($was !== '' && $now === '') || mb_strlen($now) > 3 * mb_strlen($was) + 200) {
+            preg_match_all('/\[\[[PD]\d+\]\]/', $was, $before);
+            preg_match_all('/\[\[[PD]\d+\]\]/', $now, $after);
+            if (($was !== '' && $now === '') || mb_strlen($now) > 3 * mb_strlen($was) + 200 || array_diff($before[0], $after[0]) !== [] || array_diff($after[0], array_keys($tokens)) !== []) {
                 return null;
             }
-            $out[$key] = $now;
+            $out[$key] = strtr($now, $tokens);
         }
         Cache::put($cacheKey, $out, now()->addWeeks(2));
 

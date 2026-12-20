@@ -45,7 +45,8 @@ semanal*:
 
 ## El formulario del socio
 
-Pasos, cada uno con una ayuda breve y un ejemplo:
+Pasos, cada uno en un **desplegable numerado** con una ayuda breve y un ejemplo (antes era un asistente con una barra de
+pasos que se desplazaba de lado). Se abre el primero y los que ya tienen algo; los demás se abren con un clic:
 
 0. **Pendientes de la semana anterior**: cómo va lo que quedó abierto. Encima se ve lo que tenía (sus tareas en curso
    del último envío y sus acuerdos del jueves abiertos).
@@ -125,42 +126,70 @@ idioma se elige en *Ajustes → Socios → Idioma*; si se deja vacío, es el de 
 ## Martes: consolidación
 
 Pantalla *Informe semanal de socios*: un panel común que ven todos los socios (no hay coordinador fijo; quien
-lo prepare esa semana usa estas acciones y su nombre figura en las aclaraciones que pide). Tres vistas y botones para cambiar de semana:
+lo prepare esa semana usa estas acciones y su nombre figura en las aclaraciones que pide). La cabecera cabe en una
+línea (unos 1024 px) sin barra de desplazamiento lateral: un desplegable con las tres vistas, otro *Cambiar de semana*
+(anterior, siguiente, esta semana y *Elegir una semana…* con calendario), *Descargar PDF* y un menú «⋮» con *Mis
+novedades* (si eres socio) y *Ajustes* (administradores).
 
-- **1. Envíos**: socio, área, estado (sin empezar, borrador, enviado, fuera de plazo), fecha de envío, último
-  recordatorio y aclaraciones. Acciones: *Ver*, *Recordar* (a una persona), *Reenviar el recordatorio a quien
-  falta* y *Pedir aclaración* (eliges el punto concreto y escribes la pregunta; le llega por correo y WhatsApp con
-  el enlace).
-- **2. Informe**: *Generar borrador desde las novedades* crea:
-  - resumen general (3 o 4 líneas con cifras, para reescribir);
-  - un apartado por área con lo enviado y las aclaraciones respondidas (y quién no ha enviado);
-  - la lista de decisiones para el jueves, con su propuesta;
-  - el seguimiento de los acuerdos de la semana anterior (qué, quién, para cuándo, estado), más los acuerdos más
-    antiguos que sigan abiertos.
+- **1. Envíos**: socio (con su área debajo), estado (sin empezar, borrador, enviado, fuera de plazo), fecha de envío y
+  aclaraciones. «Último recordatorio» y «WhatsApp recibidos» siguen ahí, ocultas por defecto (se muestran con el botón
+  de columnas de la tabla). Acciones de cada fila: *Ver* (icono) y, en *Más acciones*, *Recordar* (a una persona) y
+  *Pedir aclaración* (eliges el punto concreto y escribes la pregunta; le llega por correo y WhatsApp con el enlace).
+  Encima, *Reenviar el recordatorio a quien falta*.
+- **2. Informe**: dos apartados, los dos editables, que se guardan en el informe:
+  1. **Resumen: pendientes, dependencias y lo que se va a hacer**, en viñetas y socio por socio («- Área — Nombre:
+     …»): quién ha enviado y quién falta, cuántos acuerdos de la semana anterior están hechos y tres listas:
+     *Pendientes* (lo que sigue abierto, lo en curso y los acuerdos del jueves sin terminar), *Dependencias y
+     bloqueos (qué y de quién)* y *Lo que se va a hacer*.
+  2. **Desarrollo de cada punto**: un apartado por socio con lo que ha contado, las aclaraciones respondidas y sus
+     acuerdos del jueves; después quién no ha enviado, la lista de decisiones para el jueves con su propuesta y el
+     seguimiento de los acuerdos de la semana anterior (qué, quién, para cuándo, estado), más los más antiguos que
+     sigan abiertos.
 
-  Antes de generarlo, actualiza el estado de esos acuerdos en el apartado 3. Todo el texto se puede editar.
-  *Enviar a los socios* (por correo, con el informe en el propio correo, a todos los socios y,
-  si se ha elegido, a quien coordina; aviso por WhatsApp). Generar de nuevo y enviar piden confirmación.
-- **Descargar PDF** (cabecera, las tres vistas): selector Castellano / English / Türkçe (por defecto el idioma del usuario),
-  PDF con `BrandPdf` + `ReportChrome::header`; en inglés o turco, traducción con la IA gratuita (`WeeklyReports::translateReport`,
-  un intento, nunca el modelo de pago, guardada 2 semanas en caché) y aviso en el PDF, solo con el interruptor «Pulir y ordenar con la IA gratuita»
-  (`whatsapp_ai`) encendido (decisión del propietario); apagado o sin IA, original en castellano y aviso (también en el selector).
+  *Generar informe con IA* lo redacta con la IA (ver «IA»); *Generar sin IA* lo arma con reglas, a partir de las
+  propias novedades. Antes de generarlo, actualiza el estado de los acuerdos en el apartado 3. Generar de nuevo y
+  enviar piden confirmación. *Enviar a los socios* (por correo, con los dos apartados en el propio correo, a todos los
+  socios y, si se ha elegido, a quien coordina; aviso por WhatsApp).
+- **Descargar PDF** (cabecera, las tres vistas): con los dos apartados. **Por defecto en castellano**, sea cual sea el
+  idioma del perfil. El selector ofrece también English y Türkçe: traducción automática con la misma IA del informe
+  (`WeeklyReports::translateReport`, modelo de redacción de «Ajustes de IA», un intento de como mucho 60 s, nunca el
+  modelo de pago, guardada 2 semanas en caché) y aviso «traducido automáticamente» en el PDF. Ya no depende del
+  interruptor del agente de WhatsApp (`whatsapp_ai`). Sin IA configurada, o si falla, sale el original en castellano con
+  el aviso (también en el selector).
 - **3. Acuerdos del jueves**: qué, quién y para cuándo.
 
 ## IA
 
-En el informe del martes no se usa: el borrador se arma con las propias novedades y quien prepara el informe
-reescribe el resumen. (Solo la conversación por WhatsApp puede usar la IA gratuita del panel, y es opcional.) La IA local
-medida en este VPS (ver la medición de «Preguntar a CLARTO») tarda entre 24 y 94 segundos por respuesta y se inventa
-cosas; un resumen de socios mal hecho es peor que ninguno. Si más adelante hay un modelo local más rápido, se puede
-añadir un botón «Proponer resumen» que rellene solo el apartado 1.
+**Informe del martes** (*Generar informe con IA*, `WeeklyReports::aiDraft`): usa el cliente de IA del panel
+(`AiClient`) con el **modelo de redacción de «Ajustes de IA»** (hoy OpenRouter; por defecto
+`meta-llama/llama-3.3-70b-instruct:free`). Una sola petición de como mucho 60 s, **nunca el modelo de pago**. No se
+contrata ni se activa nada: si no hay clave y modelo de redacción, no se llama a nadie.
+
+- **Qué se le manda:** las novedades enviadas de esa semana, las aclaraciones respondidas y los acuerdos del jueves de
+  cada socio, con el área. **Sin nombres**: los socios que han enviado van como «Socio A», «Socio B»… y el resto del
+  equipo como «Persona A»…; correos y teléfonos se cambian por `[[D1]]`, `[[D2]]`… Al volver, el panel repone los
+  nombres y los datos. No se manda quién falta, ni las decisiones o el seguimiento, que se añaden con reglas.
+- **Qué devuelve:** un JSON con pendientes, dependencias (qué y de quién), lo que se va a hacer y el desarrollo de cada
+  socio. El panel lo comprueba: forma correcta, todos los socios que enviaron y solo ellos, ninguna etiqueta de
+  persona que no exista y **ninguna cifra o fecha que no esté en las novedades** (por ejemplo, «315.000 €» si nadie lo
+  dijo). Si algo no cuadra, se descarta entero.
+- **Si no hay IA, tarda, no hay cuota o la respuesta no cuadra**, el informe sale igual con reglas, con los mismos dos
+  apartados, y un aviso que dice por qué.
+- **Traducción del PDF:** la misma IA y la misma protección (nombres como `[[P1]]`, correos y teléfonos como
+  `[[D1]]`); si la traducción pierde o inventa una de esas marcas, se descarta.
+
+**Privacidad:** los modelos `:free` de OpenRouter pueden guardar lo que se les manda y usarlo. Por eso no van
+nombres, correos ni teléfonos, pero sí el contenido de las novedades (operaciones, importes, fechas). Si eso no es
+aceptable para alguna semana, *Generar sin IA* no manda nada fuera.
+
+La conversación por WhatsApp sigue con su propio interruptor (*Pulir y ordenar con la IA gratuita*), aparte.
 
 ## Límites conocidos
 
 - El PDF es de texto (`App\Signing\SimplePdf`, el mismo de las vistas previas de firma), con la cabecera de la
   identidad v2.0 (logotipo y filete) pero sin tablas.
 - El correo lleva el informe en el texto, no como adjunto (`Communications::send` no adjunta archivos).
-- «Generar borrador» y «Enviar a los socios» piden confirmación con el diálogo del navegador: en esta página, las
+- «Generar informe» y «Enviar a los socios» piden confirmación con el diálogo del navegador: en esta página, las
   ventanas de Filament de los botones del pie del formulario no llegan a pintarse.
 - Una semana es la que empieza el lunes (hora de Madrid).
 

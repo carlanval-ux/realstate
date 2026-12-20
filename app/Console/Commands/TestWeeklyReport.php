@@ -24,6 +24,9 @@ use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Notifications\Livewire\Notifications;
+use Filament\Notifications\Notification;
+use Filament\Notifications\NotificationMailbox;
 use Illuminate\Console\Command;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
@@ -36,6 +39,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Liberu\Foundation\ModuleManager\ModuleActivations;
 use Liberu\Foundation\Organizations\Models\Team;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Symfony\Component\Mime\Email;
 use Throwable;
@@ -68,8 +72,8 @@ final class TestWeeklyReport extends Command
     /** Body of the last page opened with get(). */
     private string $lastBody = '';
 
-    /** What the fake OpenRouter answers: the model's text, or an HTTP status; a list = one per call, in order. */
-    private string|int|array $aiReply = 500;
+    /** What the fake OpenRouter answers: the model's text, or an HTTP status; a list = one per call, in order; a closure gets the request. */
+    private string|int|array|\Closure $aiReply = 500;
 
     /** @var list<array{url: string, key: string, body: string}> every request the fake «voz» service received */
     private array $voz = [];
@@ -92,6 +96,7 @@ final class TestWeeklyReport extends Command
             if (str_starts_with($r->url(), 'https://openrouter.ai/api/v1/chat/completions')) {
                 $this->ai[] = $r->data();
                 $reply = is_array($this->aiReply) ? (array_shift($this->aiReply) ?? 500) : $this->aiReply;
+                $reply = $reply instanceof \Closure ? $reply($r->data()) : $reply;
 
                 return is_int($reply) ? Http::response(['error' => ['message' => 'Rate limit exceeded (prueba)']], $reply)
                     : Http::response(['model' => $r->data()['model'] ?? '', 'choices' => [['message' => ['content' => $reply]]]]);
@@ -224,6 +229,8 @@ final class TestWeeklyReport extends Command
         $html = $form->html();
         $this->check('formulario: los seis pasos con su ayuda y su ejemplo, y la vista previa', collect(['Pendientes de la semana anterior', 'Trabajos previstos esta semana', 'En curso', 'Bloqueos o necesidades', 'Decisiones para el jueves', 'Datos clave', 'Vista previa',
             e(__('informe.paso.bloqueos.ayuda')), e(__('informe.paso.decisiones.ejemplo')), 'Guardar borrador', 'Enviar mis novedades'])->every(fn ($s) => str_contains($html, $s)));
+        $this->check('formulario: los pasos son desplegables numerados (sin la barra de pasos que se desplaza de lado)', ! str_contains($html, 'fi-sc-wizard')
+            && str_contains($html, '0. Pendientes de la semana anterior') && str_contains($html, '5. Datos clave') && substr_count($html, 'fi-collapsible') >= 6);
         $form->set('data.previstos', [['texto' => 'Firmada la reserva ficticia del piso de prueba']])
             ->set('data.en_curso', [['texto' => 'Tasación ficticia del local', 'fecha' => '2026-12-12']])
             ->call('saveDraft');
@@ -254,6 +261,8 @@ final class TestWeeklyReport extends Command
         $html = $coord->html();
         $this->check('envíos: quién ha enviado y quién no (y fuera de plazo)', str_contains($html, 'Ana Ficticia') && str_contains($html, 'Celia Ficticia') && str_contains($html, 'Sin empezar')
             && str_contains($html, 'fuera de plazo') && substr_count($html, '>Enviado') + substr_count($html, 'Enviado <') >= 1);
+        $this->check('envíos: cabecera en desplegables (vista, semana, «⋮») y acciones de fila en «Más acciones»; columnas secundarias ocultas', str_contains($html, '1. Envíos')
+            && str_contains($html, 'Cambiar de semana') && str_contains($html, 'Descargar PDF') && substr_count($html, 'Más acciones') >= 3);
         $n = $mails()->count();
         $w = count($this->whatsapp);
         $celiaRow = WeeklyUpdate::query()->where(['team_id' => $teamId, 'week' => $week, 'user_id' => $celia->id])->firstOrFail();
@@ -308,13 +317,24 @@ final class TestWeeklyReport extends Command
             && collect($follow)->pluck('label')->contains(fn ($l) => str_contains($l, 'Acuerdo antiguo abierto')) && ! collect($follow)->pluck('label')->contains(fn ($l) => str_contains($l, 'cerrado')));
         $first = collect($follow)->search(fn ($row) => str_contains((string) $row['label'], 'Pedir tres presupuestos'));
         $follow[$first]['status'] = 'hecho';
+        $this->aiSettings(false);   // no AI set up: «Generar informe con IA» makes it with the rules and says so
+        $calls = count($this->ai);
+        $this->notices();
         $report->set('data.seguimiento', $follow)->call('generateDraft');
         $summary = (string) $report->get('data.summary');
         $body = (string) $report->get('data.body');
+        $notice = $this->notices();
         $this->check('estado de un acuerdo actualizado desde el seguimiento', WeeklyAgreement::query()->whereKey($follow[$first]['id'])->value('status') === 'hecho');
-        $this->check('borrador: resumen con cifras y quién falta', str_contains($summary, 'Han enviado sus novedades 2 de 3 socios') && str_contains($summary, 'Faltan: Celia Ficticia')
+        $this->check('sin IA configurada: sale con reglas, sin llamar a nadie, y lo avisa', count($this->ai) === $calls
+            && str_contains($notice, 'Informe generado sin IA') && str_contains($notice, 'No hay IA configurada'), $notice);
+        $this->check('borrador: resumen con quién falta y los acuerdos', str_contains($summary, 'Han enviado sus novedades 2 de 3 socios') && str_contains($summary, 'Faltan: Celia Ficticia')
             && str_contains($summary, 'Acuerdos de la semana anterior: 1 de 3 hechos'), $summary);
-        $this->check('borrador: un apartado por área con su contenido y la aclaración', str_contains($body, '## Comercial — Ana Ficticia') && str_contains($body, '## Alquileres — Bruno Ficticio')
+        $this->check('apartado (a) con reglas: pendientes, dependencias (qué y de quién) y lo que se va a hacer, por socio', str_contains($summary, "## Pendientes\n- Comercial — Ana Ficticia: Tasación ficticia del local (prevista: 12/12/2026)")
+            && str_contains($summary, '- Acuerdo del jueves: Actualizar la web ficticia — Ana Ficticia — Pendiente') && ! str_contains($summary, 'Pedir tres presupuestos')
+            && str_contains($summary, "## Dependencias y bloqueos (qué y de quién)\n- Comercial — Ana Ficticia: Nota simple ficticia → necesita: Bruno Ficticio")
+            && str_contains($summary, '## Lo que se va a hacer') && str_contains($summary, '- Alquileres — Bruno Ficticio: Renovado el contrato ficticio de alquiler')
+            && str_contains($summary, '- Comercial — Ana Ficticia: Firmada la reserva ficticia del piso de prueba'), $summary);
+        $this->check('apartado (b) con reglas: un apartado por socio con su contenido y la aclaración', str_contains($body, '## Comercial — Ana Ficticia') && str_contains($body, '## Alquileres — Bruno Ficticio')
             && str_contains($body, 'Firmada la reserva ficticia') && str_contains($body, 'Aclaración sobre «Bloqueos o necesidades: Nota simple ficticia»: Para el miércoles 9')
             && str_contains($body, 'Celia Ficticia: sin novedades enviadas'), $body);
         $this->check('borrador: decisiones para el jueves con propuesta', str_contains($body, 'DECISIONES PARA EL JUEVES') && str_contains($body, '2. Precio de salida del ático ficticio (Comercial) — propuesta: 289.000 €')
@@ -322,11 +342,13 @@ final class TestWeeklyReport extends Command
         $this->check('borrador: seguimiento de acuerdos (qué, quién, estado)', str_contains($body, 'SEGUIMIENTO DE LOS ACUERDOS DE LA SEMANA ANTERIOR')
             && str_contains($body, 'Pedir tres presupuestos ficticios de reforma — Bruno Ficticio — para el 05/12/2026 — Hecho')
             && str_contains($body, 'Actualizar la web ficticia — Ana Ficticia — Pendiente') && str_contains($body, 'Acuerdo antiguo abierto ficticio — — — En curso'), $body);
+        $this->aiReport($report, $teamId, $week, $ana);
         $report->set('data.summary', 'Semana ficticia tranquila: dos áreas al día y una decisión de precio.')->set('data.body', $body."\n\nNota añadida a mano por quien prepara el informe.")->call('save');
         $saved = WeeklyReport::query()->where(['team_id' => $teamId, 'week' => $week])->first();
         $this->check('informe editable y guardado', $saved?->summary === 'Semana ficticia tranquila: dos áreas al día y una decisión de precio.' && str_contains((string) $saved->body, 'Nota añadida a mano'));
         $pdf = $this->pdfText(WeeklyReports::pdf($saved));
-        $this->check('exportar a PDF', str_contains($pdf, '(Semana ficticia tranquila') && str_contains($pdf, '(Comercial') && str_contains($pdf, '(INFORME SEMANAL DE SOCIOS)'), $pdf);
+        $this->check('exportar a PDF, con los dos apartados', str_contains($pdf, '(Semana ficticia tranquila') && str_contains($pdf, '(Comercial') && str_contains($pdf, '(INFORME SEMANAL DE SOCIOS)')
+            && str_contains($pdf, '(1. Resumen: pendientes') && str_contains($pdf, '(2. Desarrollo de cada punto)'), $pdf);
 
         $n = $mails()->count();
         $w = count($this->whatsapp);
@@ -334,7 +356,8 @@ final class TestWeeklyReport extends Command
         $sent = $mails()->slice($n)->values();
         $this->check('enviado por correo a los socios (sin coordinador fijo, nadie más), con el informe en el texto', $sent->count() === 3
             && $sent->map($to)->sort()->values()->all() === collect([$ana, $bruno, $celia])->pluck('email')->sort()->values()->all()
-            && $sent->every(fn (Email $m) => $m->getSubject() === 'Informe semanal de socios · semana del 07/12/2026' && str_contains((string) $m->getTextBody(), 'Semana ficticia tranquila')),
+            && $sent->every(fn (Email $m) => $m->getSubject() === 'Informe semanal de socios · semana del 07/12/2026' && str_contains((string) $m->getTextBody(), "1. RESUMEN: PENDIENTES, DEPENDENCIAS Y LO QUE SE VA A HACER\nSemana ficticia tranquila")
+                && str_contains((string) $m->getTextBody(), "2. DESARROLLO DE CADA PUNTO\n## Alquileres — Bruno Ficticio")),
             json_encode($sent->map(fn (Email $m) => [$to($m), $m->getSubject()])->all()));
         $this->check('aviso por WhatsApp a los socios con número', count($this->whatsapp) === $w + 2 && str_contains((string) end($this->whatsapp)['text'], 'Ya tienes en tu correo el informe'));
         $this->check('informe marcado como enviado', WeeklyReport::query()->whereKey($saved->id)->value('status') === 'enviado');
@@ -374,7 +397,7 @@ final class TestWeeklyReport extends Command
         $this->check('WhatsApp de un socio: queda en sus novedades de la semana y el panel común lo enseña', $own !== null && $msg?->related_type === $own->getMorphClass()
             && $msg->related_id === (string) $own->getKey() && $own->whatsappMessages()->pluck('body')->all() === ['Bruno ficticio: os cuento las mejoras por aquí']);
         $stranger = $this->partnerWhatsApp($session, '34699000777@c.us', 'Hola, ¿tenéis pisos?');
-        $this->check('WhatsApp de un socio con GHL configurado: no se llama a GoHighLevel', collect(Http::recorded())->reject(fn (array $p) => str_starts_with($p[0]->url(), 'http://waha.prueba:3000/'))->isEmpty());
+        $this->check('WhatsApp de un socio con GHL configurado: no se llama a GoHighLevel', collect(Http::recorded())->reject(fn (array $p) => str_starts_with($p[0]->url(), 'http://waha.prueba:3000/') || str_starts_with($p[0]->url(), 'https://openrouter.ai/'))->isEmpty());
         $this->check('WhatsApp de quien no es socio: se guarda como recibido, sin contacto ni fuente del informe', Communication::query()->where('provider_id', $stranger['payload']['id'])
             ->where('status', 'recibido')->whereNull('party_id')->where('source', '!=', WeeklyReports::SOURCE)->exists());
         Team::query()->whereKey($teamId)->update(['created_at' => '1970-01-02 00:00:00']);   // the connector asks about the oldest company
@@ -872,6 +895,106 @@ final class TestWeeklyReport extends Command
             && WeeklyUpdate::query()->where('team_id', $teamId)->where('chat', 'like', '%OGG-FICTICIO%')->doesntExist());
     }
 
+    /**
+     * «Generar informe con IA» with the (fake) writing model: what it reads (no names, e-mails or phones), the two parts
+     * it writes with the names put back, and the rules when it invents a figure or a person, is down or is not asked.
+     */
+    private function aiReport(Testable $report, int $teamId, string $week, User $ana): void
+    {
+        $update = WeeklyUpdate::query()->where(['team_id' => $teamId, 'week' => $week, 'user_id' => $ana->id])->firstOrFail();
+        $before = (array) $update->content;
+        $update->update(['content' => ['datos' => '3 captaciones ficticias; avisar al 611 222 333 o a ana.ficticia@example.com'] + $before]);
+        $this->aiSettings(true);
+        $prompt = '';
+        $reply = function (string $extra = '') use (&$prompt): \Closure {
+            return function (array $data) use (&$prompt, $extra): string {
+                $prompt = (string) ($data['messages'][1]['content'] ?? '');
+                $label = fn (string $area): string => preg_match('/### (Socio [A-Z]+) · Área: '.$area.'/u', $prompt, $m) ? $m[1] : '?';
+                [$a, $b] = [$label('Comercial'), $label('Alquileres')];
+
+                return (string) json_encode([
+                    'pendientes' => [['socio' => $a, 'texto' => 'Tasación ficticia del local, prevista para el 12/12/2026'], ['socio' => $a, 'texto' => 'Actualizar la web ficticia (acuerdo del jueves)']],
+                    'dependencias' => [['socio' => $a, 'texto' => 'Nota simple ficticia, para el miércoles 9', 'de_quien' => $b]],
+                    'plan' => [['socio' => $a, 'texto' => 'Firmar la reserva ficticia del piso de prueba'], ['socio' => $b, 'texto' => 'Renovar el contrato ficticio de alquiler']],
+                    'desarrollo' => [
+                        ['socio' => $b, 'puntos' => ['Ha renovado el contrato ficticio de alquiler.', 'Propone cambiar de proveedor de limpieza ficticio.']],
+                        ['socio' => $a, 'puntos' => ["Necesita de {$b} la nota simple ficticia para el miércoles 9.", 'Propone 289.000 € para el ático ficticio.'.$extra, 'Para avisar: [[D1]].']],
+                    ],
+                ], JSON_UNESCAPED_UNICODE);
+            };
+        };
+        $generate = function (bool $ai = true) use ($report): array {
+            $this->notices();
+            $report->call('generateDraft', $ai);
+
+            return [(string) $report->get('data.summary'), (string) $report->get('data.body'), $this->notices()];
+        };
+
+        // The AI right: one request to the free writing model, nothing personal in it, both parts back with the names.
+        $calls = count($this->ai);
+        $this->aiReply = $reply();
+        [$summary, $body, $notice] = $generate();
+        $req = $this->ai[$calls] ?? [];
+        $this->check('IA: una sola petición, al modelo de redacción gratuito (nunca al de pago)', count($this->ai) === $calls + 1 && ($req['model'] ?? '') === 'prueba/modelo-ficticio:free', (string) count($this->ai));
+        $this->check('IA: no recibe nombres, teléfonos ni correos (etiquetas «Socio A»…, «[[D1]]»…)', $prompt !== '' && ! preg_match('/Ana|Bruno|Celia|Darío|Titular|611 222 333|example\.com/u', $prompt)
+            && str_contains($prompt, 'Socio A') && str_contains($prompt, 'Socio B') && str_contains($prompt, '[[D1]]') && str_contains($prompt, '[[D2]]')
+            && str_contains($prompt, 'Aclaraciones respondidas') && str_contains($prompt, 'Sus acuerdos del jueves'), $prompt);
+        $this->check('IA: apartado (a) en viñetas por socio, con los nombres repuestos', str_contains($summary, 'Han enviado sus novedades 2 de 3 socios. Faltan: Celia Ficticia.')
+            && str_contains($summary, "## Pendientes\n- Comercial — Ana Ficticia: Tasación ficticia del local, prevista para el 12/12/2026")
+            && str_contains($summary, '- Comercial — Ana Ficticia: Nota simple ficticia, para el miércoles 9 → necesita: Bruno Ficticio')
+            && str_contains($summary, "## Lo que se va a hacer\n- Comercial — Ana Ficticia: Firmar la reserva ficticia del piso de prueba\n- Alquileres — Bruno Ficticio: Renovar el contrato ficticio de alquiler"), $summary);
+        $this->check('IA: apartado (b) socio por socio, con el teléfono repuesto, y después decisiones y seguimiento', str_contains($body, "## Alquileres — Bruno Ficticio\n- Ha renovado el contrato ficticio de alquiler.")
+            && str_contains($body, '- Necesita de Bruno Ficticio la nota simple ficticia para el miércoles 9.') && str_contains($body, '- Para avisar: 611 222 333.')
+            && str_contains($body, 'Celia Ficticia: sin novedades enviadas') && str_contains($body, 'DECISIONES PARA EL JUEVES') && str_contains($body, 'SEGUIMIENTO DE LOS ACUERDOS'), $body);
+        $this->check('IA: lo dice el aviso', str_contains($notice, 'Informe generado con IA'), $notice);
+        $report->call('save');
+        $this->check('IA: el resultado se guarda en el informe y se puede editar', str_contains((string) WeeklyReport::query()->where(['team_id' => $teamId, 'week' => $week])->value('summary'), 'Tasación ficticia del local, prevista para el 12/12/2026'));
+
+        // The AI inventing: a figure or a person that are not in the updates → discarded, the rules, and said.
+        foreach (['una cifra' => ' Y 315.000 € de reforma.', 'una persona' => ' Lo revisa Persona Z.'] as $what => $extra) {
+            $this->aiReply = $reply($extra);
+            [$summary, , $notice] = $generate();
+            $this->check("IA que inventa {$what}: se rechaza y sale con reglas, avisando", str_contains($summary, '- Comercial — Ana Ficticia: Tasación ficticia del local (prevista: 12/12/2026)')
+                && ! str_contains($summary, 'prevista para el') && str_contains($notice, 'Informe generado sin IA') && str_contains($notice, 'no cuadraba'), $summary.' '.$notice);
+        }
+        $this->check('validación: si deja a un socio fuera o no es JSON, se rechaza', WeeklyReports::validAiReport('{"desarrollo":[{"socio":"Socio A","puntos":["x"]}]}', 'x', ['Socio A', 'Socio B'], ['Socio A', 'Socio B']) === null
+            && WeeklyReports::validAiReport('Lo siento', 'x', ['Socio A'], ['Socio A']) === null
+            && WeeklyReports::validAiReport('{"desarrollo":[{"socio":"socio a","puntos":["Hecho el 12/12"]}]}', 'Semana 12/12', ['Socio A'], ['Socio A'])['desarrollo'][0]['socio'] === 'Socio A');
+
+        // The AI down (quota): one attempt, no paid model, the rules.
+        $calls = count($this->ai);
+        $this->aiReply = 429;
+        [$summary, , $notice] = $generate();
+        $this->check('IA caída: un solo intento, sin el modelo de pago, y salen las reglas avisando', count($this->ai) === $calls + 1 && collect(array_slice($this->ai, $calls))->every(fn ($r) => ($r['model'] ?? '') === 'prueba/modelo-ficticio:free')
+            && str_contains($summary, '(prevista: 12/12/2026)') && str_contains($notice, 'no ha contestado a tiempo'), $notice);
+
+        // «Generar sin IA»: the rules, without asking the AI even when it is set up.
+        $calls = count($this->ai);
+        [$summary, , $notice] = $generate(false);
+        $this->check('«Generar sin IA»: no llama a la IA', count($this->ai) === $calls && str_contains($summary, '## Dependencias y bloqueos') && str_contains($notice, 'Informe generado sin IA') && ! str_contains($notice, 'no cuadraba'), $notice);
+
+        $update->update(['content' => $before]);
+        $this->aiReply = 500;
+        $this->aiSettings(false);
+    }
+
+    private function aiSettings(bool $on): void
+    {
+        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => $on ? 'sk-or-prueba-ficticia' : null, 'opencode_api_key' => null, 'opencode_model' => null,
+            'writing_model' => 'prueba/modelo-ficticio:free', 'paid_fallback_model' => 'prueba/modelo-de-pago', 'paid_fallback_authorized' => true])->save();
+    }
+
+    /** The Filament notifications sent since the last call (taken out of the mailbox, as Notification::assertNotified does). */
+    private function notices(): string
+    {
+        app(NotificationMailbox::class)->flush();
+        $inbox = new Notifications();
+        $inbox->mount();
+        $inbox->pullNotifications();
+
+        return (string) json_encode($inbox->notifications->map(fn (Notification $n): array => $n->toArray())->values()->all(), JSON_UNESCAPED_UNICODE);
+    }
+
     private function travel(string $madrid): void
     {
         $at = CarbonImmutable::parse($madrid, WeeklyReports::TZ);
@@ -879,37 +1002,48 @@ final class TestWeeklyReport extends Command
         CarbonImmutable::setTestNow($at);
     }
 
-    /** «Descargar PDF» in Castellano, English and Türkçe: CLARTO header, the AI translation said on it, the page's button and default language. */
+    /**
+     * «Descargar PDF» in Castellano (the default), English and Türkçe: CLARTO header, both parts, the translation by the
+     * report's AI (not the WhatsApp agent's switch, without names) said on it, the page's button.
+     */
     private function pdfDownloads(Team $team, User $ana, string $week): void
     {
         $teamId = (int) $team->id;
         $report = WeeklyReport::query()->where(['team_id' => $teamId, 'week' => $week])->firstOrFail();
-        AiSetting::current()->forceFill(['provider' => 'openrouter', 'openrouter_api_key' => 'sk-or-prueba-ficticia', 'opencode_api_key' => null, 'opencode_model' => null,
-            'writing_model' => 'prueba/modelo-ficticio:free', 'paid_fallback_model' => 'prueba/modelo-de-pago', 'paid_fallback_authorized' => true])->save();
-        WeeklySettings::forTeam($teamId)->forceFill(['whatsapp_ai' => true])->save();   // the owner's switch: translation only with it on
+        $this->aiSettings(true);
+        WeeklySettings::forTeam($teamId)->forceFill(['whatsapp_ai' => false])->save();   // the WhatsApp agent's switch has nothing to do with the PDF
+        // The fake translator: the masked texts in, «English» out that keeps every [[P1]]/[[D1]] token it was given.
+        $translate = fn (string $summary, string $lead) => function (array $data) use ($summary, $lead): string {
+            $in = (array) json_decode((string) ($data['messages'][1]['content'] ?? ''), true);
+            preg_match('/## Comercial — (\[\[P\d+\]\])/u', (string) ($in['body'] ?? ''), $ana);
+            preg_match_all('/\[\[[PD]\d+\]\]/', (string) ($in['body'] ?? ''), $all);
+
+            return "```json\n".json_encode(['summary' => $summary, 'body' => '## Comercial — '.($ana[1] ?? '?')."\n- {$lead}\n- ".implode(' ', array_unique($all[0]))], JSON_UNESCAPED_UNICODE)."\n```";
+        };
 
         $calls = count($this->ai);
-        $raw = WeeklyReports::pdf($report, 'es');
+        $raw = WeeklyReports::pdf($report);
         $es = $this->pdfText($raw);
-        $this->check('PDF en castellano: cabecera CLARTO, estado, resumen y áreas, sin IA', str_starts_with($raw, '%PDF-') && BrandPdf::countPages($raw) >= 1
+        $this->check('PDF por defecto en castellano: cabecera CLARTO, estado, los dos apartados, sin IA', str_starts_with($raw, '%PDF-') && BrandPdf::countPages($raw) >= 1
             && str_contains($es, '(INFORME SEMANAL DE SOCIOS)') && str_contains($es, '(Semana del 07/12/2026)') && str_contains($es, '(Enviado a los socios el ')
             && str_contains($es, '(Semana ficticia tranquila') && str_contains($es, '(Comercial — Ana Ficticia)') && str_contains($es, '(Documento interno de CLARTO')
-            && ! str_contains($es, 'Traducción automática') && count($this->ai) === $calls, $es);
+            && str_contains($es, '(2. Desarrollo de cada punto)') && ! str_contains($es, 'Traducción automática') && count($this->ai) === $calls, $es);
 
-        $this->aiReply = "```json\n".json_encode(['summary' => 'Quiet fictitious week: two areas up to date and one price decision.',
-            'body' => "BY AREAS\n\n## Comercial — Ana Ficticia\n- Signed the fictitious reservation"], JSON_UNESCAPED_UNICODE)."\n```";
+        $this->aiReply = $translate('Quiet fictitious week: two areas up to date and one price decision.', 'Signed the fictitious reservation');
         $en = $this->pdfText(WeeklyReports::pdf($report, 'en'));
         $req = $this->ai[$calls] ?? [];
         $prompt = json_encode($req['messages'] ?? [], JSON_UNESCAPED_UNICODE);
-        $this->check('PDF en inglés: traducido por la IA gratuita (una petición, nunca la de pago) y dicho en el PDF', count($this->ai) === $calls + 1
+        $this->check('PDF en inglés: traducido por la IA del informe (una petición, nunca la de pago) con el interruptor del WhatsApp apagado, y dicho en el PDF', count($this->ai) === $calls + 1
             && ($req['model'] ?? '') === 'prueba/modelo-ficticio:free' && str_contains($prompt, 'into English') && str_contains($prompt, 'Semana ficticia tranquila')
             && str_contains($en, '(WEEKLY PARTNERS REPORT)') && str_contains($en, '(Week of 07/12/2026)') && str_contains($en, '(Quiet fictitious week')
-            && str_contains($en, '(- Signed the fictitious reservation)') && str_contains($en, '(Automatic AI translation of the Spanish original') && ! str_contains($en, 'Semana ficticia'), $en);
+            && str_contains($en, '(2. Each point in detail)') && str_contains($en, '(- Signed the fictitious reservation)') && str_contains($en, '(Automatic AI translation of the Spanish original')
+            && ! str_contains($en, 'Semana ficticia'), $en);
+        $this->check('PDF traducido: la IA no recibe nombres (los repone después)', ! str_contains((string) $prompt, 'Ana Ficticia') && ! str_contains((string) $prompt, 'Bruno Ficticio')
+            && str_contains((string) $prompt, '[[P') && str_contains($en, '(Comercial — Ana Ficticia)') && str_contains($en, 'Bruno Ficticio'), (string) $prompt);
         WeeklyReports::pdf($report, 'en');
         $this->check('PDF en inglés otra vez: la traducción guardada, sin volver a llamar a la IA', count($this->ai) === $calls + 1);
 
-        $this->aiReply = json_encode(['summary' => 'Sakin geçen kurgusal hafta: iki alan güncel ve bir fiyat kararı.',
-            'body' => "ALANLARA GÖRE\n\n## Comercial — Ana Ficticia\n- Kurgusal rezervasyon imzalandı, İzmir'deki şube için değerlendirme"], JSON_UNESCAPED_UNICODE);
+        $this->aiReply = $translate('Sakin geçen kurgusal hafta: iki alan güncel ve bir fiyat kararı.', "Kurgusal rezervasyon imzalandı, İzmir'deki şube için değerlendirme");
         $raw = WeeklyReports::pdf($report, 'tr');
         $tr = $this->pdfText($raw);
         $this->check('PDF en turco: traducido, con ğ, ş, ı e İ (no «?») con Liberation Sans incrustada, que las tiene', str_contains($tr, '(HAFTALIK ORTAKLAR RAPORU)') && str_contains($tr, '(07/12/2026 haftası)')
@@ -924,28 +1058,28 @@ final class TestWeeklyReport extends Command
         $this->check('PDF en turco sin IA disponible: sale igual, con el original en castellano y dicho', count($this->ai) === $calls + 1
             && str_contains($tr, '(Otomatik çeviri yapılamadı') && str_contains($tr, '(Gözden geçirilmemiş otomatik taslak') && str_contains($tr, '(Han enviado sus novedades'), $tr);
 
-        // AI switch off (decision of the owner): no translation, not even the one kept in the cache; the PDF and the selector say why.
-        $this->check('selector con la IA encendida: los tres idiomas, sin avisos', WeeklyReportPage::pdfLanguages($teamId) === WeeklySettings::LANGUAGES);
-        WeeklySettings::forTeam($teamId)->forceFill(['whatsapp_ai' => false])->save();
+        // No AI set up in «Ajustes de IA»: no translation, not even the one kept in the cache; the PDF and the selector say why.
+        $this->check('selector con IA configurada: los tres idiomas, sin avisos', WeeklyReportPage::pdfLanguages() === WeeklySettings::LANGUAGES);
+        $this->aiSettings(false);
         $calls = count($this->ai);
         $en = $this->pdfText(WeeklyReports::pdf($report, 'en'));
-        $this->check('IA apagada: el PDF en inglés no llama a la IA, va en castellano y lo dice', count($this->ai) === $calls && str_contains($en, '(Semana ficticia tranquila')
-            && str_contains($en, '(Automatic translation switched off: the weekly report\'s AI switch is off.') && str_contains($en, '(WEEKLY PARTNERS REPORT)') && ! str_contains($en, 'Quiet fictitious'), $en);
+        $this->check('sin IA configurada: el PDF en inglés no llama a nadie, va en castellano y lo dice', count($this->ai) === $calls && str_contains($en, '(Semana ficticia tranquila')
+            && str_contains($en, '(Automatic translation not available: there is no AI set up in') && str_contains($en, '(WEEKLY PARTNERS REPORT)') && ! str_contains($en, 'Quiet fictitious'), $en);
         $tr = $this->pdfText(WeeklyReports::pdf($report, 'tr'));
-        $this->check('IA apagada: también en turco', count($this->ai) === $calls && str_contains($tr, '(Otomatik çeviri kapalı: haftalık raporun yapay zekâ anahtarı kapalı.') && str_contains($tr, '(Semana ficticia tranquila'), $tr);
+        $this->check('sin IA configurada: también en turco', count($this->ai) === $calls && str_contains($tr, '(Otomatik çeviri kullanılamıyor') && str_contains($tr, '(Semana ficticia tranquila'), $tr);
         app()->setLocale('es');   // the selector speaks the user's language
-        $options = WeeklyReportPage::pdfLanguages($teamId);
-        $this->check('IA apagada: en el selector, inglés y turco dicen el motivo; castellano no', $options['es'] === 'Castellano'
-            && str_contains($options['en'], 'English — traducción automática desactivada: el interruptor de IA está apagado') && str_contains($options['tr'], 'Türkçe — traducción automática desactivada'), json_encode($options, JSON_UNESCAPED_UNICODE));
-        WeeklySettings::forTeam($teamId)->forceFill(['whatsapp_ai' => true])->save();
+        $options = WeeklyReportPage::pdfLanguages();
+        $this->check('sin IA configurada: en el selector, inglés y turco dicen el motivo; castellano no', $options['es'] === 'Castellano'
+            && str_contains($options['en'], 'English — sin traducción automática: no hay IA configurada') && str_contains($options['tr'], 'Türkçe — sin traducción automática'), json_encode($options, JSON_UNESCAPED_UNICODE));
+        $this->aiSettings(true);
 
-        // The page: a header button, every view; the user's language by default; unsaved edits in «2. Informe» saved first.
+        // The page: a header button, every view; Castellano by default (whatever the profile says); unsaved edits in «2. Informe» saved first.
         $this->panel($ana, $team);
         $page = Livewire::withQueryParams(['semana' => $week])->test(WeeklyReportPage::class)->call('mountAction', 'pdf');
-        $this->check('botón «Descargar PDF»: por defecto el idioma de quien lo pulsa', $page->get('mountedActions.0.data.idioma') === 'es', json_encode($page->get('mountedActions')));
+        $this->check('botón «Descargar PDF»: por defecto en castellano', $page->get('mountedActions.0.data.idioma') === 'es', json_encode($page->get('mountedActions')));
         $ana->forceFill(['locale' => 'tr'])->saveQuietly();
         $page = Livewire::withQueryParams(['semana' => $week])->test(WeeklyReportPage::class)->call('mountAction', 'pdf');
-        $this->check('botón «Descargar PDF»: con el perfil en turco, turco', $page->get('mountedActions.0.data.idioma') === 'tr', json_encode($page->get('mountedActions')));
+        $this->check('botón «Descargar PDF»: con el perfil en turco, también castellano por defecto', $page->get('mountedActions.0.data.idioma') === 'es', json_encode($page->get('mountedActions')));
         $ana->forceFill(['locale' => 'es'])->saveQuietly();
         $page = Livewire::withQueryParams(['semana' => $week, 'vista' => 'informe'])->test(WeeklyReportPage::class)
             ->set('data.summary', 'Resumen ficticio retocado justo antes de descargar.')

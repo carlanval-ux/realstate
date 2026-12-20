@@ -11,6 +11,7 @@ use App\WeeklyReport\WeeklySettings;
 use App\WeeklyReport\WeeklyUpdate;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
@@ -128,7 +129,7 @@ final class WeeklyReportPage extends Page implements HasTable
 
         return $schema->statePath('data')->components([
             Section::make(__('informe.coord.resumen'))->description(__('informe.coord.resumen_ayuda'))->visible($informe)->schema([
-                Textarea::make('summary')->hiddenLabel()->rows(5)->maxLength(2000)->required(),
+                Textarea::make('summary')->hiddenLabel()->rows(14)->maxLength(20000)->required(),
             ]),
             Section::make(__('informe.coord.cuerpo'))->description(__('informe.coord.cuerpo_ayuda'))->visible($informe)->schema([
                 Textarea::make('body')->hiddenLabel()->rows(28)->maxLength(60000)->required(),
@@ -158,7 +159,7 @@ final class WeeklyReportPage extends Page implements HasTable
             return $schema->components([Text::make(__('informe.coord.envios_ayuda')), EmbeddedTable::make()]);
         }
         $actions = $this->vista === 'informe'
-            ? [Action::make('save')->label(__('informe.coord.guardar'))->submit('save'), $this->generateAction(), $this->sendAction()]
+            ? [Action::make('save')->label(__('informe.coord.guardar'))->submit('save'), $this->generateAction(ai: true), $this->generateAction(ai: false), $this->sendAction()]
             : [Action::make('save')->label(__('informe.coord.guardar_acuerdos'))->submit('save')];
 
         return $schema->components([
@@ -166,27 +167,41 @@ final class WeeklyReportPage extends Page implements HasTable
         ]);
     }
 
+    /**
+     * Four controls that fit one line on a ~1024 px laptop: the view and the week as drop-downs (like the e-mail inbox's
+     * «Más acciones»), «Descargar PDF», and «⋮» with «Mis novedades» and the settings.
+     */
     protected function getHeaderActions(): array
     {
         $week = CarbonImmutable::parse($this->semana);
-        $actions = [];
+        $go = fn (string $semana, ?string $vista = null): string => self::getUrl(['semana' => $semana, 'vista' => $vista ?? $this->vista]);
+        $views = [];
         foreach (self::VIEWS as $i => $view) {
-            $actions[] = Action::make('vista_'.$view)->label(($i + 1).'. '.__('informe.vista.'.$view))
-                ->color($this->vista === $view ? 'primary' : 'gray')->url(self::getUrl(['semana' => $this->semana, 'vista' => $view]));
+            $views[] = Action::make('vista_'.$view)->label(($i + 1).'. '.__('informe.vista.'.$view))->url($go($this->semana, $view))
+                ->icon($this->vista === $view ? 'heroicon-m-check' : null)->color($this->vista === $view ? 'primary' : 'gray');
         }
-        $actions[] = Action::make('anterior')->label(__('informe.coord.semana_anterior'))->icon('heroicon-m-chevron-left')->color('gray')
-            ->url(self::getUrl(['semana' => $week->subWeek()->toDateString(), 'vista' => $this->vista]));
-        $actions[] = Action::make('siguiente')->label(__('informe.coord.semana_siguiente'))->icon('heroicon-m-chevron-right')->iconPosition(IconPosition::After)->color('gray')
-            ->url(self::getUrl(['semana' => $week->addWeek()->toDateString(), 'vista' => $this->vista]));
-        $actions[] = $this->pdfAction();
-        if (WeeklyReports::isPartner(auth()->user(), $this->teamId())) {
-            $actions[] = Action::make('mias')->label(__('informe.menu.socio'))->color('gray')->url(WeeklyUpdateForm::getUrl(['semana' => $this->semana]));
-        }
-        if (WeeklyReports::canConfigure(auth()->user(), $this->teamId())) {
-            $actions[] = Action::make('ajustes')->label(__('informe.ajustes.titulo'))->icon('heroicon-m-cog-6-tooth')->color('gray')->url(WeeklyReportSettingsPage::getUrl());
-        }
+        $current = (int) array_search($this->vista, self::VIEWS, true);
 
-        return $actions;
+        return [
+            ActionGroup::make($views)->label(($current + 1).'. '.__('informe.vista.'.$this->vista))->icon('heroicon-m-chevron-down')->iconPosition(IconPosition::After)->button(),
+            ActionGroup::make([
+                Action::make('anterior')->label(__('informe.coord.semana_anterior'))->icon('heroicon-m-chevron-left')->url($go($week->subWeek()->toDateString())),
+                Action::make('siguiente')->label(__('informe.coord.semana_siguiente'))->icon('heroicon-m-chevron-right')->url($go($week->addWeek()->toDateString())),
+                Action::make('esta_semana')->label(__('informe.coord.semana_actual'))->icon('heroicon-m-calendar')->url($go(WeeklyReports::week()->toDateString()))
+                    ->visible(! $week->equalTo(WeeklyReports::week())),
+                Action::make('elegir_semana')->label(__('informe.coord.elegir_semana'))->icon('heroicon-m-calendar-days')
+                    ->modalHeading(__('informe.coord.elegir_semana'))->modalSubmitActionLabel(__('informe.coord.ir'))->modalWidth('sm')
+                    ->schema([DatePicker::make('fecha')->label(__('informe.coord.fecha_semana'))->native(false)->displayFormat('d/m/Y')->default($this->semana)->required()])
+                    ->action(fn (array $data) => $this->redirect($go(WeeklyReports::week((string) $data['fecha'])->toDateString()))),
+            ])->label(__('informe.coord.cambiar_semana'))->icon('heroicon-m-calendar-days')->color('gray')->button(),
+            $this->pdfAction(),
+            ActionGroup::make([
+                Action::make('mias')->label(__('informe.menu.socio'))->icon('heroicon-m-pencil-square')->url(WeeklyUpdateForm::getUrl(['semana' => $this->semana]))
+                    ->visible(WeeklyReports::isPartner(auth()->user(), $this->teamId())),
+                Action::make('ajustes')->label(__('informe.ajustes.titulo'))->icon('heroicon-m-cog-6-tooth')->url(WeeklyReportSettingsPage::getUrl())
+                    ->visible(WeeklyReports::canConfigure(auth()->user(), $this->teamId())),
+            ])->label(__('informe.coord.mas'))->tooltip(__('informe.coord.mas'))->color('gray'),
+        ];
     }
 
     public function table(Table $table): Table
@@ -199,9 +214,8 @@ final class WeeklyReportPage extends Page implements HasTable
             ->defaultSort('area')
             ->paginated(false)
             ->emptyStateHeading(__('informe.coord.sin_socios'))
-            ->columns([
-                TextColumn::make('user.name')->label(__('informe.campo.socio')),
-                TextColumn::make('area')->label(__('informe.campo.area'))->placeholder('—'),
+            ->columns([   // narrow enough not to scroll sideways: the area under the name, secondary columns hidden until asked for
+                TextColumn::make('user.name')->label(__('informe.campo.socio'))->description(fn (WeeklyUpdate $record) => $record->area)->wrap(),
                 TextColumn::make('status')->label(__('informe.campo.estado'))->badge()
                     ->state(fn (WeeklyUpdate $record) => __('informe.estado.'.$record->status)
                         .($record->status === 'enviado' && $record->submitted_at?->gt($deadline) ? ' · '.__('informe.estado.fuera_plazo') : ''))
@@ -209,11 +223,12 @@ final class WeeklyReportPage extends Page implements HasTable
                         'enviado' => 'success', 'borrador' => 'warning', default => 'gray'
                     }),
                 TextColumn::make('submitted_at')->label(__('informe.campo.enviado'))->dateTime('d/m/Y H:i', WeeklyReports::TZ)->placeholder('—'),
-                TextColumn::make('reminded_at')->label(__('informe.campo.recordado'))->dateTime('d/m/Y H:i', WeeklyReports::TZ)->placeholder('—'),
-                TextColumn::make('clarifications')->label(__('informe.campo.aclaraciones'))
+                TextColumn::make('clarifications')->label(__('informe.campo.aclaraciones'))->wrap()
                     ->state(fn (WeeklyUpdate $record) => count((array) $record->clarifications) === 0 ? '—'
                         : __('informe.aclaracion.cuenta', ['n' => count((array) $record->clarifications), 'p' => $record->pendingClarifications()])),
-                TextColumn::make('whatsapp')->label(__('informe.campo.whatsapp_recibidos'))
+                TextColumn::make('reminded_at')->label(__('informe.campo.recordado'))->dateTime('d/m/Y H:i', WeeklyReports::TZ)->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('whatsapp')->label(__('informe.campo.whatsapp_recibidos'))->toggleable(isToggledHiddenByDefault: true)
                     ->state(fn (WeeklyUpdate $record) => $record->whatsappMessages()->count() ?: '—'),
             ])
             ->headerActions([
@@ -221,8 +236,8 @@ final class WeeklyReportPage extends Page implements HasTable
                     ->requiresConfirmation()->modalDescription(__('informe.coord.recordar_todos_ayuda'))
                     ->action(fn () => $this->notifyResult(WeeklyReports::remind($teamId, $this->semana, by: auth()->user()))),
             ])
-            ->recordActions([
-                Action::make('ver')->label(__('informe.coord.ver'))->icon('heroicon-m-eye')->color('gray')
+            ->recordActions([   // «Ver» as an icon, the rest in one «⋮» menu (as in the e-mail inbox): no sideways scrolling
+                Action::make('ver')->label(__('informe.coord.ver'))->icon('heroicon-m-eye')->color('gray')->iconButton()->tooltip(__('informe.coord.ver'))
                     ->visible(fn (WeeklyUpdate $record) => $record->status !== 'pendiente' || $record->whatsappMessages()->isNotEmpty())
                     ->modalHeading(fn (WeeklyUpdate $record) => ($record->user?->name ?? '').' · '.($record->area ?? ''))
                     ->modalContent(fn (WeeklyUpdate $record) => new HtmlString('<div style="white-space:pre-wrap">'.e((! empty($record->chat['traducido'])
@@ -233,18 +248,20 @@ final class WeeklyReportPage extends Page implements HasTable
                         .$record->whatsappMessages()->map(fn ($m) => "\n\n".__('informe.coord.whatsapp_recibido', ['fecha' => $m->sent_at?->timezone(WeeklyReports::TZ)->format('d/m/Y H:i')])
                             ."\n".$m->body)->implode('')).'</div>'))
                     ->modalSubmitAction(false)->modalCancelActionLabel(__('Close')),
-                Action::make('recordar')->label(__('informe.coord.recordar'))->icon('heroicon-m-bell')->color('warning')
-                    ->visible(fn (WeeklyUpdate $record) => $record->status !== 'enviado')
-                    ->requiresConfirmation()->modalDescription(fn (WeeklyUpdate $record) => __('informe.coord.recordar_ayuda', ['nombre' => $record->user?->name]))
-                    ->action(fn (WeeklyUpdate $record) => $this->notifyResult(WeeklyReports::remind($teamId, $this->semana, [(int) $record->user_id], auth()->user()))),
-                Action::make('aclaracion')->label(__('informe.coord.pedir_aclaracion'))->icon('heroicon-m-question-mark-circle')
-                    ->modalHeading(fn (WeeklyUpdate $record) => __('informe.aclaracion.pedir_a', ['nombre' => $record->user?->name]))
-                    ->modalDescription(__('informe.aclaracion.pedir_ayuda'))
-                    ->schema(fn (WeeklyUpdate $record) => [
-                        Select::make('point')->label(__('informe.aclaracion.punto'))->options($record->points())->required()->default('general'),
-                        Textarea::make('question')->label(__('informe.aclaracion.pregunta'))->required()->rows(3)->maxLength(1000),
-                    ])
-                    ->action(fn (WeeklyUpdate $record, array $data) => $this->notifyResult([(int) $record->user_id => WeeklyReports::askClarification($record, (string) $data['point'], (string) $data['question'], auth()->user())])),
+                ActionGroup::make([
+                    Action::make('recordar')->label(__('informe.coord.recordar'))->icon('heroicon-m-bell')->color('warning')
+                        ->visible(fn (WeeklyUpdate $record) => $record->status !== 'enviado')
+                        ->requiresConfirmation()->modalDescription(fn (WeeklyUpdate $record) => __('informe.coord.recordar_ayuda', ['nombre' => $record->user?->name]))
+                        ->action(fn (WeeklyUpdate $record) => $this->notifyResult(WeeklyReports::remind($teamId, $this->semana, [(int) $record->user_id], auth()->user()))),
+                    Action::make('aclaracion')->label(__('informe.coord.pedir_aclaracion'))->icon('heroicon-m-question-mark-circle')
+                        ->modalHeading(fn (WeeklyUpdate $record) => __('informe.aclaracion.pedir_a', ['nombre' => $record->user?->name]))
+                        ->modalDescription(__('informe.aclaracion.pedir_ayuda'))
+                        ->schema(fn (WeeklyUpdate $record) => [
+                            Select::make('point')->label(__('informe.aclaracion.punto'))->options($record->points())->required()->default('general'),
+                            Textarea::make('question')->label(__('informe.aclaracion.pregunta'))->required()->rows(3)->maxLength(1000),
+                        ])
+                        ->action(fn (WeeklyUpdate $record, array $data) => $this->notifyResult([(int) $record->user_id => WeeklyReports::askClarification($record, (string) $data['point'], (string) $data['question'], auth()->user())])),
+                ])->label(__('informe.coord.mas'))->tooltip(__('informe.coord.mas'))->color('gray'),
             ]);
     }
 
@@ -279,17 +296,19 @@ final class WeeklyReportPage extends Page implements HasTable
         Notification::make()->title(__('informe.coord.guardado'))->success()->send();
     }
 
-    private function generateAction(): Action
+    /** «Generar informe con IA» (falls back to the rules by itself) or «Generar sin IA» (the rules only). */
+    private function generateAction(bool $ai): Action
     {
         // ponytail: browser confirm (wire:confirm), not a Filament modal: on this page (a table page that shows a form
         // in this view) footer-action modals are mounted but never drawn. Back to requiresConfirmation() once they are.
-        return Action::make('generar')->label(__('informe.coord.generar'))->icon('heroicon-m-sparkles')->color('gray')
+        return Action::make($ai ? 'generar_ia' : 'generar')->label(__($ai ? 'informe.coord.generar_ia' : 'informe.coord.generar'))
+            ->icon($ai ? 'heroicon-m-sparkles' : 'heroicon-m-list-bullet')->color($ai ? 'primary' : 'gray')
             ->extraAttributes(fn (): array => filled($this->data['body'] ?? null) ? ['wire:confirm' => __('informe.coord.generar_ayuda')] : [])
-            ->action(fn () => $this->generateDraft());
+            ->action(fn () => $this->generateDraft($ai));
     }
 
-    /** Follow-up statuses chosen first are kept (the draft reads them); summary and body are replaced. */
-    public function generateDraft(): void
+    /** Follow-up statuses chosen first are kept (the draft reads them); summary and body are replaced, then edited and saved as before. */
+    public function generateDraft(bool $ai = true): void
     {
         abort_unless(self::canAccess(), 403);
         foreach ((array) ($this->data['seguimiento'] ?? []) as $row) {
@@ -297,8 +316,14 @@ final class WeeklyReportPage extends Page implements HasTable
                 WeeklyAgreement::query()->where('team_id', $this->teamId())->whereKey($row['id'] ?? 0)->update(['status' => $row['status']]);
             }
         }
-        $this->fillForm(WeeklyReports::draft($this->teamId(), $this->semana));
-        Notification::make()->title(__('informe.coord.generado'))->body(__('informe.coord.generado_ayuda'))->success()->send();
+        $draft = $ai ? WeeklyReports::aiDraft($this->teamId(), $this->semana) : WeeklyReports::draft($this->teamId(), $this->semana) + ['ia' => false, 'motivo' => null];
+        $this->fillForm($draft);
+        $notice = Notification::make()->title(__($draft['ia'] ? 'informe.coord.generado_ia' : ($draft['motivo'] ? 'informe.coord.generado_sin_ia' : 'informe.coord.generado')));
+        if ($draft['motivo'] !== null) {
+            $notice->body(__('informe.coord.motivo.'.$draft['motivo']).' '.__('informe.coord.generado_ayuda'))->warning()->persistent()->send();
+        } else {
+            $notice->body(__('informe.coord.generado_ayuda'))->success()->send();
+        }
     }
 
     public function sendToPartners(): void
@@ -311,22 +336,21 @@ final class WeeklyReportPage extends Page implements HasTable
         }
     }
 
-    /** «Descargar PDF» in the header (every view), in Castellano, English or Türkçe: the user's language by default. */
+    /** «Descargar PDF» in the header (every view): Castellano by default; English or Türkçe translated by the report's AI. */
     private function pdfAction(): Action
     {
         return Action::make('pdf')->label(__('informe.coord.pdf'))->icon('heroicon-m-document-arrow-down')->color('gray')
             ->modalHeading(__('informe.coord.pdf'))->modalDescription(__('informe.pdf.ayuda'))->modalSubmitActionLabel(__('informe.coord.pdf'))
             ->schema([
-                Select::make('idioma')->label(__('informe.pdf.idioma'))->options(fn (): array => self::pdfLanguages($this->teamId()))->required()->selectablePlaceholder(false)
-                    ->default(fn (): string => WeeklySettings::forTeam($this->teamId())->language((int) auth()->id())),
+                Select::make('idioma')->label(__('informe.pdf.idioma'))->options(fn (): array => self::pdfLanguages())->required()->selectablePlaceholder(false)->default('es'),
             ])
             ->action(fn (array $data): StreamedResponse => $this->downloadPdf((string) $data['idioma']));
     }
 
-    /** @return array<string, string> the selector's languages; English and Turkish say why they come out in Spanish with the AI switch off */
-    public static function pdfLanguages(int|string|null $teamId): array
+    /** @return array<string, string> the selector's languages; with no AI, English and Turkish say they come out in Spanish */
+    public static function pdfLanguages(): array
     {
-        $on = WeeklyReports::canTranslate($teamId);
+        $on = WeeklyReports::canTranslate();
 
         return collect(WeeklySettings::LANGUAGES)->map(fn (string $name, string $lang): string => $lang === 'es' || $on ? $name : __('informe.pdf.opcion_sin_ia', ['idioma' => $name]))->all();
     }

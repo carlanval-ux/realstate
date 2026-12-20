@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\WeeklyReport\WeeklyChat;
 use App\WeeklyReport\WeeklyReports;
 use App\WeeklyReport\WeeklySettings;
 use App\WeeklyReport\WeeklyUpdate;
@@ -17,21 +18,19 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Components\Wizard;
-use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Url;
 
 /**
- * «Mis novedades de la semana»: the partner's guided form (five steps with help and an example, then a preview).
- * Saved as a draft at any time; «Enviar» from the preview. Clarifications asked from the shared panel are answered on top.
+ * «Mis novedades de la semana»: the partner's guided form (six steps 0–5 as drop-down sections with help and an example,
+ * then a preview). Saved as a draft at any time; «Enviar» at the foot. Clarifications asked from the shared panel are answered on top.
  */
 final class WeeklyUpdateForm extends Page
 {
@@ -96,11 +95,14 @@ final class WeeklyUpdateForm extends Page
     public function form(Schema $schema): Schema
     {
         $people = array_values(WeeklyReports::members(Filament::getTenant()?->getKey()));
-        $step = fn (string $key, array $fields) => Step::make(__("informe.paso.{$key}.titulo"))->description(__("informe.paso.{$key}.corto"))->schema([
-            Text::make(__("informe.paso.{$key}.ayuda")),
-            Text::make(new HtmlString('<em>'.e(__('informe.ejemplo')).':</em> '.e(__("informe.paso.{$key}.ejemplo"))))->color('gray'),
-            ...$fields,
-        ]);
+        $saved = (array) $this->update()->content;
+        // The steps as drop-down sections (no step bar scrolling sideways): the first and those already filled open.
+        $step = fn (string $key, array $fields) => Section::make((array_search($key, WeeklyChat::STEPS, true)).'. '.__("informe.paso.{$key}.titulo"))
+            ->description(__("informe.paso.{$key}.corto"))->collapsible()->collapsed($key !== 'pendientes' && blank($saved[$key] ?? null))->schema([
+                Text::make(__("informe.paso.{$key}.ayuda")),
+                Text::make(new HtmlString('<em>'.e(__('informe.ejemplo')).':</em> '.e(__("informe.paso.{$key}.ejemplo"))))->color('gray'),
+                ...$fields,
+            ]);
         $list = fn (string $name, array $fields, int $columns = 1) => Repeater::make($name)->hiddenLabel()->schema($fields)->columns($columns)->defaultItems(0)
             ->addActionLabel(__('informe.anadir'))->reorderable(false)->maxItems(30);
 
@@ -114,41 +116,40 @@ final class WeeklyUpdateForm extends Page
                         Textarea::make('answer')->label(__('informe.aclaracion.respuesta'))->rows(2)->maxLength(2000),
                     ]),
                 ]),
-            Wizard::make([
-                $step('pendientes', [
-                    Text::make(fn () => new HtmlString('<strong>'.e(__('informe.paso.pendientes.tenias')).'</strong> '
-                        .e(implode(' · ', WeeklyReports::previousPending(Filament::getTenant()?->getKey(), (int) auth()->id(), $this->semana)))))
-                        ->visible(fn (): bool => WeeklyReports::previousPending(Filament::getTenant()?->getKey(), (int) auth()->id(), $this->semana) !== []),
-                    $list('pendientes', [TextInput::make('texto')->hiddenLabel()->maxLength(500)]),
-                ]),
-                $step('previstos', [$list('previstos', [TextInput::make('texto')->hiddenLabel()->maxLength(500)])]),
-                $step('en_curso', [$list('en_curso', [
-                    TextInput::make('texto')->label(__('informe.campo.que'))->maxLength(500)->columnSpan(2),
-                    DatePicker::make('fecha')->label(__('informe.campo.fecha_prevista'))->native(false)->displayFormat('d/m/Y'),
-                ], 3)]),
-                $step('bloqueos', [$list('bloqueos', [
-                    TextInput::make('que')->label(__('informe.campo.que_necesitas'))->maxLength(500)->columnSpan(2),
-                    TextInput::make('de_quien')->label(__('informe.campo.de_quien'))->datalist($people)->maxLength(120),
-                ], 3)]),
-                $step('decisiones', [$list('decisiones', [
-                    TextInput::make('tema')->label(__('informe.campo.tema'))->maxLength(300),
-                    Textarea::make('propuesta')->label(__('informe.campo.propuesta'))->rows(2)->maxLength(1000),
-                ])]),
-                $step('datos', [Textarea::make('datos')->hiddenLabel()->rows(4)->maxLength(3000)]),
-                Step::make(__('informe.paso.vista_previa.titulo'))->description(__('informe.paso.vista_previa.corto'))->schema([
-                    Text::make(__('informe.paso.vista_previa.ayuda')),
-                    Text::make(fn (Get $get) => new HtmlString('<div style="white-space:pre-wrap">'.e(WeeklyUpdate::text(self::clean([
-                        'pendientes' => $get('pendientes'), 'previstos' => $get('previstos'), 'hecho' => $this->update()->content['hecho'] ?? [], 'en_curso' => $get('en_curso'), 'bloqueos' => $get('bloqueos'), 'decisiones' => $get('decisiones'), 'datos' => $get('datos'),
-                    ]))).'</div>')),
-                ]),
-            ])->submitAction(new HtmlString(Blade::render('<x-filament::button type="submit" icon="heroicon-m-paper-airplane" wire:loading.attr="disabled" wire:target="submit">{{ $l }}</x-filament::button>',
-                ['l' => __('informe.socio.enviar')]))),
+            $step('pendientes', [
+                Text::make(fn () => new HtmlString('<strong>'.e(__('informe.paso.pendientes.tenias')).'</strong> '
+                    .e(implode(' · ', WeeklyReports::previousPending(Filament::getTenant()?->getKey(), (int) auth()->id(), $this->semana)))))
+                    ->visible(fn (): bool => WeeklyReports::previousPending(Filament::getTenant()?->getKey(), (int) auth()->id(), $this->semana) !== []),
+                $list('pendientes', [TextInput::make('texto')->hiddenLabel()->maxLength(500)->live(onBlur: true)]),
+            ]),
+            $step('previstos', [$list('previstos', [TextInput::make('texto')->hiddenLabel()->maxLength(500)->live(onBlur: true)])]),
+            $step('en_curso', [$list('en_curso', [
+                TextInput::make('texto')->label(__('informe.campo.que'))->maxLength(500)->columnSpan(2)->live(onBlur: true),
+                DatePicker::make('fecha')->label(__('informe.campo.fecha_prevista'))->native(false)->displayFormat('d/m/Y')->live(),
+            ], 3)]),
+            $step('bloqueos', [$list('bloqueos', [
+                TextInput::make('que')->label(__('informe.campo.que_necesitas'))->maxLength(500)->columnSpan(2)->live(onBlur: true),
+                TextInput::make('de_quien')->label(__('informe.campo.de_quien'))->datalist($people)->maxLength(120)->live(onBlur: true),
+            ], 3)]),
+            $step('decisiones', [$list('decisiones', [
+                TextInput::make('tema')->label(__('informe.campo.tema'))->maxLength(300)->live(onBlur: true),
+                Textarea::make('propuesta')->label(__('informe.campo.propuesta'))->rows(2)->maxLength(1000)->live(onBlur: true),
+            ])]),
+            $step('datos', [Textarea::make('datos')->hiddenLabel()->rows(4)->maxLength(3000)->live(onBlur: true)]),
+            // Fields are live on blur, so the preview follows what is written without a step change to refresh it.
+            Section::make(__('informe.paso.vista_previa.titulo'))->description(__('informe.paso.vista_previa.ayuda'))->schema([
+                Text::make(fn (Get $get) => new HtmlString('<div style="white-space:pre-wrap">'.e(WeeklyUpdate::text(self::clean([
+                    'pendientes' => $get('pendientes'), 'previstos' => $get('previstos'), 'hecho' => $this->update()->content['hecho'] ?? [], 'en_curso' => $get('en_curso'), 'bloqueos' => $get('bloqueos'), 'decisiones' => $get('decisiones'), 'datos' => $get('datos'),
+                ]))).'</div>')),
+            ]),
         ]);
     }
 
     public function content(Schema $schema): Schema
     {
-        return $schema->components([Form::make([EmbeddedSchema::make('form')])->id('form')->livewireSubmitHandler('submit')]);
+        return $schema->components([Form::make([EmbeddedSchema::make('form')])->id('form')->livewireSubmitHandler('submit')->footer([Actions::make([
+            Action::make('submit')->label(__('informe.socio.enviar'))->icon('heroicon-m-paper-airplane')->submit('submit'),
+        ])])]);
     }
 
     protected function getHeaderActions(): array

@@ -73,18 +73,9 @@ final class WeeklyUpdate extends Model
      */
     public static function text(array $content, bool $withEmpty = true, ?string $locale = null): string
     {
-        $date = fn ($d): string => filled($d) ? rescue(fn () => Carbon::parse($d)->format('d/m/Y'), (string) $d, report: false) : '';
-        $rows = [
-            'pendientes' => fn (array $i): string => (string) ($i['texto'] ?? ''),
-            'previstos' => fn (array $i): string => (string) ($i['texto'] ?? ''),
-            'hecho' => fn (array $i): string => (string) ($i['texto'] ?? ''),
-            'en_curso' => fn (array $i): string => trim((string) ($i['texto'] ?? '').(filled($i['fecha'] ?? null) ? ' ('.__('informe.texto.prevista', ['fecha' => $date($i['fecha'])], $locale).')' : '')),
-            'bloqueos' => fn (array $i): string => trim((string) ($i['que'] ?? '').(filled($i['de_quien'] ?? null) ? ' → '.__('informe.texto.de_quien', ['quien' => $i['de_quien']], $locale) : '')),
-            'decisiones' => fn (array $i): string => trim((string) ($i['tema'] ?? '').(filled($i['propuesta'] ?? null) ? ' · '.__('informe.texto.propuesta', ['propuesta' => $i['propuesta']], $locale) : '')),
-        ];
         $out = [];
-        foreach ($rows as $section => $row) {
-            $items = array_values(array_filter(array_map(fn ($i) => trim($row((array) $i)), (array) ($content[$section] ?? []))));
+        foreach (self::SECTIONS as $section) {
+            $items = self::items($content, $section, $locale);
             if ($items === [] && (! $withEmpty || $section === 'hecho')) {   // «hecho»: only old updates have it
                 continue;
             }
@@ -97,6 +88,25 @@ final class WeeklyUpdate extends Model
         }
 
         return implode("\n", $out);
+    }
+
+    /**
+     * One section's points as one line each («Tasación (prevista: 12/12/2026)», «Nota simple → necesita: Bruno»), empty ones left out.
+     *
+     * @param  array<string, mixed>  $content
+     * @return list<string>
+     */
+    public static function items(array $content, string $section, ?string $locale = null): array
+    {
+        $date = fn ($d): string => filled($d) ? rescue(fn () => Carbon::parse($d)->format('d/m/Y'), (string) $d, report: false) : '';
+        $row = match ($section) {
+            'en_curso' => fn (array $i): string => trim((string) ($i['texto'] ?? '').(filled($i['fecha'] ?? null) ? ' ('.__('informe.texto.prevista', ['fecha' => $date($i['fecha'])], $locale).')' : '')),
+            'bloqueos' => fn (array $i): string => trim((string) ($i['que'] ?? '').(filled($i['de_quien'] ?? null) ? ' → '.__('informe.texto.de_quien', ['quien' => $i['de_quien']], $locale) : '')),
+            'decisiones' => fn (array $i): string => trim((string) ($i['tema'] ?? '').(filled($i['propuesta'] ?? null) ? ' · '.__('informe.texto.propuesta', ['propuesta' => $i['propuesta']], $locale) : '')),
+            default => fn (array $i): string => trim((string) ($i['texto'] ?? '')),
+        };
+
+        return array_values(array_filter(array_map(fn ($i) => $row((array) $i), (array) ($content[$section] ?? []))));
     }
 
     public static function isEmpty(array $content): bool
