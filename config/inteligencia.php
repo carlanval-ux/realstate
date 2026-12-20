@@ -24,8 +24,9 @@ return [
     'documentos' => [
         // Provenances whose comparables never appear in documents for clients (block 5): matched, ignoring case and
         // accents, against the source key and name and the citation recorded with the comparable. Lystos: its terms
-        // forbid extracting data, even by hand, without written permission (owner, 19/12/2026). Internal analysis
-        // still counts them. Empty the list (INTELIGENCIA_PROCEDENCIAS_NO_CLIENTE=) once a provider allows it.
+        // forbid extracting data, even by hand, without written permission (owner, 19/12/2026). The valuation figure
+        // leaves them out too: they stay in the team's table, excluded with the reason (StudyCalculator; owner,
+        // 20/12/2026). Empty the list (INTELIGENCIA_PROCEDENCIAS_NO_CLIENTE=) once a provider allows it.
         'procedencias_no_cliente' => array_values(array_filter(array_map('trim', explode(',', (string) env('INTELIGENCIA_PROCEDENCIAS_NO_CLIENTE', 'lystos'))))),
     ],
 ];

@@ -21,10 +21,12 @@ use App\Intelligence\Data\Models\Study;
 use App\Intelligence\Data\Models\StudyItem;
 use App\Intelligence\Data\Models\Transaction;
 use App\Intelligence\Data\ProviderRegistry;
+use App\Intelligence\Documents\StudyReport;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -96,11 +98,20 @@ final class StudyCalculator
         return $study;
     }
 
+    /** Why a comparable never counts in a valuation figure (a provenance not allowed for clients, owner 20/12/2026), or null. */
+    public static function withheldFromValue(StudyItem $item): ?string
+    {
+        $provenance = StudyReport::restrictedProvenance($item);
+
+        return $provenance === null ? null : __('inteligencia_pantallas.calculo.uso_interno', ['fuente' => Str::ucfirst($provenance)]);
+    }
+
     /**
      * The comparables valuation (block 3) of the study's subject with all its comparables: the engine decides which
      * enter and why (similarity, adjustments, outliers, duplicates), keeping a person's inclusion or exclusion as a
      * manual decision with its reason. Rows nobody touched take the engine's verdict; every row gets its similarity and
-     * adjustments. Returns ValuationResult::toArray() (kept in resultado.valoracion).
+     * adjustments. A comparable from a provenance not allowed for clients (StudyReport::restrictedProvenance) never reaches the
+     * engine: it stays in the table, excluded with the reason. Returns ValuationResult::toArray() (kept in resultado.valoracion).
      *
      * @param  array<string, mixed>  $definition
      * @param  Collection<int, StudyItem>  $items
@@ -110,7 +121,13 @@ final class StudyCalculator
     {
         $comparables = [];
         $decisions = [];
+        $restricted = [];
         foreach ($items as $item) {
+            if (($reason = self::withheldFromValue($item)) !== null) {
+                $restricted[$item->id] = $reason;
+
+                continue;   // a provenance not allowed for clients never counts in the figure (owner, 20/12/2026)
+            }
             try {
                 $comparables[] = $item->listing ? Comparable::fromListing($item->listing) : Comparable::fromTransaction($item->transaction);
             } catch (InvalidArgumentException) {
@@ -125,6 +142,11 @@ final class StudyCalculator
 
         $rows = collect($valuation['comparables'])->keyBy('id');
         foreach ($items as $item) {
+            if (isset($restricted[$item->id])) {
+                $item->forceFill(['incluido' => false, 'motivo' => $restricted[$item->id], 'puntuacion' => null, 'ajustes' => null])->save();
+
+                continue;
+            }
             $row = $rows->get(self::comparableId($item));
             if ($row === null) {
                 continue;

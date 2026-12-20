@@ -9,6 +9,7 @@ use App\Filament\Intelligence\IntelligenceScreens;
 use App\Filament\Intelligence\Prompts\AiInstructionsPage;
 use App\Filament\Intelligence\StudyResource;
 use App\Filament\Pages\ServiceProviders;
+use App\Http\Middleware\IntelligenceOnlyFence;
 use App\Intelligence\Data\Models\Retention;
 use App\Intelligence\Data\ProviderRegistry;
 use App\Intelligence\Data\Providers\Sources;
@@ -17,8 +18,11 @@ use App\Intelligence\IntelligenceAccess;
 use App\Modules\ClartoModules;
 use Filament\Navigation\NavigationGroup;
 use Filament\PanelRegistry;
+use Filament\Support\Facades\FilamentView;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
+use Liberu\Foundation\Organizations\Models\Team;
 use Livewire\Finder\Finder;
 use Livewire\Livewire;
 
@@ -61,7 +65,8 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
             foreach ($registry->all() as $panel) {
                 if ($panel->getId() === 'admin' && ! in_array($pages[0] ?? $resources[0], [...$panel->getPages(), ...$panel->getResources()], true)) {
                     $panel->pages($pages)->resources($resources)
-                        ->navigationGroups([NavigationGroup::make(fn (): string => __('inteligencia.menu'))]);
+                        ->navigationGroups([NavigationGroup::make(fn (): string => __('inteligencia.menu'))])
+                        ->middleware([IntelligenceOnlyFence::class], isPersistent: true);
                 }
             }
             $components = $pages;
@@ -83,6 +88,9 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
     public function boot(): void
     {
         IntelligenceAccess::defineGates();
+        // A company created later gets the module's roles and a «staff» with its permissions (the base roles are only seeded for the first).
+        Team::created(fn (Team $team) => IntelligenceAccess::ensureTeamRoles($team->getKey(), newCompany: true));
+        FilamentView::registerRenderHook(PanelsRenderHook::HEAD_END, fn (): string => IntelligenceOnlyFence::navigationCss());
 
         // Daily purge of what a licence no longer lets us keep (conservar_hasta).
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {

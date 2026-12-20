@@ -11,6 +11,7 @@ use App\Modules\ClartoModules;
 use App\Modules\ModuleDisabled;
 use App\Modules\ModuleStatus;
 use App\Valuations\ValuationAccess;
+use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Liberu\Foundation\Organizations\Models\Team;
@@ -91,16 +92,60 @@ it('lets nobody from another team see anything', function () {
         ->and(Study::query()->visibleTo(null)->count())->toBe(0);
 });
 
-it('creates the roles in a company created later, on request and without touching the package catalog', function () {
+it('gives a company created later the module roles and a «staff» with its permissions, inmuebles included', function () {
+    foreach (IntelligenceAccess::PROPERTY_PERMISSIONS as $name) {
+        DB::table('permissions')->insertOrIgnore(['name' => $name, 'guard_name' => 'web', 'created_at' => now(), 'updated_at' => now()]);
+    }
     $new = Team::factory()->create(['user_id' => User::factory()->create()->id]);
-    expect(DB::table('roles')->where('team_id', $new->id)->count())->toBe(0);
-
-    IntelligenceAccess::ensureTeamRoles($new->id);
-    IntelligenceAccess::ensureTeamRoles($new->id);
-
-    expect(DB::table('roles')->where('team_id', $new->id)->whereIn('name', [IntelligenceAccess::ANALYST, IntelligenceAccess::MANAGER])->count())->toBe(2);
+    IntelligenceAccess::ensureTeamRoles($new->id, newCompany: true);   // idempotent
+    $held = fn (string $role): array => DB::table('roles as r')->join('role_has_permissions as rp', 'rp.role_id', '=', 'r.id')
+        ->join('permissions as p', 'p.id', '=', 'rp.permission_id')->where('r.team_id', $new->id)->where('r.name', $role)->orderBy('p.name')->pluck('p.name')->all();
+    $sales = iiRole(User::factory()->create(), $new, 'staff');
     $analyst = iiRole(User::factory()->create(), $new, IntelligenceAccess::ANALYST);
-    expect(IntelligenceAccess::allows($analyst, $new->id, IntelligenceAccess::VALIDATE))->toBeTrue();
+
+    expect(DB::table('roles')->where('team_id', $new->id)->orderBy('name')->pluck('name')->all())->toBe([IntelligenceAccess::ANALYST, IntelligenceAccess::MANAGER, 'staff'])
+        ->and($held('staff'))->toEqualCanonicalizing([...IntelligenceAccess::ROLE_PERMISSIONS['staff'], ...IntelligenceAccess::PROPERTY_PERMISSIONS])
+        ->and($held(IntelligenceAccess::ANALYST))->not->toContain(IntelligenceAccess::PROVIDERS, 'Create:Property', 'Delete:Property')
+        ->and(IntelligenceAccess::allows($sales, $new->id, IntelligenceAccess::CREATE))->toBeTrue()
+        ->and(IntelligenceAccess::allows($sales, $new->id, IntelligenceAccess::VALIDATE))->toBeFalse()
+        ->and(IntelligenceAccess::allows($analyst, $new->id, IntelligenceAccess::VALIDATE))->toBeTrue();
+});
+
+it('leaves an existing company\'s «staff» as it is when the property migration runs', function () {
+    DB::table('permissions')->insertOrIgnore(['name' => 'View:Property', 'guard_name' => 'web', 'created_at' => now(), 'updated_at' => now()]);
+    $staff = DB::table('roles')->where('team_id', $this->team->id)->where('name', 'staff')->value('id');
+    DB::table('role_has_permissions')->where('role_id', $staff)->delete();
+
+    (require database_path('migrations/2027_02_07_000001_grant_clarto_intelligence_property_permissions.php'))->up();
+
+    expect(DB::table('role_has_permissions')->where('role_id', $staff)->count())->toBe(0)
+        ->and(DB::table('role_has_permissions as rp')->join('roles as r', 'r.id', '=', 'rp.role_id')->join('permissions as p', 'p.id', '=', 'rp.permission_id')
+            ->where('r.team_id', $this->team->id)->where('p.name', 'View:Property')->orderBy('r.name')->pluck('r.name')->all())->toBe([IntelligenceAccess::ANALYST, IntelligenceAccess::MANAGER]);
+});
+
+it('lets «analista» and «responsable» into /admin without «staff», while the module is on', function () {
+    $admin = Filament::getPanel('admin');
+    $nobody = User::factory()->create();
+
+    expect($this->analyst->canAccessPanel($admin))->toBeTrue()
+        ->and($this->manager->canAccessPanel($admin))->toBeTrue()
+        ->and($nobody->canAccessPanel($admin))->toBeFalse();
+
+    config(['modules.disabled' => ['clarto-inteligencia']]);
+    app()->forgetScopedInstances();
+    expect($this->analyst->fresh()->canAccessPanel($admin))->toBeFalse();
+});
+
+it('keeps someone in /admin only through those roles inside the module screens', function () {
+    $base = '/admin/'.$this->team->id;
+    $both = iiRole(iiRole(User::factory()->create(), $this->team, 'staff'), $this->team, IntelligenceAccess::ANALYST);
+
+    $this->actingAs($this->analyst)->get($base.'/inteligencia/estudios')->assertOk();
+    $this->actingAs($this->analyst)->get($base.'/manage-site-settings')->assertForbidden();
+    $this->actingAs($this->manager)->get($base.'/albaranes')->assertForbidden();
+    expect(IntelligenceAccess::moduleOnly($this->analyst))->toBeTrue()
+        ->and(IntelligenceAccess::moduleOnly($both))->toBeFalse()
+        ->and(IntelligenceAccess::moduleOnly($this->sales))->toBeFalse();
 });
 
 it('keeps the valuation permissions as they were', function () {

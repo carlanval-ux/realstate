@@ -18,9 +18,11 @@ it('seeds the complete workspace role catalog', function () {
 
     expect(Role::query()->pluck('name')->sort()->values()->all())->toBe([
         'admin',
+        'analista',   // «Inteligencia inmobiliaria»: every company gets its roles (IntelligenceAccess::ensureTeamRoles)
         'buyer',
         'contractor',
         'landlord',
+        'responsable',
         'seller',
         'staff',
         'super_admin',
@@ -43,11 +45,7 @@ it('supports every workspace persona and limits the admin panel to operational r
     $user->forceFill(['current_team_id' => $team->id])->save();
 
     setPermissionsTeamId($team->id);
-    $user->assignRole(Role::create([
-        'name' => $role,
-        'guard_name' => 'web',
-        'team_id' => $team->id,
-    ]));
+    $user->assignRole(Role::findOrCreate($role, 'web'));   // «staff» already exists in a new company
 
     expect($user->dashboardRole())->toBe($role)
         ->and($user->hasAdminAccess())->toBe($adminAccess)

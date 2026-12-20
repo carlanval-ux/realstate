@@ -90,7 +90,7 @@ final class StudyReport
         foreach ($study->items()->with(['listing.source', 'transaction.source'])->orderByDesc('puntuacion')->orderBy('id')->get() as $item) {
             $row = self::comparable($item);
             $simulated = $simulated || $row['simulado'];
-            if (self::clientRestricted($row)) {
+            if (self::clientRestricted($row) !== null) {
                 $withheld++;
                 if ($audience === self::THIRD_PARTY) {
                     continue;
@@ -414,17 +414,27 @@ final class StudyReport
 
     /** @return array<string, mixed> */
     /** @param array<string, mixed> $row a comparable whose source or citation is in the provenances not allowed for clients */
-    private static function clientRestricted(array $row): bool
+    private static function clientRestricted(array $row): ?string
     {
         $names = array_map(fn (mixed $name): string => Str::lower(Str::ascii((string) $name)), [$row['cita']['nombre'], $row['fuente']?->clave, $row['fuente']?->nombre]);
         foreach ((array) config('inteligencia.documentos.procedencias_no_cliente', []) as $term) {
             $term = Str::lower(Str::ascii(trim((string) $term)));
             if ($term !== '' && array_filter($names, fn (string $name): bool => str_contains($name, $term)) !== []) {
-                return true;
+                return $term;
             }
         }
 
-        return false;
+        return null;
+    }
+
+    /**
+     * The provenance not allowed for clients (config inteligencia.documentos.procedencias_no_cliente) a comparable comes from,
+     * matched against its source and citation; null when clients may see it. The valuation (StudyCalculator) leaves these out
+     * of the figure too.
+     */
+    public static function restrictedProvenance(StudyItem $item): ?string
+    {
+        return self::clientRestricted(self::comparable($item));
     }
 
     /**

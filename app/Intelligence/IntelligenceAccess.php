@@ -60,6 +60,12 @@ final class IntelligenceAccess
         'admin' => self::PERMISSIONS,
     ];
 
+    /**
+     * Inmuebles (Shield): what opening a property file and valuing it from its «Detalles» tab needs. Never create or
+     * delete. Given to the module's roles of a team (ensureTeamRoles) and to «staff» of a company created later.
+     */
+    public const PROPERTY_PERMISSIONS = ['ViewAny:Property', 'View:Property', 'Update:Property'];
+
     public static function allows(?object $user, int|string|null $teamId, string $permission = self::VIEW): bool
     {
         if (! $user instanceof User || $teamId === null) {
@@ -112,17 +118,44 @@ final class IntelligenceAccess
         return ClartoModules::switchedOn(self::MODULE) && self::allows($user, $teamId, self::VIEW);
     }
 
-    /** Creates the team roles «analista» and «responsable» with their permissions (idempotent; for a company created after the migration). */
-    public static function ensureTeamRoles(int|string $teamId): void
+    /**
+     * Creates the team roles «analista» and «responsable» with their permissions and the property ones (idempotent; the
+     * migration runs it for every company). With $newCompany, also «staff» (comercial) with its set: a company created
+     * later has no roles at all (the base roles are only seeded for the first one). An existing company's «staff» keeps
+     * what it has.
+     */
+    public static function ensureTeamRoles(int|string $teamId, bool $newCompany = false): void
     {
         $roles = self::table('roles');
-        $permissionIds = DB::table(self::table('permissions'))->whereIn('name', self::PERMISSIONS)->where('guard_name', 'web')->pluck('id', 'name');
-        foreach ([self::ANALYST, self::MANAGER] as $name) {
+        $permissionIds = DB::table(self::table('permissions'))->whereIn('name', [...self::PERMISSIONS, ...self::PROPERTY_PERMISSIONS])
+            ->where('guard_name', 'web')->pluck('id', 'name');
+        foreach ($newCompany ? [self::ANALYST, self::MANAGER, self::SALES] : [self::ANALYST, self::MANAGER] as $name) {
             $roleId = DB::table($roles)->where('team_id', $teamId)->where('name', $name)->where('guard_name', 'web')->value('id')
                 ?? DB::table($roles)->insertGetId(['team_id' => $teamId, 'name' => $name, 'guard_name' => 'web', 'created_at' => now(), 'updated_at' => now()]);
-            self::grant($roleId, $permissionIds->only(self::ROLE_PERMISSIONS[$name])->values()->all());
+            self::grant($roleId, $permissionIds->only([...self::ROLE_PERMISSIONS[$name], ...self::PROPERTY_PERMISSIONS])->values()->all());
         }
         rescue(fn () => app(PermissionRegistrar::class)->forgetCachedPermissions(), report: false);
+    }
+
+    /**
+     * Holds «analista» or «responsable» in some team while the module is on: enough to enter /admin (App\Models\User),
+     * where Shield and this class still decide what each screen shows. Checked on the pivot, team-agnostic, as the
+     * panel check is (no team context yet).
+     */
+    public static function holdsModuleRole(User $user): bool
+    {
+        $modelKey = (string) (config('permission.column_names.model_morph_key') ?: 'model_id');
+
+        return ClartoModules::switchedOn(self::MODULE) && DB::table(self::table('model_has_roles').' as mr')
+            ->join(self::table('roles').' as r', 'r.id', '=', 'mr.role_id')
+            ->where("mr.{$modelKey}", $user->getKey())->where('mr.model_type', $user->getMorphClass())
+            ->whereIn('r.name', [self::ANALYST, self::MANAGER])->exists();
+    }
+
+    /** In /admin only through the module's roles: kept to its screens (App\Http\Middleware\IntelligenceOnlyFence). */
+    public static function moduleOnly(User $user): bool
+    {
+        return ! $user->hasAdminAccess() && self::holdsModuleRole($user);
     }
 
     /** @param  list<int>  $permissionIds */
