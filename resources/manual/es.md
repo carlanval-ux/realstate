@@ -1197,6 +1197,26 @@ En **3. Acuerdos del jueves**, durante o después de la reunión, pulsa **Añadi
 acordó**, **Quién** se encarga y **Para cuándo**. Pulsa **Guardar acuerdos**. La semana siguiente aparecen **solos** en
 el informe, en el seguimiento.
 
+### Históricos: semanas pasadas y buscador
+
+No se borra nada: las novedades de cada socio, los informes y los acuerdos del jueves se conservan. En el desplegable de
+vistas del panel común, **4. Históricos** muestra las semanas guardadas, de la más reciente a la más antigua: semana,
+estado del informe (**Informe enviado**, **Informe en borrador** o **Sin informe**), cuándo se envió y qué socios
+mandaron sus novedades. Con el botón de filtros de la tabla puedes acotar por **fechas** (cualquier día de la primera
+y de la última semana) o por **socio**.
+
+* **Abrir esa semana**: la ves tal como quedó, **en solo lectura**: el informe, las novedades de cada socio con sus
+  aclaraciones y los acuerdos del jueves. **Descargar PDF** baja el informe guardado (Castellano, English o Türkçe,
+  como en el panel) y **Abrir en el informe semanal** te lleva a esa semana del panel si hay que corregir algo.
+* **Buscar en los históricos**: pregunta con tus palabras, por ejemplo *¿Quién se encargaba de la web de traslados?*.
+  Primero se buscan las novedades, informes y acuerdos que tienen esas palabras (con los filtros de la lista, si los
+  has puesto); después la IA de **Ajustes de IA** los ordena y responde **de cuándo y de quién** es, citando los
+  registros ([R1], [R2]…). Cada resultado lleva la semana, el socio, el fragmento y un enlace a esa semana. A la IA no
+  le llegan nombres, correos ni teléfonos, y si cita algo que no se había encontrado, su respuesta se descarta. Sin
+  IA, o si falla, salen las coincidencias tal cual; si no hay ninguna, te lo dice.
+
+Quién lo ve: las mismas personas que el panel común de esa empresa, y solo las semanas de esa empresa.
+
 ### Ajustes del informe semanal
 
 Solo administradores: botón **Ajustes del informe semanal** en el panel común.

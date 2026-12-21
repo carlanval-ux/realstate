@@ -10,6 +10,7 @@ use App\WeeklyReport\WeeklyReports;
 use App\WeeklyReport\WeeklySettings;
 use App\WeeklyReport\WeeklyUpdate;
 use Carbon\CarbonImmutable;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
@@ -180,6 +181,7 @@ final class WeeklyReportPage extends Page implements HasTable
             $views[] = Action::make('vista_'.$view)->label(($i + 1).'. '.__('informe.vista.'.$view))->url($go($this->semana, $view))
                 ->icon($this->vista === $view ? 'heroicon-m-check' : null)->color($this->vista === $view ? 'primary' : 'gray');
         }
+        $views[] = Action::make('historicos')->label((count(self::VIEWS) + 1).'. '.__('informe.historico.menu'))->url(WeeklyReportHistoryPage::getUrl())->color('gray');
         $current = (int) array_search($this->vista, self::VIEWS, true);
 
         return [
@@ -194,7 +196,7 @@ final class WeeklyReportPage extends Page implements HasTable
                     ->schema([DatePicker::make('fecha')->label(__('informe.coord.fecha_semana'))->native(false)->displayFormat('d/m/Y')->default($this->semana)->required()])
                     ->action(fn (array $data) => $this->redirect($go(WeeklyReports::week((string) $data['fecha'])->toDateString()))),
             ])->label(__('informe.coord.cambiar_semana'))->icon('heroicon-m-calendar-days')->color('gray')->button(),
-            $this->pdfAction(),
+            self::pdfAction(fn (string $lang): StreamedResponse => $this->downloadPdf($lang)),
             ActionGroup::make([
                 Action::make('mias')->label(__('informe.menu.socio'))->icon('heroicon-m-pencil-square')->url(WeeklyUpdateForm::getUrl(['semana' => $this->semana]))
                     ->visible(WeeklyReports::isPartner(auth()->user(), $this->teamId())),
@@ -336,15 +338,31 @@ final class WeeklyReportPage extends Page implements HasTable
         }
     }
 
-    /** «Descargar PDF» in the header (every view): Castellano by default; English or Türkçe translated by the report's AI. */
-    private function pdfAction(): Action
+    /**
+     * «Descargar PDF» in the header (every view, and a past week in «Históricos»): Castellano by default; English or
+     * Türkçe translated by the report's AI.
+     *
+     * @param  Closure(string): StreamedResponse  $download  the language → the file
+     */
+    public static function pdfAction(Closure $download): Action
     {
         return Action::make('pdf')->label(__('informe.coord.pdf'))->icon('heroicon-m-document-arrow-down')->color('gray')
             ->modalHeading(__('informe.coord.pdf'))->modalDescription(__('informe.pdf.ayuda'))->modalSubmitActionLabel(__('informe.coord.pdf'))
             ->schema([
                 Select::make('idioma')->label(__('informe.pdf.idioma'))->options(fn (): array => self::pdfLanguages())->required()->selectablePlaceholder(false)->default('es'),
             ])
-            ->action(fn (array $data): StreamedResponse => $this->downloadPdf((string) $data['idioma']));
+            ->action(fn (array $data): StreamedResponse => $download((string) $data['idioma']));
+    }
+
+    /** The report as a PDF attachment in $lang (unknown → castellano), built before answering: a failure is an error message, not a broken file. */
+    public static function pdfResponse(WeeklyReport $report, string $lang): StreamedResponse
+    {
+        $lang = isset(WeeklySettings::LANGUAGES[$lang]) ? $lang : 'es';
+        $pdf = WeeklyReports::pdf($report, $lang);
+
+        return response()->streamDownload(function () use ($pdf): void {
+            echo $pdf;
+        }, 'informe-semanal-'.substr((string) $report->week, 0, 10).'-'.$lang.'.pdf', ['Content-Type' => 'application/pdf']);
     }
 
     /** @return array<string, string> the selector's languages; with no AI, English and Turkish say they come out in Spanish */
@@ -363,12 +381,8 @@ final class WeeklyReportPage extends Page implements HasTable
             $this->save();
         }
         $report = $this->report() ?? new WeeklyReport(['team_id' => $this->teamId(), 'week' => $this->semana] + WeeklyReports::draft($this->teamId(), $this->semana));
-        $lang = isset(WeeklySettings::LANGUAGES[$lang]) ? $lang : 'es';
-        $pdf = WeeklyReports::pdf($report, $lang);   // built before answering: a failure is an error message, not a broken file
 
-        return response()->streamDownload(function () use ($pdf): void {
-            echo $pdf;
-        }, 'informe-semanal-'.$this->semana.'-'.$lang.'.pdf', ['Content-Type' => 'application/pdf']);
+        return self::pdfResponse($report, $lang);
     }
 
     private function sendAction(): Action

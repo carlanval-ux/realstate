@@ -158,6 +158,49 @@ novedades* (si eres socio) y *Ajustes* (administradores).
   el aviso (también en el selector).
 - **3. Acuerdos del jueves**: qué, quién y para cuándo.
 
+## Históricos
+
+*4. Históricos* en el desplegable de vistas (`WeeklyReportHistoryPage`, `informe-semanal/historicos`, fuera del menú
+lateral, como los ajustes). Lo ve quien ve el panel común de esa empresa (`WeeklyReportPage::canAccess()`) y solo con
+datos de esa empresa (`team_id`). No escribe nada.
+
+- **Lista de semanas** (`WeeklyHistory::weeks`): las que tienen algo guardado (informe, novedades enviadas o acuerdos),
+  de la más reciente a la más antigua, con el estado del informe (enviado, borrador, sin informe), la fecha de envío y
+  los socios que enviaron. Filtros de la tabla: rango de fechas (cualquier día de la primera y la última semana) y
+  socio (quien haya enviado alguna vez, también los que ya no son socios). Una semana con solo filas «sin empezar» no
+  sale.
+- **Abrir esa semana** (`?semana=`): en solo lectura, el informe guardado, las novedades de cada socio (enviadas o en
+  borrador) con sus aclaraciones y los acuerdos del jueves. *Descargar PDF* reutiliza la descarga del panel
+  (`WeeklyReportPage::pdfAction`/`pdfResponse`, con su traducción) y solo aparece si esa semana tiene informe guardado:
+  aquí no se genera un borrador automático, que crearía filas en una semana pasada. *Abrir en el informe semanal*
+  lleva a esa semana del panel para corregirla.
+- **Buscador** (`WeeklyHistory::ask`), con las fechas y el socio de los filtros de la lista:
+  1. **Búsqueda normal, sin IA** (`search`): las palabras de la pregunta sin tildes, mayúsculas ni palabras vacías
+     («¿Quién se encargaba de la web de traslados?» → `encargaba`, `web`, `traslado`) contra cada punto de las
+     novedades (y sus aclaraciones respondidas), cada línea de los informes guardados (no si se filtra por socio: son de
+     todos) y cada acuerdo, más el nombre del socio. Primero los que tienen más palabras; a igualdad, la semana más
+     reciente. Como mucho 25, numerados R1, R2… Se hace en PHP sobre los datos de la empresa (el JSON de las novedades
+     se guarda con las tildes escapadas y un `LIKE` no las encontraría); son unos cientos de filas al año.
+  2. **IA**: el modelo de redacción de «Ajustes de IA», igual que `aiDraft` (un intento de como mucho 60 s, nunca el
+     modelo de pago, sin interruptor propio), recibe la pregunta y esos candidatos enmascarados con
+     `WeeklyReports::mask()` (personas como `[[P1]]`, correos y teléfonos como `[[D1]]`) y devuelve
+     `{"respuesta", "citas"}`. Se descarta entera si cita (en `citas` o en el texto) un registro que no estaba, una
+     persona que no existe, una cifra o fecha que no aparece, o si no cita nada. Si vale, se reponen nombres y datos
+     y se muestran los registros citados, en su orden.
+  3. Sin IA, si falla o si la respuesta se descarta: los resultados de la búsqueda normal con un aviso que dice por
+     qué. Si no hay coincidencias, lo dice; nunca un error.
+
+## Conservación
+
+Las semanas no caducan. Revisado al crear *Históricos*: ningún comando, tarea programada ni job borra filas de
+`clarto_weekly_updates`, `clarto_weekly_reports` ni `clarto_weekly_agreements`, y sus `team_id` / `user_id` no tienen
+claves foráneas, así que borrar una empresa o un usuario no las arrastra. Lo único que borra es editar *3. Acuerdos del
+jueves* de una semana (quitar un acuerdo de la lista y guardar). Aparte, la conservación de valoraciones
+(`App\Valuations\Retention`) anonimiza, a los 24 meses, los mensajes sin contacto de cliente enviados a o desde el
+teléfono o correo de quien pidió una valoración: si un socio pidiera una valoración con su propio teléfono, también
+afectaría a los WhatsApp del informe semanal guardados en Comunicaciones (no a sus novedades, que van en
+`clarto_weekly_updates`). No se ha cambiado.
+
 ## IA
 
 **Informe del martes** (*Generar informe con IA*, `WeeklyReports::aiDraft`): usa el cliente de IA del panel
@@ -200,7 +243,8 @@ La conversación por WhatsApp sigue con su propio interruptor (*Pulir y ordenar 
 - `App\WeeklyReport\WeeklyReports`: recordatorio (`remind`, `runScheduled`), aclaraciones, borrador (`draft`), PDF y
   envío. Usa `App\Communications\Communications::send` para los dos canales.
 - Páginas: `WeeklyUpdateForm` (`informe-semanal/mis-novedades`), `WeeklyReportPage` (`informe-semanal`),
-  `WeeklyReportSettingsPage` (`informe-semanal/ajustes`). Registradas por `ClartoWeeklyReportServiceProvider` (no se
+  `WeeklyReportSettingsPage` (`informe-semanal/ajustes`), `WeeklyReportHistoryPage` (`informe-semanal/historicos`,
+  con `App\WeeklyReport\WeeklyHistory`). Registradas por `ClartoWeeklyReportServiceProvider` (no se
   toca ningún módulo).
 - Por WhatsApp: migración `2026_12_19_000001` (`whatsapp_agent`, `whatsapp_ai` y `whatsapp_only` en los ajustes, `chat` con el estado de
   la conversación en cada novedad). `App\WeeklyReport\WeeklyChat` (máquina de estados, reglas, fechas y validación de la
