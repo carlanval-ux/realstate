@@ -151,8 +151,8 @@ final class WeeklyHistory
     }
 
     /**
-     * The fragments (one point of an update, one line of a report, one agreement) that share words with $question,
-     * accents and case aside, most words in common first, then the newest. Keyed by reference: R1, R2…
+     * The fragments (one point of an update, one line of a report, one agreement) with words that start like the words of
+     * $question, accents and case aside, most words in common first, then the newest. Keyed by reference: R1, R2…
      *
      * @return array<string, array{ref: string, week: string, socio: ?string, origen: string, apartado: string, texto: string}>
      */
@@ -165,7 +165,7 @@ final class WeeklyHistory
         $scored = [];
         foreach (self::fragments($teamId, $from, $to, $userId) as $i => $f) {
             $text = self::plain($f['texto'].' '.$f['socio'].' '.$f['apartado']);
-            $score = count(array_filter($words, fn (string $w): bool => str_contains($text, $w)));
+            $score = count(array_filter($words, fn (string $w): bool => (bool) preg_match('/(?<![a-z0-9])'.preg_quote($w, '/').'/', $text)));   // word starts: «ana» is not in «semana»
             if ($score > 0) {
                 $scored[] = [$score, $f['week'], -$i, $f];
             }
