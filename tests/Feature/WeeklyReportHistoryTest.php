@@ -92,7 +92,7 @@ it('lists the weeks kept, newest first, with their report state and who sent, an
         ->and($weeks['2026-11-30'])->toMatchArray(['estado' => 'enviado', 'enviado' => '01/12/2026 11:00', 'socios' => 'Ana Ficticia', 'informe' => true])
         ->and($weeks['2026-12-07'])->toMatchArray(['estado' => 'sin_informe', 'enviado' => null, 'socios' => 'Bruno Ficticio', 'informe' => false])
         ->and($weeks['2026-12-14']['socios'])->toBe('')
-        ->and(array_keys(WeeklyHistory::weeks($team->id, '2026-12-03', '2026-12-09')))->toBe(['2026-12-07'])   // any day of the week
+        ->and(array_keys(WeeklyHistory::weeks($team->id, '2026-12-09', '2026-12-13')))->toBe(['2026-12-07'])   // any day of the week
         ->and(array_keys(WeeklyHistory::weeks($team->id, from: '2026-12-08')))->toBe(['2026-12-14', '2026-12-07'])
         ->and(array_keys(WeeklyHistory::weeks($team->id, userId: $bruno->id)))->toBe(['2026-12-07'])
         ->and(WeeklyHistory::authors($team->id))->toBe([$ana->id => 'Ana Ficticia', $bruno->id => 'Bruno Ficticio']);
@@ -100,6 +100,7 @@ it('lists the weeks kept, newest first, with their report state and who sent, an
 
 it('shows the page only to who sees the weekly report of that company, and only its data', function (): void {
     [$team, $ana, $bruno] = historyData();
+    app()->setLocale('es');
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     expect(Filament::getPanel('admin')->getPages())->toContain(WeeklyReportHistoryPage::class);
 
@@ -160,12 +161,12 @@ it('discards an AI answer that cites a record it was not given, an unknown perso
     expect($found['ia'])->toBeFalse()->and($found['motivo'])->toBe($why)->and($found['respuesta'])->toBeNull()
         ->and($found['resultados'][0]['texto'])->toBe('Terminar la web de traslados del aeropuerto');
 })->with([
-    'cita inventada' => [fn (): Closure => fn (string $s): string => (string) json_encode(['respuesta' => 'Lo llevaba '.historyToken($s).' [R1].', 'citas' => ['R1', 'R99']]), 'invalida'],
-    'cita inventada en el texto' => [fn (): Closure => fn (string $s): string => (string) json_encode(['respuesta' => 'Lo llevaba '.historyToken($s).' [R42].', 'citas' => ['R1']]), 'invalida'],
-    'persona desconocida' => [fn (): Closure => fn (string $s): string => (string) json_encode(['respuesta' => 'Lo llevaba [[P77]] [R1].', 'citas' => ['R1']]), 'invalida'],
-    'cifra inventada' => [fn (): Closure => fn (string $s): string => (string) json_encode(['respuesta' => 'Costaba 315 € [R1].', 'citas' => ['R1']]), 'invalida'],
-    'sin citas' => [fn (): Closure => fn (string $s): string => (string) json_encode(['respuesta' => 'No lo sé.', 'citas' => []]), 'invalida'],
-    'no es JSON' => [fn (): Closure => fn (string $s): string => 'Lo siento, no puedo.', 'invalida'],
+    'cita inventada' => [fn (string $s): string => (string) json_encode(['respuesta' => 'Lo llevaba '.historyToken($s).' [R1].', 'citas' => ['R1', 'R99']]), 'invalida'],
+    'cita inventada en el texto' => [fn (string $s): string => (string) json_encode(['respuesta' => 'Lo llevaba '.historyToken($s).' [R42].', 'citas' => ['R1']]), 'invalida'],
+    'persona desconocida' => [fn (string $s): string => (string) json_encode(['respuesta' => 'Lo llevaba [[P77]] [R1].', 'citas' => ['R1']]), 'invalida'],
+    'cifra inventada' => [fn (string $s): string => (string) json_encode(['respuesta' => 'Costaba 315 € [R1].', 'citas' => ['R1']]), 'invalida'],
+    'sin citas' => [fn (string $s): string => (string) json_encode(['respuesta' => 'No lo sé.', 'citas' => []]), 'invalida'],
+    'no es JSON' => [fn (string $s): string => 'Lo siento, no puedo.', 'invalida'],
 ]);
 
 it('shows the plain results when the AI is down, after one attempt and never with the paid model', function (): void {
