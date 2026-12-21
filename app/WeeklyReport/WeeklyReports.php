@@ -439,7 +439,7 @@ final class WeeklyReports
      * @param  array<string, string>  $labels
      * @param  array<string, string>  $kept
      */
-    private static function mask(string $text, array $labels, array &$kept = []): string
+    public static function mask(string $text, array $labels, array &$kept = []): string
     {
         $text = (string) preg_replace_callback('/[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<![\w.,])\+?\d(?:[ -]?\d){8,}(?![\w.,])/u', function (array $m) use (&$kept): string {
             $token = array_search($m[0], $kept, true) ?: '[[D'.(count($kept) + 1).']]';
@@ -518,7 +518,7 @@ final class WeeklyReports
     }
 
     /** @return list<string> the runs of digits in $text (no leading zeros); joined: «289.000» also as «289000» */
-    private static function numbers(string $text, bool $joined = false): array
+    public static function numbers(string $text, bool $joined = false): array
     {
         preg_match_all('/\d+/', $text, $m);
         $numbers = $m[0];

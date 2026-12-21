@@ -434,6 +434,25 @@ zekâ yalnızca **haftalık rapor ayarlarında** **Ücretsiz yapay zekâ ile dü
 basın: **Qué se acordó** (ne kararlaştırıldı), **Quién** (sorumlu kim) ve **Para cuándo** (ne zamana kadar). **Guardar
 acuerdos** düğmesine basın. Sonraki hafta raporun takip bölümünde **kendiliğinden** görünürler.
 
+### Geçmiş: eski haftalar ve arama
+
+Hiçbir şey silinmez: her ortağın gelişmeleri, raporlar ve perşembe kararları saklanır. Ortak paneldeki görünüm
+menüsünde **4. Históricos** (Geçmiş), saklanan haftaları en yeniden başlayarak listeler: hafta, rapor durumu
+(gönderildi, taslak, rapor yok), ne zaman gönderildiği ve gelişmelerini hangi ortakların gönderdiği. Tablonun filtre
+düğmesiyle **tarihe** (ilk ve son haftanın herhangi bir günü) ya da **ortağa** göre süzebilirsiniz.
+
+* **O haftayı aç**: o haftayı kaldığı gibi, **salt okunur** gösterir: rapor, her ortağın gelişmeleri ve
+  açıklamaları, perşembe kararları. **Descargar PDF** kayıtlı raporu indirir (paneldeki gibi Castellano, English
+  veya Türkçe); bir şeyin düzeltilmesi gerekiyorsa **Haftalık raporda aç** sizi paneldeki o haftaya götürür.
+* **Geçmişte ara**: kendi kelimelerinizle sorun, örneğin *Transfer web sitesiyle kim ilgileniyordu?*. Önce bu
+  kelimeleri içeren gelişmeler, raporlar ve kararlar aranır (listede filtre varsa onlarla); sonra **Ajustes de IA**
+  yapay zekâsı bunları sıralar ve kayıtlara atıf yaparak ([R1], [R2]…) **ne zaman ve kime ait** olduğunu söyler. Her
+  sonuçta hafta, ortak, metin parçası ve o haftaya bağlantı vardır. Yapay zekâya isim, e-posta veya telefon gitmez;
+  bulunmayan bir şeye atıf yaparsa cevabı kullanılmaz. Yapay zekâ yoksa ya da hata verirse eşleşmeler olduğu gibi
+  gösterilir; eşleşme yoksa bu söylenir.
+
+Kimler görür: o şirketin ortak panelini görenler, ve yalnızca o şirketin haftaları.
+
 ### Haftalık rapor ayarları
 
 Yalnızca yöneticiler: ortak paneldeki **Ajustes del informe semanal** düğmesi.

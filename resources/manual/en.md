@@ -437,6 +437,26 @@ In **3. Acuerdos del jueves**, during or after the meeting, press **Añadir un p
 acordó** (what was agreed), **Quién** (who is in charge) and **Para cuándo** (by when). Press **Guardar acuerdos**. The
 following week they appear **by themselves** in the report's follow-up.
 
+### History: past weeks and the search
+
+Nothing is deleted: each partner's updates, the reports and the Thursday agreements stay. In the views drop-down of the
+shared panel, **4. Históricos** (History) lists the weeks kept, newest first: week, report state (sent, draft, no
+report), when it was sent and which partners sent their updates. Filter by **dates** (any day of the first and the
+last week) or by **partner** with the table's filter button.
+
+* **Open that week**: reads that week as it was left, **read only**: the report, each partner's updates with their
+  clarifications and the Thursday agreements. **Descargar PDF** downloads the saved report (Castellano, English or
+  Türkçe, as in the panel); **Open in the weekly report** takes you to that week in the panel if something must be
+  corrected.
+* **Search the history**: ask in your own words, for example *Who was in charge of the transfers website?*. The
+  updates, reports and agreements containing those words are searched first (with the list's filters, if set); then
+  the AI of **Ajustes de IA** orders them and answers **when and whose** it is, citing the records ([R1], [R2]…). Each
+  result shows the week, the partner, the fragment and a link to that week. The AI receives no names, e-mails or
+  phone numbers, and if it cites something that was not found its answer is discarded. With no AI, or if it fails,
+  the matches are shown as they are; if nothing matches, it says so.
+
+Who sees it: the same people as the shared panel of that company, and only that company's weeks.
+
 ### Weekly report settings
 
 Administrators only: **Ajustes del informe semanal** button in the shared panel.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Console\Commands\TestWeeklyReport;
+use App\Filament\Pages\WeeklyReportHistoryPage;
 use App\Filament\Pages\WeeklyReportPage;
 use App\Filament\Pages\WeeklyReportSettingsPage;
 use App\Filament\Pages\WeeklyUpdateForm;
@@ -23,7 +24,7 @@ use Livewire\Livewire;
  */
 final class ClartoWeeklyReportServiceProvider extends ServiceProvider
 {
-    private const PAGES = [WeeklyUpdateForm::class, WeeklyReportPage::class, WeeklyReportSettingsPage::class];
+    private const PAGES = [WeeklyUpdateForm::class, WeeklyReportPage::class, WeeklyReportSettingsPage::class, WeeklyReportHistoryPage::class];
 
     public function register(): void
     {
