@@ -15,6 +15,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\Form;
@@ -178,7 +179,7 @@ final class WeeklyReportHistoryPage extends Page implements HasTable
         return new HtmlString(implode('', $out).'</ul>');
     }
 
-    /** @return list<\Filament\Schemas\Components\Component> the open week, read only: report, each partner's update, agreements */
+    /** @return list<Component> the open week, read only: report, each partner's update, agreements */
     private function weekComponents(): array
     {
         $pre = fn (string $text): Text => Text::make(new HtmlString('<div style="white-space:pre-wrap">'.e($text).'</div>'));
