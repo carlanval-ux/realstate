@@ -9,6 +9,9 @@ return [
     // Shared secret sent by the website's server in X-Catalogo-Clave. Never shipped to browsers.
     'api_key' => env('CATALOGO_API_KEY'),
 
+    // Previous key, accepted only during a rotation. Empty = revoked.
+    'api_key_anterior' => env('CATALOGO_API_KEY_ANTERIOR'),
+
     // Liberu statuses shown in the catalog and the public label for each.
     'estados_publicos' => [
         'available' => 'disponible',
