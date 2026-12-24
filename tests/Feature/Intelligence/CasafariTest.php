@@ -552,7 +552,7 @@ it('says the town of each advert of a comarca at once, from its coordinates', fu
 
 it('has a form, a price and a name in every language for each of CASAFARI\'s tools', function () {
     fakeCasafari();
-    $listed = array_merge(...array_column(Tools::FAMILIES, 1));
+    $listed = array_merge(...array_values(Tools::FAMILIES));
     expect(array_diff(array_keys(Tools::all()), $listed))->toBe(array_filter(array_keys(Tools::all()), fn (string $key): bool => str_ends_with($key, '_siguiente')));
     foreach (Tools::all() as $key => $tool) {
         foreach (['es', 'en', 'tr'] as $lang) {

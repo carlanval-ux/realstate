@@ -6,7 +6,7 @@ declare(strict_types=1);
 return [
     'menu' => 'Consultas',
     'titulo' => 'Consultas a CASAFARI',
-    'ayuda' => 'Todo lo que CASAFARI responde sobre España. Elige una consulta, rellena lo que sepas y acepta el precio; el resultado se guarda en «Informes» y volver a abrirlo no cuesta nada.',
+    'ayuda' => 'Elige una consulta, rellena lo que sepas y acepta el precio; el resultado se guarda en «Informes» y volver a abrirlo no cuesta nada.',
     'solo_administradores' => 'Solo los administradores pueden lanzarlas.',
     'buscar' => 'Buscar una consulta: agencias, precios, catastro…',
     'mas' => 'Más opciones',
@@ -27,6 +27,7 @@ return [
     'direccion_hallada' => 'Encontrada: :direccion. Si no es esa, corrígela.',
     'direccion_no_hallada' => 'No encontramos esa dirección. Escribe calle, número y municipio, o pon la latitud y la longitud a mano.',
     'fuente_localidad' => 'Localidades: CASAFARI y CartoCiudad CC-BY 4.0 ign.es',
+    'no_disponibles_titulo' => '¿Qué no aparece aquí?',
     'no_disponibles' => 'No aparecen porque CASAFARI no tiene esos datos en España o no nos da acceso: precios de cierre registrados, valores por zona de Italia, suelo en Alemania, certificados energéticos y los folletos de su propio asistente.',
 
     'solo_una' => 'Rellena solo una de estas formas de decir la zona.',
@@ -42,8 +43,8 @@ return [
     ],
 
     'familias' => [
-        'inmuebles' => 'Buscar inmuebles', 'valorar' => 'Valorar', 'mercado' => 'Mercado de una zona', 'captar' => 'Captar', 'agencias' => 'Agencias y competencia', 'comision' => 'Compartir comisión',
-        'locales' => 'Locales comerciales', 'catastro' => 'Catastro y urbanismo', 'clientes' => 'Para enviar a clientes', 'lugares' => 'Lugares y nombres',
+        'inmuebles' => 'Buscar', 'valorar' => 'Valorar', 'mercado' => 'Mercado', 'captar' => 'Captar', 'agencias' => 'Agencias', 'comision' => 'Comisión',
+        'locales' => 'Locales', 'catastro' => 'Catastro', 'clientes' => 'Clientes', 'lugares' => 'Lugares',
     ],
 
     'herramientas' => [

@@ -27,6 +27,7 @@ return [
     'direccion_hallada' => 'Found: :direccion. If that is not it, correct it.',
     'direccion_no_hallada' => 'We cannot find that address. Type street, number and town, or enter latitude and longitude yourself.',
     'fuente_localidad' => 'Towns: CASAFARI and CartoCiudad CC-BY 4.0 ign.es',
+    'no_disponibles_titulo' => 'What is missing here?',
     'no_disponibles' => 'Not shown because CASAFARI has no such data in Spain or gives us no access: registered closing prices, Italian area values, land in Germany, energy certificates and the brochures of its own assistant.',
 
     'solo_una' => 'Fill in only one of these ways to say where.',
@@ -42,8 +43,8 @@ return [
     ],
 
     'familias' => [
-        'inmuebles' => 'Find homes', 'valorar' => 'Value', 'mercado' => 'Market of an area', 'captar' => 'Win listings', 'agencias' => 'Agencies and competitors', 'comision' => 'Shared commission',
-        'locales' => 'Commercial premises', 'catastro' => 'Land registry and planning', 'clientes' => 'To send to clients', 'lugares' => 'Places and names',
+        'inmuebles' => 'Search', 'valorar' => 'Value', 'mercado' => 'Market', 'captar' => 'Win listings', 'agencias' => 'Agencies', 'comision' => 'Commission',
+        'locales' => 'Premises', 'catastro' => 'Land registry', 'clientes' => 'Clients', 'lugares' => 'Places',
     ],
 
     'herramientas' => [

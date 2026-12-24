@@ -27,6 +27,7 @@ return [
     'direccion_hallada' => 'Bulunan: :direccion. Doğru değilse düzeltin.',
     'direccion_no_hallada' => 'Bu adresi bulamadık. Sokak, numara ve belediye yazın ya da enlem ve boylamı elle girin.',
     'fuente_localidad' => 'Yerleşimler: CASAFARI ve CartoCiudad CC-BY 4.0 ign.es',
+    'no_disponibles_titulo' => 'Burada ne yok?',
     'no_disponibles' => 'Şunlar gösterilmez, çünkü CASAFARI’de İspanya için bu veriler yok ya da erişimimiz bulunmuyor: tapudaki satış fiyatları, İtalya bölge değerleri, Almanya’daki arsalar, enerji belgeleri ve kendi asistanının broşürleri.',
 
     'solo_una' => 'Bölgeyi belirtmek için bunlardan yalnızca birini doldurun.',
@@ -42,8 +43,8 @@ return [
     ],
 
     'familias' => [
-        'inmuebles' => 'Gayrimenkul ara', 'valorar' => 'Değerle', 'mercado' => 'Bölge piyasası', 'captar' => 'Portföy kazan', 'agencias' => 'Acenteler ve rakipler', 'comision' => 'Komisyon paylaşımı',
-        'locales' => 'Ticari mülkler', 'catastro' => 'Kadastro ve imar', 'clientes' => 'Müşteriye göndermek için', 'lugares' => 'Yerler ve adlar',
+        'inmuebles' => 'Ara', 'valorar' => 'Değerle', 'mercado' => 'Piyasa', 'captar' => 'Portföy', 'agencias' => 'Acenteler', 'comision' => 'Komisyon',
+        'locales' => 'Ticari', 'catastro' => 'Kadastro', 'clientes' => 'Müşteriler', 'lugares' => 'Yerler',
     ],
 
     'herramientas' => [

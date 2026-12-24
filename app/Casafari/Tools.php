@@ -17,18 +17,18 @@ use Illuminate\Support\Facades\Storage;
  */
 final class Tools
 {
-    /** @var array<string, array{0: string, 1: list<string>}> family => icon, tools in the order they are shown */
+    /** @var array<string, list<string>> family => its tools, in the order they are shown */
     public const FAMILIES = [
-        'inmuebles' => ['heroicon-o-home-modern', ['buscar_inmuebles', 'contar_inmuebles', 'inmueble_por_enlace', 'ficha_inmueble']],
-        'valorar' => ['heroicon-o-scale', ['valorar_comparables', 'valorar_obra_nueva', 'valor_referencia', 'valores_municipio']],
-        'mercado' => ['heroicon-o-chart-bar', ['analisis_zona', 'evolucion_zona', 'tendencia_zona', 'precios_zona', 'dormitorios_zona', 'tiempos_zona', 'mapa_zona', 'muestra_zona']],
-        'captar' => ['heroicon-o-arrow-trending-down', ['bajadas_precio', 'bajada_ficha', 'anuncio_particular']],
-        'agencias' => ['heroicon-o-building-storefront', ['agencias_zona', 'cuota_mercado', 'buscar_agencia', 'ficha_agencia', 'territorio_agencia', 'cambios_agencias', 'filtrar_agencias', 'red_franquicia', 'cobertura_agencias']],
-        'comision' => ['heroicon-o-user-group', ['compartir_comision', 'agencias_comision']],
-        'locales' => ['heroicon-o-shopping-bag', ['buscar_locales', 'afinar_locales', 'ficha_local', 'comparar_locales', 'mercado_locales', 'ubicacion_local', 'leer_requisitos']],
-        'catastro' => ['heroicon-o-map', ['catastro_buscar', 'catastro_ficha', 'urbanismo_parcela']],
-        'clientes' => ['heroicon-o-share', ['ficha_compartida', 'estudio_mercado', 'fichas_compartidas', 'visitas_ficha', 'guardar_carpeta']],
-        'lugares' => ['heroicon-o-map-pin', ['lugares', 'lugares_dentro', 'lugar_punto', 'webs_zona', 'agencias_nombre']],
+        'inmuebles' => ['buscar_inmuebles', 'contar_inmuebles', 'inmueble_por_enlace', 'ficha_inmueble'],
+        'valorar' => ['valorar_comparables', 'valorar_obra_nueva', 'valor_referencia', 'valores_municipio'],
+        'mercado' => ['analisis_zona', 'evolucion_zona', 'tendencia_zona', 'precios_zona', 'dormitorios_zona', 'tiempos_zona', 'mapa_zona', 'muestra_zona'],
+        'captar' => ['bajadas_precio', 'bajada_ficha', 'anuncio_particular'],
+        'agencias' => ['agencias_zona', 'cuota_mercado', 'buscar_agencia', 'ficha_agencia', 'territorio_agencia', 'cambios_agencias', 'filtrar_agencias', 'red_franquicia', 'cobertura_agencias'],
+        'comision' => ['compartir_comision', 'agencias_comision'],
+        'locales' => ['buscar_locales', 'afinar_locales', 'ficha_local', 'comparar_locales', 'mercado_locales', 'ubicacion_local', 'leer_requisitos'],
+        'catastro' => ['catastro_buscar', 'catastro_ficha', 'urbanismo_parcela'],
+        'clientes' => ['ficha_compartida', 'estudio_mercado', 'fichas_compartidas', 'visitas_ficha', 'guardar_carpeta'],
+        'lugares' => ['lugares', 'lugares_dentro', 'lugar_punto', 'webs_zona', 'agencias_nombre'],
     ];
 
     /** Where a file waits between the form and the question. */
