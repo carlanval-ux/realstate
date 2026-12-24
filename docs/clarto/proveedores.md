@@ -15,7 +15,7 @@ con una pestaña por cada servicio externo que usa el panel. Solo entran adminis
 | Correo | buzón de salida (SMTP) y buzón de entrada (IMAP) | `MAIL_*` (vía `clarto_mail_settings`, como antes), `MAIL_IN_*` | sí: inicia sesión en SMTP (sin enviar) e IMAP |
 | Google | ID y secreto de cliente OAuth de «Continuar con Google» | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no: se prueba entrando con Google |
 | Google Places (autocompletar direcciones) | clave de navegador de Places API (New), restringida a `https://panel.clarto.es/*`; sin clave en ningún sitio, apagado | `GOOGLE_PLACES_KEY` (`scripts/set-places.sh` de pwb) | sí: un autocompletado («Sagunto») con el origen del panel (`APP_URL`) como Referer |
-| CASAFARI | clave de API de su consola (`cf_sk_…`); por ahora solo se guarda y se comprueba | `CASAFARI_API_KEY` | sí: estado de la cuenta (`GET /v1/account`), sin gastar tokens |
+| CASAFARI | clave de API de su consola (`cf_sk_…`); avisos de gasto por día, semana y mes, tope mensual (en euros), aviso por tokens restantes y correo de los avisos | `CASAFARI_API_KEY`, `CASAFARI_AVISO_DIARIO`, `CASAFARI_AVISO_SEMANAL`, `CASAFARI_AVISO_MENSUAL`, `CASAFARI_LIMITE_MENSUAL`, `CASAFARI_AVISO_SALDO`, `CASAFARI_AVISOS_CORREO` | sí: estado de la cuenta (`GET /v1/account`), sin gastar tokens |
 | pisos.com | modo, envíos activados, clave, usuario, código de agencia, teléfono | `PISOS_DRIVER`, `PISOS_ENABLED`, `PISOS_API_KEY`, `PISOS_USER_ID`, `PISOS_AGENCY_ID`, `PISOS_CONTACTO_TELEFONO` | sí: lista los anuncios de la agencia |
 
 Fuera a propósito: las claves internas entre contenedores (`CATALOGO_API_KEY`, `VALORACIONES_API_KEY`,

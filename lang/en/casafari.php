@@ -1,0 +1,116 @@
+<?php
+
+/** «CASAFARI» (App\Casafari, App\Filament\Casafari): private sellers, reports, zones and spending. */
+return [
+    'sin_clave' => ['titulo' => 'The CASAFARI key is missing', 'texto' => 'Nothing can be queried without it.', 'enlace' => 'Set it in Service providers'],
+    'operaciones' => ['sale' => 'Sale', 'rent' => 'Rent'],
+    'grupos' => ['vivienda' => 'Flats', 'casa' => 'Houses', 'local' => 'Shops and offices'],
+    'tipos' => ['apartment' => 'Flat', 'studio' => 'Studio', 'duplex' => 'Duplex', 'penthouse' => 'Penthouse', 'house' => 'House', 'townhouse' => 'Townhouse', 'villa' => 'Villa', 'chalet' => 'Detached house', 'country_house' => 'Country house', 'bungalow' => 'Bungalow', 'country_estate' => 'Country estate', 'retail' => 'Shop', 'office' => 'Office', 'other_commercial' => 'Commercial premises', 'otro' => 'Property'],
+    'estados' => ['nuevo' => 'New', 'no_contesta' => 'No answer', 'contactado' => 'Contacted', 'cita' => 'Appointment', 'captado' => 'Won', 'descartado' => 'Discarded'],
+    'situacion' => ['active' => 'Advertised', 'inactive' => 'Withdrawn', 'hold' => 'On hold', 'sold' => 'Sold', 'rented' => 'Rented', 'reserved' => 'Reserved', 'none' => '—'],
+    'conservacion' => ['new' => 'New', 'very-good' => 'Very good', 'good' => 'Good', 'used' => 'Used', 'ruin' => 'Needs renovation', 'other' => 'Other'],
+    'eventos' => ['new' => 'Listed', 'price_change' => 'Price change', 'decrease' => 'Price cut', 'increase' => 'Price rise', 'status_change' => 'Status change', 'removed' => 'Withdrawn', 'sold' => 'Sold', 'rented' => 'Rented'],
+
+    'gasto' => [
+        'precio' => ':euros (:tokens tokens)',
+        'precio_entre' => 'between :min and :max (:tokens tokens)',
+        'precio_diario' => ':dia every day; per month, :mes',
+        'coste' => 'Cost: :precio',
+        'aceptar' => 'Accept the price',
+        'recordatorio_titulo' => 'Confirm the expense',
+        'recordatorio' => 'Remember that this run costs :precio. Do you confirm it?',
+        'confirmar' => 'Yes, run it',
+        'cubierto' => 'It comes out of the :quedan tokens left in the «:plan» plan: nothing is paid apart.',
+        'gratis_agotado' => ':quedan tokens are left in the «:plan» plan, which is not enough: CASAFARI will refuse it until the AI Agent plan (€49 a month) is taken out or tokens are bought.',
+        'aparte' => ':quedan tokens are left in the «:plan» plan, which is not enough: :aparte is paid apart, with tokens bought beforehand.',
+        'saldo_desconocido' => 'The CASAFARI balance cannot be read right now, so we do not know whether the plan covers it.',
+        'tipos' => ['anuncio' => 'Report on a listing', 'cartera' => 'Value one of our properties', 'zona' => 'Report on an area', 'particulares' => 'Look for private sellers', 'diaria' => 'Turn on the daily search'],
+        'explicacion' => [
+            'anuncio' => 'Who advertises the property, on which portals, since when and its price cuts. With the valuation, also its market price and ten similar properties.',
+            'cartera' => 'Market price of one of our properties and the ten most similar ones within a kilometre.',
+            'zona' => 'Price per square metre over the last twelve months, how prices spread and how long properties take to sell or rent.',
+            'particulares' => 'Brings the private listings published since the last search. The price depends on how many there are and never goes over the maximum shown.',
+            'diaria' => 'Every morning at 7:30 it will bring the new private listings, without asking again, until you turn it off. It stops by itself at the monthly limit.',
+        ],
+    ],
+
+    'avisos' => [
+        'diario' => ['titulo' => 'CASAFARI: :gastado spent today', 'texto' => 'Today\'s CASAFARI spending reaches :gastado (:tokens tokens), over the daily warning of :aviso.'],
+        'semanal' => ['titulo' => 'CASAFARI: :gastado spent this week', 'texto' => 'This week\'s CASAFARI spending reaches :gastado (:tokens tokens), over the weekly warning of :aviso.'],
+        'mensual' => ['titulo' => 'CASAFARI: :gastado spent this month', 'texto' => 'This month\'s CASAFARI spending reaches :gastado (:tokens tokens), over the monthly warning of :aviso.'],
+        'limite' => ['titulo' => 'CASAFARI: monthly limit reached', 'texto' => 'The monthly limit of :limite has been reached. The panel will make no more paid queries until next month or until you raise the limit in Service providers.'],
+        'saldo' => ['titulo' => 'CASAFARI: :quedan tokens left', 'texto' => ':quedan tokens are left in the CASAFARI «:plan» plan. Once they run out, further queries have to be paid for.'],
+        'gratis_agotado' => ['titulo' => 'CASAFARI: the free plan has run out', 'texto' => ':quedan free tokens are left, not enough for another search. To go on, take out the AI Agent plan (€49 a month, 1,500 tokens) in the CASAFARI console.'],
+        'agotado' => ['titulo' => 'CASAFARI: the plan\'s tokens have run out', 'texto' => ':quedan tokens are left in the «:plan» plan. Until it renews, each query is paid apart (€0.04 a token) with tokens bought beforehand, from €20.'],
+    ],
+
+    'particulares' => [
+        'menu' => 'Private sellers', 'titulo' => 'Owners advertising their property',
+        'aviso_titulo' => 'Before you call',
+        'aviso' => 'Call only about that property, say from the start who you are and that you saw the listing, and explain that they may ask not to be called again. If they do, press «Do not call again»: their data is deleted and they do not come back. No bulk messages. Data is deleted by itself after 12 months.',
+        'visto' => 'Published', 'anuncio' => 'Listing', 'ver' => 'See the listing', 'precio' => 'Price', 'dormitorios' => 'Beds', 'telefono' => 'Phone', 'sin_telefono' => 'No phone', 'mismo_telefono' => 'this phone is in :n listings',
+        'estado' => 'Status', 'asignado' => 'Handled by', 'nota' => 'Note', 'zona' => 'Zone', 'operacion' => 'Operation', 'con_telefono' => 'With a phone',
+        'llamada' => 'Log a call', 'asignar' => 'Assign', 'informe' => 'Property report', 'guardado' => 'Call logged',
+        'informado' => 'I told them where their data comes from and that they may object', 'informado_ayuda' => 'Required at the first contact (article 14 GDPR).',
+        'oposicion' => 'Do not call again', 'oposicion_ayuda' => 'Their data is deleted from all their listings and they will not come back. This cannot be undone.', 'oposicion_hecha' => 'Data deleted: they will not come back', 'oposicion_avisar' => 'If anyone in the team wrote the phone down elsewhere, they must delete it too.',
+        'vacio' => 'No private sellers yet', 'vacio_ayuda' => 'An administrator has to add a zone and search in it.',
+    ],
+
+    'zonas' => [
+        'menu' => 'Zones', 'titulo' => 'Zones where we look for private sellers', 'ayuda' => 'Adding a zone is free. Searching in it is not: you will see the price first.',
+        'nueva' => 'Add zone', 'nueva_ayuda' => 'Adding the zone is free. Then you decide whether to search now or every day.', 'creada' => 'Zone added', 'repetida' => 'That zone is already on the list',
+        'lugar' => 'Place', 'lugar_ayuda' => 'Type at least three letters: town, district or neighbourhood. The free plan allows ten places a day.', 'venta_y_alquiler' => 'Sale and rent',
+        'dias_atras' => 'Days back in the first search', 'diaria' => 'Daily search', 'encendida' => 'On', 'apagada' => 'Off', 'encender' => 'Turn daily on', 'apagar' => 'Turn daily off', 'diaria_activada' => 'Daily search on: every morning at 7:30',
+        'ultima' => 'Last search', 'buscar' => 'Search now', 'quitar' => 'Remove', 'quitar_ayuda' => 'This zone will no longer be searched. The private sellers already found stay.', 'vacio' => 'No zones',
+        'resultado' => ':nuevos new listings; :repetidos were already here.', 'resultado_parcial' => ':nuevos new listings; :repetidos were already here. There were more and it stopped at the maximum cost: use smaller zones so as not to miss any.',
+    ],
+
+    'informes' => [
+        'menu' => 'Reports', 'titulo' => 'CASAFARI reports', 'ayuda' => 'Every report is kept: opening it again is free.', 'informe' => 'Report',
+        'nuevo_anuncio' => 'On a listing', 'nuevo_cartera' => 'On one of our properties', 'nuevo_zona' => 'On an area', 'tipo_anuncio' => 'Listing report', 'tipo_cartera' => 'Valuation of our property', 'tipo_zona' => 'Area report',
+        'enlace' => 'Listing link', 'enlace_ayuda' => 'The full address of the listing on the portal or the agency\'s website.', 'con_valoracion' => 'Include a valuation with ten similar properties', 'inmueble' => 'Property', 'tipo_inmueble' => 'Property type',
+        'fecha' => 'Date', 'tipo' => 'Type', 'autor' => 'Made by', 'coste' => 'Cost', 'volver' => 'Back to reports', 'imprimir' => 'Print or save as PDF', 'vacio' => 'No reports yet', 'vacio_ayuda' => 'Administrators create them; the team can see them.',
+    ],
+
+    'hoja' => [
+        'operacion' => 'Operation', 'precio' => 'Price', 'precio_m2' => 'Price per m²', 'superficie' => 'Area', 'parcela' => 'Plot', 'dormitorios' => 'Bedrooms', 'banos' => 'Bathrooms', 'ano' => 'Year built', 'energia' => 'Energy rating', 'conservacion' => 'Condition', 'estado' => 'Status', 'desde' => 'Since', 'lugar' => 'Place', 'referencia' => 'Reference',
+        'ver_anuncio' => 'See the listing', 'ver' => 'See', 'valoracion' => 'Indicative valuation', 'rapida' => 'Quick sale', 'mercado' => 'Market price', 'alto' => 'Above the market', 'medias' => 'Average of the similar ones: :precio (:m2), :dias days on the market.', 'sin_valoracion' => 'No valuation: :motivo',
+        'comparables' => 'Similar properties', 'distancia' => 'Distance', 'dias' => 'Days', 'anuncios' => 'Where it is advertised', 'donde' => 'Where', 'agencia' => 'Agency', 'historial' => 'History', 'fecha' => 'Date', 'que' => 'What happened', 'antes' => 'Before', 'despues' => 'After',
+        'evolucion' => 'Price per square metre, month by month', 'precios' => 'How prices spread', 'tiempos' => 'Time on the market', 'tramo' => 'Price band', 'inmuebles' => 'Properties', 'dias_media' => 'Average days', 'media' => 'the average is here', 'falta' => '«:parte» is missing: :motivo',
+        'nota' => 'CASAFARI data as of :fecha, on asking prices, not closing prices. It is an indicative commercial valuation, not an official appraisal.',
+    ],
+
+    'consumo' => [
+        'menu' => 'Spending', 'titulo' => 'CASAFARI spending', 'configurar' => 'Set warnings and limit', 'quedan' => 'Tokens left', 'plan' => '«:plan» plan', 'sin_respuesta' => 'CASAFARI is not answering now', 'hasta' => 'At the pace of the last 7 days they last until :fecha', 'parada' => 'The account is stopped: :motivo',
+        'periodos' => ['diario' => 'Today', 'semanal' => 'This week', 'mensual' => 'This month'], 'tokens' => ':n tokens', 'aviso_en' => 'Warning at :euros', 'tope' => 'Limit: at :euros the panel stops querying',
+        'cuando_titulo' => 'When we pay', 'ahora' => 'now',
+        'cuando' => [
+            'gratis' => ['titulo' => '1. Free plan', 'texto' => '1,000 trial tokens with no end date. While they last, nothing is paid. When they run out, CASAFARI stops answering: there are no surprise charges.'],
+            'plan' => ['titulo' => '2. AI Agent plan', 'texto' => '€49 a month, before VAT, with 1,500 tokens. What fits in there is not paid apart. Unused ones do not carry over.'],
+            'aparte' => ['titulo' => '3. Beyond the plan', 'texto' => '€0.04 a token, before VAT, and only with tokens bought beforehand, from €20. Without them CASAFARI refuses the query.'],
+        ],
+        'precios_titulo' => 'What each run costs', 'precios_nota' => 'Only administrators run them, with two confirmations. 1 token = €0.04, before VAT.',
+        'precios' => ['anuncio' => 'Report on a listing', 'anuncio_valoracion' => 'Report on a listing with valuation', 'cartera' => 'Value one of our properties', 'zona' => 'Report on an area', 'particulares' => 'Look for private sellers in a zone'],
+        'movimientos' => 'Every charge', 'fecha' => 'Date', 'operacion' => 'Query', 'quien' => 'Who', 'coste' => 'Cost', 'resultado' => 'Result', 'correcta' => 'Done', 'automatica' => 'Daily search', 'fuera' => 'Outside the panel', 'periodo' => 'Period', 'vacio' => 'Nothing has been spent yet',
+        'operaciones' => ['particulares' => 'Page of private sellers', 'comparables' => 'Valuation with similar ones', 'resolver' => 'Find the property of a listing', 'inmueble' => 'Property record', 'evolucion' => 'Price trend', 'precios' => 'Price spread', 'tiempos' => 'Time on the market', 'fuera_del_panel' => 'Spent from Claude or the console'],
+    ],
+
+    'claude' => [
+        'titulo' => 'Connect CASAFARI to Claude', 'ayuda' => 'To ask Claude with CASAFARI data. Mind that what is done from Claude spends from the same account and does not go through this panel\'s two confirmations; here it will show as «Outside the panel».',
+        'pasos' => [
+            'On claude.ai, open Customize → Connectors and press «+» → «Add custom connector».',
+            'Name: Casafari. Address: :direccion',
+            'Press «Connect» and sign in with the company\'s CASAFARI account.',
+            'To check it for free, ask Claude: «How many CASAFARI tokens do I have left?».',
+        ],
+    ],
+
+    'errores' => [
+        'sin_clave' => 'The CASAFARI key is missing.', 'solo_administradores' => 'Only an administrator can run paid queries.', 'limite' => 'Not done: it would go over the monthly limit of :limite (:gastado so far). It is set in Service providers.',
+        'sin_respuesta' => 'CASAFARI did not answer. It is not repeated by itself so as not to pay twice: look in «Spending» before running it again.', 'otro' => 'CASAFARI refused the query (:codigo). :detalle',
+        'enlace' => 'That link is not the address of a listing.', 'anuncio_no_encontrado' => 'CASAFARI does not know that listing. Try the link of the same property on another portal.', 'sin_valoracion' => 'the listing gives no location or that type of property cannot be compared.',
+        'tipo_no_comparable' => 'That type of property cannot be compared in CASAFARI.', 'sin_ubicacion' => 'That property has no place on the map. Correct its address and try again.', 'sin_superficie' => 'The property\'s area is missing.',
+        'payment_required' => 'The CASAFARI tokens have run out. Take out the plan or buy more in its console.', 'usage_limit_reached' => 'CASAFARI limits how much can be spent every three hours. Try again later.', 'request_limit_reached' => 'Too many CASAFARI queries in a row. Wait a minute and try again.', 'daily_limit_reached' => 'CASAFARI\'s maximum for today has been reached.',
+        'invalid_credential' => 'CASAFARI does not accept the saved key.', 'unauthorized' => 'CASAFARI does not accept the saved key.', 'credential_revoked' => 'The CASAFARI key is revoked: create another in its console.', 'account_suspended' => 'The CASAFARI account is suspended.', 'not_entitled' => 'The CASAFARI plan does not include that query.',
+    ],
+];

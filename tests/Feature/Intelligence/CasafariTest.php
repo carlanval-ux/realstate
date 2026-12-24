@@ -1,0 +1,245 @@
+<?php
+
+use App\Casafari\Casafari;
+use App\Casafari\CasafariException;
+use App\Casafari\Models\Call;
+use App\Casafari\Models\Lead;
+use App\Casafari\Models\Report;
+use App\Casafari\Models\Zone;
+use App\Casafari\PrivateSellers;
+use App\Casafari\Reports;
+use App\Casafari\Spending;
+use App\Filament\Casafari\PrivateSellersPage;
+use App\Filament\Casafari\ReportPage;
+use App\Filament\Casafari\ReportsPage;
+use App\Filament\Casafari\SpendingPage;
+use App\Filament\Casafari\ZonesPage;
+use App\Intelligence\IntelligenceAccess;
+use App\Models\User;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Liberu\Foundation\Organizations\Models\Team;
+use Livewire\Livewire;
+
+function casafariUser(Team $team, string $role): User
+{
+    $user = User::factory()->create();
+    $roleId = DB::table('roles')->where('team_id', $team->id)->where('name', $role)->value('id')
+        ?? DB::table('roles')->insertGetId(['team_id' => $team->id, 'name' => $role, 'guard_name' => 'web', 'created_at' => now(), 'updated_at' => now()]);
+    DB::table('model_has_roles')->insertOrIgnore(['role_id' => $roleId, 'model_type' => $user->getMorphClass(), 'model_id' => $user->id, 'team_id' => $team->id]);
+    $team->users()->syncWithoutDetaching([$user->id => ['role' => 'editor']]);
+    $user->forceFill(['current_team_id' => $team->id])->save();
+
+    return $user->fresh();
+}
+
+/** CASAFARI, invented: a plan with tokens left, private sellers by page and what each tool answers. */
+function fakeCasafari(int $left = 900, string $plan = 'Free', int $pages = 1): void
+{
+    Http::fake(function (Request $request) use ($left, $plan, $pages) {
+        $url = $request->url();
+        $charged = fn (int $n): array => ['Casafari-Units-Charged' => (string) $n, 'Casafari-Units-Remaining' => (string) ($left - $n)];
+        if (str_ends_with($url, '/v1/account')) {
+            return Http::response(['account_id' => 'acc', 'plan' => ['id' => strtolower($plan), 'label' => $plan], 'standing' => 'ok', 'can_call' => true, 'units' => ['remaining' => $left]]);
+        }
+        if (str_contains($url, '/locations/search')) {
+            return Http::response(['results' => [['location_id' => 77, 'name' => 'Sagunto', 'kind' => 'city', 'parents' => [['name' => 'Spain'], ['name' => 'Valencia']]]]]);
+        }
+        if (str_ends_with($url, '/private-sellers/search')) {
+            $page = (int) str_replace('p', '', (string) ($request['cursor'] ?? 'p1'));
+            $listing = fn (int $n, string $phone): array => ['id' => "psl_{$page}_{$n}", 'url' => "https://portal.example/{$page}/{$n}", 'portal' => 'Portal ficticio', 'first_seen' => now()->toDateString(), 'operation' => 'sale',
+                'property_type' => 'apartment', 'price' => 100000 + $n, 'area' => 80, 'bedrooms' => 3, 'bathrooms' => 1, 'coordinates' => ['lat' => 39.68, 'lon' => -0.27], 'title' => "Piso ficticio {$page}-{$n}", 'contact' => ['name' => 'Persona Ficticia', 'phone' => $phone, 'email' => null]];
+
+            return Http::response(['listings' => [$listing(1, '+34 600 000 001'), $listing(2, '600000002')], 'next' => $page < $pages ? 'p'.($page + 1) : null], 200, $charged(10));
+        }
+        if (str_ends_with($url, '/comparables/search')) {
+            return Http::response(['estimated_prices' => ['fast_sell_price' => 95000, 'fair_market_price' => 101000, 'out_of_market_price' => 115000], 'statistics' => ['average_price' => 100500, 'average_price_per_sqm' => 1250, 'average_time_on_the_market' => 42],
+                'results' => [['address' => 'Calle Inventada', 'property_url' => 'https://portal.example/c', 'distance' => 0.3, 'total_area' => 82, 'bedrooms' => 3, 'bathrooms' => 1, 'sale_price' => 99000, 'sale_price_per_sqm' => 1207, 'sale_status' => 'active']]], 200, $charged(25));
+        }
+        $answer = match ($request['params']['name']) {
+            'property-sourcing_resolve_listing' => ['results' => [['id' => 'prop_ficticio']]],
+            'property-sourcing_get_property' => ['id' => 'prop_ficticio', 'type' => 'apartment', 'operation' => 'sale', 'price' => ['amount' => 98000, 'per_sqm' => 1225], 'bedrooms' => 3, 'bathrooms' => 1, 'total_area_sqm' => 80,
+                'location' => ['name' => 'Barrio Ficticio', 'coordinates' => ['lat' => 39.68, 'lon' => -0.27]], 'status' => 'active', 'contact' => ['phone' => '600999999'],
+                'listings' => [['source' => 'Portal ficticio', 'agency' => 'Agencia Inventada', 'url' => 'javascript:alert(1)', 'price' => ['amount' => 98000], 'status' => 'active', 'first_seen' => '2026-10-01']],
+                'history' => [['date' => '2026-11-01', 'event' => 'price_change', 'action' => 'decrease', 'old_value' => 105000, 'new_value' => 98000, 'source' => 'Portal ficticio']]],
+            'area-insights_get_time_series_data' => ['result' => [['date_start' => '2026-10-01', 'value' => 1200.5], ['date_start' => '2026-11-01', 'value' => 1230]]],
+            'area-insights_get_price_distribution' => ['result' => [['lower_bound' => 50000, 'upper_bound' => 100000, 'properties_count' => 12, 'is_mean' => true]]],
+            'area-insights_get_time_on_market_distribution' => ['result' => [['lower_bound' => 50000, 'upper_bound' => 100000, 'days_on_market' => 60, 'properties_count' => 12]]],
+        };
+
+        // As a stream of events, which is how an MCP server may answer.
+        return Http::response("event: message\ndata: ".json_encode(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['content' => [['type' => 'text', 'text' => json_encode($answer)]], 'isError' => false]])."\n\n", 200, ['Content-Type' => 'text/event-stream']);
+    });
+}
+
+/** Requests that cost tokens. */
+function casafariPaid(): int
+{
+    return Http::recorded(fn (Request $r): bool => ! str_ends_with($r->url(), '/v1/account') && ! str_contains($r->url(), '/locations/search'))->count();
+}
+
+beforeEach(function () {
+    app()->setLocale('es');
+    Http::preventStrayRequests();
+    config(['services.casafari.key' => 'cf_sk_ficticia_1234']);
+    $this->team = Team::factory()->create(['user_id' => User::factory()->create()->id]);
+    IntelligenceAccess::ensureTeamRoles($this->team->id, newCompany: true);
+    $this->admin = casafariUser($this->team, 'admin');
+    $this->sales = casafariUser($this->team, 'staff');
+    $this->actingAs($this->admin);
+    setPermissionsTeamId($this->team->id);
+    Filament::setCurrentPanel('admin');
+    Filament::setTenant($this->team, isQuiet: true);
+    $this->zone = fn (array $a = []): Zone => Zone::query()->create(['team_id' => $this->team->id, 'location_id' => 77, 'nombre' => 'Sagunto', 'operacion' => 'sale', ...$a]);
+});
+
+it('shows the price, asks twice and only then runs what costs money', function () {
+    fakeCasafari();
+    $page = Livewire::test(ReportsPage::class)
+        ->mountAction('informe_anuncio')->assertMountedActionModalSee('1,16 € (29 tokens)')->assertMountedActionModalSee('no se paga nada aparte')
+        ->fillForm(['enlace' => 'https://portal.example/anuncio/1', 'valoracion' => false])->assertMountedActionModalSee('0,16 € (4 tokens)')
+        ->fillForm(['valoracion' => true])
+        ->callMountedAction()->assertHasNoFormErrors();
+    expect(casafariPaid())->toBe(0)->and(Report::query()->count())->toBe(0);
+
+    $page->assertActionMounted('confirmarGasto')->assertMountedActionModalSee('Te recordamos que esta ejecución tiene un coste de 1,16 € (29 tokens)')
+        ->callMountedAction();
+    $report = Report::query()->sole();
+    $page->assertRedirect(ReportPage::getUrl(['informe' => $report->id]));
+    expect($report->tokens)->toBe(29)->and(Spending::spent('diario'))->toBe(29)->and(Call::query()->pluck('operacion')->all())->toBe(['resolver', 'inmueble', 'comparables'])
+        ->and(Call::query()->distinct()->pluck('user_id')->all())->toBe([$this->admin->id])
+        ->and(json_encode($report->datos))->not->toContain('600999999');
+
+    Livewire::test(ReportPage::class, ['informe' => $report->id])->assertOk()->assertSee('101.000 €')->assertSee('Agencia Inventada')->assertSee('Baja de precio')->assertSee('no una tasación oficial')->assertDontSee('javascript:alert', false);
+});
+
+it('lets the team see and call, but only administrators spend', function () {
+    fakeCasafari();
+    $zone = ($this->zone)();
+    PrivateSellers::run($zone, $this->admin);
+    $lead = Lead::query()->orderBy('id')->first();
+
+    $this->actingAs($this->sales);
+    expect(Casafari::mayRun($this->sales, $this->team->id))->toBeFalse()->and(ZonesPage::canAccess())->toBeFalse()->and(SpendingPage::canAccess())->toBeFalse()->and(ReportsPage::canAccess())->toBeTrue()
+        ->and(fn () => Reports::fromLink('https://portal.example/a/1', false, $this->team->id, $this->sales))->toThrow(CasafariException::class, 'Solo un administrador');
+    Livewire::test(ReportsPage::class)->assertActionHidden('informe_anuncio')->assertActionHidden('informe_cartera')->assertActionHidden('informe_zona');
+    $spent = casafariPaid();
+    Livewire::test(PrivateSellersPage::class)->assertCanSeeTableRecords([$lead])->assertSee('Antes de llamar')
+        ->assertActionHidden(TestAction::make('informe')->table($lead))
+        ->mountAction('confirmarGasto', ['tipo' => 'anuncio', 'datos' => ['enlace' => 'https://portal.example/a/1']])->callMountedAction()->assertForbidden();
+    expect(casafariPaid())->toBe($spent);
+
+    // The call: whoever talks has to have said where the data comes from.
+    $call = TestAction::make('llamada')->table($lead);
+    Livewire::test(PrivateSellersPage::class)->callAction($call, ['estado' => 'contactado', 'informado' => false, 'nota' => 'Llamar el martes'])->assertHasFormErrors(['informado']);
+    Livewire::test(PrivateSellersPage::class)->callAction($call, ['estado' => 'contactado', 'informado' => true, 'nota' => 'Llamar el martes'])->assertHasNoFormErrors();
+    expect($lead->refresh()->estado)->toBe('contactado')->and($lead->informado_en)->not->toBeNull()->and($lead->contactado_por)->toBe($this->sales->id);
+});
+
+it('brings each private seller once, encrypted, and never again whoever objects', function () {
+    fakeCasafari();
+    $zone = ($this->zone)();
+    expect(PrivateSellers::run($zone, $this->admin))->toBe('2 anuncios nuevos; 0 ya estaban.');
+    $lead = Lead::query()->where('psl_id', 'psl_1_1')->sole();
+    $lead->forceFill(['estado' => 'cita', 'nota' => 'nuestra'])->save();
+    expect($lead->telefono)->toBe('+34 600 000 001')->and($lead->getRawOriginal('telefono'))->not->toContain('600')->and($lead->borrar_en->isSameDay(now()->addYear()))->toBeTrue()
+        ->and(PrivateSellers::run($zone, $this->admin))->toBe('0 anuncios nuevos; 2 ya estaban.')->and($lead->refresh()->estado)->toBe('cita');
+
+    Livewire::test(PrivateSellersPage::class)->callAction(TestAction::make('oposicion')->table($lead));
+    expect(Lead::query()->pluck('psl_id')->all())->toBe(['psl_1_2'])->and(json_encode(DB::table('clarto_casafari_objections')->get()))->not->toContain('600000001')->not->toContain('psl_1_1');
+    PrivateSellers::run($zone, $this->admin);
+    expect(Lead::query()->pluck('psl_id')->all())->toBe(['psl_1_2']);
+
+    Lead::query()->update(['borrar_en' => now()->subDay()->toDateString()]);
+    expect(PrivateSellers::purgeExpired())->toBe(1);
+});
+
+it('never goes over the maximum that was accepted, and searches daily only where it was turned on', function () {
+    fakeCasafari(pages: 9);
+    $zone = ($this->zone)();
+    $this->artisan('clarto:casafari-particulares')->assertSuccessful();
+    expect(casafariPaid())->toBe(0);
+
+    Livewire::test(ZonesPage::class)->mountAction(TestAction::make('encender')->table($zone))->assertMountedActionModalSee('entre 0,40 € y 1,60 € (10–40 tokens) cada día; al mes, entre 12,00 € y 48,00 €')
+        ->callMountedAction()->assertActionMounted('confirmarGasto')->callMountedAction();
+    expect($zone->refresh()->diaria)->toBeTrue()->and(casafariPaid())->toBe(0);
+    $this->artisan('clarto:casafari-particulares')->assertSuccessful();
+    $this->artisan('clarto:casafari-particulares')->assertSuccessful();   // once a day
+    expect(casafariPaid())->toBe(PrivateSellers::MAX_PAGES)->and(Spending::spent('mensual'))->toBe(40)->and($zone->refresh()->ultimo_resultado)->toContain('se paró en el gasto máximo')
+        ->and(Call::query()->whereNotNull('user_id')->count())->toBe(0);
+});
+
+it('stops at the monthly limit and warns once per period', function () {
+    fakeCasafari(left: 150);
+    config(['services.casafari.aviso_diario' => 1, 'services.casafari.limite_mensual' => 2, 'services.casafari.aviso_saldo' => 200]);
+    $zone = ($this->zone)();
+    foreach (range(1, 5) as $n) {
+        PrivateSellers::run($zone, $this->admin);
+    }
+    expect(Spending::spent('mensual'))->toBe(50)->and(PrivateSellers::run($zone, $this->admin))->toContain('tope mensual de 2,00 €')->and(casafariPaid())->toBe(5);
+    $titles = $this->admin->notifications()->get()->map(fn ($n) => $n->data['title'])->sort()->values()->all();
+    expect($titles)->toHaveCount(3)->and(implode('|', $titles))->toContain('hoy se han gastado 1,20 €')->toContain('tope del mes alcanzado')->toContain('quedan 150 tokens')
+        ->and($this->sales->notifications()->count())->toBe(0);
+});
+
+it('counts what is spent outside the panel and says when it has to be paid', function () {
+    $left = 500;
+    Http::fake(function () use (&$left) {
+        return Http::response(['plan' => ['id' => 'ai_agent', 'label' => 'AI Agent'], 'can_call' => true, 'units' => ['remaining' => $left]]);
+    });
+    Spending::watch();
+    Call::query()->create(['operacion' => 'comparables', 'tokens' => 25, 'resultado' => 'ok']);
+    $left = 440;   // 25 from the panel, 35 from Claude
+    Spending::watch();
+    Spending::watch();
+    expect(Call::query()->where('operacion', 'fuera_del_panel')->pluck('tokens')->all())->toBe([35])->and(Spending::spent('semanal'))->toBe(60);
+
+    expect(Spending::coverage(29))->toContain('no se paga nada aparte');
+    $left = 9;
+    Cache::forget('casafari.saldo');
+    expect(Spending::coverage(29))->toContain('0,80 € se pagan aparte');
+});
+
+it('makes the area report from the cheap channel and keeps what was paid if a step is refused', function () {
+    fakeCasafari();
+    Livewire::test(ReportsPage::class)->mountAction('informe_zona')->assertMountedActionModalSee('0,60 € (15 tokens)');
+    expect(Casafari::places('Sagunto'))->toBe([77 => 'Sagunto (Valencia) · city']);
+    $report = Reports::fromPlace(77, 'Sagunto', 'sale', 'vivienda', $this->team->id, $this->admin);
+    expect($report->tokens)->toBe(15)->and($report->datos['evolucion'])->toHaveCount(2);
+    Livewire::test(ReportPage::class, ['informe' => $report->id])->assertOk()->assertSee('1.230 €/m²')->assertSee('Tiempo en el mercado');
+
+    $other = Report::query()->create(['team_id' => Team::factory()->create(['user_id' => $this->admin->id])->id, 'tipo' => 'zona', 'titulo' => 'Ajeno', 'datos' => []]);
+    expect(fn () => Livewire::test(ReportPage::class, ['informe' => $other->id]))->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
+});
+
+it('writes down what CASAFARI refuses without charging it, and explains it', function () {
+    Http::fake(['*/v1/account' => Http::response(['units' => ['remaining' => 3], 'plan' => ['id' => 'free']]),
+        '*/mcp' => Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['isError' => true, 'structuredContent' => ['code' => 'payment_required', 'detail' => 'x']]])]);
+    expect(fn () => Reports::fromLink('https://portal.example/a/1', true, $this->team->id, $this->admin))->toThrow(CasafariException::class, 'Se han acabado los tokens')
+        ->and(fn () => Reports::fromLink('javascript:alert(1)', true, $this->team->id, $this->admin))->toThrow(CasafariException::class, 'no es la dirección')
+        ->and(Call::query()->sole()->only(['tokens', 'resultado']))->toBe(['tokens' => 0, 'resultado' => 'payment_required']);
+});
+
+it('opens every screen, with and without a key, in the three languages', function () {
+    fakeCasafari();
+    ($this->zone)();
+    Spending::watch();
+    foreach (['es', 'en', 'tr'] as $locale) {
+        app()->setLocale($locale);
+        expect(array_keys(Arr::dot(require lang_path($locale.'/casafari.php'))))->toBe(array_keys(Arr::dot(require lang_path('es/casafari.php'))));
+        foreach ([PrivateSellersPage::class, ReportsPage::class, ZonesPage::class, SpendingPage::class] as $page) {
+            Livewire::test($page)->assertOk()->assertDontSee('casafari.');
+        }
+    }
+    app()->setLocale('es');
+    Livewire::test(SpendingPage::class)->assertSee('Plan gratuito · ahora')->assertSee('Qué cuesta cada ejecución')->assertSee('1,16 € (29 tokens)');
+    config(['services.casafari.key' => null]);
+    foreach ([PrivateSellersPage::class, ReportsPage::class, ZonesPage::class, SpendingPage::class] as $page) {
+        Livewire::test($page)->assertOk()->assertSee('Falta la clave de CASAFARI');
+    }
+});

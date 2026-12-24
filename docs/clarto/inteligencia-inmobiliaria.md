@@ -22,6 +22,10 @@ informes y dosieres, y analista inmobiliario IA.
 **Sustituye a la decisión «Lystos, proveedor prioritario» (§0.2, que se conserva como histórico).**
 
 1. **No se integra ninguna API de pago.** Ni la de Lystos (Business, 300 €/mes publicados) ni la de CASAFARI.
+   **Cambio del propietario (24/12/2026):** CASAFARI ya está contratado (plan gratuito y después AI Agent) y tiene su
+   propio menú «CASAFARI» (`App\Casafari`, `App\Filament\Casafari`): particulares, informes, zonas y consumo. No es una
+   fuente de los estudios ni de sus comparables. Solo gastan los administradores, con dos confirmaciones y tope mensual;
+   cada consulta queda en `clarto_casafari_calls`. Donde sale más barato se pregunta por MCP con la misma clave.
 2. **Lystos se contrata en su versión de aplicación, sin API**, y el equipo la usa a mano. Lo que el comercial vea allí
    y quiera usar entra como **comparable manual**, con su procedencia («Lystos, aplicación, fecha de consulta») y sin
    copiar en bloque.

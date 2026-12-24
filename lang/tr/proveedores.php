@@ -23,7 +23,7 @@ return [
         'google' => 'Panel girişindeki «Google ile devam et» düğmesi (Google Cloud → Kimlik bilgileri → OAuth istemci kimliği). Bağlantı testi yok: Google ile giriş yaparak dene.',
         'places' => 'Panelde ve mal sahibi formunda (/alta) adres otomatik tamamlama: bir sokak yazınca Google önerileri çıkar, birini seçince posta kodu ve INE biçiminde belediye doldurulur. Google Cloud tarayıcı anahtarıdır («Panel CLARTO - autocompletar direcciones»), Places API (New) ve https://panel.clarto.es/* ile sınırlıdır. Ne burada ne sunucuda anahtar yoksa otomatik tamamlama kapalıdır ve alanlar eskisi gibi çalışır. Paneldeki anahtarı kaldırmak için «Sunucu değerlerine dön»e bas.',
         'pisos' => 'Ajans geçidi üzerinden pisos.com\'da yayın. Gerçek gönderim için «Gerçek API» modu ve «Gönderimler açık» gerekir.',
-        'casafari' => 'CASAFARI: tekilleştirilmiş ilanlar, emsaller ve bölge fiyatları. Konsolundaki API anahtarını (platform.casafari.com, «cf_sk_» ile başlar) buraya yapıştır ve «Bağlantıyı test et»e bas: test token harcamaz. Panel şimdilik anahtarı yalnızca saklar ve kontrol eder; henüz sorgu yapmaz.',
+        'casafari' => 'CASAFARI: tekilleştirilmiş ilanlar, emsaller ve bölge fiyatları. Konsolundaki API anahtarını (platform.casafari.com, «cf_sk_» ile başlar) buraya yapıştır ve «Bağlantıyı test et»e bas: test token harcamaz. Harcama uyarıları ve aylık sınır da buradan ayarlanır; ayrıntılar CASAFARI → Harcama bölümünde.',
         'idealista_data' => 'idealista/data, «Gayrimenkul zekâsı»nın ücretli sağlayıcısı (ilanlar, değerleme, metrikler ve noter kapanışları). Sözleşmesi yok: sözleşme yapılana kadar «Kapalı» bırakın. «Simülasyon» kayıtlı yanıtları kullanır ve panelde ve PDF’lerde simülasyon olarak işaretlenir; «Gerçek (API)» API’sini sorgular ve aylık sınıra sayılır.',
         'inteligencia' => '«Gayrimenkul zekâsı»nın kaynakları sorgulama sırası: ilki belirleyicidir, diğerleri tamamlar. Yalnızca doğrudan kaynaklar, ücretli API yok. Varsayılan: catastro, mivau, ine, registradores, mvi, gva, valencia, notariado, clarto, manual. Lystos uygulamasında elle incelenir ve kullanılan veri manuel emsal olarak girilir. «inteligencia.proveedores» iznine sahip olan da değiştirebilir.',
     ],
@@ -72,11 +72,12 @@ return [
             'driver' => 'Mod', 'enabled' => 'Gönderimler açık', 'api_key' => 'API anahtarı', 'user_id' => 'Ajans kullanıcı kimliği',
             'agency_id' => 'Ajans kodu', 'contact_phone' => 'İlanlardaki iletişim telefonu',
         ],
-        'casafari' => ['key' => 'CASAFARI API anahtarı'],
+        'casafari' => ['key' => 'CASAFARI API anahtarı', 'aviso_diario' => 'Bir günde şu tutara ulaşınca uyar (€)', 'aviso_semanal' => 'Bir haftada şu tutara ulaşınca uyar (€)', 'aviso_mensual' => 'Bir ayda şu tutara ulaşınca uyar (€)', 'limite_mensual' => 'Aylık sınır (€): sorgu yapılmaz', 'aviso_saldo' => 'Şu kadar token kalınca uyar', 'avisos_correo' => 'Uyarılar için e-posta'],
         'idealista_data' => ['modo' => 'Mod', 'url' => 'API adresi', 'api_key' => 'API anahtarı', 'api_secret' => 'API gizli anahtarı', 'limite_mensual' => 'Kişi başına aylık sorgu sınırı'],
         'inteligencia' => ['orden' => 'Kaynak sırası'],
     ],
     'ayuda' => [
+        'casafari' => ['aviso_diario' => '1 token = 0,04 €. Uyarı yöneticilerin bildirimlerine gelir.', 'limite_mensual' => '60 €, AI Agent planının 1.500 tokenıdır: bu sınırla panel kotanın üstünde harcamaz.', 'avisos_correo' => 'İsteğe bağlı: bildirimin yanında bu adrese de gönderilir.'],
         'places' => ['key' => 'Değiştirmek için: Google Cloud’da aynı kısıtlamalarla yenisini oluştur, buraya yapıştır, «Bağlantıyı test et»e bas ve çalışırsa eskisini Google Cloud’da sil.'],
         'ia' => [
             'openai_api_key' => 'İsteğe bağlı: boşsa sunucudaki ekip OpenAI anahtarı kullanılır.',

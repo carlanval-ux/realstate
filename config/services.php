@@ -56,6 +56,13 @@ return [
     // CASAFARI platform API (comparables, listings and area prices), a key from its console. Every data call costs tokens.
     'casafari' => [
         'key' => env('CASAFARI_API_KEY'),
+        // Warnings and the month's stop, in euros (1 token = 0.04 €); the balance one, in tokens. Empty: none.
+        'aviso_diario' => env('CASAFARI_AVISO_DIARIO', 2),
+        'aviso_semanal' => env('CASAFARI_AVISO_SEMANAL', 14),
+        'aviso_mensual' => env('CASAFARI_AVISO_MENSUAL', 48),
+        'limite_mensual' => env('CASAFARI_LIMITE_MENSUAL', 60),
+        'aviso_saldo' => env('CASAFARI_AVISO_SALDO', 200),
+        'avisos_correo' => env('CASAFARI_AVISOS_CORREO'),
     ],
 
     // Not a Socialite provider — Telegram's Login Widget signs its own
