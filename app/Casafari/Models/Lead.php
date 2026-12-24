@@ -33,6 +33,7 @@ final class Lead extends Model
 
     /** Why it was discarded. */
     public const REASONS = ['no_quiere', 'vendido', 'agencia', 'precio', 'no_encaja', 'otro'];
+
     protected $table = 'clarto_casafari_leads';
 
     protected $guarded = ['id'];

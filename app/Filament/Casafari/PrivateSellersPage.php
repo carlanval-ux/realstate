@@ -97,7 +97,7 @@ final class PrivateSellersPage extends Page implements HasTable
                 TextColumn::make('telefono')->label($t('telefono'))->placeholder($t('sin_telefono'))->copyable()
                     ->url(fn (Lead $record): ?string => ($n = preg_replace('/[^\d+]/', '', (string) $record->telefono)) ? 'tel:'.$n : null)
                     ->description(fn (Lead $record): ?string => implode(' · ', array_filter([$record->nombre, $record->mismo_telefono > 1 ? $t('mismo_telefono', ['n' => $record->mismo_telefono]) : null])) ?: null),
-                TextColumn::make('estado')->label($t('estado'))->badge()->formatStateUsing(fn (string $state): string => $states[$state] ?? $state)
+                TextColumn::make('estado')->label($t('estado'))->badge()->wrap()->formatStateUsing(fn (string $state): string => $states[$state] ?? $state)
                     ->color(fn (string $state): string => ['nuevo' => 'info', 'no_contesta' => 'warning', 'cita' => 'success', 'captado' => 'success', 'contactado' => 'primary'][$state] ?? 'gray')
                     ->description(fn (Lead $record): ?string => implode(' · ', array_filter([$record->motivo ? __('casafari.motivos.'.$record->motivo) : null,
                         $record->volver_en ? $t('volver_el', ['fecha' => $record->volver_en->format('d/m/Y')]) : null, $record->contactado_en?->timezone('Europe/Madrid')->format('d/m/Y H:i')])) ?: null),
