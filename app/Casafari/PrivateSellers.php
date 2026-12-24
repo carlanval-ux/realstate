@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Casafari;
 
+use App\Acquisition\NurturePlan;
 use App\Casafari\Models\Lead;
 use App\Casafari\Models\Zone;
 use App\Models\User;
@@ -20,13 +21,19 @@ final class PrivateSellers
     /** Pages per zone and run. It sets the most a search can cost, which is what the person confirms. */
     public const MAX_PAGES = 4;
 
-    /** The daily zones, each once a day. */
+    /**
+     * The daily zones, each once a day, on working days only (owner, 24/12/2026: nothing is spent on weekends and
+     * holidays). The next working day picks up everything since the last search. Then the head of sales is told.
+     */
     public static function runDaily(): void
     {
-        foreach (Zone::query()->where('diaria', true)->orderBy('id')->get() as $zone) {
-            if ($zone->buscado_en === null || $zone->buscado_en->lt(Spending::start('diario'))) {
-                self::run($zone, null);
-            }
+        if (! NurturePlan::isWorkingDay(NurturePlan::today())) {
+            return;
+        }
+        $due = Zone::query()->where('diaria', true)->orderBy('id')->get()
+            ->filter(fn (Zone $zone): bool => $zone->buscado_en === null || $zone->buscado_en->lt(Spending::start('diario')));
+        foreach ($due->groupBy('team_id') as $teamId => $zones) {
+            DailyReport::make($teamId, $zones->map(fn (Zone $zone): array => [$zone->nombre, self::run($zone, null)])->values()->all());
         }
     }
 

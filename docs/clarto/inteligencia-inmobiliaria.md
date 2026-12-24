@@ -26,6 +26,8 @@ informes y dosieres, y analista inmobiliario IA.
    propio menú «CASAFARI» (`App\Casafari`, `App\Filament\Casafari`): particulares, informes, zonas y consumo. No es una
    fuente de los estudios ni de sus comparables. Solo gastan los administradores, con dos confirmaciones y tope mensual;
    cada consulta queda en `clarto_casafari_calls`. Donde sale más barato se pregunta por MCP con la misma clave.
+    La búsqueda diaria va de lunes a viernes a las 7:30, sin festivos (los de `NUTRICION_WA_FESTIVOS`), desde la última
+    búsqueda; avisa al responsable de ventas por correo, WhatsApp, campana y tarea en «Resumen» (`App\Casafari\DailyReport`).
 2. **Lystos se contrata en su versión de aplicación, sin API**, y el equipo la usa a mano. Lo que el comercial vea allí
    y quiera usar entra como **comparable manual**, con su procedencia («Lystos, aplicación, fecha de consulta») y sin
    copiar en bloque.

@@ -10,6 +10,7 @@ use App\Casafari\Spending;
 use App\Console\Commands\CasafariPrivateSellers;
 use App\Console\Commands\Intelligence\FindDuplicates;
 use App\Filament\Casafari\PrivateSellersPage;
+use App\Filament\Casafari\PrivateSellersTask;
 use App\Filament\Casafari\ReportPage;
 use App\Filament\Casafari\ReportsPage;
 use App\Filament\Casafari\SpendingPage;
@@ -19,6 +20,7 @@ use App\Filament\Intelligence\IntelligenceScreens;
 use App\Filament\Intelligence\Prompts\AiInstructionsPage;
 use App\Filament\Intelligence\StudyResource;
 use App\Filament\Pages\ServiceProviders;
+use App\Http\Controllers\CasafariDailyController;
 use App\Http\Middleware\IntelligenceOnlyFence;
 use App\Intelligence\Data\Models\Retention;
 use App\Intelligence\Data\ProviderRegistry;
@@ -32,9 +34,12 @@ use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Console\Application as Artisan;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Liberu\Foundation\Organizations\Models\Team;
+use Liberu\RealEstate\Application\Filament\Pages\Dashboard;
 use Livewire\Finder\Finder;
 use Livewire\Livewire;
 
@@ -82,6 +87,7 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
             foreach ($registry->all() as $panel) {
                 if ($panel->getId() === 'admin' && ! in_array($pages[0] ?? $resources[0], [...$panel->getPages(), ...$panel->getResources()], true)) {
                     $panel->pages($pages)->resources($resources)
+                        ->authenticatedTenantRoutes(fn () => Route::get('inteligencia/casafari/particulares/{daily}.pdf', CasafariDailyController::class)->whereNumber('daily')->name('casafari.diario'))
                         ->navigationGroups([NavigationGroup::make(fn (): string => __('inteligencia.menu')), NavigationGroup::make('CASAFARI')])
                         ->middleware([IntelligenceOnlyFence::class], isPersistent: true);
                 }
@@ -133,6 +139,9 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
 
         // «CASAFARI»: private sellers of the zones turned on, the balance every hour and nothing kept over 12 months.
         View::addNamespace('casafari', app_path('Casafari/views'));
+        Livewire::component('clarto-casafari-tarea', PrivateSellersTask::class);
+        FilamentView::registerRenderHook(PanelsRenderHook::PAGE_FOOTER_WIDGETS_BEFORE,
+            fn (): string => PrivateSellersTask::canView() ? Blade::render("@livewire('clarto-casafari-tarea', [], key('clarto-casafari-tarea'))") : '', scopes: Dashboard::class);
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $on = fn (): bool => Casafari::configured() && ClartoModules::enabled(IntelligenceAccess::MODULE);
             $schedule->command('clarto:casafari-particulares')->dailyAt('07:30')->timezone('Europe/Madrid')->when($on)->runInBackground()->onOneServer()->withoutOverlapping(120);

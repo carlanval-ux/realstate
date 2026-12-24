@@ -141,7 +141,7 @@ trait InCasafariMenu
         [$min, $max] = self::tokensOf($kind, $data);
 
         return $kind === 'diaria'
-            ? __('casafari.gasto.precio_diario', ['dia' => Spending::price($min, $max), 'mes' => Spending::price($min * 30, $max * 30)])
+            ? __('casafari.gasto.precio_diario', ['dia' => Spending::price($min, $max), 'mes' => Spending::price($min * 20, $max * 23)])
             : Spending::price($min, $max);
     }
 

@@ -31,7 +31,7 @@ return [
             'cartera' => 'Market price of one of our properties and the ten most similar ones within a kilometre.',
             'zona' => 'Price per square metre over the last twelve months, how prices spread and how long properties take to sell or rent.',
             'particulares' => 'Brings the private listings published since the last search. The price depends on how many there are and never goes over the maximum shown.',
-            'diaria' => 'Every morning at 7:30 it will bring the new private listings, without asking again, until you turn it off. It stops by itself at the monthly limit.',
+            'diaria' => 'Monday to Friday at 7:30, holidays aside, it will bring the listings new since the last search and tell the head of sales. It does not ask again until you turn it off and stops by itself at the monthly limit.',
         ],
     ],
 
@@ -57,11 +57,18 @@ return [
         'vacio' => 'No private sellers yet', 'vacio_ayuda' => 'An administrator has to add a zone and search in it.',
     ],
 
+    'diario' => [
+        'titulo' => 'New private sellers', 'asunto' => '{1} :n new private seller to call|[2,*] :n new private sellers to call', 'nuevos' => '{0} No listing is left|{1} :n new listing|[2,*] :n new listings', 'nada' => 'No new private sellers today',
+        'abrir_pdf' => 'Open the report (PDF)', 'abrir_lista' => 'Go to the list', 'telefonos' => 'The phones are in the report, inside the panel: it asks you to sign in.', 'whatsapp' => 'PDF report (it asks you to sign in to the panel): :url',
+        'dormitorios' => ':n beds', 'mas' => 'And :n more in the report.', 'sin_zona' => 'Other zones', 'pie' => 'Internal document with personal data: do not forward it. CASAFARI data.',
+        'tarea' => 'Task: call the new private sellers', 'tarea_ayuda' => 'It goes away by itself once every call is logged.', 'anuncios' => 'Listings', 'por_llamar' => 'To call', 'hecha' => 'Mark as done', 'hecha_ayuda' => 'It leaves your dashboard. The listings not called yet stay in the list of private sellers.',
+    ],
+
     'zonas' => [
         'menu' => 'Zones', 'titulo' => 'Zones where we look for private sellers', 'ayuda' => 'Adding a zone is free. Searching in it is not: you will see the price first.',
         'nueva' => 'Add zone', 'nueva_ayuda' => 'Adding the zone is free. Then you decide whether to search now or every day.', 'creada' => 'Zone added', 'repetida' => 'That zone is already on the list',
         'lugar' => 'Place', 'lugar_ayuda' => 'Type at least three letters: town, district or neighbourhood. The free plan allows ten places a day.', 'venta_y_alquiler' => 'Sale and rent',
-        'dias_atras' => 'Days back in the first search', 'diaria' => 'Daily search', 'encendida' => 'On', 'apagada' => 'Off', 'encender' => 'Turn daily on', 'apagar' => 'Turn daily off', 'diaria_activada' => 'Daily search on: every morning at 7:30',
+        'dias_atras' => 'Days back in the first search', 'diaria' => 'Daily search', 'encendida' => 'On', 'apagada' => 'Off', 'encender' => 'Turn daily on', 'apagar' => 'Turn daily off', 'diaria_activada' => 'Daily search on: Monday to Friday at 7:30, holidays aside',
         'ultima' => 'Last search', 'buscar' => 'Search now', 'quitar' => 'Remove', 'quitar_ayuda' => 'This zone will no longer be searched. The private sellers already found stay.', 'vacio' => 'No zones',
         'resultado' => ':nuevos new listings; :repetidos were already here.', 'resultado_parcial' => ':nuevos new listings; :repetidos were already here. There were more and it stopped at the maximum cost: use smaller zones so as not to miss any.',
     ],

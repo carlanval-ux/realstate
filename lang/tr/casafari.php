@@ -31,7 +31,7 @@ return [
             'cartera' => 'Gayrimenkullerimizden birinin piyasa fiyatı ve bir kilometre içindeki en benzer on gayrimenkul.',
             'zona' => 'Son on iki ayın metrekare fiyatı, fiyat dağılımı ve satılma veya kiralanma süresi.',
             'particulares' => 'Son aramadan beri yayınlanan bireysel ilanları getirir. Fiyat ilan sayısına bağlıdır ve gösterilen üst sınırı aşmaz.',
-            'diaria' => 'Kapatana kadar her sabah 7:30\'da, tekrar sormadan, yeni bireysel ilanları getirir. Aylık sınıra ulaşınca kendiliğinden durur.',
+            'diaria' => 'Tatiller hariç pazartesiden cumaya 7:30\'da son aramadan beri yeni ilanları getirir ve satış sorumlusuna haber verir. Kapatana kadar tekrar sormaz; aylık sınırda kendiliğinden durur.',
         ],
     ],
 
@@ -57,11 +57,18 @@ return [
         'vacio' => 'Henüz bireysel satıcı yok', 'vacio_ayuda' => 'Bir yöneticinin bölge eklemesi ve arama yapması gerekir.',
     ],
 
+    'diario' => [
+        'titulo' => 'Yeni bireysel satıcılar', 'asunto' => '{1} Aranacak :n yeni bireysel satıcı|[2,*] Aranacak :n yeni bireysel satıcı', 'nuevos' => '{0} İlan kalmadı|{1} :n yeni ilan|[2,*] :n yeni ilan', 'nada' => 'Bugün yeni bireysel satıcı yok',
+        'abrir_pdf' => 'Raporu aç (PDF)', 'abrir_lista' => 'Listeye git', 'telefonos' => 'Telefonlar panelin içindeki rapordadır: giriş yapmak gerekir.', 'whatsapp' => 'PDF rapor (panele giriş ister): :url',
+        'dormitorios' => ':n oda', 'mas' => 'Raporda :n ilan daha var.', 'sin_zona' => 'Diğer bölgeler', 'pie' => 'Kişisel veri içeren iç belge: iletme. CASAFARI verileri.',
+        'tarea' => 'Görev: yeni bireysel satıcıları ara', 'tarea_ayuda' => 'Tüm aramalar kaydedilince kendiliğinden kalkar.', 'anuncios' => 'İlanlar', 'por_llamar' => 'Aranacak', 'hecha' => 'Yapıldı olarak işaretle', 'hecha_ayuda' => 'Panonundan kalkar. Aranmayan ilanlar bireysel satıcılar listesinde kalır.',
+    ],
+
     'zonas' => [
         'menu' => 'Bölgeler', 'titulo' => 'Bireysel satıcı aradığımız bölgeler', 'ayuda' => 'Bölge eklemek ücretsizdir. Arama ücretlidir: önce fiyatı görürsün.',
         'nueva' => 'Bölge ekle', 'nueva_ayuda' => 'Bölge eklemek ücretsizdir. Sonra şimdi mi yoksa her gün mü aranacağına karar verirsin.', 'creada' => 'Bölge eklendi', 'repetida' => 'Bu bölge zaten listede',
         'lugar' => 'Yer', 'lugar_ayuda' => 'En az üç harf yaz: belediye, ilçe veya mahalle. Ücretsiz planda günde on yer sorgulanabilir.', 'venta_y_alquiler' => 'Satılık ve kiralık',
-        'dias_atras' => 'İlk aramada geriye dönük gün', 'diaria' => 'Günlük arama', 'encendida' => 'Açık', 'apagada' => 'Kapalı', 'encender' => 'Günlük aramayı aç', 'apagar' => 'Günlük aramayı kapat', 'diaria_activada' => 'Günlük arama açık: her sabah 7:30',
+        'dias_atras' => 'İlk aramada geriye dönük gün', 'diaria' => 'Günlük arama', 'encendida' => 'Açık', 'apagada' => 'Kapalı', 'encender' => 'Günlük aramayı aç', 'apagar' => 'Günlük aramayı kapat', 'diaria_activada' => 'Günlük arama açık: tatiller hariç pazartesi-cuma 7:30',
         'ultima' => 'Son arama', 'buscar' => 'Şimdi ara', 'quitar' => 'Kaldır', 'quitar_ayuda' => 'Bu bölgede artık aranmaz. Bulunmuş bireysel satıcılar kalır.', 'vacio' => 'Bölge yok',
         'resultado' => ':nuevos yeni ilan; :repetidos zaten vardı.', 'resultado_parcial' => ':nuevos yeni ilan; :repetidos zaten vardı. Daha fazlası vardı ve azami harcamada durdu: kaçırmamak için daha küçük bölgeler kullan.',
     ],

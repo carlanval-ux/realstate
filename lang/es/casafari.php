@@ -31,7 +31,7 @@ return [
             'cartera' => 'Precio de mercado de uno de nuestros inmuebles y los diez más parecidos a un kilómetro a la redonda.',
             'zona' => 'Precio por metro cuadrado de los últimos doce meses, reparto de precios y tiempo que tardan en venderse o alquilarse.',
             'particulares' => 'Trae los anuncios de particulares aparecidos desde la última búsqueda. El precio depende de cuántos haya; nunca pasa del máximo indicado.',
-            'diaria' => 'Cada mañana a las 7:30 traerá los anuncios nuevos de particulares, sin volver a preguntar, hasta que la apagues. Se detiene sola al llegar al tope del mes.',
+            'diaria' => 'De lunes a viernes a las 7:30, salvo festivos, traerá los anuncios nuevos desde la última búsqueda y avisará al responsable de ventas. No vuelve a preguntar hasta que la apagues y se detiene sola al llegar al tope del mes.',
         ],
     ],
 
@@ -57,11 +57,18 @@ return [
         'vacio' => 'Todavía no hay particulares', 'vacio_ayuda' => 'Un administrador tiene que añadir una zona y buscar en ella.',
     ],
 
+    'diario' => [
+        'titulo' => 'Particulares nuevos', 'asunto' => '{1} :n particular nuevo por llamar|[2,*] :n particulares nuevos por llamar', 'nuevos' => '{0} Ya no queda ningún anuncio|{1} :n anuncio nuevo|[2,*] :n anuncios nuevos', 'nada' => 'Hoy no hay particulares nuevos',
+        'abrir_pdf' => 'Abrir el informe (PDF)', 'abrir_lista' => 'Ir a la lista', 'telefonos' => 'Los teléfonos están en el informe, dentro del panel: pide iniciar sesión.', 'whatsapp' => 'Informe en PDF (pide iniciar sesión en el panel): :url',
+        'dormitorios' => ':n dorm.', 'mas' => 'Y :n más en el informe.', 'sin_zona' => 'Otras zonas', 'pie' => 'Documento interno con datos personales: no lo reenvíes. Datos de CASAFARI.',
+        'tarea' => 'Tarea: llamar a los particulares nuevos', 'tarea_ayuda' => 'Se quita sola cuando has apuntado todas las llamadas.', 'anuncios' => 'Anuncios', 'por_llamar' => 'Sin llamar', 'hecha' => 'Marcar como hecha', 'hecha_ayuda' => 'Se quita de tu escritorio. Los anuncios sin llamar siguen en la lista de particulares.',
+    ],
+
     'zonas' => [
         'menu' => 'Zonas', 'titulo' => 'Zonas donde buscamos particulares', 'ayuda' => 'Añadir una zona no cuesta nada. Buscar en ella, sí: antes verás el precio.',
         'nueva' => 'Añadir zona', 'nueva_ayuda' => 'Añadir la zona no cuesta nada. Después decides si buscas ahora o cada día.', 'creada' => 'Zona añadida', 'repetida' => 'Esa zona ya está en la lista',
         'lugar' => 'Lugar', 'lugar_ayuda' => 'Escribe al menos tres letras: municipio, distrito o barrio. Con el plan gratuito se pueden consultar diez lugares al día.', 'venta_y_alquiler' => 'Venta y alquiler',
-        'dias_atras' => 'Días hacia atrás en la primera búsqueda', 'diaria' => 'Búsqueda diaria', 'encendida' => 'Encendida', 'apagada' => 'Apagada', 'encender' => 'Encender la diaria', 'apagar' => 'Apagar la diaria', 'diaria_activada' => 'Búsqueda diaria encendida: cada mañana a las 7:30',
+        'dias_atras' => 'Días hacia atrás en la primera búsqueda', 'diaria' => 'Búsqueda diaria', 'encendida' => 'Encendida', 'apagada' => 'Apagada', 'encender' => 'Encender la diaria', 'apagar' => 'Apagar la diaria', 'diaria_activada' => 'Búsqueda diaria encendida: de lunes a viernes a las 7:30, salvo festivos',
         'ultima' => 'Última búsqueda', 'buscar' => 'Buscar ahora', 'quitar' => 'Quitar', 'quitar_ayuda' => 'Se deja de buscar en esta zona. Los particulares ya encontrados se quedan.', 'vacio' => 'No hay zonas',
         'resultado' => ':nuevos anuncios nuevos; :repetidos ya estaban.', 'resultado_parcial' => ':nuevos anuncios nuevos; :repetidos ya estaban. Había más y se paró en el gasto máximo: usa zonas más pequeñas para no perder ninguno.',
     ],
