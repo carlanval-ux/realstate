@@ -50,6 +50,9 @@ function fakeCasafari(int $left = 900, string $plan = 'Free', int $pages = 1): v
 {
     Http::fake(function (Request $request) use ($left, $plan, $pages) {
         $url = $request->url();
+        if (str_starts_with($url, 'https://waha.prueba/')) {
+            return Http::response(['id' => 'mensaje-1']);   // WhatsApp, invented
+        }
         $charged = fn (int $n): array => ['Casafari-Units-Charged' => (string) $n, 'Casafari-Units-Remaining' => (string) ($left - $n)];
         if (str_ends_with($url, '/v1/account')) {
             return Http::response(['account_id' => 'acc', 'plan' => ['id' => strtolower($plan), 'label' => $plan], 'standing' => 'ok', 'can_call' => true, 'units' => ['remaining' => $left]]);
@@ -275,7 +278,6 @@ it('tells the head of sales by e-mail, WhatsApp, panel and task, without owners\
     config(['clarto.responsable_venta' => $this->sales->id, 'whatsapp.url' => 'https://waha.prueba', 'modules.enabled' => ['clarto-whatsapp']]);
     WeeklySettings::forTeam($this->team->id)->fill(['partners' => [['user_id' => $this->sales->id, 'whatsapp' => '+34 600 000 190']]])->save();
     WhatsAppLine::forTeam($this->team->id)->forceFill(['status' => WhatsAppLine::WORKING])->save();
-    Http::fake(['waha.prueba/*' => Http::response(['id' => 'mensaje-1'])]);
     fakeCasafari();
     $this->travelTo(Carbon::parse('2027-01-12 07:30', 'Europe/Madrid'));
     ($this->zone)(['diaria' => true]);
