@@ -58,7 +58,15 @@ function fakeCasafari(int $left = 900, string $plan = 'Free', int $pages = 1): v
             return Http::response(['account_id' => 'acc', 'plan' => ['id' => strtolower($plan), 'label' => $plan], 'standing' => 'ok', 'can_call' => true, 'units' => ['remaining' => $left]]);
         }
         if (str_contains($url, '/locations/search')) {
-            return Http::response(['results' => [['location_id' => 77, 'name' => 'Sagunto', 'kind' => 'city', 'parents' => [['name' => 'Spain'], ['name' => 'Valencia']]]]]);
+            return Http::response(['results' => match (mb_strtolower((string) $request['query'])) {
+                // Burjassot, twice and without its surroundings: they are asked for apart.
+                'burjassot' => [['location_id' => 88, 'name' => 'Burjassot', 'kind' => 'city'], ['location_id' => 89, 'name' => 'Burjassot', 'kind' => 'city'], ['location_id' => 90, 'name' => 'Burjassot', 'kind' => 'district']],
+                'gilet' => [],
+                default => [['location_id' => 77, 'name' => 'Sagunto', 'kind' => 'city', 'parents' => [['name' => 'Spain'], ['name' => 'Valencia']]]],
+            }]);
+        }
+        if (str_contains($url, '/v1/locations/8')) {
+            return Http::response(['parents' => [['name' => 'España'], ['name' => str_contains($url, '/88') ? 'Comunidad Valenciana' : 'Aragón']]]);
         }
         if (str_ends_with($url, '/private-sellers/search')) {
             $page = (int) str_replace('p', '', (string) ($request['cursor'] ?? 'p1'));
@@ -322,4 +330,33 @@ it('tells the head of sales by e-mail, WhatsApp, panel and task, without owners\
     $this->travelTo(Carbon::parse('2027-01-13 07:30', 'Europe/Madrid'));
     PrivateSellers::runDaily();
     expect(Daily::query()->count())->toBe(1)->and(Mail::mailer()->getSymfonyTransport()->messages())->toHaveCount(1)->and($this->sales->notifications()->count())->toBe(2);
+});
+
+it('lets an administrator choose the towns, measures their volume and only spends where it is turned on', function () {
+    (require database_path('migrations/2027_02_13_000001_create_clarto_casafari_dailies_table.php'))->down();
+    (require database_path('migrations/2027_02_13_000001_create_clarto_casafari_dailies_table.php'))->up();
+    fakeCasafari();
+    $this->travelTo(Carbon::parse('2027-01-12 10:00', 'Europe/Madrid'));
+    $zones = fn () => Zone::query()->where('team_id', $this->team->id)->orderBy('id');
+    expect($zones()->pluck('nombre')->all())->toBe(['Sagunt/Sagunto', 'València'])->and($zones()->where('diaria', true)->exists())->toBeFalse();
+
+    Livewire::test(ZonesPage::class)->assertSee('Sin medir')->assertSee('Ahora no hay ninguna encendida')
+        ->mountAction('ciudades')->assertSchemaStateSet(['ciudades' => ['46220', '46250']])
+        ->fillForm(['ciudades' => ['46220', '28079']])->callMountedAction()->assertHasFormErrors()   // Madrid is not offered
+        ->fillForm(['ciudades' => ['46220', '46078', '46134']])->callMountedAction();
+    expect($zones()->pluck('nombre')->all())->toBe(['Sagunt/Sagunto', 'Burjassot', 'Gilet'])->and(casafariPaid())->toBe(0);
+
+    // One search measures the town: 2 adverts in the last 7 days.
+    [$sagunto, $burjassot, $gilet] = $zones()->get()->all();
+    PrivateSellers::run($burjassot, $this->admin);
+    expect($burjassot->refresh()->location_id)->toBe(88)->and($burjassot->diaria)->toBeFalse()->and(round(PrivateSellers::volume($burjassot), 2))->toBe(0.29)->and(PrivateSellers::volume($sagunto))->toBeNull()
+        ->and(PrivateSellers::monthlyTokens(0.29))->toBe(210)->and(PrivateSellers::monthlyTokens(10))->toBe(250)->and(PrivateSellers::monthlyTokens(1000))->toBe(840);
+    Livewire::test(ZonesPage::class)->assertSee('0,3')->assertSee('8,40 € (210 tokens)');
+
+    // A town CASAFARI does not know is not turned on, nor paid for, until its place is chosen.
+    $paid = casafariPaid();
+    Livewire::test(ZonesPage::class)->mountAction(TestAction::make('encender')->table($gilet))->callMountedAction()->callMountedAction()->assertNotified('No hemos encontrado con seguridad «Gilet» en CASAFARI. Pulsa «Elegir el lugar a mano». No se ha gastado nada.');
+    expect($gilet->refresh()->diaria)->toBeFalse()->and(PrivateSellers::run($gilet, $this->admin))->toContain('No hemos encontrado')->and(casafariPaid())->toBe($paid);
+    Livewire::test(ZonesPage::class)->mountAction(TestAction::make('encender')->table($sagunto))->callMountedAction()->callMountedAction()->assertSee('Encendida 1 ciudad');
+    expect($sagunto->refresh()->only(['diaria', 'location_id']))->toBe(['diaria' => true, 'location_id' => 77]);
 });

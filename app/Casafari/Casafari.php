@@ -8,6 +8,7 @@ use App\Casafari\Models\Call;
 use App\Models\ImprovementRequest;
 use App\Models\User;
 use App\Support\ProviderSettings;
+use App\Valuations\InHouseEstimator;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
@@ -75,21 +76,70 @@ final class Casafari
      */
     public static function places(string $name): array
     {
+        $places = array_map(self::describe(...), self::locations($name));
+        foreach ($places as $id => $label) {
+            Cache::put('casafari.lugar.'.$id, $label, now()->addDays(60));
+        }
+
+        return $places;
+    }
+
+    /**
+     * The place of a municipality of the Comunitat Valenciana: a city with one of its official names («Sagunt/Sagunto»)
+     * inside the region. Free. When it is not exactly one, somebody chooses it: the wrong town would be paid for.
+     *
+     * @throws CasafariException
+     */
+    public static function town(string $official): int
+    {
+        $names = explode('/', $official);
+        $keys = array_map(InHouseEstimator::placeKey(...), $names);
+        $found = [];
+        foreach (array_reverse($names) as $name) {
+            foreach (self::locations($name) as $id => $row) {
+                if (($row['kind'] ?? null) === 'city' && in_array(InHouseEstimator::placeKey((string) ($row['name'] ?? '')), $keys, true)) {
+                    $found[$id] = $row;
+                }
+            }
+            if ($found !== []) {
+                break;
+            }
+        }
+        $inside = array_keys(array_filter($found, fn (array $row, int $id): bool => self::inTheRegion($row) ?? self::inTheRegion(self::free('/locations/'.$id, ['lang' => 'es'])) ?? false, ARRAY_FILTER_USE_BOTH));
+        if (count($inside) !== 1) {
+            throw new CasafariException(__('casafari.errores.ciudad', ['ciudad' => $official]), 'ciudad');
+        }
+
+        return $inside[0];
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function inTheRegion(array $row): ?bool
+    {
+        $parents = $row['parents'] ?? $row['locations_structure'] ?? null;
+
+        return is_array($parents) && $parents !== []
+            ? preg_match('/Valencian|Alicante|Alacant|Castell[oó]n?\b|Val[eè]ncia/iu', json_encode($parents, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)) === 1 : null;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>> location id => the place as CASAFARI gives it
+     *
+     * @throws CasafariException
+     */
+    private static function locations(string $name): array
+    {
         $name = mb_strtolower(trim($name));
         if (mb_strlen($name) < 3 || ! self::configured()) {
             return [];
         }
 
-        return Cache::remember('casafari.lugares.'.md5($name), now()->addDays(30), function () use ($name): array {
+        return Cache::remember('casafari.sitios.'.md5($name), now()->addDays(30), function () use ($name): array {
             $answer = self::free('/locations/search', ['query' => $name, 'country' => 'ES', 'lang' => 'es', 'size' => 10]);
             $rows = $answer['results'] ?? $answer['locations'] ?? $answer['data'] ?? (array_is_list($answer) ? $answer : []);
-            $places = collect($rows)->filter(fn ($r): bool => is_array($r) && is_numeric($r['location_id'] ?? $r['id'] ?? null))
-                ->mapWithKeys(fn (array $r): array => [(int) ($r['location_id'] ?? $r['id']) => self::describe($r)])->all();
-            foreach ($places as $id => $label) {
-                Cache::put('casafari.lugar.'.$id, $label, now()->addDays(60));
-            }
 
-            return $places;
+            return collect($rows)->filter(fn ($r): bool => is_array($r) && is_numeric($r['location_id'] ?? $r['id'] ?? null))
+                ->mapWithKeys(fn (array $r): array => [(int) ($r['location_id'] ?? $r['id']) => $r])->all();
         });
     }
 

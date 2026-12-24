@@ -65,12 +65,13 @@ return [
     ],
 
     'zonas' => [
-        'menu' => 'Zonas', 'titulo' => 'Zonas donde buscamos particulares', 'ayuda' => 'Añadir una zona no cuesta nada. Buscar en ella, sí: antes verás el precio.',
-        'nueva' => 'Añadir zona', 'nueva_ayuda' => 'Añadir la zona no cuesta nada. Después decides si buscas ahora o cada día.', 'creada' => 'Zona añadida', 'repetida' => 'Esa zona ya está en la lista',
+        'menu' => 'Zonas', 'titulo' => 'Zonas donde buscamos particulares', 'ayuda' => 'Una sola búsqueda en una ciudad mide cuántos anuncios de particulares salen al día y cuánto costaría al mes. Con eso decides si enciendes la diaria. Marcar ciudades no cuesta nada; antes de buscar verás el precio.',
+        'elegir' => 'Elegir ciudades', 'elegir_ayuda' => 'Marca los municipios de la Comunitat Valenciana donde quieres buscar. Marcarlos no gasta nada: después decides, ciudad a ciudad, si buscas una vez o cada día laborable.', 'ciudades' => 'Ciudades', 'operacion_nuevas' => 'Operación en las que añadas', 'guardadas' => 'Ciudades guardadas',
+        'volumen' => 'Anuncios nuevos al día', 'sin_medir' => 'Sin medir', 'coste_mes' => 'Diaria: coste al mes', 'desde' => 'desde', 'a_mano' => 'Elegir el lugar a mano', 'ninguna_encendida' => 'Ahora no hay ninguna encendida.', 'total' => '{1} Encendida :n ciudad: unos :precio al mes.|[2,*] Encendidas :n ciudades: unos :precio al mes.',
         'lugar' => 'Lugar', 'lugar_ayuda' => 'Escribe al menos tres letras: municipio, distrito o barrio. Con el plan gratuito se pueden consultar diez lugares al día.', 'venta_y_alquiler' => 'Venta y alquiler',
         'dias_atras' => 'Días hacia atrás en la primera búsqueda', 'diaria' => 'Búsqueda diaria', 'encendida' => 'Encendida', 'apagada' => 'Apagada', 'encender' => 'Encender la diaria', 'apagar' => 'Apagar la diaria', 'diaria_activada' => 'Búsqueda diaria encendida: de lunes a viernes a las 7:30, salvo festivos',
         'ultima' => 'Última búsqueda', 'buscar' => 'Buscar ahora', 'quitar' => 'Quitar', 'quitar_ayuda' => 'Se deja de buscar en esta zona. Los particulares ya encontrados se quedan.', 'vacio' => 'No hay zonas',
-        'resultado' => ':nuevos anuncios nuevos; :repetidos ya estaban.', 'resultado_parcial' => ':nuevos anuncios nuevos; :repetidos ya estaban. Había más y se paró en el gasto máximo: usa zonas más pequeñas para no perder ninguno.',
+        'resultado' => ':nuevos anuncios nuevos; :repetidos ya estaban.', 'resultado_parcial' => ':nuevos anuncios nuevos; :repetidos ya estaban. Había más y se paró en el gasto máximo: esos no se han traído.',
     ],
 
     'informes' => [
@@ -114,7 +115,7 @@ return [
     ],
 
     'errores' => [
-        'sin_clave' => 'Falta la clave de CASAFARI.', 'solo_administradores' => 'Solo un administrador puede lanzar consultas de pago.', 'limite' => 'No se ha hecho: pasaría del tope mensual de :limite (van :gastado). Se cambia en Proveedores de servicios.',
+        'ciudad' => 'No hemos encontrado con seguridad «:ciudad» en CASAFARI. Pulsa «Elegir el lugar a mano». No se ha gastado nada.', 'sin_clave' => 'Falta la clave de CASAFARI.', 'solo_administradores' => 'Solo un administrador puede lanzar consultas de pago.', 'limite' => 'No se ha hecho: pasaría del tope mensual de :limite (van :gastado). Se cambia en Proveedores de servicios.',
         'sin_respuesta' => 'CASAFARI no ha respondido. No se repite sola para no pagar dos veces: mira en «Consumo» antes de volver a lanzarla.', 'otro' => 'CASAFARI ha rechazado la consulta (:codigo). :detalle',
         'enlace' => 'Ese enlace no es la dirección de un anuncio.', 'anuncio_no_encontrado' => 'CASAFARI no conoce ese anuncio. Prueba con el enlace del mismo inmueble en otro portal.', 'sin_valoracion' => 'el anuncio no da la ubicación o el tipo de inmueble no se puede comparar.',
         'tipo_no_comparable' => 'Ese tipo de inmueble no se puede comparar en CASAFARI.', 'sin_ubicacion' => 'Ese inmueble no tiene ubicación en el mapa. Corrige su dirección y vuelve a probar.', 'sin_superficie' => 'Falta la superficie del inmueble.',

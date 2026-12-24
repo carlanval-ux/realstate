@@ -65,12 +65,13 @@ return [
     ],
 
     'zonas' => [
-        'menu' => 'Bölgeler', 'titulo' => 'Bireysel satıcı aradığımız bölgeler', 'ayuda' => 'Bölge eklemek ücretsizdir. Arama ücretlidir: önce fiyatı görürsün.',
-        'nueva' => 'Bölge ekle', 'nueva_ayuda' => 'Bölge eklemek ücretsizdir. Sonra şimdi mi yoksa her gün mü aranacağına karar verirsin.', 'creada' => 'Bölge eklendi', 'repetida' => 'Bu bölge zaten listede',
+        'menu' => 'Bölgeler', 'titulo' => 'Bireysel satıcı aradığımız bölgeler', 'ayuda' => 'Bir şehirde tek bir arama, günde kaç bireysel ilan çıktığını ve aylık maliyetini ölçer. Buna göre günlük aramayı açıp açmayacağına karar verirsin. Şehir seçmek ücretsizdir; aramadan önce fiyatı görürsün.',
+        'elegir' => 'Şehirleri seç', 'elegir_ayuda' => 'Comunitat Valenciana içinde arama yapmak istediğin belediyeleri işaretle. İşaretlemek ücretsizdir: sonra her şehir için bir kez mi yoksa her iş günü mü aranacağına karar verirsin.', 'ciudades' => 'Şehirler', 'operacion_nuevas' => 'Ekleyeceklerin işlem türü', 'guardadas' => 'Şehirler kaydedildi',
+        'volumen' => 'Günlük yeni ilan', 'sin_medir' => 'Ölçülmedi', 'coste_mes' => 'Günlük arama: aylık maliyet', 'desde' => 'en az', 'a_mano' => 'Yeri elle seç', 'ninguna_encendida' => 'Şu anda açık olan yok.', 'total' => '{1} :n şehir açık: ayda yaklaşık :precio.|[2,*] :n şehir açık: ayda yaklaşık :precio.',
         'lugar' => 'Yer', 'lugar_ayuda' => 'En az üç harf yaz: belediye, ilçe veya mahalle. Ücretsiz planda günde on yer sorgulanabilir.', 'venta_y_alquiler' => 'Satılık ve kiralık',
         'dias_atras' => 'İlk aramada geriye dönük gün', 'diaria' => 'Günlük arama', 'encendida' => 'Açık', 'apagada' => 'Kapalı', 'encender' => 'Günlük aramayı aç', 'apagar' => 'Günlük aramayı kapat', 'diaria_activada' => 'Günlük arama açık: tatiller hariç pazartesi-cuma 7:30',
         'ultima' => 'Son arama', 'buscar' => 'Şimdi ara', 'quitar' => 'Kaldır', 'quitar_ayuda' => 'Bu bölgede artık aranmaz. Bulunmuş bireysel satıcılar kalır.', 'vacio' => 'Bölge yok',
-        'resultado' => ':nuevos yeni ilan; :repetidos zaten vardı.', 'resultado_parcial' => ':nuevos yeni ilan; :repetidos zaten vardı. Daha fazlası vardı ve azami harcamada durdu: kaçırmamak için daha küçük bölgeler kullan.',
+        'resultado' => ':nuevos yeni ilan; :repetidos zaten vardı.', 'resultado_parcial' => ':nuevos yeni ilan; :repetidos zaten vardı. Daha fazlası vardı ve azami harcamada durdu: onlar getirilmedi.',
     ],
 
     'informes' => [
@@ -114,7 +115,7 @@ return [
     ],
 
     'errores' => [
-        'sin_clave' => 'CASAFARI anahtarı eksik.', 'solo_administradores' => 'Ücretli sorguları yalnızca yöneticiler çalıştırabilir.', 'limite' => 'Yapılmadı: :limite aylık sınırını aşardı (şu ana kadar :gastado). Hizmet sağlayıcılarında değiştirilir.',
+        'ciudad' => '«:ciudad» CASAFARI içinde kesin olarak bulunamadı. «Yeri elle seç» düğmesine bas. Harcama yapılmadı.', 'sin_clave' => 'CASAFARI anahtarı eksik.', 'solo_administradores' => 'Ücretli sorguları yalnızca yöneticiler çalıştırabilir.', 'limite' => 'Yapılmadı: :limite aylık sınırını aşardı (şu ana kadar :gastado). Hizmet sağlayıcılarında değiştirilir.',
         'sin_respuesta' => 'CASAFARI yanıt vermedi. İki kez ödememek için kendiliğinden tekrarlanmaz: yeniden çalıştırmadan önce «Harcama»ya bak.', 'otro' => 'CASAFARI sorguyu reddetti (:codigo). :detalle',
         'enlace' => 'Bu bağlantı bir ilan adresi değil.', 'anuncio_no_encontrado' => 'CASAFARI bu ilanı tanımıyor. Aynı gayrimenkulün başka portaldaki bağlantısını dene.', 'sin_valoracion' => 'ilan konum vermiyor veya bu tür karşılaştırılamıyor.',
         'tipo_no_comparable' => 'Bu gayrimenkul türü CASAFARI\'de karşılaştırılamaz.', 'sin_ubicacion' => 'Bu gayrimenkulün haritada konumu yok. Adresini düzelt ve yeniden dene.', 'sin_superficie' => 'Gayrimenkulün alanı eksik.',

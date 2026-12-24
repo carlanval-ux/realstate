@@ -37,6 +37,44 @@ final class PrivateSellers
         }
     }
 
+    /** CASAFARI's place for a zone chosen by its town, asked for once. */
+    public static function locate(Zone $zone): int
+    {
+        if ($zone->location_id === null) {
+            $zone->forceFill(['location_id' => Casafari::town((string) $zone->nombre)])->save();
+        }
+
+        return (int) $zone->location_id;
+    }
+
+    /** New adverts a day in a zone, over what has been searched (30 days at most); null before its first search. */
+    public static function volume(Zone $zone): ?float
+    {
+        if ($zone->buscado_desde === null || $zone->buscado_hasta === null) {
+            return null;
+        }
+        $from = $zone->buscado_desde->max($zone->buscado_hasta->copy()->subDays(30));
+
+        return Lead::query()->where('zone_id', $zone->getKey())->whereDate('visto_en', '>=', $from->toDateString())->count() / max(1, $from->diffInDays($zone->buscado_hasta));
+    }
+
+    /**
+     * Tokens a month of the daily search with that many adverts a day: 21 working days, 4 of them Mondays. Each search
+     * brings the last day searched again, so a normal day reads two days and a Monday four.
+     */
+    public static function monthlyTokens(?float $volume): int
+    {
+        $pages = fn (int $days): int => min(self::MAX_PAGES, max(1, (int) ceil(($volume ?? 0) * $days / self::pageSize())));
+
+        return Casafari::cost('particulares') * (17 * $pages(2) + 4 * $pages(4));
+    }
+
+    /** The most each plan gives per page: every page costs the same. */
+    private static function pageSize(): int
+    {
+        return (Spending::balance()['gratis'] ?? true) ? 25 : 50;
+    }
+
     /** Runs one zone and leaves what happened written on it. */
     public static function run(Zone $zone, ?User $user): string
     {
@@ -64,16 +102,19 @@ final class PrivateSellers
     {
         $today = now('UTC')->startOfDay();
         $since = ($zone->buscado_hasta ?? $today->copy()->subDays(max(1, (int) $zone->dias_atras)))->max($today->copy()->subDays(89));
-        $size = (Spending::balance()['gratis'] ?? true) ? 25 : 50;   // the most each plan gives per page: every page costs the same
+        $location = self::locate($zone);
+        $size = self::pageSize();
+        $oldest = $today->toDateString();
         $new = $known = 0;
         $cursor = null;
 
         for ($page = 1; $page <= self::MAX_PAGES; $page++) {
             $answer = Casafari::paid('particulares', array_filter([
-                'location_id' => (int) $zone->location_id, 'since' => $since->toDateString(), 'operation' => $zone->operacion, 'page_size' => $size, 'cursor' => $cursor,
+                'location_id' => $location, 'since' => $since->toDateString(), 'operation' => $zone->operacion, 'page_size' => $size, 'cursor' => $cursor,
             ], fn ($v): bool => $v !== null), $zone->team_id, $user);
             foreach ($answer['listings'] ?? [] as $row) {
                 $saved = self::store($zone, $row);
+                $oldest = min($oldest, (string) ($row['first_seen'] ?? $oldest));
                 $new += $saved === true ? 1 : 0;
                 $known += $saved === false ? 1 : 0;
             }
@@ -81,7 +122,7 @@ final class PrivateSellers
                 break;
             }
         }
-        $zone->forceFill(['buscado_hasta' => $today->toDateString()])->save();
+        $zone->forceFill(['buscado_hasta' => $today->toDateString(), 'buscado_desde' => $zone->buscado_desde ?? (blank($cursor) ? $since->toDateString() : $oldest)])->save();
 
         return ['nuevos' => $new, 'repetidos' => $known, 'completo' => blank($cursor)];
     }

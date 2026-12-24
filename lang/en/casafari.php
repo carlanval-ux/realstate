@@ -65,12 +65,13 @@ return [
     ],
 
     'zonas' => [
-        'menu' => 'Zones', 'titulo' => 'Zones where we look for private sellers', 'ayuda' => 'Adding a zone is free. Searching in it is not: you will see the price first.',
-        'nueva' => 'Add zone', 'nueva_ayuda' => 'Adding the zone is free. Then you decide whether to search now or every day.', 'creada' => 'Zone added', 'repetida' => 'That zone is already on the list',
+        'menu' => 'Zones', 'titulo' => 'Zones where we look for private sellers', 'ayuda' => 'A single search in a town measures how many private listings come out a day and what it would cost a month. With that you decide whether to turn the daily search on. Choosing towns is free; you will see the price before searching.',
+        'elegir' => 'Choose towns', 'elegir_ayuda' => 'Tick the municipalities of the Comunitat Valenciana where you want to search. Ticking them spends nothing: then you decide, town by town, whether to search once or every working day.', 'ciudades' => 'Towns', 'operacion_nuevas' => 'Operation of the ones you add', 'guardadas' => 'Towns saved',
+        'volumen' => 'New listings a day', 'sin_medir' => 'Not measured', 'coste_mes' => 'Daily search: cost a month', 'desde' => 'from', 'a_mano' => 'Choose the place by hand', 'ninguna_encendida' => 'None is on now.', 'total' => '{1} :n town on: about :precio a month.|[2,*] :n towns on: about :precio a month.',
         'lugar' => 'Place', 'lugar_ayuda' => 'Type at least three letters: town, district or neighbourhood. The free plan allows ten places a day.', 'venta_y_alquiler' => 'Sale and rent',
         'dias_atras' => 'Days back in the first search', 'diaria' => 'Daily search', 'encendida' => 'On', 'apagada' => 'Off', 'encender' => 'Turn daily on', 'apagar' => 'Turn daily off', 'diaria_activada' => 'Daily search on: Monday to Friday at 7:30, holidays aside',
         'ultima' => 'Last search', 'buscar' => 'Search now', 'quitar' => 'Remove', 'quitar_ayuda' => 'This zone will no longer be searched. The private sellers already found stay.', 'vacio' => 'No zones',
-        'resultado' => ':nuevos new listings; :repetidos were already here.', 'resultado_parcial' => ':nuevos new listings; :repetidos were already here. There were more and it stopped at the maximum cost: use smaller zones so as not to miss any.',
+        'resultado' => ':nuevos new listings; :repetidos were already here.', 'resultado_parcial' => ':nuevos new listings; :repetidos were already here. There were more and it stopped at the maximum cost: those were not brought.',
     ],
 
     'informes' => [
@@ -114,7 +115,7 @@ return [
     ],
 
     'errores' => [
-        'sin_clave' => 'The CASAFARI key is missing.', 'solo_administradores' => 'Only an administrator can run paid queries.', 'limite' => 'Not done: it would go over the monthly limit of :limite (:gastado so far). It is set in Service providers.',
+        'ciudad' => 'We could not find «:ciudad» in CASAFARI with certainty. Press «Choose the place by hand». Nothing was spent.', 'sin_clave' => 'The CASAFARI key is missing.', 'solo_administradores' => 'Only an administrator can run paid queries.', 'limite' => 'Not done: it would go over the monthly limit of :limite (:gastado so far). It is set in Service providers.',
         'sin_respuesta' => 'CASAFARI did not answer. It is not repeated by itself so as not to pay twice: look in «Spending» before running it again.', 'otro' => 'CASAFARI refused the query (:codigo). :detalle',
         'enlace' => 'That link is not the address of a listing.', 'anuncio_no_encontrado' => 'CASAFARI does not know that listing. Try the link of the same property on another portal.', 'sin_valoracion' => 'the listing gives no location or that type of property cannot be compared.',
         'tipo_no_comparable' => 'That type of property cannot be compared in CASAFARI.', 'sin_ubicacion' => 'That property has no place on the map. Correct its address and try again.', 'sin_superficie' => 'The property\'s area is missing.',

@@ -104,7 +104,9 @@ trait InCasafariMenu
             return null;
         }
         if ($kind === 'diaria') {
-            $zone()->forceFill(['diaria' => true])->save();
+            $daily = $zone();
+            PrivateSellers::locate($daily);   // free: a town CASAFARI does not know is not turned on
+            $daily->forceFill(['diaria' => true])->save();
             Notification::make()->success()->title(__('casafari.zonas.diaria_activada'))->send();
 
             return null;
