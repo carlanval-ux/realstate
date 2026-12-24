@@ -13,20 +13,18 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
-use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\EmbeddedTable;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
@@ -37,8 +35,7 @@ final class PrivateSellersPage extends Page implements HasTable
 {
     use InCasafariMenu;
     use InteractsWithTable;
-
-    private const TALKED = ['contactado', 'cita', 'captado'];
+    use LogsCalls;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-phone-arrow-up-right';
 
@@ -82,8 +79,8 @@ final class PrivateSellersPage extends Page implements HasTable
     {
         $t = fn (string $key, array $r = []): string => __('casafari.particulares.'.$key, $r);
         $team = Filament::getTenant()?->getKey();
-        $staff = fn (): array => collect(Filament::getTenant()?->allUsers() ?? [])->sortBy('name')->mapWithKeys(fn ($u): array => [$u->getKey() => (string) $u->name])->all();
-        $states = collect(Lead::STATES)->mapWithKeys(fn (string $s): array => [$s => __('casafari.estados.'.$s)])->all();
+        $staff = self::staff(...);
+        $states = self::states();
 
         return $table
             ->query(fn (): Builder => Lead::query()->where('team_id', $team)->with(['asignado', 'zone'])
@@ -102,12 +99,15 @@ final class PrivateSellersPage extends Page implements HasTable
                     ->description(fn (Lead $record): ?string => implode(' · ', array_filter([$record->nombre, $record->mismo_telefono > 1 ? $t('mismo_telefono', ['n' => $record->mismo_telefono]) : null])) ?: null),
                 TextColumn::make('estado')->label($t('estado'))->badge()->formatStateUsing(fn (string $state): string => $states[$state] ?? $state)
                     ->color(fn (string $state): string => ['nuevo' => 'info', 'no_contesta' => 'warning', 'cita' => 'success', 'captado' => 'success', 'contactado' => 'primary'][$state] ?? 'gray')
-                    ->description(fn (Lead $record): ?string => $record->contactado_en?->timezone('Europe/Madrid')->format('d/m/Y H:i')),
+                    ->description(fn (Lead $record): ?string => implode(' · ', array_filter([$record->motivo ? __('casafari.motivos.'.$record->motivo) : null,
+                        $record->volver_en ? $t('volver_el', ['fecha' => $record->volver_en->format('d/m/Y')]) : null, $record->contactado_en?->timezone('Europe/Madrid')->format('d/m/Y H:i')])) ?: null),
                 TextColumn::make('asignado.name')->label($t('asignado'))->placeholder('—'),
                 TextColumn::make('nota')->label($t('nota'))->wrap()->limit(80)->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('estado')->label($t('estado'))->multiple()->options($states),
+                SelectFilter::make('motivo')->label($t('motivo'))->multiple()->options(self::reasons()),
+                Filter::make('volver')->label($t('volver_filtro'))->query(fn (Builder $query) => $query->whereNotNull('volver_en')),
                 SelectFilter::make('zone_id')->label($t('zona'))->options(fn (): array => Zone::query()->where('team_id', $team)->orderBy('nombre')->pluck('nombre', 'id')->all()),
                 SelectFilter::make('operacion')->label($t('operacion'))->options(['sale' => __('casafari.operaciones.sale'), 'rent' => __('casafari.operaciones.rent')]),
                 SelectFilter::make('asignado_id')->label($t('asignado'))->options($staff),
@@ -115,24 +115,7 @@ final class PrivateSellersPage extends Page implements HasTable
                     ->queries(true: fn (Builder $q) => $q->whereNotNull('telefono_hash'), false: fn (Builder $q) => $q->whereNull('telefono_hash')),
             ])
             ->recordActions([
-                Action::make('llamada')->label($t('llamada'))->icon('heroicon-m-phone')
-                    ->fillForm(fn (Lead $record): array => ['estado' => $record->estado === 'nuevo' ? null : $record->estado, 'asignado_id' => $record->asignado_id ?? auth()->id(),
-                        'nota' => $record->nota, 'informado' => $record->informado_en !== null])
-                    ->schema([
-                        Select::make('estado')->label($t('estado'))->options(array_diff_key($states, ['nuevo' => true]))->required()->live(),
-                        Checkbox::make('informado')->label($t('informado'))->helperText($t('informado_ayuda'))
-                            ->visible(fn (Get $get): bool => in_array($get('estado'), self::TALKED, true))->accepted(),
-                        Select::make('asignado_id')->label($t('asignado'))->options($staff),
-                        Textarea::make('nota')->label($t('nota'))->maxLength(2000)->rows(3),
-                    ])
-                    ->action(function (Lead $record, array $data): void {
-                        $record->forceFill([
-                            'estado' => $data['estado'], 'asignado_id' => $data['asignado_id'] ?? null, 'nota' => $data['nota'] ?? null,
-                            'contactado_en' => now(), 'contactado_por' => auth()->id(),
-                            'informado_en' => $record->informado_en ?? (($data['informado'] ?? false) ? now() : null),
-                        ])->save();
-                        Notification::make()->success()->title(__('casafari.particulares.guardado'))->send();
-                    }),
+                self::logCall(),
                 ActionGroup::make([
                     Action::make('asignar')->label($t('asignar'))->icon('heroicon-m-user-plus')
                         ->fillForm(fn (Lead $record): array => ['asignado_id' => $record->asignado_id])

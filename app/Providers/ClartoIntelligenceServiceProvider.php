@@ -9,6 +9,7 @@ use App\Casafari\PrivateSellers;
 use App\Casafari\Spending;
 use App\Console\Commands\CasafariPrivateSellers;
 use App\Console\Commands\Intelligence\FindDuplicates;
+use App\Filament\Casafari\CallBackTask;
 use App\Filament\Casafari\PrivateSellersPage;
 use App\Filament\Casafari\PrivateSellersTask;
 use App\Filament\Casafari\ReportPage;
@@ -142,6 +143,9 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
         Livewire::component('clarto-casafari-tarea', PrivateSellersTask::class);
         FilamentView::registerRenderHook(PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE,
             fn (): string => PrivateSellersTask::canView() ? Blade::render("@livewire('clarto-casafari-tarea', [], key('clarto-casafari-tarea'))") : '', scopes: Dashboard::class);
+        Livewire::component('clarto-casafari-volver', CallBackTask::class);
+        FilamentView::registerRenderHook(PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE,
+            fn (): string => CallBackTask::canView() ? Blade::render("@livewire('clarto-casafari-volver', [], key('clarto-casafari-volver'))") : '', scopes: Dashboard::class);
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $on = fn (): bool => Casafari::configured() && ClartoModules::enabled(IntelligenceAccess::MODULE);
             $schedule->command('clarto:casafari-particulares')->dailyAt('07:30')->timezone('Europe/Madrid')->when($on)->runInBackground()->onOneServer()->withoutOverlapping(120);

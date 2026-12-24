@@ -11,6 +11,7 @@ use App\Casafari\Models\Zone;
 use App\Casafari\PrivateSellers;
 use App\Casafari\Reports;
 use App\Casafari\Spending;
+use App\Filament\Casafari\CallBackTask;
 use App\Filament\Casafari\PrivateSellersPage;
 use App\Filament\Casafari\PrivateSellersTask;
 use App\Filament\Casafari\ReportPage;
@@ -417,4 +418,34 @@ it('tells everyone chosen, who share the task, and the head of sales when nobody
 
     DB::table('clarto_casafari_recipients')->delete();
     expect(DailyReport::recipients($this->team->id)->modelKeys())->toBe([$this->sales->id])->and(PrivateSellersTask::canView())->toBeFalse();
+});
+
+it('brings back whoever has to be called again on that day, and asks why a private seller is discarded', function () {
+    fakeCasafari();
+    $this->travelTo(Carbon::parse('2027-01-15 10:00', 'Europe/Madrid'));   // Friday
+    PrivateSellers::run(($this->zone)(), $this->admin);
+    [$one, $two] = Lead::query()->orderBy('id')->get()->all();
+    $this->actingAs($this->sales);
+    $list = fn (Lead $lead) => Livewire::test(PrivateSellersPage::class)->mountAction(TestAction::make('llamada')->table($lead));
+
+    $list($one)->fillForm(['estado' => 'no_contesta'])->assertSchemaStateSet(['volver_en' => '2027-01-18'])   // the next working day
+        ->fillForm(['volver_en' => '2027-01-14'])->callMountedAction()->assertHasFormErrors(['volver_en'])
+        ->fillForm(['volver_en' => '2027-01-18'])->callMountedAction()->assertHasNoFormErrors();
+    expect($one->refresh()->volver_en->toDateString())->toBe('2027-01-18')->and($one->asignado_id)->toBe($this->sales->id)->and(CallBackTask::canView())->toBeFalse();
+    $list($two)->fillForm(['estado' => 'descartado'])->callMountedAction()->assertHasFormErrors(['motivo'])
+        ->fillForm(['motivo' => 'no_quiere'])->callMountedAction()->assertHasFormErrors(['informado'])
+        ->fillForm(['motivo' => 'agencia'])->callMountedAction()->assertHasNoFormErrors()->assertSee('Es una agencia');
+    expect($two->refresh()->only(['estado', 'motivo', 'volver_en']))->toBe(['estado' => 'descartado', 'motivo' => 'agencia', 'volver_en' => null]);
+
+    // Nobody dealt with it on Monday: on Tuesday it is still there, for whoever handles it only.
+    $this->travelTo(Carbon::parse('2027-01-19 08:00', 'Europe/Madrid'));
+    expect(CallBackTask::canView())->toBeTrue();
+    $this->actingAs($this->admin);
+    Filament::setTenant($this->team, isQuiet: true);
+    expect(CallBackTask::canView())->toBeFalse();
+    $this->actingAs($this->sales);
+    Livewire::test(CallBackTask::class)->assertCanSeeTableRecords([$one])->assertCanNotSeeTableRecords([$two])->assertSee('18/01/2027')
+        ->mountAction(TestAction::make('llamada')->table($one))->assertSchemaStateSet(['estado' => 'no_contesta', 'volver_en' => '2027-01-20'])->unmountAction()   // no answer again: not lost
+        ->callAction(TestAction::make('llamada')->table($one), ['estado' => 'cita', 'informado' => true])->assertHasNoFormErrors();
+    expect($one->refresh()->only(['estado', 'volver_en']))->toBe(['estado' => 'cita', 'volver_en' => null])->and(CallBackTask::canView())->toBeFalse();
 });
