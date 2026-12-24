@@ -30,7 +30,9 @@ informes y dosieres, y analista inmobiliario IA.
     `NUTRICION_WA_FESTIVOS`, el siguiente laborable), desde la última
     búsqueda; avisa a las personas elegidas en «Zonas» (si no hay, al responsable de ventas) por correo, WhatsApp, campana y tarea en «Resumen» (`App\Casafari\DailyReport`).
     Las ciudades se eligen en «Zonas» (municipios INE o provincias enteras de la Comunitat Valenciana; Sagunto y València ya marcadas) y cada una
-    se programa aparte: una sola búsqueda mide sus anuncios nuevos al día y lo que costaría al mes.
+    se programa aparte: una sola búsqueda mide sus anuncios nuevos al día y lo que costaría al mes. Quien
+    no contesta vuelve al escritorio el día elegido (`CallBackTask`) y todo descarte lleva motivo. En
+    las búsquedas de provincia, el pueblo de cada anuncio se pregunta después, gratis (`PrivateSellers::fillTowns`).
 2. **Lystos se contrata en su versión de aplicación, sin API**, y el equipo la usa a mano. Lo que el comercial vea allí
    y quiera usar entra como **comparable manual**, con su procedencia («Lystos, aplicación, fecha de consulta») y sin
    copiar en bloque.

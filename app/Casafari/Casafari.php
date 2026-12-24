@@ -9,6 +9,7 @@ use App\Models\ImprovementRequest;
 use App\Models\User;
 use App\Support\ProviderSettings;
 use App\Valuations\InHouseEstimator;
+use App\Valuations\Municipalities;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
@@ -111,6 +112,29 @@ final class Casafari
         }
 
         return $inside[0];
+    }
+
+    /**
+     * The town of a place («Centro» → «Burjassot»), with the name of the INE's list. Free, and asked for once: each
+     * place counts among the day's. An empty string when CASAFARI does not say.
+     *
+     * @throws CasafariException
+     */
+    public static function cityOf(int $id): string
+    {
+        return Cache::remember('casafari.ciudad.'.$id, now()->addDays(180), function () use ($id): string {
+            $row = self::free('/locations/'.$id, ['lang' => 'es']);
+            $row = is_array($row['location'] ?? null) ? $row['location'] + $row : $row;
+            $city = collect([$row, ...(array) ($row['parents'] ?? $row['locations_structure'] ?? [])])->first(fn ($place): bool => is_array($place) && ($place['kind'] ?? null) === 'city');
+            $name = trim((string) ($city['name'] ?? ''));
+            foreach ($name === '' ? [] : Municipalities::ine() as $ine => $official) {
+                if (in_array(substr((string) $ine, 0, 2), ['03', '12', '46'], true) && in_array(InHouseEstimator::placeKey($name), array_map(InHouseEstimator::placeKey(...), explode('/', $official)), true)) {
+                    return $official;
+                }
+            }
+
+            return mb_substr($name, 0, 120);
+        });
     }
 
     /** @param array<string, mixed> $row */

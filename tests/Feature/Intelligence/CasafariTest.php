@@ -11,6 +11,7 @@ use App\Casafari\Models\Zone;
 use App\Casafari\PrivateSellers;
 use App\Casafari\Reports;
 use App\Casafari\Spending;
+use App\Filament\Casafari\CallBackTask;
 use App\Filament\Casafari\PrivateSellersPage;
 use App\Filament\Casafari\PrivateSellersTask;
 use App\Filament\Casafari\ReportPage;
@@ -66,12 +67,16 @@ function fakeCasafari(int $left = 900, string $plan = 'Free', int $pages = 1): v
                 default => [['location_id' => 77, 'name' => 'Sagunto', 'kind' => 'city', 'parents' => [['name' => 'Spain'], ['name' => 'Valencia']]]],
             }]);
         }
+        if (str_contains($url, '/v1/locations/50')) {   // where an advert of a whole province is: a neighbourhood, and a town with another spelling
+            return Http::response(str_contains($url, '/501') ? ['location_id' => 501, 'name' => 'Centro', 'kind' => 'neighbourhood', 'parents' => [['name' => 'Burjassot', 'kind' => 'city'], ['name' => 'Valencia', 'kind' => 'province']]]
+                : ['location_id' => 502, 'name' => 'Sagunto', 'kind' => 'city', 'parents' => []]);
+        }
         if (str_contains($url, '/v1/locations/8')) {
             return Http::response(['parents' => [['name' => 'España'], ['name' => str_contains($url, '/88') ? 'Comunidad Valenciana' : 'Aragón']]]);
         }
         if (str_ends_with($url, '/private-sellers/search')) {
             $page = (int) str_replace('p', '', (string) ($request['cursor'] ?? 'p1'));
-            $listing = fn (int $n, string $phone): array => ['id' => "psl_{$page}_{$n}", 'url' => "https://portal.example/{$page}/{$n}", 'portal' => 'Portal ficticio', 'first_seen' => now()->toDateString(), 'operation' => 'sale',
+            $listing = fn (int $n, string $phone): array => ['location_id' => (int) $request['location_id'] === 46 ? 500 + $n : null, 'id' => "psl_{$page}_{$n}", 'url' => "https://portal.example/{$page}/{$n}", 'portal' => 'Portal ficticio', 'first_seen' => now()->toDateString(), 'operation' => 'sale',
                 'property_type' => 'apartment', 'price' => 100000 + $n, 'area' => 80, 'bedrooms' => 3, 'bathrooms' => 1, 'coordinates' => ['lat' => 39.68, 'lon' => -0.27], 'title' => "Piso ficticio {$page}-{$n}", 'contact' => ['name' => 'Persona Ficticia', 'phone' => $phone, 'email' => null]];
 
             return Http::response(['listings' => [$listing(1, '+34 600 000 001'), $listing(2, '600000002')], 'next' => $page < $pages ? 'p'.($page + 1) : null], 200, $charged(10));
@@ -417,4 +422,88 @@ it('tells everyone chosen, who share the task, and the head of sales when nobody
 
     DB::table('clarto_casafari_recipients')->delete();
     expect(DailyReport::recipients($this->team->id)->modelKeys())->toBe([$this->sales->id])->and(PrivateSellersTask::canView())->toBeFalse();
+});
+
+it('brings back whoever has to be called again on that day, and asks why a private seller is discarded', function () {
+    fakeCasafari();
+    $this->travelTo(Carbon::parse('2027-01-15 10:00', 'Europe/Madrid'));   // Friday
+    PrivateSellers::run(($this->zone)(), $this->admin);
+    [$one, $two] = Lead::query()->orderBy('id')->get()->all();
+    $this->actingAs($this->sales);
+    $list = fn (Lead $lead) => Livewire::test(PrivateSellersPage::class)->mountAction(TestAction::make('llamada')->table($lead));
+
+    $list($one)->fillForm(['estado' => 'no_contesta'])->assertSchemaStateSet(['volver_en' => '2027-01-18'])   // the next working day
+        ->fillForm(['volver_en' => '2027-01-14'])->callMountedAction()->assertHasFormErrors(['volver_en'])
+        ->fillForm(['volver_en' => '2027-01-18'])->callMountedAction()->assertHasNoFormErrors();
+    expect($one->refresh()->volver_en->toDateString())->toBe('2027-01-18')->and($one->asignado_id)->toBe($this->sales->id)->and(CallBackTask::canView())->toBeFalse();
+    $list($two)->fillForm(['estado' => 'descartado'])->callMountedAction()->assertHasFormErrors(['motivo'])
+        ->fillForm(['motivo' => 'no_quiere'])->callMountedAction()->assertHasFormErrors(['informado'])
+        ->fillForm(['motivo' => 'agencia'])->callMountedAction()->assertHasNoFormErrors()->assertSee('Es una agencia');
+    expect($two->refresh()->only(['estado', 'motivo', 'volver_en']))->toBe(['estado' => 'descartado', 'motivo' => 'agencia', 'volver_en' => null]);
+
+    // Nobody dealt with it on Monday: on Tuesday it is still there, for whoever handles it only.
+    $this->travelTo(Carbon::parse('2027-01-19 08:00', 'Europe/Madrid'));
+    expect(CallBackTask::canView())->toBeTrue();
+    $this->actingAs($this->admin);
+    Filament::setTenant($this->team, isQuiet: true);
+    expect(CallBackTask::canView())->toBeFalse();
+    $this->actingAs($this->sales);
+    Livewire::test(CallBackTask::class)->assertCanSeeTableRecords([$one])->assertCanNotSeeTableRecords([$two])->assertSee('18/01/2027')
+        ->mountAction(TestAction::make('llamada')->table($one))->assertSchemaStateSet(['estado' => 'no_contesta', 'volver_en' => '2027-01-20'])->unmountAction()   // no answer again: not lost
+        ->callAction(TestAction::make('llamada')->table($one), ['estado' => 'cita', 'informado' => true])->assertHasNoFormErrors();
+    expect($one->refresh()->only(['estado', 'volver_en']))->toBe(['estado' => 'cita', 'volver_en' => null])->and(CallBackTask::canView())->toBeFalse();
+});
+
+it('filters and sorts who to call by operation, price, town and day, also in the search of a whole province', function () {
+    fakeCasafari();
+    $this->travelTo(Carbon::parse('2027-01-15 10:00', 'Europe/Madrid'));
+    PrivateSellers::run(($this->zone)(['ine' => '46', 'location_id' => 46, 'nombre' => 'Provincia de Valencia/València']), $this->admin);
+    [$one, $two] = Lead::query()->orderBy('id')->get()->all();
+    expect([$one->ciudad, $two->ciudad])->toBe(['Burjassot', 'Sagunt/Sagunto']);
+    PrivateSellers::fillTowns();
+    expect(Http::recorded(fn (Request $r): bool => str_contains($r->url(), '/v1/locations/50')))->toHaveCount(2);   // each place, once
+
+    $one->forceFill(['precio' => 90000, 'visto_en' => '2027-01-10', 'estado' => 'no_contesta', 'volver_en' => '2027-01-15', 'asignado_id' => $this->admin->id])->save();
+    $two->forceFill(['precio' => 700, 'operacion' => 'rent', 'visto_en' => '2027-01-14', 'estado' => 'contactado', 'volver_en' => '2027-01-14', 'asignado_id' => $this->admin->id])->save();
+    foreach ([PrivateSellersPage::class, CallBackTask::class] as $screen) {
+        foreach ([['operacion', 'rent', $two], ['ciudad', ['Burjassot'], $one], ['precio', ['desde' => 1000], $one], ['precio', ['hasta' => 700], $two],
+            ['publicado', ['desde' => '2027-01-11'], $two], ['publicado', ['hasta' => '2027-01-10'], $one]] as [$filter, $value, $found]) {
+            Livewire::test($screen)->filterTable($filter, $value)->assertCanSeeTableRecords([$found])->assertCountTableRecords(1);
+        }
+        Livewire::test($screen)->sortTable('precio')->assertCanSeeTableRecords([$two, $one], inOrder: true)->sortTable('ciudad')->assertCanSeeTableRecords([$one, $two], inOrder: true)
+            ->sortTable('visto_en', 'desc')->assertCanSeeTableRecords([$two, $one], inOrder: true);
+    }
+
+    // The day's task opens the list with whoever is left to call.
+    $two->forceFill(['estado' => 'nuevo'])->save();
+    Livewire::withQueryParams(['filters' => ['estado' => ['values' => ['nuevo']]]])->test(PrivateSellersPage::class)->assertCanSeeTableRecords([$two])->assertCanNotSeeTableRecords([$one]);
+});
+
+it('discards at once whoever the filters show, without touching appointments, and brings them back', function () {
+    fakeCasafari();
+    PrivateSellers::run(($this->zone)(), $this->admin);
+    [$one, $two] = Lead::query()->orderBy('id')->get()->all();
+    $one->forceFill(['ciudad' => 'Burjassot', 'estado' => 'no_contesta', 'volver_en' => now()->subDay()->toDateString(), 'asignado_id' => $this->admin->id])->save();
+    $two->forceFill(['ciudad' => 'Burjassot', 'estado' => 'cita'])->save();
+
+    Livewire::test(PrivateSellersPage::class)->filterTable('ciudad', ['Burjassot'])->selectTableRecords([$one->id, $two->id])
+        ->callAction(TestAction::make('descartar')->table()->bulk(), ['motivo' => 'no_quiere'])->assertHasFormErrors(['motivo'])   // only after speaking to them
+        ->unmountAction()->callAction(TestAction::make('descartar')->table()->bulk(), ['motivo' => 'zona'])->assertHasNoFormErrors();
+    expect([$one->refresh()->estado, $one->motivo, $one->volver_en, $one->contactado_en, $two->refresh()->estado])->toBe(['descartado', 'zona', null, null, 'cita'])
+        ->and(CallBackTask::query()->exists())->toBeFalse();
+
+    Livewire::test(PrivateSellersPage::class)->assertCanSeeTableRecords([$two])->assertCanNotSeeTableRecords([$one])   // out of sight until asked for
+        ->filterTable('motivo', ['zona'])->assertCanSeeTableRecords([$one])->removeTableFilters()
+        ->filterTable('estado', ['descartado', 'cita'])->selectTableRecords([$one->id, $two->id])->callAction(TestAction::make('recuperar')->table()->bulk());
+    expect([$one->refresh()->estado, $one->motivo, $two->refresh()->estado])->toBe(['nuevo', null, 'cita']);
+
+    $one->forceFill(['estado' => 'contactado', 'volver_en' => now()->toDateString()])->save();
+    Livewire::test(CallBackTask::class)->selectTableRecords([$one->id])->callAction(TestAction::make('descartar')->table()->bulk(), ['motivo' => 'precio']);
+    expect($one->refresh()->motivo)->toBe('precio');
+
+    // Only what is in sight is touched: $one is discarded, so it is not until asked for.
+    Livewire::test(PrivateSellersPage::class)->selectTableRecords([$one->id, $two->id])->callAction(TestAction::make('asignar_varios')->table()->bulk(), ['asignado_id' => $this->sales->id]);
+    expect([$one->refresh()->asignado_id, $two->refresh()->asignado_id])->toBe([$this->admin->id, $this->sales->id]);
+    Livewire::test(PrivateSellersPage::class)->filterTable('estado', ['descartado', 'cita'])->selectTableRecords([$one->id, $two->id])->callAction(TestAction::make('asignar_varios')->table()->bulk(), ['asignado_id' => $this->sales->id]);
+    expect(Lead::query()->where('asignado_id', $this->sales->id)->count())->toBe(2);
 });

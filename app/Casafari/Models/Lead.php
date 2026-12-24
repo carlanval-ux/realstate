@@ -18,10 +18,22 @@ use Illuminate\Support\Carbon;
  * @property ?string $telefono
  * @property ?string $email
  * @property ?Carbon $informado_en
+ * @property ?Carbon $volver_en the day to call again
+ * @property ?string $motivo one of REASONS
+ * @property ?string $ciudad the town; null until it is known (searches of a whole province)
  */
 final class Lead extends Model
 {
     public const STATES = ['nuevo', 'no_contesta', 'contactado', 'cita', 'captado', 'descartado'];
+
+    /** Someone spoke to the owner. */
+    public const TALKED = ['contactado', 'cita', 'captado'];
+
+    /** The states that may have a day to call again. */
+    public const OPEN = ['no_contesta', 'contactado'];
+
+    /** Why it was discarded. */
+    public const REASONS = ['zona', 'no_quiere', 'vendido', 'agencia', 'precio', 'no_encaja', 'otro'];
 
     protected $table = 'clarto_casafari_leads';
 
@@ -30,7 +42,13 @@ final class Lead extends Model
     protected function casts(): array
     {
         return ['nombre' => 'encrypted', 'telefono' => 'encrypted', 'email' => 'encrypted', 'precio' => 'float', 'superficie' => 'float',
-            'visto_en' => 'date', 'contactado_en' => 'datetime', 'informado_en' => 'datetime', 'borrar_en' => 'date'];
+            'visto_en' => 'date', 'contactado_en' => 'datetime', 'informado_en' => 'datetime', 'volver_en' => 'date', 'borrar_en' => 'date'];
+    }
+
+    /** The town, else the zone it was searched in. */
+    public function place(): ?string
+    {
+        return $this->ciudad ?? $this->zone?->nombre;
     }
 
     /** @return BelongsTo<User, $this> */

@@ -8,6 +8,7 @@ return [
     'grupos' => ['vivienda' => 'Daireler', 'casa' => 'Müstakil evler', 'local' => 'Dükkân ve ofisler'],
     'tipos' => ['apartment' => 'Daire', 'studio' => 'Stüdyo', 'duplex' => 'Dubleks', 'penthouse' => 'Çatı katı', 'house' => 'Ev', 'townhouse' => 'Sıra ev', 'villa' => 'Villa', 'chalet' => 'Müstakil ev', 'country_house' => 'Kır evi', 'bungalow' => 'Bungalov', 'country_estate' => 'Çiftlik', 'retail' => 'Dükkân', 'office' => 'Ofis', 'other_commercial' => 'Ticari alan', 'otro' => 'Gayrimenkul'],
     'estados' => ['nuevo' => 'Yeni', 'no_contesta' => 'Cevap yok', 'contactado' => 'Görüşüldü', 'cita' => 'Randevu', 'captado' => 'Kazanıldı', 'descartado' => 'Elendi'],
+    'motivos' => ['zona' => 'Bölge ilgimizi çekmiyor', 'no_quiere' => 'Acente istemiyor', 'vendido' => 'Satılmış veya kiralanmış', 'agencia' => 'Bu bir acente', 'precio' => 'Fiyat piyasa dışı', 'no_encaja' => 'Bize uygun değil', 'otro' => 'Diğer'],
     'situacion' => ['active' => 'Yayında', 'inactive' => 'Kaldırıldı', 'hold' => 'Beklemede', 'sold' => 'Satıldı', 'rented' => 'Kiralandı', 'reserved' => 'Rezerve', 'none' => '—'],
     'conservacion' => ['new' => 'Sıfır', 'very-good' => 'Çok iyi', 'good' => 'İyi', 'used' => 'Kullanılmış', 'ruin' => 'Tadilat gerekli', 'other' => 'Diğer'],
     'eventos' => ['new' => 'Yayınlandı', 'price_change' => 'Fiyat değişikliği', 'decrease' => 'Fiyat indirimi', 'increase' => 'Fiyat artışı', 'status_change' => 'Durum değişikliği', 'removed' => 'Kaldırıldı', 'sold' => 'Satıldı', 'rented' => 'Kiralandı'],
@@ -50,8 +51,10 @@ return [
         'aviso_titulo' => 'Aramadan önce',
         'aviso' => 'Yalnızca o gayrimenkul için ara; baştan kim olduğunu ve ilanı gördüğünü söyle, bir daha aranmamayı isteyebileceğini açıkla. İsterse «Bir daha arama»ya bas: verileri silinir ve bir daha görünmez. Toplu mesaj yok. Veriler 12 ay sonra kendiliğinden silinir.',
         'visto' => 'Yayın', 'anuncio' => 'İlan', 'ver' => 'İlanı gör', 'precio' => 'Fiyat', 'dormitorios' => 'Oda', 'telefono' => 'Telefon', 'sin_telefono' => 'Telefon yok', 'mismo_telefono' => 'bu telefon :n ilanda var',
-        'estado' => 'Durum', 'asignado' => 'Sorumlu', 'nota' => 'Not', 'zona' => 'Bölge', 'operacion' => 'İşlem', 'con_telefono' => 'Telefonlu',
+        'estado' => 'Durum', 'asignado' => 'Sorumlu', 'nota' => 'Not', 'ciudad' => 'Şehir', 'desde' => 'En az', 'hasta' => 'En çok', 'filtros' => 'Filtreler', 'sin_descartados' => 'Elenenler hariç hepsi', 'mas_filtros' => 'Diğer filtreler', 'descartar' => 'Seçilenleri ele', 'descartar_ayuda' => 'Görevlerden çıkarılır ve aranmaları gerekmez. Randevusu olanlara ve portföye alınanlara dokunulmaz. Yanlışlık olursa elenenleri filtreleyin, seçin ve «Geri al» düğmesine basın.', 'descartados' => '{0} Hiçbiri elenmedi|{1} :n ilan elendi|[2,*] :n ilan elendi', 'asignados' => '{0} Hiçbiri atanmadı|{1} :n ilan atandı|[2,*] :n ilan atandı', 'recuperar' => 'Geri al', 'recuperar_ayuda' => 'Aranmadan elenenler yeniden aranacaklar listesine döner.', 'recuperados' => '{0} Hiçbiri geri alınmadı|{1} :n ilan geri alındı|[2,*] :n ilan geri alındı', 'masivo_resto' => 'Diğerleri olduğu gibi kaldı.', 'operacion' => 'İşlem', 'con_telefono' => 'Telefonlu',
         'llamada' => 'Aramayı kaydet', 'asignar' => 'Ata', 'informe' => 'Gayrimenkul raporu', 'guardado' => 'Arama kaydedildi',
+        'motivo' => 'Eleme nedeni', 'volver_en' => 'Tekrar arama tarihi', 'volver_en_ayuda' => 'O gün sorumlu kişinin panosunda görünür. Boş bırakılırsa hatırlatılmaz.', 'volver_el' => ':fecha tarihinde tekrar ara', 'volver_filtro' => 'Tekrar arama tarihi olanlar',
+        'volver_tarea' => 'Görev: tekrar ara', 'volver_tarea_ayuda' => 'Bugüne veya geçmiş bir güne bıraktığın bireysel satıcılar. Arama kaydedilince kalkarlar.',
         'informado' => 'Verisinin nereden geldiğini ve itiraz edebileceğini söyledim', 'informado_ayuda' => 'İlk görüşmede zorunludur (GDPR madde 14).',
         'oposicion' => 'Bir daha arama', 'oposicion_ayuda' => 'Tüm ilanlarındaki verileri silinir ve bir daha görünmez. Geri alınamaz.', 'oposicion_hecha' => 'Veriler silindi: bir daha görünmeyecek', 'oposicion_avisar' => 'Ekipten biri telefonu başka bir yere not ettiyse o da silmeli.',
         'vacio' => 'Henüz bireysel satıcı yok', 'vacio_ayuda' => 'Bir yöneticinin bölge eklemesi ve arama yapması gerekir.',
@@ -61,7 +64,7 @@ return [
         'titulo' => 'Yeni bireysel satıcılar', 'asunto' => '{1} Aranacak :n yeni bireysel satıcı|[2,*] Aranacak :n yeni bireysel satıcı', 'nuevos' => '{0} İlan kalmadı|{1} :n yeni ilan|[2,*] :n yeni ilan', 'nada' => 'Bugün yeni bireysel satıcı yok',
         'abrir_pdf' => 'Raporu aç (PDF)', 'abrir_lista' => 'Listeye git', 'telefonos' => 'Telefonlar panelin içindeki rapordadır: giriş yapmak gerekir.', 'whatsapp' => 'PDF rapor (panele giriş ister): :url',
         'dormitorios' => ':n oda', 'mas' => 'Raporda :n ilan daha var.', 'sin_zona' => 'Diğer bölgeler', 'pie' => 'Kişisel veri içeren iç belge: iletme. CASAFARI verileri.',
-        'tarea' => 'Görev: yeni bireysel satıcıları ara', 'tarea_ayuda' => 'Tüm aramalar kaydedilince kendiliğinden kalkar.', 'anuncios' => 'İlanlar', 'por_llamar' => 'Aranacak', 'hecha' => 'Yapıldı olarak işaretle', 'hecha_ayuda' => 'Bildirimi alan herkesin panosundan kalkar. Aranmayan ilanlar bireysel satıcılar listesinde kalır.',
+        'tarea' => 'Görev: yeni bireysel satıcıları ara', 'tarea_ayuda' => 'Tüm aramalar kaydedilince kendiliğinden kalkar. Başka güne bıraktıkların o gün geri gelir.', 'anuncios' => 'İlanlar', 'por_llamar' => 'Aranacak', 'hecha' => 'Yapıldı olarak işaretle', 'hecha_ayuda' => 'Bildirimi alan herkesin panosundan kalkar. Aranmayan ilanlar bireysel satıcılar listesinde kalır.',
     ],
 
     'zonas' => [
