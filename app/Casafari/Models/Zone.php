@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
  *
  * @property int $team_id
  * @property ?int $location_id CASAFARI's place; null until it is first needed
- * @property ?string $ine the municipality in the INE's list
+ * @property ?string $ine the municipality in the INE's list, or the two digits of a whole province
  * @property bool $diaria searched by itself, on its weekdays
  * @property list<int> $dias 1 is Monday, 5 Friday
  * @property ?Carbon $buscado_desde

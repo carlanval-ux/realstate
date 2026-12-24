@@ -81,7 +81,7 @@ final class ZonesPage extends Page implements HasTable
                     $known = self::zones()->whereNotNull('ine')->pluck('ine')->all();
                     self::zones()->whereNotNull('ine')->whereNotIn('ine', $chosen)->delete();
                     foreach (array_diff($chosen, $known) as $ine) {
-                        Zone::query()->create(['team_id' => Filament::getTenant()?->getKey(), 'ine' => $ine, 'nombre' => Municipalities::name($ine), 'operacion' => $data['operacion'] ?? null, 'dias_atras' => $data['dias_atras']]);
+                        Zone::query()->create(['team_id' => Filament::getTenant()?->getKey(), 'ine' => $ine, 'nombre' => self::towns()[__('casafari.zonas.provincias')][$ine] ?? Municipalities::name($ine), 'operacion' => $data['operacion'] ?? null, 'dias_atras' => $data['dias_atras']]);
                     }
                     Notification::make()->success()->title($t('guardadas'))->send();
                 }),
@@ -108,16 +108,17 @@ final class ZonesPage extends Page implements HasTable
     }
 
     /**
-     * The municipalities offered: the Comunitat Valenciana's, for now (owner, 24/12/2026).
+     * What is offered: the provinces and municipalities of the Comunitat Valenciana, for now (owner, 24/12/2026).
      *
-     * @return array<string, array<string, string>> province => INE code => name
+     * @return array<string, array<int|string, string>> group => INE code => name
      */
     private static function towns(): array
     {
-        $towns = [];
+        $provinces = ['46', '12', '03'];
+        $towns = [__('casafari.zonas.provincias') => array_combine($provinces, array_map(fn (string $p): string => __('casafari.zonas.provincia', ['nombre' => SpanishIds::PROVINCES[$p]]), $provinces))];
         foreach (Municipalities::ine() as $ine => $name) {
             $province = substr((string) $ine, 0, 2);
-            if (in_array($province, ['03', '12', '46'], true)) {
+            if (in_array($province, $provinces, true)) {
                 $towns[SpanishIds::PROVINCES[$province]][(string) $ine] = $name;
             }
         }

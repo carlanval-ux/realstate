@@ -85,19 +85,19 @@ final class Casafari
     }
 
     /**
-     * The place of a municipality of the Comunitat Valenciana: a city with one of its official names («Sagunt/Sagunto»)
-     * inside the region. Free. When it is not exactly one, somebody chooses it: the wrong town would be paid for.
+     * The place of a municipality of the Comunitat Valenciana, or of one of its provinces: a city or province with one of
+     * its official names («Sagunt/Sagunto») inside the region. Free. When it is not exactly one, somebody chooses it: the wrong town would be paid for.
      *
      * @throws CasafariException
      */
-    public static function town(string $official): int
+    public static function town(string $official, string $kind = 'city'): int
     {
         $names = explode('/', $official);
         $keys = array_map(InHouseEstimator::placeKey(...), $names);
         $found = [];
         foreach (array_reverse($names) as $name) {
             foreach (self::locations($name) as $id => $row) {
-                if (($row['kind'] ?? null) === 'city' && in_array(InHouseEstimator::placeKey((string) ($row['name'] ?? '')), $keys, true)) {
+                if (($row['kind'] ?? null) === $kind && in_array(InHouseEstimator::placeKey((string) ($row['name'] ?? '')), $keys, true)) {
                     $found[$id] = $row;
                 }
             }

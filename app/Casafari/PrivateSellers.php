@@ -51,11 +51,15 @@ final class PrivateSellers
         return false;
     }
 
-    /** CASAFARI's place for a zone chosen by its town, asked for once. */
+    /**
+     * CASAFARI's place for a zone chosen by its town or province, asked for once.
+     * ponytail: its docs name city and country, not province; if it refuses them (free of charge), offer only towns.
+     */
     public static function locate(Zone $zone): int
     {
         if ($zone->location_id === null) {
-            $zone->forceFill(['location_id' => Casafari::town((string) $zone->nombre)])->save();
+            $province = SpanishIds::PROVINCES[$zone->ine] ?? null;
+            $zone->forceFill(['location_id' => $province !== null ? Casafari::town($province, 'province') : Casafari::town((string) $zone->nombre)])->save();
         }
 
         return (int) $zone->location_id;

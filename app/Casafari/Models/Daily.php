@@ -34,7 +34,6 @@ final class Daily extends Model
         return $this->hasMany(Lead::class, 'daily_id');
     }
 
-
     /** Not marked as done and with someone still to call. */
     public function scopePending(Builder $query): void
     {

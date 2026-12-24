@@ -62,6 +62,7 @@ function fakeCasafari(int $left = 900, string $plan = 'Free', int $pages = 1): v
                 // Burjassot, twice and without its surroundings: they are asked for apart.
                 'burjassot' => [['location_id' => 88, 'name' => 'Burjassot', 'kind' => 'city'], ['location_id' => 89, 'name' => 'Burjassot', 'kind' => 'city'], ['location_id' => 90, 'name' => 'Burjassot', 'kind' => 'district']],
                 'gilet' => [],
+                'valència' => [['location_id' => 45, 'name' => 'València', 'kind' => 'city', 'parents' => [['name' => 'Valencia']]], ['location_id' => 46, 'name' => 'Valencia', 'kind' => 'province', 'parents' => [['name' => 'Comunidad Valenciana']]]],
                 default => [['location_id' => 77, 'name' => 'Sagunto', 'kind' => 'city', 'parents' => [['name' => 'Spain'], ['name' => 'Valencia']]]],
             }]);
         }
@@ -345,6 +346,12 @@ it('lets an administrator choose the towns, measures their volume and only spend
         ->fillForm(['ciudades' => ['46220', '28079']])->callMountedAction()->assertHasFormErrors()   // Madrid is not offered
         ->fillForm(['ciudades' => ['46220', '46078', '46134']])->callMountedAction();
     expect($zones()->pluck('nombre')->all())->toBe(['Sagunt/Sagunto', 'Burjassot', 'Gilet'])->and(casafariPaid())->toBe(0);
+
+    // A whole province is one place, not its capital.
+    Livewire::test(ZonesPage::class)->mountAction('ciudades')->fillForm(['ciudades' => ['46220', '46078', '46134', '46']])->callMountedAction();
+    $province = $zones()->where('ine', '46')->sole();
+    expect($province->nombre)->toBe('Provincia de Valencia/València')->and(PrivateSellers::locate($province))->toBe(46);
+    $province->delete();
 
     // One search measures the town: 2 adverts in the last 7 days.
     [$sagunto, $burjassot, $gilet] = $zones()->get()->all();

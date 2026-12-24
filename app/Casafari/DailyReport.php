@@ -74,6 +74,7 @@ final class DailyReport
 
         return $users->isNotEmpty() ? $users : new Collection(array_filter([Responsible::fallback($teamId)]));
     }
+
     /** The PDF in the panel: it asks for a session. */
     public static function url(Daily $daily): string
     {
