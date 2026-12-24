@@ -146,6 +146,10 @@ final class ProviderSettings
             'api_secret' => ['type' => 'secret', 'config' => 'inteligencia.idealista.api_secret', 'env' => 'IDEALISTA_DATA_API_SECRET', 'required' => true],
             'limite_mensual' => ['type' => 'number', 'config' => 'inteligencia.idealista.limite_mensual', 'env' => 'IDEALISTA_DATA_LIMITE_MENSUAL'],
         ],
+        // CASAFARI (owner, 24/12/2026): the key and its connection test. No adapter queries it yet.
+        'casafari' => [
+            'key' => ['type' => 'secret', 'config' => 'services.casafari.key', 'env' => 'CASAFARI_API_KEY', 'required' => true],
+        ],
         'inteligencia' => [
             'orden' => ['type' => 'list', 'config' => 'inteligencia.orden', 'env' => 'INTELIGENCIA_ORDEN'],
         ],
@@ -454,6 +458,9 @@ final class ProviderSettings
             case 'places':
                 return self::probePlaces();
 
+            case 'casafari':
+                return self::probeCasafari();
+
             case 'idealista_data':
                 return app(ProviderRegistry::class)->probe(self::INTELLIGENCE_TABS[$tab]);
         }
@@ -507,6 +514,24 @@ final class ProviderSettings
         $reason = trim((string) ($response->json('error.message') ?? 'HTTP '.$response->status()).' '.(filled($response->json('error.details.0.reason')) ? '('.$response->json('error.details.0.reason').')' : ''));
 
         return [false, [__('proveedores.prueba.places_mal', ['origen' => $origin, 'motivo' => $reason])]];
+    }
+
+    /** @return array{0: bool, 1: list<string>} the account status, the one call that costs no tokens and no quota */
+    private static function probeCasafari(): array
+    {
+        $key = (string) config('services.casafari.key');
+        if ($key === '') {
+            return [false, [__('proveedores.prueba.casafari_sin_clave')]];
+        }
+        $response = Http::timeout(15)->withToken($key)->acceptJson()->get('https://platform.casafari.com/v1/account');
+        if (! $response->successful()) {
+            return [false, [__('proveedores.prueba.casafari_mal', ['motivo' => (string) ($response->json('detail') ?? 'HTTP '.$response->status())])]];
+        }
+        if ($response->json('can_call') !== true) {
+            return [false, [__('proveedores.prueba.casafari_bloqueada', ['motivo' => (string) ($response->json('blocked_reason') ?? $response->json('standing') ?? '—')])]];
+        }
+
+        return [true, [__('proveedores.prueba.casafari_ok', ['plan' => (string) ($response->json('plan.label') ?? $response->json('plan.id') ?? '—')])]];
     }
 
     /** Value in use, normalised to a string. */
