@@ -242,7 +242,7 @@ it('counts what is spent outside the panel and says when it has to be paid', fun
 it('makes the area report from the cheap channel and keeps what was paid if a step is refused', function () {
     fakeCasafari();
     Livewire::test(ReportsPage::class)->mountAction('informe_zona')->assertMountedActionModalSee('0,60 € (15 tokens)');
-    expect(Casafari::places('Sagunto'))->toBe([77 => 'Sagunto (Valencia) · Municipio']);
+    expect(Casafari::places('Sagunto'))->toBe([77 => 'Sagunto (Camp de Morvedre, Provincia de Valencia) · Municipio', 78 => 'Puerto de Sagunto (Camp de Morvedre, Provincia de Valencia) · Municipio']);
     $report = Reports::fromPlace(77, 'Sagunto', 'sale', 'vivienda', $this->team->id, $this->admin);
     expect($report->tokens)->toBe(15)->and($report->datos['evolucion'])->toHaveCount(2);
     Livewire::test(ReportPage::class, ['informe' => $report->id])->assertOk()->assertSee('1.230 €/m²')->assertSee('Tiempo en el mercado');
