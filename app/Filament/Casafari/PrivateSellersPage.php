@@ -19,8 +19,10 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
+use Filament\Support\Enums\TextSize;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -81,6 +83,7 @@ final class PrivateSellersPage extends Page implements HasTable
             $this->missingKey(),
             Callout::make(__('casafari.particulares.aviso_titulo'))->warning()->description(__('casafari.particulares.aviso')),
             EmbeddedTable::make(),
+            Text::make(__('casafari_api.fuente_localidad'))->color('neutral')->size(TextSize::ExtraSmall),
         ]);
     }
 
@@ -100,7 +103,7 @@ final class PrivateSellersPage extends Page implements HasTable
                 TextColumn::make('titulo')->label($t('anuncio'))->wrap()->limit(90)->searchable()->placeholder($t('ver'))->weight(FontWeight::Medium)
                     ->url(fn (Lead $record): string => (string) $record->url, true)
                     ->description(fn (Lead $record): string => implode(' · ', array_filter([__('casafari.operaciones.'.$record->operacion), $record->portal]))),
-                TextColumn::make('ciudad')->label($t('ciudad'))->state(fn (Lead $record): ?string => $record->place())->sortable()->wrap(),
+                TextColumn::make('ciudad')->label($t('ciudad'))->state(fn (Lead $record): ?string => $record->place())->description(fn (Lead $record): ?string => $record->lugar ?: null)->placeholder($t('sin_localidad'))->searchable(['ciudad', 'lugar'])->sortable()->wrap(),
                 TextColumn::make('precio')->label($t('precio'))->formatStateUsing(fn ($state): string => StudyReport::euros($state))->placeholder('—')->sortable(),
                 TextColumn::make('superficie')->label('m²')->numeric(0)->placeholder('—')->sortable(),
                 TextColumn::make('dormitorios')->label($t('dormitorios'))->placeholder('—')->sortable()->toggleable(isToggledHiddenByDefault: true),

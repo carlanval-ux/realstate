@@ -116,29 +116,50 @@ final class Casafari
     }
 
     /**
-     * The town of a place («Centro» → «Burjassot»), with the name of the INE's list. Free, and asked for once: each
-     * place counts among the day's. An empty string when CASAFARI does not say.
+     * The town of a place («Centro» → «Burjassot»), with the name of the INE's list, and the place itself when it is
+     * smaller than the town. Free, and asked for once: each place counts among the day's. Empty when CASAFARI does not say.
+     *
+     * @return array{ciudad: string, lugar: string}
      *
      * @throws CasafariException
      */
-    public static function cityOf(int $id): string
+    public static function townOf(int $id): array
     {
-        return Cache::remember('casafari.ciudad.'.$id, now()->addDays(180), function () use ($id): string {
+        return Cache::remember(self::townKey($id), now()->addDays(180), function () use ($id): array {
             $row = self::free('/locations/'.$id, ['lang' => 'es']);
             $row = is_array($row['location'] ?? null) ? $row['location'] + $row : $row;
             // From the place itself outwards. «Puerto de Sagunto» is a town for CASAFARI and not for the INE: it keeps its name.
             $cities = collect([$row, ...array_reverse(self::parents($row))])->filter(fn ($place): bool => is_array($place) && ($place['kind'] ?? null) === 'city')
                 ->map(fn (array $place): string => trim((string) ($place['name'] ?? '')))->filter()->values();
+            $own = trim((string) ($row['name'] ?? ''));
+            $answer = fn (string $town): array => ['ciudad' => mb_substr($town, 0, 120), 'lugar' => array_intersect(self::names($own), self::names($town)) === [] ? mb_substr($own, 0, 160) : ''];
             foreach ($cities as $name) {
                 foreach (Municipalities::ine() as $ine => $official) {
                     if (in_array(substr((string) $ine, 0, 2), ['03', '12', '46'], true) && array_intersect(self::names($name), self::names($official)) !== []) {
-                        return $official;
+                        return $answer($official);
                     }
                 }
             }
 
-            return mb_substr((string) $cities->first(), 0, 120);
+            return $answer((string) $cities->first());
         });
+    }
+
+    /** @return array{ciudad: string, lugar: string}|null what townOf() already answered, without asking */
+    public static function knownTown(mixed $id): ?array
+    {
+        return is_numeric($id) ? Cache::get(self::townKey((int) $id)) : null;
+    }
+
+    private static function townKey(int $id): string
+    {
+        return 'casafari.localidad.'.$id;
+    }
+
+    /** The day's places are used up: this one waits until tomorrow, so that the others go first. */
+    public static function postponeTown(int $id): void
+    {
+        Cache::put(self::townKey($id), ['ciudad' => '', 'lugar' => ''], now()->addDay());
     }
 
     /**
@@ -199,7 +220,7 @@ final class Casafari
     }
 
     /**
-     * A call that costs tokens. Without a user it is the daily search, which only the scheduler runs.
+     * A call that costs tokens (or one of the free Tools). Without a user it is the daily search, which only the scheduler runs.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -211,12 +232,22 @@ final class Casafari
         if ($user !== null ? ! self::mayRun($user, $teamId) : ! app()->runningInConsole()) {
             throw new CasafariException(__('casafari.errores.solo_administradores'), 'solo_administradores');
         }
-        [$cost, $method, $path] = self::CALLS[$operation];
+        [$cost, $method, $path] = self::CALLS[$operation] ?? [($tool = Tools::get($operation))['tokens'], $tool['method'], $tool['path']];
+        // «/locations/{location_id}/children»: what goes in the address is not sent again.
+        $path = (string) preg_replace_callback('/\{(\w+)\}/', function (array $m) use (&$data): string {
+            $value = rawurlencode((string) ($data[$m[1]] ?? ''));
+            unset($data[$m[1]]);
+
+            return $value;
+        }, $path);
         // ponytail: two people at the same instant may pass the limit by one call; take a lock if that ever matters.
-        if (Spending::limit() > 0 && Spending::spent('mensual') + $cost > Spending::limit()) {
+        if ($cost > 0 && Spending::limit() > 0 && Spending::spent('mensual') + $cost > Spending::limit()) {
             throw new CasafariException(__('casafari.errores.limite', ['limite' => Spending::euros(Spending::limit()), 'gastado' => Spending::euros(Spending::spent('mensual'))]), 'limite');
         }
-        $log = function (string $result, int $tokens, ?Response $response = null) use ($operation, $teamId, $user): void {
+        $log = function (string $result, int $tokens, ?Response $response = null) use ($operation, $cost, $teamId, $user): void {
+            if ($tokens === 0 && $cost === 0) {
+                return;   // free: nothing to write down
+            }
             $left = (string) $response?->header('Casafari-Units-Remaining');
             Call::query()->create(['team_id' => $teamId, 'user_id' => $user?->getKey(), 'operacion' => $operation, 'tokens' => $tokens,
                 'saldo' => is_numeric($left) ? max(0, (int) $left) : null, 'resultado' => mb_strimwidth($result, 0, 60)]);
@@ -265,7 +296,7 @@ final class Casafari
         $request = fn (): Response => match ($method) {
             'GET' => $http()->acceptJson()->get(self::BASE.$path, $data),
             'POST' => $http()->acceptJson()->post(self::BASE.$path, $data),
-            'MCP' => $http()->accept('application/json, text/event-stream')->post(self::MCP, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $path, 'arguments' => $data]]),
+            'MCP' => $http()->accept('application/json, text/event-stream')->post(self::MCP, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $path, 'arguments' => (object) $data]]),
         };
         $response = $request();
         // Refused before running, so not charged: too many requests this minute. Only the daily search may wait.

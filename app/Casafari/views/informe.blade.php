@@ -116,6 +116,10 @@
             @endif
         @endif
 
+        @if ($report->tipo === 'consulta')
+            @include('casafari::valor', ['value' => $d['respuesta'] ?? [], 'depth' => 0, 'tool' => $d['h'] ?? '', 'may' => \App\Casafari\Casafari::mayRun(auth()->user(), $report->team_id)])
+        @endif
+
         @if ($report->tipo === 'zona')
             @if ($rows($d['evolucion'] ?? null) !== [])
                 @php($max = max(1, ...array_map(fn (array $p): float => (float) ($p['value'] ?? 0), $rows($d['evolucion']))))

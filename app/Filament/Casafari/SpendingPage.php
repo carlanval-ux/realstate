@@ -7,6 +7,7 @@ namespace App\Filament\Casafari;
 use App\Casafari\Casafari;
 use App\Casafari\Models\Call;
 use App\Casafari\Spending;
+use App\Casafari\Tools;
 use App\Filament\Pages\ServiceProviders;
 use App\Intelligence\IntelligenceAccess;
 use BackedEnum;
@@ -90,7 +91,7 @@ final class SpendingPage extends Page implements HasTable
             ->query(fn (): Builder => Call::query()->with('user'))
             ->columns([
                 TextColumn::make('created_at')->label($t('fecha'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->sortable(),
-                TextColumn::make('operacion')->label($t('operacion'))->formatStateUsing(fn (string $state): string => $t('operaciones.'.$state)),
+                TextColumn::make('operacion')->label($t('operacion'))->formatStateUsing(fn (string $state): string => isset(Tools::all()[$state]) ? Tools::name($state) : $t('operaciones.'.$state)),
                 TextColumn::make('user.name')->label($t('quien'))->placeholder(fn (Call $record): string => $t($record->operacion === 'fuera_del_panel' ? 'fuera' : 'automatica')),
                 TextColumn::make('tokens')->label($t('coste'))->formatStateUsing(fn (int $state): string => Spending::price($state, $state))->sortable(),
                 TextColumn::make('resultado')->label($t('resultado'))->badge()->formatStateUsing(fn (string $state): string => $state === 'ok' ? $t('correcta') : $state)->color(fn (string $state): string => $state === 'ok' ? 'success' : 'danger'),
@@ -98,7 +99,8 @@ final class SpendingPage extends Page implements HasTable
             ->filters([
                 SelectFilter::make('periodo')->label($t('periodo'))->options(collect(Spending::PERIODS)->mapWithKeys(fn (string $p): array => [$p => $t('periodos.'.$p)])->all())
                     ->query(fn (Builder $query, array $data): Builder => in_array($data['value'] ?? null, Spending::PERIODS, true) ? $query->where('created_at', '>=', Spending::start($data['value'])->utc()) : $query),
-                SelectFilter::make('operacion')->label($t('operacion'))->options(collect(self::OPERATIONS)->mapWithKeys(fn (string $o): array => [$o => $t('operaciones.'.$o)])->all()),
+                SelectFilter::make('operacion')->label($t('operacion'))->options(collect(self::OPERATIONS)->mapWithKeys(fn (string $o): array => [$o => $t('operaciones.'.$o)])
+                    ->union(collect(Tools::all())->where('tokens', '>', 0)->map(fn (array $tool, string $key): string => Tools::name($key)))->all())->searchable(),
             ])
             ->emptyStateHeading($t('vacio'))
             ->defaultSort('id', 'desc');

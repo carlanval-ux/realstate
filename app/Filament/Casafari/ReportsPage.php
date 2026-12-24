@@ -83,7 +83,7 @@ final class ReportsPage extends Page implements HasTable
     public function table(Table $table): Table
     {
         $t = fn (string $key): string => __('casafari.informes.'.$key);
-        $kinds = ['anuncio' => $t('tipo_anuncio'), 'cartera' => $t('tipo_cartera'), 'zona' => $t('tipo_zona')];
+        $kinds = ['anuncio' => $t('tipo_anuncio'), 'cartera' => $t('tipo_cartera'), 'zona' => $t('tipo_zona'), 'consulta' => $t('tipo_consulta')];
 
         return $table
             ->query(fn (): Builder => Report::query()->where('team_id', Filament::getTenant()?->getKey())->with('user'))

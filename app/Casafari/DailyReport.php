@@ -105,7 +105,7 @@ final class DailyReport
             ReportChrome::header($pdf, mb_strtoupper(__('casafari.diario.titulo')), (string) $date);
             $pdf->rect(0, ReportChrome::FOOTER_TOP, BrandPdf::W, BrandPdf::H - ReportChrome::FOOTER_TOP, ReportChrome::SAND);
             $pdf->rect(0, ReportChrome::FOOTER_TOP, BrandPdf::W, 2, ReportChrome::ORANGE);
-            $pdf->text(Canvas::LEFT, 812, __('casafari.diario.pie'), 'text', 8, ReportChrome::SECONDARY);
+            $pdf->text(Canvas::LEFT, 812, __('casafari.diario.pie').' '.__('casafari_api.fuente_localidad'), 'text', 8, ReportChrome::SECONDARY);
             $pdf->textRight(Canvas::RIGHT, 812, (string) $n, 'text-bold', 8, ReportChrome::SECONDARY);
         });
         $leads = self::leads($daily);
@@ -131,7 +131,7 @@ final class DailyReport
         $c->room(58);
         $c->pdf->text(Canvas::LEFT, $c->y + 11, $c->fit($lead->titulo ?: __('casafari.particulares.ver'), $width, 'text-bold', 10), 'text-bold', 10, ReportChrome::GREEN);
         $c->pdf->link(Canvas::LEFT, $c->y, $width, 15, (string) $lead->url);
-        $c->pdf->text(Canvas::LEFT, $c->y + 25, $c->fit(implode(' · ', array_filter([self::facts($lead), $lead->portal, $lead->visto_en?->format('d/m/Y')])), $width, 'text', 9), 'text', 9, Canvas::INK);
+        $c->pdf->text(Canvas::LEFT, $c->y + 25, $c->fit(implode(' · ', array_filter([self::facts($lead), $lead->lugar, $lead->portal, $lead->visto_en?->format('d/m/Y')])), $width, 'text', 9), 'text', 9, Canvas::INK);
         $phone = $lead->telefono ?: __('casafari.particulares.sin_telefono');
         $c->pdf->text(Canvas::LEFT, $c->y + 40, $phone, 'text-bold', 10.5, ReportChrome::DARK);
         $w = $c->pdf->width($phone, 'text-bold', 10.5);

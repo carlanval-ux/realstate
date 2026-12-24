@@ -9,9 +9,13 @@ use App\Casafari\Models\Lead;
 use App\Casafari\Models\Zone;
 use App\Models\User;
 use App\Owners\SpanishIds;
+use App\Valuations\InHouseEstimator;
 use App\Valuations\Municipalities;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * The daily inventory of homes their owners advertise (CASAFARI «Private Seller Leads»), to call them one by one about
@@ -22,6 +26,8 @@ final class PrivateSellers
 {
     /** Pages per zone and run. It sets the most a search can cost, which is what the person confirms. */
     public const MAX_PAGES = 4;
+
+    private const MAP = 'https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode';
 
     /**
      * CASAFARI's comarcas (24/12/2026; it has none in Castellón): one search, at the price of a town. Theirs is the only way
@@ -194,34 +200,63 @@ final class PrivateSellers
     }
 
     /**
-     * The town of the adverts that came in the search of a whole province: a few places each time (after a search and
-     * every hour), because each one counts among the requests CASAFARI allows (Free: 300 a week, searches included). Free.
+     * The town of each advert, and the neighbourhood when it is known. At once from its coordinates, with the State's
+     * free map; then with CASAFARI's own place, which is surer next to a boundary because the coordinates come rounded.
+     * CASAFARI's go a few each time (after a search and every hour): each one counts among the requests it allows
+     * (Free: 10 places a day and 300 requests a week, searches included). Neither costs tokens.
      */
     public static function fillTowns(int $onFreePlan = 3): void
     {
-        $key = fn (int $id): string => 'casafari.ciudad.'.$id;
-        $places = Lead::query()->whereNull('ciudad')->whereNotNull('location_id')->orderByDesc('id')->limit(2000)->pluck('location_id')->unique()
-            ->reject(fn (int $id): bool => Cache::get($key($id)) === '');
-        $asked = 0;
-        foreach ($places as $id) {
-            if (! Cache::has($key($id)) && $asked++ >= (self::pageSize() === 25 ? $onFreePlan : 12)) {
-                continue;
-            }
+        self::fillFromMap();
+        $places = Lead::query()->whereNotNull('location_id')->groupBy('location_id')->orderByRaw('min(ciudad is not null), max(id) desc')->limit(1000)->pluck('location_id')
+            ->filter(fn (int $id): bool => Casafari::knownTown($id) === null);
+        foreach ($places->take(self::pageSize() === 25 ? $onFreePlan : 12) as $id) {
             try {
-                $town = Casafari::cityOf($id);
+                $town = Casafari::townOf($id);
             } catch (CasafariException) {
-                Cache::put($key($id), '', now()->addDay());   // not today: let the others go first
+                Casafari::postponeTown($id);
 
                 return;
             }
-            if ($town !== '') {
-                Lead::query()->whereNull('ciudad')->where('location_id', $id)->update(['ciudad' => $town]);
+            if ($town['ciudad'] !== '') {
+                Lead::query()->where('location_id', $id)->update($town);
+            }
+        }
+    }
+
+    /** Town and neighbourhood of the adverts with coordinates, from CartoCiudad (Instituto Geográfico Nacional). */
+    private static function fillFromMap(): void
+    {
+        $spots = Lead::query()->where(fn ($q) => $q->whereNull('ciudad')->orWhereNull('lugar'))->whereNotNull('lat')->whereNotNull('lng')->latest('id')->limit(200)->get()
+            ->groupBy(fn (Lead $lead): string => $lead->lat.','.$lead->lng);
+        foreach ($spots->chunk(10) as $some) {
+            $answers = Http::pool(fn (Pool $pool): array => $some->map(function ($leads, string $spot) use ($pool) {
+                [$lat, $lng] = explode(',', $spot);
+
+                return $pool->as($spot)->connectTimeout(3)->timeout(8)->acceptJson()->get(self::MAP, ['lat' => $lat, 'lon' => $lng]);
+            })->values()->all());
+            foreach ($some as $spot => $leads) {
+                $answer = ($answers[$spot] ?? null) instanceof Response && $answers[$spot]->successful() ? $answers[$spot]->json() : null;
+                $town = Municipalities::name((string) ($answer['muniCode'] ?? '')) ?? self::text($answer['muni'] ?? null, 120);
+                if ($town === null) {
+                    continue;   // no answer: it is tried again in an hour
+                }
+                $place = self::text($answer['poblacion'] ?? null, 160) ?? '';
+                foreach ($leads as $lead) {
+                    $lead->ciudad ??= $town;
+                    $lead->lugar ??= $place !== '' && InHouseEstimator::placeKey($place) !== InHouseEstimator::placeKey($town) ? $place : '';
+                    $lead->save();
+                }
             }
         }
     }
 
     public static function purgeExpired(): int
     {
+        // Files given to a question that was never confirmed.
+        $files = Storage::disk('local');
+        $files->delete(array_filter($files->files(Tools::FILES), fn (string $file): bool => $files->lastModified($file) < now()->subDay()->getTimestamp()));
+
         return Lead::query()->whereDate('borrar_en', '<=', now()->toDateString())->delete();
     }
 
@@ -248,8 +283,10 @@ final class PrivateSellers
         $isNew = ! $lead->exists;
         $lead->precio = $number('price') ?? $lead->precio;
         if ($isNew) {
+            $known = Casafari::knownTown($number('location_id'));
+            $town = $known !== null && $known['ciudad'] !== '' ? $known : [];
             $lead->fill([
-                'zone_id' => $zone->getKey(), 'location_id' => $number('location_id'), 'ciudad' => Municipalities::name($zone->ine), 'url' => $url, 'portal' => self::text($row['portal'] ?? null, 120),
+                'zone_id' => $zone->getKey(), 'location_id' => $number('location_id'), 'ciudad' => $town['ciudad'] ?? Municipalities::name($zone->ine), 'lugar' => $town['lugar'] ?? null, 'url' => $url, 'portal' => self::text($row['portal'] ?? null, 120),
                 'visto_en' => (string) ($row['first_seen'] ?? now()->toDateString()), 'operacion' => ($row['operation'] ?? 'sale') === 'rent' ? 'rent' : 'sale',
                 'tipo' => self::text($row['property_type'] ?? null, 40), 'superficie' => $number('area'), 'dormitorios' => $number('bedrooms'), 'banos' => $number('bathrooms'),
                 'lat' => $number('coordinates.lat'), 'lng' => $number('coordinates.lon'), 'titulo' => self::text($row['title'] ?? null, 500),

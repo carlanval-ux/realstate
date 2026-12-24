@@ -1,5 +1,6 @@
 <?php
 
+use App\Casafari\Answer;
 use App\Casafari\Casafari;
 use App\Casafari\CasafariException;
 use App\Casafari\DailyReport;
@@ -11,12 +12,14 @@ use App\Casafari\Models\Zone;
 use App\Casafari\PrivateSellers;
 use App\Casafari\Reports;
 use App\Casafari\Spending;
+use App\Casafari\Tools;
 use App\Filament\Casafari\CallBackTask;
 use App\Filament\Casafari\PrivateSellersPage;
 use App\Filament\Casafari\PrivateSellersTask;
 use App\Filament\Casafari\ReportPage;
 use App\Filament\Casafari\ReportsPage;
 use App\Filament\Casafari\SpendingPage;
+use App\Filament\Casafari\ToolsPage;
 use App\Filament\Casafari\ZonesPage;
 use App\Intelligence\IntelligenceAccess;
 use App\Models\User;
@@ -53,6 +56,14 @@ function fakeCasafari(int $left = 900, string $plan = 'Free', int $pages = 1): v
         $url = $request->url();
         if (str_starts_with($url, 'https://waha.prueba/')) {
             return Http::response(['id' => 'mensaje-1']);   // WhatsApp, invented
+        }
+        if (str_contains($url, 'cartociudad.es')) {   // the State's map, which puts every advert in the port
+            return Http::response(str_contains($url, '/find')
+                ? ['muni' => 'Sagunt/Sagunto', 'type' => 'portal', 'address' => 'MEDITERRANEO', 'portalNumber' => 101, 'poblacion' => 'el Port de Sagunt', 'lat' => 39.6616, 'lng' => -0.2112]
+                : ['muni' => 'Sagunt/Sagunto', 'muniCode' => '46220', 'poblacion' => 'el Port de Sagunt', 'postalCode' => '46520']);
+        }
+        if (str_contains($url, '/locations/77/children')) {
+            return Http::response(['location_id' => 77, 'children' => [['id' => 501, 'name' => 'Centro', 'kind' => 'neighbourhood']]]);
         }
         $charged = fn (int $n): array => ['Casafari-Units-Charged' => (string) $n, 'Casafari-Units-Remaining' => (string) ($left - $n)];
         if (str_ends_with($url, '/v1/account')) {
@@ -95,6 +106,9 @@ function fakeCasafari(int $left = 900, string $plan = 'Free', int $pages = 1): v
                 'results' => [['address' => 'Calle Inventada', 'property_url' => 'https://portal.example/c', 'distance' => 0.3, 'total_area' => 82, 'bedrooms' => 3, 'bathrooms' => 1, 'sale_price' => 99000, 'sale_price_per_sqm' => 1207, 'sale_status' => 'active']]], 200, $charged(25));
         }
         $answer = match ($request['params']['name']) {
+            'property-sourcing_search' => ['results' => [['id' => 'prop_ficticio', 'title' => '=Piso ficticio', 'price' => ['amount' => 98000], 'bedrooms' => 3, 'type' => 'apartment', 'url' => 'https://portal.example/9', 'description' => 'Llamar al 600 999 999', 'contact' => ['phone' => '600999999']]], 'total' => 30, 'next' => 'marca-2'],
+            'property-sourcing_next_page' => ['results' => [['id' => 'prop_otro', 'price' => ['amount' => 99000]]]],
+            'agencygraph_resolve_agency' => ['matches' => [['agency_id' => 'ag_1', 'name' => 'Agencia Inventada', 'phone' => '960000000']]],
             'property-sourcing_resolve_listing' => ['results' => [['id' => 'prop_ficticio']]],
             'property-sourcing_get_property' => ['id' => 'prop_ficticio', 'type' => 'apartment', 'operation' => 'sale', 'price' => ['amount' => 98000, 'per_sqm' => 1225], 'bedrooms' => 3, 'bathrooms' => 1, 'total_area_sqm' => 80,
                 'location' => ['name' => 'Barrio Ficticio', 'coordinates' => ['lat' => 39.68, 'lon' => -0.27]], 'status' => 'active', 'contact' => ['phone' => '600999999'],
@@ -113,7 +127,7 @@ function fakeCasafari(int $left = 900, string $plan = 'Free', int $pages = 1): v
 /** Requests that cost tokens. */
 function casafariPaid(): int
 {
-    return Http::recorded(fn (Request $r): bool => ! str_ends_with($r->url(), '/v1/account') && ! str_contains($r->url(), '/locations/search'))->count();
+    return Http::recorded(fn (Request $r): bool => ! str_ends_with($r->url(), '/v1/account') && ! str_contains($r->url(), '/locations/search') && ! str_contains($r->url(), 'cartociudad.es'))->count();
 }
 
 beforeEach(function () {
@@ -475,10 +489,12 @@ it('filters and sorts who to call by operation, price, town and day, also in the
     $this->travelTo(Carbon::parse('2027-01-15 10:00', 'Europe/Madrid'));
     PrivateSellers::run(($this->zone)(['ine' => '46', 'location_id' => 46, 'nombre' => 'Provincia de Valencia/València']), $this->admin);
     [$one, $two] = Lead::query()->orderBy('id')->get()->all();
-    expect([$one->ciudad, $two->ciudad])->toBe(['Burjassot', 'Sagunt/Sagunto']);
+    // The map's answer first; CASAFARI's own place, which is surer, over it.
+    expect([$one->ciudad, $one->lugar, $two->ciudad, $two->lugar])->toBe(['Burjassot', 'Centro', 'Sagunt/Sagunto', '']);
+    Livewire::test(PrivateSellersPage::class)->assertSee('Centro')->searchTable('Centro')->assertCanSeeTableRecords([$one])->assertCanNotSeeTableRecords([$two]);
     PrivateSellers::fillTowns();
     expect(Http::recorded(fn (Request $r): bool => str_contains($r->url(), '/v1/locations/50')))->toHaveCount(2)   // each place, once
-        ->and(array_map(Casafari::cityOf(...), [503, 504, 505]))->toBe(['València', 'Puerto de Sagunto', "Canet d'En Berenguer"]);
+        ->and(array_map(fn (int $id): string => Casafari::townOf($id)['ciudad'], [503, 504, 505]))->toBe(['València', 'Puerto de Sagunto', "Canet d'En Berenguer"]);
 
     $one->forceFill(['precio' => 90000, 'visto_en' => '2027-01-10', 'estado' => 'no_contesta', 'volver_en' => '2027-01-15', 'asignado_id' => $this->admin->id])->save();
     $two->forceFill(['precio' => 700, 'operacion' => 'rent', 'visto_en' => '2027-01-14', 'estado' => 'contactado', 'volver_en' => '2027-01-14', 'asignado_id' => $this->admin->id])->save();
@@ -523,4 +539,80 @@ it('discards at once whoever the filters show, without touching appointments, an
     expect([$one->refresh()->asignado_id, $two->refresh()->asignado_id])->toBe([$this->admin->id, $this->sales->id]);
     Livewire::test(PrivateSellersPage::class)->filterTable('estado', ['descartado', 'cita'])->selectTableRecords([$one->id, $two->id])->callAction(TestAction::make('asignar_varios')->table()->bulk(), ['asignado_id' => $this->sales->id]);
     expect(Lead::query()->where('asignado_id', $this->sales->id)->count())->toBe(2);
+});
+
+it('says the town of each advert of a comarca at once, from its coordinates', function () {
+    fakeCasafari();
+    PrivateSellers::run(($this->zone)(['ine' => 'c-25', 'location_id' => 70, 'nombre' => 'Comarca Camp de Morvedre']), $this->admin);
+    $lead = Lead::query()->firstOrFail();
+    expect($lead->only(['ciudad', 'lugar']))->toBe(['ciudad' => 'Sagunt/Sagunto', 'lugar' => 'el Port de Sagunt'])->and($lead->exactPlace())->toBe('Sagunt/Sagunto · el Port de Sagunt');
+    $lead->forceFill(['ciudad' => null, 'lugar' => null])->save();
+    expect($lead->refresh()->place())->toBeNull();   // a comarca is not a town: better nothing
+});
+
+it('has a form, a price and a name in every language for each of CASAFARI\'s tools', function () {
+    fakeCasafari();
+    $listed = array_merge(...array_values(Tools::FAMILIES));
+    expect(array_diff(array_keys(Tools::all()), $listed))->toBe(array_filter(array_keys(Tools::all()), fn (string $key): bool => str_ends_with($key, '_siguiente')));
+    foreach (Tools::all() as $key => $tool) {
+        foreach (['es', 'en', 'tr'] as $lang) {
+            expect(trans('casafari_api.herramientas.'.$key, [], $lang))->toBeArray()->toHaveCount(2);
+        }
+        Livewire::test(ToolsPage::class)->mountAction('consulta', ['h' => $key])->assertActionMounted('consulta')->assertMountedActionModalSee($tool['tokens'] > 0 ? $tool['tokens'].' tokens' : 'Gratis');
+    }
+    expect(casafariPaid())->toBe(0);
+});
+
+it('asks any of CASAFARI\'s tools in two windows, keeps the answer without contacts and follows it', function () {
+    fakeCasafari();
+    $page = Livewire::test(ToolsPage::class)->mountAction('consulta', ['h' => 'buscar_inmuebles'])
+        ->fillForm(['location_ids' => [77], 'operation' => 'sale', 'price' => ['min' => '90000', 'max' => null], 'private' => '1'])->callMountedAction()
+        ->assertActionMounted('confirmarGasto')->assertMountedActionModalSee('0,20');
+    expect(Call::query()->count())->toBe(0);
+    $page->callMountedAction();
+    $report = Report::query()->sole();
+    $page->assertRedirect(ReportPage::getUrl(['informe' => $report]));
+    $sent = Http::recorded(fn (Request $r): bool => ($r['params']['name'] ?? '') === 'property-sourcing_search')->sole()[0]['params']['arguments'];
+    $sent = json_decode(json_encode($sent), true);
+    expect(Arr::only($sent, ['location_ids', 'operation', 'price', 'private', 'types']))->toBe(['location_ids' => [77], 'operation' => 'sale', 'price' => ['min' => 90000], 'private' => true])
+        ->and(Call::query()->sole()->only(['operacion', 'tokens']))->toBe(['operacion' => 'buscar_inmuebles', 'tokens' => 5])
+        ->and(json_encode($report->datos))->not->toContain('600')->not->toContain('phone')
+        ->and(Answer::csv($report->datos['respuesta']))->toContain("'=Piso ficticio")
+        ->and(Tools::next($report))->toBe(['h' => 'inmuebles_siguiente', 'datos' => ['cursor' => 'marca-2']]);
+    Livewire::test(ReportPage::class, ['informe' => $report->id])->assertSee('98.000')->assertSee('Piso')->assertSee('actionArguments')->assertActionVisible('csv')->assertActionVisible('siguiente');
+    Livewire::test(SpendingPage::class)->assertSee(Tools::name('buscar_inmuebles'));
+
+    // The next page is asked for with its mark alone, and paid apart.
+    Livewire::test(ToolsPage::class)->mountAction('consulta', Tools::next($report))->callMountedAction()->assertActionMounted('confirmarGasto')->callMountedAction();
+    expect((array) Http::recorded(fn (Request $r): bool => ($r['params']['name'] ?? '') === 'property-sourcing_next_page')->sole()[0]['params']['arguments'])->toBe(['cursor' => 'marca-2'])
+        ->and(Call::query()->sum('tokens'))->toEqual(10)->and(Tools::next(Report::query()->latest('id')->first()))->toBeNull();
+
+    // What is missing is said before the price; the rest of the team reads, and does not ask.
+    Livewire::test(ToolsPage::class)->mountAction('consulta', ['h' => 'ficha_inmueble'])->callMountedAction()->assertHasFormErrors(['property_id']);
+    $this->actingAs($this->sales);
+    Livewire::test(ToolsPage::class)->assertSee('Solo los administradores')->assertDontSee('mountAction(\'consulta\'', false)
+        ->call('mountAction', 'consulta', ['h' => 'buscar_inmuebles'])->assertActionNotMounted();
+    expect(fn () => Tools::run('buscar_inmuebles', ['operation' => 'sale'], $this->team->id, $this->sales))->toThrow(CasafariException::class);
+});
+
+it('runs free questions at once and writes no charge, and reads addresses and outlines', function () {
+    fakeCasafari();
+    Livewire::test(ToolsPage::class)->mountAction('consulta', ['h' => 'buscar_agencia'])->fillForm(['q' => 'Inventada'])->callMountedAction()->assertRedirect();
+    expect(Report::query()->sole()->datos['respuesta']['matches'][0]['phone'])->toBe('960000000')->and(Call::query()->count())->toBe(0);   // a firm's phone stays
+    Tools::run('lugares_dentro', ['location_id' => 77], $this->team->id, $this->admin);
+    Http::assertSent(fn (Request $r): bool => str_contains($r->url(), '/v1/locations/77/children') && ! str_contains($r->url(), 'location_id'));
+
+    $form = Livewire::test(ToolsPage::class)->mountAction('consulta', ['h' => 'bajadas_precio'])->fillForm(['direccion_punto' => 'Avenida Mediterráneo, 100, 46520 Sagunt/Sagunto']);
+    $form->assertSchemaStateSet(['lat' => 39.6616, 'lon' => -0.2112])->fillForm(['direccion_punto' => 'Calle Mayor, 1, Burjassot'])->assertSchemaStateSet(['lat' => null, 'lon' => null]);   // the map answered another town
+
+    // The same field, in metres for one tool and in kilometres for another.
+    Livewire::test(ToolsPage::class)->mountAction('consulta', ['h' => 'precios_zona'])->assertMountedActionModalSee('(metros)');
+    Livewire::test(ToolsPage::class)->mountAction('consulta', ['h' => 'valorar_comparables'])->assertMountedActionModalSee('(kilómetros)');
+
+    expect(Tools::arguments('valorar_comparables', ['comparables_count' => '10', 'operation' => 'sale', 'comparables_types' => ['apartment'], 'location_boundary' => ['circle' => ['distance' => '1.5', 'target_point' => ['cadastral_reference' => ['cadastral_reference' => '9341807YJ3994A']]]]])['location_boundary'])
+        ->toEqual(['circle' => ['distance' => 1.5, 'target_point' => ['cadastral_reference' => ['country_code' => 'ES', 'cadastral_reference' => '9341807YJ3994A']]]]);
+    $outline = Tools::arguments('analisis_zona', ['types' => ['apartment'], 'business_type' => 'sale', 'custom_location_boundary' => ['polygon' => "39.6, -0.2\n39.7, -0.2\n39.7, -0.3"]])['custom_location_boundary']['polygon'];
+    expect($outline)->toHaveCount(4)->and($outline[3])->toBe($outline[0])
+        ->and(fn () => Tools::arguments('precios_zona', ['type_group' => 'apartment', 'business_type' => 'sale']))->toThrow(CasafariException::class, 'Zona')
+        ->and(fn () => Tools::arguments('leer_requisitos', ['content_base64' => '../.env']))->toThrow(CasafariException::class);
 });
