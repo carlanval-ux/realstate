@@ -72,7 +72,7 @@ return [
             'driver' => 'Modo', 'enabled' => 'Envíos activados', 'api_key' => 'Clave de API', 'user_id' => 'ID de usuario de la agencia',
             'agency_id' => 'Código de agencia', 'contact_phone' => 'Teléfono de contacto en los anuncios',
         ],
-        'casafari' => ['key' => 'Clave de API de CASAFARI', 'aviso_diario' => 'Avisar al gastar en un día (€)', 'aviso_semanal' => 'Avisar al gastar en una semana (€)', 'aviso_mensual' => 'Avisar al gastar en un mes (€)', 'limite_mensual' => 'Tope mensual (€): no se consulta más', 'aviso_saldo' => 'Avisar cuando queden (tokens)', 'avisos_correo' => 'Correo para los avisos'],
+        'casafari' => ['key' => 'Clave de API de CASAFARI', 'webhook_secret' => 'Clave que firma las alertas (la pone el panel)', 'aviso_diario' => 'Avisar al gastar en un día (€)', 'aviso_semanal' => 'Avisar al gastar en una semana (€)', 'aviso_mensual' => 'Avisar al gastar en un mes (€)', 'limite_mensual' => 'Tope mensual (€): no se consulta más', 'aviso_saldo' => 'Avisar cuando queden (tokens)', 'avisos_correo' => 'Correo para los avisos'],
         'idealista_data' => ['modo' => 'Modo', 'url' => 'Dirección de la API', 'api_key' => 'Clave de API', 'api_secret' => 'Secreto de API', 'limite_mensual' => 'Límite de consultas por persona y mes'],
         'inteligencia' => ['orden' => 'Orden de las fuentes'],
     ],

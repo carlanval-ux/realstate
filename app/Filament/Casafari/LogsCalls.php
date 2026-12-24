@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Casafari;
 
 use App\Acquisition\NurturePlan;
+use App\Casafari\Models\Area;
 use App\Casafari\Models\Lead;
+use App\Casafari\PrivateSellers;
+use App\Casafari\Territory;
 use App\Filament\Intelligence\StudyReport;
 use Closure;
 use Filament\Actions\Action;
@@ -22,9 +25,11 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Tables\Filters\BaseFilter;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Lang;
 
 /** «Apuntar llamada» and the filters, the same in the list of private sellers and in the dashboard's task. */
 trait LogsCalls
@@ -68,6 +73,34 @@ trait LogsCalls
                 ]),
             Filter::make('publicado')->columns(2)->columnSpan(['default' => 2])->query($range('visto_en'))->indicateUsing($shown($t('visto'), fn (string $day): string => Carbon::parse($day)->format('d/m/Y')))
                 ->schema([DatePicker::make('desde')->label($t('visto').' '.mb_strtolower($t('desde'))), DatePicker::make('hasta')->label($t('visto').' '.mb_strtolower($t('hasta')))]),
+        ];
+    }
+
+    /** @return list<BaseFilter> how CLARTO sorts them: nothing here asks CASAFARI for anything */
+    private static function sortingFilters(): array
+    {
+        $t = fn (string $key): string => __('casafari_captacion.filtros.'.$key);
+        $team = Filament::getTenant()?->getKey();
+        $used = fn (string $column): array => Lead::query()->where('team_id', $team)->whereNotNull($column)->where($column, '!=', '')->distinct()->orderBy($column)->pluck($column, $column)->all();
+        $towns = fn (Builder $query, Collection|array $lists): Builder => $query->whereIn('ine', collect($lists)->flatten()->map(strval(...))->unique()->values()->all());
+        $type = fn (string $code): string => Lang::has('casafari.tipos.'.$code) ? __('casafari.tipos.'.$code) : ucfirst(str_replace('_', ' ', $code));
+
+        return [
+            SelectFilter::make('zona_comercial')->label($t('zona_comercial'))->multiple()->options(fn (): array => Area::query()->where('team_id', $team)->orderBy('id')->pluck('nombre', 'id')->all())
+                ->query(fn (Builder $query, array $data): Builder => filled($data['values'] ?? null) ? $towns($query, Area::query()->where('team_id', $team)->findMany($data['values'])->pluck('municipios')->all()) : $query),
+            SelectFilter::make('comarca')->label($t('comarca'))->multiple()->options(array_map(fn (array $comarca): string => $comarca[1], array_intersect_key(PrivateSellers::COMARCAS, Territory::COMARCAS)))
+                ->query(fn (Builder $query, array $data): Builder => filled($data['values'] ?? null) ? $towns($query, array_intersect_key(Territory::COMARCAS, array_flip($data['values']))) : $query),
+            SelectFilter::make('cp')->label($t('cp'))->multiple()->searchable()->options(fn (): array => $used('cp')),
+            SelectFilter::make('tipo')->label($t('tipo'))->multiple()->options(fn (): array => array_map($type, $used('tipo'))),
+            SelectFilter::make('portal')->label($t('portal'))->multiple()->searchable()->options(fn (): array => $used('portal')),
+            SelectFilter::make('senal')->label($t('senal'))->multiple()->options([...array_combine(Lead::SIGNALS, array_map(fn (string $s): string => __('casafari_captacion.senales.'.$s), Lead::SIGNALS)), 'bajada' => __('casafari_captacion.senales.bajada')])
+                ->query(fn (Builder $query, array $data): Builder => $query->when(filled($data['values'] ?? null), fn (Builder $q) => $q->where(function (Builder $any) use ($data): void {
+                    foreach (array_intersect($data['values'], [...Lead::SIGNALS, 'bajada']) as $signal) {
+                        $signal === 'bajada' ? $any->orWhereColumn('precio', '<', 'precio_antes') : $any->orWhere('senales', 'like', '%,'.$signal.',%');
+                    }
+                }))),
+            TernaryFilter::make('repetidos')->label($t('repetidos'))->placeholder($t('repetidos_ocultos'))->trueLabel($t('repetidos_todos'))->falseLabel($t('repetidos_solo'))
+                ->queries(true: fn (Builder $q) => $q, false: fn (Builder $q) => $q->whereNotNull('duplicado_de'), blank: fn (Builder $q) => $q->whereNull('duplicado_de')),
         ];
     }
 

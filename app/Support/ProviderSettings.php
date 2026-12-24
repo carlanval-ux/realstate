@@ -149,6 +149,8 @@ final class ProviderSettings
         // CASAFARI (owner, 24/12/2026): the key, its connection test and when to warn or stop spending (App\Casafari\Spending).
         'casafari' => [
             'key' => ['type' => 'secret', 'config' => 'services.casafari.key', 'env' => 'CASAFARI_API_KEY', 'required' => true],
+            // The one that signs its alerts: the panel asks CASAFARI for it when the first one is created.
+            'webhook_secret' => ['type' => 'secret', 'config' => 'services.casafari.webhook_secret', 'env' => 'CASAFARI_WEBHOOK_SECRET'],
             'aviso_diario' => ['type' => 'number', 'config' => 'services.casafari.aviso_diario', 'env' => 'CASAFARI_AVISO_DIARIO'],
             'aviso_semanal' => ['type' => 'number', 'config' => 'services.casafari.aviso_semanal', 'env' => 'CASAFARI_AVISO_SEMANAL'],
             'aviso_mensual' => ['type' => 'number', 'config' => 'services.casafari.aviso_mensual', 'env' => 'CASAFARI_AVISO_MENSUAL'],

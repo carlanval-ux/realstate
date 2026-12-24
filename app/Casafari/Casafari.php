@@ -42,6 +42,8 @@ final class Casafari
         'evolucion' => [5, 'MCP', 'area-insights_get_time_series_data'],
         'precios' => [5, 'MCP', 'area-insights_get_price_distribution'],
         'tiempos' => [5, 'MCP', 'area-insights_get_time_on_market_distribution'],
+        'alerta_crear' => [25, 'POST', '/alerts/feeds'],
+        'alerta' => [1, 'POST', ''],   // each notice CASAFARI sends: never asked for, only counted (App\Casafari\Alerts)
     ];
 
     public static function configured(): bool
@@ -223,11 +225,12 @@ final class Casafari
      * A call that costs tokens (or one of the free Tools). Without a user it is the daily search, which only the scheduler runs.
      *
      * @param  array<string, mixed>  $data
+     * @param  array<string, int>  $for  what it is written down for (zone_id, feed_id)
      * @return array<string, mixed>
      *
      * @throws CasafariException
      */
-    public static function paid(string $operation, array $data, int|string $teamId, ?User $user): array
+    public static function paid(string $operation, array $data, int|string $teamId, ?User $user, array $for = []): array
     {
         if ($user !== null ? ! self::mayRun($user, $teamId) : ! app()->runningInConsole()) {
             throw new CasafariException(__('casafari.errores.solo_administradores'), 'solo_administradores');
@@ -244,12 +247,12 @@ final class Casafari
         if ($cost > 0 && Spending::limit() > 0 && Spending::spent('mensual') + $cost > Spending::limit()) {
             throw new CasafariException(__('casafari.errores.limite', ['limite' => Spending::euros(Spending::limit()), 'gastado' => Spending::euros(Spending::spent('mensual'))]), 'limite');
         }
-        $log = function (string $result, int $tokens, ?Response $response = null) use ($operation, $cost, $teamId, $user): void {
+        $log = function (string $result, int $tokens, ?Response $response = null) use ($operation, $cost, $teamId, $user, $for): void {
             if ($tokens === 0 && $cost === 0) {
                 return;   // free: nothing to write down
             }
             $left = (string) $response?->header('Casafari-Units-Remaining');
-            Call::query()->create(['team_id' => $teamId, 'user_id' => $user?->getKey(), 'operacion' => $operation, 'tokens' => $tokens,
+            Call::query()->create([...$for, 'team_id' => $teamId, 'user_id' => $user?->getKey(), 'operacion' => $operation, 'tokens' => $tokens,
                 'saldo' => is_numeric($left) ? max(0, (int) $left) : null, 'resultado' => mb_strimwidth($result, 0, 60)]);
             Cache::forget('casafari.saldo');
             rescue(fn () => Spending::warn(), report: true);
@@ -271,6 +274,25 @@ final class Casafari
         $log('ok', is_numeric($charged) ? (int) $charged : $cost, $response);
 
         return $answer;
+    }
+
+    /**
+     * What manages the alerts and costs nothing: where they are sent and deleting one. Some answers come empty.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     *
+     * @throws CasafariException
+     */
+    public static function manage(string $method, string $path, array $data = []): array
+    {
+        try {
+            $response = self::ask($method, $path, $data);
+        } catch (ConnectionException) {
+            throw new CasafariException(__('casafari.errores.sin_respuesta'), 'sin_respuesta');
+        }
+
+        return $response->successful() && trim($response->body()) === '' ? [] : self::read($response, $path);
     }
 
     /**
@@ -296,6 +318,8 @@ final class Casafari
         $request = fn (): Response => match ($method) {
             'GET' => $http()->acceptJson()->get(self::BASE.$path, $data),
             'POST' => $http()->acceptJson()->post(self::BASE.$path, $data),
+            'PUT' => $http()->acceptJson()->put(self::BASE.$path, $data),
+            'DELETE' => $http()->acceptJson()->delete(self::BASE.$path),
             'MCP' => $http()->accept('application/json, text/event-stream')->post(self::MCP, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $path, 'arguments' => (object) $data]]),
         };
         $response = $request();

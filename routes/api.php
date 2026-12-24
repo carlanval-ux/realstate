@@ -69,6 +69,14 @@ Route::post('v1/firma/docuseal', \App\Http\Controllers\DocusealWebhookController
     ->name('firma.docuseal.webhook');
 
 /*
+ * CASAFARI → CLARTO: an alert about a private seller's advert (App\Casafari\Alerts). Signed body, idempotent per delivery.
+ */
+Route::post('v1/casafari/alertas', \App\Http\Controllers\CasafariAlertController::class)
+    ->withoutMiddleware(ThrottleRequests::class)
+    ->middleware('throttle:600,1')
+    ->name('casafari.alertas');
+
+/*
  * WAHA ↔ HighLevel connector → Liberu: whether a phone belongs to a collaborator (they never go to GHL).
  * Internal network only, X-Conector-Clave (App\Http\Controllers\ConnectorExclusionController).
  */

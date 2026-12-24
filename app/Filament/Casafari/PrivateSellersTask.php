@@ -44,7 +44,7 @@ final class PrivateSellersTask extends TableWidget
             ->defaultSort('id', 'desc')->paginated([5, 10, 25])->defaultPaginationPageOption(5)
             ->columns([
                 TextColumn::make('created_at')->label(__('casafari.consumo.fecha'))->date('d/m/Y', 'Europe/Madrid'),
-                TextColumn::make('zonas')->label(__('casafari.zonas.menu'))->state(fn (Daily $record): string => implode(', ', array_column($record->zonas, 0)))->wrap(),
+                TextColumn::make('zonas')->label(__('casafari.zonas.lugar'))->state(fn (Daily $record): string => implode(', ', array_column($record->zonas, 0)))->wrap(),
                 TextColumn::make('nuevos')->label($t('anuncios'))->numeric(),
                 TextColumn::make('por_llamar')->label($t('por_llamar'))->numeric()->badge()->color('warning'),
             ])

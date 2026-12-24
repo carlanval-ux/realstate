@@ -112,7 +112,7 @@ sus roles y de los módulos encendidos.
 | CASAFARI: particulares (antes, «Particulares») | `/inteligencia/casafari/particulares` | CASAFARI | Valoraciones e inteligencia | Sí | Sí | Sí | Sí |
 | CASAFARI: consultas | `/inteligencia/casafari/consultas` | (nueva: CASAFARI) | Valoraciones e inteligencia | Sí | Sí | Sí | Sí |
 | CASAFARI: informes (antes, «Informes») | `/inteligencia/casafari/informes` | CASAFARI | Valoraciones e inteligencia | Sí | Sí | Sí | Sí |
-| CASAFARI: zonas (antes, «Zonas») | `/inteligencia/casafari/zonas` | CASAFARI | Valoraciones e inteligencia | Sí | Sí | — | — |
+| CASAFARI: captación (antes, «Zonas») | `/inteligencia/casafari/zonas` | CASAFARI | Valoraciones e inteligencia | Sí | Sí | — | — |
 | CASAFARI: consumo (antes, «Consumo») | `/inteligencia/casafari/consumo` | CASAFARI | Valoraciones e inteligencia | Sí | Sí | — | Sí |
 | Encargos | `/instructions` | Encargos y documentos | Documentación | Sí | — | — | — |
 | Formularios | `/formularios` | Encargos y documentos | Documentación | Sí | — | — | — |

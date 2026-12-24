@@ -66,7 +66,7 @@ funciones activadas en tu empresa: si te falta alguna, pregunta a un administrad
 * **Comunicaciones**: Correo entrante y WhatsApp enviados.
 * **Marketing y portales**: Campañas, Noticias e Informes de portales.
 * **Valoraciones e inteligencia**: Valoraciones automáticas, Valoraciones manuales, Estudios de mercado, Comparables y
-  CASAFARI (particulares, consultas, informes, zonas y consumo).
+  CASAFARI (particulares, consultas, informes, captación y consumo).
 * **Documentación**: Encargos, Formularios y Firmas.
 * **Procesos y ayuda**: Preguntar a CLARTO, Procesos, Manual de uso e Incidencias y mejoras.
 
@@ -889,7 +889,7 @@ CASAFARI reúne los anuncios de portales, agencias y particulares. Tiene cinco p
 inteligencia**. Casi todas sus consultas se pagan con **tokens**, y solo las lanzan los administradores; el equipo puede
 ver los resultados.
 
-**Antes de gastar.** Cada consulta enseña su precio. Hay que marcar **Aceptar el precio** y, en una segunda ventana,
+**Antes de gastar.** Cada consulta enseña su precio. Hay que pulsar **Aceptar el precio** y, en una segunda ventana,
 confirmar el gasto con **Sí, ejecutar**. Las que no cuestan nada ponen **Gratis**.
 
 ### CASAFARI: particulares
@@ -917,12 +917,63 @@ Todo lo demás que ofrece CASAFARI, en diez pestañas: **Buscar**, **Valorar**, 
 El informe de un anuncio, la valoración de un inmueble nuestro, el informe de una zona y los resultados de las consultas.
 Volver a abrirlos no cuesta nada. Son datos sobre precios anunciados: orientan, pero no son una tasación.
 
-### CASAFARI: zonas
+### CASAFARI: captación
 
-Dónde se buscan particulares. **Elegir ciudades** no gasta nada; después, en cada una, **Buscar ahora** hace una sola
-búsqueda y **Programar** la repite los días que elijas a las 7:30 (si es festivo, el siguiente laborable). Una comarca o la
-provincia entera cuesta como una ciudad: si la programas, no programes además sus ciudades. En **Quién recibe los avisos**
-eliges a las personas que recibirán el correo, el WhatsApp con el informe y la tarea en su escritorio.
+Decide dónde y cuándo se buscan particulares, con cuatro pestañas. Solo la ven los administradores.
+
+![Resumen de la captación, con las tarjetas, el mapa y las zonas comerciales](/manual/es/captacion-resumen.png)
+
+**Resumen y mapa**: si la búsqueda automática está encendida, cuándo toca la próxima, lo encontrado y lo gastado este mes.
+En el mapa, en verde, los municipios que se buscan solos; en naranja, los preparados pero apagados.
+
+**Encender el corredor Sagunto–Gran Valencia**
+
+1. Pulsa **Activar corredor Sagunto–Gran Valencia**.
+2. Lee el coste al mes y para cuántas semanas dan los tokens. Pulsa **Aceptar el precio** y confirma con **Sí, ejecutar**.
+3. Empieza el siguiente día laborable a las 7:30. Camp de Morvedre y València se buscan de lunes a viernes; las tres
+   comarcas de L'Horta, lunes, miércoles y viernes.
+
+![Ventana con el coste de activar las cinco búsquedas](/manual/es/captacion-corredor.png)
+
+**Pausar todo** apaga todas las búsquedas. Las alertas se paran en su pestaña.
+
+**Búsquedas en CASAFARI**
+
+Es lo que se paga. Venta y alquiler vienen juntos.
+
+![Tabla de búsquedas con su frecuencia, su coste y sus botones](/manual/es/captacion-busquedas.png)
+
+* **Elegir ciudades**: añade ciudades, comarcas o la provincia. No gasta nada. Una comarca cuesta como una ciudad.
+* **Buscar ahora**: una sola búsqueda. Sirve para medir cuántos anuncios salen al día.
+* **Programar** (después, **Frecuencia**): los días de la semana en que se repite. Si cae en festivo, el siguiente laborable.
+* **Apagar** y **Quitar**, en los tres puntos.
+* **Quién recibe los avisos**: las personas que reciben el correo, el WhatsApp con el informe y la tarea en su escritorio.
+
+No se puede pagar dos veces por lo mismo: si una comarca ya se busca, el panel no deja programar una ciudad que está dentro.
+Si un día hay más anuncios de los que caben, el resto llega en la búsqueda siguiente.
+
+**Zonas comerciales**
+
+Cómo repartimos **nosotros** el territorio. Cambiarlas es gratis y no modifica lo que se pide a CASAFARI.
+
+![Zonas comerciales con sus municipios y su cobertura](/manual/es/captacion-zonas.png)
+
+En **Nueva zona** o **Editar** eliges sus municipios y su responsable, que recibe los avisos y se queda con los anuncios
+nuevos que nadie lleve. Quita **En uso** para dejarla preparada: así están Camp de Túria y Plana Baixa sur. En
+**CASAFARI: particulares › Más filtros** puedes filtrar por zona, comarca, código postal, tipo de inmueble u oportunidad.
+
+**Alertas**
+
+CASAFARI avisa sola de bajadas de precio, anuncios retirados y otros cambios. No hacen falta para recibir particulares
+nuevos. Crear una cuesta 1,00 € y cada aviso, 0,04 €; al llegar a su tope del mes, se para.
+
+![Alertas con su estado y su gasto](/manual/es/captacion-alertas.png)
+
+**Si algo no funciona**
+
+* **No llegan anuncios**: mira **Última búsqueda**. Si no hay tokens o se ha llegado al tope del mes, no se busca.
+* **Una búsqueda se ha apagado sola**: ha fallado tres veces seguidas. Mira el motivo en la tabla y vuelve a programarla.
+* **«Se pagaría dos veces»**: ese lugar está dentro de otro que ya se busca. Apaga antes el otro.
 
 ### CASAFARI: consumo
 

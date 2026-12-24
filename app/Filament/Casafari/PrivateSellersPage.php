@@ -99,22 +99,25 @@ final class PrivateSellersPage extends Page implements HasTable
                 ->select('clarto_casafari_leads.*')
                 ->selectRaw('(select count(*) from clarto_casafari_leads as otros where otros.team_id = clarto_casafari_leads.team_id and otros.telefono_hash = clarto_casafari_leads.telefono_hash) as mismo_telefono'))
             ->columns([
-                TextColumn::make('visto_en')->label($t('visto'))->date('d/m/Y')->sortable(),
+                TextColumn::make('visto_en')->label($t('visto'))->date('d/m/y')->sortable(),
                 TextColumn::make('titulo')->label($t('anuncio'))->wrap()->limit(90)->searchable()->placeholder($t('ver'))->weight(FontWeight::Medium)
                     ->url(fn (Lead $record): string => (string) $record->url, true)
-                    ->description(fn (Lead $record): string => implode(' · ', array_filter([__('casafari.operaciones.'.$record->operacion), $record->portal]))),
-                TextColumn::make('ciudad')->label($t('ciudad'))->state(fn (Lead $record): ?string => $record->place())->description(fn (Lead $record): ?string => $record->lugar ?: null)->placeholder($t('sin_localidad'))->searchable(['ciudad', 'lugar'])->sortable()->wrap(),
-                TextColumn::make('precio')->label($t('precio'))->formatStateUsing(fn ($state): string => StudyReport::euros($state))->placeholder('—')->sortable(),
+                    ->description(fn (Lead $record): string => implode(' · ', array_filter([__('casafari.operaciones.'.$record->operacion), $record->portal,
+                        ...array_map(fn (string $signal): string => __('casafari_captacion.senales.'.$signal), array_filter(explode(',', (string) $record->senales))),
+                        $record->retirado_en ? __('casafari_captacion.retirado', ['fecha' => $record->retirado_en->format('d/m/Y')]) : null, $record->duplicado_de ? __('casafari_captacion.repetido') : null]))),
+                TextColumn::make('ciudad')->label($t('ciudad'))->wrap()->state(fn (Lead $record): ?string => $record->place())->description(fn (Lead $record): ?string => implode(' · ', array_filter([$record->lugar, $record->cp])) ?: null)->placeholder($t('sin_localidad'))->searchable(['ciudad', 'lugar'])->sortable()->wrap(),
+                TextColumn::make('precio')->label($t('precio'))->formatStateUsing(fn ($state): string => StudyReport::euros($state))->placeholder('—')->sortable()
+                    ->description(fn (Lead $record): ?string => $record->precio_antes ? __('casafari_captacion.antes', ['precio' => StudyReport::euros($record->precio_antes)]) : null),
                 TextColumn::make('superficie')->label('m²')->numeric(0)->placeholder('—')->sortable(),
                 TextColumn::make('dormitorios')->label($t('dormitorios'))->placeholder('—')->sortable()->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('telefono')->label($t('telefono'))->placeholder($t('sin_telefono'))->copyable()
+                TextColumn::make('telefono')->label($t('telefono'))->formatStateUsing(fn (string $state): string => str_replace(' ', "\u{A0}", $state))->wrap()->placeholder($t('sin_telefono'))->copyable()
                     ->url(fn (Lead $record): ?string => ($n = preg_replace('/[^\d+]/', '', (string) $record->telefono)) ? 'tel:'.$n : null)
                     ->description(fn (Lead $record): ?string => implode(' · ', array_filter([$record->nombre, $record->mismo_telefono > 1 ? $t('mismo_telefono', ['n' => $record->mismo_telefono]) : null])) ?: null),
                 TextColumn::make('estado')->label($t('estado'))->badge()->wrap()->formatStateUsing(fn (string $state): string => $states[$state] ?? $state)
                     ->color(fn (string $state): string => ['nuevo' => 'info', 'no_contesta' => 'warning', 'cita' => 'success', 'captado' => 'success', 'contactado' => 'primary'][$state] ?? 'gray')
                     ->description(fn (Lead $record): ?string => implode(' · ', array_filter([$record->motivo ? __('casafari.motivos.'.$record->motivo) : null,
                         $record->volver_en ? $t('volver_el', ['fecha' => $record->volver_en->format('d/m/Y')]) : null, $record->contactado_en?->timezone('Europe/Madrid')->format('d/m/Y H:i')])) ?: null),
-                TextColumn::make('asignado.name')->label($t('asignado'))->placeholder('—'),
+                TextColumn::make('asignado.name')->label($t('asignado'))->wrap()->wrapHeader()->placeholder('—'),
                 TextColumn::make('nota')->label($t('nota'))->wrap()->limit(80)->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filtersLayout(FiltersLayout::AboveContent)->filtersFormColumns(['default' => 2, 'lg' => 6])->deferFilters(false)
@@ -125,6 +128,7 @@ final class PrivateSellersPage extends Page implements HasTable
             ])
             ->filters([
                 ...self::leadFilters(),
+                ...self::sortingFilters(),
                 SelectFilter::make('estado')->label($t('estado'))->multiple()->options($states)->placeholder($t('sin_descartados'))
                     ->query(fn (Builder $query, array $data): Builder => match (true) {
                         filled($data['values'] ?? null) => $query->whereIn('estado', $data['values']),

@@ -17,7 +17,10 @@ use Illuminate\Support\Carbon;
  * @property list<int> $dias 1 is Monday, 5 Friday
  * @property ?Carbon $buscado_desde
  * @property ?string $operacion
- * @property ?Carbon $buscado_hasta
+ * @property ?Carbon $buscado_hasta the last day read whole
+ * @property ?Carbon $hueco_desde the days that did not fit in the last search, still to be read
+ * @property ?Carbon $hueco_hasta
+ * @property int $fallos failed searches in a row
  * @property ?Carbon $buscado_en
  */
 final class Zone extends Model
@@ -26,10 +29,10 @@ final class Zone extends Model
 
     protected $guarded = ['id'];
 
-    protected $attributes = ['dias' => '[1,2,3,4,5]'];
+    protected $attributes = ['dias' => '[1,2,3,4,5]', 'fallos' => 0];
 
     protected function casts(): array
     {
-        return ['diaria' => 'boolean', 'dias' => 'array', 'dias_atras' => 'integer', 'buscado_desde' => 'date', 'buscado_hasta' => 'date', 'buscado_en' => 'datetime'];
+        return ['diaria' => 'boolean', 'dias' => 'array', 'dias_atras' => 'integer', 'fallos' => 'integer', 'buscado_desde' => 'date', 'buscado_hasta' => 'date', 'hueco_desde' => 'date', 'hueco_hasta' => 'date', 'buscado_en' => 'datetime'];
     }
 }

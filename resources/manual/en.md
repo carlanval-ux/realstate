@@ -566,7 +566,7 @@ notice is logged.
 CASAFARI gathers the listings of portals, agencies and private sellers. It has five screens in **Valuations and market
 data**. Almost every query is paid with **tokens** and only administrators can run them; the team can see the results.
 
-**Before spending.** Every query shows its price. Tick **Accept the price** and then, in a second window, confirm the
+**Before spending.** Every query shows its price. Press **Accept the price** and then, in a second window, confirm the
 spending with **Yes, run it**. Those that cost nothing say so.
 
 ### CASAFARI: private sellers
@@ -594,12 +594,32 @@ Everything else CASAFARI offers, in ten tabs: **Search**, **Value**, **Market**,
 Listing reports, valuations of our own properties, area reports and the results of the queries. Opening them again is free.
 They are based on advertised prices: a guide, not an official appraisal.
 
-### CASAFARI: zones
+### CASAFARI: capture
 
-Where private sellers are searched. **Choose towns** spends nothing; then, in each one, **Search now** searches once and
-**Schedule** repeats it on the days you choose at 7:30 (the next working day if it is a holiday). A comarca or the whole
-province costs the same as a town: if you schedule it, do not schedule its towns too. You also choose who receives the
-e-mail, the WhatsApp with the report and the task on their desktop.
+Where and when private sellers are searched, in four tabs. Only administrators see it.
+
+![Capture summary, with the cards, the map and the commercial areas](/manual/en/captacion-resumen.png)
+
+**Summary and map**: whether the automatic search is on, when the next one is, and what was found and spent this month. On
+the map, green towns are searched automatically; orange ones are ready but turned off.
+
+**Turn on the Sagunto–Greater Valencia corridor** schedules five searches at once: Camp de Morvedre and València every
+working day, and the three comarcas of L'Horta on Mondays, Wednesdays and Fridays, at 7:30. You see the monthly cost first
+and confirm it twice. **Pause everything** turns off all the searches.
+
+**CASAFARI searches** is what is paid for. Sale and rent come together.
+
+![Searches with their frequency, cost and buttons](/manual/en/captacion-busquedas.png)
+
+* **Choose towns** spends nothing. A comarca costs the same as a town.
+* **Search now** searches once; **Schedule** repeats it on the days you choose (the next working day if it is a holiday).
+* The panel does not let you pay twice: a town inside a comarca that is already searched cannot be scheduled.
+* You also choose who receives the e-mail, the WhatsApp with the report and the task on their desktop.
+
+**Commercial areas** are ours: which towns each one has and who is responsible. Changing them is free.
+
+**Alerts**: CASAFARI tells us about price cuts and withdrawn listings. Creating one costs €1.00 and each notice €0.04; it
+stops when it reaches its monthly limit.
 
 ### CASAFARI: spending
 

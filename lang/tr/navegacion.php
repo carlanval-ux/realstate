@@ -27,7 +27,7 @@ return [
         'inteligencia/casafari/particulares' => 'CASAFARI: bireysel satıcılar',
         'inteligencia/casafari/consultas' => 'CASAFARI: sorgular',
         'inteligencia/casafari/informes' => 'CASAFARI: raporlar',
-        'inteligencia/casafari/zonas' => 'CASAFARI: bölgeler',
+        'inteligencia/casafari/zonas' => 'CASAFARI: kazanım',
         'inteligencia/casafari/consumo' => 'CASAFARI: tüketim',
         'correo-entrante' => 'Gelen e-posta',
         'ajustes-valoraciones' => 'Değerleme ayarları',
