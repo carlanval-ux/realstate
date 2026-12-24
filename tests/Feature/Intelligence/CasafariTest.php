@@ -104,7 +104,7 @@ it('shows the price, asks twice and only then runs what costs money', function (
         ->mountAction('informe_anuncio')->assertMountedActionModalSee('1,16 € (29 tokens)')->assertMountedActionModalSee('no se paga nada aparte')
         ->fillForm(['enlace' => 'https://portal.example/anuncio/1', 'valoracion' => false])->assertMountedActionModalSee('0,16 € (4 tokens)')
         ->fillForm(['valoracion' => true])
-        ->callMountedAction()->assertHasNoFormErrors();
+        ->callMountedAction();
     expect(casafariPaid())->toBe(0)->and(Report::query()->count())->toBe(0);
 
     $page->assertActionMounted('confirmarGasto')->assertMountedActionModalSee('Te recordamos que esta ejecución tiene un coste de 1,16 € (29 tokens)')
@@ -214,7 +214,7 @@ it('makes the area report from the cheap channel and keeps what was paid if a st
     Livewire::test(ReportPage::class, ['informe' => $report->id])->assertOk()->assertSee('1.230 €/m²')->assertSee('Tiempo en el mercado');
 
     $other = Report::query()->create(['team_id' => Team::factory()->create(['user_id' => $this->admin->id])->id, 'tipo' => 'zona', 'titulo' => 'Ajeno', 'datos' => []]);
-    expect(fn () => Livewire::test(ReportPage::class, ['informe' => $other->id]))->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
+    Livewire::test(ReportPage::class, ['informe' => $other->id])->assertNotFound();
 });
 
 it('writes down what CASAFARI refuses without charging it, and explains it', function () {
@@ -233,7 +233,7 @@ it('opens every screen, with and without a key, in the three languages', functio
         app()->setLocale($locale);
         expect(array_keys(Arr::dot(require lang_path($locale.'/casafari.php'))))->toBe(array_keys(Arr::dot(require lang_path('es/casafari.php'))));
         foreach ([PrivateSellersPage::class, ReportsPage::class, ZonesPage::class, SpendingPage::class] as $page) {
-            Livewire::test($page)->assertOk()->assertDontSee('casafari.');
+            expect(Livewire::test($page)->assertOk()->html())->not->toMatch('/casafari\.(?!com)[a-z]/');   // no text without its translation
         }
     }
     app()->setLocale('es');

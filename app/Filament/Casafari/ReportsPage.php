@@ -79,6 +79,7 @@ final class ReportsPage extends Page implements HasTable
             ])->label($t('nuevo_zona'))->icon('heroicon-m-map')->color('gray'),
         ];
     }
+
     public function table(Table $table): Table
     {
         $t = fn (string $key): string => __('casafari.informes.'.$key);

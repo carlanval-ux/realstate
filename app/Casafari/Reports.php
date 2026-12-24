@@ -116,6 +116,7 @@ final class Reports
 
         return self::save('zona', $name.' · '.__('casafari.grupos.'.$group).' · '.__('casafari.operaciones.'.$filter['business_type']), $data, $tokens, $teamId, $user);
     }
+
     /** @return array<string, mixed> estimated prices, statistics and the comparables behind them */
     private static function comparables(string $group, float $lat, float $lng, string $operation, ?int $area, ?int $bedrooms, ?int $bathrooms, int|string $teamId, User $user): array
     {

@@ -78,6 +78,7 @@ final class PrivateSellers
 
         return ['nuevos' => $new, 'repetidos' => $known, 'completo' => blank($cursor)];
     }
+
     /**
      * The owner objects: their data goes away, in every advert of theirs, and only a keyed hash stays so that the next
      * search does not bring them back.
