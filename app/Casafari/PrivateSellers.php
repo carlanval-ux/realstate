@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Casafari;
 
+use App\Acquisition\NurturePlan;
 use App\Casafari\Models\Lead;
 use App\Casafari\Models\Zone;
 use App\Models\User;
@@ -20,14 +21,83 @@ final class PrivateSellers
     /** Pages per zone and run. It sets the most a search can cost, which is what the person confirms. */
     public const MAX_PAGES = 4;
 
-    /** The daily zones, each once a day. */
+    /**
+     * The zones turned on whose turn it is, on working days only (owner, 24/12/2026: nothing is spent on weekends and
+     * holidays). Each search picks up everything since the last one. Then whoever was chosen is told.
+     */
     public static function runDaily(): void
     {
-        foreach (Zone::query()->where('diaria', true)->orderBy('id')->get() as $zone) {
-            if ($zone->buscado_en === null || $zone->buscado_en->lt(Spending::start('diario'))) {
-                self::run($zone, null);
+        if (! NurturePlan::isWorkingDay(NurturePlan::today())) {
+            return;
+        }
+        $due = Zone::query()->where('diaria', true)->orderBy('id')->get()
+            ->filter(self::due(...));
+        foreach ($due->groupBy('team_id') as $teamId => $zones) {
+            DailyReport::make($teamId, $zones->map(fn (Zone $zone): array => [$zone->nombre, self::run($zone, null)])->values()->all());
+        }
+    }
+
+    /** One of its weekdays has come since its last search. So what falls on a holiday is done the next working day. */
+    private static function due(Zone $zone): bool
+    {
+        $day = NurturePlan::today()->subDays(6);
+        $last = $zone->buscado_en?->copy()->timezone('Europe/Madrid')->toDateString() ?? '';
+        for ($i = 0; $i < 7; $i++, $day = $day->addDay()) {
+            if ($day->toDateString() > $last && in_array($day->dayOfWeekIso, $zone->dias, true)) {
+                return true;
             }
         }
+
+        return false;
+    }
+
+    /**
+     * CASAFARI's place for a zone chosen by its town or province, asked for once.
+     * ponytail: its docs name city and country, not province; if it refuses them (free of charge), offer only towns.
+     */
+    public static function locate(Zone $zone): int
+    {
+        if ($zone->location_id === null) {
+            $province = SpanishIds::PROVINCES[$zone->ine] ?? null;
+            $zone->forceFill(['location_id' => $province !== null ? Casafari::town($province, 'province') : Casafari::town((string) $zone->nombre)])->save();
+        }
+
+        return (int) $zone->location_id;
+    }
+
+    /** New adverts a day in a zone, over what has been searched (30 days at most); null before its first search. */
+    public static function volume(Zone $zone): ?float
+    {
+        if ($zone->buscado_desde === null || $zone->buscado_hasta === null) {
+            return null;
+        }
+        $from = $zone->buscado_desde->max($zone->buscado_hasta->copy()->subDays(30));
+
+        return Lead::query()->where('zone_id', $zone->getKey())->whereDate('visto_en', '>=', $from->toDateString())->count() / max(1, $from->diffInDays($zone->buscado_hasta));
+    }
+
+    /**
+     * Tokens a month of searching those weekdays with that many adverts a day (21 working days: 4.2 of each). Each search
+     * reads the days since the one before and that day again: two on a Tuesday, four on a Monday, eight once a week.
+     *
+     * @param  list<int>  $weekdays
+     */
+    public static function monthlyTokens(?float $volume, array $weekdays = [1, 2, 3, 4, 5]): int
+    {
+        sort($weekdays);
+        $pages = 0;
+        foreach ($weekdays as $i => $day) {
+            $days = 1 + ($i === 0 ? $day + 7 - end($weekdays) : $day - $weekdays[$i - 1]);
+            $pages += min(self::MAX_PAGES, max(1, (int) ceil(($volume ?? 0) * $days / self::pageSize())));
+        }
+
+        return (int) round(Casafari::cost('particulares') * 4.2 * $pages);
+    }
+
+    /** The most each plan gives per page: every page costs the same. */
+    private static function pageSize(): int
+    {
+        return (Spending::balance()['gratis'] ?? true) ? 25 : 50;
     }
 
     /** Runs one zone and leaves what happened written on it. */
@@ -57,16 +127,19 @@ final class PrivateSellers
     {
         $today = now('UTC')->startOfDay();
         $since = ($zone->buscado_hasta ?? $today->copy()->subDays(max(1, (int) $zone->dias_atras)))->max($today->copy()->subDays(89));
-        $size = (Spending::balance()['gratis'] ?? true) ? 25 : 50;   // the most each plan gives per page: every page costs the same
+        $location = self::locate($zone);
+        $size = self::pageSize();
+        $oldest = $today->toDateString();
         $new = $known = 0;
         $cursor = null;
 
         for ($page = 1; $page <= self::MAX_PAGES; $page++) {
             $answer = Casafari::paid('particulares', array_filter([
-                'location_id' => (int) $zone->location_id, 'since' => $since->toDateString(), 'operation' => $zone->operacion, 'page_size' => $size, 'cursor' => $cursor,
+                'location_id' => $location, 'since' => $since->toDateString(), 'operation' => $zone->operacion, 'page_size' => $size, 'cursor' => $cursor,
             ], fn ($v): bool => $v !== null), $zone->team_id, $user);
             foreach ($answer['listings'] ?? [] as $row) {
                 $saved = self::store($zone, $row);
+                $oldest = min($oldest, (string) ($row['first_seen'] ?? $oldest));
                 $new += $saved === true ? 1 : 0;
                 $known += $saved === false ? 1 : 0;
             }
@@ -74,7 +147,7 @@ final class PrivateSellers
                 break;
             }
         }
-        $zone->forceFill(['buscado_hasta' => $today->toDateString()])->save();
+        $zone->forceFill(['buscado_hasta' => $today->toDateString(), 'buscado_desde' => $zone->buscado_desde ?? (blank($cursor) ? $since->toDateString() : $oldest)])->save();
 
         return ['nuevos' => $new, 'repetidos' => $known, 'completo' => blank($cursor)];
     }

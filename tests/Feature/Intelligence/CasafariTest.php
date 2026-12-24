@@ -2,7 +2,9 @@
 
 use App\Casafari\Casafari;
 use App\Casafari\CasafariException;
+use App\Casafari\DailyReport;
 use App\Casafari\Models\Call;
+use App\Casafari\Models\Daily;
 use App\Casafari\Models\Lead;
 use App\Casafari\Models\Report;
 use App\Casafari\Models\Zone;
@@ -10,19 +12,24 @@ use App\Casafari\PrivateSellers;
 use App\Casafari\Reports;
 use App\Casafari\Spending;
 use App\Filament\Casafari\PrivateSellersPage;
+use App\Filament\Casafari\PrivateSellersTask;
 use App\Filament\Casafari\ReportPage;
 use App\Filament\Casafari\ReportsPage;
 use App\Filament\Casafari\SpendingPage;
 use App\Filament\Casafari\ZonesPage;
 use App\Intelligence\IntelligenceAccess;
 use App\Models\User;
+use App\Models\WhatsAppLine;
+use App\WeeklyReport\WeeklySettings;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Liberu\Foundation\Organizations\Models\Team;
 use Livewire\Livewire;
 
@@ -43,12 +50,24 @@ function fakeCasafari(int $left = 900, string $plan = 'Free', int $pages = 1): v
 {
     Http::fake(function (Request $request) use ($left, $plan, $pages) {
         $url = $request->url();
+        if (str_starts_with($url, 'https://waha.prueba/')) {
+            return Http::response(['id' => 'mensaje-1']);   // WhatsApp, invented
+        }
         $charged = fn (int $n): array => ['Casafari-Units-Charged' => (string) $n, 'Casafari-Units-Remaining' => (string) ($left - $n)];
         if (str_ends_with($url, '/v1/account')) {
             return Http::response(['account_id' => 'acc', 'plan' => ['id' => strtolower($plan), 'label' => $plan], 'standing' => 'ok', 'can_call' => true, 'units' => ['remaining' => $left]]);
         }
         if (str_contains($url, '/locations/search')) {
-            return Http::response(['results' => [['location_id' => 77, 'name' => 'Sagunto', 'kind' => 'city', 'parents' => [['name' => 'Spain'], ['name' => 'Valencia']]]]]);
+            return Http::response(['results' => match (mb_strtolower((string) $request['query'])) {
+                // Burjassot, twice and without its surroundings: they are asked for apart.
+                'burjassot' => [['location_id' => 88, 'name' => 'Burjassot', 'kind' => 'city'], ['location_id' => 89, 'name' => 'Burjassot', 'kind' => 'city'], ['location_id' => 90, 'name' => 'Burjassot', 'kind' => 'district']],
+                'gilet' => [],
+                'valència' => [['location_id' => 45, 'name' => 'València', 'kind' => 'city', 'parents' => [['name' => 'Valencia']]], ['location_id' => 46, 'name' => 'Valencia', 'kind' => 'province', 'parents' => [['name' => 'Comunidad Valenciana']]]],
+                default => [['location_id' => 77, 'name' => 'Sagunto', 'kind' => 'city', 'parents' => [['name' => 'Spain'], ['name' => 'Valencia']]]],
+            }]);
+        }
+        if (str_contains($url, '/v1/locations/8')) {
+            return Http::response(['parents' => [['name' => 'España'], ['name' => str_contains($url, '/88') ? 'Comunidad Valenciana' : 'Aragón']]]);
         }
         if (str_ends_with($url, '/private-sellers/search')) {
             $page = (int) str_replace('p', '', (string) ($request['cursor'] ?? 'p1'));
@@ -160,12 +179,13 @@ it('brings each private seller once, encrypted, and never again whoever objects'
 });
 
 it('never goes over the maximum that was accepted, and searches daily only where it was turned on', function () {
+    $this->travelTo(Carbon::parse('2027-01-12 07:30', 'Europe/Madrid'));   // a Tuesday
     fakeCasafari(pages: 9);
     $zone = ($this->zone)();
     $this->artisan('clarto:casafari-particulares')->assertSuccessful();
     expect(casafariPaid())->toBe(0);
 
-    Livewire::test(ZonesPage::class)->mountAction(TestAction::make('encender')->table($zone))->assertMountedActionModalSee('entre 0,40 € y 1,60 € (10–40 tokens) cada día; al mes, entre 12,00 € y 48,00 €')
+    Livewire::test(ZonesPage::class)->mountAction(TestAction::make('encender')->table($zone))->assertMountedActionModalSee('entre 0,40 € y 1,60 € (10–40 tokens) cada vez; al mes, entre 8,00 € y 36,80 €')
         ->callMountedAction()->assertActionMounted('confirmarGasto')->callMountedAction();
     expect($zone->refresh()->diaria)->toBeTrue()->and(casafariPaid())->toBe(0);
     $this->artisan('clarto:casafari-particulares')->assertSuccessful();
@@ -242,4 +262,159 @@ it('opens every screen, with and without a key, in the three languages', functio
     foreach ([PrivateSellersPage::class, ReportsPage::class, ZonesPage::class, SpendingPage::class] as $page) {
         Livewire::test($page)->assertOk()->assertSee('Falta la clave de CASAFARI');
     }
+});
+
+it('spends nothing on weekends and holidays, and the next working day searches from the last search', function () {
+    fakeCasafari();
+    $zone = ($this->zone)(['diaria' => true]);
+    $day = fn (string $date) => $this->travelTo(Carbon::parse($date.' 07:30', 'Europe/Madrid'));
+    foreach (['2027-01-06', '2027-01-09', '2027-01-10'] as $off) {   // Epiphany, Saturday and Sunday
+        $day($off);
+        PrivateSellers::runDaily();
+    }
+    expect(casafariPaid())->toBe(0);
+    $day('2027-01-15');   // Friday
+    PrivateSellers::runDaily();
+    foreach (['2027-01-16', '2027-01-17', '2027-01-18'] as $date) {
+        $day($date);
+        PrivateSellers::runDaily();
+    }
+    $since = Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), '/private-sellers/search'))->map(fn (array $pair): string => (string) $pair[0]['since'])->values()->all();
+    expect($since)->toBe(['2027-01-08', '2027-01-15'])->and($zone->refresh()->buscado_hasta->toDateString())->toBe('2027-01-18');
+});
+
+it('tells the head of sales by e-mail, WhatsApp, panel and task, without owners\' data outside the panel', function () {
+    config(['clarto.responsable_venta' => $this->sales->id, 'whatsapp.url' => 'https://waha.prueba', 'modules.enabled' => ['clarto-whatsapp']]);
+    WeeklySettings::forTeam($this->team->id)->fill(['partners' => [['user_id' => $this->sales->id, 'whatsapp' => '+34 600 000 190']]])->save();
+    WhatsAppLine::forTeam($this->team->id)->forceFill(['status' => WhatsAppLine::WORKING])->save();
+    fakeCasafari();
+    $this->travelTo(Carbon::parse('2027-01-12 07:30', 'Europe/Madrid'));
+    ($this->zone)(['diaria' => true]);
+    PrivateSellers::runDaily();
+    PrivateSellers::runDaily();   // once a day, one notice
+
+    $daily = Daily::query()->sole();
+    $url = DailyReport::url($daily);
+    expect($daily->only(['nuevos', 'zonas']))->toBe(['nuevos' => 2, 'zonas' => [['Sagunto', '2 anuncios nuevos; 0 ya estaban.']]])
+        ->and(Lead::query()->where('asignado_id', $this->sales->id)->count())->toBe(2)->and($this->sales->notifications()->count())->toBe(1);
+    $mail = Mail::mailer()->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
+    $whatsapp = (string) Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), '/api/sendText'))->sole()[0]['text'];
+    expect($mail->getTo()[0]->getAddress())->toBe($this->sales->email)->and($mail->getSubject())->toBe('2 particulares nuevos por llamar')
+        ->and($mail->getHtmlBody())->toContain('Piso ficticio 1-1')->toContain('Piso · Venta · 100.001 € · 80 m² · 3 dorm.')->toContain($url)->and($whatsapp)->toContain('2 particulares nuevos por llamar')->toContain($url);
+    foreach ([$mail->getHtmlBody(), $whatsapp, json_encode($this->sales->notifications()->first()->data)] as $outside) {
+        expect($outside)->not->toContain('600 000 001')->not->toContain('600000002')->not->toContain('Persona Ficticia');
+    }
+
+    // The PDF: only the company's staff.
+    $this->actingAs($this->sales);
+    $pdf = $this->get($url)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    expect($pdf->getContent())->toStartWith('%PDF')->toContain('https://portal.example/1/1')->toContain('tel:+34600000001');
+    $this->actingAs(User::factory()->create())->get($url)->assertStatus(403);
+    auth()->logout();
+    expect($this->get($url)->isRedirect())->toBeTrue();
+
+    // The task: only theirs, until nobody is left to call.
+    $this->actingAs($this->admin);
+    Filament::setTenant($this->team, isQuiet: true);
+    expect(PrivateSellersTask::canView())->toBeFalse();
+    $this->actingAs($this->sales);
+    expect(PrivateSellersTask::canView())->toBeTrue();
+    Livewire::test(PrivateSellersTask::class)->assertCanSeeTableRecords([$daily])->assertSee('Tarea: llamar a los particulares nuevos')->callAction(TestAction::make('hecha')->table($daily));
+    expect($daily->refresh()->hecha_en)->not->toBeNull()->and(PrivateSellersTask::canView())->toBeFalse();
+    $daily->forceFill(['hecha_en' => null])->save();
+    Lead::query()->update(['estado' => 'no_contesta']);
+    expect(PrivateSellersTask::canView())->toBeFalse();
+
+    // Nothing new the next day: only the bell. Whoever objects is no longer in the PDF.
+    PrivateSellers::object(Lead::query()->where('psl_id', 'psl_1_1')->sole());
+    expect(DailyReport::pdf($daily))->not->toContain('https://portal.example/1/1')->toContain('https://portal.example/1/2');
+    $this->travelTo(Carbon::parse('2027-01-13 07:30', 'Europe/Madrid'));
+    PrivateSellers::runDaily();
+    expect(Daily::query()->count())->toBe(1)->and(Mail::mailer()->getSymfonyTransport()->messages())->toHaveCount(1)->and($this->sales->notifications()->count())->toBe(2);
+});
+
+it('lets an administrator choose the towns, measures their volume and only spends where it is turned on', function () {
+    (require database_path('migrations/2027_02_13_000001_create_clarto_casafari_dailies_table.php'))->down();
+    (require database_path('migrations/2027_02_13_000001_create_clarto_casafari_dailies_table.php'))->up();
+    fakeCasafari();
+    $this->travelTo(Carbon::parse('2027-01-12 10:00', 'Europe/Madrid'));
+    $zones = fn () => Zone::query()->where('team_id', $this->team->id)->orderBy('id');
+    expect($zones()->pluck('nombre')->all())->toBe(['Sagunt/Sagunto', 'València'])->and($zones()->where('diaria', true)->exists())->toBeFalse();
+
+    Livewire::test(ZonesPage::class)->assertSee('Sin medir')->assertSee('Ahora no hay ninguna programada')
+        ->mountAction('ciudades')->assertSchemaStateSet(['ciudades' => ['46220', '46250']])
+        ->fillForm(['ciudades' => ['46220', '28079']])->callMountedAction()->assertHasFormErrors()   // Madrid is not offered
+        ->fillForm(['ciudades' => ['46220', '46078', '46134']])->callMountedAction();
+    expect($zones()->pluck('nombre')->all())->toBe(['Sagunt/Sagunto', 'Burjassot', 'Gilet'])->and(casafariPaid())->toBe(0);
+
+    // A whole province is one place, not its capital.
+    Livewire::test(ZonesPage::class)->mountAction('ciudades')->fillForm(['ciudades' => ['46220', '46078', '46134', '46']])->callMountedAction();
+    $province = $zones()->where('ine', '46')->sole();
+    expect($province->nombre)->toBe('Provincia de Valencia/València')->and(PrivateSellers::locate($province))->toBe(46);
+    $province->delete();
+
+    // One search measures the town: 2 adverts in the last 7 days.
+    [$sagunto, $burjassot, $gilet] = $zones()->get()->all();
+    PrivateSellers::run($burjassot, $this->admin);
+    expect($burjassot->refresh()->location_id)->toBe(88)->and($burjassot->diaria)->toBeFalse()->and(round(PrivateSellers::volume($burjassot), 2))->toBe(0.29)->and(PrivateSellers::volume($sagunto))->toBeNull()
+        ->and(PrivateSellers::monthlyTokens(0.29))->toBe(210)->and(PrivateSellers::monthlyTokens(10))->toBe(252)->and(PrivateSellers::monthlyTokens(1000))->toBe(840);
+    Livewire::test(ZonesPage::class)->assertSee('0,3')->assertSee('8,40 € (210 tokens)');
+
+    // A town CASAFARI does not know is not turned on, nor paid for, until its place is chosen.
+    $paid = casafariPaid();
+    Livewire::test(ZonesPage::class)->mountAction(TestAction::make('encender')->table($gilet))->callMountedAction()->callMountedAction()->assertNotified('No hemos encontrado con seguridad «Gilet» en CASAFARI. Pulsa los tres puntos de su fila y «Elegir el lugar a mano». No se ha gastado nada.');
+    expect($gilet->refresh()->diaria)->toBeFalse()->and(PrivateSellers::run($gilet, $this->admin))->toContain('No hemos encontrado')->and(casafariPaid())->toBe($paid);
+    Livewire::test(ZonesPage::class)->mountAction(TestAction::make('encender')->table($sagunto))->callMountedAction()->callMountedAction()->assertSee('Programada 1 ciudad');
+    expect($sagunto->refresh()->only(['diaria', 'location_id']))->toBe(['diaria' => true, 'location_id' => 77]);
+});
+
+it('searches each town as often as it was chosen, at its price', function () {
+    fakeCasafari();
+    $zone = ($this->zone)();
+    $this->travelTo(Carbon::parse('2027-01-13 10:00', 'Europe/Madrid'));   // Wednesday
+    PrivateSellers::run($zone, $this->admin);
+    $paid = casafariPaid();
+    Livewire::test(ZonesPage::class)->assertSee('Una vez por semana: 1,68 €')->mountAction(TestAction::make('encender')->table($zone))
+        ->assertSchemaStateSet(['dias' => [1, 2, 3, 4, 5]])->assertMountedActionModalSee('entre 8,00 € y 36,80 €')
+        ->fillForm(['dias' => []])->callMountedAction()->assertHasFormErrors(['dias'])
+        ->fillForm(['dias' => [3]])->assertMountedActionModalSee('entre 1,60 € y 8,00 €')
+        ->callMountedAction()->assertMountedActionModalSee('entre 1,60 € y 8,00 €')->callMountedAction()
+        ->assertSee('Una vez por semana: miércoles')->assertSee('1,68 € (42 tokens)');
+    expect($zone->refresh()->only(['diaria', 'dias']))->toBe(['diaria' => true, 'dias' => [3]])->and(casafariPaid())->toBe($paid);
+
+    config(['valoraciones.nutricion_whatsapp.festivos' => ['2027-01-20']]);
+    $searched = [];
+    foreach (range(14, 28) as $day) {
+        $this->travelTo(Carbon::parse("2027-01-{$day} 07:30", 'Europe/Madrid'));
+        PrivateSellers::runDaily();
+        if (casafariPaid() > $paid) {
+            [$paid, $searched[]] = [casafariPaid(), $day];
+        }
+    }
+    expect($searched)->toBe([21, 27]);   // the Wednesday holiday moves to Thursday
+});
+
+it('tells everyone chosen, who share the task, and the head of sales when nobody is left', function () {
+    config(['clarto.responsable_venta' => $this->sales->id]);
+    fakeCasafari();
+    $this->travelTo(Carbon::parse('2027-01-12 07:30', 'Europe/Madrid'));
+    Livewire::test(ZonesPage::class)->assertSee('Avisos a: '.$this->sales->name)
+        ->mountAction('avisos')->assertSchemaStateSet(['personas' => [$this->sales->id]])
+        ->fillForm(['personas' => [User::factory()->create()->id]])->callMountedAction()->assertHasFormErrors()   // not of the team
+        ->fillForm(['personas' => []])->callMountedAction()->assertHasFormErrors(['personas'])
+        ->fillForm(['personas' => [$this->sales->id, $this->admin->id]])->callMountedAction()->assertHasNoFormErrors();
+
+    ($this->zone)(['diaria' => true]);
+    PrivateSellers::runDaily();
+    $to = Mail::mailer()->getSymfonyTransport()->messages()->map(fn ($m): string => $m->getOriginalMessage()->getTo()[0]->getAddress())->sort()->values()->all();
+    expect($to)->toBe(collect([$this->sales->email, $this->admin->email])->sort()->values()->all())->and(Lead::query()->whereNotNull('asignado_id')->exists())->toBeFalse()
+        ->and($this->sales->notifications()->count())->toBe(1)->and($this->admin->notifications()->count())->toBe(1);
+    foreach ([$this->sales, $this->admin] as $user) {
+        $this->actingAs($user);
+        Filament::setTenant($this->team, isQuiet: true);
+        expect(PrivateSellersTask::canView())->toBeTrue();
+    }
+
+    DB::table('clarto_casafari_recipients')->delete();
+    expect(DailyReport::recipients($this->team->id)->modelKeys())->toBe([$this->sales->id])->and(PrivateSellersTask::canView())->toBeFalse();
 });

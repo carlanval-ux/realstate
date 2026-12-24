@@ -15,7 +15,7 @@ return [
     'gasto' => [
         'precio' => ':euros (:tokens tokens)',
         'precio_entre' => 'entre :min y :max (:tokens tokens)',
-        'precio_diario' => ':dia cada día; al mes, :mes',
+        'precio_diario' => ':dia cada vez; al mes, :mes',
         'coste' => 'Coste: :precio',
         'aceptar' => 'Aceptar el precio',
         'recordatorio_titulo' => 'Confirma el gasto',
@@ -25,13 +25,13 @@ return [
         'gratis_agotado' => 'Quedan :quedan tokens del plan «:plan» y no alcanzan: CASAFARI la rechazará hasta contratar el plan AI Agent (49 € al mes) o comprar tokens.',
         'aparte' => 'Quedan :quedan tokens en el plan «:plan» y no alcanzan: :aparte se pagan aparte, con tokens comprados por adelantado.',
         'saldo_desconocido' => 'Ahora no se puede leer el saldo de CASAFARI, así que no sabemos si entra en el plan.',
-        'tipos' => ['anuncio' => 'Informe de un anuncio', 'cartera' => 'Valorar un inmueble nuestro', 'zona' => 'Informe de una zona', 'particulares' => 'Buscar particulares', 'diaria' => 'Encender la búsqueda diaria'],
+        'tipos' => ['anuncio' => 'Informe de un anuncio', 'cartera' => 'Valorar un inmueble nuestro', 'zona' => 'Informe de una zona', 'particulares' => 'Buscar particulares', 'diaria' => 'Programar la búsqueda automática'],
         'explicacion' => [
             'anuncio' => 'Quién anuncia ese inmueble, en qué portales, desde cuándo y sus bajadas de precio. Con la valoración, además, el precio de mercado y diez inmuebles parecidos.',
             'cartera' => 'Precio de mercado de uno de nuestros inmuebles y los diez más parecidos a un kilómetro a la redonda.',
             'zona' => 'Precio por metro cuadrado de los últimos doce meses, reparto de precios y tiempo que tardan en venderse o alquilarse.',
             'particulares' => 'Trae los anuncios de particulares aparecidos desde la última búsqueda. El precio depende de cuántos haya; nunca pasa del máximo indicado.',
-            'diaria' => 'Cada mañana a las 7:30 traerá los anuncios nuevos de particulares, sin volver a preguntar, hasta que la apagues. Se detiene sola al llegar al tope del mes.',
+            'diaria' => 'Los días que elijas, a las 7:30, traerá los anuncios nuevos desde la última búsqueda y avisará a las personas elegidas. Si cae en festivo, busca el siguiente día laborable. No vuelve a preguntar hasta que la apagues y se detiene sola al llegar al tope del mes.',
         ],
     ],
 
@@ -57,13 +57,23 @@ return [
         'vacio' => 'Todavía no hay particulares', 'vacio_ayuda' => 'Un administrador tiene que añadir una zona y buscar en ella.',
     ],
 
+    'diario' => [
+        'titulo' => 'Particulares nuevos', 'asunto' => '{1} :n particular nuevo por llamar|[2,*] :n particulares nuevos por llamar', 'nuevos' => '{0} Ya no queda ningún anuncio|{1} :n anuncio nuevo|[2,*] :n anuncios nuevos', 'nada' => 'Hoy no hay particulares nuevos',
+        'abrir_pdf' => 'Abrir el informe (PDF)', 'abrir_lista' => 'Ir a la lista', 'telefonos' => 'Los teléfonos están en el informe, dentro del panel: pide iniciar sesión.', 'whatsapp' => 'Informe en PDF (pide iniciar sesión en el panel): :url',
+        'dormitorios' => ':n dorm.', 'mas' => 'Y :n más en el informe.', 'sin_zona' => 'Otras zonas', 'pie' => 'Documento interno con datos personales: no lo reenvíes. Datos de CASAFARI.',
+        'tarea' => 'Tarea: llamar a los particulares nuevos', 'tarea_ayuda' => 'Se quita sola cuando has apuntado todas las llamadas.', 'anuncios' => 'Anuncios', 'por_llamar' => 'Sin llamar', 'hecha' => 'Marcar como hecha', 'hecha_ayuda' => 'Se quita del escritorio de todos los que reciben el aviso. Los anuncios sin llamar siguen en la lista de particulares.',
+    ],
+
     'zonas' => [
-        'menu' => 'Zonas', 'titulo' => 'Zonas donde buscamos particulares', 'ayuda' => 'Añadir una zona no cuesta nada. Buscar en ella, sí: antes verás el precio.',
-        'nueva' => 'Añadir zona', 'nueva_ayuda' => 'Añadir la zona no cuesta nada. Después decides si buscas ahora o cada día.', 'creada' => 'Zona añadida', 'repetida' => 'Esa zona ya está en la lista',
+        'menu' => 'Zonas', 'titulo' => 'Zonas donde buscamos particulares', 'ayuda' => 'Una sola búsqueda en una ciudad mide cuántos anuncios de particulares salen al día y cuánto costaría al mes. Con eso decides con qué frecuencia buscar. Marcar ciudades no cuesta nada; antes de buscar verás el precio.',
+        'elegir' => 'Elegir ciudades', 'elegir_ayuda' => 'Marca los municipios de la Comunitat Valenciana donde quieres buscar. Marcarlos no gasta nada: después decides, ciudad a ciudad, si buscas una sola vez o con qué frecuencia. La provincia entera es una sola consulta: si la programas, no programes además sus ciudades o pagarás dos veces.', 'ciudades' => 'Ciudades o provincia', 'provincias' => 'Provincia entera', 'provincia' => 'Provincia de :nombre', 'operacion_nuevas' => 'Operación en las que añadas', 'guardadas' => 'Ciudades guardadas',
+        'volumen' => 'Anuncios nuevos al día', 'sin_medir' => 'Sin medir', 'coste_mes' => 'Coste al mes', 'desde' => 'desde', 'a_mano' => 'Elegir el lugar a mano', 'ninguna_encendida' => 'Ahora no hay ninguna programada.', 'total' => '{1} Programada :n ciudad: unos :precio al mes.|[2,*] Programadas :n ciudades: unos :precio al mes.',
         'lugar' => 'Lugar', 'lugar_ayuda' => 'Escribe al menos tres letras: municipio, distrito o barrio. Con el plan gratuito se pueden consultar diez lugares al día.', 'venta_y_alquiler' => 'Venta y alquiler',
-        'dias_atras' => 'Días hacia atrás en la primera búsqueda', 'diaria' => 'Búsqueda diaria', 'encendida' => 'Encendida', 'apagada' => 'Apagada', 'encender' => 'Encender la diaria', 'apagar' => 'Apagar la diaria', 'diaria_activada' => 'Búsqueda diaria encendida: cada mañana a las 7:30',
+        'dias_atras' => 'Días hacia atrás en la primera búsqueda', 'diaria' => 'Frecuencia', 'apagada' => 'Apagada', 'encender' => 'Programar', 'cambiar' => 'Frecuencia', 'apagar' => 'Apagar', 'diaria_activada' => 'Búsqueda programada a las 7:30',
+        'dias' => 'Qué días se busca', 'dias_ayuda' => 'Los cinco es cada día laborable; uno solo, una vez por semana. Cada búsqueda empieza donde acabó la anterior.', 'cada_dia' => 'Cada día laborable', 'semanal' => 'Una vez por semana: :dia', 'si_semanal' => ':frecuencia. Una vez por semana: :euros',
+        'avisos' => 'Quién recibe los avisos', 'personas' => 'Personas', 'avisos_guardados' => 'Avisos guardados', 'avisan' => 'Avisos a: :personas.', 'avisos_ayuda' => 'Cada persona recibe el correo, el WhatsApp con el informe y la tarea en su escritorio. Si eliges a varias, comparten la tarea: cuando una la marca como hecha, se quita para todas.',
         'ultima' => 'Última búsqueda', 'buscar' => 'Buscar ahora', 'quitar' => 'Quitar', 'quitar_ayuda' => 'Se deja de buscar en esta zona. Los particulares ya encontrados se quedan.', 'vacio' => 'No hay zonas',
-        'resultado' => ':nuevos anuncios nuevos; :repetidos ya estaban.', 'resultado_parcial' => ':nuevos anuncios nuevos; :repetidos ya estaban. Había más y se paró en el gasto máximo: usa zonas más pequeñas para no perder ninguno.',
+        'resultado' => ':nuevos anuncios nuevos; :repetidos ya estaban.', 'resultado_parcial' => ':nuevos anuncios nuevos; :repetidos ya estaban. Había más y se paró en el gasto máximo: esos no se han traído.',
     ],
 
     'informes' => [
@@ -92,7 +102,7 @@ return [
         ],
         'precios_titulo' => 'Qué cuesta cada ejecución', 'precios_nota' => 'Solo las lanzan los administradores, con dos confirmaciones. 1 token = 0,04 €, sin IVA.',
         'precios' => ['anuncio' => 'Informe de un anuncio', 'anuncio_valoracion' => 'Informe de un anuncio con valoración', 'cartera' => 'Valorar un inmueble nuestro', 'zona' => 'Informe de una zona', 'particulares' => 'Buscar particulares en una zona'],
-        'movimientos' => 'Todos los gastos', 'fecha' => 'Fecha', 'operacion' => 'Consulta', 'quien' => 'Quién', 'coste' => 'Coste', 'resultado' => 'Resultado', 'correcta' => 'Correcta', 'automatica' => 'Búsqueda diaria', 'fuera' => 'Fuera del panel', 'periodo' => 'Periodo', 'vacio' => 'Todavía no se ha gastado nada',
+        'movimientos' => 'Todos los gastos', 'fecha' => 'Fecha', 'operacion' => 'Consulta', 'quien' => 'Quién', 'coste' => 'Coste', 'resultado' => 'Resultado', 'correcta' => 'Correcta', 'automatica' => 'Búsqueda automática', 'fuera' => 'Fuera del panel', 'periodo' => 'Periodo', 'vacio' => 'Todavía no se ha gastado nada',
         'operaciones' => ['particulares' => 'Página de particulares', 'comparables' => 'Valoración con parecidos', 'resolver' => 'Buscar el inmueble del anuncio', 'inmueble' => 'Ficha del inmueble', 'evolucion' => 'Evolución de precios', 'precios' => 'Reparto de precios', 'tiempos' => 'Tiempo en el mercado', 'fuera_del_panel' => 'Gastado desde Claude o la consola'],
     ],
 
@@ -107,7 +117,7 @@ return [
     ],
 
     'errores' => [
-        'sin_clave' => 'Falta la clave de CASAFARI.', 'solo_administradores' => 'Solo un administrador puede lanzar consultas de pago.', 'limite' => 'No se ha hecho: pasaría del tope mensual de :limite (van :gastado). Se cambia en Proveedores de servicios.',
+        'ciudad' => 'No hemos encontrado con seguridad «:ciudad» en CASAFARI. Pulsa los tres puntos de su fila y «Elegir el lugar a mano». No se ha gastado nada.', 'sin_clave' => 'Falta la clave de CASAFARI.', 'solo_administradores' => 'Solo un administrador puede lanzar consultas de pago.', 'limite' => 'No se ha hecho: pasaría del tope mensual de :limite (van :gastado). Se cambia en Proveedores de servicios.',
         'sin_respuesta' => 'CASAFARI no ha respondido. No se repite sola para no pagar dos veces: mira en «Consumo» antes de volver a lanzarla.', 'otro' => 'CASAFARI ha rechazado la consulta (:codigo). :detalle',
         'enlace' => 'Ese enlace no es la dirección de un anuncio.', 'anuncio_no_encontrado' => 'CASAFARI no conoce ese anuncio. Prueba con el enlace del mismo inmueble en otro portal.', 'sin_valoracion' => 'el anuncio no da la ubicación o el tipo de inmueble no se puede comparar.',
         'tipo_no_comparable' => 'Ese tipo de inmueble no se puede comparar en CASAFARI.', 'sin_ubicacion' => 'Ese inmueble no tiene ubicación en el mapa. Corrige su dirección y vuelve a probar.', 'sin_superficie' => 'Falta la superficie del inmueble.',

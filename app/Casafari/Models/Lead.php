@@ -44,4 +44,10 @@ final class Lead extends Model
     {
         return $this->belongsTo(Zone::class);
     }
+
+    /** @return BelongsTo<Daily, $this> the morning that brought it */
+    public function daily(): BelongsTo
+    {
+        return $this->belongsTo(Daily::class);
+    }
 }

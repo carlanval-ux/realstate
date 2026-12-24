@@ -15,7 +15,7 @@ return [
     'gasto' => [
         'precio' => ':euros (:tokens tokens)',
         'precio_entre' => 'between :min and :max (:tokens tokens)',
-        'precio_diario' => ':dia every day; per month, :mes',
+        'precio_diario' => ':dia each time; per month, :mes',
         'coste' => 'Cost: :precio',
         'aceptar' => 'Accept the price',
         'recordatorio_titulo' => 'Confirm the expense',
@@ -25,13 +25,13 @@ return [
         'gratis_agotado' => ':quedan tokens are left in the «:plan» plan, which is not enough: CASAFARI will refuse it until the AI Agent plan (€49 a month) is taken out or tokens are bought.',
         'aparte' => ':quedan tokens are left in the «:plan» plan, which is not enough: :aparte is paid apart, with tokens bought beforehand.',
         'saldo_desconocido' => 'The CASAFARI balance cannot be read right now, so we do not know whether the plan covers it.',
-        'tipos' => ['anuncio' => 'Report on a listing', 'cartera' => 'Value one of our properties', 'zona' => 'Report on an area', 'particulares' => 'Look for private sellers', 'diaria' => 'Turn on the daily search'],
+        'tipos' => ['anuncio' => 'Report on a listing', 'cartera' => 'Value one of our properties', 'zona' => 'Report on an area', 'particulares' => 'Look for private sellers', 'diaria' => 'Schedule the automatic search'],
         'explicacion' => [
             'anuncio' => 'Who advertises the property, on which portals, since when and its price cuts. With the valuation, also its market price and ten similar properties.',
             'cartera' => 'Market price of one of our properties and the ten most similar ones within a kilometre.',
             'zona' => 'Price per square metre over the last twelve months, how prices spread and how long properties take to sell or rent.',
             'particulares' => 'Brings the private listings published since the last search. The price depends on how many there are and never goes over the maximum shown.',
-            'diaria' => 'Every morning at 7:30 it will bring the new private listings, without asking again, until you turn it off. It stops by itself at the monthly limit.',
+            'diaria' => 'On the days you choose, at 7:30, it will bring the listings new since the last search and tell the people chosen. If one falls on a holiday, it searches the next working day. It does not ask again until you turn it off and stops by itself at the monthly limit.',
         ],
     ],
 
@@ -57,13 +57,23 @@ return [
         'vacio' => 'No private sellers yet', 'vacio_ayuda' => 'An administrator has to add a zone and search in it.',
     ],
 
+    'diario' => [
+        'titulo' => 'New private sellers', 'asunto' => '{1} :n new private seller to call|[2,*] :n new private sellers to call', 'nuevos' => '{0} No listing is left|{1} :n new listing|[2,*] :n new listings', 'nada' => 'No new private sellers today',
+        'abrir_pdf' => 'Open the report (PDF)', 'abrir_lista' => 'Go to the list', 'telefonos' => 'The phones are in the report, inside the panel: it asks you to sign in.', 'whatsapp' => 'PDF report (it asks you to sign in to the panel): :url',
+        'dormitorios' => ':n beds', 'mas' => 'And :n more in the report.', 'sin_zona' => 'Other zones', 'pie' => 'Internal document with personal data: do not forward it. CASAFARI data.',
+        'tarea' => 'Task: call the new private sellers', 'tarea_ayuda' => 'It goes away by itself once every call is logged.', 'anuncios' => 'Listings', 'por_llamar' => 'To call', 'hecha' => 'Mark as done', 'hecha_ayuda' => 'It leaves the dashboard of everyone who is told. The listings not called yet stay in the list of private sellers.',
+    ],
+
     'zonas' => [
-        'menu' => 'Zones', 'titulo' => 'Zones where we look for private sellers', 'ayuda' => 'Adding a zone is free. Searching in it is not: you will see the price first.',
-        'nueva' => 'Add zone', 'nueva_ayuda' => 'Adding the zone is free. Then you decide whether to search now or every day.', 'creada' => 'Zone added', 'repetida' => 'That zone is already on the list',
+        'menu' => 'Zones', 'titulo' => 'Zones where we look for private sellers', 'ayuda' => 'A single search in a town measures how many private listings come out a day and what it would cost a month. With that you decide how often to search. Choosing towns is free; you will see the price before searching.',
+        'elegir' => 'Choose towns', 'elegir_ayuda' => 'Tick the municipalities of the Comunitat Valenciana where you want to search. Ticking them spends nothing: then you decide, town by town, whether to search only once or how often. A whole province is a single query: if you schedule it, do not schedule its towns as well or you will pay twice.', 'ciudades' => 'Towns or province', 'provincias' => 'Whole province', 'provincia' => 'Province of :nombre', 'operacion_nuevas' => 'Operation of the ones you add', 'guardadas' => 'Towns saved',
+        'volumen' => 'New listings a day', 'sin_medir' => 'Not measured', 'coste_mes' => 'Cost a month', 'desde' => 'from', 'a_mano' => 'Choose the place by hand', 'ninguna_encendida' => 'None is scheduled now.', 'total' => '{1} :n town scheduled: about :precio a month.|[2,*] :n towns scheduled: about :precio a month.',
         'lugar' => 'Place', 'lugar_ayuda' => 'Type at least three letters: town, district or neighbourhood. The free plan allows ten places a day.', 'venta_y_alquiler' => 'Sale and rent',
-        'dias_atras' => 'Days back in the first search', 'diaria' => 'Daily search', 'encendida' => 'On', 'apagada' => 'Off', 'encender' => 'Turn daily on', 'apagar' => 'Turn daily off', 'diaria_activada' => 'Daily search on: every morning at 7:30',
+        'dias_atras' => 'Days back in the first search', 'diaria' => 'Frequency', 'apagada' => 'Off', 'encender' => 'Schedule', 'cambiar' => 'Frequency', 'apagar' => 'Turn off', 'diaria_activada' => 'Search scheduled at 7:30',
+        'dias' => 'Days it searches', 'dias_ayuda' => 'All five is every working day; only one, once a week. Each search starts where the last one ended.', 'cada_dia' => 'Every working day', 'semanal' => 'Once a week: :dia', 'si_semanal' => ':frecuencia. Once a week: :euros',
+        'avisos' => 'Who gets the notices', 'personas' => 'People', 'avisos_guardados' => 'Notices saved', 'avisan' => 'Notices to: :personas.', 'avisos_ayuda' => 'Each person gets the e-mail, the WhatsApp with the report and the task on their dashboard. If you choose several, they share the task: when one marks it as done, it goes away for all.',
         'ultima' => 'Last search', 'buscar' => 'Search now', 'quitar' => 'Remove', 'quitar_ayuda' => 'This zone will no longer be searched. The private sellers already found stay.', 'vacio' => 'No zones',
-        'resultado' => ':nuevos new listings; :repetidos were already here.', 'resultado_parcial' => ':nuevos new listings; :repetidos were already here. There were more and it stopped at the maximum cost: use smaller zones so as not to miss any.',
+        'resultado' => ':nuevos new listings; :repetidos were already here.', 'resultado_parcial' => ':nuevos new listings; :repetidos were already here. There were more and it stopped at the maximum cost: those were not brought.',
     ],
 
     'informes' => [
@@ -92,7 +102,7 @@ return [
         ],
         'precios_titulo' => 'What each run costs', 'precios_nota' => 'Only administrators run them, with two confirmations. 1 token = €0.04, before VAT.',
         'precios' => ['anuncio' => 'Report on a listing', 'anuncio_valoracion' => 'Report on a listing with valuation', 'cartera' => 'Value one of our properties', 'zona' => 'Report on an area', 'particulares' => 'Look for private sellers in a zone'],
-        'movimientos' => 'Every charge', 'fecha' => 'Date', 'operacion' => 'Query', 'quien' => 'Who', 'coste' => 'Cost', 'resultado' => 'Result', 'correcta' => 'Done', 'automatica' => 'Daily search', 'fuera' => 'Outside the panel', 'periodo' => 'Period', 'vacio' => 'Nothing has been spent yet',
+        'movimientos' => 'Every charge', 'fecha' => 'Date', 'operacion' => 'Query', 'quien' => 'Who', 'coste' => 'Cost', 'resultado' => 'Result', 'correcta' => 'Done', 'automatica' => 'Automatic search', 'fuera' => 'Outside the panel', 'periodo' => 'Period', 'vacio' => 'Nothing has been spent yet',
         'operaciones' => ['particulares' => 'Page of private sellers', 'comparables' => 'Valuation with similar ones', 'resolver' => 'Find the property of a listing', 'inmueble' => 'Property record', 'evolucion' => 'Price trend', 'precios' => 'Price spread', 'tiempos' => 'Time on the market', 'fuera_del_panel' => 'Spent from Claude or the console'],
     ],
 
@@ -107,7 +117,7 @@ return [
     ],
 
     'errores' => [
-        'sin_clave' => 'The CASAFARI key is missing.', 'solo_administradores' => 'Only an administrator can run paid queries.', 'limite' => 'Not done: it would go over the monthly limit of :limite (:gastado so far). It is set in Service providers.',
+        'ciudad' => 'We could not find «:ciudad» in CASAFARI with certainty. Press the three dots of its row and «Choose the place by hand». Nothing was spent.', 'sin_clave' => 'The CASAFARI key is missing.', 'solo_administradores' => 'Only an administrator can run paid queries.', 'limite' => 'Not done: it would go over the monthly limit of :limite (:gastado so far). It is set in Service providers.',
         'sin_respuesta' => 'CASAFARI did not answer. It is not repeated by itself so as not to pay twice: look in «Spending» before running it again.', 'otro' => 'CASAFARI refused the query (:codigo). :detalle',
         'enlace' => 'That link is not the address of a listing.', 'anuncio_no_encontrado' => 'CASAFARI does not know that listing. Try the link of the same property on another portal.', 'sin_valoracion' => 'the listing gives no location or that type of property cannot be compared.',
         'tipo_no_comparable' => 'That type of property cannot be compared in CASAFARI.', 'sin_ubicacion' => 'That property has no place on the map. Correct its address and try again.', 'sin_superficie' => 'The property\'s area is missing.',
