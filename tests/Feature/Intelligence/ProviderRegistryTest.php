@@ -13,6 +13,7 @@ use App\Models\ProviderSetting;
 use App\Models\ProviderSettingEvent;
 use App\Models\User;
 use App\Support\ProviderSettings;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use Liberu\Foundation\Organizations\Models\Team;
@@ -155,10 +156,10 @@ it('refuses a paid provider over its monthly limit and never falls silently to a
     expect($this->registry->query(ListingSource::class, $this->query, $this->team->id, $colleague)->used)->toBe(['clarto', 'idealista', 'api_futura']);
 });
 
-it('has no Lystos or CASAFARI tab and tests idealista/data through the registry', function () {
+it('has no Lystos tab and tests idealista/data through the registry', function () {
     app()->instance(ProviderRegistry::class, $this->registry);
 
-    expect(ProviderSettings::FIELDS)->not->toHaveKey('lystos')->not->toHaveKey('casafari')->toHaveKeys(['idealista_data', 'inteligencia'])
+    expect(ProviderSettings::FIELDS)->not->toHaveKey('lystos')->toHaveKeys(['idealista_data', 'casafari', 'inteligencia'])
         ->and(ProviderSettings::INTELLIGENCE_TABS)->toBe(['idealista_data' => 'idealista'])
         ->and(config('inteligencia'))->not->toHaveKey('lystos')->not->toHaveKey('casafari')
         ->and(ProviderSettings::test('idealista_data', 'prueba@clarto.test'))->toBe(['ok' => true, 'lines' => ['idealista ok (http)']])
@@ -166,7 +167,28 @@ it('has no Lystos or CASAFARI tab and tests idealista/data through the registry'
         ->and(ProviderSettings::fields('idealista_data')['api_key']['type'])->toBe('secret');
     config(['inteligencia.idealista.modo' => 'off']);
     expect(ProviderSettings::test('idealista_data', 'prueba@clarto.test')['lines'])->toBe([__('inteligencia.registro.apagado')])
-        ->and(__('proveedores.pestanas'))->not->toHaveKey('lystos')->not->toHaveKey('casafari');
+        ->and(__('proveedores.pestanas'))->not->toHaveKey('lystos');
+});
+
+it('keeps the CASAFARI key encrypted and checks it without spending tokens', function () {
+    Http::preventStrayRequests();
+    Http::fake(['platform.casafari.com/v1/account' => Http::sequence()
+        ->push(['account_id' => 'a', 'plan' => ['label' => 'Free'], 'standing' => 'ok', 'can_call' => true])
+        ->push(['account_id' => 'a', 'plan' => ['label' => 'Free'], 'standing' => 'ok', 'can_call' => false, 'blocked_reason' => 'no_tokens'])
+        ->push(['status' => 401, 'code' => 'invalid_credential', 'detail' => 'Unknown key cf_sk_prueba_4321'], 401)]);
+
+    expect(ProviderSettings::test('casafari', null))->toBe(['ok' => false, 'lines' => [__('proveedores.prueba.casafari_sin_clave')]]);
+    Http::assertNothingSent();
+
+    ProviderSettings::save('casafari', ['key' => 'cf_sk_prueba_4321'], 'prueba@clarto.test');
+    $refused = null;
+    expect(ProviderSetting::query()->where('key', 'services.casafari.key')->first()->getRawOriginal('value'))->not->toContain('cf_sk_prueba')
+        ->and(ProviderSettings::formState()['casafari']['key'])->toBeNull()
+        ->and(ProviderSettings::test('casafari', null))->toBe(['ok' => true, 'lines' => [__('proveedores.prueba.casafari_ok', ['plan' => 'Free'])]])
+        ->and(ProviderSettings::test('casafari', null))->toBe(['ok' => false, 'lines' => [__('proveedores.prueba.casafari_bloqueada', ['motivo' => 'no_tokens'])]])
+        ->and($refused = ProviderSettings::test('casafari', null))->toMatchArray(['ok' => false])
+        ->and(implode(' ', $refused['lines']))->not->toContain('cf_sk_prueba');
+    Http::assertSent(fn ($request): bool => $request->hasHeader('Authorization', 'Bearer cf_sk_prueba_4321') && ! str_contains($request->url(), 'cf_sk'));
 });
 
 it('saves the provider keys encrypted and never shows them', function () {

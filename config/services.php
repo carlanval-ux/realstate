@@ -53,6 +53,11 @@ return [
         'key' => env('GOOGLE_PLACES_KEY'),
     ],
 
+    // CASAFARI platform API (comparables, listings and area prices), a key from its console. Every data call costs tokens.
+    'casafari' => [
+        'key' => env('CASAFARI_API_KEY'),
+    ],
+
     // Not a Socialite provider — Telegram's Login Widget signs its own
     // redirect payload with the bot token instead of an OAuth handshake.
     // Verified in identity-socialstream's TelegramAuthController.
