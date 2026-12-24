@@ -10,6 +10,7 @@ use App\Casafari\Models\Lead;
 use App\Filament\Intelligence\StudyReport;
 use App\Intelligence\Documents\Canvas;
 use App\Intelligence\IntelligenceAccess;
+use App\Models\Communication;
 use App\Models\User;
 use App\Owners\Responsible;
 use App\Valuations\BrandPdf;
@@ -21,18 +22,26 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
 
 /**
  * What the morning's searches brought, for whoever is chosen in «Zonas»: e-mail, WhatsApp with the link of the PDF, panel
  * notice and a task on the dashboard.
  *
- * Owners' names and phones never leave the panel: the e-mail and the WhatsApp carry none, and the PDF is drawn when
- * someone with a session opens it. So whoever objects or expires is no longer in it either.
+ * The search goes early and the notice at ten, so there is time to look at what came. The e-mail and the WhatsApp carry
+ * no owner's name or phone, only a signed link to the PDF that opens without a session for a few days (owner,
+ * 25/12/2026). The PDF is drawn when it is opened, so whoever objects or expires is no longer in it.
  */
 final class DailyReport
 {
     /** Adverts listed in the e-mail; the PDF has them all. */
     private const IN_EMAIL = 30;
+
+    /** Hour of Madrid from which the notices of the morning's search go out. */
+    public const SEND_AT = 10;
+
+    /** Days the link of the e-mail and the WhatsApp opens the PDF without a session. */
+    public const LINK_DAYS = 7;
 
     /** @param list<array{0: string, 1: string}> $zones each place searched today and what came of it */
     public static function make(int|string $teamId, array $zones): ?Daily
@@ -51,11 +60,29 @@ final class DailyReport
 
             return $daily;
         });
-        foreach ($users as $user) {
-            self::notify($user, $daily, $zones);
+        if ($daily === null) {
+            foreach ($users as $user) {
+                self::nothingNew($user, $zones);
+            }
         }
 
         return $daily;
+    }
+
+    /** From ten on, the notices of the searches not told yet: each one once, even if two runs meet. */
+    public static function sendPending(): void
+    {
+        if (now()->timezone('Europe/Madrid')->hour < self::SEND_AT) {
+            return;
+        }
+        foreach (Daily::query()->whereNull('enviado_en')->orderBy('id')->get() as $daily) {
+            if (Daily::query()->whereKey($daily->getKey())->whereNull('enviado_en')->update(['enviado_en' => now()]) === 0) {
+                continue;
+            }
+            foreach (self::recipients($daily->team_id) as $user) {
+                self::notify($user, $daily);
+            }
+        }
     }
 
     /** @return array<int, string> id => name of who can be told: the staff that may see the private sellers */
@@ -83,6 +110,12 @@ final class DailyReport
     public static function url(Daily $daily): string
     {
         return route('filament.admin.casafari.diario', ['tenant' => $daily->team_id, 'daily' => $daily->getKey()]);
+    }
+
+    /** The PDF without a session, for the e-mail and the WhatsApp: signed, and only for a few days. */
+    public static function link(Daily $daily): string
+    {
+        return URL::temporarySignedRoute('casafari.informe', now()->addDays(self::LINK_DAYS), ['daily' => $daily->getKey()]);
     }
 
     /** @return Collection<int, Lead> */
@@ -148,24 +181,38 @@ final class DailyReport
     }
 
     /** @param list<array{0: string, 1: string}> $zones */
-    private static function notify(User $user, ?Daily $daily, array $zones): void
+    private static function summary(array $zones): string
     {
-        $summary = implode("\n", array_map(fn (array $z): string => $z[0].': '.$z[1], $zones));
-        if ($daily === null) {   // nothing to call about: only the bell, with why
-            rescue(fn () => Notification::make()->info()->title(__('casafari.diario.nada'))->body(nl2br(e($summary)))->sendToDatabase($user), report: true);
+        return implode("\n", array_map(fn (array $z): string => $z[0].': '.$z[1], $zones));
+    }
 
-            return;
-        }
-        $url = self::url($daily);
+    /**
+     * Nothing to call about: only the bell, with why.
+     *
+     * @param  list<array{0: string, 1: string}>  $zones
+     */
+    private static function nothingNew(User $user, array $zones): void
+    {
+        rescue(fn () => Notification::make()->info()->title(__('casafari.diario.nada'))->body(nl2br(e(self::summary($zones))))->sendToDatabase($user), report: true);
+    }
+
+    private static function notify(User $user, Daily $daily): void
+    {
+        $summary = self::summary($daily->zonas);
+        $link = self::link($daily);
         $title = trans_choice('casafari.diario.asunto', $daily->nuevos, ['n' => $daily->nuevos]);
 
         rescue(fn () => Notification::make()->success()->icon('heroicon-o-phone-arrow-up-right')->title($title)->body(nl2br(e($summary)))
-            ->actions([Action::make('abrir')->label(__('casafari.diario.abrir_pdf'))->url($url, true)])->sendToDatabase($user), report: true);
+            ->actions([Action::make('abrir')->label(__('casafari.diario.abrir_pdf'))->url(self::url($daily), true)])->sendToDatabase($user), report: true);
         if (filter_var($user->email, FILTER_VALIDATE_EMAIL)) {
-            $data = ['title' => $title, 'daily' => $daily, 'url' => $url, 'leads' => self::leads($daily)->take(self::IN_EMAIL), 'web' => ReportData::WEB];
+            $data = ['title' => $title, 'daily' => $daily, 'url' => $link, 'leads' => self::leads($daily)->take(self::IN_EMAIL), 'web' => ReportData::WEB];
             rescue(fn () => Mail::send(['html' => 'casafari::diario'], $data, fn ($m) => $m->to($user->email)->subject($title)), report: true);
         }
-        $refusal = Responsible::whatsApp($daily->team_id, $user, $title."\n".$summary."\n\n".__('casafari.diario.whatsapp', ['url' => $url]), 'casafari-diario-'.$daily->getKey().'-'.$user->getKey());
+        $key = 'casafari-diario-'.$daily->getKey().'-'.$user->getKey();
+        $text = $title."\n".$summary."\n\n".__('casafari.diario.whatsapp', ['url' => $link, 'dias' => self::LINK_DAYS]);
+        $refusal = Responsible::whatsApp($daily->team_id, $user, $text, $key);
+        // The register, which more people read, keeps the link of the panel, never the signed one.
+        Communication::query()->where('idempotency_key', $key)->update(['body' => str_replace($link, self::url($daily), $text)]);
         if ($refusal !== null) {
             Log::warning('CASAFARI: daily WhatsApp not sent', ['daily' => $daily->getKey(), 'user' => $user->getKey(), 'motivo' => $refusal]);
         }

@@ -73,6 +73,9 @@ La primera mañana lee tres días atrás y cuesta 8,00 € como mucho. Tras la p
 * **Búsqueda**: `App\Casafari\PrivateSellers`, a las 7:30 los días elegidos, solo laborables. Lee los días completos desde la última
   vez, cuatro páginas como mucho. El avance se guarda tras cada página: lo que no cabe o falla se pide en la siguiente
   (`hueco_desde`, `hueco_hasta`) y lo pagado no se repite. Tres fallos seguidos la apagan y avisan.
+* **Avisos**: `App\Casafari\DailyReport::sendPending`, desde las 10:00 y una sola vez por informe (`enviado_en`). El correo y el
+  WhatsApp llevan un enlace firmado al PDF (`/particulares/{id}.pdf`) que se abre sin sesión 7 días (`LINK_DAYS`); caducado o
+  alterado, lleva al del panel. El PDF se dibuja al abrirlo: quien se opone ya no sale. Si no hay nada nuevo, solo la campana.
 * **Sin pagar dos veces**: `App\Casafari\Territory` sabe qué municipios hay en cada comarca y rechaza una búsqueda o una alerta que
   se solape con otra activa. Solo conoce las comarcas de la tabla anterior: con otras, no detecta el solape.
 * **Repetidos**: el mismo anuncio no se guarda dos veces. El mismo inmueble en otro portal se marca como repetido.

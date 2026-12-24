@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CasafariDailyController;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +34,11 @@ Route::livewire('/wishlist', WishlistManager::class)
     ->name('wishlist');
 Route::view('/about', 'about')->name('about');
 Route::view('/services', 'services')->name('services');
+// CASAFARI's daily report, by the signed link of its e-mail and WhatsApp.
+Route::get('/particulares/{daily}.pdf', [CasafariDailyController::class, 'link'])
+    ->whereNumber('daily')
+    ->middleware('throttle:60,1')
+    ->name('casafari.informe');
 Route::view('/terms-and-conditions', 'terms-and-conditions')->name('terms');
 Route::view('/privacy', 'privacy-policy')->name('privacy');
 

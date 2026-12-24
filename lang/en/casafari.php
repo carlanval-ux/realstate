@@ -34,7 +34,7 @@ return [
             'cartera' => 'Market price of one of our properties and the ten most similar ones within a kilometre.',
             'zona' => 'Price per square metre over the last twelve months, how prices spread and how long properties take to sell or rent.',
             'particulares' => 'Brings the private listings published since the last search. The price depends on how many there are and never goes over the maximum shown.',
-            'diaria' => 'On the days you choose, at 7:30, it will bring the listings new since the last search and tell the people chosen. If one falls on a holiday, it searches the next working day. It does not ask again until you turn it off and stops by itself at the monthly limit.',
+            'diaria' => 'On the days you choose, at 7:30, it will bring the listings new since the last search; at 10:00 it tells the people chosen by e-mail and WhatsApp. If one falls on a holiday, it searches the next working day. It does not ask again until you turn it off and stops by itself at the monthly limit.',
         ],
     ],
 
@@ -64,7 +64,7 @@ return [
 
     'diario' => [
         'titulo' => 'New private sellers', 'asunto' => '{1} :n new private seller to call|[2,*] :n new private sellers to call', 'nuevos' => '{0} No listing is left|{1} :n new listing|[2,*] :n new listings', 'nada' => 'No new private sellers today',
-        'abrir_pdf' => 'Open the report (PDF)', 'abrir_lista' => 'Go to the list', 'telefonos' => 'The phones are in the report, inside the panel: it asks you to sign in.', 'whatsapp' => 'PDF report (it asks you to sign in to the panel): :url',
+        'abrir_pdf' => 'Open the report (PDF)', 'abrir_lista' => 'Go to the list', 'telefonos' => 'The phones are in the report. It opens without signing in for :dias days: do not forward it, it holds private sellers’ data.', 'whatsapp' => "PDF report, with the phones: :url\n\nThe link works for :dias days. Do not forward it: it holds private sellers’ data.",
         'dormitorios' => ':n beds', 'mas' => 'And :n more in the report.', 'sin_zona' => 'Other zones', 'pie' => 'Internal document with personal data: do not forward it. CASAFARI data.',
         'tarea' => 'Task: call the new private sellers', 'tarea_ayuda' => 'It goes away by itself once every call is logged. The ones you leave for another day come back that day.', 'anuncios' => 'Listings', 'por_llamar' => 'To call', 'hecha' => 'Mark as done', 'hecha_ayuda' => 'It leaves the dashboard of everyone who is told. The listings not called yet stay in the list of private sellers.',
     ],
