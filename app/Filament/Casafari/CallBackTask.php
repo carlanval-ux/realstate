@@ -63,6 +63,6 @@ final class CallBackTask extends TableWidget
             ])
             ->filters(self::leadFilters())->filtersFormColumns(2)->deferFilters(false)
             ->filtersTriggerAction(fn (Action $action): Action => $action->button()->label($t('filtros')))
-            ->recordActions([self::logCall()])->toolbarActions([self::discardMany()[0]]);
+            ->recordActions([self::logCall()])->toolbarActions(array_slice(self::manyAtOnce(), 0, 2));
     }
 }

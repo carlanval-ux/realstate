@@ -492,10 +492,15 @@ it('discards at once whoever the filters show, without touching appointments, an
     expect([$one->refresh()->estado, $one->motivo, $one->volver_en, $one->contactado_en, $two->refresh()->estado])->toBe(['descartado', 'zona', null, null, 'cita'])
         ->and(CallBackTask::query()->exists())->toBeFalse();
 
-    Livewire::test(PrivateSellersPage::class)->selectTableRecords([$one->id, $two->id])->callAction(TestAction::make('recuperar')->table()->bulk());
+    Livewire::test(PrivateSellersPage::class)->assertCanSeeTableRecords([$two])->assertCanNotSeeTableRecords([$one])   // out of sight until asked for
+        ->filterTable('motivo', ['zona'])->assertCanSeeTableRecords([$one])->removeTableFilters()
+        ->filterTable('estado', ['descartado', 'cita'])->selectTableRecords([$one->id, $two->id])->callAction(TestAction::make('recuperar')->table()->bulk());
     expect([$one->refresh()->estado, $one->motivo, $two->refresh()->estado])->toBe(['nuevo', null, 'cita']);
 
     $one->forceFill(['estado' => 'contactado', 'volver_en' => now()->toDateString()])->save();
     Livewire::test(CallBackTask::class)->selectTableRecords([$one->id])->callAction(TestAction::make('descartar')->table()->bulk(), ['motivo' => 'precio']);
     expect($one->refresh()->motivo)->toBe('precio');
+
+    Livewire::test(PrivateSellersPage::class)->selectTableRecords([$one->id, $two->id])->callAction(TestAction::make('asignar_varios')->table()->bulk(), ['asignado_id' => $this->sales->id]);
+    expect(Lead::query()->where('asignado_id', $this->sales->id)->count())->toBe(2);
 });

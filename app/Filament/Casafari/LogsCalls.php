@@ -61,29 +61,33 @@ trait LogsCalls
             SelectFilter::make('operacion')->label($t('operacion'))->options(['sale' => __('casafari.operaciones.sale'), 'rent' => __('casafari.operaciones.rent')]),
             SelectFilter::make('ciudad')->label($t('ciudad'))->multiple()->searchable()
                 ->options(fn (): array => Lead::query()->where('team_id', Filament::getTenant()?->getKey())->whereNotNull('ciudad')->distinct()->orderBy('ciudad')->pluck('ciudad', 'ciudad')->all()),
-            Filter::make('precio')->columns(2)->columnSpan(2)->query($range('precio'))->indicateUsing($shown($t('precio'), fn (mixed $n): string => StudyReport::euros((float) $n)))
+            Filter::make('precio')->columns(2)->columnSpan(['default' => 2])->query($range('precio'))->indicateUsing($shown($t('precio'), fn (mixed $n): string => StudyReport::euros((float) $n)))
                 ->schema([
                     TextInput::make('desde')->label($t('precio').' '.mb_strtolower($t('desde')))->numeric()->minValue(0)->suffix('€')->live(debounce: 700),
                     TextInput::make('hasta')->label($t('precio').' '.mb_strtolower($t('hasta')))->numeric()->minValue(0)->suffix('€')->live(debounce: 700),
                 ]),
-            Filter::make('publicado')->columns(2)->columnSpan(2)->query($range('visto_en'))->indicateUsing($shown($t('visto'), fn (string $day): string => Carbon::parse($day)->format('d/m/Y')))
+            Filter::make('publicado')->columns(2)->columnSpan(['default' => 2])->query($range('visto_en'))->indicateUsing($shown($t('visto'), fn (string $day): string => Carbon::parse($day)->format('d/m/Y')))
                 ->schema([DatePicker::make('desde')->label($t('visto').' '.mb_strtolower($t('desde'))), DatePicker::make('hasta')->label($t('visto').' '.mb_strtolower($t('hasta')))]),
         ];
     }
 
     /**
-     * Whoever is ticked (or everyone the filters show), discarded at once without having been called, and back again.
+     * For whoever is ticked, or everyone the filters show: hand them to someone, discard them without a call, and back.
      * Appointments and signed ones are never touched; «no quiere agencia» is only for whoever was spoken to.
      *
      * @return list<BulkAction>
      */
-    private static function discardMany(): array
+    private static function manyAtOnce(): array
     {
         $t = fn (string $key, array $r = []): string => __('casafari.particulares.'.$key, $r);
         $done = fn (string $key, int $n, int $of): Notification => Notification::make()->success()->title(trans_choice('casafari.particulares.'.$key, $n, ['n' => $n]))
             ->body($n < $of ? $t('masivo_resto') : null)->send();
 
         return [
+            BulkAction::make('asignar_varios')->label($t('asignar'))->icon('heroicon-m-user-plus')
+                ->schema([Select::make('asignado_id')->label($t('asignado'))->options(self::staff(...))->required()])
+                ->action(fn (Collection $records, array $data) => $done('asignados', Lead::query()->whereKey($records->modelKeys())->update(['asignado_id' => $data['asignado_id']]), $records->count()))
+                ->deselectRecordsAfterCompletion(),
             BulkAction::make('descartar')->label($t('descartar'))->icon('heroicon-m-archive-box-x-mark')->color('danger')->modalDescription($t('descartar_ayuda'))
                 ->schema([Select::make('motivo')->label($t('motivo'))->options(array_diff_key(self::reasons(), ['no_quiere' => true]))->default('zona')->required()])
                 ->action(fn (Collection $records, array $data) => $done('descartados', Lead::query()->whereKey($records->modelKeys())->whereIn('estado', ['nuevo', ...Lead::OPEN])

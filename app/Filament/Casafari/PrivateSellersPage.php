@@ -122,7 +122,12 @@ final class PrivateSellersPage extends Page implements HasTable
             ])
             ->filters([
                 ...self::leadFilters(),
-                SelectFilter::make('estado')->label($t('estado'))->multiple()->options($states),
+                SelectFilter::make('estado')->label($t('estado'))->multiple()->options($states)->placeholder($t('sin_descartados'))
+                    ->query(fn (Builder $query, array $data): Builder => match (true) {
+                        filled($data['values'] ?? null) => $query->whereIn('estado', $data['values']),
+                        filled($this->getTableFilterState('motivo')['values'] ?? null) => $query,
+                        default => $query->where('estado', '!=', 'descartado'),
+                    }),
                 SelectFilter::make('motivo')->label($t('motivo'))->multiple()->options(self::reasons()),
                 Filter::make('volver')->label($t('volver_filtro'))->query(fn (Builder $query) => $query->whereNotNull('volver_en')),
                 SelectFilter::make('asignado_id')->label($t('asignado'))->options($staff),
@@ -146,7 +151,7 @@ final class PrivateSellersPage extends Page implements HasTable
                         }),
                 ]),
             ])
-            ->toolbarActions(self::discardMany())
+            ->toolbarActions(self::manyAtOnce())
             ->emptyStateHeading($t('vacio'))->emptyStateDescription($t('vacio_ayuda'))
             ->defaultSort(fn (Builder $query) => $query->orderByDesc('visto_en')->orderByDesc('id'));
     }
