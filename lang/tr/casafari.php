@@ -4,6 +4,7 @@
 return [
     'sin_clave' => ['titulo' => 'CASAFARI anahtarı eksik', 'texto' => 'Anahtar olmadan sorgu yapılamaz.', 'enlace' => 'Hizmet sağlayıcılarında ekle'],
     'operaciones' => ['sale' => 'Satılık', 'rent' => 'Kiralık'],
+    'lugares' => ['region' => 'Bölge', 'province' => 'İl', 'city' => 'Belediye', 'district' => 'İlçe', 'neighbourhood' => 'Mahalle', 'development' => 'Site'],
     'grupos' => ['vivienda' => 'Daireler', 'casa' => 'Müstakil evler', 'local' => 'Dükkân ve ofisler'],
     'tipos' => ['apartment' => 'Daire', 'studio' => 'Stüdyo', 'duplex' => 'Dubleks', 'penthouse' => 'Çatı katı', 'house' => 'Ev', 'townhouse' => 'Sıra ev', 'villa' => 'Villa', 'chalet' => 'Müstakil ev', 'country_house' => 'Kır evi', 'bungalow' => 'Bungalov', 'country_estate' => 'Çiftlik', 'retail' => 'Dükkân', 'office' => 'Ofis', 'other_commercial' => 'Ticari alan', 'otro' => 'Gayrimenkul'],
     'estados' => ['nuevo' => 'Yeni', 'no_contesta' => 'Cevap yok', 'contactado' => 'Görüşüldü', 'cita' => 'Randevu', 'captado' => 'Kazanıldı', 'descartado' => 'Elendi'],

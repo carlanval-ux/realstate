@@ -4,6 +4,7 @@
 return [
     'sin_clave' => ['titulo' => 'Falta la clave de CASAFARI', 'texto' => 'Sin ella no se puede consultar nada.', 'enlace' => 'Ponerla en Proveedores de servicios'],
     'operaciones' => ['sale' => 'Venta', 'rent' => 'Alquiler'],
+    'lugares' => ['region' => 'Comunidad', 'province' => 'Provincia', 'city' => 'Municipio', 'district' => 'Distrito', 'neighbourhood' => 'Barrio', 'development' => 'Urbanización'],
     'grupos' => ['vivienda' => 'Pisos', 'casa' => 'Casas y chalets', 'local' => 'Locales y oficinas'],
     'tipos' => ['apartment' => 'Piso', 'studio' => 'Estudio', 'duplex' => 'Dúplex', 'penthouse' => 'Ático', 'house' => 'Casa', 'townhouse' => 'Adosado', 'villa' => 'Villa', 'chalet' => 'Chalet', 'country_house' => 'Casa de campo', 'bungalow' => 'Bungaló', 'country_estate' => 'Finca', 'retail' => 'Local', 'office' => 'Oficina', 'other_commercial' => 'Local', 'otro' => 'Inmueble'],
     'estados' => ['nuevo' => 'Nuevo', 'no_contesta' => 'No contesta', 'contactado' => 'Contactado', 'cita' => 'Cita', 'captado' => 'Captado', 'descartado' => 'Descartado'],

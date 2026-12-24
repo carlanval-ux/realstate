@@ -12,6 +12,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 
@@ -212,8 +213,9 @@ final class Casafari
     {
         $parents = collect($row['parents'] ?? $row['locations_structure'] ?? [])->map(fn ($p): ?string => is_array($p) ? ($p['name'] ?? null) : (is_string($p) ? $p : null))
             ->filter()->reject(fn (string $p): bool => in_array($p, ['España', 'Spain', $row['name'] ?? ''], true))->unique()->reverse()->take(2)->implode(', ');
-        $level = $row['administrative_level'] ?? $row['kind'] ?? null;
+        $kind = $row['kind'] ?? null;
+        $kind = is_string($kind) && Lang::has('casafari.lugares.'.$kind) ? __('casafari.lugares.'.$kind) : '';
 
-        return ($row['full_name'] ?? $row['name'] ?? '#'.($row['location_id'] ?? $row['id'])).($parents !== '' ? ' ('.$parents.')' : '').(is_string($level) ? ' · '.$level : '');
+        return ($row['full_name'] ?? $row['name'] ?? '#'.($row['location_id'] ?? $row['id'])).($parents !== '' ? ' ('.$parents.')' : '').($kind !== '' ? ' · '.$kind : '');
     }
 }

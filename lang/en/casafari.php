@@ -4,6 +4,7 @@
 return [
     'sin_clave' => ['titulo' => 'The CASAFARI key is missing', 'texto' => 'Nothing can be queried without it.', 'enlace' => 'Set it in Service providers'],
     'operaciones' => ['sale' => 'Sale', 'rent' => 'Rent'],
+    'lugares' => ['region' => 'Region', 'province' => 'Province', 'city' => 'Town', 'district' => 'District', 'neighbourhood' => 'Neighbourhood', 'development' => 'Development'],
     'grupos' => ['vivienda' => 'Flats', 'casa' => 'Houses', 'local' => 'Shops and offices'],
     'tipos' => ['apartment' => 'Flat', 'studio' => 'Studio', 'duplex' => 'Duplex', 'penthouse' => 'Penthouse', 'house' => 'House', 'townhouse' => 'Townhouse', 'villa' => 'Villa', 'chalet' => 'Detached house', 'country_house' => 'Country house', 'bungalow' => 'Bungalow', 'country_estate' => 'Country estate', 'retail' => 'Shop', 'office' => 'Office', 'other_commercial' => 'Commercial premises', 'otro' => 'Property'],
     'estados' => ['nuevo' => 'New', 'no_contesta' => 'No answer', 'contactado' => 'Contacted', 'cita' => 'Appointment', 'captado' => 'Won', 'descartado' => 'Discarded'],
