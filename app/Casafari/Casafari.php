@@ -93,12 +93,11 @@ final class Casafari
      */
     public static function town(string $official, string $kind = 'city'): int
     {
-        $names = explode('/', $official);
-        $keys = array_map(InHouseEstimator::placeKey(...), $names);
+        $keys = self::names($official);
         $found = [];
-        foreach (array_reverse($names) as $name) {
+        foreach (array_reverse(explode('/', $official)) as $name) {
             foreach (self::locations($name) as $id => $row) {
-                if (($row['kind'] ?? null) === $kind && in_array(InHouseEstimator::placeKey((string) ($row['name'] ?? '')), $keys, true)) {
+                if (($row['kind'] ?? null) === $kind && array_intersect(self::names((string) ($row['name'] ?? '')), $keys) !== []) {
                     $found[$id] = $row;
                 }
             }
@@ -107,6 +106,8 @@ final class Casafari
             }
         }
         $inside = array_keys(array_filter($found, fn (array $row, int $id): bool => self::inTheRegion($row) ?? self::inTheRegion(self::free('/locations/'.$id, ['lang' => 'es'])) ?? false, ARRAY_FILTER_USE_BOTH));
+        // «València» is inside «València Ciudad», which also has its outlying villages: the wider one is the municipality.
+        $inside = array_values(array_filter($inside, fn (int $id): bool => ! in_array((int) ($found[$id]['parent_id'] ?? 0), $inside, true)));
         if (count($inside) !== 1) {
             throw new CasafariException(__('casafari.errores.ciudad', ['ciudad' => $official]), 'ciudad');
         }
@@ -125,24 +126,48 @@ final class Casafari
         return Cache::remember('casafari.ciudad.'.$id, now()->addDays(180), function () use ($id): string {
             $row = self::free('/locations/'.$id, ['lang' => 'es']);
             $row = is_array($row['location'] ?? null) ? $row['location'] + $row : $row;
-            $city = collect([$row, ...(array) ($row['parents'] ?? $row['locations_structure'] ?? [])])->first(fn ($place): bool => is_array($place) && ($place['kind'] ?? null) === 'city');
-            $name = trim((string) ($city['name'] ?? ''));
-            foreach ($name === '' ? [] : Municipalities::ine() as $ine => $official) {
-                if (in_array(substr((string) $ine, 0, 2), ['03', '12', '46'], true) && in_array(InHouseEstimator::placeKey($name), array_map(InHouseEstimator::placeKey(...), explode('/', $official)), true)) {
-                    return $official;
+            // From the place itself outwards. «Puerto de Sagunto» is a town for CASAFARI and not for the INE: it keeps its name.
+            $cities = collect([$row, ...array_reverse(self::parents($row))])->filter(fn ($place): bool => is_array($place) && ($place['kind'] ?? null) === 'city')
+                ->map(fn (array $place): string => trim((string) ($place['name'] ?? '')))->filter()->values();
+            foreach ($cities as $name) {
+                foreach (Municipalities::ine() as $ine => $official) {
+                    if (in_array(substr((string) $ine, 0, 2), ['03', '12', '46'], true) && array_intersect(self::names($name), self::names($official)) !== []) {
+                        return $official;
+                    }
                 }
             }
 
-            return mb_substr($name, 0, 120);
+            return mb_substr((string) $cities->first(), 0, 120);
         });
+    }
+
+    /**
+     * The spellings of a place, to compare: CASAFARI says «Provincia de Valencia», «València Ciudad» or «Área de Canet».
+     *
+     * @return list<string>
+     */
+    private static function names(string $name): array
+    {
+        return array_map(InHouseEstimator::placeKey(...), explode('/', (string) preg_replace('/^(Provincia de|Área de|Área)\s+|\s+Ciudad$/iu', '', trim($name))));
+    }
+
+    /**
+     * What a place is in, from the country down. The search calls it «breadcrumbs»; one place asked for apart, «parents».
+     *
+     * @param  array<string, mixed>  $row
+     * @return list<mixed>
+     */
+    private static function parents(array $row): array
+    {
+        return array_values((array) ($row['parents'] ?? $row['breadcrumbs'] ?? $row['locations_structure'] ?? []));
     }
 
     /** @param array<string, mixed> $row */
     private static function inTheRegion(array $row): ?bool
     {
-        $parents = $row['parents'] ?? $row['locations_structure'] ?? null;
+        $parents = self::parents($row);
 
-        return is_array($parents) && $parents !== []
+        return $parents !== []
             ? preg_match('/Valencian|Alicante|Alacant|Castell[oó]n?\b|Val[eè]ncia/iu', json_encode($parents, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)) === 1 : null;
     }
 
@@ -285,10 +310,10 @@ final class Casafari
     /** @param array<string, mixed> $row */
     private static function describe(array $row): string
     {
-        $parents = collect($row['parents'] ?? $row['locations_structure'] ?? [])->map(fn ($p): ?string => is_array($p) ? ($p['name'] ?? null) : (is_string($p) ? $p : null))
+        $parents = collect(self::parents($row))->map(fn ($p): ?string => is_array($p) ? ($p['name'] ?? null) : (is_string($p) ? $p : null))
             ->filter()->reject(fn (string $p): bool => in_array($p, ['España', 'Spain', $row['name'] ?? ''], true))->unique()->reverse()->take(2)->implode(', ');
         $kind = $row['kind'] ?? null;
-        $kind = is_string($kind) && Lang::has('casafari.lugares.'.$kind) ? __('casafari.lugares.'.$kind) : '';
+        $kind = $kind === 'region' && is_string($row['administrative_level'] ?? null) ? $row['administrative_level'] : (is_string($kind) && Lang::has('casafari.lugares.'.$kind) ? __('casafari.lugares.'.$kind) : '');
 
         return ($row['full_name'] ?? $row['name'] ?? '#'.($row['location_id'] ?? $row['id'])).($parents !== '' ? ' ('.$parents.')' : '').($kind !== '' ? ' · '.$kind : '');
     }

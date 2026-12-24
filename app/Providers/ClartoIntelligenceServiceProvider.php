@@ -150,7 +150,7 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
             $on = fn (): bool => Casafari::configured() && ClartoModules::enabled(IntelligenceAccess::MODULE);
             $schedule->command('clarto:casafari-particulares')->dailyAt('07:30')->timezone('Europe/Madrid')->when($on)->runInBackground()->onOneServer()->withoutOverlapping(120);
             $schedule->call(fn () => Spending::watch())->name('clarto-casafari-saldo')->hourly()->when($on)->onOneServer()->withoutOverlapping();
-            $schedule->call(fn () => PrivateSellers::fillTowns())->name('clarto-casafari-ciudades')->hourlyAt(20)->when($on)->onOneServer()->withoutOverlapping();
+            $schedule->call(fn () => PrivateSellers::fillTowns(1))->name('clarto-casafari-ciudades')->hourlyAt(20)->when($on)->onOneServer()->withoutOverlapping();
             $schedule->call(fn () => PrivateSellers::purgeExpired())->name('clarto-casafari-purga')->dailyAt('03:35')->onOneServer()->withoutOverlapping();
         });
     }

@@ -63,13 +63,22 @@ function fakeCasafari(int $left = 900, string $plan = 'Free', int $pages = 1): v
                 // Burjassot, twice and without its surroundings: they are asked for apart.
                 'burjassot' => [['location_id' => 88, 'name' => 'Burjassot', 'kind' => 'city'], ['location_id' => 89, 'name' => 'Burjassot', 'kind' => 'city'], ['location_id' => 90, 'name' => 'Burjassot', 'kind' => 'district']],
                 'gilet' => [],
-                'valència' => [['location_id' => 45, 'name' => 'València', 'kind' => 'city', 'parents' => [['name' => 'Valencia']]], ['location_id' => 46, 'name' => 'Valencia', 'kind' => 'province', 'parents' => [['name' => 'Comunidad Valenciana']]]],
-                default => [['location_id' => 77, 'name' => 'Sagunto', 'kind' => 'city', 'parents' => [['name' => 'Spain'], ['name' => 'Valencia']]]],
+                // As CASAFARI really answers (24/12/2026): the city, inside its municipality, and the province.
+                'valència', 'valencia' => [['id' => 45, 'name' => 'València', 'kind' => 'city', 'parent_id' => 44, 'breadcrumbs' => [['name' => 'España'], ['name' => 'Comunidad Valenciana'], ['name' => 'València Ciudad']]],
+                    ['id' => 44, 'name' => 'València Ciudad', 'kind' => 'city', 'parent_id' => 46, 'breadcrumbs' => [['name' => 'España'], ['name' => 'Comunidad Valenciana'], ['name' => 'Provincia de Valencia']]],
+                    ['id' => 46, 'name' => 'Provincia de Valencia', 'kind' => 'province', 'parent_id' => 40, 'breadcrumbs' => [['name' => 'España'], ['name' => 'Comunidad Valenciana']]]],
+                default => [['id' => 77, 'name' => 'Sagunto', 'kind' => 'city', 'parent_id' => 70, 'breadcrumbs' => [['name' => 'España'], ['name' => 'Comunidad Valenciana'], ['name' => 'Provincia de Valencia'], ['name' => 'Camp de Morvedre']]],
+                    ['id' => 78, 'name' => 'Puerto de Sagunto', 'kind' => 'city', 'parent_id' => 70, 'breadcrumbs' => [['name' => 'España'], ['name' => 'Comunidad Valenciana'], ['name' => 'Provincia de Valencia'], ['name' => 'Camp de Morvedre']]]],
             }]);
         }
         if (str_contains($url, '/v1/locations/50')) {   // where an advert of a whole province is: a neighbourhood, and a town with another spelling
-            return Http::response(str_contains($url, '/501') ? ['location_id' => 501, 'name' => 'Centro', 'kind' => 'neighbourhood', 'parents' => [['name' => 'Burjassot', 'kind' => 'city'], ['name' => 'Valencia', 'kind' => 'province']]]
-                : ['location_id' => 502, 'name' => 'Sagunto', 'kind' => 'city', 'parents' => []]);
+            return Http::response(match (true) {
+                str_contains($url, '/501') => ['id' => 501, 'name' => 'Centro', 'kind' => 'neighbourhood', 'parents' => [['name' => 'Provincia de Valencia', 'kind' => 'province'], ['name' => 'Burjassot', 'kind' => 'city']]],
+                str_contains($url, '/503') => ['id' => 503, 'name' => 'Benifaraig', 'kind' => 'neighbourhood', 'parents' => [['name' => 'València Ciudad', 'kind' => 'city'], ['name' => 'Pobles del Nord', 'kind' => 'city']]],
+                str_contains($url, '/504') => ['id' => 504, 'name' => 'Playa Puerto de Sagunto', 'kind' => 'neighbourhood', 'parents' => [['name' => 'Camp de Morvedre', 'kind' => 'region'], ['name' => 'Puerto de Sagunto', 'kind' => 'city']]],
+                str_contains($url, '/505') => ['id' => 505, 'name' => "Área de Canet d'En Berenguer", 'kind' => 'city', 'parents' => [['name' => 'Camp de Morvedre', 'kind' => 'region']]],
+                default => ['id' => 502, 'name' => 'Sagunto', 'kind' => 'city', 'parents' => []],
+            });
         }
         if (str_contains($url, '/v1/locations/8')) {
             return Http::response(['parents' => [['name' => 'España'], ['name' => str_contains($url, '/88') ? 'Comunidad Valenciana' : 'Aragón']]]);
@@ -357,6 +366,13 @@ it('lets an administrator choose the towns, measures their volume and only spend
     $province = $zones()->where('ine', '46')->sole();
     expect($province->nombre)->toBe('Provincia de Valencia/València')->and(PrivateSellers::locate($province))->toBe(46);
     $province->delete();
+    expect(Casafari::town('València'))->toBe(44);   // the whole municipality, not only the city inside it
+
+    // A comarca is one place too, and the only one with both Sagunto and Puerto de Sagunto.
+    Livewire::test(ZonesPage::class)->mountAction('ciudades')->fillForm(['ciudades' => ['46220', '46078', '46134', '46C01']])->callMountedAction()->assertHasNoFormErrors();
+    $comarca = $zones()->where('ine', '46C01')->sole();
+    expect($comarca->nombre)->toBe('Comarca Camp de Morvedre')->and(PrivateSellers::locate($comarca))->toBe(3681491)->and(casafariPaid())->toBe(0);
+    $comarca->delete();
 
     // One search measures the town: 2 adverts in the last 7 days.
     [$sagunto, $burjassot, $gilet] = $zones()->get()->all();
@@ -461,7 +477,8 @@ it('filters and sorts who to call by operation, price, town and day, also in the
     [$one, $two] = Lead::query()->orderBy('id')->get()->all();
     expect([$one->ciudad, $two->ciudad])->toBe(['Burjassot', 'Sagunt/Sagunto']);
     PrivateSellers::fillTowns();
-    expect(Http::recorded(fn (Request $r): bool => str_contains($r->url(), '/v1/locations/50')))->toHaveCount(2);   // each place, once
+    expect(Http::recorded(fn (Request $r): bool => str_contains($r->url(), '/v1/locations/50')))->toHaveCount(2)   // each place, once
+        ->and(array_map(Casafari::cityOf(...), [503, 504, 505]))->toBe(['València', 'Puerto de Sagunto', "Canet d'En Berenguer"]);
 
     $one->forceFill(['precio' => 90000, 'visto_en' => '2027-01-10', 'estado' => 'no_contesta', 'volver_en' => '2027-01-15', 'asignado_id' => $this->admin->id])->save();
     $two->forceFill(['precio' => 700, 'operacion' => 'rent', 'visto_en' => '2027-01-14', 'estado' => 'contactado', 'volver_en' => '2027-01-14', 'asignado_id' => $this->admin->id])->save();
