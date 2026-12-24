@@ -501,6 +501,9 @@ it('discards at once whoever the filters show, without touching appointments, an
     Livewire::test(CallBackTask::class)->selectTableRecords([$one->id])->callAction(TestAction::make('descartar')->table()->bulk(), ['motivo' => 'precio']);
     expect($one->refresh()->motivo)->toBe('precio');
 
+    // Only what is in sight is touched: $one is discarded, so it is not until asked for.
     Livewire::test(PrivateSellersPage::class)->selectTableRecords([$one->id, $two->id])->callAction(TestAction::make('asignar_varios')->table()->bulk(), ['asignado_id' => $this->sales->id]);
+    expect([$one->refresh()->asignado_id, $two->refresh()->asignado_id])->toBe([$this->admin->id, $this->sales->id]);
+    Livewire::test(PrivateSellersPage::class)->filterTable('estado', ['descartado', 'cita'])->selectTableRecords([$one->id, $two->id])->callAction(TestAction::make('asignar_varios')->table()->bulk(), ['asignado_id' => $this->sales->id]);
     expect(Lead::query()->where('asignado_id', $this->sales->id)->count())->toBe(2);
 });
