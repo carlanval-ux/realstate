@@ -35,7 +35,7 @@ final class SpendingPage extends Page implements HasTable
 
     private const MCP = 'https://platform.casafari.com/mcp';
 
-    private const OPERATIONS = ['particulares', 'comparables', 'resolver', 'inmueble', 'evolucion', 'precios', 'tiempos', 'fuera_del_panel'];
+    private const OPERATIONS = ['particulares', 'comparables', 'resolver', 'inmueble', 'evolucion', 'precios', 'tiempos', 'alerta_crear', 'alerta', 'fuera_del_panel'];
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
 

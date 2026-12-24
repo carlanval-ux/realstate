@@ -81,7 +81,10 @@ final class Spending
                 return null;
             }
             $plan = (string) (data_get($account, 'plan.label') ?? data_get($account, 'plan.id') ?? '—');
-            $left = collect(['remaining', 'available', 'balance'])->map(fn (string $key): mixed => data_get($account, 'units.'.$key))->first(fn ($v): bool => is_numeric($v))
+            // Free: «remaining» is only what may be used in the current three hours, not what is left of the trial.
+            $trial = data_get($account, 'units.trial');
+            $left = is_numeric($trial['total'] ?? null) && is_numeric($trial['used'] ?? null) ? $trial['total'] - $trial['used'] + (int) data_get($account, 'units.prepaid.balance') : null;
+            $left ??= collect(['remaining', 'available', 'balance'])->map(fn (string $key): mixed => data_get($account, 'units.'.$key))->first(fn ($v): bool => is_numeric($v))
                 ?? Call::query()->whereNotNull('saldo')->latest('id')->value('saldo');
 
             return ['plan' => $plan, 'gratis' => str_contains(mb_strtolower($plan.' '.data_get($account, 'plan.id')), 'free'),
@@ -163,7 +166,12 @@ final class Spending
         if (! Cache::add("casafari.aviso.{$kind}.{$period}", true, now()->addDays(40))) {
             return;
         }
-        [$title, $body] = [__("casafari.avisos.{$kind}.titulo", $data), __("casafari.avisos.{$kind}.texto", $data)];
+        self::tellAdmins(__("casafari.avisos.{$kind}.titulo", $data), __("casafari.avisos.{$kind}.texto", $data));
+    }
+
+    /** The bell of whoever may spend, and the address chosen for the warnings. */
+    public static function tellAdmins(string $title, string $body): void
+    {
         $admins = User::query()->whereNull('disabled_at')->get()->filter(fn (User $u): bool => collect($u->allTeams())->contains(fn ($team): bool => Casafari::mayRun($u, $team->getKey())));
         foreach ($admins as $user) {
             rescue(fn () => Notification::make()->warning()->icon('heroicon-o-banknotes')->title($title)->body($body)->sendToDatabase($user), report: true);

@@ -27,7 +27,7 @@ return [
         'inteligencia/casafari/particulares' => 'CASAFARI: private sellers',
         'inteligencia/casafari/consultas' => 'CASAFARI: queries',
         'inteligencia/casafari/informes' => 'CASAFARI: reports',
-        'inteligencia/casafari/zonas' => 'CASAFARI: zones',
+        'inteligencia/casafari/zonas' => 'CASAFARI: capture',
         'inteligencia/casafari/consumo' => 'CASAFARI: spending',
         'correo-entrante' => 'Inbound mail',
         'ajustes-valoraciones' => 'Valuation settings',

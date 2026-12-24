@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Casafari;
 
+use App\Casafari\Models\Area;
 use App\Casafari\Models\Daily;
 use App\Casafari\Models\Lead;
 use App\Filament\Intelligence\StudyReport;
@@ -39,7 +40,7 @@ final class DailyReport
         $users = self::recipients($teamId);
         $caller = $users->count() === 1 ? (int) $users->first()->getKey() : null;   // with several, whoever calls takes it
         $daily = DB::transaction(function () use ($teamId, $zones, $caller): ?Daily {
-            $new = Lead::query()->where('team_id', $teamId)->where('estado', 'nuevo')->whereNull('daily_id')->pluck('id');
+            $new = Lead::query()->where('team_id', $teamId)->where('estado', 'nuevo')->whereNull('daily_id')->whereNull('duplicado_de')->pluck('id');
             if ($new->isEmpty()) {
                 return null;
             }
@@ -66,13 +67,16 @@ final class DailyReport
         return array_intersect_key($names, array_flip($users->modelKeys()));
     }
 
-    /** @return Collection<int, User> who is told and has the task: the people chosen, else the head of sales */
-    public static function recipients(int|string|null $teamId): Collection
+    /** @return Collection<int, User> who is told and has the task: the people chosen, else the head of sales; and whoever carries an area */
+    public static function recipients(int|string|null $teamId, bool $andAreas = true): Collection
     {
         $chosen = DB::table('clarto_casafari_recipients')->where('team_id', $teamId)->pluck('user_id')->all();
+        $areas = $andAreas ? Area::query()->where('team_id', $teamId)->where('activa', true)->whereNotNull('responsable_id')->pluck('responsable_id')->all() : [];
         $users = User::query()->findMany(array_intersect($chosen, array_keys(self::candidates($teamId))));
 
-        return $users->isNotEmpty() ? $users : new Collection(array_filter([Responsible::fallback($teamId)]));
+        $users = $users->isNotEmpty() ? $users : new Collection(array_filter([Responsible::fallback($teamId)]));
+
+        return $users->merge(User::query()->findMany(array_intersect($areas, array_keys(self::candidates($teamId)))));
     }
 
     /** The PDF in the panel: it asks for a session. */

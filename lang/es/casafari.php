@@ -6,7 +6,7 @@ return [
     'operaciones' => ['sale' => 'Venta', 'rent' => 'Alquiler'],
     'lugares' => ['region' => 'Comunidad', 'province' => 'Provincia', 'city' => 'Municipio', 'district' => 'Distrito', 'neighbourhood' => 'Barrio', 'development' => 'Urbanización'],
     'grupos' => ['vivienda' => 'Pisos', 'casa' => 'Casas y chalets', 'local' => 'Locales y oficinas'],
-    'tipos' => ['apartment' => 'Piso', 'studio' => 'Estudio', 'duplex' => 'Dúplex', 'penthouse' => 'Ático', 'house' => 'Casa', 'townhouse' => 'Adosado', 'villa' => 'Villa', 'chalet' => 'Chalet', 'country_house' => 'Casa de campo', 'bungalow' => 'Bungaló', 'country_estate' => 'Finca', 'retail' => 'Local', 'office' => 'Oficina', 'other_commercial' => 'Local', 'otro' => 'Inmueble'],
+    'tipos' => ['plot' => 'Terreno', 'urban_plot' => 'Solar', 'room' => 'Habitación', 'garage' => 'Garaje', 'parking' => 'Aparcamiento', 'storage' => 'Trastero', 'warehouse' => 'Nave', 'industrial' => 'Nave industrial', 'building' => 'Edificio', 'hotel' => 'Hotel', 'other' => 'Otro', 'apartment' => 'Piso', 'studio' => 'Estudio', 'duplex' => 'Dúplex', 'penthouse' => 'Ático', 'house' => 'Casa', 'townhouse' => 'Adosado', 'villa' => 'Villa', 'chalet' => 'Chalet', 'country_house' => 'Casa de campo', 'bungalow' => 'Bungaló', 'country_estate' => 'Finca', 'retail' => 'Local', 'office' => 'Oficina', 'other_commercial' => 'Local', 'otro' => 'Inmueble'],
     'estados' => ['nuevo' => 'Nuevo', 'no_contesta' => 'No contesta', 'contactado' => 'Contactado', 'cita' => 'Cita', 'captado' => 'Captado', 'descartado' => 'Descartado'],
     'motivos' => ['zona' => 'No nos interesa la zona', 'no_quiere' => 'No quiere agencia', 'vendido' => 'Ya vendido o alquilado', 'agencia' => 'Es una agencia', 'precio' => 'Precio fuera de mercado', 'no_encaja' => 'No nos encaja', 'otro' => 'Otro'],
     'situacion' => ['active' => 'Anunciado', 'inactive' => 'Retirado', 'hold' => 'En pausa', 'sold' => 'Vendido', 'rented' => 'Alquilado', 'reserved' => 'Reservado', 'none' => '—'],
@@ -26,8 +26,10 @@ return [
         'gratis_agotado' => 'Quedan :quedan tokens del plan «:plan» y no alcanzan: CASAFARI la rechazará hasta contratar el plan AI Agent (49 € al mes) o comprar tokens.',
         'aparte' => 'Quedan :quedan tokens en el plan «:plan» y no alcanzan: :aparte se pagan aparte, con tokens comprados por adelantado.',
         'saldo_desconocido' => 'Ahora no se puede leer el saldo de CASAFARI, así que no sabemos si entra en el plan.',
-        'tipos' => ['anuncio' => 'Informe de un anuncio', 'cartera' => 'Valorar un inmueble nuestro', 'zona' => 'Informe de una zona', 'particulares' => 'Buscar particulares', 'diaria' => 'Programar la búsqueda automática'],
+        'tipos' => ['corredor' => 'Activar las cinco búsquedas del corredor', 'alerta' => 'Crear una alerta', 'anuncio' => 'Informe de un anuncio', 'cartera' => 'Valorar un inmueble nuestro', 'zona' => 'Informe de una zona', 'particulares' => 'Buscar particulares', 'diaria' => 'Programar la búsqueda automática'],
         'explicacion' => [
+            'corredor' => 'Programa a la vez Camp de Morvedre y València (cada día laborable) y las tres comarcas de L’Horta (lunes, miércoles y viernes), a las 7:30. Cada una empieza donde acabó la anterior. No vuelve a preguntar hasta que la pauses y se detiene sola al llegar al tope del mes.',
+            'alerta' => 'CASAFARI empezará a avisar al panel. Se paga al crearla y por cada aviso, hasta su tope.',
             'anuncio' => 'Quién anuncia ese inmueble, en qué portales, desde cuándo y sus bajadas de precio. Con la valoración, además, el precio de mercado y diez inmuebles parecidos.',
             'cartera' => 'Precio de mercado de uno de nuestros inmuebles y los diez más parecidos a un kilómetro a la redonda.',
             'zona' => 'Precio por metro cuadrado de los últimos doce meses, reparto de precios y tiempo que tardan en venderse o alquilarse.',
@@ -68,7 +70,7 @@ return [
     ],
 
     'zonas' => [
-        'menu' => 'Zonas', 'titulo' => 'Zonas donde buscamos particulares', 'ayuda' => 'Una sola búsqueda en una ciudad mide cuántos anuncios de particulares salen al día y cuánto costaría al mes. Con eso decides con qué frecuencia buscar. Marcar ciudades no cuesta nada; antes de buscar verás el precio.',
+        'menu' => 'Captación automática', 'titulo' => 'Captación automática de particulares', 'parada_titulo' => 'CASAFARI: «:lugar» deja de buscarse', 'parada' => 'Ha fallado tres días laborables seguidos y se ha apagado sola. Motivo: :motivo', 'ayuda' => 'Una sola búsqueda en una ciudad mide cuántos anuncios de particulares salen al día y cuánto costaría al mes. Con eso decides con qué frecuencia buscar. Marcar ciudades no cuesta nada; antes de buscar verás el precio.',
         'elegir' => 'Elegir ciudades', 'elegir_ayuda' => 'Marca los municipios, comarcas o provincias de la Comunitat Valenciana donde quieres buscar. Marcarlos no gasta nada: después decides, ciudad a ciudad, si buscas una sola vez o con qué frecuencia. Una comarca o una provincia es una sola consulta y cuesta como una ciudad: si la programas, no programes además sus ciudades o pagarás dos veces. Para CASAFARI, Sagunto y Puerto de Sagunto son dos sitios distintos: la comarca Camp de Morvedre los reúne.', 'ciudades' => 'Ciudades, comarcas o provincia', 'provincias' => 'Provincia entera', 'comarcas' => 'Comarca entera', 'comarca' => 'Comarca :nombre', 'provincia' => 'Provincia de :nombre', 'operacion_nuevas' => 'Operación en las que añadas', 'guardadas' => 'Ciudades guardadas',
         'volumen' => 'Anuncios nuevos al día', 'sin_medir' => 'Sin medir', 'coste_mes' => 'Coste al mes', 'desde' => 'desde', 'a_mano' => 'Elegir el lugar a mano', 'ninguna_encendida' => 'Ahora no hay ninguna programada.', 'total' => '{1} Programada :n ciudad: unos :precio al mes.|[2,*] Programadas :n ciudades: unos :precio al mes.',
         'lugar' => 'Lugar', 'lugar_ayuda' => 'Escribe al menos tres letras: municipio, distrito o barrio. Con el plan gratuito se pueden consultar diez lugares al día.', 'venta_y_alquiler' => 'Venta y alquiler',
@@ -76,7 +78,7 @@ return [
         'dias' => 'Qué días se busca', 'dias_ayuda' => 'Los cinco es cada día laborable; uno solo, una vez por semana. Cada búsqueda empieza donde acabó la anterior.', 'cada_dia' => 'Cada día laborable', 'semanal' => 'Una vez por semana: :dia', 'si_semanal' => ':frecuencia. Una vez por semana: :euros',
         'avisos' => 'Quién recibe los avisos', 'personas' => 'Personas', 'avisos_guardados' => 'Avisos guardados', 'avisan' => 'Avisos a: :personas.', 'avisos_ayuda' => 'Cada persona recibe el correo, el WhatsApp con el informe y la tarea en su escritorio. Si eliges a varias, comparten la tarea: cuando una la marca como hecha, se quita para todas.',
         'ultima' => 'Última búsqueda', 'buscar' => 'Buscar ahora', 'quitar' => 'Quitar', 'quitar_ayuda' => 'Se deja de buscar en esta zona. Los particulares ya encontrados se quedan.', 'vacio' => 'No hay zonas',
-        'resultado' => ':nuevos anuncios nuevos; :repetidos ya estaban.', 'resultado_parcial' => ':nuevos anuncios nuevos; :repetidos ya estaban. Había más y se paró en el gasto máximo: esos no se han traído.',
+        'resultado' => ':nuevos anuncios nuevos; :repetidos ya estaban.', 'resultado_parcial' => ':nuevos anuncios nuevos; :repetidos ya estaban. Había más y se paró en el gasto máximo: el resto llega en la próxima búsqueda.',
     ],
 
     'informes' => [
@@ -106,7 +108,7 @@ return [
         'precios_titulo' => 'Qué cuesta cada ejecución', 'precios_nota' => 'Solo las lanzan los administradores, con dos confirmaciones. 1 token = 0,04 €, sin IVA.',
         'precios' => ['anuncio' => 'Informe de un anuncio', 'anuncio_valoracion' => 'Informe de un anuncio con valoración', 'cartera' => 'Valorar un inmueble nuestro', 'zona' => 'Informe de una zona', 'particulares' => 'Buscar particulares en una zona'],
         'movimientos' => 'Todos los gastos', 'fecha' => 'Fecha', 'operacion' => 'Consulta', 'quien' => 'Quién', 'coste' => 'Coste', 'resultado' => 'Resultado', 'correcta' => 'Correcta', 'automatica' => 'Búsqueda automática', 'fuera' => 'Fuera del panel', 'periodo' => 'Periodo', 'vacio' => 'Todavía no se ha gastado nada',
-        'operaciones' => ['particulares' => 'Página de particulares', 'comparables' => 'Valoración con parecidos', 'resolver' => 'Buscar el inmueble del anuncio', 'inmueble' => 'Ficha del inmueble', 'evolucion' => 'Evolución de precios', 'precios' => 'Reparto de precios', 'tiempos' => 'Tiempo en el mercado', 'fuera_del_panel' => 'Gastado desde Claude o la consola'],
+        'operaciones' => ['alerta_crear' => 'Alta de una alerta', 'alerta' => 'Aviso de una alerta', 'particulares' => 'Página de particulares', 'comparables' => 'Valoración con parecidos', 'resolver' => 'Buscar el inmueble del anuncio', 'inmueble' => 'Ficha del inmueble', 'evolucion' => 'Evolución de precios', 'precios' => 'Reparto de precios', 'tiempos' => 'Tiempo en el mercado', 'fuera_del_panel' => 'Gastado desde Claude o la consola'],
     ],
 
     'claude' => [
@@ -120,6 +122,7 @@ return [
     ],
 
     'errores' => [
+        'en_marcha' => 'Esa búsqueda ya está en marcha. Espera a que acabe.',
         'ciudad' => 'No hemos encontrado con seguridad «:ciudad» en CASAFARI. Pulsa los tres puntos de su fila y «Elegir el lugar a mano». No se ha gastado nada.', 'sin_clave' => 'Falta la clave de CASAFARI.', 'solo_administradores' => 'Solo un administrador puede lanzar consultas de pago.', 'limite' => 'No se ha hecho: pasaría del tope mensual de :limite (van :gastado). Se cambia en Proveedores de servicios.',
         'sin_respuesta' => 'CASAFARI no ha respondido. No se repite sola para no pagar dos veces: mira en «Consumo» antes de volver a lanzarla.', 'otro' => 'CASAFARI ha rechazado la consulta (:codigo). :detalle',
         'enlace' => 'Ese enlace no es la dirección de un anuncio.', 'anuncio_no_encontrado' => 'CASAFARI no conoce ese anuncio. Prueba con el enlace del mismo inmueble en otro portal.', 'sin_valoracion' => 'el anuncio no da la ubicación o el tipo de inmueble no se puede comparar.',

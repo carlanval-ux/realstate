@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Filament\Casafari;
 
+use App\Casafari\Alerts;
 use App\Casafari\Casafari;
 use App\Casafari\CasafariException;
+use App\Casafari\Models\Feed;
 use App\Casafari\Models\Zone;
 use App\Casafari\PrivateSellers;
 use App\Casafari\Reports;
 use App\Casafari\Spending;
+use App\Casafari\Territory;
 use App\Casafari\Tools;
 use App\Filament\Pages\ServiceProviders;
 use App\Intelligence\IntelligenceAccess;
@@ -20,6 +23,7 @@ use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Tables\Contracts\HasTable;
 use Illuminate\Support\HtmlString;
 use Liberu\RealEstate\Properties\Models\Property;
 
@@ -60,8 +64,8 @@ trait InCasafariMenu
             ->modalSubmitActionLabel(__('casafari.gasto.aceptar'))
             ->schema([
                 ...$fields,
-                Callout::make(fn (Get $get): string => __('casafari.gasto.coste', ['precio' => self::priceOf($kind, ['valoracion' => $get('valoracion'), 'dias' => $get('dias')])]))->info()
-                    ->description(fn (Get $get): string => Spending::coverage(self::tokensOf($kind, ['valoracion' => $get('valoracion')])[1])),
+                Callout::make(fn (Get $get): string => __('casafari.gasto.coste', ['precio' => self::priceOf($kind, ['valoracion' => $get('valoracion'), 'dias' => $get('dias'), 'tope' => $get('tope')])]))->info()
+                    ->description(fn (Get $get): string => self::coverageOf($kind, ['valoracion' => $get('valoracion')])),
             ])
             ->action(function (array $data, Action $action) use ($kind, $with): void {
                 $extra = $with !== null ? $action->evaluate($with, ['data' => $data]) : [];
@@ -75,7 +79,7 @@ trait InCasafariMenu
         return Action::make('confirmarGasto')->requiresConfirmation()->color('warning')->icon('heroicon-o-banknotes')
             ->modalHeading(__('casafari.gasto.recordatorio_titulo'))
             ->modalDescription(fn (array $arguments): string => __('casafari.gasto.recordatorio', ['precio' => self::priceOf((string) ($arguments['tipo'] ?? ''), (array) ($arguments['datos'] ?? []))])
-                .' '.Spending::coverage(self::tokensOf((string) ($arguments['tipo'] ?? ''), (array) ($arguments['datos'] ?? []))[1]))
+                .' '.self::coverageOf((string) ($arguments['tipo'] ?? ''), (array) ($arguments['datos'] ?? [])))
             ->modalSubmitActionLabel(__('casafari.gasto.confirmar'))
             ->action(function (array $arguments, Action $action): void {
                 abort_unless(self::mayRun(), 403);
@@ -88,6 +92,8 @@ trait InCasafariMenu
                 }
                 if ($url !== null) {
                     $action->redirect($url);
+                } elseif ($this instanceof HasTable) {
+                    $this->flushCachedTableRecords();
                 }
             });
     }
@@ -100,17 +106,40 @@ trait InCasafariMenu
         $zone = fn (): Zone => Zone::query()->where('team_id', $team)->findOrFail($data['zona_id'] ?? 0);
 
         if ($kind === 'particulares') {
-            Notification::make()->info()->title(PrivateSellers::run($zone(), $user))->persistent()->send();
+            $once = $zone();
+            PrivateSellers::refuseTwice($once);
+            Notification::make()->info()->title(PrivateSellers::run($once, $user))->persistent()->send();
 
             return null;
         }
         if ($kind === 'diaria') {
             $daily = $zone();
+            PrivateSellers::refuseTwice($daily);
             $days = array_values(array_intersect([1, 2, 3, 4, 5], array_map(intval(...), (array) ($data['dias'] ?? []))));
             abort_if($days === [], 422);
             PrivateSellers::locate($daily);   // free: a town CASAFARI does not know is not turned on
-            $daily->forceFill(['diaria' => true, 'dias' => $days])->save();
+            $daily->forceFill(['diaria' => true, 'dias' => $days, 'fallos' => 0])->save();
             Notification::make()->success()->title(__('casafari.zonas.diaria_activada'))->send();
+
+            return null;
+        }
+        if ($kind === 'corredor') {
+            PrivateSellers::programCorridor((int) $team);
+            Notification::make()->success()->title(__('casafari_captacion.corredor.activado'))->send();
+
+            return null;
+        }
+        if ($kind === 'alerta') {
+            $feed = self::feed($data, (int) $team);
+            try {
+                Alerts::start($feed, $user);
+            } catch (CasafariException $e) {
+                if ($feed->wasRecentlyCreated && in_array($e->reason, ['solape', 'lugar', 'limite'], true)) {
+                    $feed->delete();   // refused before asking for it
+                }
+                throw $e;
+            }
+            Notification::make()->success()->title(__('casafari_captacion.alertas.creada'))->send();
 
             return null;
         }
@@ -125,6 +154,26 @@ trait InCasafariMenu
     }
 
     /**
+     * The alert to start: one that was stopped, or a new one as it was written in the form.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private static function feed(array $data, int $team): Feed
+    {
+        if (isset($data['alerta_id'])) {
+            return Feed::query()->where('team_id', $team)->whereNull('feed_id')->findOrFail($data['alerta_id']);
+        }
+        $events = array_values(array_intersect(Feed::EVENTS, (array) ($data['eventos'] ?? [])));
+        $zones = Zone::query()->where('team_id', $team)->whereKey((array) ($data['zonas'] ?? []))->orderBy('nombre')->pluck('nombre', 'id');
+        $limit = (int) round((float) ($data['tope'] ?? 0) / Spending::EUROS_PER_TOKEN);
+        $operation = ($data['operacion'] ?? null) === 'rent' ? 'rent' : 'sale';
+        abort_if($events === [] || $zones->isEmpty() || $limit < 1, 422);
+
+        return Feed::query()->create(['team_id' => $team, 'operacion' => $operation, 'zonas' => $zones->keys()->all(), 'eventos' => $events, 'tope' => $limit,
+            'nombre' => mb_strimwidth(__('casafari.operaciones.'.$operation).' · '.$zones->implode(', '), 0, 180, '…')]);
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array{0: int, 1: int} the least and the most tokens it can take
      */
@@ -135,11 +184,21 @@ trait InCasafariMenu
 
         return match ($kind) {
             'particulares', 'diaria' => [$page, $page * PrivateSellers::MAX_PAGES],
+            'corredor' => self::corridorMonth(),
+            'alerta' => $fixed(Casafari::cost('alerta_crear')),
             'anuncio' => $fixed(Casafari::cost('resolver', 'inmueble') + (($data['valoracion'] ?? false) ? Casafari::cost('comparables') : 0)),
             'cartera' => $fixed(Casafari::cost('comparables')),
             'zona' => $fixed(Casafari::cost('evolucion', 'precios', 'tiempos')),
             'herramienta' => $fixed(Tools::get((string) ($data['h'] ?? ''))['tokens']),
         };
+    }
+
+    /** @return array{0: int, 1: int} tokens a month of its five searches, low and high estimate */
+    private static function corridorMonth(): array
+    {
+        $each = array_map(PrivateSellers::monthlyRange(...), PrivateSellers::corridor((int) Filament::getTenant()?->getKey()));
+
+        return [array_sum(array_column($each, 0)), array_sum(array_column($each, 1))];
     }
 
     /** @param array<string, mixed> $data */
@@ -148,9 +207,33 @@ trait InCasafariMenu
         [$min, $max] = self::tokensOf($kind, $data);
         $days = max(1, count((array) ($data['dias'] ?? [])));   // a month has 20 to 23 working days
 
+        if ($kind === 'corredor') {
+            return __('casafari_captacion.corredor.precio', ['mes' => Spending::price($min, $max), 'primera' => Spending::euros(count(Territory::CORRIDOR) * Casafari::cost('particulares') * PrivateSellers::MAX_PAGES)]);
+        }
+        if ($kind === 'alerta') {
+            return __('casafari_captacion.alertas.precio', ['alta' => Spending::price($min, $max), 'aviso' => Spending::euros(Casafari::cost('alerta')), 'tope' => number_format((float) ($data['tope'] ?? 0), 2, ',', '.').' €']);
+        }
+
         return $kind === 'diaria'
             ? __('casafari.gasto.precio_diario', ['dia' => Spending::price($min, $max), 'mes' => Spending::price($min * 4 * $days, $max * (int) ceil(4.6 * $days))])
             : Spending::price($min, $max);
+    }
+
+    /**
+     * Whether what is left covers it; for the corridor, which goes on month after month, for how many weeks.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private static function coverageOf(string $kind, array $data = []): string
+    {
+        [$min, $max] = self::tokensOf($kind, $data);
+        $balance = Spending::balance();
+        if ($kind !== 'corredor' || ! isset($balance['quedan']) || ! $balance['gratis']) {
+            return Spending::coverage($max);
+        }
+        $weeks = array_unique(array_map(fn (int $month): int => (int) floor($balance['quedan'] / ($month * 12 / 52)), [$max, $min]));
+
+        return __('casafari_captacion.corredor.saldo', ['quedan' => number_format($balance['quedan'], 0, ',', '.'), 'semanas' => implode('–', $weeks)]);
     }
 
     private function missingKey(): Callout

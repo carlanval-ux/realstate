@@ -6,7 +6,7 @@ return [
     'operaciones' => ['sale' => 'Satılık', 'rent' => 'Kiralık'],
     'lugares' => ['region' => 'Bölge', 'province' => 'İl', 'city' => 'Belediye', 'district' => 'İlçe', 'neighbourhood' => 'Mahalle', 'development' => 'Site'],
     'grupos' => ['vivienda' => 'Daireler', 'casa' => 'Müstakil evler', 'local' => 'Dükkân ve ofisler'],
-    'tipos' => ['apartment' => 'Daire', 'studio' => 'Stüdyo', 'duplex' => 'Dubleks', 'penthouse' => 'Çatı katı', 'house' => 'Ev', 'townhouse' => 'Sıra ev', 'villa' => 'Villa', 'chalet' => 'Müstakil ev', 'country_house' => 'Kır evi', 'bungalow' => 'Bungalov', 'country_estate' => 'Çiftlik', 'retail' => 'Dükkân', 'office' => 'Ofis', 'other_commercial' => 'Ticari alan', 'otro' => 'Gayrimenkul'],
+    'tipos' => ['plot' => 'Arsa', 'urban_plot' => 'İmarlı arsa', 'room' => 'Oda', 'garage' => 'Garaj', 'parking' => 'Otopark yeri', 'storage' => 'Depo', 'warehouse' => 'Ambar', 'industrial' => 'Sanayi yapısı', 'building' => 'Bina', 'hotel' => 'Otel', 'other' => 'Diğer', 'apartment' => 'Daire', 'studio' => 'Stüdyo', 'duplex' => 'Dubleks', 'penthouse' => 'Çatı katı', 'house' => 'Ev', 'townhouse' => 'Sıra ev', 'villa' => 'Villa', 'chalet' => 'Müstakil ev', 'country_house' => 'Kır evi', 'bungalow' => 'Bungalov', 'country_estate' => 'Çiftlik', 'retail' => 'Dükkân', 'office' => 'Ofis', 'other_commercial' => 'Ticari alan', 'otro' => 'Gayrimenkul'],
     'estados' => ['nuevo' => 'Yeni', 'no_contesta' => 'Cevap yok', 'contactado' => 'Görüşüldü', 'cita' => 'Randevu', 'captado' => 'Kazanıldı', 'descartado' => 'Elendi'],
     'motivos' => ['zona' => 'Bölge ilgimizi çekmiyor', 'no_quiere' => 'Acente istemiyor', 'vendido' => 'Satılmış veya kiralanmış', 'agencia' => 'Bu bir acente', 'precio' => 'Fiyat piyasa dışı', 'no_encaja' => 'Bize uygun değil', 'otro' => 'Diğer'],
     'situacion' => ['active' => 'Yayında', 'inactive' => 'Kaldırıldı', 'hold' => 'Beklemede', 'sold' => 'Satıldı', 'rented' => 'Kiralandı', 'reserved' => 'Rezerve', 'none' => '—'],
@@ -26,8 +26,10 @@ return [
         'gratis_agotado' => '«:plan» planında :quedan token kaldı ve yetmiyor: AI Agent planı (aylık 49 €) alınana veya token satın alınana kadar CASAFARI reddeder.',
         'aparte' => '«:plan» planında :quedan token kaldı ve yetmiyor: :aparte, önceden satın alınan tokenlarla ayrıca ödenir.',
         'saldo_desconocido' => 'CASAFARI bakiyesi şu anda okunamıyor; planın karşılayıp karşılamadığı bilinmiyor.',
-        'tipos' => ['anuncio' => 'İlan raporu', 'cartera' => 'Kendi gayrimenkulümüzü değerle', 'zona' => 'Bölge raporu', 'particulares' => 'Bireysel satıcı ara', 'diaria' => 'Otomatik aramayı planla'],
+        'tipos' => ['corredor' => 'Koridorun beş aramasını aç', 'alerta' => 'Uyarı oluştur', 'anuncio' => 'İlan raporu', 'cartera' => 'Kendi gayrimenkulümüzü değerle', 'zona' => 'Bölge raporu', 'particulares' => 'Bireysel satıcı ara', 'diaria' => 'Otomatik aramayı planla'],
         'explicacion' => [
+            'corredor' => 'Camp de Morvedre ve València’yı (her iş günü) ve üç L’Horta comarcasını (pazartesi, çarşamba, cuma) birlikte 7:30’a programlar. Her biri öncekinin bittiği yerden başlar. Duraklatana kadar yeniden sormaz ve aylık sınırda kendi durur.',
+            'alerta' => 'CASAFARI panele haber vermeye başlar. Oluştururken ve her bildirim için, sınırına kadar ödenir.',
             'anuncio' => 'Gayrimenkulü kimin, hangi portallarda, ne zamandan beri yayınladığı ve fiyat indirimleri. Değerlemeyle birlikte piyasa fiyatı ve benzer on gayrimenkul.',
             'cartera' => 'Gayrimenkullerimizden birinin piyasa fiyatı ve bir kilometre içindeki en benzer on gayrimenkul.',
             'zona' => 'Son on iki ayın metrekare fiyatı, fiyat dağılımı ve satılma veya kiralanma süresi.',
@@ -68,7 +70,7 @@ return [
     ],
 
     'zonas' => [
-        'menu' => 'Bölgeler', 'titulo' => 'Bireysel satıcı aradığımız bölgeler', 'ayuda' => 'Bir şehirde tek bir arama, günde kaç bireysel ilan çıktığını ve aylık maliyetini ölçer. Buna göre ne sıklıkta aranacağına karar verirsin. Şehir seçmek ücretsizdir; aramadan önce fiyatı görürsün.',
+        'menu' => 'Otomatik kazanım', 'titulo' => 'Sahibinden ilanların otomatik kazanımı', 'parada_titulo' => 'CASAFARI: «:lugar» artık aranmıyor', 'parada' => 'Arka arkaya üç iş günü başarısız oldu ve kendini kapattı. Neden: :motivo', 'ayuda' => 'Bir şehirde tek bir arama, günde kaç bireysel ilan çıktığını ve aylık maliyetini ölçer. Buna göre ne sıklıkta aranacağına karar verirsin. Şehir seçmek ücretsizdir; aramadan önce fiyatı görürsün.',
         'elegir' => 'Şehirleri seç', 'elegir_ayuda' => 'Comunitat Valenciana içinde arama yapmak istediğin belediyeleri, bölgeleri (comarca) veya illeri işaretle. İşaretlemek ücretsizdir: sonra her şehir için yalnızca bir kez mi yoksa ne sıklıkta mı aranacağına karar verirsin. Bir bölge veya il tek bir sorgudur ve bir şehir kadar tutar: planlarsan şehirlerini ayrıca planlama, yoksa iki kez ödersin. CASAFARI için Sagunto ve Puerto de Sagunto iki ayrı yerdir: Camp de Morvedre bölgesi ikisini de kapsar.', 'ciudades' => 'Şehirler, bölgeler veya il', 'provincias' => 'Bütün il', 'comarcas' => 'Bütün bölge (comarca)', 'comarca' => ':nombre bölgesi', 'provincia' => ':nombre ili', 'operacion_nuevas' => 'Ekleyeceklerin işlem türü', 'guardadas' => 'Şehirler kaydedildi',
         'volumen' => 'Günlük yeni ilan', 'sin_medir' => 'Ölçülmedi', 'coste_mes' => 'Aylık maliyet', 'desde' => 'en az', 'a_mano' => 'Yeri elle seç', 'ninguna_encendida' => 'Şu anda planlanmış arama yok.', 'total' => '{1} :n şehir planlandı: ayda yaklaşık :precio.|[2,*] :n şehir planlandı: ayda yaklaşık :precio.',
         'lugar' => 'Yer', 'lugar_ayuda' => 'En az üç harf yaz: belediye, ilçe veya mahalle. Ücretsiz planda günde on yer sorgulanabilir.', 'venta_y_alquiler' => 'Satılık ve kiralık',
@@ -76,7 +78,7 @@ return [
         'dias' => 'Arama günleri', 'dias_ayuda' => 'Beşi de seçiliyse her iş günü; yalnızca biri seçiliyse haftada bir kez. Her arama bir öncekinin bittiği yerden başlar.', 'cada_dia' => 'Her iş günü', 'semanal' => 'Haftada bir: :dia', 'si_semanal' => ':frecuencia. Haftada bir: :euros',
         'avisos' => 'Bildirimleri kim alır', 'personas' => 'Kişiler', 'avisos_guardados' => 'Bildirimler kaydedildi', 'avisan' => 'Bildirim alanlar: :personas.', 'avisos_ayuda' => 'Her kişi e-postayı, raporlu WhatsApp mesajını ve panosundaki görevi alır. Birden fazla kişi seçersen görevi paylaşırlar: biri yapıldı olarak işaretleyince herkesten kalkar.',
         'ultima' => 'Son arama', 'buscar' => 'Şimdi ara', 'quitar' => 'Kaldır', 'quitar_ayuda' => 'Bu bölgede artık aranmaz. Bulunmuş bireysel satıcılar kalır.', 'vacio' => 'Bölge yok',
-        'resultado' => ':nuevos yeni ilan; :repetidos zaten vardı.', 'resultado_parcial' => ':nuevos yeni ilan; :repetidos zaten vardı. Daha fazlası vardı ve azami harcamada durdu: onlar getirilmedi.',
+        'resultado' => ':nuevos yeni ilan; :repetidos zaten vardı.', 'resultado_parcial' => ':nuevos yeni ilan; :repetidos zaten vardı. Daha fazlası vardı ve azami harcamada durdu: kalanı sonraki aramada gelir.',
     ],
 
     'informes' => [
@@ -106,7 +108,7 @@ return [
         'precios_titulo' => 'Her işlemin maliyeti', 'precios_nota' => 'Yalnızca yöneticiler, iki onayla çalıştırır. 1 token = 0,04 €, KDV hariç.',
         'precios' => ['anuncio' => 'İlan raporu', 'anuncio_valoracion' => 'Değerlemeli ilan raporu', 'cartera' => 'Kendi gayrimenkulümüzü değerle', 'zona' => 'Bölge raporu', 'particulares' => 'Bir bölgede bireysel satıcı ara'],
         'movimientos' => 'Tüm harcamalar', 'fecha' => 'Tarih', 'operacion' => 'Sorgu', 'quien' => 'Kim', 'coste' => 'Maliyet', 'resultado' => 'Sonuç', 'correcta' => 'Tamam', 'automatica' => 'Otomatik arama', 'fuera' => 'Panel dışında', 'periodo' => 'Dönem', 'vacio' => 'Henüz harcama yok',
-        'operaciones' => ['particulares' => 'Bireysel satıcı sayfası', 'comparables' => 'Benzerlerle değerleme', 'resolver' => 'İlanın gayrimenkulünü bul', 'inmueble' => 'Gayrimenkul kaydı', 'evolucion' => 'Fiyat gelişimi', 'precios' => 'Fiyat dağılımı', 'tiempos' => 'Piyasada kalma süresi', 'fuera_del_panel' => 'Claude veya konsoldan harcanan'],
+        'operaciones' => ['alerta_crear' => 'Uyarı oluşturma', 'alerta' => 'Uyarı bildirimi', 'particulares' => 'Bireysel satıcı sayfası', 'comparables' => 'Benzerlerle değerleme', 'resolver' => 'İlanın gayrimenkulünü bul', 'inmueble' => 'Gayrimenkul kaydı', 'evolucion' => 'Fiyat gelişimi', 'precios' => 'Fiyat dağılımı', 'tiempos' => 'Piyasada kalma süresi', 'fuera_del_panel' => 'Claude veya konsoldan harcanan'],
     ],
 
     'claude' => [
@@ -120,6 +122,7 @@ return [
     ],
 
     'errores' => [
+        'en_marcha' => 'Bu arama zaten sürüyor. Bitmesini bekleyin.',
         'ciudad' => '«:ciudad» CASAFARI içinde kesin olarak bulunamadı. Satırındaki üç noktaya, sonra «Yeri elle seç» düğmesine bas. Harcama yapılmadı.', 'sin_clave' => 'CASAFARI anahtarı eksik.', 'solo_administradores' => 'Ücretli sorguları yalnızca yöneticiler çalıştırabilir.', 'limite' => 'Yapılmadı: :limite aylık sınırını aşardı (şu ana kadar :gastado). Hizmet sağlayıcılarında değiştirilir.',
         'sin_respuesta' => 'CASAFARI yanıt vermedi. İki kez ödememek için kendiliğinden tekrarlanmaz: yeniden çalıştırmadan önce «Harcama»ya bak.', 'otro' => 'CASAFARI sorguyu reddetti (:codigo). :detalle',
         'enlace' => 'Bu bağlantı bir ilan adresi değil.', 'anuncio_no_encontrado' => 'CASAFARI bu ilanı tanımıyor. Aynı gayrimenkulün başka portaldaki bağlantısını dene.', 'sin_valoracion' => 'ilan konum vermiyor veya bu tür karşılaştırılamıyor.',

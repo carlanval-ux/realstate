@@ -72,7 +72,7 @@ return [
             'driver' => 'Mode', 'enabled' => 'Sends enabled', 'api_key' => 'API key', 'user_id' => 'Agency user ID',
             'agency_id' => 'Agency code', 'contact_phone' => 'Contact phone on the listings',
         ],
-        'casafari' => ['key' => 'CASAFARI API key', 'aviso_diario' => 'Warn when a day reaches (€)', 'aviso_semanal' => 'Warn when a week reaches (€)', 'aviso_mensual' => 'Warn when a month reaches (€)', 'limite_mensual' => 'Monthly limit (€): no more queries', 'aviso_saldo' => 'Warn when this many tokens are left', 'avisos_correo' => 'Email for the warnings'],
+        'casafari' => ['key' => 'CASAFARI API key', 'webhook_secret' => 'Key that signs the alerts (set by the panel)', 'aviso_diario' => 'Warn when a day reaches (€)', 'aviso_semanal' => 'Warn when a week reaches (€)', 'aviso_mensual' => 'Warn when a month reaches (€)', 'limite_mensual' => 'Monthly limit (€): no more queries', 'aviso_saldo' => 'Warn when this many tokens are left', 'avisos_correo' => 'Email for the warnings'],
         'idealista_data' => ['modo' => 'Mode', 'url' => 'API address', 'api_key' => 'API key', 'api_secret' => 'API secret', 'limite_mensual' => 'Query limit per person and month'],
         'inteligencia' => ['orden' => 'Source order'],
     ],

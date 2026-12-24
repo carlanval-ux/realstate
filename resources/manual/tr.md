@@ -566,7 +566,7 @@ CASAFARI; portalların, acentelerin ve bireysel satıcıların ilanlarını bir 
 ekranı vardır. Sorguların neredeyse tamamı **token** ile ödenir ve yalnızca yöneticiler çalıştırabilir; ekip sonuçları
 görebilir.
 
-**Harcamadan önce.** Her sorgu fiyatını gösterir. **Fiyatı kabul et** kutusunu işaretleyin, ardından ikinci pencerede
+**Harcamadan önce.** Her sorgu fiyatını gösterir. **Fiyatı kabul et** düğmesine basın, ardından ikinci pencerede
 **Evet, çalıştır** ile harcamayı onaylayın. Ücretsiz olanlarda bu belirtilir.
 
 ### CASAFARI: bireysel satıcılar
@@ -594,12 +594,32 @@ CASAFARI'nin sunduğu diğer her şey on sekmede: **Ara**, **Değerle**, **Piyas
 İlan raporları, kendi gayrimenkullerimizin değerlemeleri, bölge raporları ve sorgu sonuçları. Yeniden açmak ücretsizdir.
 İlan fiyatlarına dayanır: yol gösterir, resmî ekspertiz değildir.
 
-### CASAFARI: bölgeler
+### CASAFARI: kazanım
 
-Bireysel satıcıların arandığı yerler. **Şehirleri seç** hiçbir şey harcamaz; sonra her birinde **Şimdi ara** bir kez arar,
-**Planla** ise seçtiğiniz günlerde saat 7:30'da tekrarlar (tatilse sonraki iş günü). Bir comarca veya ilin tamamı bir şehir
-kadar tutar: onu planlarsanız şehirlerini ayrıca planlamayın. E-postayı, raporlu WhatsApp mesajını ve masaüstündeki görevi
-kimlerin alacağını da burada seçersiniz.
+Bireysel satıcıların nerede ve ne zaman aranacağı, dört sekmede. Yalnızca yöneticiler görür.
+
+![Kartlar, harita ve ticari bölgelerle özet](/manual/tr/captacion-resumen.png)
+
+**Özet ve harita**: otomatik aramanın açık olup olmadığı, sıradaki arama, bu ay bulunan ve harcanan. Haritada yeşil
+belediyeler otomatik aranır; turuncu olanlar hazırdır ama kapalıdır.
+
+**Sagunto–Büyük Valencia koridorunu aç** beş aramayı birden planlar: Camp de Morvedre ve València her iş günü, L'Horta'nın
+üç comarcası pazartesi, çarşamba ve cuma, saat 7:30'da. Önce aylık maliyeti görür ve iki kez onaylarsınız. **Tümünü
+duraklat** bütün aramaları kapatır.
+
+**CASAFARI aramaları** ödenen kısımdır. Satılık ve kiralık birlikte gelir.
+
+![Sıklığı, maliyeti ve düğmeleriyle aramalar](/manual/tr/captacion-busquedas.png)
+
+* **Şehirleri seç** hiçbir şey harcamaz. Bir comarca bir şehir kadar tutar.
+* **Şimdi ara** bir kez arar; **Planla** seçtiğiniz günlerde tekrarlar (tatilse sonraki iş günü).
+* Panel aynı şeye iki kez ödetmez: zaten aranan bir comarcanın içindeki şehir planlanamaz.
+* E-postayı, raporlu WhatsApp mesajını ve masaüstündeki görevi kimlerin alacağını da burada seçersiniz.
+
+**Ticari bölgeler** bizimdir: her birinin belediyeleri ve sorumlusu. Değiştirmek ücretsizdir.
+
+**Uyarılar**: CASAFARI fiyat indirimlerini ve kaldırılan ilanları bildirir. Oluşturmak 1,00 €, her bildirim 0,04 € tutar;
+aylık sınırına ulaşınca durur.
 
 ### CASAFARI: tüketim
 

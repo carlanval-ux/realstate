@@ -6,7 +6,7 @@ return [
     'operaciones' => ['sale' => 'Sale', 'rent' => 'Rent'],
     'lugares' => ['region' => 'Region', 'province' => 'Province', 'city' => 'Town', 'district' => 'District', 'neighbourhood' => 'Neighbourhood', 'development' => 'Development'],
     'grupos' => ['vivienda' => 'Flats', 'casa' => 'Houses', 'local' => 'Shops and offices'],
-    'tipos' => ['apartment' => 'Flat', 'studio' => 'Studio', 'duplex' => 'Duplex', 'penthouse' => 'Penthouse', 'house' => 'House', 'townhouse' => 'Townhouse', 'villa' => 'Villa', 'chalet' => 'Detached house', 'country_house' => 'Country house', 'bungalow' => 'Bungalow', 'country_estate' => 'Country estate', 'retail' => 'Shop', 'office' => 'Office', 'other_commercial' => 'Commercial premises', 'otro' => 'Property'],
+    'tipos' => ['plot' => 'Plot', 'urban_plot' => 'Urban plot', 'room' => 'Room', 'garage' => 'Garage', 'parking' => 'Parking space', 'storage' => 'Storage room', 'warehouse' => 'Warehouse', 'industrial' => 'Industrial unit', 'building' => 'Building', 'hotel' => 'Hotel', 'other' => 'Other', 'apartment' => 'Flat', 'studio' => 'Studio', 'duplex' => 'Duplex', 'penthouse' => 'Penthouse', 'house' => 'House', 'townhouse' => 'Townhouse', 'villa' => 'Villa', 'chalet' => 'Detached house', 'country_house' => 'Country house', 'bungalow' => 'Bungalow', 'country_estate' => 'Country estate', 'retail' => 'Shop', 'office' => 'Office', 'other_commercial' => 'Commercial premises', 'otro' => 'Property'],
     'estados' => ['nuevo' => 'New', 'no_contesta' => 'No answer', 'contactado' => 'Contacted', 'cita' => 'Appointment', 'captado' => 'Won', 'descartado' => 'Discarded'],
     'motivos' => ['zona' => 'We are not interested in the area', 'no_quiere' => 'Does not want an agency', 'vendido' => 'Already sold or let', 'agencia' => 'It is an agency', 'precio' => 'Price out of the market', 'no_encaja' => 'Not a fit for us', 'otro' => 'Other'],
     'situacion' => ['active' => 'Advertised', 'inactive' => 'Withdrawn', 'hold' => 'On hold', 'sold' => 'Sold', 'rented' => 'Rented', 'reserved' => 'Reserved', 'none' => '—'],
@@ -26,8 +26,10 @@ return [
         'gratis_agotado' => ':quedan tokens are left in the «:plan» plan, which is not enough: CASAFARI will refuse it until the AI Agent plan (€49 a month) is taken out or tokens are bought.',
         'aparte' => ':quedan tokens are left in the «:plan» plan, which is not enough: :aparte is paid apart, with tokens bought beforehand.',
         'saldo_desconocido' => 'The CASAFARI balance cannot be read right now, so we do not know whether the plan covers it.',
-        'tipos' => ['anuncio' => 'Report on a listing', 'cartera' => 'Value one of our properties', 'zona' => 'Report on an area', 'particulares' => 'Look for private sellers', 'diaria' => 'Schedule the automatic search'],
+        'tipos' => ['corredor' => 'Turn on the five corridor searches', 'alerta' => 'Create an alert', 'anuncio' => 'Report on a listing', 'cartera' => 'Value one of our properties', 'zona' => 'Report on an area', 'particulares' => 'Look for private sellers', 'diaria' => 'Schedule the automatic search'],
         'explicacion' => [
+            'corredor' => 'Schedules Camp de Morvedre and València (every working day) and the three L’Horta comarcas (Monday, Wednesday and Friday) together, at 7:30. Each starts where the last one ended. It does not ask again until you pause it, and stops by itself at the month’s limit.',
+            'alerta' => 'CASAFARI will start telling the panel. It is paid when created and for each notice, up to its limit.',
             'anuncio' => 'Who advertises the property, on which portals, since when and its price cuts. With the valuation, also its market price and ten similar properties.',
             'cartera' => 'Market price of one of our properties and the ten most similar ones within a kilometre.',
             'zona' => 'Price per square metre over the last twelve months, how prices spread and how long properties take to sell or rent.',
@@ -68,7 +70,7 @@ return [
     ],
 
     'zonas' => [
-        'menu' => 'Zones', 'titulo' => 'Zones where we look for private sellers', 'ayuda' => 'A single search in a town measures how many private listings come out a day and what it would cost a month. With that you decide how often to search. Choosing towns is free; you will see the price before searching.',
+        'menu' => 'Automatic capture', 'titulo' => 'Automatic capture of private sellers', 'parada_titulo' => 'CASAFARI: “:lugar” is no longer searched', 'parada' => 'It failed three working days in a row and turned itself off. Reason: :motivo', 'ayuda' => 'A single search in a town measures how many private listings come out a day and what it would cost a month. With that you decide how often to search. Choosing towns is free; you will see the price before searching.',
         'elegir' => 'Choose towns', 'elegir_ayuda' => 'Tick the municipalities, comarcas or provinces of the Comunitat Valenciana where you want to search. Ticking them spends nothing: then you decide, town by town, whether to search only once or how often. A comarca or a province is a single query and costs the same as a town: if you schedule it, do not schedule its towns as well or you will pay twice. For CASAFARI, Sagunto and Puerto de Sagunto are two different places: the comarca Camp de Morvedre has both.', 'ciudades' => 'Towns, comarcas or province', 'provincias' => 'Whole province', 'comarcas' => 'Whole comarca', 'comarca' => 'Comarca :nombre', 'provincia' => 'Province of :nombre', 'operacion_nuevas' => 'Operation of the ones you add', 'guardadas' => 'Towns saved',
         'volumen' => 'New listings a day', 'sin_medir' => 'Not measured', 'coste_mes' => 'Cost a month', 'desde' => 'from', 'a_mano' => 'Choose the place by hand', 'ninguna_encendida' => 'None is scheduled now.', 'total' => '{1} :n town scheduled: about :precio a month.|[2,*] :n towns scheduled: about :precio a month.',
         'lugar' => 'Place', 'lugar_ayuda' => 'Type at least three letters: town, district or neighbourhood. The free plan allows ten places a day.', 'venta_y_alquiler' => 'Sale and rent',
@@ -76,7 +78,7 @@ return [
         'dias' => 'Days it searches', 'dias_ayuda' => 'All five is every working day; only one, once a week. Each search starts where the last one ended.', 'cada_dia' => 'Every working day', 'semanal' => 'Once a week: :dia', 'si_semanal' => ':frecuencia. Once a week: :euros',
         'avisos' => 'Who gets the notices', 'personas' => 'People', 'avisos_guardados' => 'Notices saved', 'avisan' => 'Notices to: :personas.', 'avisos_ayuda' => 'Each person gets the e-mail, the WhatsApp with the report and the task on their dashboard. If you choose several, they share the task: when one marks it as done, it goes away for all.',
         'ultima' => 'Last search', 'buscar' => 'Search now', 'quitar' => 'Remove', 'quitar_ayuda' => 'This zone will no longer be searched. The private sellers already found stay.', 'vacio' => 'No zones',
-        'resultado' => ':nuevos new listings; :repetidos were already here.', 'resultado_parcial' => ':nuevos new listings; :repetidos were already here. There were more and it stopped at the maximum cost: those were not brought.',
+        'resultado' => ':nuevos new listings; :repetidos were already here.', 'resultado_parcial' => ':nuevos new listings; :repetidos were already here. There were more and it stopped at the maximum cost: the rest comes in the next search.',
     ],
 
     'informes' => [
@@ -106,7 +108,7 @@ return [
         'precios_titulo' => 'What each run costs', 'precios_nota' => 'Only administrators run them, with two confirmations. 1 token = €0.04, before VAT.',
         'precios' => ['anuncio' => 'Report on a listing', 'anuncio_valoracion' => 'Report on a listing with valuation', 'cartera' => 'Value one of our properties', 'zona' => 'Report on an area', 'particulares' => 'Look for private sellers in a zone'],
         'movimientos' => 'Every charge', 'fecha' => 'Date', 'operacion' => 'Query', 'quien' => 'Who', 'coste' => 'Cost', 'resultado' => 'Result', 'correcta' => 'Done', 'automatica' => 'Automatic search', 'fuera' => 'Outside the panel', 'periodo' => 'Period', 'vacio' => 'Nothing has been spent yet',
-        'operaciones' => ['particulares' => 'Page of private sellers', 'comparables' => 'Valuation with similar ones', 'resolver' => 'Find the property of a listing', 'inmueble' => 'Property record', 'evolucion' => 'Price trend', 'precios' => 'Price spread', 'tiempos' => 'Time on the market', 'fuera_del_panel' => 'Spent from Claude or the console'],
+        'operaciones' => ['alerta_crear' => 'Alert created', 'alerta' => 'Alert notice', 'particulares' => 'Page of private sellers', 'comparables' => 'Valuation with similar ones', 'resolver' => 'Find the property of a listing', 'inmueble' => 'Property record', 'evolucion' => 'Price trend', 'precios' => 'Price spread', 'tiempos' => 'Time on the market', 'fuera_del_panel' => 'Spent from Claude or the console'],
     ],
 
     'claude' => [
@@ -120,6 +122,7 @@ return [
     ],
 
     'errores' => [
+        'en_marcha' => 'That search is already running. Wait for it to finish.',
         'ciudad' => 'We could not find «:ciudad» in CASAFARI with certainty. Press the three dots of its row and «Choose the place by hand». Nothing was spent.', 'sin_clave' => 'The CASAFARI key is missing.', 'solo_administradores' => 'Only an administrator can run paid queries.', 'limite' => 'Not done: it would go over the monthly limit of :limite (:gastado so far). It is set in Service providers.',
         'sin_respuesta' => 'CASAFARI did not answer. It is not repeated by itself so as not to pay twice: look in «Spending» before running it again.', 'otro' => 'CASAFARI refused the query (:codigo). :detalle',
         'enlace' => 'That link is not the address of a listing.', 'anuncio_no_encontrado' => 'CASAFARI does not know that listing. Try the link of the same property on another portal.', 'sin_valoracion' => 'the listing gives no location or that type of property cannot be compared.',

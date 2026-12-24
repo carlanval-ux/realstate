@@ -72,7 +72,7 @@ return [
             'driver' => 'Mod', 'enabled' => 'Gönderimler açık', 'api_key' => 'API anahtarı', 'user_id' => 'Ajans kullanıcı kimliği',
             'agency_id' => 'Ajans kodu', 'contact_phone' => 'İlanlardaki iletişim telefonu',
         ],
-        'casafari' => ['key' => 'CASAFARI API anahtarı', 'aviso_diario' => 'Bir günde şu tutara ulaşınca uyar (€)', 'aviso_semanal' => 'Bir haftada şu tutara ulaşınca uyar (€)', 'aviso_mensual' => 'Bir ayda şu tutara ulaşınca uyar (€)', 'limite_mensual' => 'Aylık sınır (€): sorgu yapılmaz', 'aviso_saldo' => 'Şu kadar token kalınca uyar', 'avisos_correo' => 'Uyarılar için e-posta'],
+        'casafari' => ['key' => 'CASAFARI API anahtarı', 'webhook_secret' => 'Uyarıları imzalayan anahtar (panel koyar)', 'aviso_diario' => 'Bir günde şu tutara ulaşınca uyar (€)', 'aviso_semanal' => 'Bir haftada şu tutara ulaşınca uyar (€)', 'aviso_mensual' => 'Bir ayda şu tutara ulaşınca uyar (€)', 'limite_mensual' => 'Aylık sınır (€): sorgu yapılmaz', 'aviso_saldo' => 'Şu kadar token kalınca uyar', 'avisos_correo' => 'Uyarılar için e-posta'],
         'idealista_data' => ['modo' => 'Mod', 'url' => 'API adresi', 'api_key' => 'API anahtarı', 'api_secret' => 'API gizli anahtarı', 'limite_mensual' => 'Kişi başına aylık sorgu sınırı'],
         'inteligencia' => ['orden' => 'Kaynak sırası'],
     ],

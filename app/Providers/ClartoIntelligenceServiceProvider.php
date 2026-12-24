@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Casafari\Alerts;
 use App\Casafari\Casafari;
+use App\Casafari\Models\Area;
 use App\Casafari\PrivateSellers;
 use App\Casafari\Spending;
 use App\Console\Commands\CasafariPrivateSellers;
 use App\Console\Commands\Intelligence\FindDuplicates;
+use App\Filament\Casafari\AlertsTable;
+use App\Filament\Casafari\AreasTable;
 use App\Filament\Casafari\CallBackTask;
 use App\Filament\Casafari\PrivateSellersPage;
 use App\Filament\Casafari\PrivateSellersTask;
@@ -142,6 +146,8 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
 
         // «CASAFARI»: private sellers of the zones turned on, the balance every hour and nothing kept over 12 months.
         View::addNamespace('casafari', app_path('Casafari/views'));
+        Livewire::component('clarto-casafari-areas', AreasTable::class);
+        Livewire::component('clarto-casafari-alertas', AlertsTable::class);
         Livewire::component('clarto-casafari-tarea', PrivateSellersTask::class);
         FilamentView::registerRenderHook(PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE,
             fn (): string => PrivateSellersTask::canView() ? Blade::render("@livewire('clarto-casafari-tarea', [], key('clarto-casafari-tarea'))") : '', scopes: Dashboard::class);
@@ -152,7 +158,11 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
             $on = fn (): bool => Casafari::configured() && ClartoModules::enabled(IntelligenceAccess::MODULE);
             $schedule->command('clarto:casafari-particulares')->dailyAt('07:30')->timezone('Europe/Madrid')->when($on)->runInBackground()->onOneServer()->withoutOverlapping(120);
             $schedule->call(fn () => Spending::watch())->name('clarto-casafari-saldo')->hourly()->when($on)->onOneServer()->withoutOverlapping();
-            $schedule->call(fn () => PrivateSellers::fillTowns(1))->name('clarto-casafari-ciudades')->hourlyAt(20)->when($on)->onOneServer()->withoutOverlapping();
+            $schedule->call(fn () => Alerts::enforceLimits())->name('clarto-casafari-alertas')->everyFiveMinutes()->when(fn (): bool => Casafari::configured())->onOneServer()->withoutOverlapping();
+            $schedule->call(function (): void {
+                PrivateSellers::fillTowns(1);
+                Area::assignLeads();
+            })->name('clarto-casafari-ciudades')->hourlyAt(20)->when($on)->onOneServer()->withoutOverlapping();
             $schedule->call(fn () => PrivateSellers::purgeExpired())->name('clarto-casafari-purga')->dailyAt('03:35')->onOneServer()->withoutOverlapping();
         });
     }

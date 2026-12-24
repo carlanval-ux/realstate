@@ -27,7 +27,7 @@ return [
         'inteligencia/casafari/particulares' => 'CASAFARI: particulares',
         'inteligencia/casafari/consultas' => 'CASAFARI: consultas',
         'inteligencia/casafari/informes' => 'CASAFARI: informes',
-        'inteligencia/casafari/zonas' => 'CASAFARI: zonas',
+        'inteligencia/casafari/zonas' => 'CASAFARI: captación',
         'inteligencia/casafari/consumo' => 'CASAFARI: consumo',
         'correo-entrante' => 'Correo entrante',
         'ajustes-valoraciones' => 'Ajustes de valoraciones',

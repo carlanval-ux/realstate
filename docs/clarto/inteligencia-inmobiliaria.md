@@ -23,13 +23,13 @@ informes y dosieres, y analista inmobiliario IA.
 
 1. **No se integra ninguna API de pago.** Ni la de Lystos (Business, 300 €/mes publicados) ni la de CASAFARI.
    **Cambio del propietario (24/12/2026):** CASAFARI ya está contratado (plan gratuito y después AI Agent) y tiene su
-   propio menú «CASAFARI» (`App\Casafari`, `App\Filament\Casafari`): particulares, informes, zonas y consumo. No es una
+   propio menú «CASAFARI» (`App\Casafari`, `App\Filament\Casafari`): particulares, consultas, informes, captación y consumo ([casafari.md](casafari.md)). No es una
    fuente de los estudios ni de sus comparables. Solo gastan los administradores, con dos confirmaciones y tope mensual;
    cada consulta queda en `clarto_casafari_calls`. Donde sale más barato se pregunta por MCP con la misma clave.
     La búsqueda automática va a las 7:30 los días elegidos en cada ciudad (de lunes a viernes; si cae en festivo de
     `NUTRICION_WA_FESTIVOS`, el siguiente laborable), desde la última
-    búsqueda; avisa a las personas elegidas en «Zonas» (si no hay, al responsable de ventas) por correo, WhatsApp, campana y tarea en «Resumen» (`App\Casafari\DailyReport`).
-    Las ciudades se eligen en «Zonas» (municipios INE o provincias enteras de la Comunitat Valenciana; Sagunto y València ya marcadas) y cada una
+    búsqueda; avisa a las personas elegidas en «Captación» (si no hay, al responsable de ventas) por correo, WhatsApp, campana y tarea en «Resumen» (`App\Casafari\DailyReport`).
+    Las ciudades se eligen en «Captación» (municipios INE o provincias enteras de la Comunitat Valenciana; Sagunto y València ya marcadas) y cada una
     se programa aparte: una sola búsqueda mide sus anuncios nuevos al día y lo que costaría al mes. Quien
     no contesta vuelve al escritorio el día elegido (`CallBackTask`) y todo descarte lleva motivo. En
     las búsquedas de provincia, el pueblo de cada anuncio se pregunta después, gratis (`PrivateSellers::fillTowns`). También se puede elegir una comarca (`PrivateSellers::COMARCAS`): cuesta como una ciudad, y Camp de Morvedre es la forma de tener Sagunto y Puerto de Sagunto en una sola consulta, porque para CASAFARI son dos ciudades.
@@ -38,8 +38,8 @@ informes y dosieres, y analista inmobiliario IA.
     El resto de la API está en «Consultas»: 52 consultas con su precio (`App\Casafari\Tools`, `herramientas.json`). El
     catálogo se rehace con `node scripts/casafari-catalogo.mjs` cuando CASAFARI cambie sus definiciones o precios. Cada
     respuesta se guarda en «Informes» sin contactos de particulares. No están los precios de cierre registrados, las zonas de
-    Italia, el suelo de Alemania, los certificados energéticos ni los folletos (sin datos en España o sin acceso). Falta el
-    aviso continuo (alertas), que necesita recibir webhooks firmados.
+    Italia, el suelo de Alemania, los certificados energéticos ni los folletos (sin datos en España o sin acceso). Las
+    alertas continuas llegan firmadas a `POST /api/v1/casafari/alertas` ([casafari.md](casafari.md)).
 2. **Lystos se contrata en su versión de aplicación, sin API**, y el equipo la usa a mano. Lo que el comercial vea allí
    y quiera usar entra como **comparable manual**, con su procedencia («Lystos, aplicación, fecha de consulta») y sin
    copiar en bloque.

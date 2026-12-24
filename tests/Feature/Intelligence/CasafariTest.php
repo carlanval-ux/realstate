@@ -1,18 +1,24 @@
 <?php
 
+use App\Casafari\Alerts;
 use App\Casafari\Answer;
 use App\Casafari\Casafari;
 use App\Casafari\CasafariException;
 use App\Casafari\DailyReport;
+use App\Casafari\Models\Area;
 use App\Casafari\Models\Call;
 use App\Casafari\Models\Daily;
+use App\Casafari\Models\Feed;
 use App\Casafari\Models\Lead;
 use App\Casafari\Models\Report;
 use App\Casafari\Models\Zone;
 use App\Casafari\PrivateSellers;
 use App\Casafari\Reports;
 use App\Casafari\Spending;
+use App\Casafari\Territory;
 use App\Casafari\Tools;
+use App\Filament\Casafari\AlertsTable;
+use App\Filament\Casafari\AreasTable;
 use App\Filament\Casafari\CallBackTask;
 use App\Filament\Casafari\PrivateSellersPage;
 use App\Filament\Casafari\PrivateSellersTask;
@@ -22,8 +28,11 @@ use App\Filament\Casafari\SpendingPage;
 use App\Filament\Casafari\ToolsPage;
 use App\Filament\Casafari\ZonesPage;
 use App\Intelligence\IntelligenceAccess;
+use App\Models\ProviderSetting;
 use App\Models\User;
 use App\Models\WhatsAppLine;
+use App\Support\ProviderSettings;
+use App\Valuations\Municipalities;
 use App\WeeklyReport\WeeklySettings;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
@@ -94,9 +103,18 @@ function fakeCasafari(int $left = 900, string $plan = 'Free', int $pages = 1): v
         if (str_contains($url, '/v1/locations/8')) {
             return Http::response(['parents' => [['name' => 'España'], ['name' => str_contains($url, '/88') ? 'Comunidad Valenciana' : 'Aragón']]]);
         }
+        if (str_contains($url, '/alerts/')) {
+            return match (true) {
+                str_ends_with($url, '/alerts/webhooks') => Http::response(['webhook' => ['url' => $request['url'], 'signing_secret' => 'whsec_'.base64_encode('clave-ficticia')]]),
+                str_ends_with($url, '/rotate-secret') => Http::response(['secret' => 'whsec_'.base64_encode('clave-ficticia')]),
+                $request->method() === 'GET' => Http::response(['feeds' => array_map(fn (Feed $feed): array => ['id' => 900 + $feed->id, 'feed_name' => 'CLARTO #'.$feed->id.' · '.$feed->nombre], Feed::query()->where('parada_por', 'sin_respuesta')->get()->all()), 'next_url' => null]),
+                str_ends_with($url, '/alerts/feeds') => Http::response(['feed_id' => 901, 'feed_name' => $request['feed_name'], 'filters' => $request['filters']], 200, $charged(25)),
+                default => Http::response('', 204),
+            };
+        }
         if (str_ends_with($url, '/private-sellers/search')) {
             $page = (int) str_replace('p', '', (string) ($request['cursor'] ?? 'p1'));
-            $listing = fn (int $n, string $phone): array => ['location_id' => (int) $request['location_id'] === 46 ? 500 + $n : null, 'id' => "psl_{$page}_{$n}", 'url' => "https://portal.example/{$page}/{$n}", 'portal' => 'Portal ficticio', 'first_seen' => now()->toDateString(), 'operation' => 'sale',
+            $listing = fn (int $n, string $phone): array => ['location_id' => (int) $request['location_id'] === 46 ? 500 + $n : null, 'id' => "psl_{$page}_{$n}", 'url' => "https://portal.example/{$page}/{$n}", 'portal' => 'Portal ficticio', 'first_seen' => now()->subDay()->toDateString(), 'operation' => 'sale',
                 'property_type' => 'apartment', 'price' => 100000 + $n, 'area' => 80, 'bedrooms' => 3, 'bathrooms' => 1, 'coordinates' => ['lat' => 39.68, 'lon' => -0.27], 'title' => "Piso ficticio {$page}-{$n}", 'contact' => ['name' => 'Persona Ficticia', 'phone' => $phone, 'email' => null]];
 
             return Http::response(['listings' => [$listing(1, '+34 600 000 001'), $listing(2, '600000002')], 'next' => $page < $pages ? 'p'.($page + 1) : null], 200, $charged(10));
@@ -281,7 +299,11 @@ it('opens every screen, with and without a key, in the three languages', functio
         app()->setLocale($locale);
         expect(array_keys(Arr::dot(require lang_path($locale.'/casafari.php'))))->toBe(array_keys(Arr::dot(require lang_path('es/casafari.php'))));
         foreach ([PrivateSellersPage::class, ReportsPage::class, ZonesPage::class, SpendingPage::class] as $page) {
-            expect(Livewire::test($page)->assertOk()->html())->not->toMatch('/casafari\.(?!com)[a-z]/');   // no text without its translation
+            expect(Livewire::test($page)->assertOk()->html())->not->toMatch('/casafari(_captacion)?\.(?!com)[a-z]/');   // no text without its translation
+        }
+        expect(array_keys(Arr::dot(require lang_path($locale.'/casafari_captacion.php'))))->toBe(array_keys(Arr::dot(require lang_path('es/casafari_captacion.php'))));
+        foreach ([AreasTable::class, AlertsTable::class] as $part) {
+            expect(Livewire::test($part)->assertOk()->html())->not->toMatch('/casafari_captacion\.[a-z]/');
         }
     }
     app()->setLocale('es');
@@ -307,8 +329,9 @@ it('spends nothing on weekends and holidays, and the next working day searches f
         $day($date);
         PrivateSellers::runDaily();
     }
-    $since = Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), '/private-sellers/search'))->map(fn (array $pair): string => (string) $pair[0]['since'])->values()->all();
-    expect($since)->toBe(['2027-01-08', '2027-01-15'])->and($zone->refresh()->buscado_hasta->toDateString())->toBe('2027-01-18');
+    // Whole days, each one paid for once.
+    $read = Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), '/private-sellers/search'))->map(fn (array $pair): array => [$pair[0]['since'], $pair[0]['until']])->values()->all();
+    expect($read)->toBe([['2027-01-08', '2027-01-14'], ['2027-01-15', '2027-01-17']])->and($zone->refresh()->buscado_hasta->toDateString())->toBe('2027-01-17');
 });
 
 it('tells the head of sales by e-mail, WhatsApp, panel and task, without owners\' data outside the panel', function () {
@@ -393,7 +416,7 @@ it('lets an administrator choose the towns, measures their volume and only spend
     PrivateSellers::run($burjassot, $this->admin);
     expect($burjassot->refresh()->location_id)->toBe(88)->and($burjassot->diaria)->toBeFalse()->and(round(PrivateSellers::volume($burjassot), 2))->toBe(0.29)->and(PrivateSellers::volume($sagunto))->toBeNull()
         ->and(PrivateSellers::monthlyTokens(0.29))->toBe(210)->and(PrivateSellers::monthlyTokens(10))->toBe(252)->and(PrivateSellers::monthlyTokens(1000))->toBe(840);
-    Livewire::test(ZonesPage::class)->assertSee('0,3')->assertSee('8,40 € (210 tokens)');
+    Livewire::test(ZonesPage::class)->assertSee('0,3')->assertSee('8,40 €');
 
     // A town CASAFARI does not know is not turned on, nor paid for, until its place is chosen.
     $paid = casafariPaid();
@@ -414,7 +437,7 @@ it('searches each town as often as it was chosen, at its price', function () {
         ->fillForm(['dias' => []])->callMountedAction()->assertHasFormErrors(['dias'])
         ->fillForm(['dias' => [3]])->assertMountedActionModalSee('entre 1,60 € y 8,00 €')
         ->callMountedAction()->assertMountedActionModalSee('entre 1,60 € y 8,00 €')->callMountedAction()
-        ->assertSee('Una vez por semana: miércoles')->assertSee('1,68 € (42 tokens)');
+        ->assertSee('Una vez por semana: miércoles')->assertSee('1,68 €');
     expect($zone->refresh()->only(['diaria', 'dias']))->toBe(['diaria' => true, 'dias' => [3]])->and(casafariPaid())->toBe($paid);
 
     config(['valoraciones.nutricion_whatsapp.festivos' => ['2027-01-20']]);
@@ -615,4 +638,227 @@ it('runs free questions at once and writes no charge, and reads addresses and ou
     expect($outline)->toHaveCount(4)->and($outline[3])->toBe($outline[0])
         ->and(fn () => Tools::arguments('precios_zona', ['type_group' => 'apartment', 'business_type' => 'sale']))->toThrow(CasafariException::class, 'Zona')
         ->and(fn () => Tools::arguments('leer_requisitos', ['content_base64' => '../.env']))->toThrow(CasafariException::class);
+});
+
+it('knows which municipality is in which search, with an outline for the map, and none in two', function () {
+    $towns = array_merge(...array_values(Territory::COMARCAS));
+    expect(array_unique($towns))->toHaveCount(count($towns))->and(array_filter($towns, fn (string $ine): bool => Municipalities::name($ine) === null))->toBe([])
+        ->and(array_map(count(...), Territory::COMARCAS))->toBe(['46C01' => 16, '46C02' => 16, '46C06' => 22, '46C07' => 9, '46C08' => 12]);
+    $areas = array_merge(...array_column(Territory::defaultAreas(), 0));
+    $shapes = json_decode((string) file_get_contents(public_path('casafari/municipios.json')), true);
+    expect(array_diff($areas, array_map(strval(...), array_keys($shapes))))->toBe([])->and(array_unique($areas))->toHaveCount(count($areas))
+        // The five searches of the corridor bring every town of the areas in use.
+        ->and(array_diff(array_merge(...array_column(array_filter(Territory::defaultAreas(), fn (array $a): bool => $a[1]), 0)), [...Territory::COMARCAS['46C01'], '46250', ...Territory::COMARCAS['46C06'], ...Territory::COMARCAS['46C07'], ...Territory::COMARCAS['46C08']]))->toBe([]);
+    expect(array_map(Territory::ineOf(...), ['Sagunto', 'Puerto de Sagunto', 'València', 'Alboraya', 'Alfara de Algimia', 'Ninguna']))->toBe(['46220', '46220', '46250', '46013', '46024', null]);
+});
+
+it('turns the corridor on in two windows with its monthly price, spends nothing until the morning and pauses it', function () {
+    fakeCasafari();
+    $this->travelTo(Carbon::parse('2027-01-14 10:00', 'Europe/Madrid'));   // Thursday
+    ($this->zone)(['ine' => '46C01', 'location_id' => 3681491, 'nombre' => 'Comarca Camp de Morvedre', 'operacion' => null]);
+    expect($html = Livewire::test(ZonesPage::class)->html())->toContain('wire:partial="action-modals"')->and(strpos($html, 'wire:partial="action-modals"'))->toBeLessThan(strpos($html, 'Resumen y mapa'));   // the windows open from any tab
+    $page = Livewire::test(ZonesPage::class)->assertSee('Resumen y mapa')->assertSee('0 / 16')->assertSee('Apagada')
+        ->mountAction('corredor')->assertMountedActionModalSee('entre 36,96 € y 53,76 €')->assertMountedActionModalSee('8,00 € como mucho')->assertMountedActionModalSee('900 tokens del plan gratuito: dan para unas 2–4 semanas')->callMountedAction()->assertActionMounted('confirmarGasto');
+    expect(Zone::query()->where('diaria', true)->exists())->toBeFalse();
+    $page->callMountedAction()->assertActionHidden('corredor')->assertSee('16 / 16')->assertSee('36,96–53,76 €');
+    expect(Zone::query()->where('diaria', true)->orderBy('id')->pluck('dias', 'ine')->all())->toEqual(['46C01' => [1, 2, 3, 4, 5], '46250' => [1, 2, 3, 4, 5], '46C06' => [1, 3, 5], '46C07' => [1, 3, 5], '46C08' => [1, 3, 5]])
+        ->and(Zone::query()->orderBy('id')->pluck('location_id')->all())->toBe([3681491, 311522, 3681496, 3681497, 3681498])->and(casafariPaid())->toBe(0)
+        ->and(PrivateSellers::nextRun(Zone::query()->where('ine', '46C06')->sole())->toDateTimeString())->toBe('2027-01-15 07:30:00');
+
+    // What is inside something already searched is not paid for twice, in either direction.
+    $town = ($this->zone)(['ine' => '46078', 'location_id' => 88, 'nombre' => 'Burjassot']);
+    $province = ($this->zone)(['ine' => '46', 'location_id' => 46, 'nombre' => 'Provincia']);
+    Livewire::test(ZonesPage::class)->mountAction(TestAction::make('buscar')->table($town))->callMountedAction()->callMountedAction();   // nor by hand
+    expect(casafariPaid())->toBe(0);
+    foreach ([$town, $province] as $zone) {
+        Livewire::test(ZonesPage::class)->mountAction(TestAction::make('encender')->table($zone))->callMountedAction()->callMountedAction();
+        expect($zone->refresh()->diaria)->toBeFalse();
+    }
+    expect(Territory::clash($town)->ine)->toBe('46C06')->and(Territory::overlap($town, Zone::query()->where('ine', '46C01')->sole()))->toBeFalse();
+
+    $this->travelTo(Carbon::parse('2027-01-15 07:30', 'Europe/Madrid'));
+    PrivateSellers::runDaily();
+    expect(casafariPaid())->toBe(5)->and((int) Call::query()->whereNotNull('zone_id')->sum('tokens'))->toBe(50)->and((int) Call::query()->sum('nuevos'))->toBe(2)->and((int) Call::query()->sum('repetidos'))->toBe(8);
+    Livewire::test(ZonesPage::class)->assertSee('2 nuevos · 0 repetidos')->callAction('pausar');
+    $this->travelTo(Carbon::parse('2027-01-18 07:30', 'Europe/Madrid'));
+    PrivateSellers::runDaily();
+    expect(casafariPaid())->toBe(5);
+});
+
+it('tries a failed search again the next working day, and turns it off after three', function () {
+    Http::fake(['*/v1/account' => Http::response(['units' => ['remaining' => 900], 'plan' => ['id' => 'free']]), '*' => Http::response(['code' => 'internal_error'], 500)]);
+    $zone = ($this->zone)(['diaria' => true, 'dias' => [2]]);
+    foreach (['2027-01-12' => 1, '2027-01-13' => 2, '2027-01-14' => 0] as $day => $failures) {
+        $this->travelTo(Carbon::parse($day.' 07:30', 'Europe/Madrid'));
+        PrivateSellers::runDaily();
+        PrivateSellers::runDaily();
+        expect($zone->refresh()->fallos)->toBe($failures);
+    }
+    expect($zone->diaria)->toBeFalse()->and($zone->buscado_hasta)->toBeNull()->and($this->admin->notifications()->get()->filter(fn ($n): bool => str_contains($n->data['title'], 'deja de buscarse')))->toHaveCount(1);
+
+    // Never two at a time, and no room is not a failure.
+    $lock = Cache::lock('casafari.zona.'.$zone->id, 60);
+    $lock->get();
+    expect(PrivateSellers::run($zone, $this->admin))->toContain('ya está en marcha');
+    $lock->release();
+    config(['services.casafari.limite_mensual' => 1]);
+    Call::query()->create(['operacion' => 'comparables', 'tokens' => 25, 'resultado' => 'ok']);
+    PrivateSellers::run($zone, null);
+    expect($zone->refresh()->fallos)->toBe(0);
+});
+
+it('sorts what it finds: repeated homes, price cuts, signals, area and who carries it', function () {
+    fakeCasafari();
+    Area::createDefaults($this->team->id);
+    Area::query()->where('nombre', 'Camp de Morvedre')->update(['responsable_id' => $this->sales->id]);
+    $row = fn (array $a): array => [...['id' => 'psl_a', 'url' => 'https://portal.example/a', 'portal' => 'Portal A', 'first_seen' => '2027-01-10', 'operation' => 'sale', 'property_type' => 'apartment', 'price' => 100000, 'area' => 80, 'bedrooms' => 3,
+        'coordinates' => ['lat' => 39.68, 'lon' => -0.27], 'title' => 'Piso para reformar', 'contact' => ['phone' => '600 000 009']], ...$a];
+    $store = fn (array $a): ?bool => PrivateSellers::store($this->team->id, $row($a));
+    expect($store([]))->toBeTrue()->and($store(['id' => 'psl_b', 'url' => 'https://otro.example/b', 'price' => 98000]))->toBeFalse()   // the same home in another portal
+        ->and($store(['id' => 'psl_c', 'url' => 'https://otro.example/c', 'area' => 120]))->toBeTrue()                                    // another home of theirs
+        ->and($store(['id' => 'psl_d', 'url' => 'https://otro.example/d', 'property_type' => 'retail', 'title' => 'Se traspasa cafetería', 'contact' => ['phone' => '600 000 008']]))->toBeTrue()
+        ->and($store(['price' => 90000]))->toBeFalse();
+    PrivateSellers::fillTowns();
+    Area::assignLeads();
+    [$first, $repeat, $other, $shop] = Lead::query()->orderBy('id')->get()->all();
+    expect($repeat->duplicado_de)->toBe($first->id)->and($other->duplicado_de)->toBeNull()->and([$first->precio, $first->precio_antes])->toBe([90000.0, 100000.0])
+        ->and([$first->senales, $shop->senales])->toBe([',inversion,', ',traspaso,local,'])->and([$first->ine, $first->cp, $first->asignado_id])->toBe(['46220', '46520', $this->sales->id]);
+
+    $area = Area::query()->where('nombre', 'Camp de Morvedre')->sole();
+    Livewire::test(PrivateSellersPage::class)->assertCanSeeTableRecords([$first, $other, $shop])->assertCanNotSeeTableRecords([$repeat])->assertSee('Traspaso')->assertSee('antes 100.000 €')
+        ->filterTable('senal', ['traspaso'])->assertCanSeeTableRecords([$shop])->assertCountTableRecords(1)->filterTable('senal', ['bajada'])->assertCanSeeTableRecords([$first])->assertCountTableRecords(1)
+        ->removeTableFilters()->filterTable('repetidos', false)->assertCanSeeTableRecords([$repeat])->assertCountTableRecords(1)
+        ->removeTableFilters()->filterTable('zona_comercial', [$area->id])->assertCountTableRecords(3)->filterTable('zona_comercial', [Area::query()->where('nombre', 'València capital')->value('id')])->assertCountTableRecords(0)
+        ->removeTableFilters()->filterTable('comarca', ['46C01'])->assertCountTableRecords(3)->filterTable('cp', ['46520'])->assertCountTableRecords(3)->filterTable('tipo', ['retail'])->assertCountTableRecords(1);
+    expect(DailyReport::recipients($this->team->id)->modelKeys())->toContain($this->sales->id)->and(casafariPaid())->toBe(0);
+
+    $first->delete();
+    PrivateSellers::purgeExpired();
+    expect($repeat->refresh()->duplicado_de)->toBeNull();
+});
+
+it('keeps the commercial areas apart from what is paid for, for administrators only', function () {
+    fakeCasafari();
+    Livewire::test(ZonesPage::class)->assertOk();
+    expect(Area::query()->where('activa', false)->pluck('nombre')->all())->toBe(['Camp de Túria', 'Plana Baixa sur']);
+    Livewire::test(AreasTable::class)->assertSee('0 de 16 municipios')->callAction(TestAction::make('nueva')->table(), ['nombre' => 'Playas', 'municipios' => ['46220', '46082'], 'responsable_id' => $this->sales->id, 'activa' => true])->assertHasNoFormErrors();
+    expect(Area::query()->where('nombre', 'Playas')->sole()->municipios)->toBe(['46220', '46082'])->and(Zone::query()->count())->toBe(0)->and(Call::query()->count())->toBe(0);
+    $this->actingAs($this->sales);
+    Livewire::test(AreasTable::class)->assertForbidden();
+    Livewire::test(AlertsTable::class)->assertForbidden();
+});
+
+it('creates an alert in two windows, takes only signed notices, counts each one and stops at its limit', function () {
+    fakeCasafari();
+    ProviderSettings::save('casafari', ['key' => 'cf_sk_ficticia_5678'], 'prueba');   // in the panel, as it is in production
+    $zone = ($this->zone)(['ine' => '46220', 'diaria' => true]);
+    $form = fn (array $events): array => ['operacion' => 'sale', 'zonas' => [$zone->id], 'eventos' => $events, 'tope' => 0.08];
+    $new = TestAction::make('alerta')->table();
+    // New adverts come already with the search: refused, and nothing is paid.
+    Livewire::test(AlertsTable::class)->mountAction($new)->fillForm([...$form(['new']), 'tope' => 5])->assertMountedActionModalSee('1,00 € (25 tokens) al crearla')->callMountedAction()->assertActionMounted('confirmarGasto')->callMountedAction();
+    expect(Call::query()->count())->toBe(0)->and(Feed::query()->count())->toBe(0);
+
+    Livewire::test(AlertsTable::class)->mountAction($new)->fillForm([...$form(['price_down', 'delisted']), 'tope' => 1])->assertMountedActionModalSee('1,00 € al mes como mucho')->callMountedAction()->callMountedAction()->assertNotified('Alerta en marcha')->assertSee('Activa');
+    $feed = Feed::query()->sole();
+    $sent = Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), '/alerts/feeds'))->sole()[0];
+    expect($feed->only(['feed_id', 'tope']))->toBe(['feed_id' => 901, 'tope' => 25])->and($sent['filters'])->toBe(['business_type' => 'sale', 'location_ids' => [77], 'private' => true, 'alert_subtypes' => ['price_down', 'delisted']])
+        ->and(Call::query()->sole()->only(['operacion', 'tokens', 'feed_id']))->toBe(['operacion' => 'alerta_crear', 'tokens' => 25, 'feed_id' => $feed->id])
+        ->and(Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), '/alerts/webhooks'))->sole()[0]['url'])->toBe(config('app.url').route('casafari.alertas', absolute: false))
+        ->and(ProviderSetting::query()->where('key', 'services.casafari.webhook_secret')->sole()->getRawOriginal('value'))->not->toContain('whsec_');
+
+    PrivateSellers::store($this->team->id, ['id' => 'psl_x', 'url' => 'https://portal.example/x', 'price' => 120000, 'operation' => 'sale', 'contact' => ['phone' => '600000007']]);
+    $notice = fn (array $a = []): string => json_encode([...['listing_id' => 5, 'alert_subtype' => 'price_down', 'old_value' => 120000, 'url' => 'https://portal.example/x', 'type' => 'apartment', 'is_private_property' => true, 'sale_price' => 110000,
+        'contacts_info' => ['phone' => '600000007'], 'matched_feeds' => [['feed_id' => 901, 'feed_name' => 'x']]], ...$a]);
+    $post = function (string $body, string $id, ?int $at = null, string $key = 'clave-ficticia') {
+        $at ??= now()->getTimestamp();
+
+        return $this->call('POST', route('casafari.alertas'), server: ['CONTENT_TYPE' => 'application/json', 'HTTP_WEBHOOK_ID' => $id, 'HTTP_WEBHOOK_TIMESTAMP' => (string) $at,
+            'HTTP_WEBHOOK_SIGNATURE' => 'v1,otra v1,'.base64_encode(hash_hmac('sha256', $id.'.'.$at.'.'.$body, $key, true))], content: $body);
+    };
+    $post($notice(), 'm1', key: 'otra-clave')->assertStatus(401);
+    $post($notice(), 'm1', now()->subMinutes(6)->getTimestamp())->assertStatus(401);
+    $this->postJson(route('casafari.alertas'), [])->assertStatus(401);
+    expect(Call::query()->where('operacion', 'alerta')->count())->toBe(0);
+
+    $post($notice(), 'm1')->assertOk();
+    $post($notice(), 'm1')->assertOk()->assertJson(['resultado' => 'repetida']);
+    $lead = Lead::query()->sole();
+    expect([$lead->precio, $lead->precio_antes])->toBe([110000.0, 120000.0])->and($feed->refresh()->spentThisMonth())->toBe(1);
+    $post($notice(['alert_subtype' => 'delisted']), 'm2')->assertOk();
+    $post($notice(['is_private_property' => false, 'url' => 'https://portal.example/agencia']), 'm3')->assertOk();
+    $post($notice(['listing_id' => 6, 'url' => 'https://portal.example/nuevo', 'contacts_info' => ['phone' => '600000006']]), 'm4')->assertOk()->assertJson(['resultado' => 'nuevo']);
+    expect($lead->refresh()->retirado_en)->not->toBeNull()->and(Lead::query()->count())->toBe(2)->and(Lead::query()->latest('id')->first()->origen)->toBe('alerta')->and($feed->refresh()->recibidas)->toBe(4);
+
+    Alerts::enforceLimits();
+    expect($feed->refresh()->feed_id)->toBe(901);
+    $feed->update(['tope' => 4]);
+    Alerts::enforceLimits();
+    expect($feed->refresh()->only(['feed_id', 'parada_por']))->toBe(['feed_id' => null, 'parada_por' => 'tope'])->and(Http::recorded(fn (Request $r): bool => $r->method() === 'DELETE' && str_ends_with($r->url(), '/alerts/feeds/901')))->toHaveCount(1);
+    Livewire::test(AlertsTable::class)->assertSee('Ha llegado a su tope del mes')->mountAction(TestAction::make('reanudar')->table($feed))->assertMountedActionModalSee('0,16 € al mes como mucho');
+});
+
+it('reads what is left of the free plan, not what may be used in three hours', function () {
+    Http::fake(fn () => Http::response(['plan' => ['id' => 'free', 'label' => 'Free'], 'can_call' => true, 'units' => ['remaining' => 790, 'trial' => ['total' => 1000, 'used' => 20], 'prepaid' => ['balance' => 300]]]));
+    expect(Spending::balance()['quedan'])->toBe(1280);
+});
+
+it('goes on where it stopped: what did not fit or failed comes in the next search, and nothing is paid for twice', function () {
+    $this->travelTo(Carbon::parse('2027-01-11 07:30', 'Europe/Madrid'));   // Monday
+    $zone = ($this->zone)(['diaria' => true, 'buscado_desde' => '2027-01-01', 'buscado_hasta' => '2027-01-05']);
+    $asked = [];
+    $fails = false;
+    Http::fake(function (Request $request) use (&$asked, &$fails) {
+        if (! str_ends_with($request->url(), '/private-sellers/search')) {
+            return Http::response(str_ends_with($request->url(), '/v1/account') ? ['units' => ['remaining' => 900], 'plan' => ['id' => 'free']] : []);
+        }
+        $asked[] = [$request['since'], $request['until'], $request['cursor'] ?? null];
+        if ($fails && isset($request['cursor'])) {
+            return Http::response(['code' => 'internal_error'], 500);
+        }
+        $n = count($asked);
+        $day = Carbon::parse($request['until'])->subDays(isset($request['cursor']) ? 1 : 0)->toDateString();
+
+        return Http::response(['listings' => [['id' => 'psl_'.$n, 'url' => 'https://portal.example/h/'.$n, 'first_seen' => $day, 'price' => 1000 * $n]], 'next' => $n < 5 ? 'c'.$n : null]);
+    });
+
+    PrivateSellers::runDaily();   // four pages, and there was more
+    expect($asked)->toHaveCount(4)->and($zone->refresh()->buscado_hasta->toDateString())->toBe('2027-01-10')->and($zone->hueco_desde->toDateString())->toBe('2027-01-06')->and($zone->hueco_hasta->toDateString())->toBe('2027-01-09')
+        ->and($zone->ultimo_resultado)->toContain('la próxima búsqueda');
+
+    $asked = [['x'], ['x'], ['x']];
+    $fails = true;
+    $this->travelTo(Carbon::parse('2027-01-12 07:30', 'Europe/Madrid'));
+    PrivateSellers::runDaily();   // the first page of the new day comes, the second fails
+    expect(array_slice($asked, 3))->toBe([['2027-01-11', '2027-01-11', null], ['2027-01-11', '2027-01-11', 'c4']])->and($zone->refresh()->fallos)->toBe(1)->and($zone->hueco_desde->toDateString())->toBe('2027-01-06')->and($zone->hueco_hasta->toDateString())->toBe('2027-01-11');
+
+    $asked = array_fill(0, 9, ['x']);
+    $fails = false;
+    $this->travelTo(Carbon::parse('2027-01-13 07:30', 'Europe/Madrid'));
+    PrivateSellers::runDaily();   // the new day first, and then what was left
+    expect(array_slice($asked, 9))->toBe([['2027-01-12', '2027-01-12', null], ['2027-01-06', '2027-01-11', null]])->and($zone->refresh()->hueco_desde)->toBeNull()->and($zone->fallos)->toBe(0)->and($zone->buscado_desde->toDateString())->toBe('2027-01-01');
+});
+
+it('never brings back who objected, and loses no alert that CASAFARI has', function () {
+    fakeCasafari();
+    PrivateSellers::store($this->team->id, ['id' => 'psl_z', 'url' => 'https://portal.example/z']);
+    PrivateSellers::object(Lead::query()->sole());
+    expect(PrivateSellers::store($this->team->id, ['id' => 'alerta_8', 'url' => 'https://portal.example/z']))->toBeNull()->and(Lead::query()->count())->toBe(0);
+
+    // CASAFARI made it but did not answer: it is found by its name, not paid for again.
+    config(['services.casafari.webhook_secret' => 'whsec_'.base64_encode('clave-ficticia')]);
+    $zone = ($this->zone)(['ine' => '46220']);
+    $feed = Feed::query()->create(['team_id' => $this->team->id, 'nombre' => 'Venta · Sagunto', 'operacion' => 'sale', 'zonas' => [$zone->id], 'eventos' => ['price_down'], 'tope' => 50, 'parada_por' => 'sin_respuesta']);
+    Alerts::start($feed->fresh(), $this->admin);
+    expect($feed->refresh()->feed_id)->toBe(900 + $feed->id)->and(Call::query()->count())->toBe(0);
+
+    // The place it follows cannot be removed meanwhile.
+    Livewire::test(ZonesPage::class)->assertActionDisabled(TestAction::make('quitar')->table($zone))->callAction('ciudades', ['ciudades' => [], 'dias_atras' => 7]);
+    expect(Zone::query()->whereKey($zone->id)->exists())->toBeTrue();
+
+    // One of ours the panel does not know is deleted there; somebody else's is not touched.
+    $body = json_encode(['listing_id' => 1, 'matched_feeds' => [['feed_id' => 777, 'feed_name' => 'CLARTO #99 · Venta'], ['feed_id' => 778, 'feed_name' => 'De otra persona']]]);
+    $at = (string) now()->getTimestamp();
+    expect(Alerts::receive($body, 'm9', $at, 'v1,'.base64_encode(hash_hmac('sha256', 'm9.'.$at.'.'.$body, 'clave-ficticia', true))))->toBe([200, 'desconocida']);
+    Alerts::enforceLimits();
+    expect(Http::recorded(fn (Request $r): bool => $r->method() === 'DELETE')->map(fn (array $pair): string => basename($pair[0]->url()))->values()->all())->toBe(['777']);
 });
