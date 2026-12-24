@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CasafariDailyController;
+use App\Http\Middleware\RequireStaffLogin;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Route;
@@ -38,6 +39,7 @@ Route::view('/services', 'services')->name('services');
 Route::get('/particulares/{daily}.pdf', [CasafariDailyController::class, 'link'])
     ->whereNumber('daily')
     ->middleware('throttle:60,1')
+    ->withoutMiddleware(RequireStaffLogin::class)
     ->name('casafari.informe');
 Route::view('/terms-and-conditions', 'terms-and-conditions')->name('terms');
 Route::view('/privacy', 'privacy-policy')->name('privacy');
