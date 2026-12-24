@@ -605,7 +605,8 @@ belediyeler otomatik aranır; turuncu olanlar hazırdır ama kapalıdır.
 
 **Sagunto–Büyük Valencia koridorunu aç** beş aramayı birden planlar: Camp de Morvedre ve València her iş günü, L'Horta'nın
 üç comarcası pazartesi, çarşamba ve cuma, saat 7:30'da. Önce aylık maliyeti görür ve iki kez onaylarsınız. **Tümünü
-duraklat** bütün aramaları kapatır.
+duraklat** bütün aramaları kapatır. Saat 10:00'da e-posta ve WhatsApp, PDF raporun bağlantısıyla gelir. Rapor 7 gün boyunca
+giriş yapmadan açılır; sonra giriş ister. Başkasına iletmeyin: bireysel satıcıların telefonlarını içerir.
 
 **CASAFARI aramaları** ödenen kısımdır. Satılık ve kiralık birlikte gelir.
 

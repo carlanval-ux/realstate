@@ -605,7 +605,9 @@ the map, green towns are searched automatically; orange ones are ready but turne
 
 **Turn on the Sagunto–Greater Valencia corridor** schedules five searches at once: Camp de Morvedre and València every
 working day, and the three comarcas of L'Horta on Mondays, Wednesdays and Fridays, at 7:30. You see the monthly cost first
-and confirm it twice. **Pause everything** turns off all the searches.
+and confirm it twice. **Pause everything** turns off all the searches. At 10:00 the e-mail and the WhatsApp arrive, with a
+link to the PDF report. It opens without signing in for 7 days; after that it asks you to. Do not forward it: it holds
+private sellers' phones.
 
 **CASAFARI searches** is what is paid for. Sale and rent come together.
 

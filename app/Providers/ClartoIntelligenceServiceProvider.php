@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Casafari\Alerts;
 use App\Casafari\Casafari;
+use App\Casafari\DailyReport;
 use App\Casafari\Models\Area;
 use App\Casafari\PrivateSellers;
 use App\Casafari\Spending;
@@ -157,6 +158,7 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $on = fn (): bool => Casafari::configured() && ClartoModules::enabled(IntelligenceAccess::MODULE);
             $schedule->command('clarto:casafari-particulares')->dailyAt('07:30')->timezone('Europe/Madrid')->when($on)->runInBackground()->onOneServer()->withoutOverlapping(120);
+            $schedule->call(fn () => DailyReport::sendPending())->name('clarto-casafari-avisos')->everyFiveMinutes()->when($on)->onOneServer()->withoutOverlapping();
             $schedule->call(fn () => Spending::watch())->name('clarto-casafari-saldo')->hourly()->when($on)->onOneServer()->withoutOverlapping();
             $schedule->call(fn () => Alerts::enforceLimits())->name('clarto-casafari-alertas')->everyFiveMinutes()->when(fn (): bool => Casafari::configured())->onOneServer()->withoutOverlapping();
             $schedule->call(function (): void {

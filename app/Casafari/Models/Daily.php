@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
  * @property int $team_id
  * @property int $nuevos
  * @property list<array{0: string, 1: string}> $zonas
+ * @property ?Carbon $enviado_en when its notices went out
  * @property ?Carbon $created_at
  */
 final class Daily extends Model
@@ -25,7 +26,7 @@ final class Daily extends Model
 
     protected function casts(): array
     {
-        return ['zonas' => 'array', 'hecha_en' => 'datetime'];
+        return ['zonas' => 'array', 'hecha_en' => 'datetime', 'enviado_en' => 'datetime'];
     }
 
     /** @return HasMany<Lead, $this> */

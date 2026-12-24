@@ -28,6 +28,7 @@ use App\Filament\Casafari\SpendingPage;
 use App\Filament\Casafari\ToolsPage;
 use App\Filament\Casafari\ZonesPage;
 use App\Intelligence\IntelligenceAccess;
+use App\Models\Communication;
 use App\Models\ProviderSetting;
 use App\Models\User;
 use App\Models\WhatsAppLine;
@@ -343,20 +344,37 @@ it('tells the head of sales by e-mail, WhatsApp, panel and task, without owners\
     ($this->zone)(['diaria' => true]);
     PrivateSellers::runDaily();
     PrivateSellers::runDaily();   // once a day, one notice
+    DailyReport::sendPending();
+    expect(Mail::mailer()->getSymfonyTransport()->messages())->toHaveCount(0)->and($this->sales->notifications()->count())->toBe(0);   // not before ten
+    $this->travelTo(Carbon::parse('2027-01-12 10:00', 'Europe/Madrid'));
+    DailyReport::sendPending();
+    DailyReport::sendPending();   // and only once
 
     $daily = Daily::query()->sole();
     $url = DailyReport::url($daily);
+    $link = DailyReport::link($daily);
     expect($daily->only(['nuevos', 'zonas']))->toBe(['nuevos' => 2, 'zonas' => [['Sagunto', '2 anuncios nuevos; 0 ya estaban.']]])
         ->and(Lead::query()->where('asignado_id', $this->sales->id)->count())->toBe(2)->and($this->sales->notifications()->count())->toBe(1);
     $mail = Mail::mailer()->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
     $whatsapp = (string) Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), '/api/sendText'))->sole()[0]['text'];
     expect($mail->getTo()[0]->getAddress())->toBe($this->sales->email)->and($mail->getSubject())->toBe('2 particulares nuevos por llamar')
-        ->and($mail->getHtmlBody())->toContain('Piso ficticio 1-1')->toContain('Piso · Venta · 100.001 € · 80 m² · 3 dorm.')->toContain($url)->and($whatsapp)->toContain('2 particulares nuevos por llamar')->toContain($url);
+        ->and($mail->getHtmlBody())->toContain('Piso ficticio 1-1')->toContain('Piso · Venta · 100.001 € · 80 m² · 3 dorm.')->toContain(e($link))->and($whatsapp)->toContain('2 particulares nuevos por llamar')->toContain($link)->toContain('vale 7 días');
     foreach ([$mail->getHtmlBody(), $whatsapp, json_encode($this->sales->notifications()->first()->data)] as $outside) {
         expect($outside)->not->toContain('600 000 001')->not->toContain('600000002')->not->toContain('Persona Ficticia');
     }
 
-    // The PDF: only the company's staff.
+    expect(Communication::query()->sole()->body)->toContain($url)->not->toContain('signature=');   // the register never keeps the signed link
+
+    // The PDF by the link they are sent: without a session, for a few days, and never by changing its number.
+    expect($this->get($link)->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent())->toContain('tel:+34600000001');
+    $this->get(str_replace('signature=', 'signature=0', $link))->assertRedirect($url);
+    $this->get(route('casafari.informe', ['daily' => $daily->getKey()]))->assertRedirect($url);
+    $this->travel(DailyReport::LINK_DAYS)->days();
+    $this->travel(1)->minutes();
+    $this->get($link)->assertRedirect($url);
+    $this->travelTo(Carbon::parse('2027-01-12 10:05', 'Europe/Madrid'));
+
+    // The PDF in the panel: only the company's staff.
     $this->actingAs($this->sales);
     $pdf = $this->get($url)->assertOk()->assertHeader('Content-Type', 'application/pdf');
     expect($pdf->getContent())->toStartWith('%PDF')->toContain('https://portal.example/1/1')->toContain('tel:+34600000001');
@@ -464,6 +482,8 @@ it('tells everyone chosen, who share the task, and the head of sales when nobody
 
     ($this->zone)(['diaria' => true]);
     PrivateSellers::runDaily();
+    $this->travelTo(Carbon::parse('2027-01-12 10:00', 'Europe/Madrid'));
+    DailyReport::sendPending();
     $to = Mail::mailer()->getSymfonyTransport()->messages()->map(fn ($m): string => $m->getOriginalMessage()->getTo()[0]->getAddress())->sort()->values()->all();
     expect($to)->toBe(collect([$this->sales->email, $this->admin->email])->sort()->values()->all())->and(Lead::query()->whereNotNull('asignado_id')->exists())->toBeFalse()
         ->and($this->sales->notifications()->count())->toBe(1)->and($this->admin->notifications()->count())->toBe(1);

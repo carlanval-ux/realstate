@@ -9,7 +9,7 @@
         @foreach ($daily->zonas as [$place, $result]){{ $place }}: {{ $result }}<br>@endforeach
     </td></tr>
     <tr><td style="padding:0 24px 16px"><a href="{{ $url }}" style="display:inline-block;background:#108474;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 20px;border-radius:8px">{{ __('casafari.diario.abrir_pdf') }}</a>
-        <p style="margin:8px 0 0;font-size:12px;color:#46626c">{{ __('casafari.diario.telefonos') }}</p></td></tr>
+        <p style="margin:8px 0 0;font-size:12px;color:#46626c">{{ __('casafari.diario.telefonos', ['dias' => DailyReport::LINK_DAYS]) }}</p></td></tr>
     @foreach ($leads as $lead)
         <tr><td style="padding:10px 24px;border-top:1px solid #d8ecea;font-size:14px;line-height:1.45">
             <a href="{{ $lead->url }}" style="color:#094d43;font-weight:bold">{{ $lead->titulo ?: __('casafari.particulares.ver') }}</a><br>

@@ -28,7 +28,7 @@ informes y dosieres, y analista inmobiliario IA.
    cada consulta queda en `clarto_casafari_calls`. Donde sale más barato se pregunta por MCP con la misma clave.
     La búsqueda automática va a las 7:30 los días elegidos en cada ciudad (de lunes a viernes; si cae en festivo de
     `NUTRICION_WA_FESTIVOS`, el siguiente laborable), desde la última
-    búsqueda; avisa a las personas elegidas en «Captación» (si no hay, al responsable de ventas) por correo, WhatsApp, campana y tarea en «Resumen» (`App\Casafari\DailyReport`).
+    búsqueda; a las 10:00 avisa a las personas elegidas en «Captación» (si no hay, al responsable de ventas) por correo, WhatsApp, campana y tarea en «Resumen» (`App\Casafari\DailyReport`).
     Las ciudades se eligen en «Captación» (municipios INE o provincias enteras de la Comunitat Valenciana; Sagunto y València ya marcadas) y cada una
     se programa aparte: una sola búsqueda mide sus anuncios nuevos al día y lo que costaría al mes. Quien
     no contesta vuelve al escritorio el día elegido (`CallBackTask`) y todo descarte lleva motivo. En

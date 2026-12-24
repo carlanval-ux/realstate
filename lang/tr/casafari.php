@@ -34,7 +34,7 @@ return [
             'cartera' => 'Gayrimenkullerimizden birinin piyasa fiyatı ve bir kilometre içindeki en benzer on gayrimenkul.',
             'zona' => 'Son on iki ayın metrekare fiyatı, fiyat dağılımı ve satılma veya kiralanma süresi.',
             'particulares' => 'Son aramadan beri yayınlanan bireysel ilanları getirir. Fiyat ilan sayısına bağlıdır ve gösterilen üst sınırı aşmaz.',
-            'diaria' => 'Seçtiğin günlerde 7:30\'da son aramadan beri yeni ilanları getirir ve seçilen kişilere haber verir. Tatile denk gelirse bir sonraki iş günü arar. Kapatana kadar tekrar sormaz; aylık sınırda kendiliğinden durur.',
+            'diaria' => 'Seçtiğin günlerde 7:30\'da son aramadan beri yeni ilanları getirir; saat 10:00\'da seçilen kişilere e-posta ve WhatsApp ile haber verir. Tatile denk gelirse bir sonraki iş günü arar. Kapatana kadar tekrar sormaz; aylık sınırda kendiliğinden durur.',
         ],
     ],
 
@@ -64,7 +64,7 @@ return [
 
     'diario' => [
         'titulo' => 'Yeni bireysel satıcılar', 'asunto' => '{1} Aranacak :n yeni bireysel satıcı|[2,*] Aranacak :n yeni bireysel satıcı', 'nuevos' => '{0} İlan kalmadı|{1} :n yeni ilan|[2,*] :n yeni ilan', 'nada' => 'Bugün yeni bireysel satıcı yok',
-        'abrir_pdf' => 'Raporu aç (PDF)', 'abrir_lista' => 'Listeye git', 'telefonos' => 'Telefonlar panelin içindeki rapordadır: giriş yapmak gerekir.', 'whatsapp' => 'PDF rapor (panele giriş ister): :url',
+        'abrir_pdf' => 'Raporu aç (PDF)', 'abrir_lista' => 'Listeye git', 'telefonos' => 'Telefonlar rapordadır. Rapor :dias gün boyunca giriş yapmadan açılır: başkasına iletme, bireysel satıcıların verilerini içerir.', 'whatsapp' => "Telefonlarla birlikte PDF rapor: :url\n\nBağlantı :dias gün geçerlidir. Başkasına iletme: bireysel satıcıların verilerini içerir.",
         'dormitorios' => ':n oda', 'mas' => 'Raporda :n ilan daha var.', 'sin_zona' => 'Diğer bölgeler', 'pie' => 'Kişisel veri içeren iç belge: iletme. CASAFARI verileri.',
         'tarea' => 'Görev: yeni bireysel satıcıları ara', 'tarea_ayuda' => 'Tüm aramalar kaydedilince kendiliğinden kalkar. Başka güne bıraktıkların o gün geri gelir.', 'anuncios' => 'İlanlar', 'por_llamar' => 'Aranacak', 'hecha' => 'Yapıldı olarak işaretle', 'hecha_ayuda' => 'Bildirimi alan herkesin panosundan kalkar. Aranmayan ilanlar bireysel satıcılar listesinde kalır.',
     ],

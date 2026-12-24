@@ -932,6 +932,8 @@ En el mapa, en verde, los municipios que se buscan solos; en naranja, los prepar
 2. Lee el coste al mes y para cuántas semanas dan los tokens. Pulsa **Aceptar el precio** y confirma con **Sí, ejecutar**.
 3. Empieza el siguiente día laborable a las 7:30. Camp de Morvedre y València se buscan de lunes a viernes; las tres
    comarcas de L'Horta, lunes, miércoles y viernes.
+4. A las 10:00 llegan el correo y el WhatsApp, con un enlace al informe en PDF. Se abre sin entrar en el panel durante 7 días;
+   después pide iniciar sesión. No lo reenvíes: lleva teléfonos de particulares.
 
 ![Ventana con el coste de activar las cinco búsquedas](/manual/es/captacion-corredor.png)
 
