@@ -24,6 +24,24 @@ final class PrivateSellers
     public const MAX_PAGES = 4;
 
     /**
+     * CASAFARI's comarcas (24/12/2026; it has none in Castellón): one search, at the price of a town. Theirs is the only way
+     * to get Sagunto and Puerto de Sagunto together, which for CASAFARI are two towns.
+     *
+     * @var array<string, array{0: int, 1: string}> our code => CASAFARI's place, name
+     */
+    public const COMARCAS = [
+        '46C01' => [3681491, 'Camp de Morvedre'], '46C02' => [3681492, 'El Camp de Tùria'], '46C03' => [3681493, 'El Rincón de Ademuz'],
+        '46C04' => [3681494, 'El Valle de Ayora'], '46C05' => [3681495, 'Hoya de Buñol'], '46C06' => [3681496, "L'Horta Nord"],
+        '46C07' => [3681497, "L'Horta Oest"], '46C08' => [3681498, "L'Horta Sud"], '46C09' => [3681499, 'La Canal de Navarrés'],
+        '46C10' => [3681500, 'La Costera'], '46C11' => [3681501, "La Plana d'Utiel"], '46C12' => [3681502, "La Vall d'Albaida"],
+        '46C13' => [3681503, 'Los Serranos'], '46C14' => [3681504, 'Ribera Alta'], '46C15' => [3681505, 'Ribera Baixa'],
+        '46C16' => [3681506, 'Safor'],
+        '03C01' => [505546, 'Comtat'], '03C02' => [3681533, 'Alt Vinalopó'], '03C03' => [3681534, 'Baix Segura'],
+        '03C04' => [3681535, 'Baix Vinalopó'], '03C05' => [3681537, "L'Alacantí"], '03C06' => [3681538, "L'Alcoià"],
+        '03C07' => [3681539, 'Marina Alta'], '03C08' => [3681540, 'Marina Baixa'], '03C09' => [3681541, 'Vinalopó Mitjà'],
+    ];
+
+    /**
      * The zones turned on whose turn it is, on working days only (owner, 24/12/2026: nothing is spent on weekends and
      * holidays). Each search picks up everything since the last one. Then whoever was chosen is told.
      */
@@ -54,14 +72,14 @@ final class PrivateSellers
     }
 
     /**
-     * CASAFARI's place for a zone chosen by its town or province, asked for once.
-     * ponytail: its docs name city and country, not province; if it refuses them (free of charge), offer only towns.
+     * CASAFARI's place for a zone chosen by its town, comarca or province, asked for once.
+     * ponytail: its docs name city and country, not comarca or province; if it refuses them (free of charge), offer only towns.
      */
     public static function locate(Zone $zone): int
     {
         if ($zone->location_id === null) {
             $province = SpanishIds::PROVINCES[$zone->ine] ?? null;
-            $zone->forceFill(['location_id' => $province !== null ? Casafari::town($province, 'province') : Casafari::town((string) $zone->nombre)])->save();
+            $zone->forceFill(['location_id' => self::COMARCAS[$zone->ine][0] ?? ($province !== null ? Casafari::town($province, 'province') : Casafari::town((string) $zone->nombre))])->save();
         }
 
         return (int) $zone->location_id;
@@ -177,16 +195,16 @@ final class PrivateSellers
 
     /**
      * The town of the adverts that came in the search of a whole province: a few places each time (after a search and
-     * every hour), because each one counts among the requests and places CASAFARI allows. Free.
+     * every hour), because each one counts among the requests CASAFARI allows (Free: 300 a week, searches included). Free.
      */
-    public static function fillTowns(): void
+    public static function fillTowns(int $onFreePlan = 3): void
     {
         $key = fn (int $id): string => 'casafari.ciudad.'.$id;
         $places = Lead::query()->whereNull('ciudad')->whereNotNull('location_id')->orderByDesc('id')->limit(2000)->pluck('location_id')->unique()
             ->reject(fn (int $id): bool => Cache::get($key($id)) === '');
         $asked = 0;
         foreach ($places as $id) {
-            if (! Cache::has($key($id)) && $asked++ >= (self::pageSize() === 25 ? 3 : 12)) {
+            if (! Cache::has($key($id)) && $asked++ >= (self::pageSize() === 25 ? $onFreePlan : 12)) {
                 continue;
             }
             try {

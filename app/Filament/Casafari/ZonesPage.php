@@ -79,9 +79,10 @@ final class ZonesPage extends Page implements HasTable
                 ->action(function (array $data) use ($t): void {
                     $chosen = array_map(strval(...), $data['ciudades'] ?? []);
                     $known = self::zones()->whereNotNull('ine')->pluck('ine')->all();
+                    $wide = self::towns()[__('casafari.zonas.provincias')] + self::towns()[__('casafari.zonas.comarcas')];
                     self::zones()->whereNotNull('ine')->whereNotIn('ine', $chosen)->delete();
                     foreach (array_diff($chosen, $known) as $ine) {
-                        Zone::query()->create(['team_id' => Filament::getTenant()?->getKey(), 'ine' => $ine, 'nombre' => self::towns()[__('casafari.zonas.provincias')][$ine] ?? Municipalities::name($ine), 'operacion' => $data['operacion'] ?? null, 'dias_atras' => $data['dias_atras']]);
+                        Zone::query()->create(['team_id' => Filament::getTenant()?->getKey(), 'ine' => $ine, 'nombre' => $wide[$ine] ?? Municipalities::name($ine), 'operacion' => $data['operacion'] ?? null, 'dias_atras' => $data['dias_atras']]);
                     }
                     Notification::make()->success()->title($t('guardadas'))->send();
                 }),
@@ -108,14 +109,15 @@ final class ZonesPage extends Page implements HasTable
     }
 
     /**
-     * What is offered: the provinces and municipalities of the Comunitat Valenciana, for now (owner, 24/12/2026).
+     * What is offered: the provinces, comarcas and municipalities of the Comunitat Valenciana, for now (owner, 24/12/2026).
      *
-     * @return array<string, array<int|string, string>> group => INE code => name
+     * @return array<string, array<int|string, string>> group => INE code, or ours for a comarca => name
      */
     private static function towns(): array
     {
         $provinces = ['46', '12', '03'];
-        $towns = [__('casafari.zonas.provincias') => array_combine($provinces, array_map(fn (string $p): string => __('casafari.zonas.provincia', ['nombre' => SpanishIds::PROVINCES[$p]]), $provinces))];
+        $towns = [__('casafari.zonas.provincias') => array_combine($provinces, array_map(fn (string $p): string => __('casafari.zonas.provincia', ['nombre' => SpanishIds::PROVINCES[$p]]), $provinces)),
+            __('casafari.zonas.comarcas') => array_map(fn (array $comarca): string => __('casafari.zonas.comarca', ['nombre' => $comarca[1]]), PrivateSellers::COMARCAS)];
         foreach (Municipalities::ine() as $ine => $name) {
             $province = substr((string) $ine, 0, 2);
             if (in_array($province, $provinces, true)) {

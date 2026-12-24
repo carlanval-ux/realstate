@@ -32,7 +32,7 @@ informes y dosieres, y analista inmobiliario IA.
     Las ciudades se eligen en «Zonas» (municipios INE o provincias enteras de la Comunitat Valenciana; Sagunto y València ya marcadas) y cada una
     se programa aparte: una sola búsqueda mide sus anuncios nuevos al día y lo que costaría al mes. Quien
     no contesta vuelve al escritorio el día elegido (`CallBackTask`) y todo descarte lleva motivo. En
-    las búsquedas de provincia, el pueblo de cada anuncio se pregunta después, gratis (`PrivateSellers::fillTowns`).
+    las búsquedas de provincia, el pueblo de cada anuncio se pregunta después, gratis (`PrivateSellers::fillTowns`). También se puede elegir una comarca (`PrivateSellers::COMARCAS`): cuesta como una ciudad, y Camp de Morvedre es la forma de tener Sagunto y Puerto de Sagunto en una sola consulta, porque para CASAFARI son dos ciudades.
 2. **Lystos se contrata en su versión de aplicación, sin API**, y el equipo la usa a mano. Lo que el comercial vea allí
    y quiera usar entra como **comparable manual**, con su procedencia («Lystos, aplicación, fecha de consulta») y sin
    copiar en bloque.
