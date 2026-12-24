@@ -5,7 +5,7 @@ leer**, con los pasos relevantes y enlaces al procedimiento y su versión. Las r
 el mapa de procesos con lo registrado y con las preguntas y dudas del equipo.
 
 Módulo «Preguntar a CLARTO» (`clarto-procesos-asistente`, clave `procesos_asistente`, **apagado por defecto**) en
-Configuración de la plataforma → Módulos, más el interruptor por empresa en sus ajustes. Código en
+Configuración → Módulos, más el interruptor por empresa en sus ajustes. Código en
 `app/Processes/Assistant/`, `app/Processes/Recommendations/` y `app/Filament/Processes/Assistant/`; proveedor
 `AssistantServiceProvider`, que registra `ClartoProcessesServiceProvider` (Agente 2) si existe. Migraciones
 `2026_11_28_000001` y `000002`. Contrato: `orquestacion/procesos/modelo-datos.md` §5–§8. No toca `modules/` ni
@@ -91,7 +91,7 @@ base de datos en `/tmp`.
 
 ## Manual · «### Preguntar a CLARTO» (cuerpo de la subsección)
 
-> En **Procesos y conocimiento → Preguntar a CLARTO** escriba su duda como se la haría a un compañero («¿en cuánto
+> En **Procesos y ayuda → Preguntar a CLARTO** escriba su duda como se la haría a un compañero («¿en cuánto
 > tiempo hay que comunicar los viajeros?»). La respuesta es breve, con los pasos que importan y el enlace al
 > procedimiento y a su versión: ábralo para ver el detalle. Solo usa los procedimientos publicados que usted puede
 > consultar.

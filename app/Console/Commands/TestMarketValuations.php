@@ -7,7 +7,7 @@ namespace App\Console\Commands;
 use App\Filament\Resources\MarketValuationResource;
 use App\Filament\Resources\MarketValuationResource\Pages\CreateMarketValuation;
 use App\Filament\Resources\MarketValuationResource\Pages\EditMarketValuation;
-use App\Filament\Resources\ValuationRequestResource;
+use App\Filament\SidebarNavigation;
 use App\Models\AiSetting;
 use App\Models\User;
 use App\Valuations\InHouseEstimator;
@@ -94,13 +94,9 @@ final class TestMarketValuations extends Command
         $otherAdmin = User::query()->findOrFail($other->user_id);
 
         // ── Menu ──────────────────────────────────────────────────────────────────────────────────────────
-        $groups = collect(Filament::getPanel('admin')->getNavigationGroups())->map(fn ($g) => is_string($g) ? $g : $g->getLabel())->values();
-        $this->check('menú: grupo «Valoraciones» con «Automáticas» (orden 10) y «Manuales» (orden 20)',
-            ValuationRequestResource::getNavigationGroup() === 'Valoraciones' && MarketValuationResource::getNavigationGroup() === 'Valoraciones'
-            && ValuationRequestResource::getNavigationLabel() === 'Automáticas' && MarketValuationResource::getNavigationLabel() === 'Manuales'
-            && ValuationRequestResource::getNavigationSort() < MarketValuationResource::getNavigationSort());
-        $this->check('menú: el grupo «Valoraciones» va justo después de «Contactos» ('.$groups->implode(', ').')',
-            $groups->search('Valoraciones') !== false && $groups->search('Valoraciones') === $groups->search(__('filament.nav_groups.people_relationships')) + 1);
+        [$automatic, $manual] = [SidebarNavigation::placeOf('valoraciones'), SidebarNavigation::placeOf('valoraciones-manuales')];
+        $this->check('menú: automáticas y manuales, en ese orden, en «Valoraciones e inteligencia»',
+            $automatic[0] === 'valoraciones' && $manual === ['valoraciones', $automatic[1] + 1]);
         $this->check('menú: «Manuales» no está oculta (…/valoraciones-manuales) y la automática sigue en …/valoraciones',
             ! \App\Filament\ClartoNavigation::hiddenFromMenu('https://panel.test/admin/1/valoraciones-manuales') && ! \App\Filament\ClartoNavigation::hiddenFromMenu('https://panel.test/admin/1/valoraciones'));
 

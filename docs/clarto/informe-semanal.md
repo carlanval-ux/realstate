@@ -5,8 +5,8 @@ Circuito semanal entre socios (rama `feat/informe-semanal`):
 | Día | Qué pasa | Dónde |
 |---|---|---|
 | Lunes | Sale el recordatorio a cada socio, **por correo y por WhatsApp a la vez**, con el enlace directo a su formulario de esa semana. Límite de entrega: 14:00. | Automático (programador de Laravel) |
-| Lunes | Cada socio rellena «Mis novedades de la semana»: seis pasos guiados (del 0 al 5) y vista previa. | Organización → Mis novedades de la semana |
-| Martes | En un panel común que ven todos los socios: quién ha enviado y quién no, reenviar el recordatorio, pedir aclaraciones, generar el informe, editarlo, descargarlo en PDF y enviarlo a los socios. Lo prepara cualquier socio (no hay coordinador fijo). | Organización → Informe semanal de socios |
+| Lunes | Cada socio rellena «Mis novedades de la semana»: seis pasos guiados (del 0 al 5) y vista previa. | Inicio → Mis novedades de la semana |
+| Martes | En un panel común que ven todos los socios: quién ha enviado y quién no, reenviar el recordatorio, pedir aclaraciones, generar el informe, editarlo, descargarlo en PDF y enviarlo a los socios. Lo prepara cualquier socio (no hay coordinador fijo). | Inicio → Informe semanal de socios |
 | Jueves | Se apuntan los acuerdos de la reunión (qué, quién, para cuándo). Aparecen solos en el informe de la semana siguiente. | Informe semanal de socios → 3. Acuerdos del jueves |
 
 ## Antes de usarlo: ajustes

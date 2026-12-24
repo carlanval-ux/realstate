@@ -6,7 +6,7 @@ Encargo del propietario (21/11/2026), apartados 3–5 y la parte de solicitudes 
 
 ## Qué hace
 
-- **Bandeja interna** (Venta y alquiler → Solicitudes de inmuebles): título, operación, tipo, municipio, zonas,
+- **Bandeja interna** (Contactos → Solicitudes de inmuebles): título, operación, tipo, municipio, zonas,
   dirección, superficie mín./máx., presupuesto, habitaciones, características, imprescindibles, preferencias, plazo de
   necesidad, fecha límite (obligatoria, 21 días por defecto, zona horaria de la empresa), descripción, enlaces de
   ejemplo, adjuntos (disco privado), responsable interno y destinatarios (uno, varios o todos los activos).
@@ -38,7 +38,7 @@ Encargo del propietario (21/11/2026), apartados 3–5 y la parte de solicitudes 
 - **TARMIO**: «Seguimiento de la solicitud» (vence en la fecha límite) y «Revisar respuestas» (al llegar una).
 - **Auditoría**: pestaña Historial (creada, asignada, modificada, enviada, actualización, aclaración, reintento,
   respuesta, vinculada, acuse, retirado, estado, inmueble), con usuario y fecha.
-- Módulo CLARTO `solicitudes` (Plataforma → Módulos). Apagado (o «Colaboradores» apagado) no se envía nada nuevo.
+- Módulo CLARTO `solicitudes` (Configuración → Módulos). Apagado (o «Colaboradores» apagado) no se envía nada nuevo.
 
 ## Ampliación (encargo-2): referencia, enlace, plazos
 

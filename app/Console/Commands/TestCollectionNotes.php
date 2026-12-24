@@ -6,11 +6,11 @@ namespace App\Console\Commands;
 
 use App\Albaranes\Albaran;
 use App\Albaranes\CollectionNote;
-use App\Filament\Resources\AlbaranResource;
 use App\Filament\Resources\CollectionNoteResource;
 use App\Filament\Resources\CollectionNoteResource\Pages\CreateCollectionNote;
 use App\Filament\Resources\CollectionNoteResource\Pages\EditCollectionNote;
 use App\Filament\Resources\CollectionNoteResource\Pages\ListCollectionNotes;
+use App\Filament\SidebarNavigation;
 use App\Filament\Statistics\Widgets\CollectionsChart;
 use App\Filament\Statistics\Widgets\KpiOverview;
 use App\Models\DealClosing;
@@ -173,12 +173,9 @@ final class TestCollectionNotes extends Command
         auth()->shouldUse('web');
         Filament::setCurrentPanel('admin');
         Filament::setTenant(Team::query()->findOrFail($teamId), isQuiet: true);
-        $this->same('menú: Notas y Albaranes dentro de «Prefactura»', ['Prefactura', 'Prefactura', 'Notas', 10, 20],
-            [CollectionNoteResource::getNavigationGroup(), AlbaranResource::getNavigationGroup(), CollectionNoteResource::getNavigationLabel(),
-                CollectionNoteResource::getNavigationSort(), AlbaranResource::getNavigationSort()]);
-        $groups = array_map(fn ($g) => $g instanceof \Filament\Navigation\NavigationGroup ? $g->getLabel() : (string) $g, Filament::getPanel('admin')->getNavigationGroups());
-        $this->check('grupo «Prefactura» justo después de «Venta y alquiler»',
-            ($i = array_search(__('filament.nav_groups.sales_lettings'), $groups, true)) !== false && ($groups[$i + 1] ?? null) === 'Prefactura', implode(' | ', $groups));
+        $this->same('menú: Notas y Albaranes, seguidas, en «Operaciones comerciales»', ['operaciones', 'operaciones', 1, 'Notas'],
+            [SidebarNavigation::placeOf('notas-cobro')[0], SidebarNavigation::placeOf('albaranes')[0], SidebarNavigation::placeOf('albaranes')[1] - SidebarNavigation::placeOf('notas-cobro')[1],
+                CollectionNoteResource::getNavigationLabel()]);
         \App\Models\WhatsAppLine::query()->create(['team_id' => $teamId, 'session' => 'prueba-'.Str::lower($tag)]);   // the client page needs the team's line
         foreach (['cliente' => [\App\Filament\Owners\Pages\ViewOwner::class, $party->getKey()],
             'inmueble' => [\Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\EditProperty::class, $sale->getKey()]] as $where => [$page, $id]) {

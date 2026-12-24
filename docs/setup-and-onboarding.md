@@ -1,6 +1,6 @@
 # Panel setup and onboarding
 
-- **Super admins:** open **Installation setup** in the admin panel's Platform settings group or use **Set up platform** on the operations dashboard. Set the global platform name, support email and hosting context, then configure the selected workspace's branches, credentials and portal request timeout.
+- **Super admins:** open **Initial setup** in the admin panel's Technical admin group or use **Set up platform** on the operations dashboard. Set the global platform name, support email and hosting context, then configure the selected workspace's branches, credentials and portal request timeout.
 - **Workspace owners:** use **Setup guide** in the app panel. Branch codes identify offices within that workspace. Reopening the guide updates matching codes; removing a row does not delete a branch. Archived codes must be restored through branch management before reuse.
 - **End users:** **Your preferences** at `/app/welcome` configures their name and panel language. Users who cannot manage a workspace are directed here from `/dashboard`; they cannot open workspace credential settings.
 

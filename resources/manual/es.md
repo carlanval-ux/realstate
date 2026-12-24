@@ -22,18 +22,8 @@ pida al administrador que le envíe otro.
 
 **Idioma.** Arriba a la derecha está el selector **ES / EN / TR**. El panel recuerda el idioma de cada usuario.
 
-**El menú.** A la izquierda: **Venta y alquiler** (Inmuebles, Anuncios, Visitas, Ofertas, alquileres,
-solicitudes, correo entrante…), **Prefactura** (Notas, Albaranes y Artículos de albarán), **Contactos** (Propietarios, Colaboradores, WhatsApp enviados, valoraciones…),
-**Encargos y documentos** (Formularios y Firmas), **Marketing y portales**, **Procesos y conocimiento**,
-**Organización** (usuarios y roles) y **Ajustes de la plataforma** (solo administradores). Cada persona ve solo lo que
-su rol y las funciones activadas permiten. El icono de la parte superior izquierda pliega el menú.
-
-**Buscar en el menú.** Arriba del menú lateral, el campo **Buscar en el menú** encuentra cualquier pantalla, también
-las que están dentro de un grupo: escriba parte del nombre («colab», «firmas», «inquilinos»), da igual con mayúsculas o
-sin acentos, y pulse la que quiera, o **Intro** para abrir la marcada (las flechas ↑ ↓ cambian cuál). Entiende sinónimos
-sencillos: «factura» encuentra **Albaranes**; «piso», **Inmuebles**; «inquilinos», **Contratos y reservas**. Solo salen
-las pantallas que usted puede abrir. Con el menú plegado, pulse la lupa; en el móvil, abra antes el menú con el botón
-de arriba a la izquierda. **Esc** borra lo escrito.
+**El menú.** A la izquierda están todas las pantallas, por grupos, con un buscador y sus favoritos. Ver «El menú lateral», al
+final de este apartado. Si busca una pantalla que ha cambiado de sitio, ver «¿Dónde está ahora…?».
 
 **Enlaces del manual.** Las rutas del menú que aparecen en negrita (por ejemplo **Contactos → Colaboradores**) son
 enlaces: púlselas para abrir esa pantalla y comprobarlo o hacerlo en ese momento. Los apartados que tratan de una
@@ -58,9 +48,103 @@ pantalla, y nunca mira notas ni textos internos. La **Documentación de la empre
 su propia pantalla. La conversación se mantiene mientras navega por el
 panel en esa pestaña; **Nueva conversación** la borra. En el móvil se abre a pantalla completa.
 
+### El menú lateral
+
+![Menú lateral abierto, con sus dos zonas y un grupo desplegado](/manual/es/menu.png)
+
+A la izquierda están todas las pantallas del panel, por grupos y en **dos zonas**. Solo ves las que permite tu perfil y las
+funciones activadas en tu empresa: si te falta alguna, pregunta a un administrador.
+
+**Espacio de trabajo**, lo de cada día:
+
+* **Inicio**: Resumen, Mis novedades de la semana, Informe semanal de socios y Estadísticas.
+* **Inmuebles**: Inmuebles, Anuncios, Propietarios, Pendientes de vinculación, Unidades alquilables.
+* **Contactos**: Contactos, Interesados, Solicitudes de inmuebles, Respuestas por vincular, Perfiles de búsqueda,
+  Búsquedas guardadas y Colaboradores.
+* **Operaciones comerciales**: Visitas, Ofertas, Seguimiento de ventas, Contratos y reservas, Habilitaciones y registros,
+  Notas de cobro, Albaranes y Artículos de albarán.
+* **Comunicaciones**: Correo entrante y WhatsApp enviados.
+* **Marketing y portales**: Campañas, Noticias e Informes de portales.
+* **Valoraciones e inteligencia**: Valoraciones automáticas, Valoraciones manuales, Estudios de mercado, Comparables y
+  CASAFARI (particulares, consultas, informes, zonas y consumo).
+* **Documentación**: Encargos, Formularios y Firmas.
+* **Procesos y ayuda**: Preguntar a CLARTO, Procesos, Manual de uso e Incidencias y mejoras.
+
+**Administración**, abajo:
+
+* **Organización**: Usuarios, Equipos, Roles, Agencias, Oficinas, Documentación de la empresa, Gestión de procesos, Áreas
+  y puestos, Puestos y Personas y puestos.
+* **Configuración**: Ajustes del sitio, Proveedores de servicios, WhatsApp, Módulos, los ajustes de valoraciones y de
+  alquileres, Instrucciones de IA, y las categorías, plantillas, estados y zonas de los inmuebles.
+* **Administración técnica**: Registro de auditoría, Instalación inicial, Archivo general y diagnósticos. Solo para
+  superadministradores.
+
+**Abrir y cerrar grupos.** Pulsa un grupo para ver sus pantallas. Solo hay uno abierto: al abrir otro, se cierra el
+anterior. Cuando entras en una pantalla, su grupo ya sale abierto.
+
+**Plegar el menú.** En el ordenador, pulsa la flecha de la cabecera, arriba a la izquierda. Queda una columna de iconos:
+pasa el ratón por uno para leer su nombre y púlsalo para ver la lista de sus pantallas. La misma flecha lo vuelve a
+desplegar. El panel recuerda cómo lo dejaste, también en otro ordenador.
+
+![Menú plegado: solo los iconos y la lista de un grupo](/manual/es/menu-plegado.png)
+
+### Buscador y favoritos del menú
+
+**Buscar en el menú.** Escribe arriba parte del nombre («colab», «firmas»), sin preocuparte de mayúsculas ni acentos, y
+pulsa la pantalla que quieras. Con **Intro** abres la marcada, con las flechas ↑ ↓ cambias cuál es y con **Esc** borras lo
+escrito. Entiende sinónimos sencillos: «factura» encuentra **Albaranes**; «piso», **Inmuebles**; «inquilinos», **Contratos
+y reservas**. Con el menú plegado, pulsa la lupa: se despliega y ya puedes escribir.
+
+![Buscador del menú con sus resultados](/manual/es/menu-buscador.png)
+
+**Favoritos.** Ten a mano lo que más usas: entra en la pantalla y pulsa la **estrella** que hay junto al buscador. Aparece
+en **Favoritos**, encima de los grupos, y también con el menú plegado. Para quitarla, pulsa la **✕** de su fila o, dentro de
+la pantalla, otra vez la estrella. Caben 12: si añades otra, sale la que llevaba más tiempo. Son tuyos y los tienes en
+cualquier dispositivo.
+
+![Favoritos, encima de los grupos del menú](/manual/es/menu-favoritos.png)
+
+**Con el teclado.** **Tab** entra en el menú, las flechas ↑ ↓ pasan de una línea a otra e **Intro** abre el grupo o la
+pantalla.
+
+**En el móvil.** Abre el menú con el botón de arriba a la izquierda. Dentro tienes lo mismo: buscador, favoritos y grupos.
+
+### ¿Dónde está ahora…?
+
+No se ha quitado ninguna pantalla y las direcciones guardadas siguen funcionando. Estas han cambiado de grupo:
+
+| Qué buscas | Antes | Ahora |
+|---|---|---|
+| Inmuebles y Anuncios | Venta y alquiler | **Inmuebles** |
+| Propietarios y Pendientes de vinculación | Contactos | **Inmuebles → Propietarios** |
+| Unidades alquilables | Venta y alquiler | **Inmuebles → Unidades alquilables** |
+| Solicitudes de inmuebles | Venta y alquiler | **Contactos → Solicitudes de inmuebles** |
+| Perfiles de búsqueda y Búsquedas guardadas | Herramientas | **Contactos** |
+| Visitas, Ofertas y Seguimiento de ventas | Venta y alquiler | **Operaciones comerciales** |
+| Contratos y reservas, y Habilitaciones y registros | Venta y alquiler | **Operaciones comerciales → Contratos y reservas** |
+| Notas (ahora, Notas de cobro) | Prefactura | **Operaciones comerciales → Notas de cobro** |
+| Albaranes y Artículos de albarán | Prefactura | **Operaciones comerciales → Albaranes** |
+| Correo entrante | Venta y alquiler | **Comunicaciones → Correo entrante** |
+| WhatsApp enviados | Contactos | **Comunicaciones → WhatsApp enviados** |
+| Automáticas y Manuales (ahora, Valoraciones automáticas y manuales) | Valoraciones | **Valoraciones e inteligencia → Valoraciones automáticas** |
+| Estudios (ahora, Estudios de mercado) y Comparables | Inteligencia | **Valoraciones e inteligencia → Estudios de mercado** |
+| CASAFARI (cada pantalla empieza por «CASAFARI:») | CASAFARI | **Valoraciones e inteligencia** |
+| Encargos, Formularios y Firmas | Encargos y documentos | **Documentación** |
+| Preguntar a CLARTO, Procesos e Incidencias y mejoras | Procesos y conocimiento | **Procesos y ayuda** |
+| Manual de uso | Inicio | **Procesos y ayuda → Manual de uso** |
+| Gestión de procesos y Áreas y puestos | Procesos y conocimiento | **Organización → Gestión de procesos** |
+| Mis novedades de la semana, Informe semanal de socios y Estadísticas | Organización | **Inicio** |
+| Agencias y Oficinas | Configuración inmobiliaria | **Organización** |
+| Categorías, plantillas, estados y zonas | Configuración inmobiliaria | **Configuración** |
+| WhatsApp, Módulos, Proveedores de servicios y Ajustes del sitio | Ajustes de la plataforma | **Configuración** |
+| Ajustes de alquileres | Venta y alquiler | **Configuración → Ajustes de alquileres** |
+| Instrucciones de IA | Inteligencia | **Configuración → Instrucciones de IA** |
+| Instalación inicial | Ajustes de la plataforma | **Administración técnica → Instalación inicial** |
+| Archivo general y Registro de auditoría | Operación y diagnóstico | **Administración técnica** |
+
 ## 2. Dar de alta un inmueble
 
-1. Menú **Venta y alquiler → Inmuebles → Nuevo inmueble**.
+1. Menú **Inmuebles → Inmuebles → Nuevo inmueble**.
 2. Pestaña **Información básica**: **Tipo de operación** (venta o alquiler) y **Tipo de inmueble** son obligatorios.
 3. Pestaña **Textos públicos → Español**: **Título** y **Descripción larga** (lo que verá el cliente). Ver apartado 4.
 4. Pestaña **Dirección y datos legales**: la **dirección** es obligatoria pero **nunca se publica**; en la web solo se ve
@@ -149,7 +233,7 @@ debajo del formulario):
 * **Inmuebles vinculados**: los inmuebles del cliente (propiedad, alquiler, firma o albarán), con enlace a su ficha.
 
 La antigua lista general **Documentos y fotos** ya no está en el menú. Los superadministradores la conservan como
-**Operación y diagnóstico → Archivo general**, para auditorías.
+**Administración técnica → Archivo general**, para auditorías.
 
 ## 4. Textos públicos y traducciones (ES · EN · TR · VA)
 
@@ -205,8 +289,8 @@ publicada hasta que apruebe otra, y **Traducir el castellano aprobado a EN y TR*
 revisado (si quiere otra propuesta, use **Traducir al … con IA** en la pestaña de ese idioma). Si corrige un borrador
 de IA, queda marcado **«Corregido por una persona»** y la IA no lo vuelve a escribir: apruébelo o descártelo. Si en la
 pestaña aparece **«Pendiente de configurar: falta la clave del proveedor de IA…»**, la traducción automática no está
-disponible todavía: puede escribir los textos a mano y avisar a un administrador para que ponga la clave en **Ajustes
-de la plataforma → Proveedores de servicios → IA**.
+disponible todavía: puede escribir los textos a mano y avisar a un administrador para que ponga la clave en **Configuración →
+Proveedores de servicios → IA**.
 
 Si aparece **«Se ha agotado el cupo de IA»**, espere unos minutos y vuelva a intentarlo: lo que ya se generó queda
 guardado.
@@ -246,7 +330,7 @@ claves de pisos.com.
 
 ## Propietarios
 
-Menú **Contactos → Propietarios**. Es la **ficha 360** de cada propietario: todo lo suyo en una sola pantalla. La usa
+Menú **Inmuebles → Propietarios**. Es la **ficha 360** de cada propietario: todo lo suyo en una sola pantalla. La usa
 el personal (roles **admin** y **staff**). Desde aquí no se borra ningún propietario.
 
 **La lista** muestra el **Código** (por ejemplo PR-000001), el nombre, el documento, los **Encargos activos** y la
@@ -283,7 +367,7 @@ nuevo para sustituirlo.
 
 ### Pendientes de vinculación
 
-Menú **Contactos → Pendientes de vinculación** (con el número en naranja). Aquí esperan las captaciones ganadas en
+Menú **Inmuebles → Pendientes de vinculación** (con el número en naranja). Aquí esperan las captaciones ganadas en
 GoHighLevel cuyo propietario el panel no ha podido identificar con seguridad. El **Motivo** lo explica, por ejemplo
 **«El correo coincide con un propietario y el teléfono con otro»**. El inmueble y el encargo ya están creados en
 borrador, sin propietario. En cada fila:
@@ -302,7 +386,7 @@ Cuando una oportunidad de captación se marca como **ganada** en GoHighLevel, el
 * **Propietario**: lo busca por el contacto de GoHighLevel, el correo, el teléfono o el NIF.
   * Si encuentra uno claro, usa su ficha.
   * Si no encuentra ninguno, crea la ficha nueva. Su **Origen de la ficha** será **Captación en GoHighLevel**.
-  * Si hay dudas, la captación espera en **Contactos → Pendientes de vinculación** (ver «Propietarios»).
+  * Si hay dudas, la captación espera en **Inmuebles → Pendientes de vinculación** (ver «Propietarios»).
 * **Inmueble en Borrador** con lo que trae la oportunidad: operación, tipo, dirección, m², dormitorios y baños. Si
   falta la dirección, pone «Pendiente de completar». En **Notas internas** queda «Captación ganada en GoHighLevel»
   con el número de la oportunidad.
@@ -475,7 +559,7 @@ enlace a la ficha del panel y el de la web. Revíselo cuando pueda y corrija a m
 
 ## Notas de cobro
 
-Menú **Prefactura → Notas**. Una nota es un **cobro previsto**: lo que se espera cobrar porque hay un encargo firmado.
+Menú **Operaciones comerciales → Notas de cobro**. Una nota es un **cobro previsto**: lo que se espera cobrar porque hay un encargo firmado.
 Es el paso anterior al albarán.
 
 * **Se crea sola** al completarse la firma de un encargo de alquiler («contrato-propietario…») o de venta
@@ -498,7 +582,7 @@ En **Estadísticas** aparecen los cobros previstos, los pasados a albarán y los
 
 ## Albaranes
 
-Menú **Prefactura → Albaranes**. Un albarán recoge los servicios hechos para un propietario: certificados,
+Menú **Operaciones comerciales → Albaranes**. Un albarán recoge los servicios hechos para un propietario: certificados,
 gestiones, reportajes, reparaciones… Se envía a **Factúralo**, el programa de facturación del grupo, como albarán
 **pendiente de facturar**. **El panel nunca emite facturas**: la factura y su número los pone Factúralo.
 
@@ -519,7 +603,7 @@ El inmueble y el encargo son opcionales.
    y el **total**.
    * **Artículo (opcional)**: si un concepto se repite, guárdelo como artículo y elíjalo la próxima vez: rellena
      el concepto, el precio y el IVA, que se pueden cambiar en esa línea. Se crea con el botón **+** junto a
-     **Artículo**, o en el menú **Prefactura → Artículos de albarán**, donde también se corrigen o se
+     **Artículo**, o en el menú **Operaciones comerciales → Artículos de albarán**, donde también se corrigen o se
      desactivan.
    * Un artículo con **Referencia** se da de alta también como producto en Factúralo la primera vez que se envía
      un albarán que lo usa. Sin referencia, la línea llega a Factúralo como texto.
@@ -545,8 +629,11 @@ El inmueble y el encargo son opcionales.
 ## Alquileres
 <!-- módulo: alquiler_tradicional, alquiler_habitaciones, alquiler_vacacional -->
 
-Los tres tipos de alquiler (tradicional, por habitaciones y vacacional) comparten pantallas, en el menú **Venta y
-alquiler**: **Contratos y reservas**, **Unidades alquilables**, **Habilitaciones y registros** y **Ajustes de alquileres**.
+Los tres tipos de alquiler (tradicional, por habitaciones y vacacional) comparten pantallas:
+
+* **Operaciones comerciales → Contratos y reservas** y **Operaciones comerciales → Habilitaciones y registros**.
+* **Inmuebles → Unidades alquilables**.
+* **Configuración → Ajustes de alquileres**.
 
 **Quién ve qué.** Los administradores lo ven todo. Al resto se le dan permisos en **Organización → Roles**:
 **«alquileres.ver»** (consultar), **«alquileres.gestionar»** (altas, botones y **Ajustes de alquileres**),
@@ -655,7 +742,7 @@ Siempre de **vivienda completa**, como **Vivienda habitual** o **Temporal justif
 ## Solicitudes de inmuebles
 <!-- módulo: solicitudes -->
 
-Sirve para pedir a los **colaboradores** que busquen el inmueble que necesita un cliente. Menú **Venta y alquiler →
+Sirve para pedir a los **colaboradores** que busquen el inmueble que necesita un cliente. Menú **Contactos →
 Solicitudes de inmuebles**. Arriba, las pestañas **Abierta / En evaluación**, **Borrador**, **Cubiertas, cerradas y
 caducadas** y **Todas**.
 
@@ -695,7 +782,7 @@ como **Tengo un inmueble que encaja**. **NO** → le pregunta si podría consegu
 mucho 3 semanas); si dice que sí, le pide cuánto tiempo y lo guarda como **Puedo buscarlo o conseguirlo** con ese plazo;
 si dice que no, le da las gracias y la cierra solo para él. Todo queda en **Comparar propuestas**, en la ficha del
 colaborador y en el **Historial**, y el **Responsable interno** lo recibe al momento por correo y, si tiene su WhatsApp en
-**Informe semanal → Ajustes** (socios), también por WhatsApp, con el enlace a la solicitud para seguir con el cliente.
+**Informe semanal de socios → Ajustes del informe semanal**, también por WhatsApp, con el enlace a la solicitud para seguir con el cliente.
 Mientras dura el plazo que dio el colaborador, el asistente le pregunta cada semana **¿tienes novedades?** y añade lo que
 mande a su propuesta; al terminar ese plazo cierra su parte y avisa al responsable. El seguimiento **se pausa solo**
 mientras su propuesta con inmueble está **Nueva** o **En estudio** (si la descarta, se reanuda) y mientras siga
@@ -708,7 +795,7 @@ Si el colaborador responde desde el panel o su enlace, el asistente no le vuelve
 lo que no sabe se lo pasa al responsable para que conteste él. Lo que el asistente no entiende se guarda como respuesta
 sin clasificar, nunca se pierde. A quien está a mitad de la conversación no le llegan recordatorios.
 
-**Respuestas por vincular** (botón de la lista; sale también en el menú cuando hay alguna): respuestas por correo o
+**Respuestas por vincular** (botón de la lista; sale también en el menú, en **Contactos**, cuando hay alguna): respuestas por correo o
 WhatsApp que el panel no sabe a qué solicitud pertenecen (un WhatsApp sin cita ni referencia va a la conversación que el
 asistente preguntó la última). Pulse **Vincular a solicitud** o **No es una respuesta**.
 
@@ -725,7 +812,7 @@ una tasación) con Catastro y precios oficiales. Después prepara un **informe P
 (con el PDF) y por **WhatsApp** (con un enlace para verlo y descargarlo, válido 30 días). También crea el contacto y la
 oportunidad en GoHighLevel.
 
-Menú **Valoraciones → Automáticas**. No se crean a mano: llegan de la web con referencia **VAL-…**.
+Menú **Valoraciones e inteligencia → Valoraciones automáticas**. No se crean a mano: llegan de la web con referencia **VAL-…**.
 
 * **Estado**: **Recibida**, **Estimada**, **Revisión del equipo** o **Error**. **Revisión del equipo** significa que los
   datos no bastan (municipio pequeño sin datos oficiales, catastro foral, superficie dudosa…). En ese caso el cliente
@@ -756,7 +843,7 @@ gestionar enlaces hace falta **«valoraciones.gestionar»**. Cada empresa ve sol
 personales, la dirección, los PDF y los enlaces. La ficha muestra «Datos personales eliminados el … (plazo de
 conservación)» y ya no permite acciones. El consentimiento comercial caduca a los 12 meses si no se renueva.
 
-**Ajustes** (botón **Valoraciones automáticas** de la lista, solo administradores): **Formato del informe** (**Con
+**Ajustes** (botón **Ajustes de valoraciones** de la lista, solo administradores): **Formato del informe** (**Con
 portada**, **Esencial ilustrada** o **Compacta**), proveedores externos de valoración (desactivados por defecto),
 enlaces de reserva de la visita de valoración por oficina y estado de la conexión con la web y con GoHighLevel.
 
@@ -766,7 +853,7 @@ enlaces de reserva de la visita de valoración por oficina y estado de la conexi
 La valoración manual es la que da el equipo después de visitar el inmueble: una **valoración ajustada a mercado**. **No
 es una tasación**: no sirve ante bancos ni para hipotecas, y así lo dice el documento.
 
-Menú **Valoraciones → Manuales**. Referencia **VM-…**. Se empieza de dos maneras:
+Menú **Valoraciones e inteligencia → Valoraciones manuales**. Referencia **VM-…**. Se empieza de dos maneras:
 
 * Desde una automática, con **Pasar a valoración manual** (ver el apartado anterior).
 * Con **Nueva valoración manual**: los mismos primeros datos que pide la web (operación, tipo, dirección con
@@ -795,6 +882,53 @@ tasación. Una valoración cerrada se puede volver a descargar con **Descargar d
 **«valoraciones.gestionar»** para crearlas, editarlas y pedir la propuesta. **Conservación**: a los 24 meses sin cambios
 se borran los datos de propietarios y el estudio financiero.
 
+## CASAFARI
+<!-- módulo: inteligencia -->
+
+CASAFARI reúne los anuncios de portales, agencias y particulares. Tiene cinco pantallas en **Valoraciones e
+inteligencia**. Casi todas sus consultas se pagan con **tokens**, y solo las lanzan los administradores; el equipo puede
+ver los resultados.
+
+**Antes de gastar.** Cada consulta enseña su precio. Hay que marcar **Aceptar el precio** y, en una segunda ventana,
+confirmar el gasto con **Sí, ejecutar**. Las que no cuestan nada ponen **Gratis**.
+
+### CASAFARI: particulares
+
+Los propietarios que anuncian su inmueble por su cuenta, para llamarles. De cada uno: precio, localidad y barrio, teléfono
+y enlace al anuncio. Si pone **Localidad sin confirmar**, el panel la busca solo, sin gastar, a lo largo del día.
+
+* **Filtrar y ordenar**: por venta o alquiler, precio, localidad, fecha de publicación y estado, entre otros.
+* **Apuntar llamada**: guarda el resultado y, si quieres, el día en que hay que volver a llamar.
+* **En masivo**: marca varios y pulsa **Descartar los marcados** o **Asignar**.
+* **No volver a llamar**: si te lo piden, borra sus datos de todos sus anuncios. No se puede deshacer.
+
+### CASAFARI: consultas
+
+Todo lo demás que ofrece CASAFARI, en diez pestañas: **Buscar**, **Valorar**, **Mercado**, **Captar**, **Agencias**,
+**Comisión**, **Locales**, **Catastro**, **Clientes** y **Lugares**. El buscador de arriba mira en todas a la vez.
+
+1. Elige la consulta y rellena lo que sepas. Si falta un dato obligatorio, te avisa y no gasta nada.
+2. Acepta el precio y confírmalo.
+3. El resultado se guarda en **CASAFARI: informes**. Desde ahí se puede **Descargar para Excel** y, si hay más
+   resultados, pedir la **Página siguiente**, que se paga aparte.
+
+### CASAFARI: informes
+
+El informe de un anuncio, la valoración de un inmueble nuestro, el informe de una zona y los resultados de las consultas.
+Volver a abrirlos no cuesta nada. Son datos sobre precios anunciados: orientan, pero no son una tasación.
+
+### CASAFARI: zonas
+
+Dónde se buscan particulares. **Elegir ciudades** no gasta nada; después, en cada una, **Buscar ahora** hace una sola
+búsqueda y **Programar** la repite los días que elijas a las 7:30 (si es festivo, el siguiente laborable). Una comarca o la
+provincia entera cuesta como una ciudad: si la programas, no programes además sus ciudades. En **Quién recibe los avisos**
+eliges a las personas que recibirán el correo, el WhatsApp con el informe y la tarea en su escritorio.
+
+### CASAFARI: consumo
+
+Lo gastado hoy, esta semana y este mes, los tokens que quedan y la lista de todos los gastos, con quién lanzó cada uno. En
+**Configurar avisos y tope** se decide a partir de qué gasto avisa y con cuál deja de consultar.
+
 ## Correo entrante
 <!-- módulo: correo -->
 
@@ -802,7 +936,7 @@ El panel lee el buzón general de la empresa (info@clarto.es) y reparte cada cor
 solo nunca responde ni reenvía, y nunca marca como leído, mueve ni borra nada del buzón. Empieza por los correos que llegan desde que se
 activa; los anteriores no se importan.
 
-Menú **Venta y alquiler → Correo entrante**. El panel lee el buzón solo, cada pocos minutos. Si esperas un correo y no
+Menú **Comunicaciones → Correo entrante**. El panel lee el buzón solo, cada pocos minutos. Si esperas un correo y no
 quieres esperar, pulsa **Actualizar ahora** (arriba): lee el buzón en ese momento y te dice cuántos correos nuevos han
 llegado.
 
@@ -866,7 +1000,7 @@ falta **«correo.contenido»** o ser administrador. Los colaboradores, nunca. Ca
 
 Sirve para preparar un documento con los datos del expediente y enviarlo a firmar. Solo lo usan los **administradores**.
 
-**Formularios** (menú **Encargos y documentos → Formularios**): el catálogo de documentos. Cada uno tiene **Versión**,
+**Formularios** (menú **Documentación → Formularios**): el catálogo de documentos. Cada uno tiene **Versión**,
 **Estado** (**Borrador**, **Activo** o **Retirado**), **Nivel de firma** (**Firma electrónica simple** o **Firma
 electrónica avanzada**), **Origen** (**Plantilla de DocuSeal** o **PDF subido**) y campos que se rellenan solos con los
 datos del propietario, del inmueble o del encargo. Al enviar solo se pueden elegir los **Activos**. Un formulario ya
@@ -875,7 +1009,7 @@ nunca se ha enviado a firmar (por ejemplo, una prueba o un borrador que sobra); 
 porque son el registro de lo que se firmó: retírelas.
 
 **Preparar y enviar.** Pulse **Preparar documento para firma** en la pestaña **Firmas** del inmueble o de la ficha 360
-del propietario, en el encargo o en **Encargos y documentos → Firmas**.
+del propietario, en el encargo o en **Documentación → Firmas**.
 
 1. **Archivo**: propietario, inmueble y encargo. Sus datos rellenan el formulario.
 2. **Documento**: **Título** y **Formulario**, o **Adjuntar un PDF**.
@@ -915,7 +1049,7 @@ un enlace para elegir contraseña nueva.
 Cada persona, con su sesión abierta: **icono de usuario → Perfil → Cuentas conectadas → Google**. Solo se puede conectar
 una cuenta de Google cuyo correo **coincida** con el del panel. Después podrá usar **Continuar con Google** al entrar.
 
-## 8. Ajustes de la plataforma (administradores)
+## 8. Configuración (administradores)
 
 * **Proveedores de servicios**: claves y ajustes de todos los servicios externos (IA, WhatsApp, firma, SMS,
   GoHighLevel, TARMIO, Factúralo, correo, Google, pisos.com), una pestaña cada uno. Ver más abajo.
@@ -928,20 +1062,20 @@ una cuenta de Google cuyo correo **coincida** con el del panel. Después podrá 
   conservan y vuelven a funcionar al activarlo. Las claves y las conexiones se configuran en los ajustes de cada
   función. En el menú solo la ven los superadministradores. Este manual solo muestra los apartados de las funciones
   activadas.
-* **Ajustes del correo entrante** (botón en **Venta y alquiler → Correo entrante**): leer el buzón, cada cuántos
+* **Ajustes del correo entrante** (botón en **Comunicaciones → Correo entrante**): leer el buzón, cada cuántos
   minutos, IA y modelo gratuito, días de conservación y responsable de cada área. **Probar conexión** y **Leer ahora**.
-* **Valoraciones automáticas**: formato del informe PDF, proveedores externos de valoración y enlaces de reserva de la
+* **Ajustes de valoraciones**: formato del informe PDF, proveedores externos de valoración y enlaces de reserva de la
   visita de valoración por oficina.
-* **Ajustes de solicitudes** (botón en **Venta y alquiler → Solicitudes de inmuebles**): días por defecto para
+* **Ajustes de solicitudes** (botón en **Contactos → Solicitudes de inmuebles**): días por defecto para
   responder, recordatorios, aviso al responsable y zona horaria.
-* **Ajustes de «Preguntar a CLARTO»** (en **Procesos y conocimiento → Gestión de procesos → Consultas sin respuesta
+* **Ajustes de «Preguntar a CLARTO»** (en **Organización → Gestión de procesos → Consultas sin respuesta
   útil**): activar el asistente en la empresa, modelo de IA y límites. Actívelo también en **Módulos**.
-* **Ajustes del informe semanal** (botón en **Organización → Informe semanal de socios**): socios con su área y su
+* **Ajustes del informe semanal** (botón en **Inicio → Informe semanal de socios**): socios con su área y su
   WhatsApp, coordinador opcional, día y hora del recordatorio y hora límite (ver «Informe semanal de socios»).
 
 ### Proveedores de servicios
 
-En **Ajustes de la plataforma → Proveedores de servicios** tienes una pestaña por cada servicio externo: **IA**,
+En **Configuración → Proveedores de servicios** tienes una pestaña por cada servicio externo: **IA**,
 **WhatsApp**, **Firma (DocuSeal)**, **SMS**, **GoHighLevel**, **TARMIO**, **Factúralo**, **Correo** (buzón de salida y
 de entrada), **Google**, **Google Places (autocompletar direcciones)** y **pisos.com**. Solo la ven los administradores.
 
@@ -964,7 +1098,7 @@ de entrada), **Google**, **Google Places (autocompletar direcciones)** y **pisos
   gratuitos. **Probar conexión** comprueba las dos.
 * **Registro de cambios** (al final de cada pestaña): quién cambió qué y cuándo. De las claves solo apunta «clave
   sustituida», nunca la clave.
-* La línea de WhatsApp (código QR, número, textos) se sigue vinculando en **Ajustes → WhatsApp**; en la pestaña
+* La línea de WhatsApp (código QR, número, textos) se sigue vinculando en **Configuración → WhatsApp**; en la pestaña
   WhatsApp solo está la conexión con el servidor WAHA, que no hace falta tocar.
 * **Google Places (autocompletar direcciones)**: la clave que hace que, al escribir una dirección (inmueble, propietario,
   colaborador, solicitud, albarán, formulario del propietario), salgan sugerencias de Google y se rellenen solos el código
@@ -975,7 +1109,7 @@ de entrada), **Google**, **Google Places (autocompletar direcciones)** y **pisos
 ## Incidencias y mejoras
 
 Es el foro del equipo para avisar de un fallo del panel o pedir una mejora o modificación de la herramienta: menú
-**Procesos y conocimiento → Incidencias y mejoras → Nuevo tema**. Elija el **tipo** (**Incidencia**, **Mejora** o **Modificación**),
+**Procesos y ayuda → Incidencias y mejoras → Nuevo tema**. Elija el **tipo** (**Incidencia**, **Mejora** o **Modificación**),
 escriba un **título** y una **descripción** y, si quiere, adjunte una o varias **fotos o capturas** (JPG, PNG o WebP,
 hasta 10 de 10 MB como máximo). Las verá antes de publicar y puede quitar con la **×** las que haya añadido por error.
 Su nombre y su empresa se guardan solos.
@@ -1119,7 +1253,7 @@ informe con todas y el **jueves** se celebra la reunión y se apuntan los acuerd
 un administrador en los ajustes (y los administradores). No hay coordinador fijo: el panel es común y cualquier socio
 puede prepararlo.
 
-En el menú **Organización** tienes dos entradas: **Mis novedades de la semana** (tu formulario) e **Informe semanal de
+En el menú, dentro de **Inicio**, tienes dos entradas: **Mis novedades de la semana** (tu formulario) e **Informe semanal de
 socios** (el panel común).
 
 ### Lunes: el recordatorio
@@ -1132,7 +1266,7 @@ Puedes enviarlas después del plazo, pero en el panel saldrán marcadas **fuera 
 
 ### Tus novedades, paso a paso
 
-Abre el enlace del aviso o **Organización → Mis novedades de la semana**. Arriba ves el plazo. Cada paso tiene una
+Abre el enlace del aviso o **Inicio → Mis novedades de la semana**. Arriba ves el plazo. Cada paso tiene una
 ayuda breve y un ejemplo. Escribe una cosa por línea y usa **Añadir un punto** para otra. **Siguiente** y **Anterior**
 mueven entre pasos.
 
@@ -1154,7 +1288,7 @@ como **Te piden una aclaración**. Escribe **Tu respuesta** y guarda o envía: s
 
 ### Martes: el panel común
 
-**Organización → Informe semanal de socios**. Arriba tienes las tres vistas (**1. Envíos**, **2. Informe**, **3. Acuerdos
+**Inicio → Informe semanal de socios**. Arriba tienes las tres vistas (**1. Envíos**, **2. Informe**, **3. Acuerdos
 del jueves**), **Semana anterior** y **Semana siguiente** para moverte entre semanas, y **Mis novedades de la semana**.
 
 **1. Envíos**: quién ha enviado y quién no. Por cada socio ves el **Área**, el **Estado** (**Sin empezar**,
@@ -1210,7 +1344,7 @@ y de la última semana) o por **socio**.
   como en el panel) y **Abrir en el informe semanal** te lleva a esa semana del panel si hay que corregir algo.
 * **Buscar en los históricos**: pregunta con tus palabras, por ejemplo *¿Quién se encargaba de la web de traslados?*.
   Primero se buscan las novedades, informes y acuerdos que tienen esas palabras (con los filtros de la lista, si los
-  has puesto); después la IA de **Ajustes de IA** los ordena y responde **de cuándo y de quién** es, citando los
+  has puesto); después la IA de **Proveedores de servicios → IA** los ordena y responde **de cuándo y de quién** es, citando los
   registros ([R1], [R2]…). Cada resultado lleva la semana, el socio, el fragmento y un enlace a esa semana. A la IA no
   le llegan nombres, correos ni teléfonos, y si cita algo que no se había encontrado, su respuesta se descarta. Sin
   IA, o si falla, salen las coincidencias tal cual; si no hay ninguna, te lo dice.
@@ -1231,7 +1365,7 @@ Solo administradores: botón **Ajustes del informe semanal** en el panel común.
 * **Enviar el recordatorio automáticamente**: viene **apagado**. Mientras lo esté, no sale nada solo; cualquier socio
   puede enviarlo a mano desde **1. Envíos**. El aviso automático sale una sola vez por semana.
 
-Pulsa **Guardar**. Los WhatsApp salen por la línea de la empresa (la de **Ajustes de la plataforma → WhatsApp**) y
+Pulsa **Guardar**. Los WhatsApp salen por la línea de la empresa (la de **Configuración → WhatsApp**) y
 todos los avisos quedan registrados.
 
 ## Comunicaciones con clientes
@@ -1246,7 +1380,7 @@ Cada ficha de cliente (propietario, contacto, inquilino, ocupante o viajero) y c
   mensaje muestra el canal, la dirección (↗ enviado, ↙ recibido), quién lo envió y su estado (**Enviado**,
   **Entregado**, **Leído** o **No enviado** con el motivo). Abajo está el cuadro para escribir con el selector de canal.
 
-**Contactos → WhatsApp enviados** es el registro de los WhatsApp que envía el panel (informes de valoración, nutrición,
+**Comunicaciones → WhatsApp enviados** es el registro de los WhatsApp que envía el panel (informes de valoración, nutrición,
 cierre de leads, informe semanal, ficha del cliente…): fecha y hora, destinatario, origen, texto y estado (**Error** con
 el motivo, p. ej. «No tiene WhatsApp»), con filtros por origen, estado y fechas. Los WhatsApp que llegan se atienden en
 **GoHighLevel**.
@@ -1280,7 +1414,7 @@ panel las lleva a la cronología de la ficha del cliente (ver «Correo entrante�
 
 ## Procesos y conocimiento
 
-Menú **Procesos y conocimiento → Procesos**: los procedimientos de la empresa que usted puede consultar.
+Menú **Procesos y ayuda → Procesos**: los procedimientos de la empresa que usted puede consultar.
 
 * **Buscador**: escriba una tarea o una palabra («fianza», «contraseña», «check-in»); no hace falta poner tildes. Solo
   aparecen procedimientos **publicados** a los que tiene acceso.
@@ -1308,10 +1442,10 @@ respecto a la versión vigente y permite **devolver con comentarios**, **dar el 
 que queda como «autoaprobado». En **Más**: confirmar que sigue vigente, **archivar** (con motivo), restaurar, comparar e
 **historial**.
 
-**Gestión de procesos** (administración, revisores y responsables): pendientes de revisión, revisiones vencidas o
+**Organización → Gestión de procesos** (administración, revisores y responsables): pendientes de revisión, revisiones vencidas o
 próximas, responsables y aprobadores sin asignar (con **Asignar responsable y aprobador**), **dudas recibidas** (con **Responder**), todos los procesos, el **mapa de procesos**
 y las recomendaciones. **Ajustes**: meses de revisión por defecto, doble control y tareas de revisión en TARMIO.
-**Áreas y puestos**: áreas, puestos y qué persona ocupa cada puesto (con oficina y fechas; con una fecha de fin pasada,
+**Organización → Áreas y puestos**: áreas, puestos y qué persona ocupa cada puesto (con oficina y fechas; con una fecha de fin pasada,
 la persona deja de ver los procesos de ese puesto al momento).
 
 **Quién ve qué**: un proceso **de toda la empresa** lo ve todo el personal; uno **restringido** solo lo ven las áreas,
@@ -1321,7 +1455,7 @@ enlaces directos y los archivos adjuntos. Los ejemplos marcados **DEMOSTRACIÓN*
 ### Preguntar a CLARTO
 <!-- módulo: procesos_asistente -->
 
-Menú **Procesos y conocimiento → Preguntar a CLARTO**. Escriba su duda como se la haría a un compañero («¿en cuánto
+Menú **Procesos y ayuda → Preguntar a CLARTO**. Escriba su duda como se la haría a un compañero («¿en cuánto
 tiempo hay que comunicar los viajeros?») y pulse **Preguntar**. La respuesta es breve, con los pasos que importan y el
 enlace al procedimiento y su versión: ábralo para ver el detalle. Solo usa los procedimientos **publicados** que usted
 puede consultar.
@@ -1337,7 +1471,7 @@ puede consultar.
 También puede preguntar desde el buscador de **Procesos** o desde un procedimiento, con el botón **Preguntar a CLARTO**.
 Desde un procedimiento, pregunta dentro de ese procedimiento.
 
-**Administración** (permiso **«procesos.administrar»** o administradores), en **Gestión de procesos**:
+**Administración** (permiso **«procesos.administrar»** o administradores), en **Organización → Gestión de procesos**:
 
 * **Consultas sin respuesta útil**: las preguntas sin documentación o valoradas como no útiles, **sin el nombre** de
   quien preguntó.
@@ -1362,3 +1496,15 @@ clarto.es/inmuebles. Si el título está vacío, la web usa el tipo y la zona.
 
 **¿Qué ve el cliente en la web?** Título, descripciones, precio, superficie, dormitorios, baños, fotos, planos, zona
 aproximada y la referencia. Para pedir visita usa el formulario o WhatsApp, siempre con la referencia.
+
+**No encuentro una pantalla.** Escribe parte de su nombre en **Buscar en el menú**. Si es de las que han cambiado de sitio,
+mira «¿Dónde está ahora…?», en el apartado 1.
+
+**¿Por qué no veo una opción que otra persona sí ve?** Cada persona ve solo las pantallas que permiten su perfil y las
+funciones activadas en su empresa. Si necesitas una, pídesela a un administrador.
+
+**He plegado el menú. ¿Cómo lo recupero?** Pulsa otra vez la flecha de la cabecera, arriba a la izquierda. En el móvil, abre
+el menú con el botón de arriba a la izquierda.
+
+**¿Cómo tengo a mano lo que más uso?** Entra en la pantalla y pulsa la **estrella** que hay junto al buscador del menú:
+queda en **Favoritos**, arriba, en todos tus dispositivos.

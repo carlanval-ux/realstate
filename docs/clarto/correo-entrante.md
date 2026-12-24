@@ -52,7 +52,7 @@ con «Responder» (ver abajo).
 El endpoint HTTP `POST /api/v1/solicitudes/correo-entrante` sigue funcionando; ambos caminos usan la misma clave de
 idempotencia, así que un correo que llegue por los dos se registra una vez.
 
-## Pantallas (Venta y alquiler → Correo entrante)
+## Pantallas (Comunicaciones → Correo entrante)
 
 - **Pendiente de revisar**: «Confirmar» la sugerencia o «Clasificar» (categoría, área, contacto). La corrección puede
   recordarse para el remitente o para todo su dominio (no para dominios públicos como gmail.com).
@@ -77,7 +77,7 @@ Resumen es del módulo real-estate-application: se añade con un render hook des
 - **Responder** (en cada correo con remitente que no sea automático): editor de texto tipo Word (negrita, cursiva,
   subrayado, títulos, listas, enlaces, citas y tablas) con el **pie de correo** ya puesto al final, que se puede
   cambiar en cada respuesta. Se envía por el
-  **Correo saliente** del panel (Ajustes de plataforma → Correo saliente: info@clarto.es por SMTP de Hostinger).
+  **Correo saliente** del panel (Configuración → Proveedores de servicios → Correo: info@clarto.es por SMTP de Hostinger).
   Asunto «Re: …», el original citado debajo, `In-Reply-To`/`References` al correo recibido y `Message-ID`
   `<clarto-com-{id}@…>`. Queda registrada como comunicación de ese correo (se ve en «Ver», con autor, fecha y estado)
   y, si el remitente es un contacto de la empresa, en su cronología. Si el SMTP falla, se avisa y queda «error».

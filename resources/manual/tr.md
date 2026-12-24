@@ -16,21 +16,108 @@ yöneticiden size yeni bir bağlantı göndermesini isteyin.
 
 **Dil.** Sağ üstte **ES / EN / TR** seçicisi bulunur. Panel, her kullanıcının dilini hatırlar.
 
-**Menü.** Solda: **Satış ve kiralama** (Gayrimenkuller, İlanlar, Gösterimler, Teklifler…), **Kişiler**,
-**Pazarlama ve portallar**, **Organizasyon** (kullanıcılar ve roller) ve **Platform ayarları** (yalnızca yöneticiler).
-Üstteki **Ara**, gayrimenkulleri, kişileri ve diğer kayıtları ada veya referansa göre bulur. Sol üstteki simge
-menüyü daraltır.
+**Menü.** Solda, gruplar hâlinde tüm ekranlar, bir arama alanı ve favorileriniz bulunur. Bu bölümün sonundaki «Yan menü»
+başlığına bakın. Yeri değişmiş bir ekranı arıyorsanız «Şimdi nerede?» başlığına bakın.
 
-**Menüde ara.** Yan menünün üstündeki **Menüde ara** alanı, bir grubun içindekiler dahil her ekranı bulur: adının bir
-kısmını yazın (büyük harf ve aksan fark etmez) ve tıklayın ya da işaretli olanı açmak için **Enter** tuşuna basın
-(↑ ↓ ile değiştirebilirsiniz). Yalnızca açabileceğiniz ekranlar görünür. Menü daraltılmışsa büyüteç simgesine
-tıklayın; telefonda önce sol üstteki düğmeyle menüyü açın. **Esc** yazılanı siler. Sağ alttaki **CLARTO’ya sor**
-sohbeti de bir ekranla ilgili sorulara doğrudan bağlantı (**… ekranını aç**) ve ilgili bölümü açan **Kılavuzda gör**
-ile yanıt verir.
+**Arama.** Üstteki **Ara**, gayrimenkulleri, kişileri ve diğer kayıtları ada veya referansa göre bulur.
+
+**CLARTO'ya sor.** Sağ alttaki **CLARTO'ya sor** sohbeti de bir ekranla ilgili sorulara doğrudan bağlantı (**… ekranını
+aç**) ve ilgili bölümü açan **Kılavuzda gör** ile yanıt verir.
+
+### Yan menü
+
+![İki alanı ve açık bir grubuyla yan menü](/manual/tr/menu.png)
+
+Solda, panelin tüm ekranları gruplar hâlinde ve **iki alanda** yer alır. Yalnızca profilinizin ve şirketinizde açık olan
+işlevlerin izin verdiği ekranları görürsünüz: eksik olan varsa bir yöneticiye sorun.
+
+**Çalışma alanı**, günlük işler:
+
+* **Ana sayfa**: Genel bakış, Bu haftaki gelişmelerim, Ortakların haftalık raporu ve İstatistikler.
+* **Gayrimenkuller**: Gayrimenkuller, İlanlar, Mülk sahipleri, Bağlanmayı bekleyenler, Kiralanabilir birimler.
+* **Kişiler**: Kişiler, Potansiyel müşteriler, Arama talepleri, Eşleştirilecek yanıtlar, Arama profilleri, Kayıtlı aramalar
+  ve İş ortakları.
+* **Satış ve kiralama**: Gösterimler, Teklifler, Satış süreçleri, Sözleşmeler ve rezervasyonlar, İzinler ve kayıtlar,
+  Tahsilat notları, Hizmet irsaliyeleri ve İrsaliye ürünleri.
+* **İletişim**: Gelen e-posta ve Gönderilen WhatsApp.
+* **Pazarlama ve portallar**: Kampanyalar, Haberler ve Portal raporları.
+* **Değerleme ve pazar**: Otomatik değerlemeler, Manuel değerlemeler, Pazar araştırmaları, Emsaller ve CASAFARI (bireysel
+  satıcılar, sorgular, raporlar, bölgeler ve tüketim).
+* **Belgeler**: Yetkilendirmeler, Formlar ve İmzalar.
+* **Süreçler ve yardım**: CLARTO'ya sor, Süreçler, Kullanım kılavuzu ve Sorunlar ve iyileştirmeler.
+
+**Yönetim**, altta:
+
+* **Organizasyon**: Kullanıcılar, Ekipler, Roller, Ajanslar, Şubeler, Şirket belgeleri, Süreç yönetimi, Alanlar ve
+  pozisyonlar, Pozisyonlar ve Kişiler ve pozisyonlar.
+* **Yapılandırma**: Site ayarları, Hizmet sağlayıcılar, WhatsApp, Modüller, değerleme ve kiralama ayarları, yapay zekâ
+  talimatları ve gayrimenkullerin kategorileri, şablonları, durumları ve bölgeleri.
+* **Teknik yönetim**: Denetim günlüğü, İlk kurulum, Genel arşiv ve tanılama. Yalnızca süper yöneticiler için.
+
+**Grupları açma ve kapatma.** Ekranlarını görmek için bir gruba tıklayın. Aynı anda yalnızca bir grup açıktır: başka birini
+açtığınızda önceki kapanır. Bir ekrana girdiğinizde grubu zaten açık gelir.
+
+**Menüyü daraltma.** Bilgisayarda, sol üstte, başlıktaki oka tıklayın. Geriye bir simge sütunu kalır: adını okumak için
+fareyle bir simgenin üzerine gelin, ekran listesini görmek için tıklayın. Aynı ok menüyü yeniden genişletir. Panel, menüyü
+nasıl bıraktığınızı başka bir bilgisayarda da hatırlar.
+
+![Daraltılmış menü: yalnızca simgeler ve bir grubun listesi](/manual/tr/menu-plegado.png)
+
+### Menüde arama ve favoriler
+
+**Menüde ara.** Üstteki alana adın bir kısmını yazın (büyük harf ve aksan fark etmez) ve istediğiniz ekrana tıklayın.
+**Enter** işaretli olanı açar, ↑ ↓ okları işaretli olanı değiştirir, **Esc** yazılanı siler. Menü daraltılmışsa büyütece
+tıklayın: menü genişler ve hemen yazabilirsiniz.
+
+![Menü araması ve sonuçları](/manual/tr/menu-buscador.png)
+
+**Favoriler.** En çok kullandıklarınızı elinizin altında tutun: ekranı açın ve arama alanının yanındaki **yıldıza** tıklayın.
+Ekran, grupların üstündeki **Favoriler** bölümünde görünür; menü daraltılmışken de oradadır. Kaldırmak için satırındaki
+**✕** işaretine veya ekranın içindeyken yeniden yıldıza tıklayın. En fazla 12 favori olur: bir tane daha eklerseniz en eski
+eklenen çıkar. Favoriler size özeldir ve her cihazda karşınıza gelir.
+
+![Menü gruplarının üstündeki favoriler](/manual/tr/menu-favoritos.png)
+
+**Klavyeyle.** **Tab** menüye girer, ↑ ↓ okları satırlar arasında gezinir, **Enter** grubu veya ekranı açar.
+
+**Telefonda.** Menüyü sol üstteki düğmeyle açın. İçinde aynıları vardır: arama, favoriler ve gruplar.
+
+### Şimdi nerede?
+
+Menü yeniden düzenlendi. Hiçbir ekran kaldırılmadı ve kayıtlı adresler çalışmaya devam ediyor. Grubu değişenler şunlardır:
+
+| Ne arıyorsunuz | Önce | Şimdi |
+|---|---|---|
+| Gayrimenkuller ve İlanlar | Satış ve kiralama | **Gayrimenkuller** |
+| Mülk sahipleri | Kişiler | **Gayrimenkuller → Mülk sahipleri** |
+| Bağlanmayı bekleyenler | Kişiler | **Gayrimenkuller → Bağlanmayı bekleyenler** |
+| Kiralanabilir birimler | Satış ve kiralama | **Gayrimenkuller → Kiralanabilir birimler** |
+| Arama talepleri | Satış ve kiralama | **Kişiler → Arama talepleri** |
+| Arama profilleri ve Kayıtlı aramalar | Araçlar | **Kişiler** |
+| Notlar (yeni adı Tahsilat notları) | Ön fatura | **Satış ve kiralama → Tahsilat notları** |
+| Hizmet irsaliyeleri ve İrsaliye ürünleri | Ön fatura | **Satış ve kiralama → Hizmet irsaliyeleri** |
+| Gelen e-posta | Satış ve kiralama | **İletişim → Gelen e-posta** |
+| Gönderilen WhatsApp | Kişiler | **İletişim → Gönderilen WhatsApp** |
+| Otomatik (yeni adı Otomatik değerlemeler) | Değerlemeler | **Değerleme ve pazar → Otomatik değerlemeler** |
+| Manuel (yeni adı Manuel değerlemeler) | Değerlemeler | **Değerleme ve pazar → Manuel değerlemeler** |
+| Çalışmalar (yeni adı Pazar araştırmaları) ve Emsaller | Zekâ | **Değerleme ve pazar → Pazar araştırmaları** |
+| CASAFARI (her ekran «CASAFARI:» ile başlar) | CASAFARI | **Değerleme ve pazar** |
+| Yetkilendirmeler, Formlar ve İmzalar | Yetkilendirmeler ve belgeler | **Belgeler** |
+| CLARTO'ya sor, Süreçler ve Sorunlar ve iyileştirmeler | Süreçler ve bilgi | **Süreçler ve yardım** |
+| Kullanım kılavuzu | Başlangıç | **Süreçler ve yardım → Kullanım kılavuzu** |
+| Süreç yönetimi ve Alanlar ve pozisyonlar | Süreçler ve bilgi | **Organizasyon → Süreç yönetimi** |
+| Bu haftaki gelişmelerim, Ortakların haftalık raporu ve İstatistikler | Organizasyon | **Ana sayfa** |
+| Ajanslar ve Şubeler | Gayrimenkul yapılandırması | **Organizasyon** |
+| Kategoriler, şablonlar, durumlar ve bölgeler | Gayrimenkul yapılandırması | **Yapılandırma** |
+| WhatsApp, Modüller, Hizmet sağlayıcılar ve Site ayarları | Platform ayarları | **Yapılandırma** |
+| Kiralama ayarları | Satış ve kiralama | **Yapılandırma → Kiralama ayarları** |
+| Yapay zekâ talimatları | Zekâ | **Yapılandırma → Yapay zekâ talimatları** |
+| İlk kurulum | Platform ayarları | **Teknik yönetim → İlk kurulum** |
+| Genel arşiv ve Denetim günlüğü | Operasyon ve tanılama | **Teknik yönetim** |
 
 ## 2. Gayrimenkul kaydı oluşturma
 
-1. **Satış ve kiralama → Gayrimenkuller → Yeni gayrimenkul** menüsü.
+1. **Gayrimenkuller → Gayrimenkuller → Yeni gayrimenkul** menüsü.
 2. **Temel bilgiler** sekmesi: **İşlem türü** (satış veya kiralama) ve **Gayrimenkul türü** zorunludur.
 3. **Herkese açık metinler → İspanyolca** sekmesi: **Başlık** ve **Uzun açıklama** (müşterinin göreceği metin). Bkz. bölüm 4.
 4. **Adres ve yasal bilgiler** sekmesi: **adres** zorunludur ancak **asla yayınlanmaz**; web sitesinde yalnızca
@@ -91,7 +178,7 @@ belgeler aşağıda, **Önceki belgeler** bölümünde görünür.
 * **Bağlı mülkler**: müşterinin mülkleri (sahiplik, kiralama, imza veya irsaliye), kayıtlarına bağlantılarıyla.
 
 Eski genel **Belgeler ve fotoğraflar** listesi artık menüde değil. Süper yöneticiler denetimler için onu
-**Operasyon ve tanılama → Genel arşiv** olarak görmeye devam eder.
+**Teknik yönetim → Genel arşiv** olarak görmeye devam eder.
 
 ## 4. Herkese açık metinler ve çeviriler (ES · EN · TR)
 
@@ -172,19 +259,19 @@ yeni şifre belirlemesi için bir bağlantı alır.
 Her kişi, kendi oturumu açıkken: **kullanıcı simgesi → Profil → Bağlı hesaplar → Google**. Yalnızca e-posta adresi paneldekiyle
 **eşleşen** bir Google hesabı bağlanabilir. Ardından girişte **Google ile devam et** seçeneğini kullanabilirsiniz.
 
-## 8. Platform ayarları (yöneticiler)
+## 8. Yapılandırma (yöneticiler)
 
 * **Hizmet sağlayıcılar**: tüm harici hizmetlerin anahtarları ve ayarları (yapay zekâ, WhatsApp, imza, SMS,
   GoHighLevel, TARMIO, Factúralo, e-posta, Google, pisos.com), her biri için bir sekme. Aşağıya bakın.
 * **Site ayarları**: ad, görünüm ve genel bilgiler.
 * **WhatsApp**: şirket hattını telefonundan QR kodunu tarayarak bağlayın (WhatsApp → Bağlı cihazlar), numarayı ve durumu görün, yeniden bağlanın, test gönderin, bağlantıyı kesin ve **hazır metinleri** (gösterim, takip, imza bağlantısı) düzenleyin.
-* **Ajustes del informe semanal** (**Organizasyon → Informe semanal de socios** içindeki düğme): alanı ve WhatsApp'ı ile
+* **Ajustes del informe semanal** (**Ana sayfa → Ortakların haftalık raporu** içindeki düğme): alanı ve WhatsApp'ı ile
   ortaklar, isteğe bağlı koordinatör, hatırlatma günü ve saati ve son teslim saati («Ortakların haftalık raporu» bölümüne
   bakın).
 
 ### Hizmet sağlayıcılar
 
-**Platform ayarları → Hizmet sağlayıcılar** içinde her harici hizmet için bir sekme vardır: **Yapay zekâ**,
+**Yapılandırma → Hizmet sağlayıcılar** içinde her harici hizmet için bir sekme vardır: **Yapay zekâ**,
 **WhatsApp**, **İmza (DocuSeal)**, **SMS**, **GoHighLevel**, **TARMIO**, **Factúralo**, **E-posta** (giden ve gelen
 kutusu), **Google**, **Google Places (adres tamamlama)** ve **pisos.com**. Yalnızca yöneticiler görür.
 
@@ -203,7 +290,7 @@ kutusu), **Google**, **Google Places (adres tamamlama)** ve **pisos.com**. Yaln�
   gerçek bir gönderim olur, Google ise **Google ile devam et** ile giriş yaparak denenir.
 * **Değişiklik kaydı** (her sekmenin sonunda): kim neyi ne zaman değiştirdi. Anahtarlar için yalnızca «anahtar
   değiştirildi» yazar, anahtarın kendisini asla.
-* WhatsApp hattı (QR kodu, numara, metinler) yine **Ayarlar → WhatsApp** içinde bağlanır; WhatsApp sekmesinde yalnızca
+* WhatsApp hattı (QR kodu, numara, metinler) yine **Yapılandırma → WhatsApp** içinde bağlanır; WhatsApp sekmesinde yalnızca
   WAHA sunucusuyla bağlantı vardır ve ona dokunman gerekmez.
 * **Google Places (adres tamamlama)**: bir adres yazarken (mülk, mal sahibi, iş ortağı, arama talebi, irsaliye, mal
   sahibi formu) Google önerilerini gösteren ve posta kodu ile resmî INE belediyesini dolduran anahtar. Değiştirmek için:
@@ -213,7 +300,7 @@ kutusu), **Google**, **Google Places (adres tamamlama)** ve **pisos.com**. Yaln�
 ## Sorunlar ve iyileştirmeler
 
 Panelle ilgili bir sorunu bildirmek veya aracın iyileştirilmesini ya da değiştirilmesini istemek için ekibin forumu: menü
-**Süreçler ve bilgi → Sorunlar ve iyileştirmeler → Yeni konu**. **Türü** seçin (**Sorun**, **İyileştirme** veya **Değişiklik**),
+**Süreçler ve yardım → Sorunlar ve iyileştirmeler → Yeni konu**. **Türü** seçin (**Sorun**, **İyileştirme** veya **Değişiklik**),
 bir **başlık** ve **açıklama** yazın; isterseniz bir veya birkaç **fotoğraf ya da ekran görüntüsü** ekleyin (JPG, PNG
 veya WebP; en fazla 10 dosya, her biri en çok 10 MB). Yayınlamadan önce görebilir, yanlışlıkla eklediklerinizi **×** ile
 kaldırabilirsiniz. Adınız ve şirketiniz otomatik olarak kaydedilir.
@@ -353,8 +440,8 @@ bir ortak hazırlayabilir.
 
 Bu özelliğin ekranları **İspanyolcadır**; aşağıdaki düğme adları ekranda gördüğünüz gibi yazılmıştır.
 
-Menüde **Organizasyon** altında iki giriş vardır: **Mis novedades de la semana** (sizin formunuz) ve **Informe semanal
-de socios** (ortak panel).
+Menüde **Ana sayfa** altında iki giriş vardır: **Bu haftaki gelişmelerim** (sizin formunuz) ve **Ortakların haftalık
+raporu** (ortak panel).
 
 ### Pazartesi: hatırlatma
 
@@ -366,7 +453,7 @@ Süre dolduktan sonra da gönderebilirsiniz, ancak panelde **fuera de plazo** (g
 
 ### Gelişmeleriniz, adım adım
 
-Bildirimdeki bağlantıyı veya **Organizasyon → Mis novedades de la semana** sayfasını açın. Son tarih üstte görünür. Her
+Bildirimdeki bağlantıyı veya **Ana sayfa → Bu haftaki gelişmelerim** sayfasını açın. Son tarih üstte görünür. Her
 adımda kısa bir açıklama ve bir örnek vardır. Her satıra bir konu yazın; başka bir konu için **Añadir un punto**
 düğmesine basın. **Siguiente** (ileri) ve **Anterior** (geri) adımlar arasında geçiş yapar.
 
@@ -391,7 +478,7 @@ raporda görünür.
 
 ### Salı: ortak panel
 
-**Organizasyon → Informe semanal de socios**. Üstte üç görünüm (**1. Envíos**, **2. Informe**, **3. Acuerdos del
+**Ana sayfa → Ortakların haftalık raporu**. Üstte üç görünüm (**1. Envíos**, **2. Informe**, **3. Acuerdos del
 jueves**), haftalar arasında geçmek için **Semana anterior** / **Semana siguiente** ve **Mis novedades de la semana**
 bulunur.
 
@@ -445,8 +532,8 @@ düğmesiyle **tarihe** (ilk ve son haftanın herhangi bir günü) ya da **orta�
   açıklamaları, perşembe kararları. **Descargar PDF** kayıtlı raporu indirir (paneldeki gibi Castellano, English
   veya Türkçe); bir şeyin düzeltilmesi gerekiyorsa **Haftalık raporda aç** sizi paneldeki o haftaya götürür.
 * **Geçmişte ara**: kendi kelimelerinizle sorun, örneğin *Transfer web sitesiyle kim ilgileniyordu?*. Önce bu
-  kelimeleri içeren gelişmeler, raporlar ve kararlar aranır (listede filtre varsa onlarla); sonra **Ajustes de IA**
-  yapay zekâsı bunları sıralar ve kayıtlara atıf yaparak ([R1], [R2]…) **ne zaman ve kime ait** olduğunu söyler. Her
+  kelimeleri içeren gelişmeler, raporlar ve kararlar aranır (listede filtre varsa onlarla); sonra **Hizmet sağlayıcılar → Yapay zekâ**
+  içinde ayarlanan yapay zekâ bunları sıralar ve kayıtlara atıf yaparak ([R1], [R2]…) **ne zaman ve kime ait** olduğunu söyler. Her
   sonuçta hafta, ortak, metin parçası ve o haftaya bağlantı vardır. Yapay zekâya isim, e-posta veya telefon gitmez;
   bulunmayan bir şeye atıf yaparsa cevabı kullanılmaz. Yapay zekâ yoksa ya da hata verirse eşleşmeler olduğu gibi
   gösterilir; eşleşme yoksa bu söylenir.
@@ -469,8 +556,55 @@ Yalnızca yöneticiler: ortak paneldeki **Ajustes del informe semanal** düğmes
   gitmez; herhangi bir ortak hatırlatmayı **1. Envíos** bölümünden elle gönderebilir. Otomatik bildirim haftada bir kez
   gider.
 
-**Guardar** düğmesine basın. WhatsApp mesajları şirket hattından (**Platform ayarları → WhatsApp** bölümündeki hat) gider
+**Guardar** düğmesine basın. WhatsApp mesajları şirket hattından (**Yapılandırma → WhatsApp** bölümündeki hat) gider
 ve tüm bildirimler kaydedilir.
+
+## CASAFARI
+<!-- módulo: inteligencia -->
+
+CASAFARI; portalların, acentelerin ve bireysel satıcıların ilanlarını bir araya getirir. **Değerleme ve pazar** grubunda beş
+ekranı vardır. Sorguların neredeyse tamamı **token** ile ödenir ve yalnızca yöneticiler çalıştırabilir; ekip sonuçları
+görebilir.
+
+**Harcamadan önce.** Her sorgu fiyatını gösterir. **Fiyatı kabul et** kutusunu işaretleyin, ardından ikinci pencerede
+**Evet, çalıştır** ile harcamayı onaylayın. Ücretsiz olanlarda bu belirtilir.
+
+### CASAFARI: bireysel satıcılar
+
+Gayrimenkulünü kendisi yayınlayan mülk sahipleri: fiyat, yerleşim ve mahalle, telefon ve ilan bağlantısı. **Yerleşim
+belirlenmedi** yazıyorsa panel gün içinde kendiliğinden, ücretsiz olarak bulmaya çalışır.
+
+* **Filtreleme ve sıralama**: satılık veya kiralık, fiyat, yerleşim, yayın tarihi, durum ve diğerleri.
+* **Aramayı kaydet**: sonucu ve isterseniz yeniden aranacak günü saklar.
+* **Toplu işlem**: birkaçını işaretleyip **Seçilenleri ele** veya **Ata** düğmesine basın.
+* **Bir daha arama**: kişi isterse tüm ilanlarındaki verilerini siler. Geri alınamaz.
+
+### CASAFARI: sorgular
+
+CASAFARI'nin sunduğu diğer her şey on sekmede: **Ara**, **Değerle**, **Piyasa**, **Portföy**, **Acenteler**, **Komisyon**,
+**Ticari**, **Kadastro**, **Müşteriler** ve **Yerler**. Üstteki arama kutusu hepsinde birden arar.
+
+1. Sorguyu seçin ve bildiklerinizi doldurun. Zorunlu bir bilgi eksikse uyarır ve hiçbir şey harcamaz.
+2. Fiyatı kabul edip onaylayın.
+3. Sonuç **CASAFARI: raporlar** ekranında saklanır. Oradan **Excel için indir** ile indirebilir, devamı varsa ayrıca
+   ödenen **Sonraki sayfa** ile isteyebilirsiniz.
+
+### CASAFARI: raporlar
+
+İlan raporları, kendi gayrimenkullerimizin değerlemeleri, bölge raporları ve sorgu sonuçları. Yeniden açmak ücretsizdir.
+İlan fiyatlarına dayanır: yol gösterir, resmî ekspertiz değildir.
+
+### CASAFARI: bölgeler
+
+Bireysel satıcıların arandığı yerler. **Şehirleri seç** hiçbir şey harcamaz; sonra her birinde **Şimdi ara** bir kez arar,
+**Planla** ise seçtiğiniz günlerde saat 7:30'da tekrarlar (tatilse sonraki iş günü). Bir comarca veya ilin tamamı bir şehir
+kadar tutar: onu planlarsanız şehirlerini ayrıca planlamayın. E-postayı, raporlu WhatsApp mesajını ve masaüstündeki görevi
+kimlerin alacağını da burada seçersiniz.
+
+### CASAFARI: tüketim
+
+Bugün, bu hafta ve bu ay harcanan, kalan token'lar ve kimin çalıştırdığıyla birlikte tüm harcamaların listesi. **Uyarı ve
+sınırları ayarla** bölümünde ne zaman uyaracağına ve ne zaman sorgulamayı durduracağına karar verirsiniz.
 
 ## Müşteri iletişimi
 
@@ -484,9 +618,9 @@ Her müşteri kaydında (mülk sahibi, kişi, kiracı, sakin veya misafir) ve he
   ↙ alındı), gönderen ve durum (**Gönderildi**, **Teslim edildi**, **Okundu** veya nedeniyle **Gönderilmedi**) görünür.
   Altta kanal seçicili yazma kutusu vardır.
 
-**Kişiler → Konuşmalar** gelen kutusudur: solda son mesajı ve **okunmamış** sayısıyla müşteriler, sağda konuşma.
-Hiçbir müşteriye (veya birden fazla müşteriye) ait olmayan numaralardan gelen WhatsApp mesajları **Kişiler → Bağlanacak
-WhatsApp** bölümünde bekler; orada müşteri seçilir veya mesaj yok sayılır.
+**İletişim → Gönderilen WhatsApp**, panelin gönderdiği WhatsApp mesajlarının kaydıdır (değerleme raporları, potansiyel
+müşteri takibi, haftalık rapor, müşteri kaydı…): tarih ve saat, alıcı, kaynak, metin ve durum (hata varsa nedeniyle);
+kaynağa, duruma ve tarihe göre filtrelenir. Gelen WhatsApp mesajları **GoHighLevel** üzerinden yanıtlanır.
 
 **Amaç**: hizmet mesajları (gösterimler, ödemeler, sözleşmeler, arızalar, imzalar) her zaman gönderilebilir;
 **ticari** mesajlar yalnızca **onay** vermiş müşterilere. Her şirket yalnızca kendi konuşmalarını görür.
@@ -507,3 +641,15 @@ clarto.es/inmuebles sayfasını yenileyin. Başlık boşsa web sitesi türü ve 
 
 **Müşteri web sitesinde neler görür?** Başlık, açıklamalar, fiyat, alan, yatak odası, banyo, fotoğraflar, planlar, yaklaşık
 bölge ve referans. Gösterim talep etmek için her zaman referansı belirterek formu veya WhatsApp'ı kullanır.
+
+**Bir ekranı bulamıyorum.** Adının bir kısmını **Menüde ara** alanına yazın. Yeri değişenlerden biriyse 1. bölümdeki «Şimdi
+nerede?» tablosuna bakın.
+
+**Başkasının gördüğü bir seçeneği ben neden göremiyorum?** Herkes yalnızca profilinin ve şirketinde açık olan işlevlerin izin
+verdiği ekranları görür. Birine ihtiyacınız varsa bir yöneticiden isteyin.
+
+**Menüyü daralttım. Nasıl geri getiririm?** Sol üstte, başlıktaki oka yeniden tıklayın. Telefonda menüyü sol üstteki düğmeyle
+açın.
+
+**En çok kullandıklarımı nasıl elimin altında tutarım?** Ekranı açın ve menü aramasının yanındaki **yıldıza** tıklayın: tüm
+cihazlarınızda, üstteki **Favoriler** bölümünde kalır.

@@ -40,7 +40,7 @@ valores no válidos, qué cambia y qué no): [catalogo-idiomas.md](catalogo-idio
 
 ### Traducción asistida por IA de los textos públicos (hecho)
 
-- **Proveedor:** el que se configura en *Ajustes de la plataforma → Inteligencia artificial* (`AiSetting`: OpenRouter
+- **Proveedor:** el que se configura en *Configuración → Proveedores de servicios → IA* (`AiSetting`: OpenRouter
   u OpenAI, clave cifrada en el panel, modelo de traducción propio). No hay un segundo proveedor: `localization-mymemory`
   y Lovable quedan descartados para esto.
 - **Qué hace:** «Traducir el castellano aprobado a EN y TR» (o «Traducir al … con IA» en cada idioma) crea, a partir del
