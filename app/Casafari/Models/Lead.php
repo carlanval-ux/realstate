@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $informado_en
  * @property ?Carbon $volver_en the day to call again
  * @property ?string $motivo one of REASONS
+ * @property ?string $ciudad the town; null until it is known (searches of a whole province)
  */
 final class Lead extends Model
 {
@@ -42,6 +43,12 @@ final class Lead extends Model
     {
         return ['nombre' => 'encrypted', 'telefono' => 'encrypted', 'email' => 'encrypted', 'precio' => 'float', 'superficie' => 'float',
             'visto_en' => 'date', 'contactado_en' => 'datetime', 'informado_en' => 'datetime', 'volver_en' => 'date', 'borrar_en' => 'date'];
+    }
+
+    /** The town, else the zone it was searched in. */
+    public function place(): ?string
+    {
+        return $this->ciudad ?? $this->zone?->nombre;
     }
 
     /** @return BelongsTo<User, $this> */

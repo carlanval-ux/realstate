@@ -9,6 +9,8 @@ use App\Casafari\Models\Lead;
 use App\Casafari\Models\Zone;
 use App\Models\User;
 use App\Owners\SpanishIds;
+use App\Valuations\Municipalities;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -110,7 +112,7 @@ final class PrivateSellers
         } catch (CasafariException $e) {
             $result = $e->getMessage();
         }
-        $zone->forceFill(['ultimo_resultado' => mb_strimwidth($result, 0, 500, '…')])->save();
+        self::fillTowns();        $zone->forceFill(['ultimo_resultado' => mb_strimwidth($result, 0, 500, '…')])->save();
 
         return $result;
     }
@@ -172,6 +174,33 @@ final class PrivateSellers
         });
     }
 
+    /**
+     * The town of the adverts that came in the search of a whole province: a few places each time (after a search and
+     * every hour), because each one counts among the requests and places CASAFARI allows. Free.
+     */
+    public static function fillTowns(): void
+    {
+        $key = fn (int $id): string => 'casafari.ciudad.'.$id;
+        $places = Lead::query()->whereNull('ciudad')->whereNotNull('location_id')->orderByDesc('id')->limit(2000)->pluck('location_id')->unique()
+            ->reject(fn (int $id): bool => Cache::get($key($id)) === '');
+        $asked = 0;
+        foreach ($places as $id) {
+            if (! Cache::has($key($id)) && $asked++ >= (self::pageSize() === 25 ? 3 : 12)) {
+                continue;
+            }
+            try {
+                $town = Casafari::cityOf($id);
+            } catch (CasafariException) {
+                Cache::put($key($id), '', now()->addDay());   // not today: let the others go first
+
+                return;
+            }
+            if ($town !== '') {
+                Lead::query()->whereNull('ciudad')->where('location_id', $id)->update(['ciudad' => $town]);
+            }
+        }
+    }
+
     public static function purgeExpired(): int
     {
         return Lead::query()->whereDate('borrar_en', '<=', now()->toDateString())->delete();
@@ -201,7 +230,7 @@ final class PrivateSellers
         $lead->precio = $number('price') ?? $lead->precio;
         if ($isNew) {
             $lead->fill([
-                'zone_id' => $zone->getKey(), 'url' => $url, 'portal' => self::text($row['portal'] ?? null, 120),
+                'zone_id' => $zone->getKey(), 'location_id' => $number('location_id'), 'ciudad' => Municipalities::name($zone->ine), 'url' => $url, 'portal' => self::text($row['portal'] ?? null, 120),
                 'visto_en' => (string) ($row['first_seen'] ?? now()->toDateString()), 'operacion' => ($row['operation'] ?? 'sale') === 'rent' ? 'rent' : 'sale',
                 'tipo' => self::text($row['property_type'] ?? null, 40), 'superficie' => $number('area'), 'dormitorios' => $number('bedrooms'), 'banos' => $number('bathrooms'),
                 'lat' => $number('coordinates.lat'), 'lng' => $number('coordinates.lon'), 'titulo' => self::text($row['title'] ?? null, 500),

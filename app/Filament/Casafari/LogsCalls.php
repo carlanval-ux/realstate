@@ -6,17 +6,25 @@ namespace App\Filament\Casafari;
 
 use App\Acquisition\NurturePlan;
 use App\Casafari\Models\Lead;
+use App\Filament\Intelligence\StudyReport;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Tables\Filters\BaseFilter;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 
-/** «Apuntar llamada», the same in the list of private sellers and in the dashboard's task. */
+/** «Apuntar llamada» and the filters, the same in the list of private sellers and in the dashboard's task. */
 trait LogsCalls
 {
     /** @return array<int, string> */
@@ -35,6 +43,30 @@ trait LogsCalls
     private static function reasons(): array
     {
         return array_combine(Lead::REASONS, array_map(fn (string $r): string => __('casafari.motivos.'.$r), Lead::REASONS));
+    }
+
+    /** @return list<BaseFilter> sale or rent, town, price and day it was advertised */
+    private static function leadFilters(): array
+    {
+        $t = fn (string $key): string => __('casafari.particulares.'.$key);
+        $range = fn (string $column): Closure => fn (Builder $query, array $data): Builder => $query
+            ->when(filled($data['desde'] ?? null), fn (Builder $q) => $q->where($column, '>=', $data['desde']))
+            ->when(filled($data['hasta'] ?? null), fn (Builder $q) => $q->where($column, '<=', $data['hasta'].($column === 'visto_en' ? ' 23:59:59' : '')));
+        $shown = fn (string $label, Closure $format): Closure => fn (array $data): array => array_values(array_map(
+            fn (string $end): string => $label.' '.mb_strtolower($t($end)).' '.$format($data[$end]), array_filter(['desde', 'hasta'], fn (string $end): bool => filled($data[$end] ?? null))));
+
+        return [
+            SelectFilter::make('operacion')->label($t('operacion'))->options(['sale' => __('casafari.operaciones.sale'), 'rent' => __('casafari.operaciones.rent')]),
+            SelectFilter::make('ciudad')->label($t('ciudad'))->multiple()->searchable()
+                ->options(fn (): array => Lead::query()->where('team_id', Filament::getTenant()?->getKey())->whereNotNull('ciudad')->distinct()->orderBy('ciudad')->pluck('ciudad', 'ciudad')->all()),
+            Filter::make('precio')->columns(2)->query($range('precio'))->indicateUsing($shown($t('precio'), fn (mixed $n): string => StudyReport::euros((float) $n)))
+                ->schema([
+                    TextInput::make('desde')->label($t('precio').' '.mb_strtolower($t('desde')))->numeric()->minValue(0)->suffix('€')->live(debounce: 700),
+                    TextInput::make('hasta')->label($t('precio').' '.mb_strtolower($t('hasta')))->numeric()->minValue(0)->suffix('€')->live(debounce: 700),
+                ]),
+            Filter::make('publicado')->columns(2)->query($range('visto_en'))->indicateUsing($shown($t('visto'), fn (string $day): string => Carbon::parse($day)->format('d/m/Y')))
+                ->schema([DatePicker::make('desde')->label($t('visto').' '.mb_strtolower($t('desde'))), DatePicker::make('hasta')->label($t('visto').' '.mb_strtolower($t('hasta')))]),
+        ];
     }
 
     /** Nobody answered: the next working day, unless another is chosen. */

@@ -51,7 +51,7 @@ return [
         'aviso_titulo' => 'Aramadan önce',
         'aviso' => 'Yalnızca o gayrimenkul için ara; baştan kim olduğunu ve ilanı gördüğünü söyle, bir daha aranmamayı isteyebileceğini açıkla. İsterse «Bir daha arama»ya bas: verileri silinir ve bir daha görünmez. Toplu mesaj yok. Veriler 12 ay sonra kendiliğinden silinir.',
         'visto' => 'Yayın', 'anuncio' => 'İlan', 'ver' => 'İlanı gör', 'precio' => 'Fiyat', 'dormitorios' => 'Oda', 'telefono' => 'Telefon', 'sin_telefono' => 'Telefon yok', 'mismo_telefono' => 'bu telefon :n ilanda var',
-        'estado' => 'Durum', 'asignado' => 'Sorumlu', 'nota' => 'Not', 'zona' => 'Bölge', 'operacion' => 'İşlem', 'con_telefono' => 'Telefonlu',
+        'estado' => 'Durum', 'asignado' => 'Sorumlu', 'nota' => 'Not', 'ciudad' => 'Şehir', 'desde' => 'En az', 'hasta' => 'En çok', 'filtros' => 'Filtreler', 'operacion' => 'İşlem', 'con_telefono' => 'Telefonlu',
         'llamada' => 'Aramayı kaydet', 'asignar' => 'Ata', 'informe' => 'Gayrimenkul raporu', 'guardado' => 'Arama kaydedildi',
         'motivo' => 'Eleme nedeni', 'volver_en' => 'Tekrar arama tarihi', 'volver_en_ayuda' => 'O gün sorumlu kişinin panosunda görünür. Boş bırakılırsa hatırlatılmaz.', 'volver_el' => ':fecha tarihinde tekrar ara', 'volver_filtro' => 'Tekrar arama tarihi olanlar',
         'volver_tarea' => 'Görev: tekrar ara', 'volver_tarea_ayuda' => 'Bugüne veya geçmiş bir güne bıraktığın bireysel satıcılar. Arama kaydedilince kalkarlar.',

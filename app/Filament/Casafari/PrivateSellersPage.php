@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Filament\Casafari;
 
 use App\Casafari\Models\Lead;
-use App\Casafari\Models\Zone;
 use App\Casafari\PrivateSellers;
 use App\Filament\Intelligence\StudyReport;
 use App\Intelligence\IntelligenceAccess;
@@ -24,11 +23,13 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\Url;
 
 /** «CASAFARI › Particulares»: homes their owners advertise, one by one, with who calls and what came of it. */
 final class PrivateSellersPage extends Page implements HasTable
@@ -36,6 +37,10 @@ final class PrivateSellersPage extends Page implements HasTable
     use InCasafariMenu;
     use InteractsWithTable;
     use LogsCalls;
+
+    /** @var array<string, mixed>|null in the address, so that the dashboard's task opens it filtered */
+    #[Url(as: 'filters')]
+    public ?array $tableFilters = null;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-phone-arrow-up-right';
 
@@ -90,10 +95,11 @@ final class PrivateSellersPage extends Page implements HasTable
                 TextColumn::make('visto_en')->label($t('visto'))->date('d/m/Y')->sortable(),
                 TextColumn::make('titulo')->label($t('anuncio'))->wrap()->limit(90)->searchable()->placeholder($t('ver'))->weight(FontWeight::Medium)
                     ->url(fn (Lead $record): string => (string) $record->url, true)
-                    ->description(fn (Lead $record): string => implode(' · ', array_filter([$record->portal, $record->zone?->nombre, __('casafari.operaciones.'.$record->operacion)]))),
+                    ->description(fn (Lead $record): string => implode(' · ', array_filter([__('casafari.operaciones.'.$record->operacion), $record->portal]))),
+                TextColumn::make('ciudad')->label($t('ciudad'))->state(fn (Lead $record): ?string => $record->place())->sortable()->wrap(),
                 TextColumn::make('precio')->label($t('precio'))->formatStateUsing(fn ($state): string => StudyReport::euros($state))->placeholder('—')->sortable(),
                 TextColumn::make('superficie')->label('m²')->numeric(0)->placeholder('—')->sortable(),
-                TextColumn::make('dormitorios')->label($t('dormitorios'))->placeholder('—')->sortable(),
+                TextColumn::make('dormitorios')->label($t('dormitorios'))->placeholder('—')->sortable()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('telefono')->label($t('telefono'))->placeholder($t('sin_telefono'))->copyable()
                     ->url(fn (Lead $record): ?string => ($n = preg_replace('/[^\d+]/', '', (string) $record->telefono)) ? 'tel:'.$n : null)
                     ->description(fn (Lead $record): ?string => implode(' · ', array_filter([$record->nombre, $record->mismo_telefono > 1 ? $t('mismo_telefono', ['n' => $record->mismo_telefono]) : null])) ?: null),
@@ -104,12 +110,13 @@ final class PrivateSellersPage extends Page implements HasTable
                 TextColumn::make('asignado.name')->label($t('asignado'))->placeholder('—'),
                 TextColumn::make('nota')->label($t('nota'))->wrap()->limit(80)->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->filtersLayout(FiltersLayout::AboveContentCollapsible)->filtersFormColumns(['default' => 1, 'md' => 2, 'xl' => 4])->deferFilters(false)
+            ->filtersTriggerAction(fn (Action $action): Action => $action->button()->label($t('filtros')))
             ->filters([
+                ...self::leadFilters(),
                 SelectFilter::make('estado')->label($t('estado'))->multiple()->options($states),
                 SelectFilter::make('motivo')->label($t('motivo'))->multiple()->options(self::reasons()),
                 Filter::make('volver')->label($t('volver_filtro'))->query(fn (Builder $query) => $query->whereNotNull('volver_en')),
-                SelectFilter::make('zone_id')->label($t('zona'))->options(fn (): array => Zone::query()->where('team_id', $team)->orderBy('nombre')->pluck('nombre', 'id')->all()),
-                SelectFilter::make('operacion')->label($t('operacion'))->options(['sale' => __('casafari.operaciones.sale'), 'rent' => __('casafari.operaciones.rent')]),
                 SelectFilter::make('asignado_id')->label($t('asignado'))->options($staff),
                 TernaryFilter::make('con_telefono')->label($t('con_telefono'))
                     ->queries(true: fn (Builder $q) => $q->whereNotNull('telefono_hash'), false: fn (Builder $q) => $q->whereNull('telefono_hash')),

@@ -51,7 +51,7 @@ return [
         'aviso_titulo' => 'Antes de llamar',
         'aviso' => 'Llama solo por ese inmueble, di desde el principio quién eres y que has visto su anuncio, y explica que puede pedir que no se le vuelva a llamar. Si lo pide, pulsa «No volver a llamar»: se borran sus datos y no vuelve a aparecer. Nada de envíos masivos. Los datos se borran solos a los 12 meses.',
         'visto' => 'Publicado', 'anuncio' => 'Anuncio', 'ver' => 'Ver el anuncio', 'precio' => 'Precio', 'dormitorios' => 'Dorm.', 'telefono' => 'Teléfono', 'sin_telefono' => 'Sin teléfono', 'mismo_telefono' => 'este teléfono está en :n anuncios',
-        'estado' => 'Estado', 'asignado' => 'Lo lleva', 'nota' => 'Nota', 'zona' => 'Zona', 'operacion' => 'Operación', 'con_telefono' => 'Con teléfono',
+        'estado' => 'Estado', 'asignado' => 'Lo lleva', 'nota' => 'Nota', 'ciudad' => 'Ciudad', 'desde' => 'Desde', 'hasta' => 'Hasta', 'filtros' => 'Filtros', 'operacion' => 'Operación', 'con_telefono' => 'Con teléfono',
         'llamada' => 'Apuntar llamada', 'asignar' => 'Asignar', 'informe' => 'Informe del inmueble', 'guardado' => 'Llamada apuntada',
         'motivo' => 'Motivo del descarte', 'volver_en' => 'Volver a llamar el', 'volver_en_ayuda' => 'Ese día aparece en el escritorio de quien lo lleva. Vacío: no se recuerda.', 'volver_el' => 'volver a llamar el :fecha', 'volver_filtro' => 'Con fecha para volver a llamar',
         'volver_tarea' => 'Tarea: volver a llamar', 'volver_tarea_ayuda' => 'Particulares que dejaste para hoy o para un día que ya ha pasado. Se quitan al apuntar la llamada.',

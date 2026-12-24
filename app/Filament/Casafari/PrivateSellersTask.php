@@ -50,7 +50,7 @@ final class PrivateSellersTask extends TableWidget
             ])
             ->recordActions([
                 Action::make('pdf')->label($t('abrir_pdf'))->icon('heroicon-m-document-text')->url(fn (Daily $record): string => DailyReport::url($record), true),
-                Action::make('lista')->label($t('abrir_lista'))->icon('heroicon-m-phone')->color('gray')->url(fn (): string => PrivateSellersPage::getUrl()),
+                Action::make('lista')->label($t('abrir_lista'))->icon('heroicon-m-phone')->color('gray')->url(fn (): string => PrivateSellersPage::getUrl(['filters' => ['estado' => ['values' => ['nuevo']]]])),
                 Action::make('hecha')->label($t('hecha'))->icon('heroicon-m-check')->color('success')->requiresConfirmation()->modalDescription($t('hecha_ayuda'))
                     ->action(fn (Daily $record) => $record->forceFill(['hecha_en' => now()])->save()),
             ]);

@@ -67,12 +67,16 @@ function fakeCasafari(int $left = 900, string $plan = 'Free', int $pages = 1): v
                 default => [['location_id' => 77, 'name' => 'Sagunto', 'kind' => 'city', 'parents' => [['name' => 'Spain'], ['name' => 'Valencia']]]],
             }]);
         }
+        if (str_contains($url, '/v1/locations/50')) {   // where an advert of a whole province is: a neighbourhood, and a town with another spelling
+            return Http::response(str_contains($url, '/501') ? ['location_id' => 501, 'name' => 'Centro', 'kind' => 'neighbourhood', 'parents' => [['name' => 'Burjassot', 'kind' => 'city'], ['name' => 'Valencia', 'kind' => 'province']]]
+                : ['location_id' => 502, 'name' => 'Sagunto', 'kind' => 'city', 'parents' => []]);
+        }
         if (str_contains($url, '/v1/locations/8')) {
             return Http::response(['parents' => [['name' => 'España'], ['name' => str_contains($url, '/88') ? 'Comunidad Valenciana' : 'Aragón']]]);
         }
         if (str_ends_with($url, '/private-sellers/search')) {
             $page = (int) str_replace('p', '', (string) ($request['cursor'] ?? 'p1'));
-            $listing = fn (int $n, string $phone): array => ['id' => "psl_{$page}_{$n}", 'url' => "https://portal.example/{$page}/{$n}", 'portal' => 'Portal ficticio', 'first_seen' => now()->toDateString(), 'operation' => 'sale',
+            $listing = fn (int $n, string $phone): array => ['location_id' => (int) $request['location_id'] === 46 ? 500 + $n : null, 'id' => "psl_{$page}_{$n}", 'url' => "https://portal.example/{$page}/{$n}", 'portal' => 'Portal ficticio', 'first_seen' => now()->toDateString(), 'operation' => 'sale',
                 'property_type' => 'apartment', 'price' => 100000 + $n, 'area' => 80, 'bedrooms' => 3, 'bathrooms' => 1, 'coordinates' => ['lat' => 39.68, 'lon' => -0.27], 'title' => "Piso ficticio {$page}-{$n}", 'contact' => ['name' => 'Persona Ficticia', 'phone' => $phone, 'email' => null]];
 
             return Http::response(['listings' => [$listing(1, '+34 600 000 001'), $listing(2, '600000002')], 'next' => $page < $pages ? 'p'.($page + 1) : null], 200, $charged(10));
@@ -448,4 +452,29 @@ it('brings back whoever has to be called again on that day, and asks why a priva
         ->mountAction(TestAction::make('llamada')->table($one))->assertSchemaStateSet(['estado' => 'no_contesta', 'volver_en' => '2027-01-20'])->unmountAction()   // no answer again: not lost
         ->callAction(TestAction::make('llamada')->table($one), ['estado' => 'cita', 'informado' => true])->assertHasNoFormErrors();
     expect($one->refresh()->only(['estado', 'volver_en']))->toBe(['estado' => 'cita', 'volver_en' => null])->and(CallBackTask::canView())->toBeFalse();
+});
+
+it('filters and sorts who to call by operation, price, town and day, also in the search of a whole province', function () {
+    fakeCasafari();
+    $this->travelTo(Carbon::parse('2027-01-15 10:00', 'Europe/Madrid'));
+    PrivateSellers::run(($this->zone)(['ine' => '46', 'location_id' => 46, 'nombre' => 'Provincia de Valencia/València']), $this->admin);
+    [$one, $two] = Lead::query()->orderBy('id')->get()->all();
+    expect([$one->ciudad, $two->ciudad])->toBe(['Burjassot', 'Sagunt/Sagunto']);
+    PrivateSellers::fillTowns();
+    expect(Http::recorded(fn (Request $r): bool => str_contains($r->url(), '/v1/locations/50')))->toHaveCount(2);   // each place, once
+
+    $one->forceFill(['precio' => 90000, 'visto_en' => '2027-01-10', 'estado' => 'no_contesta', 'volver_en' => '2027-01-15', 'asignado_id' => $this->admin->id])->save();
+    $two->forceFill(['precio' => 700, 'operacion' => 'rent', 'visto_en' => '2027-01-14', 'estado' => 'contactado', 'volver_en' => '2027-01-14', 'asignado_id' => $this->admin->id])->save();
+    foreach ([PrivateSellersPage::class, CallBackTask::class] as $screen) {
+        foreach ([['operacion', 'rent', $two], ['ciudad', ['Burjassot'], $one], ['precio', ['desde' => 1000], $one], ['precio', ['hasta' => 700], $two],
+            ['publicado', ['desde' => '2027-01-11'], $two], ['publicado', ['hasta' => '2027-01-10'], $one]] as [$filter, $value, $found]) {
+            Livewire::test($screen)->filterTable($filter, $value)->assertCanSeeTableRecords([$found])->assertCountTableRecords(1);
+        }
+        Livewire::test($screen)->sortTable('precio')->assertCanSeeTableRecords([$two, $one], inOrder: true)->sortTable('ciudad')->assertCanSeeTableRecords([$one, $two], inOrder: true)
+            ->sortTable('visto_en', 'desc')->assertCanSeeTableRecords([$two, $one], inOrder: true);
+    }
+
+    // The day's task opens the list with whoever is left to call.
+    $two->forceFill(['estado' => 'nuevo'])->save();
+    Livewire::withQueryParams(['filters' => ['estado' => ['values' => ['nuevo']]]])->test(PrivateSellersPage::class)->assertCanSeeTableRecords([$two])->assertCanNotSeeTableRecords([$one]);
 });

@@ -51,7 +51,7 @@ return [
         'aviso_titulo' => 'Before you call',
         'aviso' => 'Call only about that property, say from the start who you are and that you saw the listing, and explain that they may ask not to be called again. If they do, press «Do not call again»: their data is deleted and they do not come back. No bulk messages. Data is deleted by itself after 12 months.',
         'visto' => 'Published', 'anuncio' => 'Listing', 'ver' => 'See the listing', 'precio' => 'Price', 'dormitorios' => 'Beds', 'telefono' => 'Phone', 'sin_telefono' => 'No phone', 'mismo_telefono' => 'this phone is in :n listings',
-        'estado' => 'Status', 'asignado' => 'Handled by', 'nota' => 'Note', 'zona' => 'Zone', 'operacion' => 'Operation', 'con_telefono' => 'With a phone',
+        'estado' => 'Status', 'asignado' => 'Handled by', 'nota' => 'Note', 'ciudad' => 'Town', 'desde' => 'From', 'hasta' => 'To', 'filtros' => 'Filters', 'operacion' => 'Operation', 'con_telefono' => 'With a phone',
         'llamada' => 'Log a call', 'asignar' => 'Assign', 'informe' => 'Property report', 'guardado' => 'Call logged',
         'motivo' => 'Why discarded', 'volver_en' => 'Call again on', 'volver_en_ayuda' => 'That day it appears on the dashboard of whoever handles it. Empty: no reminder.', 'volver_el' => 'call again on :fecha', 'volver_filtro' => 'With a day to call again',
         'volver_tarea' => 'Task: call again', 'volver_tarea_ayuda' => 'Private sellers you left for today or for a day that went by. They go away when the call is logged.',

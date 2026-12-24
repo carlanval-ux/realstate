@@ -84,7 +84,7 @@ final class DailyReport
     /** @return Collection<int, Lead> */
     public static function leads(Daily $daily): Collection
     {
-        return $daily->leads()->with('zone')->orderBy('zone_id')->orderByDesc('visto_en')->orderBy('id')->get();
+        return $daily->leads()->with('zone')->orderBy('ciudad')->orderByDesc('visto_en')->orderBy('id')->get();
     }
 
     /** «Piso · Venta · 120.000 € · 80 m² · 3 dorm.» */
@@ -114,7 +114,7 @@ final class DailyReport
         $c->bullets(array_map(fn (array $z): string => $z[0].': '.$z[1], $daily->zonas));
         $c->paragraph(__('casafari.particulares.aviso'), 'text', 8.6, Canvas::MUTED);
 
-        foreach ($leads->groupBy(fn (Lead $lead): string => (string) $lead->zone?->nombre) as $zone => $rows) {
+        foreach ($leads->groupBy(fn (Lead $lead): string => (string) $lead->place()) as $zone => $rows) {
             $c->y += 8;
             $c->subheading($zone !== '' ? (string) $zone : __('casafari.diario.sin_zona'));
             foreach ($rows as $lead) {
