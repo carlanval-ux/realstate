@@ -6,6 +6,7 @@ namespace App\Filament\Concerns;
 
 use Filament\Support\Components\Attributes\Exposed;
 use Filament\Support\Components\Attributes\Unexposed;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -75,7 +76,7 @@ trait RemembersTableColumns
         ]);
     }
 
-    private function tableLayout(): \Illuminate\Database\Query\Builder
+    private function tableLayout(): Builder
     {
         return DB::table('clarto_table_layouts')->where('user_id', auth()->id())->where('list', static::class);
     }
