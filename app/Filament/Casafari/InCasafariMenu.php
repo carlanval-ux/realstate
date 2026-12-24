@@ -10,6 +10,7 @@ use App\Casafari\Models\Zone;
 use App\Casafari\PrivateSellers;
 use App\Casafari\Reports;
 use App\Casafari\Spending;
+use App\Casafari\Tools;
 use App\Filament\Pages\ServiceProviders;
 use App\Intelligence\IntelligenceAccess;
 use Closure;
@@ -119,6 +120,7 @@ trait InCasafariMenu
             'cartera' => Reports::fromProperty(Property::query()->where('team_id', $team)->findOrFail($data['property_id'] ?? 0), $user),
             'zona' => Reports::fromPlace((int) ($data['location_id'] ?? 0), Casafari::placeName($data['location_id'] ?? null) ?? '#'.(int) ($data['location_id'] ?? 0),
                 (string) ($data['operacion'] ?? 'sale'), (string) ($data['grupo'] ?? 'vivienda'), $team, $user),
+            'herramienta' => Tools::run((string) ($data['h'] ?? ''), (array) ($data['datos'] ?? []), $team, $user),
         }]);
     }
 
@@ -136,6 +138,7 @@ trait InCasafariMenu
             'anuncio' => $fixed(Casafari::cost('resolver', 'inmueble') + (($data['valoracion'] ?? false) ? Casafari::cost('comparables') : 0)),
             'cartera' => $fixed(Casafari::cost('comparables')),
             'zona' => $fixed(Casafari::cost('evolucion', 'precios', 'tiempos')),
+            'herramienta' => $fixed(Tools::get((string) ($data['h'] ?? ''))['tokens']),
         };
     }
 
@@ -159,18 +162,7 @@ trait InCasafariMenu
 
     private function placeField(): Select
     {
-        return Select::make('location_id')->label(__('casafari.zonas.lugar'))->helperText(__('casafari.zonas.lugar_ayuda'))->required()
-            ->searchable()->searchDebounce(900)
-            ->getSearchResultsUsing(function (string $search): array {
-                try {
-                    return Casafari::places($search);
-                } catch (CasafariException $e) {
-                    $this->refused($e);
-
-                    return [];
-                }
-            })
-            ->getOptionLabelUsing(fn (mixed $value): ?string => Casafari::placeName($value));
+        return ToolForm::place('location_id')->label(__('casafari.zonas.lugar'))->required();
     }
 
     private function refused(CasafariException $e): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Casafari\Models;
 
 use App\Models\User;
+use App\Valuations\Municipalities;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -20,7 +21,8 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $informado_en
  * @property ?Carbon $volver_en the day to call again
  * @property ?string $motivo one of REASONS
- * @property ?string $ciudad the town; null until it is known (searches of a whole province)
+ * @property ?string $ciudad the town; null until it is known (searches of a comarca or a province)
+ * @property ?string $lugar the neighbourhood or village inside it; empty when there is nothing smaller to say
  */
 final class Lead extends Model
 {
@@ -45,10 +47,18 @@ final class Lead extends Model
             'visto_en' => 'date', 'contactado_en' => 'datetime', 'informado_en' => 'datetime', 'volver_en' => 'date', 'borrar_en' => 'date'];
     }
 
-    /** The town, else the zone it was searched in. */
+    /** The town, else the place it was searched in when that is one. A comarca or a province does not say where it is. */
     public function place(): ?string
     {
-        return $this->ciudad ?? $this->zone?->nombre;
+        $zone = $this->zone;
+
+        return $this->ciudad ?? ($zone?->ine === null || Municipalities::name($zone->ine) !== null ? $zone?->nombre : null);
+    }
+
+    /** «Puerto de Sagunto · San José» */
+    public function exactPlace(): string
+    {
+        return implode(' · ', array_filter([$this->place(), $this->lugar]));
     }
 
     /** @return BelongsTo<User, $this> */

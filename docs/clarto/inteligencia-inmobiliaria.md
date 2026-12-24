@@ -33,6 +33,13 @@ informes y dosieres, y analista inmobiliario IA.
     se programa aparte: una sola búsqueda mide sus anuncios nuevos al día y lo que costaría al mes. Quien
     no contesta vuelve al escritorio el día elegido (`CallBackTask`) y todo descarte lleva motivo. En
     las búsquedas de provincia, el pueblo de cada anuncio se pregunta después, gratis (`PrivateSellers::fillTowns`). También se puede elegir una comarca (`PrivateSellers::COMARCAS`): cuesta como una ciudad, y Camp de Morvedre es la forma de tener Sagunto y Puerto de Sagunto en una sola consulta, porque para CASAFARI son dos ciudades.
+    La localidad y el barrio de cada anuncio salen de lo que dice CASAFARI y, si no basta, de sus coordenadas en CartoCiudad
+    (IGN, gratis, CC-BY 4.0: hay que citarlo donde se ve).
+    El resto de la API está en «Consultas»: 52 consultas con su precio (`App\Casafari\Tools`, `herramientas.json`). El
+    catálogo se rehace con `node scripts/casafari-catalogo.mjs` cuando CASAFARI cambie sus definiciones o precios. Cada
+    respuesta se guarda en «Informes» sin contactos de particulares. No están los precios de cierre registrados, las zonas de
+    Italia, el suelo de Alemania, los certificados energéticos ni los folletos (sin datos en España o sin acceso). Falta el
+    aviso continuo (alertas), que necesita recibir webhooks firmados.
 2. **Lystos se contrata en su versión de aplicación, sin API**, y el equipo la usa a mano. Lo que el comercial vea allí
    y quiera usar entra como **comparable manual**, con su procedencia («Lystos, aplicación, fecha de consulta») y sin
    copiar en bloque.

@@ -13,7 +13,7 @@
     @foreach ($leads as $lead)
         <tr><td style="padding:10px 24px;border-top:1px solid #d8ecea;font-size:14px;line-height:1.45">
             <a href="{{ $lead->url }}" style="color:#094d43;font-weight:bold">{{ $lead->titulo ?: __('casafari.particulares.ver') }}</a><br>
-            {{ DailyReport::facts($lead) }}<br><span style="font-size:12px;color:#46626c">{{ implode(' · ', array_filter([$lead->place(), $lead->portal])) }}</span></td></tr>
+            {{ DailyReport::facts($lead) }}<br><span style="font-size:12px;color:#46626c">{{ implode(' · ', array_filter([$lead->exactPlace(), $lead->portal])) }}</span></td></tr>
     @endforeach
     @if ($daily->nuevos > $leads->count())
         <tr><td style="padding:10px 24px;border-top:1px solid #d8ecea;font-size:14px">{{ __('casafari.diario.mas', ['n' => $daily->nuevos - $leads->count()]) }}</td></tr>

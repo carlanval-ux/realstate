@@ -15,6 +15,7 @@ use App\Filament\Casafari\PrivateSellersTask;
 use App\Filament\Casafari\ReportPage;
 use App\Filament\Casafari\ReportsPage;
 use App\Filament\Casafari\SpendingPage;
+use App\Filament\Casafari\ToolsPage;
 use App\Filament\Casafari\ZonesPage;
 use App\Filament\Intelligence\ComparablesPage;
 use App\Filament\Intelligence\IntelligenceScreens;
@@ -61,6 +62,7 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
         ComparablesPage::class,      // block 4
         AiInstructionsPage::class,   // block 6
         PrivateSellersPage::class,   // «CASAFARI» menu
+        ToolsPage::class,
         ReportsPage::class,
         ReportPage::class,
         ZonesPage::class,

@@ -53,7 +53,7 @@ final class CallBackTask extends TableWidget
                 TextColumn::make('volver_en')->label($t('volver_en'))->date('d/m/Y')->sortable()->description(fn (Lead $record): string => self::states()[$record->estado] ?? $record->estado),
                 TextColumn::make('titulo')->label($t('anuncio'))->wrap()->limit(90)->placeholder($t('ver'))->url(fn (Lead $record): string => (string) $record->url, true)
                     ->description(fn (Lead $record): string => DailyReport::facts($record)),
-                TextColumn::make('ciudad')->label($t('ciudad'))->state(fn (Lead $record): ?string => $record->place())->sortable()->wrap(),
+                TextColumn::make('ciudad')->label($t('ciudad'))->state(fn (Lead $record): ?string => $record->place())->description(fn (Lead $record): ?string => $record->lugar ?: null)->placeholder($t('sin_localidad'))->searchable(['ciudad', 'lugar'])->sortable()->wrap(),
                 TextColumn::make('precio')->label($t('precio'))->formatStateUsing(fn ($state): string => StudyReport::euros($state))->placeholder('—')->sortable(),
                 TextColumn::make('visto_en')->label($t('visto'))->date('d/m/Y')->sortable(),
                 TextColumn::make('telefono')->label($t('telefono'))->placeholder($t('sin_telefono'))
