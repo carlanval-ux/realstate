@@ -365,7 +365,9 @@ it('tells the head of sales by e-mail, WhatsApp, panel and task, without owners\
 
     expect(Communication::query()->sole()->body)->toContain($url)->not->toContain('signature=');   // the register never keeps the signed link
 
-    // The PDF by the link they are sent: without a session, for a few days, and never by changing its number.
+    // The PDF by the link they are sent: without a session, for a few days, and never by changing its number. As in production, where the panel is closed to guests.
+    config(['app.staff_only' => true]);
+    auth()->logout();
     expect($this->get($link)->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent())->toContain('tel:+34600000001');
     $this->get(str_replace('signature=', 'signature=0', $link))->assertRedirect($url);
     $this->get(route('casafari.informe', ['daily' => $daily->getKey()]))->assertRedirect($url);
