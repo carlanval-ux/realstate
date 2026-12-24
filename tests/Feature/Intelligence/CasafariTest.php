@@ -24,8 +24,8 @@ use App\WeeklyReport\WeeklySettings;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -272,7 +272,7 @@ it('spends nothing on weekends and holidays, and the next working day searches f
 });
 
 it('tells the head of sales by e-mail, WhatsApp, panel and task, without owners\' data outside the panel', function () {
-    config(['clarto.responsable_venta' => $this->sales->id, 'whatsapp.url' => 'https://waha.prueba']);
+    config(['clarto.responsable_venta' => $this->sales->id, 'whatsapp.url' => 'https://waha.prueba', 'modules.enabled' => ['clarto-whatsapp']]);
     WeeklySettings::forTeam($this->team->id)->fill(['partners' => [['user_id' => $this->sales->id, 'whatsapp' => '+34 600 000 190']]])->save();
     WhatsAppLine::forTeam($this->team->id)->forceFill(['status' => WhatsAppLine::WORKING])->save();
     Http::fake(['waha.prueba/*' => Http::response(['id' => 'mensaje-1'])]);

@@ -140,7 +140,7 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
         // «CASAFARI»: private sellers of the zones turned on, the balance every hour and nothing kept over 12 months.
         View::addNamespace('casafari', app_path('Casafari/views'));
         Livewire::component('clarto-casafari-tarea', PrivateSellersTask::class);
-        FilamentView::registerRenderHook(PanelsRenderHook::PAGE_FOOTER_WIDGETS_BEFORE,
+        FilamentView::registerRenderHook(PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE,
             fn (): string => PrivateSellersTask::canView() ? Blade::render("@livewire('clarto-casafari-tarea', [], key('clarto-casafari-tarea'))") : '', scopes: Dashboard::class);
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $on = fn (): bool => Casafari::configured() && ClartoModules::enabled(IntelligenceAccess::MODULE);

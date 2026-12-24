@@ -95,6 +95,7 @@ final class DailyReport
         $c->paragraph(__('casafari.particulares.aviso'), 'text', 8.6, Canvas::MUTED);
 
         foreach ($leads->groupBy(fn (Lead $lead): string => (string) $lead->zone?->nombre) as $zone => $rows) {
+            $c->y += 8;
             $c->subheading($zone !== '' ? (string) $zone : __('casafari.diario.sin_zona'));
             foreach ($rows as $lead) {
                 self::card($c, $lead);
