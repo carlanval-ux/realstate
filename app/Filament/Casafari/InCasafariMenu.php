@@ -59,7 +59,7 @@ trait InCasafariMenu
             ->modalSubmitActionLabel(__('casafari.gasto.aceptar'))
             ->schema([
                 ...$fields,
-                Callout::make(fn (Get $get): string => __('casafari.gasto.coste', ['precio' => self::priceOf($kind, ['valoracion' => $get('valoracion')])]))->info()
+                Callout::make(fn (Get $get): string => __('casafari.gasto.coste', ['precio' => self::priceOf($kind, ['valoracion' => $get('valoracion'), 'dias' => $get('dias')])]))->info()
                     ->description(fn (Get $get): string => Spending::coverage(self::tokensOf($kind, ['valoracion' => $get('valoracion')])[1])),
             ])
             ->action(function (array $data, Action $action) use ($kind, $with): void {
@@ -105,8 +105,10 @@ trait InCasafariMenu
         }
         if ($kind === 'diaria') {
             $daily = $zone();
+            $days = array_values(array_intersect([1, 2, 3, 4, 5], array_map(intval(...), (array) ($data['dias'] ?? []))));
+            abort_if($days === [], 422);
             PrivateSellers::locate($daily);   // free: a town CASAFARI does not know is not turned on
-            $daily->forceFill(['diaria' => true])->save();
+            $daily->forceFill(['diaria' => true, 'dias' => $days])->save();
             Notification::make()->success()->title(__('casafari.zonas.diaria_activada'))->send();
 
             return null;
@@ -141,9 +143,10 @@ trait InCasafariMenu
     private static function priceOf(string $kind, array $data = []): string
     {
         [$min, $max] = self::tokensOf($kind, $data);
+        $days = max(1, count((array) ($data['dias'] ?? [])));   // a month has 20 to 23 working days
 
         return $kind === 'diaria'
-            ? __('casafari.gasto.precio_diario', ['dia' => Spending::price($min, $max), 'mes' => Spending::price($min * 20, $max * 23)])
+            ? __('casafari.gasto.precio_diario', ['dia' => Spending::price($min, $max), 'mes' => Spending::price($min * 4 * $days, $max * (int) ceil(4.6 * $days))])
             : Spending::price($min, $max);
     }
 

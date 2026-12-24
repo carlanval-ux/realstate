@@ -15,8 +15,8 @@ use Filament\Widgets\TableWidget;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * «Resumen» (dashboard): the private sellers each morning brought, as a task of whoever has to call them. It goes away
- * when it is marked as done or nobody is left to call. Added by ClartoIntelligenceServiceProvider.
+ * «Resumen» (dashboard): the private sellers each morning brought, as a task shared by whoever is told. It goes away
+ * for all of them when one marks it as done or nobody is left to call. Added by ClartoIntelligenceServiceProvider.
  */
 final class PrivateSellersTask extends TableWidget
 {
@@ -30,7 +30,8 @@ final class PrivateSellersTask extends TableWidget
     /** @return Builder<Daily> */
     public static function query(): Builder
     {
-        return Daily::query()->pending()->where('team_id', Filament::getTenant()?->getKey())->where('user_id', auth()->id());
+        return Daily::query()->pending()->where('team_id', Filament::getTenant()?->getKey())
+            ->when(! DailyReport::recipients(Filament::getTenant()?->getKey())->contains(auth()->id()), fn (Builder $q) => $q->whereRaw('1 = 0'));
     }
 
     public function table(Table $table): Table

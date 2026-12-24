@@ -22,8 +22,8 @@ final class PrivateSellers
     public const MAX_PAGES = 4;
 
     /**
-     * The daily zones, each once a day, on working days only (owner, 24/12/2026: nothing is spent on weekends and
-     * holidays). The next working day picks up everything since the last search. Then the head of sales is told.
+     * The zones turned on whose turn it is, on working days only (owner, 24/12/2026: nothing is spent on weekends and
+     * holidays). Each search picks up everything since the last one. Then whoever was chosen is told.
      */
     public static function runDaily(): void
     {
@@ -31,10 +31,24 @@ final class PrivateSellers
             return;
         }
         $due = Zone::query()->where('diaria', true)->orderBy('id')->get()
-            ->filter(fn (Zone $zone): bool => $zone->buscado_en === null || $zone->buscado_en->lt(Spending::start('diario')));
+            ->filter(self::due(...));
         foreach ($due->groupBy('team_id') as $teamId => $zones) {
             DailyReport::make($teamId, $zones->map(fn (Zone $zone): array => [$zone->nombre, self::run($zone, null)])->values()->all());
         }
+    }
+
+    /** One of its weekdays has come since its last search. So what falls on a holiday is done the next working day. */
+    private static function due(Zone $zone): bool
+    {
+        $day = NurturePlan::today()->subDays(6);
+        $last = $zone->buscado_en?->copy()->timezone('Europe/Madrid')->toDateString() ?? '';
+        for ($i = 0; $i < 7; $i++, $day = $day->addDay()) {
+            if ($day->toDateString() > $last && in_array($day->dayOfWeekIso, $zone->dias, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** CASAFARI's place for a zone chosen by its town, asked for once. */
@@ -59,14 +73,21 @@ final class PrivateSellers
     }
 
     /**
-     * Tokens a month of the daily search with that many adverts a day: 21 working days, 4 of them Mondays. Each search
-     * brings the last day searched again, so a normal day reads two days and a Monday four.
+     * Tokens a month of searching those weekdays with that many adverts a day (21 working days: 4.2 of each). Each search
+     * reads the days since the one before and that day again: two on a Tuesday, four on a Monday, eight once a week.
+     *
+     * @param  list<int>  $weekdays
      */
-    public static function monthlyTokens(?float $volume): int
+    public static function monthlyTokens(?float $volume, array $weekdays = [1, 2, 3, 4, 5]): int
     {
-        $pages = fn (int $days): int => min(self::MAX_PAGES, max(1, (int) ceil(($volume ?? 0) * $days / self::pageSize())));
+        sort($weekdays);
+        $pages = 0;
+        foreach ($weekdays as $i => $day) {
+            $days = 1 + ($i === 0 ? $day + 7 - end($weekdays) : $day - $weekdays[$i - 1]);
+            $pages += min(self::MAX_PAGES, max(1, (int) ceil(($volume ?? 0) * $days / self::pageSize())));
+        }
 
-        return Casafari::cost('particulares') * (17 * $pages(2) + 4 * $pages(4));
+        return (int) round(Casafari::cost('particulares') * 4.2 * $pages);
     }
 
     /** The most each plan gives per page: every page costs the same. */

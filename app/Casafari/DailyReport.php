@@ -8,6 +8,7 @@ use App\Casafari\Models\Daily;
 use App\Casafari\Models\Lead;
 use App\Filament\Intelligence\StudyReport;
 use App\Intelligence\Documents\Canvas;
+use App\Intelligence\IntelligenceAccess;
 use App\Models\User;
 use App\Owners\Responsible;
 use App\Valuations\BrandPdf;
@@ -21,8 +22,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * What the daily search brought, for the head of sales (Responsible::fallback): e-mail, WhatsApp with the link of the
- * PDF, panel notice and a task on the dashboard.
+ * What the morning's searches brought, for whoever is chosen in «Zonas»: e-mail, WhatsApp with the link of the PDF, panel
+ * notice and a task on the dashboard.
  *
  * Owners' names and phones never leave the panel: the e-mail and the WhatsApp carry none, and the PDF is drawn when
  * someone with a session opens it. So whoever objects or expires is no longer in it either.
@@ -35,26 +36,44 @@ final class DailyReport
     /** @param list<array{0: string, 1: string}> $zones each place searched today and what came of it */
     public static function make(int|string $teamId, array $zones): ?Daily
     {
-        $user = Responsible::fallback($teamId);
-        $daily = DB::transaction(function () use ($teamId, $zones, $user): ?Daily {
+        $users = self::recipients($teamId);
+        $caller = $users->count() === 1 ? (int) $users->first()->getKey() : null;   // with several, whoever calls takes it
+        $daily = DB::transaction(function () use ($teamId, $zones, $caller): ?Daily {
             $new = Lead::query()->where('team_id', $teamId)->where('estado', 'nuevo')->whereNull('daily_id')->pluck('id');
             if ($new->isEmpty()) {
                 return null;
             }
-            $daily = Daily::query()->create(['team_id' => $teamId, 'user_id' => $user?->getKey(), 'nuevos' => $new->count(), 'zonas' => $zones]);
+            $daily = Daily::query()->create(['team_id' => $teamId, 'nuevos' => $new->count(), 'zonas' => $zones]);
             foreach ($new->chunk(500) as $ids) {
-                Lead::query()->whereIn('id', $ids)->update(['daily_id' => $daily->getKey(), 'asignado_id' => DB::raw('coalesce(asignado_id, '.((int) $user?->getKey() ?: 'null').')')]);
+                Lead::query()->whereIn('id', $ids)->update(['daily_id' => $daily->getKey(), 'asignado_id' => DB::raw('coalesce(asignado_id, '.($caller ?? 'null').')')]);
             }
 
             return $daily;
         });
-        if ($user !== null) {
+        foreach ($users as $user) {
             self::notify($user, $daily, $zones);
         }
 
         return $daily;
     }
 
+    /** @return array<int, string> id => name of who can be told: the staff that may see the private sellers */
+    public static function candidates(int|string|null $teamId): array
+    {
+        $names = Responsible::options($teamId);
+        $users = User::query()->findMany(array_keys($names))->filter(fn (User $user): bool => IntelligenceAccess::allows($user, $teamId, IntelligenceAccess::RADAR));
+
+        return array_intersect_key($names, array_flip($users->modelKeys()));
+    }
+
+    /** @return Collection<int, User> who is told and has the task: the people chosen, else the head of sales */
+    public static function recipients(int|string|null $teamId): Collection
+    {
+        $chosen = DB::table('clarto_casafari_recipients')->where('team_id', $teamId)->pluck('user_id')->all();
+        $users = User::query()->findMany(array_intersect($chosen, array_keys(self::candidates($teamId))));
+
+        return $users->isNotEmpty() ? $users : new Collection(array_filter([Responsible::fallback($teamId)]));
+    }
     /** The PDF in the panel: it asks for a session. */
     public static function url(Daily $daily): string
     {
@@ -141,9 +160,9 @@ final class DailyReport
             $data = ['title' => $title, 'daily' => $daily, 'url' => $url, 'leads' => self::leads($daily)->take(self::IN_EMAIL), 'web' => ReportData::WEB];
             rescue(fn () => Mail::send(['html' => 'casafari::diario'], $data, fn ($m) => $m->to($user->email)->subject($title)), report: true);
         }
-        $refusal = Responsible::whatsApp($daily->team_id, $user, $title."\n".$summary."\n\n".__('casafari.diario.whatsapp', ['url' => $url]), 'casafari-diario-'.$daily->getKey());
+        $refusal = Responsible::whatsApp($daily->team_id, $user, $title."\n".$summary."\n\n".__('casafari.diario.whatsapp', ['url' => $url]), 'casafari-diario-'.$daily->getKey().'-'.$user->getKey());
         if ($refusal !== null) {
-            Log::warning('CASAFARI: daily WhatsApp not sent', ['daily' => $daily->getKey(), 'motivo' => $refusal]);
+            Log::warning('CASAFARI: daily WhatsApp not sent', ['daily' => $daily->getKey(), 'user' => $user->getKey(), 'motivo' => $refusal]);
         }
     }
 }
