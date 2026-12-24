@@ -1,0 +1,221 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Casafari;
+
+use App\Casafari\Models\Call;
+use App\Models\ImprovementRequest;
+use App\Models\User;
+use App\Support\ProviderSettings;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Sleep;
+
+/**
+ * The one door to CASAFARI's platform (https://developers.casafari.com/docs). Only an administrator, or the daily
+ * search one of them turned on, may spend. Every call that costs tokens is written down (clarto_casafari_calls) and
+ * refused once the month's own limit is reached. A paid call is never repeated on its own after a failure: it could be
+ * charged twice.
+ *
+ * Its data can be asked for over REST or over MCP (JSON-RPC) with the same key. MCP is used wherever it is cheaper
+ * (https://developers.casafari.com/pricing): the home behind a link costs 2 tokens instead of 25.
+ */
+final class Casafari
+{
+    private const BASE = 'https://platform.casafari.com/v1';
+
+    private const MCP = 'https://platform.casafari.com/mcp';
+
+    /** @var array<string, array{0: int, 1: string, 2: string}> operation => tokens (24/12/2026), method, path or MCP tool */
+    private const CALLS = [
+        'particulares' => [10, 'POST', '/private-sellers/search'],
+        'comparables' => [25, 'POST', '/comparables/search'],
+        'resolver' => [2, 'MCP', 'property-sourcing_resolve_listing'],
+        'inmueble' => [2, 'MCP', 'property-sourcing_get_property'],
+        'evolucion' => [5, 'MCP', 'area-insights_get_time_series_data'],
+        'precios' => [5, 'MCP', 'area-insights_get_price_distribution'],
+        'tiempos' => [5, 'MCP', 'area-insights_get_time_on_market_distribution'],
+    ];
+
+    public static function configured(): bool
+    {
+        return filled(config('services.casafari.key'));
+    }
+
+    /** Spending is for administrators only: the company's, or a super administrator. */
+    public static function mayRun(?object $user, int|string|null $teamId): bool
+    {
+        return $user instanceof User && $teamId !== null && ($user->isSuperAdmin() || ImprovementRequest::isTeamAdmin($user, $teamId));
+    }
+
+    public static function cost(string ...$operations): int
+    {
+        return array_sum(array_map(fn (string $operation): int => self::CALLS[$operation][0], $operations));
+    }
+
+    /**
+     * Plan, balance and usage windows. Free, and it does not count towards the request limits.
+     *
+     * @return array<string, mixed>
+     */
+    public static function account(): array
+    {
+        return self::free('/account');
+    }
+
+    /**
+     * Places by name (Spain): free, but each new name counts as one of the day's places, so answers are kept a month.
+     *
+     * @return array<int, string> location id => name with its surroundings
+     */
+    public static function places(string $name): array
+    {
+        $name = mb_strtolower(trim($name));
+        if (mb_strlen($name) < 3 || ! self::configured()) {
+            return [];
+        }
+
+        return Cache::remember('casafari.lugares.'.md5($name), now()->addDays(30), function () use ($name): array {
+            $answer = self::free('/locations/search', ['query' => $name, 'country' => 'ES', 'lang' => 'es', 'size' => 10]);
+            $rows = $answer['results'] ?? $answer['locations'] ?? $answer['data'] ?? (array_is_list($answer) ? $answer : []);
+            $places = collect($rows)->filter(fn ($r): bool => is_array($r) && is_numeric($r['location_id'] ?? $r['id'] ?? null))
+                ->mapWithKeys(fn (array $r): array => [(int) ($r['location_id'] ?? $r['id']) => self::describe($r)])->all();
+            foreach ($places as $id => $label) {
+                Cache::put('casafari.lugar.'.$id, $label, now()->addDays(60));
+            }
+
+            return $places;
+        });
+    }
+
+    /** Name of a place found with places(); null if it was never looked for. */
+    public static function placeName(mixed $id): ?string
+    {
+        return is_numeric($id) ? Cache::get('casafari.lugar.'.(int) $id) : null;
+    }
+
+    /**
+     * A call that costs tokens. Without a user it is the daily search, which only the scheduler runs.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     *
+     * @throws CasafariException
+     */
+    public static function paid(string $operation, array $data, int|string $teamId, ?User $user): array
+    {
+        if ($user !== null ? ! self::mayRun($user, $teamId) : ! app()->runningInConsole()) {
+            throw new CasafariException(__('casafari.errores.solo_administradores'), 'solo_administradores');
+        }
+        [$cost, $method, $path] = self::CALLS[$operation];
+        // ponytail: two people at the same instant may pass the limit by one call; take a lock if that ever matters.
+        if (Spending::limit() > 0 && Spending::spent('mensual') + $cost > Spending::limit()) {
+            throw new CasafariException(__('casafari.errores.limite', ['limite' => Spending::euros(Spending::limit()), 'gastado' => Spending::euros(Spending::spent('mensual'))]), 'limite');
+        }
+        $log = function (string $result, int $tokens, ?Response $response = null) use ($operation, $teamId, $user): void {
+            $left = (string) $response?->header('Casafari-Units-Remaining');
+            Call::query()->create(['team_id' => $teamId, 'user_id' => $user?->getKey(), 'operacion' => $operation, 'tokens' => $tokens,
+                'saldo' => is_numeric($left) ? max(0, (int) $left) : null, 'resultado' => mb_strimwidth($result, 0, 60)]);
+            Cache::forget('casafari.saldo');
+            rescue(fn () => Spending::warn(), report: true);
+        };
+
+        try {
+            $response = self::ask($method, $path, $data);
+        } catch (ConnectionException) {
+            $log('sin_respuesta', $cost);   // it may have been charged: count it
+            throw new CasafariException(__('casafari.errores.sin_respuesta'), 'sin_respuesta');
+        }
+        $charged = $response->header('Casafari-Units-Charged');
+        try {
+            $answer = self::read($response, $path);
+        } catch (CasafariException $e) {
+            $log($e->reason, is_numeric($charged) ? (int) $charged : 0, $response);
+            throw $e;
+        }
+        $log('ok', is_numeric($charged) ? (int) $charged : $cost, $response);
+
+        return $answer;
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array<string, mixed>
+     */
+    private static function free(string $path, array $query = []): array
+    {
+        try {
+            return self::read(self::ask('GET', $path, $query), $path);
+        } catch (ConnectionException) {
+            throw new CasafariException(__('casafari.errores.sin_respuesta'), 'sin_respuesta');
+        }
+    }
+
+    /** @param array<string, mixed> $data */
+    private static function ask(string $method, string $path, array $data): Response
+    {
+        if (! self::configured()) {
+            throw new CasafariException(__('casafari.errores.sin_clave'), 'sin_clave');
+        }
+        $http = fn () => Http::withToken((string) config('services.casafari.key'))->connectTimeout(10)->timeout(60)->withoutRedirecting();
+        $request = fn (): Response => match ($method) {
+            'GET' => $http()->acceptJson()->get(self::BASE.$path, $data),
+            'POST' => $http()->acceptJson()->post(self::BASE.$path, $data),
+            'MCP' => $http()->accept('application/json, text/event-stream')->post(self::MCP, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $path, 'arguments' => $data]]),
+        };
+        $response = $request();
+        // Refused before running, so not charged: too many requests this minute. Only the daily search may wait.
+        if ($response->status() === 429 && app()->runningInConsole() && ($wait = (int) $response->header('Retry-After')) > 0 && $wait <= 65) {
+            Sleep::for($wait)->seconds();
+            $response = $request();
+        }
+
+        return $response;
+    }
+
+    /**
+     * The answer, or the reason it was refused. An MCP answer comes as JSON or as a stream of events («data: {…}») and
+     * says it failed inside a successful response.
+     *
+     * @return array<string, mixed>
+     */
+    private static function read(Response $response, string $path): array
+    {
+        $body = $response->json();
+        if (! is_array($body) && preg_match_all('/^data:\s*(\{.*\})\s*$/m', $response->body(), $events)) {
+            $body = json_decode((string) end($events[1]), true);
+        }
+        $failed = $response->failed();
+        if (is_array($body) && isset($body['jsonrpc'])) {
+            $text = (string) data_get($body, 'result.content.0.text');
+            $content = data_get($body, 'result.structuredContent') ?? json_decode($text, true);
+            $failed = $failed || isset($body['error']) || data_get($body, 'result.isError') === true;
+            $body = $failed ? [...(array) data_get($body, 'error.data'), ...(is_array($content) ? $content : []), ...array_filter(['detail' => data_get($body, 'error.message') ?? $text])] : $content;
+        }
+        if (! $failed && is_array($body)) {
+            return $body;
+        }
+
+        $code = (string) (is_scalar($body['code'] ?? null) ? $body['code'] : 'http_'.$response->status());
+        $detail = is_scalar($body['detail'] ?? null) ? mb_strimwidth(ProviderSettings::redact((string) $body['detail']), 0, 300, '…') : '';
+        Log::warning('CASAFARI rechaza la consulta', ['consulta' => $path, 'codigo' => $code, 'peticion' => $response->header('Casafari-Request-Id')]);
+        $known = __('casafari.errores.'.$code);
+        throw new CasafariException($known === 'casafari.errores.'.$code ? __('casafari.errores.otro', ['codigo' => $code, 'detalle' => $detail]) : $known, $code);
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function describe(array $row): string
+    {
+        $parents = collect($row['parents'] ?? $row['locations_structure'] ?? [])->map(fn ($p): ?string => is_array($p) ? ($p['name'] ?? null) : (is_string($p) ? $p : null))
+            ->filter()->reject(fn (string $p): bool => in_array($p, ['España', 'Spain', $row['name'] ?? ''], true))->unique()->reverse()->take(2)->implode(', ');
+        $kind = $row['kind'] ?? null;
+        $kind = is_string($kind) && Lang::has('casafari.lugares.'.$kind) ? __('casafari.lugares.'.$kind) : '';
+
+        return ($row['full_name'] ?? $row['name'] ?? '#'.($row['location_id'] ?? $row['id'])).($parents !== '' ? ' ('.$parents.')' : '').($kind !== '' ? ' · '.$kind : '');
+    }
+}

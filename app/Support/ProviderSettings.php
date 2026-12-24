@@ -146,9 +146,15 @@ final class ProviderSettings
             'api_secret' => ['type' => 'secret', 'config' => 'inteligencia.idealista.api_secret', 'env' => 'IDEALISTA_DATA_API_SECRET', 'required' => true],
             'limite_mensual' => ['type' => 'number', 'config' => 'inteligencia.idealista.limite_mensual', 'env' => 'IDEALISTA_DATA_LIMITE_MENSUAL'],
         ],
-        // CASAFARI (owner, 24/12/2026): the key and its connection test. No adapter queries it yet.
+        // CASAFARI (owner, 24/12/2026): the key, its connection test and when to warn or stop spending (App\Casafari\Spending).
         'casafari' => [
             'key' => ['type' => 'secret', 'config' => 'services.casafari.key', 'env' => 'CASAFARI_API_KEY', 'required' => true],
+            'aviso_diario' => ['type' => 'number', 'config' => 'services.casafari.aviso_diario', 'env' => 'CASAFARI_AVISO_DIARIO'],
+            'aviso_semanal' => ['type' => 'number', 'config' => 'services.casafari.aviso_semanal', 'env' => 'CASAFARI_AVISO_SEMANAL'],
+            'aviso_mensual' => ['type' => 'number', 'config' => 'services.casafari.aviso_mensual', 'env' => 'CASAFARI_AVISO_MENSUAL'],
+            'limite_mensual' => ['type' => 'number', 'config' => 'services.casafari.limite_mensual', 'env' => 'CASAFARI_LIMITE_MENSUAL'],
+            'aviso_saldo' => ['type' => 'number', 'config' => 'services.casafari.aviso_saldo', 'env' => 'CASAFARI_AVISO_SALDO'],
+            'avisos_correo' => ['type' => 'text', 'config' => 'services.casafari.avisos_correo', 'env' => 'CASAFARI_AVISOS_CORREO'],
         ],
         'inteligencia' => [
             'orden' => ['type' => 'list', 'config' => 'inteligencia.orden', 'env' => 'INTELIGENCIA_ORDEN'],

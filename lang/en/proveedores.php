@@ -23,7 +23,7 @@ return [
         'google' => '«Continue with Google» button on the panel sign-in (Google Cloud → Credentials → OAuth client ID). No connection test: try it by signing in with Google.',
         'places' => 'Address autocomplete in the panel and in the owner form (/alta): typing a street shows Google suggestions and choosing one fills the postcode and the municipality in the INE format. It is the Google Cloud browser key («Panel CLARTO - autocompletar direcciones»), restricted to Places API (New) and https://panel.clarto.es/*. With no key here or on the server, autocomplete is off and the fields work as before. To remove the panel\'s key, press «Back to the server values».',
         'pisos' => 'Publishing on pisos.com through the agency gateway. Real sends need the «Real API» mode and «Sends enabled».',
-        'casafari' => 'CASAFARI: deduplicated listings, comparables and area prices. Paste the API key from its console (platform.casafari.com, it starts with «cf_sk_») and press «Test connection»: the test uses no tokens. For now the panel only stores and checks the key; it does not query CASAFARI yet.',
+        'casafari' => 'CASAFARI: deduplicated listings, comparables and area prices. Paste the API key from its console (platform.casafari.com, it starts with «cf_sk_») and press «Test connection»: the test uses no tokens. Spending warnings and the monthly limit are set here too; the detail is in CASAFARI → Spending.',
         'idealista_data' => 'idealista/data, paid provider of «Real estate intelligence» (listings, valuation, metrics and notarial closings). It is not hired: leave it «Off» until it is. «Simulated» uses recorded answers, marked as simulated in the panel and in the PDFs; «Real (API)» queries its API and counts towards the monthly limit.',
         'inteligencia' => 'Order in which «Real estate intelligence» asks the sources: the first one leads and the others complete it. Only direct sources, no paid APIs. By default: catastro, mivau, ine, registradores, mvi, gva, valencia, notariado, clarto, manual. Lystos is consulted by hand in its app and whatever is used goes in as a manual comparable. Whoever holds «inteligencia.proveedores» can also change it.',
     ],
@@ -72,11 +72,12 @@ return [
             'driver' => 'Mode', 'enabled' => 'Sends enabled', 'api_key' => 'API key', 'user_id' => 'Agency user ID',
             'agency_id' => 'Agency code', 'contact_phone' => 'Contact phone on the listings',
         ],
-        'casafari' => ['key' => 'CASAFARI API key'],
+        'casafari' => ['key' => 'CASAFARI API key', 'aviso_diario' => 'Warn when a day reaches (€)', 'aviso_semanal' => 'Warn when a week reaches (€)', 'aviso_mensual' => 'Warn when a month reaches (€)', 'limite_mensual' => 'Monthly limit (€): no more queries', 'aviso_saldo' => 'Warn when this many tokens are left', 'avisos_correo' => 'Email for the warnings'],
         'idealista_data' => ['modo' => 'Mode', 'url' => 'API address', 'api_key' => 'API key', 'api_secret' => 'API secret', 'limite_mensual' => 'Query limit per person and month'],
         'inteligencia' => ['orden' => 'Source order'],
     ],
     'ayuda' => [
+        'casafari' => ['aviso_diario' => '1 token = €0.04. The warning goes to the administrators\' bell.', 'limite_mensual' => '€60 is the 1,500 tokens of the AI Agent plan: with that limit the panel spends nothing beyond the quota.', 'avisos_correo' => 'Optional: besides the bell, the warning is sent to this address.'],
         'places' => ['key' => 'To rotate it: create the new one in Google Cloud with the same restrictions, paste it here, press «Test connection» and, if it works, delete the old one in Google Cloud.'],
         'ia' => [
             'openai_api_key' => 'Optional: if empty, the team OpenAI key on the server is used.',

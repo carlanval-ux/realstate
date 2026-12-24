@@ -4,7 +4,16 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Casafari\Casafari;
+use App\Casafari\PrivateSellers;
+use App\Casafari\Spending;
+use App\Console\Commands\CasafariPrivateSellers;
 use App\Console\Commands\Intelligence\FindDuplicates;
+use App\Filament\Casafari\PrivateSellersPage;
+use App\Filament\Casafari\ReportPage;
+use App\Filament\Casafari\ReportsPage;
+use App\Filament\Casafari\SpendingPage;
+use App\Filament\Casafari\ZonesPage;
 use App\Filament\Intelligence\ComparablesPage;
 use App\Filament\Intelligence\IntelligenceScreens;
 use App\Filament\Intelligence\Prompts\AiInstructionsPage;
@@ -23,6 +32,7 @@ use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Console\Application as Artisan;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Liberu\Foundation\Organizations\Models\Team;
 use Livewire\Finder\Finder;
@@ -44,6 +54,11 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
     public const PAGES = [
         ComparablesPage::class,      // block 4
         AiInstructionsPage::class,   // block 6
+        PrivateSellersPage::class,   // «CASAFARI» menu
+        ReportsPage::class,
+        ReportPage::class,
+        ZonesPage::class,
+        SpendingPage::class,
     ];
 
     /** @var list<class-string> panel resources, filtered by class_exists */
@@ -67,7 +82,7 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
             foreach ($registry->all() as $panel) {
                 if ($panel->getId() === 'admin' && ! in_array($pages[0] ?? $resources[0], [...$panel->getPages(), ...$panel->getResources()], true)) {
                     $panel->pages($pages)->resources($resources)
-                        ->navigationGroups([NavigationGroup::make(fn (): string => __('inteligencia.menu'))])
+                        ->navigationGroups([NavigationGroup::make(fn (): string => __('inteligencia.menu')), NavigationGroup::make('CASAFARI')])
                         ->middleware([IntelligenceOnlyFence::class], isPersistent: true);
                 }
             }
@@ -109,11 +124,20 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
         // Block 6 (AI): page in PAGES; flows in App\Intelligence\Ai\AiFlows (another block adds its own with AiFlows::define(...) here).
         // Phase 2 (#205, duplicates across sources): command and nightly matching after the own history.
         Artisan::starting(function (Artisan $artisan): void {
-            $artisan->resolveCommands([FindDuplicates::class]);
+            $artisan->resolveCommands([FindDuplicates::class, CasafariPrivateSellers::class]);
         });
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->command('clarto:inteligencia-duplicados')->dailyAt('03:55')->when(fn (): bool => ClartoModules::enabled(IntelligenceAccess::MODULE))
                 ->onOneServer()->withoutOverlapping();
+        });
+
+        // «CASAFARI»: private sellers of the zones turned on, the balance every hour and nothing kept over 12 months.
+        View::addNamespace('casafari', app_path('Casafari/views'));
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            $on = fn (): bool => Casafari::configured() && ClartoModules::enabled(IntelligenceAccess::MODULE);
+            $schedule->command('clarto:casafari-particulares')->dailyAt('07:30')->timezone('Europe/Madrid')->when($on)->runInBackground()->onOneServer()->withoutOverlapping(120);
+            $schedule->call(fn () => Spending::watch())->name('clarto-casafari-saldo')->hourly()->when($on)->onOneServer()->withoutOverlapping();
+            $schedule->call(fn () => PrivateSellers::purgeExpired())->name('clarto-casafari-purga')->dailyAt('03:35')->onOneServer()->withoutOverlapping();
         });
     }
 }

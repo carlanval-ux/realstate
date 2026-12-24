@@ -1,0 +1,117 @@
+<?php
+
+/** «CASAFARI» (App\Casafari, App\Filament\Casafari): particulares, informes, zonas y consumo. */
+return [
+    'sin_clave' => ['titulo' => 'Falta la clave de CASAFARI', 'texto' => 'Sin ella no se puede consultar nada.', 'enlace' => 'Ponerla en Proveedores de servicios'],
+    'operaciones' => ['sale' => 'Venta', 'rent' => 'Alquiler'],
+    'lugares' => ['region' => 'Comunidad', 'province' => 'Provincia', 'city' => 'Municipio', 'district' => 'Distrito', 'neighbourhood' => 'Barrio', 'development' => 'Urbanización'],
+    'grupos' => ['vivienda' => 'Pisos', 'casa' => 'Casas y chalets', 'local' => 'Locales y oficinas'],
+    'tipos' => ['apartment' => 'Piso', 'studio' => 'Estudio', 'duplex' => 'Dúplex', 'penthouse' => 'Ático', 'house' => 'Casa', 'townhouse' => 'Adosado', 'villa' => 'Villa', 'chalet' => 'Chalet', 'country_house' => 'Casa de campo', 'bungalow' => 'Bungaló', 'country_estate' => 'Finca', 'retail' => 'Local', 'office' => 'Oficina', 'other_commercial' => 'Local', 'otro' => 'Inmueble'],
+    'estados' => ['nuevo' => 'Nuevo', 'no_contesta' => 'No contesta', 'contactado' => 'Contactado', 'cita' => 'Cita', 'captado' => 'Captado', 'descartado' => 'Descartado'],
+    'situacion' => ['active' => 'Anunciado', 'inactive' => 'Retirado', 'hold' => 'En pausa', 'sold' => 'Vendido', 'rented' => 'Alquilado', 'reserved' => 'Reservado', 'none' => '—'],
+    'conservacion' => ['new' => 'A estrenar', 'very-good' => 'Muy bueno', 'good' => 'Bueno', 'used' => 'Usado', 'ruin' => 'Para reformar', 'other' => 'Otro'],
+    'eventos' => ['new' => 'Se anuncia', 'price_change' => 'Cambio de precio', 'decrease' => 'Baja de precio', 'increase' => 'Subida de precio', 'status_change' => 'Cambio de estado', 'removed' => 'Se retira', 'sold' => 'Vendido', 'rented' => 'Alquilado'],
+
+    'gasto' => [
+        'precio' => ':euros (:tokens tokens)',
+        'precio_entre' => 'entre :min y :max (:tokens tokens)',
+        'precio_diario' => ':dia cada día; al mes, :mes',
+        'coste' => 'Coste: :precio',
+        'aceptar' => 'Aceptar el precio',
+        'recordatorio_titulo' => 'Confirma el gasto',
+        'recordatorio' => 'Te recordamos que esta ejecución tiene un coste de :precio. ¿La confirmas?',
+        'confirmar' => 'Sí, ejecutar',
+        'cubierto' => 'Sale de los :quedan tokens que te quedan en el plan «:plan»: no se paga nada aparte.',
+        'gratis_agotado' => 'Quedan :quedan tokens del plan «:plan» y no alcanzan: CASAFARI la rechazará hasta contratar el plan AI Agent (49 € al mes) o comprar tokens.',
+        'aparte' => 'Quedan :quedan tokens en el plan «:plan» y no alcanzan: :aparte se pagan aparte, con tokens comprados por adelantado.',
+        'saldo_desconocido' => 'Ahora no se puede leer el saldo de CASAFARI, así que no sabemos si entra en el plan.',
+        'tipos' => ['anuncio' => 'Informe de un anuncio', 'cartera' => 'Valorar un inmueble nuestro', 'zona' => 'Informe de una zona', 'particulares' => 'Buscar particulares', 'diaria' => 'Encender la búsqueda diaria'],
+        'explicacion' => [
+            'anuncio' => 'Quién anuncia ese inmueble, en qué portales, desde cuándo y sus bajadas de precio. Con la valoración, además, el precio de mercado y diez inmuebles parecidos.',
+            'cartera' => 'Precio de mercado de uno de nuestros inmuebles y los diez más parecidos a un kilómetro a la redonda.',
+            'zona' => 'Precio por metro cuadrado de los últimos doce meses, reparto de precios y tiempo que tardan en venderse o alquilarse.',
+            'particulares' => 'Trae los anuncios de particulares aparecidos desde la última búsqueda. El precio depende de cuántos haya; nunca pasa del máximo indicado.',
+            'diaria' => 'Cada mañana a las 7:30 traerá los anuncios nuevos de particulares, sin volver a preguntar, hasta que la apagues. Se detiene sola al llegar al tope del mes.',
+        ],
+    ],
+
+    'avisos' => [
+        'diario' => ['titulo' => 'CASAFARI: hoy se han gastado :gastado', 'texto' => 'El gasto de hoy en CASAFARI llega a :gastado (:tokens tokens) y pasa del aviso diario de :aviso.'],
+        'semanal' => ['titulo' => 'CASAFARI: esta semana se han gastado :gastado', 'texto' => 'El gasto de esta semana en CASAFARI llega a :gastado (:tokens tokens) y pasa del aviso semanal de :aviso.'],
+        'mensual' => ['titulo' => 'CASAFARI: este mes se han gastado :gastado', 'texto' => 'El gasto de este mes en CASAFARI llega a :gastado (:tokens tokens) y pasa del aviso mensual de :aviso.'],
+        'limite' => ['titulo' => 'CASAFARI: tope del mes alcanzado', 'texto' => 'Se ha llegado al tope mensual de :limite. El panel no hará más consultas de pago hasta el mes que viene o hasta que subas el tope en Proveedores de servicios.'],
+        'saldo' => ['titulo' => 'CASAFARI: quedan :quedan tokens', 'texto' => 'Quedan :quedan tokens en el plan «:plan» de CASAFARI. Cuando se acaben, las siguientes consultas habrá que pagarlas.'],
+        'gratis_agotado' => ['titulo' => 'CASAFARI: se ha acabado el plan gratuito', 'texto' => 'Quedan :quedan tokens gratis: no alcanzan para otra búsqueda. Para seguir hay que contratar el plan AI Agent (49 € al mes, 1.500 tokens) en la consola de CASAFARI.'],
+        'agotado' => ['titulo' => 'CASAFARI: se han acabado los tokens del plan', 'texto' => 'Quedan :quedan tokens en el plan «:plan». Hasta que se renueve, cada consulta se paga aparte (0,04 € por token) con tokens comprados por adelantado, desde 20 €.'],
+    ],
+
+    'particulares' => [
+        'menu' => 'Particulares', 'titulo' => 'Particulares que anuncian su inmueble',
+        'aviso_titulo' => 'Antes de llamar',
+        'aviso' => 'Llama solo por ese inmueble, di desde el principio quién eres y que has visto su anuncio, y explica que puede pedir que no se le vuelva a llamar. Si lo pide, pulsa «No volver a llamar»: se borran sus datos y no vuelve a aparecer. Nada de envíos masivos. Los datos se borran solos a los 12 meses.',
+        'visto' => 'Publicado', 'anuncio' => 'Anuncio', 'ver' => 'Ver el anuncio', 'precio' => 'Precio', 'dormitorios' => 'Dorm.', 'telefono' => 'Teléfono', 'sin_telefono' => 'Sin teléfono', 'mismo_telefono' => 'este teléfono está en :n anuncios',
+        'estado' => 'Estado', 'asignado' => 'Lo lleva', 'nota' => 'Nota', 'zona' => 'Zona', 'operacion' => 'Operación', 'con_telefono' => 'Con teléfono',
+        'llamada' => 'Apuntar llamada', 'asignar' => 'Asignar', 'informe' => 'Informe del inmueble', 'guardado' => 'Llamada apuntada',
+        'informado' => 'Le he dicho de dónde sale su dato y que puede oponerse', 'informado_ayuda' => 'Obligatorio en el primer contacto (artículo 14 del RGPD).',
+        'oposicion' => 'No volver a llamar', 'oposicion_ayuda' => 'Se borran sus datos en todos sus anuncios y no volverá a aparecer. No se puede deshacer.', 'oposicion_hecha' => 'Datos borrados: no volverá a aparecer', 'oposicion_avisar' => 'Si alguien del equipo tenía apuntado su teléfono en otro sitio, que lo borre también.',
+        'vacio' => 'Todavía no hay particulares', 'vacio_ayuda' => 'Un administrador tiene que añadir una zona y buscar en ella.',
+    ],
+
+    'zonas' => [
+        'menu' => 'Zonas', 'titulo' => 'Zonas donde buscamos particulares', 'ayuda' => 'Añadir una zona no cuesta nada. Buscar en ella, sí: antes verás el precio.',
+        'nueva' => 'Añadir zona', 'nueva_ayuda' => 'Añadir la zona no cuesta nada. Después decides si buscas ahora o cada día.', 'creada' => 'Zona añadida', 'repetida' => 'Esa zona ya está en la lista',
+        'lugar' => 'Lugar', 'lugar_ayuda' => 'Escribe al menos tres letras: municipio, distrito o barrio. Con el plan gratuito se pueden consultar diez lugares al día.', 'venta_y_alquiler' => 'Venta y alquiler',
+        'dias_atras' => 'Días hacia atrás en la primera búsqueda', 'diaria' => 'Búsqueda diaria', 'encendida' => 'Encendida', 'apagada' => 'Apagada', 'encender' => 'Encender la diaria', 'apagar' => 'Apagar la diaria', 'diaria_activada' => 'Búsqueda diaria encendida: cada mañana a las 7:30',
+        'ultima' => 'Última búsqueda', 'buscar' => 'Buscar ahora', 'quitar' => 'Quitar', 'quitar_ayuda' => 'Se deja de buscar en esta zona. Los particulares ya encontrados se quedan.', 'vacio' => 'No hay zonas',
+        'resultado' => ':nuevos anuncios nuevos; :repetidos ya estaban.', 'resultado_parcial' => ':nuevos anuncios nuevos; :repetidos ya estaban. Había más y se paró en el gasto máximo: usa zonas más pequeñas para no perder ninguno.',
+    ],
+
+    'informes' => [
+        'menu' => 'Informes', 'titulo' => 'Informes de CASAFARI', 'ayuda' => 'Cada informe queda guardado: volver a abrirlo no cuesta nada.', 'informe' => 'Informe',
+        'nuevo_anuncio' => 'De un anuncio', 'nuevo_cartera' => 'De un inmueble nuestro', 'nuevo_zona' => 'De una zona', 'tipo_anuncio' => 'Informe de un anuncio', 'tipo_cartera' => 'Valoración de un inmueble nuestro', 'tipo_zona' => 'Informe de zona',
+        'enlace' => 'Enlace del anuncio', 'enlace_ayuda' => 'La dirección completa del anuncio en el portal o en la web de la agencia.', 'con_valoracion' => 'Incluir valoración con diez inmuebles parecidos', 'inmueble' => 'Inmueble', 'tipo_inmueble' => 'Tipo de inmueble',
+        'fecha' => 'Fecha', 'tipo' => 'Tipo', 'autor' => 'Hecho por', 'coste' => 'Coste', 'volver' => 'Volver a los informes', 'imprimir' => 'Imprimir o guardar en PDF', 'vacio' => 'Todavía no hay informes', 'vacio_ayuda' => 'Los crean los administradores; el equipo puede verlos.',
+    ],
+
+    'hoja' => [
+        'operacion' => 'Operación', 'precio' => 'Precio', 'precio_m2' => 'Precio por m²', 'superficie' => 'Superficie', 'parcela' => 'Parcela', 'dormitorios' => 'Dormitorios', 'banos' => 'Baños', 'ano' => 'Año de construcción', 'energia' => 'Certificado energético', 'conservacion' => 'Conservación', 'estado' => 'Estado', 'desde' => 'Desde', 'lugar' => 'Lugar', 'referencia' => 'Referencia',
+        'ver_anuncio' => 'Ver el anuncio', 'ver' => 'Ver', 'valoracion' => 'Valoración orientativa', 'rapida' => 'Venta rápida', 'mercado' => 'Precio de mercado', 'alto' => 'Fuera de mercado', 'medias' => 'Media de los parecidos: :precio (:m2), :dias días en el mercado.', 'sin_valoracion' => 'Sin valoración: :motivo',
+        'comparables' => 'Inmuebles parecidos', 'distancia' => 'Distancia', 'dias' => 'Días', 'anuncios' => 'Dónde se anuncia', 'donde' => 'Dónde', 'agencia' => 'Agencia', 'historial' => 'Historial', 'fecha' => 'Fecha', 'que' => 'Qué pasó', 'antes' => 'Antes', 'despues' => 'Después',
+        'evolucion' => 'Precio por metro cuadrado, mes a mes', 'precios' => 'Reparto de precios', 'tiempos' => 'Tiempo en el mercado', 'tramo' => 'Tramo de precio', 'inmuebles' => 'Inmuebles', 'dias_media' => 'Días de media', 'media' => 'aquí está la media', 'falta' => 'Falta «:parte»: :motivo',
+        'nota' => 'Datos de CASAFARI a :fecha, sobre precios anunciados, no de cierre. Es una valoración comercial orientativa, no una tasación oficial.',
+    ],
+
+    'consumo' => [
+        'menu' => 'Consumo', 'titulo' => 'Consumo de CASAFARI', 'configurar' => 'Configurar avisos y tope', 'quedan' => 'Tokens que quedan', 'plan' => 'Plan «:plan»', 'sin_respuesta' => 'CASAFARI no responde ahora', 'hasta' => 'Al ritmo de los últimos 7 días, llegan hasta el :fecha', 'parada' => 'La cuenta está parada: :motivo',
+        'periodos' => ['diario' => 'Hoy', 'semanal' => 'Esta semana', 'mensual' => 'Este mes'], 'tokens' => ':n tokens', 'aviso_en' => 'Aviso al llegar a :euros', 'tope' => 'Tope: a :euros el panel deja de consultar',
+        'cuando_titulo' => 'Cuándo se paga', 'ahora' => 'ahora',
+        'cuando' => [
+            'gratis' => ['titulo' => '1. Plan gratuito', 'texto' => '1.000 tokens de prueba, sin caducidad. Mientras queden, no se paga nada. Al acabarse, CASAFARI deja de responder: no cobra por sorpresa.'],
+            'plan' => ['titulo' => '2. Plan AI Agent', 'texto' => '49 € al mes, sin IVA, con 1.500 tokens. Lo que entre ahí no se paga aparte. Los que sobran no pasan al mes siguiente.'],
+            'aparte' => ['titulo' => '3. Por encima del plan', 'texto' => '0,04 € por token, sin IVA, y solo con tokens comprados por adelantado, desde 20 €. Sin ellos, CASAFARI rechaza la consulta.'],
+        ],
+        'precios_titulo' => 'Qué cuesta cada ejecución', 'precios_nota' => 'Solo las lanzan los administradores, con dos confirmaciones. 1 token = 0,04 €, sin IVA.',
+        'precios' => ['anuncio' => 'Informe de un anuncio', 'anuncio_valoracion' => 'Informe de un anuncio con valoración', 'cartera' => 'Valorar un inmueble nuestro', 'zona' => 'Informe de una zona', 'particulares' => 'Buscar particulares en una zona'],
+        'movimientos' => 'Todos los gastos', 'fecha' => 'Fecha', 'operacion' => 'Consulta', 'quien' => 'Quién', 'coste' => 'Coste', 'resultado' => 'Resultado', 'correcta' => 'Correcta', 'automatica' => 'Búsqueda diaria', 'fuera' => 'Fuera del panel', 'periodo' => 'Periodo', 'vacio' => 'Todavía no se ha gastado nada',
+        'operaciones' => ['particulares' => 'Página de particulares', 'comparables' => 'Valoración con parecidos', 'resolver' => 'Buscar el inmueble del anuncio', 'inmueble' => 'Ficha del inmueble', 'evolucion' => 'Evolución de precios', 'precios' => 'Reparto de precios', 'tiempos' => 'Tiempo en el mercado', 'fuera_del_panel' => 'Gastado desde Claude o la consola'],
+    ],
+
+    'claude' => [
+        'titulo' => 'Conectar CASAFARI a Claude', 'ayuda' => 'Para preguntarle a Claude con datos de CASAFARI. Ojo: lo que se haga desde Claude gasta de la misma cuenta y no pasa por las dos confirmaciones de este panel; aquí se verá como «Fuera del panel».',
+        'pasos' => [
+            'En claude.ai, abre Personalizar → Conectores y pulsa «+» → «Añadir conector personalizado».',
+            'Nombre: Casafari. Dirección: :direccion',
+            'Pulsa «Conectar» e inicia sesión con la cuenta de CASAFARI de la empresa.',
+            'Para comprobarlo sin gastar, pídele a Claude: «¿Cuántos tokens me quedan en CASAFARI?».',
+        ],
+    ],
+
+    'errores' => [
+        'sin_clave' => 'Falta la clave de CASAFARI.', 'solo_administradores' => 'Solo un administrador puede lanzar consultas de pago.', 'limite' => 'No se ha hecho: pasaría del tope mensual de :limite (van :gastado). Se cambia en Proveedores de servicios.',
+        'sin_respuesta' => 'CASAFARI no ha respondido. No se repite sola para no pagar dos veces: mira en «Consumo» antes de volver a lanzarla.', 'otro' => 'CASAFARI ha rechazado la consulta (:codigo). :detalle',
+        'enlace' => 'Ese enlace no es la dirección de un anuncio.', 'anuncio_no_encontrado' => 'CASAFARI no conoce ese anuncio. Prueba con el enlace del mismo inmueble en otro portal.', 'sin_valoracion' => 'el anuncio no da la ubicación o el tipo de inmueble no se puede comparar.',
+        'tipo_no_comparable' => 'Ese tipo de inmueble no se puede comparar en CASAFARI.', 'sin_ubicacion' => 'Ese inmueble no tiene ubicación en el mapa. Corrige su dirección y vuelve a probar.', 'sin_superficie' => 'Falta la superficie del inmueble.',
+        'payment_required' => 'Se han acabado los tokens de CASAFARI. Hay que contratar el plan o comprar más en su consola.', 'usage_limit_reached' => 'CASAFARI limita cuánto se puede gastar cada tres horas. Vuelve a probar más tarde.', 'request_limit_reached' => 'Demasiadas consultas seguidas a CASAFARI. Espera un minuto y vuelve a probar.', 'daily_limit_reached' => 'Se ha llegado al máximo de CASAFARI por hoy.',
+        'invalid_credential' => 'CASAFARI no acepta la clave guardada.', 'unauthorized' => 'CASAFARI no acepta la clave guardada.', 'credential_revoked' => 'La clave de CASAFARI está anulada: crea otra en su consola.', 'account_suspended' => 'La cuenta de CASAFARI está suspendida.', 'not_entitled' => 'El plan de CASAFARI no incluye esa consulta.',
+    ],
+];

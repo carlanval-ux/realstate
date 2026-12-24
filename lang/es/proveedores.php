@@ -23,7 +23,7 @@ return [
         'google' => 'Botón «Continuar con Google» del acceso al panel (Google Cloud → Credenciales → ID de cliente OAuth). No tiene prueba de conexión: pruébalo entrando con Google.',
         'places' => 'Autocompletar direcciones en el panel y en el formulario del propietario (/alta): al escribir una calle salen sugerencias de Google y, al elegir una, se rellenan el código postal y el municipio en formato INE. Es la clave de navegador de Google Cloud («Panel CLARTO - autocompletar direcciones»), restringida a Places API (New) y a https://panel.clarto.es/*. Sin clave aquí ni en el servidor, el autocompletar está apagado y los campos funcionan como siempre. Para quitar la del panel, pulsa «Volver a los valores del servidor».',
         'pisos' => 'Publicación en pisos.com por la pasarela de agencias. Para enviar de verdad hacen falta el modo «API real» y «Envíos activados».',
-        'casafari' => 'CASAFARI: anuncios sin duplicar, comparables y precios por zona. Pega aquí la clave de API de su consola (platform.casafari.com, empieza por «cf_sk_») y pulsa «Probar conexión»: la prueba no gasta tokens. De momento el panel solo guarda y comprueba la clave; todavía no hace consultas con ella.',
+        'casafari' => 'CASAFARI: anuncios sin duplicar, comparables y precios por zona. Pega aquí la clave de API de su consola (platform.casafari.com, empieza por «cf_sk_») y pulsa «Probar conexión»: la prueba no gasta tokens. Aquí también se ponen los avisos de gasto y el tope mensual; el detalle está en CASAFARI → Consumo.',
         'idealista_data' => 'idealista/data, proveedor de pago de «Inteligencia inmobiliaria» (anuncios, valoración, métricas y cierres notariales). No está contratado: déjalo en «Apagado» mientras no se contrate. «Simulado» usa respuestas grabadas, marcadas como simuladas en el panel y en los PDF; «Real (API)» consulta su API y cuenta para el límite mensual.',
         'inteligencia' => 'Orden en que «Inteligencia inmobiliaria» consulta las fuentes: la primera manda y las demás completan. Solo fuentes directas, sin APIs de pago. Por defecto: catastro, mivau, ine, registradores, mvi, gva, valencia, notariado, clarto, manual. Lystos se consulta a mano en su aplicación y lo que se use entra como comparable manual. También lo puede cambiar quien tenga el permiso «inteligencia.proveedores».',
     ],
@@ -72,11 +72,12 @@ return [
             'driver' => 'Modo', 'enabled' => 'Envíos activados', 'api_key' => 'Clave de API', 'user_id' => 'ID de usuario de la agencia',
             'agency_id' => 'Código de agencia', 'contact_phone' => 'Teléfono de contacto en los anuncios',
         ],
-        'casafari' => ['key' => 'Clave de API de CASAFARI'],
+        'casafari' => ['key' => 'Clave de API de CASAFARI', 'aviso_diario' => 'Avisar al gastar en un día (€)', 'aviso_semanal' => 'Avisar al gastar en una semana (€)', 'aviso_mensual' => 'Avisar al gastar en un mes (€)', 'limite_mensual' => 'Tope mensual (€): no se consulta más', 'aviso_saldo' => 'Avisar cuando queden (tokens)', 'avisos_correo' => 'Correo para los avisos'],
         'idealista_data' => ['modo' => 'Modo', 'url' => 'Dirección de la API', 'api_key' => 'Clave de API', 'api_secret' => 'Secreto de API', 'limite_mensual' => 'Límite de consultas por persona y mes'],
         'inteligencia' => ['orden' => 'Orden de las fuentes'],
     ],
     'ayuda' => [
+        'casafari' => ['aviso_diario' => '1 token = 0,04 €. El aviso llega a la campana de los administradores.', 'limite_mensual' => '60 € son los 1.500 tokens del plan AI Agent: con ese tope el panel no gasta nada por encima de la cuota.', 'avisos_correo' => 'Opcional: además de la campana, el aviso se envía a esta dirección.'],
         'places' => ['key' => 'Para rotarla: crea la nueva en Google Cloud con las mismas restricciones, pégala aquí, pulsa «Probar conexión» y, si va bien, borra la antigua en Google Cloud.'],
         'ia' => [
             'openai_api_key' => 'Opcional: si la dejas vacía se usa la clave OpenAI del equipo del servidor.',
