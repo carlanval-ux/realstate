@@ -33,7 +33,7 @@ final class Lead extends Model
     public const OPEN = ['no_contesta', 'contactado'];
 
     /** Why it was discarded. */
-    public const REASONS = ['no_quiere', 'vendido', 'agencia', 'precio', 'no_encaja', 'otro'];
+    public const REASONS = ['zona', 'no_quiere', 'vendido', 'agencia', 'precio', 'no_encaja', 'otro'];
 
     protected $table = 'clarto_casafari_leads';
 

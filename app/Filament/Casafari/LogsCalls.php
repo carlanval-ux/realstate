@@ -9,6 +9,7 @@ use App\Casafari\Models\Lead;
 use App\Filament\Intelligence\StudyReport;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
@@ -22,6 +23,7 @@ use Filament\Tables\Filters\BaseFilter;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 
 /** «Apuntar llamada» and the filters, the same in the list of private sellers and in the dashboard's task. */
@@ -59,13 +61,38 @@ trait LogsCalls
             SelectFilter::make('operacion')->label($t('operacion'))->options(['sale' => __('casafari.operaciones.sale'), 'rent' => __('casafari.operaciones.rent')]),
             SelectFilter::make('ciudad')->label($t('ciudad'))->multiple()->searchable()
                 ->options(fn (): array => Lead::query()->where('team_id', Filament::getTenant()?->getKey())->whereNotNull('ciudad')->distinct()->orderBy('ciudad')->pluck('ciudad', 'ciudad')->all()),
-            Filter::make('precio')->columns(2)->query($range('precio'))->indicateUsing($shown($t('precio'), fn (mixed $n): string => StudyReport::euros((float) $n)))
+            Filter::make('precio')->columns(2)->columnSpan(2)->query($range('precio'))->indicateUsing($shown($t('precio'), fn (mixed $n): string => StudyReport::euros((float) $n)))
                 ->schema([
                     TextInput::make('desde')->label($t('precio').' '.mb_strtolower($t('desde')))->numeric()->minValue(0)->suffix('€')->live(debounce: 700),
                     TextInput::make('hasta')->label($t('precio').' '.mb_strtolower($t('hasta')))->numeric()->minValue(0)->suffix('€')->live(debounce: 700),
                 ]),
-            Filter::make('publicado')->columns(2)->query($range('visto_en'))->indicateUsing($shown($t('visto'), fn (string $day): string => Carbon::parse($day)->format('d/m/Y')))
+            Filter::make('publicado')->columns(2)->columnSpan(2)->query($range('visto_en'))->indicateUsing($shown($t('visto'), fn (string $day): string => Carbon::parse($day)->format('d/m/Y')))
                 ->schema([DatePicker::make('desde')->label($t('visto').' '.mb_strtolower($t('desde'))), DatePicker::make('hasta')->label($t('visto').' '.mb_strtolower($t('hasta')))]),
+        ];
+    }
+
+    /**
+     * Whoever is ticked (or everyone the filters show), discarded at once without having been called, and back again.
+     * Appointments and signed ones are never touched; «no quiere agencia» is only for whoever was spoken to.
+     *
+     * @return list<BulkAction>
+     */
+    private static function discardMany(): array
+    {
+        $t = fn (string $key, array $r = []): string => __('casafari.particulares.'.$key, $r);
+        $done = fn (string $key, int $n, int $of): Notification => Notification::make()->success()->title(trans_choice('casafari.particulares.'.$key, $n, ['n' => $n]))
+            ->body($n < $of ? $t('masivo_resto') : null)->send();
+
+        return [
+            BulkAction::make('descartar')->label($t('descartar'))->icon('heroicon-m-archive-box-x-mark')->color('danger')->modalDescription($t('descartar_ayuda'))
+                ->schema([Select::make('motivo')->label($t('motivo'))->options(array_diff_key(self::reasons(), ['no_quiere' => true]))->default('zona')->required()])
+                ->action(fn (Collection $records, array $data) => $done('descartados', Lead::query()->whereKey($records->modelKeys())->whereIn('estado', ['nuevo', ...Lead::OPEN])
+                    ->update(['estado' => 'descartado', 'motivo' => $data['motivo'], 'volver_en' => null]), $records->count()))
+                ->deselectRecordsAfterCompletion(),
+            BulkAction::make('recuperar')->label($t('recuperar'))->icon('heroicon-m-arrow-uturn-left')->color('gray')->requiresConfirmation()->modalDescription($t('recuperar_ayuda'))
+                ->action(fn (Collection $records) => $done('recuperados', Lead::query()->whereKey($records->modelKeys())->where('estado', 'descartado')->whereNull('contactado_en')
+                    ->update(['estado' => 'nuevo', 'motivo' => null]), $records->count()))
+                ->deselectRecordsAfterCompletion(),
         ];
     }
 

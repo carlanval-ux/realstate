@@ -59,11 +59,10 @@ final class CallBackTask extends TableWidget
                 TextColumn::make('telefono')->label($t('telefono'))->placeholder($t('sin_telefono'))
                     ->url(fn (Lead $record): ?string => ($n = preg_replace('/[^\d+]/', '', (string) $record->telefono)) ? 'tel:'.$n : null)
                     ->description(fn (Lead $record): ?string => $record->nombre),
-
                 TextColumn::make('nota')->label($t('nota'))->wrap()->limit(120)->placeholder('—'),
             ])
-            ->filters(self::leadFilters())->filtersFormColumns(1)->deferFilters(false)
+            ->filters(self::leadFilters())->filtersFormColumns(2)->deferFilters(false)
             ->filtersTriggerAction(fn (Action $action): Action => $action->button()->label($t('filtros')))
-            ->recordActions([self::logCall()]);
+            ->recordActions([self::logCall()])->toolbarActions([self::discardMany()[0]]);
     }
 }

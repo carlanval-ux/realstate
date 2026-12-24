@@ -112,7 +112,8 @@ final class PrivateSellers
         } catch (CasafariException $e) {
             $result = $e->getMessage();
         }
-        self::fillTowns();        $zone->forceFill(['ultimo_resultado' => mb_strimwidth($result, 0, 500, '…')])->save();
+        self::fillTowns();
+        $zone->forceFill(['ultimo_resultado' => mb_strimwidth($result, 0, 500, '…')])->save();
 
         return $result;
     }

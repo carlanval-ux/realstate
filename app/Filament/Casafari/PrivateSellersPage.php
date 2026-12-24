@@ -18,6 +18,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
@@ -37,6 +38,9 @@ final class PrivateSellersPage extends Page implements HasTable
     use InCasafariMenu;
     use InteractsWithTable;
     use LogsCalls;
+
+    /** Always in sight above the table; the others, folded. */
+    private const MAIN_FILTERS = ['operacion', 'ciudad', 'precio', 'publicado'];
 
     /** @var array<string, mixed>|null in the address, so that the dashboard's task opens it filtered */
     #[Url(as: 'filters')]
@@ -110,8 +114,12 @@ final class PrivateSellersPage extends Page implements HasTable
                 TextColumn::make('asignado.name')->label($t('asignado'))->placeholder('—'),
                 TextColumn::make('nota')->label($t('nota'))->wrap()->limit(80)->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->filtersLayout(FiltersLayout::AboveContentCollapsible)->filtersFormColumns(['default' => 1, 'md' => 2, 'xl' => 4])->deferFilters(false)
-            ->filtersTriggerAction(fn (Action $action): Action => $action->button()->label($t('filtros')))
+            ->filtersLayout(FiltersLayout::AboveContent)->filtersFormColumns(['default' => 2, 'lg' => 6])->deferFilters(false)
+            ->filtersFormSchema(fn (array $filters): array => [
+                ...array_values(array_intersect_key($filters, array_flip(self::MAIN_FILTERS))),
+                Section::make($t('mas_filtros'))->compact()->collapsed()->columnSpanFull()->columns(['default' => 1, 'md' => 2, 'lg' => 3])
+                    ->schema(array_values(array_diff_key($filters, array_flip(self::MAIN_FILTERS)))),
+            ])
             ->filters([
                 ...self::leadFilters(),
                 SelectFilter::make('estado')->label($t('estado'))->multiple()->options($states),
@@ -129,7 +137,8 @@ final class PrivateSellersPage extends Page implements HasTable
                         ->schema([Select::make('asignado_id')->label($t('asignado'))->options($staff)])
                         ->action(fn (Lead $record, array $data) => $record->forceFill(['asignado_id' => $data['asignado_id'] ?? null])->save()),
                     $this->paidAction('informe', 'anuncio', [Toggle::make('valoracion')->label(__('casafari.informes.con_valoracion'))->default(true)->live()],
-                        fn (Lead $record): array => ['enlace' => (string) $record->url])->label($t('informe'))->icon('heroicon-m-document-chart-bar'),                    Action::make('oposicion')->label($t('oposicion'))->icon('heroicon-m-no-symbol')->color('danger')->requiresConfirmation()
+                        fn (Lead $record): array => ['enlace' => (string) $record->url])->label($t('informe'))->icon('heroicon-m-document-chart-bar'),
+                    Action::make('oposicion')->label($t('oposicion'))->icon('heroicon-m-no-symbol')->color('danger')->requiresConfirmation()
                         ->modalDescription($t('oposicion_ayuda'))
                         ->action(function (Lead $record): void {
                             PrivateSellers::object($record);
@@ -137,6 +146,7 @@ final class PrivateSellersPage extends Page implements HasTable
                         }),
                 ]),
             ])
+            ->toolbarActions(self::discardMany())
             ->emptyStateHeading($t('vacio'))->emptyStateDescription($t('vacio_ayuda'))
             ->defaultSort(fn (Builder $query) => $query->orderByDesc('visto_en')->orderByDesc('id'));
     }
