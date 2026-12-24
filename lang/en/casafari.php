@@ -115,7 +115,7 @@ return [
     ],
 
     'errores' => [
-        'ciudad' => 'We could not find «:ciudad» in CASAFARI with certainty. Press «Choose the place by hand». Nothing was spent.', 'sin_clave' => 'The CASAFARI key is missing.', 'solo_administradores' => 'Only an administrator can run paid queries.', 'limite' => 'Not done: it would go over the monthly limit of :limite (:gastado so far). It is set in Service providers.',
+        'ciudad' => 'We could not find «:ciudad» in CASAFARI with certainty. Press the three dots of its row and «Choose the place by hand». Nothing was spent.', 'sin_clave' => 'The CASAFARI key is missing.', 'solo_administradores' => 'Only an administrator can run paid queries.', 'limite' => 'Not done: it would go over the monthly limit of :limite (:gastado so far). It is set in Service providers.',
         'sin_respuesta' => 'CASAFARI did not answer. It is not repeated by itself so as not to pay twice: look in «Spending» before running it again.', 'otro' => 'CASAFARI refused the query (:codigo). :detalle',
         'enlace' => 'That link is not the address of a listing.', 'anuncio_no_encontrado' => 'CASAFARI does not know that listing. Try the link of the same property on another portal.', 'sin_valoracion' => 'the listing gives no location or that type of property cannot be compared.',
         'tipo_no_comparable' => 'That type of property cannot be compared in CASAFARI.', 'sin_ubicacion' => 'That property has no place on the map. Correct its address and try again.', 'sin_superficie' => 'The property\'s area is missing.',

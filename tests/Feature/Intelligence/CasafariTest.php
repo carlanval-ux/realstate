@@ -355,7 +355,7 @@ it('lets an administrator choose the towns, measures their volume and only spend
 
     // A town CASAFARI does not know is not turned on, nor paid for, until its place is chosen.
     $paid = casafariPaid();
-    Livewire::test(ZonesPage::class)->mountAction(TestAction::make('encender')->table($gilet))->callMountedAction()->callMountedAction()->assertNotified('No hemos encontrado con seguridad «Gilet» en CASAFARI. Pulsa «Elegir el lugar a mano». No se ha gastado nada.');
+    Livewire::test(ZonesPage::class)->mountAction(TestAction::make('encender')->table($gilet))->callMountedAction()->callMountedAction()->assertNotified('No hemos encontrado con seguridad «Gilet» en CASAFARI. Pulsa los tres puntos de su fila y «Elegir el lugar a mano». No se ha gastado nada.');
     expect($gilet->refresh()->diaria)->toBeFalse()->and(PrivateSellers::run($gilet, $this->admin))->toContain('No hemos encontrado')->and(casafariPaid())->toBe($paid);
     Livewire::test(ZonesPage::class)->mountAction(TestAction::make('encender')->table($sagunto))->callMountedAction()->callMountedAction()->assertSee('Encendida 1 ciudad');
     expect($sagunto->refresh()->only(['diaria', 'location_id']))->toBe(['diaria' => true, 'location_id' => 77]);

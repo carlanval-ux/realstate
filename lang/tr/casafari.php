@@ -115,7 +115,7 @@ return [
     ],
 
     'errores' => [
-        'ciudad' => '«:ciudad» CASAFARI içinde kesin olarak bulunamadı. «Yeri elle seç» düğmesine bas. Harcama yapılmadı.', 'sin_clave' => 'CASAFARI anahtarı eksik.', 'solo_administradores' => 'Ücretli sorguları yalnızca yöneticiler çalıştırabilir.', 'limite' => 'Yapılmadı: :limite aylık sınırını aşardı (şu ana kadar :gastado). Hizmet sağlayıcılarında değiştirilir.',
+        'ciudad' => '«:ciudad» CASAFARI içinde kesin olarak bulunamadı. Satırındaki üç noktaya, sonra «Yeri elle seç» düğmesine bas. Harcama yapılmadı.', 'sin_clave' => 'CASAFARI anahtarı eksik.', 'solo_administradores' => 'Ücretli sorguları yalnızca yöneticiler çalıştırabilir.', 'limite' => 'Yapılmadı: :limite aylık sınırını aşardı (şu ana kadar :gastado). Hizmet sağlayıcılarında değiştirilir.',
         'sin_respuesta' => 'CASAFARI yanıt vermedi. İki kez ödememek için kendiliğinden tekrarlanmaz: yeniden çalıştırmadan önce «Harcama»ya bak.', 'otro' => 'CASAFARI sorguyu reddetti (:codigo). :detalle',
         'enlace' => 'Bu bağlantı bir ilan adresi değil.', 'anuncio_no_encontrado' => 'CASAFARI bu ilanı tanımıyor. Aynı gayrimenkulün başka portaldaki bağlantısını dene.', 'sin_valoracion' => 'ilan konum vermiyor veya bu tür karşılaştırılamıyor.',
         'tipo_no_comparable' => 'Bu gayrimenkul türü CASAFARI\'de karşılaştırılamaz.', 'sin_ubicacion' => 'Bu gayrimenkulün haritada konumu yok. Adresini düzelt ve yeniden dene.', 'sin_superficie' => 'Gayrimenkulün alanı eksik.',

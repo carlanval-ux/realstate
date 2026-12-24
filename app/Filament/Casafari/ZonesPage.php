@@ -13,6 +13,7 @@ use App\Owners\SpanishIds;
 use App\Valuations\Municipalities;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -125,8 +126,8 @@ final class ZonesPage extends Page implements HasTable
             ->description(fn (): string => $t('ayuda').' '.self::total())
             ->query(fn (): Builder => self::zones())
             ->columns([
-                TextColumn::make('nombre')->label($t('lugar'))->wrap(),
-                TextColumn::make('operacion')->label(__('casafari.particulares.operacion'))->state(fn (Zone $record): string => $record->operacion ? __('casafari.operaciones.'.$record->operacion) : $t('venta_y_alquiler')),
+                TextColumn::make('nombre')->label($t('lugar'))->wrap()
+                    ->description(fn (Zone $record): string => $record->operacion ? __('casafari.operaciones.'.$record->operacion) : $t('venta_y_alquiler')),
                 TextColumn::make('diaria')->label($t('diaria'))->badge()->formatStateUsing(fn (bool $state): string => $t($state ? 'encendida' : 'apagada'))->color(fn (bool $state): string => $state ? 'success' : 'gray'),
                 TextColumn::make('volumen')->label($t('volumen'))->state(fn (Zone $record): ?string => ($v = PrivateSellers::volume($record)) === null ? null : number_format($v, 1, ',', '.'))->placeholder($t('sin_medir')),
                 TextColumn::make('coste')->label($t('coste_mes'))->state(function (Zone $record) use ($t): string {
@@ -140,13 +141,15 @@ final class ZonesPage extends Page implements HasTable
             ->recordActions([
                 $this->paidAction('buscar', 'particulares', [], $zone)->label($t('buscar'))->icon('heroicon-m-magnifying-glass'),
                 $this->paidAction('encender', 'diaria', [], $zone)->label($t('encender'))->icon('heroicon-m-play')->visible(fn (Zone $record): bool => self::mayRun() && ! $record->diaria),
-                Action::make('lugar')->label($t('a_mano'))->icon('heroicon-m-map-pin')->color('gray')->visible(fn (Zone $record): bool => self::mayRun() && $record->location_id === null)
-                    ->schema([$this->placeField()])
-                    ->action(fn (Zone $record, array $data) => $record->forceFill(['location_id' => (int) $data['location_id']])->save()),
                 Action::make('apagar')->label($t('apagar'))->icon('heroicon-m-pause')->color('gray')->visible(fn (Zone $record): bool => $record->diaria)
                     ->action(fn (Zone $record) => $record->forceFill(['diaria' => false])->save()),
-                Action::make('quitar')->label($t('quitar'))->icon('heroicon-m-trash')->color('danger')->requiresConfirmation()->modalDescription($t('quitar_ayuda'))
-                    ->action(fn (Zone $record) => $record->delete()),
+                ActionGroup::make([
+                    Action::make('lugar')->label($t('a_mano'))->icon('heroicon-m-map-pin')->color('gray')->visible(fn (Zone $record): bool => self::mayRun() && $record->location_id === null)
+                        ->schema([$this->placeField()])
+                        ->action(fn (Zone $record, array $data) => $record->forceFill(['location_id' => (int) $data['location_id']])->save()),
+                    Action::make('quitar')->label($t('quitar'))->icon('heroicon-m-trash')->color('danger')->requiresConfirmation()->modalDescription($t('quitar_ayuda'))
+                        ->action(fn (Zone $record) => $record->delete()),
+                ]),
             ])
             ->paginated(false)
             ->emptyStateHeading($t('vacio'))->emptyStateDescription($t('elegir_ayuda'));

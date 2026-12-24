@@ -115,7 +115,7 @@ return [
     ],
 
     'errores' => [
-        'ciudad' => 'No hemos encontrado con seguridad «:ciudad» en CASAFARI. Pulsa «Elegir el lugar a mano». No se ha gastado nada.', 'sin_clave' => 'Falta la clave de CASAFARI.', 'solo_administradores' => 'Solo un administrador puede lanzar consultas de pago.', 'limite' => 'No se ha hecho: pasaría del tope mensual de :limite (van :gastado). Se cambia en Proveedores de servicios.',
+        'ciudad' => 'No hemos encontrado con seguridad «:ciudad» en CASAFARI. Pulsa los tres puntos de su fila y «Elegir el lugar a mano». No se ha gastado nada.', 'sin_clave' => 'Falta la clave de CASAFARI.', 'solo_administradores' => 'Solo un administrador puede lanzar consultas de pago.', 'limite' => 'No se ha hecho: pasaría del tope mensual de :limite (van :gastado). Se cambia en Proveedores de servicios.',
         'sin_respuesta' => 'CASAFARI no ha respondido. No se repite sola para no pagar dos veces: mira en «Consumo» antes de volver a lanzarla.', 'otro' => 'CASAFARI ha rechazado la consulta (:codigo). :detalle',
         'enlace' => 'Ese enlace no es la dirección de un anuncio.', 'anuncio_no_encontrado' => 'CASAFARI no conoce ese anuncio. Prueba con el enlace del mismo inmueble en otro portal.', 'sin_valoracion' => 'el anuncio no da la ubicación o el tipo de inmueble no se puede comparar.',
         'tipo_no_comparable' => 'Ese tipo de inmueble no se puede comparar en CASAFARI.', 'sin_ubicacion' => 'Ese inmueble no tiene ubicación en el mapa. Corrige su dirección y vuelve a probar.', 'sin_superficie' => 'Falta la superficie del inmueble.',
