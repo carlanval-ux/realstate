@@ -56,7 +56,7 @@ Un mensaje entrante se asocia por **equipo + teléfono normalizado (E.164)**:
 
 ## Dónde se usa
 
-* **Ajustes de la plataforma → WhatsApp** (Comunicaciones; solo administradores): vincular la línea por QR (el QR se
+* **Configuración → WhatsApp** (solo administradores): vincular la línea por QR (el QR se
   obtiene en el servidor y se refresca solo), ver número y estado, reconectar, enviar una prueba, desconectar y
   editar los textos reutilizables (visita, seguimiento, enlace de firma).
 * **Ficha del contacto / propietario** y **expediente (encargo)**: **Contactar → Enviar WhatsApp** (destinatario y
@@ -81,7 +81,7 @@ desconexión y reconexión.
 ## Prueba real (lo que tiene que hacer CLARTO)
 
 1. Tener a mano el **móvil de la línea de prueba** con WhatsApp (o WhatsApp Business) instalado y activo.
-2. Entrar en https://panel.clarto.es como administrador → **Ajustes de la plataforma → WhatsApp** →
+2. Entrar en https://panel.clarto.es como administrador → **Configuración → WhatsApp** →
    **Vincular línea**.
 3. En el móvil: WhatsApp → Ajustes → **Dispositivos vinculados** → **Vincular un dispositivo** y escanear el QR
    del panel. En unos segundos el estado pasa a **Conectada** y aparece el número.

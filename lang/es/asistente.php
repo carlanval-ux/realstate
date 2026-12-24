@@ -113,7 +113,7 @@ return [
         'activado' => 'Activar el asistente en esta empresa',
         'modulo_apagado' => 'El módulo «Preguntar a CLARTO» está apagado en «Módulos»: actívelo allí también.',
         'modelo' => 'Modelo de IA',
-        'modelo_ayuda' => 'En blanco, se usa el modelo de redacción configurado en «Inteligencia artificial».',
+        'modelo_ayuda' => 'En blanco, se usa el modelo de redacción configurado en «Proveedores de servicios → IA».',
         'fragmentos' => 'Fragmentos máximos por consulta',
         'caracteres' => 'Caracteres máximos enviados por consulta',
         'retencion' => 'Días que se conserva el registro de consultas',
@@ -121,6 +121,6 @@ return [
         'que_se_envia_texto' => 'Solo la pregunta, ya enmascarada (DNI, NIE, CIF, IBAN, correos, teléfonos y nombres del equipo), y los fragmentos del procedimiento elegido que la persona puede leer, con el límite de fragmentos y caracteres de arriba. Nunca se envían adjuntos, datos de clientes, nombres de usuario ni procesos excluidos del asistente. Si la pregunta es ambigua o no hay documentación, no se envía nada.',
     ],
     'modulo' => [
-        'falta_ia' => 'Falta la clave del proveedor de IA (Ajustes de la plataforma → Inteligencia artificial).',
+        'falta_ia' => 'Falta la clave del proveedor de IA (Configuración → Proveedores de servicios → IA).',
     ],
 ];

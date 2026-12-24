@@ -1,6 +1,6 @@
 # Proveedores de servicios
 
-Una sola pantalla del panel, **Ajustes de la plataforma → Proveedores de servicios** (`/admin/{empresa}/proveedores`),
+Una sola pantalla del panel, **Configuración → Proveedores de servicios** (`/admin/{empresa}/proveedores`),
 con una pestaña por cada servicio externo que usa el panel. Solo entran administradores.
 
 | Pestaña | Qué configura | Variables del `.env` que sustituye | Probar conexión |

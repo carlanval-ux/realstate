@@ -1,6 +1,6 @@
 # Propietarios (ficha 360 del propietario)
 
-Panel → **Contactos → Propietarios** y **Contactos → Pendientes de vinculación**. Solo personal
+Panel → **Inmuebles → Propietarios** e **Inmuebles → Pendientes de vinculación**. Solo personal
 (roles `super_admin`, `admin`, `staff`). El documento de identidad (y el del representante) y el IBAN se
 ven completos solo con `super_admin` o `admin`; el resto los ve enmascarados (`•••••678Z`,
 `ES•• •••• … 1332`), y en el formulario puede escribir un valor nuevo, pero nunca recibe el actual

@@ -33,9 +33,9 @@ plantilla de DocuSeal que existe, no está archivada y tiene sus roles y campos.
 
 | Pieza | Dónde |
 |---|---|
-| Catálogo «Formularios» | `App\Signing\FormTemplate` (`clarto_form_templates`), pantalla `App\Filament\Resources\FormTemplateResource` (menú *Encargos y documentos → Formularios*) |
+| Catálogo «Formularios» | `App\Signing\FormTemplate` (`clarto_form_templates`), pantalla `App\Filament\Resources\FormTemplateResource` (menú *Documentación → Formularios*) |
 | Preparar y enviar | `App\Filament\Pages\SendForSignature` (`/admin/{equipo}/enviar-a-firma?propietario=&inmueble=&encargo=&formulario=`) |
-| Solicitudes | `App\Signing\SignatureRequest`, `SignatureSigner`, `SignatureDocument`, `SignatureEvent`, `SmsMessage`; pantalla `SignatureRequestResource` (menú *Firmas*) |
+| Solicitudes | `App\Signing\SignatureRequest`, `SignatureSigner`, `SignatureDocument`, `SignatureEvent`, `SmsMessage`; pantalla `SignatureRequestResource` (menú *Documentación → Firmas*) |
 | Flujo | `App\Signing\Signing`: datos → valores, faltantes, PDF, envío, conciliación, webhooks, documentos, SMS |
 | Proveedor de firma | interfaz `App\Signing\SignatureProvider` → `DocusealProvider` (real) / `SimulatedSignatureProvider` |
 | SMS | interfaz `App\Signing\SmsGateway` → `RedTelecomSms` (API del dealer) / `SimulatedSms` |

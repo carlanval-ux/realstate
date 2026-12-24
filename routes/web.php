@@ -62,3 +62,6 @@ Route::get('/dashboard', function () {
 // Staff-only mode: session probe for the reverse proxy (forward_auth of static files).
 // Answered by App\Http\Middleware\RequireStaffLogin (204 with a session, 401 without).
 Route::get('/_auth/check', fn () => response()->noContent(auth()->check() ? 204 : 401))->name('staff.auth-check');
+
+// Side menu: each person's favourite screens and whether it is folded (App\Filament\MenuPreferences).
+Route::post('/clarto/menu', App\Filament\MenuPreferences::class)->middleware(['auth', 'throttle:120,1'])->name('clarto.menu');

@@ -1,7 +1,7 @@
 # Documentos en las fichas
 
 Los archivos se gestionan en la ficha a la que pertenecen. La lista global del módulo («Documentos y fotos») sale del
-menú: solo los superadministradores la abren, como **Operación y diagnóstico → Archivo general** (auditoría).
+menú: solo los superadministradores la abren, como **Administración técnica → Archivo general** (auditoría).
 
 ## Dónde está
 

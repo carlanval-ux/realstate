@@ -199,6 +199,10 @@ final class ClartoServiceProvider extends ServiceProvider
             }
         });
 
+        // The side menu: daily work first, administration below (App\Filament\SidebarNavigation), compact in every panel.
+        $this->app->scoped(\Filament\Navigation\NavigationManager::class, fn (): \Filament\Navigation\NavigationManager => new \App\Filament\SidebarNavigation());
+        \Filament\Support\Facades\FilamentView::registerRenderHook(\Filament\View\PanelsRenderHook::HEAD_END, fn (): string => view('filament.sidebar')->render());
+
         // Technical menu entries are listed only for super administrators.
         \Filament\Support\Facades\FilamentView::registerRenderHook(\Filament\View\PanelsRenderHook::HEAD_END, fn (): string => \App\Filament\ClartoNavigation::technicalNavigationCss());
         \Filament\Support\Facades\FilamentView::registerRenderHook(\Filament\View\PanelsRenderHook::HEAD_END, fn (): string => \App\Http\Middleware\AdminScreenFence::navigationCss());

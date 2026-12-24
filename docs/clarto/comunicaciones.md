@@ -11,12 +11,12 @@ los clientes que ya gestiona el equipo (propietarios de oportunidades ganadas, i
 * **Ficha de contacto** (Contactos; inquilinos, ocupantes y viajeros de Alquileres son contactos): **Contactar**,
   **Comunicaciones** y la sección **Comunicaciones** bajo el formulario.
 * **Encargo (expediente)**: **Contactar** y **Comunicaciones** con su propietario.
-* **Contactos → WhatsApp enviados**: registro de los WhatsApp que envía el panel (informes de valoración, nutrición,
+* **Comunicaciones → WhatsApp enviados**: registro de los WhatsApp que envía el panel (informes de valoración, nutrición,
   cierre de leads, informe semanal, ficha del cliente…), como una bandeja de SMS enviados: fecha y hora, destinatario,
   origen, texto y estado (con el motivo del error, p. ej. «No tiene WhatsApp»), con filtros por origen, estado y
   fechas. Lee `clarto_communications` (salientes de WhatsApp). Los WhatsApp entrantes se atienden en GoHighLevel: el
   panel ya no tiene bandeja «Conversaciones» ni cola «WhatsApp por vincular» (cada ficha conserva su historial).
-* **Ajustes de la plataforma → WhatsApp**: línea de la empresa y textos reutilizables (ver `whatsapp.md`).
+* **Configuración → WhatsApp**: línea de la empresa y textos reutilizables (ver `whatsapp.md`).
 * **Ventana de WhatsApp (chat)**: sección **WhatsApp** en la ficha de contacto, pestaña **WhatsApp** en la ficha del
   propietario y en la del **colaborador externo**. `App\Filament\Communications\WhatsAppChat` (Livewire, sondeo cada
   5 s mientras está a la vista) sobre el mismo registro: del cliente, sus filas `whatsapp` por `party_id`; del
@@ -48,7 +48,7 @@ Quién escribe en él:
 * **WhatsApp**: línea de la empresa (WAHA). Si no está conectada, el envío queda **No enviado** con el motivo.
 * **SMS**: `App\Signing\SmsGateway` (Red Telecom o simulado, `FIRMA_SMS_DRIVER`). Máximo 160 caracteres. Mientras
   `FIRMA_SMS_ONLY_TEST_DESTINATIONS` esté activo, solo a `FIRMA_SMS_TEST_DESTINATIONS`; al resto, **No enviado**.
-* **Correo**: buzón del panel (Ajustes de la plataforma → Correo saliente). Las **respuestas llegan a ese buzón**,
+* **Correo**: buzón del panel (Configuración → Proveedores de servicios → Correo). Las **respuestas llegan a ese buzón**,
   no al panel (no hay lectura de correo entrante).
 
 ## Reglas

@@ -113,7 +113,7 @@ return [
         'activado' => 'Asistanı bu şirkette etkinleştir',
         'modulo_apagado' => '«CLARTO\'ya sor» modülü «Modüller» içinde kapalı: orada da açın.',
         'modelo' => 'YZ modeli',
-        'modelo_ayuda' => 'Boş bırakılırsa «Yapay zekâ» içinde ayarlanan yazım modeli kullanılır.',
+        'modelo_ayuda' => 'Boş bırakılırsa «Hizmet sağlayıcılar → Yapay zekâ» içinde ayarlanan yazım modeli kullanılır.',
         'fragmentos' => 'Soru başına en fazla parça',
         'caracteres' => 'Soru başına gönderilen en fazla karakter',
         'retencion' => 'Sorgu kaydının saklanacağı gün',
@@ -121,6 +121,6 @@ return [
         'que_se_envia_texto' => 'Yalnızca maskelenmiş soru (kimlik numaraları, IBAN, e-posta, telefon ve ekip adları) ve kişinin okuyabildiği seçilen prosedürün parçaları, yukarıdaki sınırlar içinde. Ekler, müşteri verileri, kullanıcı adları ve asistandan hariç tutulan süreçler asla gönderilmez. Soru belirsizse veya belge yoksa hiçbir şey gönderilmez.',
     ],
     'modulo' => [
-        'falta_ia' => 'Yapay zekâ sağlayıcısı anahtarı eksik (Platform ayarları → Yapay zekâ).',
+        'falta_ia' => 'Yapay zekâ sağlayıcısı anahtarı eksik (Yapılandırma → Hizmet sağlayıcılar → Yapay zekâ).',
     ],
 ];

@@ -36,6 +36,8 @@ final class ClartoBrand implements Plugin
             // Larger on the sign-in screens so «SOLUTIONS» stays legible; the header keeps a compact one.
             ->brandLogoHeight(fn (): string => request()->routeIs('filament.*.auth.*') ? '3.75rem' : '2.5rem')
             ->font('DM Sans')
+            ->sidebarWidth('16.25rem')
+            ->collapsedSidebarWidth('4rem')
             ->colors(['primary' => Brand::GREEN_PALETTE, 'info' => Brand::BLUE_PALETTE])
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => Brand::headLinks());
     }

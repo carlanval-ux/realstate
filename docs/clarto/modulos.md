@@ -1,6 +1,6 @@
 # Módulos de CLARTO en «Módulos»
 
-Rama `feat/modulos-clarto` (sobre `feat/captacion-ghl`). Ajustes de la plataforma → **Módulos** (`/admin/{equipo}/modulos`).
+Rama `feat/modulos-clarto` (sobre `feat/captacion-ghl`). Configuración → **Módulos** (`/admin/{equipo}/modulos`).
 
 ## Qué aparece y en qué estado
 

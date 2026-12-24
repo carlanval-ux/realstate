@@ -51,7 +51,7 @@ final class PanelScreens
      * Menu entries of the current panel, in menu order. `terms`: what the label and its synonyms say, `group_terms`:
      * the group's words; both accent-free, lower case, space separated.
      *
-     * @return list<array{label: string, group: string, url: string, terms: string, group_terms: string}>
+     * @return list<array{label: string, group: string, url: string, terms: string, group_terms: string, key: string, icon: string|null, active: bool}>
      */
     public static function forCurrentUser(): array
     {
@@ -64,7 +64,9 @@ final class PanelScreens
             if ($url === '' || ! $item->isVisible() || ClartoNavigation::hiddenFromMenu($url) || isset($screens[$url])) {
                 return;
             }
-            $screens[$url] = self::entry(trim(strip_tags((string) $item->getLabel())), $group, $url);
+            $icon = $item->getIcon();
+            $screens[$url] = self::entry(trim(strip_tags((string) $item->getLabel())), $group, $url)
+                + ['key' => self::key($url), 'icon' => is_string($icon) ? $icon : null, 'active' => $item->isActive()];
         };
         foreach (Filament::getNavigation() as $group) {
             $groupLabel = trim(strip_tags((string) $group->getLabel()));
@@ -77,6 +79,18 @@ final class PanelScreens
         }
 
         return array_values($screens);
+    }
+
+    /** Address of a screen inside its panel, without the company: «propietarios», «inteligencia/estudios», '' for the overview. */
+    public static function path(string $url): string
+    {
+        return (string) preg_replace('#^/?(?:admin/[^/]+|[^/]+)/?#', '', rtrim((string) parse_url($url, PHP_URL_PATH), '/'));
+    }
+
+    /** The same screen for the same person in any of their companies: «admin:propietarios» (MenuPreferences). */
+    public static function key(string $url): string
+    {
+        return Filament::getCurrentPanel()?->getId().':'.self::path($url);
     }
 
     /** @return array{label: string, group: string, url: string, terms: string, group_terms: string} */

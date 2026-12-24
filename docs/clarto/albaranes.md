@@ -17,9 +17,9 @@ falta lo de «Qué falta para activarlo de verdad».
 
 | Dónde | Qué |
 |---|---|
-| Menú **Prefactura → Notas** | notas de cobro (`App\Albaranes\CollectionNote`): cobro previsto de un encargo firmado (se crea en `Signing::afterSigned`, una por documento) o a mano; «Pasar a albarán» (propone los honorarios de `clarto_deal_closings`) y «Dar por perdida» |
-| Menú **Prefactura → Albaranes** | lista general (filtros por estado, propietario, inmueble), crear, editar, PDF, enviar, consultar facturación |
-| Menú **Prefactura → Artículos de albarán** | artículos hechos a mano para reutilizar conceptos (crear, corregir, desactivar) |
+| Menú **Operaciones comerciales → Notas de cobro** | notas de cobro (`App\Albaranes\CollectionNote`): cobro previsto de un encargo firmado (se crea en `Signing::afterSigned`, una por documento) o a mano; «Pasar a albarán» (propone los honorarios de `clarto_deal_closings`) y «Dar por perdida» |
+| Menú **Operaciones comerciales → Albaranes** | lista general (filtros por estado, propietario, inmueble), crear, editar, PDF, enviar, consultar facturación |
+| Menú **Operaciones comerciales → Artículos de albarán** | artículos hechos a mano para reutilizar conceptos (crear, corregir, desactivar) |
 | Ficha 360 del propietario, pestaña **Prefactura** | sus notas de cobro y sus albaranes con estado y factura enlazada; «Nuevo albarán» con el cliente precargado (registro `OwnerProfileSections`, clave `albaranes`) |
 | Ficha del inmueble, pestaña **Prefactura** | notas y albaranes del inmueble; «Nuevo albarán» con el inmueble precargado |
 | Lista de **Encargos** | acción «Nuevo albarán»: cliente e inmueble salen del encargo |

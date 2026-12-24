@@ -14,7 +14,8 @@ recomendaciones son de la rama `feat/procesos-asistente` (Agente 3) y se enganch
 | Gestión de procesos (`gestion-procesos`) | `ProcessAdmin` | administración, revisores, aprobadores y responsables (lo suyo) |
 | Áreas, Puestos, Personas y puestos (`procesos-areas`, `procesos-puestos`, `procesos-asignaciones`) | `App\Filament\Processes\Resources\*` | `procesos.administrar` o administración |
 
-Grupo de menú «Procesos y conocimiento» justo después de «Inicio».
+En el menú: Procesos está en «Procesos y ayuda»; Gestión de procesos, Áreas y puestos, Puestos y Personas y puestos, en
+«Organización».
 
 ## Permisos
 

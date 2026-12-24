@@ -8,6 +8,7 @@ use App\Acquisition\GhlHandoff;
 use App\Ai\Contracts\TextCompleter;
 use App\Ai\PropertyTextWriter;
 use App\Filament\ClartoNavigation;
+use App\Filament\Pages\ServiceProviders;
 use App\Models\AiSetting;
 use App\Models\PortalListing;
 use App\Models\PropertyText;
@@ -240,7 +241,7 @@ final class TestClartoModules extends Command
         $result = PropertyTextWriter::make()->translateApproved($property);
         $this->check('sin clave de IA: idiomas «Pendiente de configurar»', ClartoModules::status(ClartoModules::IDIOMAS) === ModuleStatus::PendingConfiguration);
         $this->check('sin clave de IA: el botón explica que falta la clave y dónde se pone, sin llamar a nadie ni crear borradores',
-            $result['saved'] === [] && str_contains((string) $result['error'], __('Pending configuration')) && str_contains((string) $result['error'], __('Artificial intelligence'))
+            $result['saved'] === [] && str_contains((string) $result['error'], __('Pending configuration')) && str_contains((string) $result['error'], ServiceProviders::getNavigationLabel().' → '.__('proveedores.pestanas.ia'))
             && $calls === [] && $drafts() === 0);
 
         // With a (fictitious) key: drafts en and tr from the approved Castilian.

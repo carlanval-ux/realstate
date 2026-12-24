@@ -78,12 +78,12 @@ como ingresos. Renta, suministros, estancia, limpieza, servicios de CLARTO y liq
   * Liquidación al propietario: ingresos − devoluciones − comisión − gastos a su cargo. La comisión pasa a albarán.
   * iCal: exportación del calendario e importación de bloqueos de un canal.
 
-Pantallas (grupo «Ventas y alquileres»):
-* **Contratos y reservas**: una pestaña por módulo; alta; ficha con acciones y con las pestañas Personas, Cobros,
+Pantallas (entre paréntesis, su grupo del menú):
+* **Contratos y reservas** (Operaciones comerciales): una pestaña por módulo; alta; ficha con acciones y con las pestañas Personas, Cobros,
   Fianza y garantías, Incidencias y limpieza, Documentos e Historial.
-* **Unidades alquilables**, con temporadas.
-* **Habilitaciones y registros**.
-* **Ajustes de alquileres**, por empresa: canales, plantillas, comisión, limpieza y comunidad autónoma.
+* **Unidades alquilables** (Inmuebles), con temporadas.
+* **Habilitaciones y registros** (Operaciones comerciales).
+* **Ajustes de alquileres** (Configuración), por empresa: canales, plantillas, comisión, limpieza y comunidad autónoma.
 
 ## 4. Normativa convertida en validaciones (comprobada el 21/11/2026)
 

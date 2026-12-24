@@ -24,14 +24,23 @@ final class IntelligenceOnlyFence
 
     public function handle(Request $request, Closure $next): Response
     {
-        $user = $request->user();
-        $path = preg_replace('#^admin/[^/]+/?#', '', $request->path(), 1, $inCompany);
-        if ($user === null || ! $inCompany || $path === '' || preg_match('#^('.implode('|', array_map(fn (string $p): string => str_replace('\*', '.*', preg_quote($p, '#')), self::ALLOWED)).')$#', $path)
-            || ! IntelligenceAccess::moduleOnly($user)) {
-            return $next($request);
-        }
+        abort_unless(self::allows($request->user(), $request->path()), 403);
 
-        abort(403);
+        return $next($request);
+    }
+
+    /** For links the panel lists itself (menu): false when the fence would refuse that /admin URL. */
+    public static function allowsUrl(string $url): bool
+    {
+        return self::allows(auth()->user(), ltrim((string) parse_url($url, PHP_URL_PATH), '/'));
+    }
+
+    private static function allows(mixed $user, string $requestPath): bool
+    {
+        $path = preg_replace('#^admin/[^/]+/?#', '', $requestPath, 1, $inCompany);
+
+        return $user === null || ! $inCompany || $path === '' || preg_match('#^('.implode('|', array_map(fn (string $p): string => str_replace('\*', '.*', preg_quote($p, '#')), self::ALLOWED)).')$#', $path) === 1
+            || ! IntelligenceAccess::moduleOnly($user);
     }
 
     /** The menu of such a person: only the entries above and the overview (same CSS approach as ClartoNavigation). */

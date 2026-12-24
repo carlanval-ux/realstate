@@ -1,4 +1,26 @@
-# Navegación: «Buscar en el menú» y enlaces a pantallas en «Preguntar a CLARTO»
+# Navegación: menú lateral, «Buscar en el menú» y enlaces a pantallas en «Preguntar a CLARTO»
+
+## El menú lateral (24/12/2026)
+
+Primera implementación del [Corporate SaaS Navigation System v1.0](sistema-navegacion-saas.md). Qué había, matriz de
+correspondencia y comprobaciones: [navegacion-rediseno.md](navegacion-rediseno.md).
+
+| Pieza | Qué hace |
+|---|---|
+| `App\Filament\SidebarNavigation` | Sustituye al `NavigationManager` de Filament. `GROUPS` es el mapa grupo → pantallas, en orden |
+| `App\Filament\MenuPreferences` | Favoritos y plegado de cada persona, en `scoped_settings` (`user.menu`). Se guardan con `POST /clarto/menu` |
+| `resources/views/filament/sidebar.blade.php` | Medidas y zonas, con CSS sobre las clases de Filament. No hay vistas copiadas |
+| `resources/views/filament/menu-search.blade.php` | Buscador, estrella, favoritos, acordeón y teclado |
+| `lang/{es,en,tr}/navegacion.php` | Nombres de grupos y zonas, y de las pantallas que lo necesitan entero |
+
+* **Añadir una pantalla**: pon su dirección (lo que va tras `/admin/{empresa}/`) en su grupo de `GROUPS`. Si se olvida, la
+  entrada sale igual, en su grupo de origen y antes de Administración, y la prueba avisa.
+* **Permisos**: el menú pregunta a las reglas que ya hay (`ClartoNavigation::hiddenFromMenu()`, `AdminScreenFence`,
+  `IntelligenceOnlyFence`) y no añade ninguna. Lo prohibido no se escribe en la página, y el servidor lo rechaza igual.
+* **Solo en `/admin`**: `/app` y `/colaboradores` conservan su menú corto con las medidas nuevas.
+* **Prueba**: `tests/Feature/SidebarNavigationTest.php`.
+
+## Buscador y enlaces en el chat
 
 Dos peticiones del propietario (01/12/2026):
 
@@ -6,7 +28,7 @@ Dos peticiones del propietario (01/12/2026):
 - que el chat **Preguntar a CLARTO**, si le preguntas «¿cómo localizo a los colaboradores?», te dé el enlace a la
   pantalla, no solo al manual.
 
-Sin cambios en `modules/` (no hay que regenerar el parche de pwb) ni migraciones.
+Sin cambios en `modules/` (no hay que regenerar el parche de pwb) ni migraciones, tampoco el menú nuevo.
 
 ## Una sola lista de pantallas: `App\Filament\PanelScreens`
 

@@ -16,21 +16,106 @@ ask the administrator to send you another.
 
 **Language.** At the top right is the **ES / EN / TR** selector. The panel remembers each user's language.
 
-**The menu.** On the left: **Sales & lettings** (Properties, Listings, Viewings, Offers…), **People & relationships**,
-**Marketing & portals**, **Organisation** (users and roles) and **Platform settings** (administrators only).
-At the top, **Search** finds properties, contacts and more by name or reference. The icon at the top left
-collapses the menu.
+**The menu.** On the left are all the screens, by group, with a search field and your favourites. See «The side menu», at the
+end of this section. If you are looking for a screen that has moved, see «Where is it now?».
 
-**Search the menu.** At the top of the side menu, **Search the menu** finds any screen, including those inside a
-group: type part of its name («collab», «valuations»), capitals and accents do not matter, and click it, or press
-**Enter** to open the highlighted one (↑ ↓ change it). Only the screens you can open appear. With the menu collapsed,
-click the magnifier; on a phone, open the menu first with the button at the top left. **Esc** clears the field.
-The **Ask CLARTO** chat (bottom right) also answers questions about a screen («how do I find the collaborators?») with
-a direct link (**Open Collaborators**) and **See it in the manual**, which opens its section.
+**Search.** At the top, **Search** finds properties, contacts and more by name or reference.
+
+**Ask CLARTO.** The **Ask CLARTO** chat (bottom right) also answers questions about a screen («how do I find the
+collaborators?») with a direct link (**Open Collaborators**) and **See it in the manual**, which opens its section.
+
+### The side menu
+
+![Side menu open, with its two zones and one group expanded](/manual/en/menu.png)
+
+On the left are all the screens of the panel, by group and in **two zones**. You only see the ones your profile and the
+features switched on in your company allow: if one is missing, ask an administrator.
+
+**Workspace**, for everyday work:
+
+* **Home**: Overview, My weekly update, Partners' weekly report and Statistics.
+* **Properties**: Properties, Listings, Owners, Pending linking, Rentable units.
+* **Contacts**: Parties, Leads, Property requests, Replies to link, Match Profiles, Saved Searches and Collaborators.
+* **Sales and lettings**: Viewings, Offers, Sales Progressions, Contracts and bookings, Licences and registrations,
+  Collection notes, Service notes and Service-note articles.
+* **Communications**: Inbound mail and Sent WhatsApp.
+* **Marketing and portals**: Marketing Campaigns, News Articles and Portal Reports.
+* **Valuations and market data**: Automatic valuations, Manual valuations, Market studies, Comparables and CASAFARI
+  (private sellers, queries, reports, zones and spending).
+* **Documents**: Instructions, Forms and Signatures.
+* **Processes and help**: Ask CLARTO, Processes, User manual and Issues and improvements.
+
+**Administration**, at the bottom:
+
+* **Organisation**: Users, Teams, Roles, Agencies, Branches, Company documents, Process management, Areas and positions,
+  Positions and People and positions.
+* **Settings**: Site Settings, Service providers, WhatsApp, Modules, the valuation and rental settings, the AI
+  instructions, and the property categories, templates, statuses and areas.
+* **Technical admin**: Audit Log, Initial setup, General archive and diagnostics. Super administrators only.
+
+**Opening and closing groups.** Click a group to see its screens. Only one is open at a time: opening another closes the
+previous one. When you enter a screen, its group is already open.
+
+**Collapsing the menu.** On a computer, click the arrow in the header, at the top left. A column of icons remains: hover
+over one to read its name and click it to see its list of screens. The same arrow expands the menu again. The panel
+remembers how you left it, on another computer too.
+
+![Menu collapsed: only the icons and the list of one group](/manual/en/menu-plegado.png)
+
+### Menu search and favourites
+
+**Search the menu.** At the top, type part of the name («collab», «valuations»); capitals and accents do not matter. Click
+the screen you want. **Enter** opens the highlighted one, the ↑ ↓ arrows change which one it is and **Esc** clears the
+field. With the menu collapsed, click the magnifier: it expands and you can start typing.
+
+![Menu search with its results](/manual/en/menu-buscador.png)
+
+**Favourites.** Keep what you use most at hand: open the screen and click the **star** next to the search field. It appears
+under **Favourites**, above the groups, and also with the menu collapsed. To remove it, click the **✕** on its row or, from
+the screen itself, the star again. There is room for 12: if you add another, the one added longest ago drops out. They are
+yours and you have them on any device.
+
+![Favourites, above the menu groups](/manual/en/menu-favoritos.png)
+
+**With the keyboard.** **Tab** moves into the menu, the ↑ ↓ arrows go from one line to the next and **Enter** opens the
+group or the screen.
+
+**On a phone.** Open the menu with the button at the top left. Inside you have the same: search, favourites and groups.
+
+### Where is it now?
+
+No screen has been removed and saved addresses still work. These have changed group:
+
+| What you are looking for | Before | Now |
+|---|---|---|
+| Properties and Listings | Sales & lettings | **Properties** |
+| Owners and Pending linking | People & relationships | **Properties → Owners** |
+| Rentable units | Sales & lettings | **Properties → Rentable units** |
+| Property requests | Sales & lettings | **Contacts → Property requests** |
+| Match Profiles and Saved Searches | Insights & tools | **Contacts** |
+| Notes (now Collection notes) | Pre-invoicing | **Sales and lettings → Collection notes** |
+| Service notes and Service-note articles | Pre-invoicing | **Sales and lettings → Service notes** |
+| Inbound mail | Sales & lettings | **Communications → Inbound mail** |
+| Sent WhatsApp | People & relationships | **Communications → Sent WhatsApp** |
+| Automatic and Manual (now Automatic and Manual valuations) | Valuations | **Valuations and market data → Automatic valuations** |
+| Studies (now Market studies) and Comparables | Intelligence | **Valuations and market data → Market studies** |
+| CASAFARI (each screen starts with «CASAFARI:») | CASAFARI | **Valuations and market data** |
+| Instructions, Forms and Signatures | Instructions & media | **Documents** |
+| Ask CLARTO, Processes and Issues and improvements | Processes and knowledge | **Processes and help** |
+| User manual | Start | **Processes and help → User manual** |
+| Process management and Areas and positions | Processes and knowledge | **Organisation → Process management** |
+| My weekly update, Partners' weekly report and Statistics | Organisation | **Home** |
+| Agencies and Branches | Property configuration | **Organisation** |
+| Property categories, templates, statuses and areas | Property configuration | **Settings** |
+| WhatsApp, Modules, Service providers and Site Settings | Platform settings | **Settings** |
+| Rental settings | Sales & lettings | **Settings → Rental settings** |
+| AI instructions | Intelligence | **Settings → AI instructions** |
+| Initial setup | Platform settings | **Technical admin → Initial setup** |
+| General archive and Audit Log | Operations & diagnostics | **Technical admin** |
 
 ## 2. Adding a property
 
-1. Menu **Sales & lettings → Properties → New property**.
+1. Menu **Properties → Properties → New property**.
 2. **Basic information** tab: **Deal type** (sale or letting) and **Property type** are required.
 3. **Public texts → Spanish** tab: **Title** and **Long description** (what the client will see). See section 4.
 4. **Address and legal details** tab: the **address** is required but **never published**; the website shows only
@@ -91,7 +176,7 @@ are shown below, under **Earlier documents**.
 * **Linked properties**: the client's properties (owned, rented, signed or invoiced), linked to their records.
 
 The old general **Documents and photos** list is no longer in the menu. Super administrators keep it as
-**Operations & diagnostics → General archive**, for audits.
+**Technical admin → General archive**, for audits.
 
 ## 4. Public texts and translations (ES · EN · TR)
 
@@ -172,18 +257,18 @@ a link to choose a new password.
 Each person, while signed in: **user icon → Profile → Connected accounts → Google**. You can only connect
 a Google account whose e-mail address **matches** the one in the panel. You can then use **Continue with Google** when signing in.
 
-## 8. Platform settings (administrators)
+## 8. Settings (administrators)
 
 * **Service providers**: keys and settings of every external service (AI, WhatsApp, signing, SMS, GoHighLevel, TARMIO,
   Factúralo, mail, Google, pisos.com), one tab each. See below.
 * **Site settings**: name, appearance and general details.
 * **WhatsApp**: link the company line by scanning the QR from its phone (WhatsApp → Linked devices), see number and status, reconnect, send a test, disconnect and edit the **reusable texts** (viewing, follow-up, signing link).
-* **Ajustes del informe semanal** (button in **Organisation → Informe semanal de socios**): partners with their area and
+* **Ajustes del informe semanal** (button in **Home → Partners' weekly report**): partners with their area and
   WhatsApp, optional coordinator, reminder day and time and deadline (see «Partners' weekly report»).
 
 ### Service providers
 
-**Platform settings → Service providers** has one tab per external service: **AI**, **WhatsApp**, **Signing
+**Settings → Service providers** has one tab per external service: **AI**, **WhatsApp**, **Signing
 (DocuSeal)**, **SMS**, **GoHighLevel**, **TARMIO**, **Factúralo**, **Mail** (outgoing and incoming mailbox), **Google**,
 **Google Places (address autocomplete)** and **pisos.com**. Only administrators see it.
 
@@ -212,7 +297,7 @@ a Google account whose e-mail address **matches** the one in the panel. You can 
 ## Issues and improvements
 
 The team's forum to report a problem with the panel or ask for an improvement or change of the tool: menu
-**Processes and knowledge → Issues and improvements → New topic**. Choose the **type** (**Issue**, **Improvement** or **Change**), write a
+**Processes and help → Issues and improvements → New topic**. Choose the **type** (**Issue**, **Improvement** or **Change**), write a
 **title** and a **description** and, if you like, attach one or more **photos or screenshots** (JPG, PNG or WebP, up to
 10 files of 10 MB at most). You see them before posting and can remove any added by mistake with the **×**. Your name and
 company are recorded automatically.
@@ -230,8 +315,8 @@ you opened or took part in, you get a **notice in the panel's bell** (no email o
 
 ## Company documents (management)
 
-Archive of the company's **own** official documents, in **folders and subfolders**. Menu **Organisation → Company
-documents**. Only the **responsables** see it: users with the **admin** or **super_admin** role and the company's
+Archive of the company's **own** official documents, in **folders and subfolders**. Menu **Organisation →
+Company documents**. Only the **responsables** see it: users with the **admin** or **super_admin** role and the company's
 **owner**. The rest of the team sees neither the menu nor the files, and access cannot be given to anyone else.
 
 The page has two tabs:
@@ -354,8 +439,8 @@ panel is shared and any partner can prepare the report.
 
 The screens of this feature are **in Spanish**; the button names below are written as you will see them.
 
-Under **Organisation** in the menu you have two entries: **Mis novedades de la semana** (your form) and **Informe
-semanal de socios** (the shared panel).
+Under **Home** in the menu you have two entries: **My weekly update** (your form) and **Partners' weekly report** (the
+shared panel).
 
 ### Monday: the reminder
 
@@ -367,7 +452,7 @@ You can still send after the deadline, but the panel will mark it **fuera de pla
 
 ### Your news, step by step
 
-Open the link in the notice or **Organisation → Mis novedades de la semana**. The deadline is shown at the top. Each
+Open the link in the notice or **Home → My weekly update**. The deadline is shown at the top. Each
 step has a short help text and an example. Write one item per line and use **Añadir un punto** for another one.
 **Siguiente** and **Anterior** move between steps.
 
@@ -393,7 +478,7 @@ report.
 
 ### Tuesday: the shared panel
 
-**Organisation → Informe semanal de socios**. At the top are the three views (**1. Envíos**, **2. Informe**, **3.
+**Home → Partners' weekly report**. At the top are the three views (**1. Envíos**, **2. Informe**, **3.
 Acuerdos del jueves**), **Semana anterior** / **Semana siguiente** to move between weeks, and **Mis novedades de la
 semana**.
 
@@ -450,7 +535,7 @@ last week) or by **partner** with the table's filter button.
   corrected.
 * **Search the history**: ask in your own words, for example *Who was in charge of the transfers website?*. The
   updates, reports and agreements containing those words are searched first (with the list's filters, if set); then
-  the AI of **Ajustes de IA** orders them and answers **when and whose** it is, citing the records ([R1], [R2]…). Each
+  the AI of **Service providers → AI** orders them and answers **when and whose** it is, citing the records ([R1], [R2]…). Each
   result shows the week, the partner, the fragment and a link to that week. The AI receives no names, e-mails or
   phone numbers, and if it cites something that was not found its answer is discarded. With no AI, or if it fails,
   the matches are shown as they are; if nothing matches, it says so.
@@ -472,8 +557,54 @@ Administrators only: **Ajustes del informe semanal** button in the shared panel.
 * **Enviar el recordatorio automáticamente**: **off** by default. While it is off nothing goes out on its own; any
   partner can send it by hand from **1. Envíos**. The automatic notice goes out once a week.
 
-Press **Guardar**. WhatsApp messages go out from the company line (the one in **Platform settings → WhatsApp**) and every
+Press **Guardar**. WhatsApp messages go out from the company line (the one in **Settings → WhatsApp**) and every
 notice is logged.
+
+## CASAFARI
+<!-- módulo: inteligencia -->
+
+CASAFARI gathers the listings of portals, agencies and private sellers. It has five screens in **Valuations and market
+data**. Almost every query is paid with **tokens** and only administrators can run them; the team can see the results.
+
+**Before spending.** Every query shows its price. Tick **Accept the price** and then, in a second window, confirm the
+spending with **Yes, run it**. Those that cost nothing say so.
+
+### CASAFARI: private sellers
+
+Owners who advertise their property themselves, so that you can call them: price, town and neighbourhood, phone and a link
+to the listing. When it says **Town not confirmed**, the panel looks it up by itself during the day, at no cost.
+
+* **Filter and sort**: by sale or rent, price, town, publication date and status, among others.
+* **Log a call**: keeps the outcome and, if you want, the day to call again.
+* **Several at once**: tick them and press **Discard the ticked ones** or **Assign**.
+* **Do not call again**: if they ask for it, deletes their data from all their listings. It cannot be undone.
+
+### CASAFARI: queries
+
+Everything else CASAFARI offers, in ten tabs: **Search**, **Value**, **Market**, **Win listings**, **Agencies**,
+**Commission**, **Premises**, **Land registry**, **Clients** and **Places**. The search box above looks in all of them.
+
+1. Choose the query and fill in what you know. If something compulsory is missing it tells you and spends nothing.
+2. Accept the price and confirm it.
+3. The result is kept in **CASAFARI: reports**. There you can **Download for Excel** and, when there is more, ask for the
+   **Next page**, which is paid separately.
+
+### CASAFARI: reports
+
+Listing reports, valuations of our own properties, area reports and the results of the queries. Opening them again is free.
+They are based on advertised prices: a guide, not an official appraisal.
+
+### CASAFARI: zones
+
+Where private sellers are searched. **Choose towns** spends nothing; then, in each one, **Search now** searches once and
+**Schedule** repeats it on the days you choose at 7:30 (the next working day if it is a holiday). A comarca or the whole
+province costs the same as a town: if you schedule it, do not schedule its towns too. You also choose who receives the
+e-mail, the WhatsApp with the report and the task on their desktop.
+
+### CASAFARI: spending
+
+What was spent today, this week and this month, the tokens left and the list of every charge, with who ran it. In **Set
+warnings and limit** you decide when it warns you and when it stops querying.
 
 ## Client communications
 
@@ -487,7 +618,7 @@ Every client record (owner, contact, tenant, occupant or traveller) and every ma
   direction (↗ sent, ↙ received), who sent it and its status (**Sent**, **Delivered**, **Read** or **Not sent** with the
   reason). The composer with the channel selector is at the bottom.
 
-**Contacts → Sent WhatsApp** is the log of the WhatsApp messages the panel sends (valuation reports, nurture, lead
+**Communications → Sent WhatsApp** is the log of the WhatsApp messages the panel sends (valuation reports, nurture, lead
 closing, weekly report, client record…): date and time, recipient, origin, text and status (**Error** with the
 reason, e.g. «Not on WhatsApp»), with filters by origin, status and dates. Incoming WhatsApp messages are handled in
 **GoHighLevel**.
@@ -511,3 +642,15 @@ clarto.es/inmuebles. If the title is empty, the website uses the type and the ar
 
 **What does the client see on the website?** Title, descriptions, price, floor area, bedrooms, bathrooms, photos, plans, approximate
 location and the reference. To request a viewing they use the form or WhatsApp, always quoting the reference.
+
+**I cannot find a screen.** Type part of its name in **Search the menu**. If it is one of those that have moved, see «Where
+is it now?», in section 1.
+
+**Why can't I see an option that someone else can?** Each person only sees the screens allowed by their profile and by the
+features switched on in their company. If you need one, ask an administrator.
+
+**I have collapsed the menu. How do I get it back?** Click the arrow in the header again, at the top left. On a phone, open
+the menu with the button at the top left.
+
+**How do I keep what I use most at hand?** Open the screen and click the **star** next to the menu search: it stays under
+**Favourites**, at the top, on all your devices.

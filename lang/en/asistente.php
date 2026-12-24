@@ -113,7 +113,7 @@ return [
         'activado' => 'Enable the assistant for this company',
         'modulo_apagado' => 'The «Ask CLARTO» module is switched off in «Modules»: switch it on there too.',
         'modelo' => 'AI model',
-        'modelo_ayuda' => 'Blank uses the writing model configured in «Artificial intelligence».',
+        'modelo_ayuda' => 'Blank uses the writing model configured in «Service providers → AI».',
         'fragmentos' => 'Maximum fragments per question',
         'caracteres' => 'Maximum characters sent per question',
         'retencion' => 'Days the query log is kept',
@@ -121,6 +121,6 @@ return [
         'que_se_envia_texto' => 'Only the question, already masked (ID numbers, IBANs, e-mails, phones and team names), and the fragments of the chosen procedure the person may read, within the limits above. Attachments, client data, user names and processes excluded from the assistant are never sent. Nothing is sent when the question is ambiguous or there is no documentation.',
     ],
     'modulo' => [
-        'falta_ia' => 'The AI provider key is missing (Platform settings → Artificial intelligence).',
+        'falta_ia' => 'The AI provider key is missing (Settings → Service providers → AI).',
     ],
 ];

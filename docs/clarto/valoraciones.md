@@ -6,7 +6,7 @@ genera un **informe PDF de marca CLARTO (dos páginas de contenido, con portada 
 en GoHighLevel y guarda todo con su histórico. Si los datos no permiten estimar, la solicitud queda guardada y pasa a
 **revisión del equipo** con una explicación clara.
 
-Módulo «Valoraciones automáticas» (`clarto-valoraciones`) en Configuración de la plataforma → Módulos. Código en
+Módulo «Valoraciones automáticas» (`clarto-valoraciones`) en Configuración → Módulos. Código en
 `app/Valuations/`, proveedor `ClartoValuationsServiceProvider` (registrado desde un bloque delimitado de
 `ClartoServiceProvider::register()`), rutas en `routes/clarto-valoraciones.php`, migración `2026_11_25_000001`.
 No toca ningún fichero de `modules/`.
@@ -442,7 +442,7 @@ El correo usa el mismo tono, el mismo enlace y la misma invitación (y el bloque
 
 ## Informe PDF: formatos
 
-«Formato del informe» en Configuración de la plataforma → Valoraciones automáticas (por defecto «Con portada»):
+«Formato del informe» en Configuración → Ajustes de valoraciones (por defecto «Con portada»):
 
 | Formato | Páginas | Qué es |
 |---|---|---|
@@ -493,13 +493,13 @@ borrador recibe en sus notas internas la referencia `VAL-…`, el precio, el int
 
 ## Panel
 
-* **Valoraciones → Automáticas** (grupo propio justo después de Contactos): solicitudes con estado, precio, envío (correo y WhatsApp) y
+* **Valoraciones e inteligencia → Valoraciones automáticas**: solicitudes con estado, precio, envío (correo y WhatsApp) y
   GHL; detalle con datos aportados, Catastro, errores, envíos, historial de cálculos (cada uno con su PDF); acciones
   «Informe», «Recalcular» (nuevo cálculo, el anterior se conserva), «Reenviar al cliente», «Enviar este cálculo al
   cliente», «Reintentar GHL» y «Pasar a valoración manual».
-* **Valoraciones → Manuales** (`/valoraciones-manuales`, `MarketValuationResource`, tabla `clarto_market_valuations`,
+* **Valoraciones e inteligencia → Valoraciones manuales** (`/valoraciones-manuales`, `MarketValuationResource`, tabla `clarto_market_valuations`,
   referencia `VM-…`): valoración **ajustada a mercado**, no tasación. Ver la sección siguiente.
-* **Configuración de la plataforma → Valoraciones automáticas**: formato del informe; modo de cada proveedor, URL y
+* **Configuración → Ajustes de valoraciones**: formato del informe; modo de cada proveedor, URL y
   credenciales (cifradas con `APP_KEY`, nunca se muestran; un campo vacío conserva lo guardado), estado de la clave de
   la API, de GHL y de los datos.
 * Permisos: super administración; administración del equipo; o un rol del equipo con `valoraciones.ver` (ver) /
