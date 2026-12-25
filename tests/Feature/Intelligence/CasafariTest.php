@@ -358,7 +358,7 @@ it('tells the head of sales by e-mail, WhatsApp, panel and task, without owners\
     $mail = Mail::mailer()->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
     $whatsapp = (string) Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), '/api/sendText'))->sole()[0]['text'];
     expect($mail->getTo()[0]->getAddress())->toBe($this->sales->email)->and($mail->getSubject())->toBe('2 particulares nuevos por llamar')
-        ->and($mail->getHtmlBody())->toContain('Piso ficticio 1-1')->toContain('Piso · Venta · 100.001 € · 80 m² · 3 dorm.')->toContain(e($link))->and($whatsapp)->toContain('2 particulares nuevos por llamar')->toContain($link)->toContain('vale 7 días');
+        ->and($mail->getHtmlBody())->toContain('Piso ficticio 1-1')->toContain('Ver en Portal ficticio')->toContain('Piso · Venta · 100.001 € · 80 m² · 3 dorm.')->toContain(e($link))->and($whatsapp)->toContain('2 particulares nuevos por llamar')->toContain($link)->toContain('vale 7 días');
     foreach ([$mail->getHtmlBody(), $whatsapp, json_encode($this->sales->notifications()->first()->data)] as $outside) {
         expect($outside)->not->toContain('600 000 001')->not->toContain('600000002')->not->toContain('Persona Ficticia');
     }
@@ -398,6 +398,8 @@ it('tells the head of sales by e-mail, WhatsApp, panel and task, without owners\
 
     // Nothing new the next day: only the bell. Whoever objects is no longer in the PDF.
     PrivateSellers::object(Lead::query()->where('psl_id', 'psl_1_1')->sole());
+    expect(array_map(Lead::portalName(...), ['Fotocasa for Sale', 'Milanuncios FSBO', 'Idealista', null]))->toBe(['Fotocasa', 'Milanuncios', 'Idealista', null])
+        ->and(Lead::query()->where('psl_id', 'psl_1_2')->sole()->seeIt())->toBe('Ver en Portal ficticio');
     expect(DailyReport::pdf($daily))->not->toContain('https://portal.example/1/1')->toContain('https://portal.example/1/2');
     $this->travelTo(Carbon::parse('2027-01-13 07:30', 'Europe/Madrid'));
     PrivateSellers::runDaily();
@@ -749,7 +751,7 @@ it('sorts what it finds: repeated homes, price cuts, signals, area and who carri
         ->and([$first->senales, $shop->senales])->toBe([',inversion,', ',traspaso,local,'])->and([$first->ine, $first->cp, $first->asignado_id])->toBe(['46220', '46520', $this->sales->id]);
 
     $area = Area::query()->where('nombre', 'Camp de Morvedre')->sole();
-    Livewire::test(PrivateSellersPage::class)->assertCanSeeTableRecords([$first, $other, $shop])->assertCanNotSeeTableRecords([$repeat])->assertSee('Traspaso')->assertSee('antes 100.000 €')
+    Livewire::test(PrivateSellersPage::class)->assertCanSeeTableRecords([$first, $other, $shop])->assertCanNotSeeTableRecords([$repeat])->assertTableColumnStateSet('portal', 'Portal A', $first)->assertSee('Traspaso')->assertSee('antes 100.000 €')
         ->filterTable('senal', ['traspaso'])->assertCanSeeTableRecords([$shop])->assertCountTableRecords(1)->filterTable('senal', ['bajada'])->assertCanSeeTableRecords([$first])->assertCountTableRecords(1)
         ->removeTableFilters()->filterTable('repetidos', false)->assertCanSeeTableRecords([$repeat])->assertCountTableRecords(1)
         ->removeTableFilters()->filterTable('zona_comercial', [$area->id])->assertCountTableRecords(3)->filterTable('zona_comercial', [Area::query()->where('nombre', 'València capital')->value('id')])->assertCountTableRecords(0)
