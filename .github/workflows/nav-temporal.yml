@@ -1,0 +1,67 @@
+name: pruebas-casafari (temporal)
+
+# Rama desechable: pasa las pruebas con modules/ y themes/ tal como están en el repo. No despliega nada.
+on:
+  push:
+    branches: [ci/casafari-captacion]
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    strategy:
+      fail-fast: false
+      matrix:
+        codigo: [casafari, rama-unit, rama-feature]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ secrets.GITHUB_TOKEN }}"}}'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Base sin los cambios
+        if: startsWith(matrix.codigo, 'base-')
+        run: git fetch -q origin integracion/modulos && git checkout -q FETCH_HEAD && git log -1 --oneline
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, pdo, pdo_sqlite, bcmath, zip, gd, intl, dom, curl, exif
+          coverage: none
+      - name: Composer con modules/ y themes/ del repo
+        run: |
+          composer install --no-interaction --prefer-dist --no-scripts
+          git checkout -- modules themes
+          git clean -fdq modules themes
+          composer dump-autoload --no-interaction
+          cp .env.example .env
+          php artisan key:generate
+      - name: Migraciones de módulos que fallan en una base vacía (ALTER de tablas que nadie crea)
+        run: |
+          php -r '
+          foreach (array_merge(glob("modules/organizations-teams/database/migrations/{2024_09_29_093707_add_team_to_resources,2024_11_17_000000_add_team_id_to-staff_resource_tables,2026_07_07_120000_add_team_id_to_tickets_table}.php", GLOB_BRACE), glob("modules/roles-permissions/database/migrations/{2026_07_06_000003_backfill_role_assignment_teams,2026_07_10_000100_seed_role_permissions}.php", GLOB_BRACE), glob("modules/*/database/migrations/2026_11_05_010000_create_marketing_platform_settings.php")) as $f) {
+              $s = file_get_contents($f);
+              if (! str_contains($s, "function up(") || str_contains($s, "upOriginal")) { continue; }
+              $s = preg_replace("/function up\(\)/", "function upOriginal()", $s, 1);
+              $pos = strrpos($s, "}");
+              $s = substr($s, 0, $pos)."    public function up(): void { try { \$this->upOriginal(); } catch (\\Throwable \$e) { fwrite(STDERR, basename(__FILE__).\": \".\$e->getMessage().\"\\n\"); } }\n".substr($s, $pos);
+              file_put_contents($f, $s);
+              echo "envuelta: $f\n";
+          }'
+      - name: Formato
+        if: matrix.codigo == 'casafari'
+        run: |
+          vendor/bin/pint app/Casafari/DailyReport.php app/Casafari/Models/Lead.php app/Filament/Casafari/LogsCalls.php app/Filament/Casafari/PrivateSellersPage.php lang/en/casafari.php lang/es/casafari.php lang/tr/casafari.php tests/Feature/Intelligence/CasafariTest.php || true
+          echo "=== DIFF PINT"; git diff -- app lang tests config database; git checkout -q .
+      - name: Pest CASAFARI
+        if: always() && matrix.codigo == 'casafari'
+        run: vendor/bin/pest tests/Feature/Intelligence/CasafariTest.php tests/Feature/SidebarNavigationTest.php
+      - name: Pest completo
+        if: matrix.codigo != 'casafari'
+        run: |
+          case "${{ matrix.codigo }}" in *-unit) S="Unit,Architecture";; *) S=Feature;; esac
+          vendor/bin/pest --testsuite=$S --log-junit=/tmp/j.xml > /tmp/pest.txt 2>&1 || true
+          tail -4 /tmp/pest.txt
+          php -r '$x = simplexml_load_file("/tmp/j.xml"); foreach ($x->xpath("//testcase[failure or error]") as $t) { echo "FALLO|", $t["file"], "|", $t["name"], "\n"; } echo "TOTAL|", count($x->xpath("//testcase")), "\n";'
