@@ -941,7 +941,7 @@ En el mapa, en verde, los municipios que se buscan solos; en naranja, los prepar
 
 **Búsquedas en CASAFARI**
 
-Es lo que se paga. Venta y alquiler vienen juntos.
+Es lo que se paga. Las del corredor piden solo **venta**.
 
 ![Tabla de búsquedas con su frecuencia, su coste y sus botones](/manual/es/captacion-busquedas.png)
 

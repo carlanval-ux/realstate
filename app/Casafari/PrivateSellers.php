@@ -135,7 +135,7 @@ final class PrivateSellers
         }
         $from = $zone->buscado_desde->max($zone->buscado_hasta->copy()->subDays(30));
 
-        return Lead::query()->where('zone_id', $zone->getKey())->whereDate('visto_en', '>=', $from->toDateString())->whereDate('visto_en', '<=', $zone->buscado_hasta->toDateString())->count()
+        return Lead::query()->where('zone_id', $zone->getKey())->when($zone->operacion, fn ($q, $operation) => $q->where('operacion', $operation))->whereDate('visto_en', '>=', $from->toDateString())->whereDate('visto_en', '<=', $zone->buscado_hasta->toDateString())->count()
             / max(1, $from->diffInDays($zone->buscado_hasta) + 1);
     }
 
@@ -172,7 +172,7 @@ final class PrivateSellers
 
     /**
      * The Sagunto–Gran Valencia corridor (owner, 24/12/2026): its five searches, made or not yet, with the days that cost
-     * least for what they bring. Unsaved: only programCorridor() keeps them.
+     * least for what they bring; only homes for sale (owner, 25/12/2026). Unsaved: only programCorridor() keeps them.
      *
      * @return list<Zone>
      */
@@ -182,7 +182,7 @@ final class PrivateSellers
 
         return array_map(fn (string $code, array $days): Zone => ($known[$code] ?? new Zone(['team_id' => $teamId, 'ine' => $code, 'dias_atras' => 3,
             'location_id' => self::COMARCAS[$code][0] ?? Territory::VALENCIA,
-            'nombre' => isset(self::COMARCAS[$code]) ? __('casafari.zonas.comarca', ['nombre' => self::COMARCAS[$code][1]]) : Municipalities::name($code)]))->forceFill(['dias' => $days, 'operacion' => null]),
+            'nombre' => isset(self::COMARCAS[$code]) ? __('casafari.zonas.comarca', ['nombre' => self::COMARCAS[$code][1]]) : Municipalities::name($code)]))->forceFill(['dias' => $days, 'operacion' => 'sale']),
             array_map(strval(...), array_keys(Territory::CORRIDOR)), array_values(Territory::CORRIDOR));
     }
 

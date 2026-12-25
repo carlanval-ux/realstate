@@ -166,7 +166,7 @@ final class ZonesPage extends Page implements HasTable
                 ->label(__('casafari_captacion.corredor.boton'))->icon('heroicon-m-play')
                 ->visible(fn (): bool => self::mayRun() && self::zones()->where('diaria', true)->whereIn('ine', array_map(strval(...), array_keys(Territory::CORRIDOR)))->count() < count(Territory::CORRIDOR)),
             Action::make('ciudades')->label($t('elegir'))->icon('heroicon-m-map-pin')->modalDescription($t('elegir_ayuda'))
-                ->fillForm(fn (): array => ['ciudades' => self::zones()->whereNotNull('ine')->pluck('ine')->all(), 'dias_atras' => 7])
+                ->fillForm(fn (): array => ['ciudades' => self::zones()->whereNotNull('ine')->pluck('ine')->all(), 'operacion' => 'sale', 'dias_atras' => 7])
                 ->schema([
                     Select::make('ciudades')->label($t('ciudades'))->multiple()->searchable()->options(self::towns()),
                     Select::make('operacion')->label($t('operacion_nuevas'))->placeholder($t('venta_y_alquiler'))

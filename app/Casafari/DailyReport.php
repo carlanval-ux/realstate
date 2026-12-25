@@ -142,7 +142,7 @@ final class DailyReport
             ReportChrome::header($pdf, mb_strtoupper(__('casafari.diario.titulo')), (string) $date);
             $pdf->rect(0, ReportChrome::FOOTER_TOP, BrandPdf::W, BrandPdf::H - ReportChrome::FOOTER_TOP, ReportChrome::SAND);
             $pdf->rect(0, ReportChrome::FOOTER_TOP, BrandPdf::W, 2, ReportChrome::ORANGE);
-            $pdf->text(Canvas::LEFT, 812, __('casafari.diario.pie').' '.__('casafari_api.fuente_localidad'), 'text', 8, ReportChrome::SECONDARY);
+            $pdf->text(Canvas::LEFT, 812, __('casafari.diario.pie').' '.__('casafari_api.fuente_localidad'), 'text', 7.4, ReportChrome::SECONDARY);
             $pdf->textRight(Canvas::RIGHT, 812, (string) $n, 'text-bold', 8, ReportChrome::SECONDARY);
         });
         $leads = self::leads($daily);
