@@ -83,6 +83,18 @@ final class Lead extends Model
         return $this->ciudad ?? ($zone?->ine === null || Municipalities::name($zone->ine) !== null ? $zone?->nombre : null);
     }
 
+    /** The portal as people know it: CASAFARI says «Fotocasa for Sale» or «Milanuncios FSBO». */
+    public static function portalName(?string $portal): ?string
+    {
+        return $portal === null ? null : preg_replace('/\s+(for\s+(sale|rent)|FSBO)$/i', '', $portal);
+    }
+
+    /** «Ver en Idealista» */
+    public function seeIt(): string
+    {
+        return filled($this->portal) ? __('casafari.particulares.ver_en', ['portal' => self::portalName($this->portal)]) : __('casafari.particulares.ver');
+    }
+
     /** «Puerto de Sagunto · San José» */
     public function exactPlace(): string
     {

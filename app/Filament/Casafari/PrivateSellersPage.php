@@ -22,6 +22,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
+use Filament\Support\Enums\IconPosition;
 use Filament\Support\Enums\TextSize;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -102,22 +103,24 @@ final class PrivateSellersPage extends Page implements HasTable
                 TextColumn::make('visto_en')->label($t('visto'))->date('d/m/y')->sortable(),
                 TextColumn::make('titulo')->label($t('anuncio'))->wrap()->limit(90)->searchable()->placeholder($t('ver'))->weight(FontWeight::Medium)
                     ->url(fn (Lead $record): string => (string) $record->url, true)
-                    ->description(fn (Lead $record): string => implode(' · ', array_filter([__('casafari.operaciones.'.$record->operacion), $record->portal,
+                    ->description(fn (Lead $record): string => implode(' · ', array_filter([__('casafari.operaciones.'.$record->operacion), $record->superficie ? number_format($record->superficie, 0, ',', '.').' m²' : null,
                         ...array_map(fn (string $signal): string => __('casafari_captacion.senales.'.$signal), array_filter(explode(',', (string) $record->senales))),
                         $record->retirado_en ? __('casafari_captacion.retirado', ['fecha' => $record->retirado_en->format('d/m/Y')]) : null, $record->duplicado_de ? __('casafari_captacion.repetido') : null]))),
+                TextColumn::make('portal')->label(__('casafari_captacion.filtros.portal'))->state(fn (Lead $record): string => Lead::portalName($record->portal) ?? $t('ver'))->sortable()
+                    ->color('primary')->icon('heroicon-m-arrow-top-right-on-square')->iconPosition(IconPosition::After)->tooltip($t('ver'))->url(fn (Lead $record): string => (string) $record->url, true),
                 TextColumn::make('ciudad')->label($t('ciudad'))->wrap()->state(fn (Lead $record): ?string => $record->place())->description(fn (Lead $record): ?string => implode(' · ', array_filter([$record->lugar, $record->cp])) ?: null)->placeholder($t('sin_localidad'))->searchable(['ciudad', 'lugar'])->sortable()->wrap(),
-                TextColumn::make('precio')->label($t('precio'))->formatStateUsing(fn ($state): string => StudyReport::euros($state))->placeholder('—')->sortable()
+                TextColumn::make('precio')->label($t('precio'))->formatStateUsing(fn ($state): string => str_replace(' ', "\u{A0}", StudyReport::euros($state)))->wrap()->placeholder('—')->sortable()
                     ->description(fn (Lead $record): ?string => $record->precio_antes ? __('casafari_captacion.antes', ['precio' => StudyReport::euros($record->precio_antes)]) : null),
-                TextColumn::make('superficie')->label('m²')->numeric(0)->placeholder('—')->sortable(),
+                TextColumn::make('superficie')->label('m²')->numeric(0)->placeholder('—')->sortable()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('dormitorios')->label($t('dormitorios'))->placeholder('—')->sortable()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('telefono')->label($t('telefono'))->formatStateUsing(fn (string $state): string => str_replace(' ', "\u{A0}", $state))->wrap()->placeholder($t('sin_telefono'))->copyable()
                     ->url(fn (Lead $record): ?string => ($n = preg_replace('/[^\d+]/', '', (string) $record->telefono)) ? 'tel:'.$n : null)
                     ->description(fn (Lead $record): ?string => implode(' · ', array_filter([$record->nombre, $record->mismo_telefono > 1 ? $t('mismo_telefono', ['n' => $record->mismo_telefono]) : null])) ?: null),
                 TextColumn::make('estado')->label($t('estado'))->badge()->wrap()->formatStateUsing(fn (string $state): string => $states[$state] ?? $state)
                     ->color(fn (string $state): string => ['nuevo' => 'info', 'no_contesta' => 'warning', 'cita' => 'success', 'captado' => 'success', 'contactado' => 'primary'][$state] ?? 'gray')
-                    ->description(fn (Lead $record): ?string => implode(' · ', array_filter([$record->motivo ? __('casafari.motivos.'.$record->motivo) : null,
+                    ->description(fn (Lead $record): ?string => implode(' · ', array_filter([$record->asignado ? $t('asignado').': '.$record->asignado->name : null, $record->motivo ? __('casafari.motivos.'.$record->motivo) : null,
                         $record->volver_en ? $t('volver_el', ['fecha' => $record->volver_en->format('d/m/Y')]) : null, $record->contactado_en?->timezone('Europe/Madrid')->format('d/m/Y H:i')])) ?: null),
-                TextColumn::make('asignado.name')->label($t('asignado'))->wrap()->wrapHeader()->placeholder('—'),
+                TextColumn::make('asignado.name')->label($t('asignado'))->wrap()->wrapHeader()->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('nota')->label($t('nota'))->wrap()->limit(80)->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filtersLayout(FiltersLayout::AboveContent)->filtersFormColumns(['default' => 2, 'lg' => 6])->deferFilters(false)

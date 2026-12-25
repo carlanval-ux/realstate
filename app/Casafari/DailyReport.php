@@ -168,14 +168,19 @@ final class DailyReport
         $c->room(58);
         $c->pdf->text(Canvas::LEFT, $c->y + 11, $c->fit($lead->titulo ?: __('casafari.particulares.ver'), $width, 'text-bold', 10), 'text-bold', 10, ReportChrome::GREEN);
         $c->pdf->link(Canvas::LEFT, $c->y, $width, 15, (string) $lead->url);
-        $c->pdf->text(Canvas::LEFT, $c->y + 25, $c->fit(implode(' · ', array_filter([self::facts($lead), $lead->lugar, $lead->portal, $lead->visto_en?->format('d/m/Y')])), $width, 'text', 9), 'text', 9, Canvas::INK);
+        $c->pdf->text(Canvas::LEFT, $c->y + 25, $c->fit(implode(' · ', array_filter([self::facts($lead), $lead->lugar, $lead->visto_en?->format('d/m/Y')])), $width, 'text', 9), 'text', 9, Canvas::INK);
         $phone = $lead->telefono ?: __('casafari.particulares.sin_telefono');
         $c->pdf->text(Canvas::LEFT, $c->y + 40, $phone, 'text-bold', 10.5, ReportChrome::DARK);
         $w = $c->pdf->width($phone, 'text-bold', 10.5);
         if ($lead->telefono && ($digits = preg_replace('/[^\d+]/', '', $lead->telefono))) {
             $c->pdf->link(Canvas::LEFT, $c->y + 29, $w, 15, 'tel:'.$digits);
         }
-        $c->pdf->text(Canvas::LEFT + $w + 10, $c->y + 40, $c->fit((string) $lead->nombre, $width - $w - 10, 'text', 9), 'text', 9, Canvas::MUTED);
+        $see = $c->fit($lead->seeIt(), 180, 'text-bold', 9.5);
+        $seeWidth = $c->pdf->width($see, 'text-bold', 9.5);
+        $c->pdf->textRight(Canvas::RIGHT, $c->y + 40, $see, 'text-bold', 9.5, ReportChrome::GREEN);
+        $c->pdf->line(Canvas::RIGHT - $seeWidth, $c->y + 42, Canvas::RIGHT, $c->y + 42, ReportChrome::GREEN, 0.6);
+        $c->pdf->link(Canvas::RIGHT - $seeWidth, $c->y + 29, $seeWidth, 15, (string) $lead->url);
+        $c->pdf->text(Canvas::LEFT + $w + 10, $c->y + 40, $c->fit((string) $lead->nombre, $width - $w - $seeWidth - 20, 'text', 9), 'text', 9, Canvas::MUTED);
         $c->pdf->line(Canvas::LEFT, $c->y + 49, Canvas::RIGHT, $c->y + 49, ReportChrome::LINE, 0.5);
         $c->y += 54;
     }

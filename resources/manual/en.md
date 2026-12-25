@@ -571,8 +571,8 @@ spending with **Yes, run it**. Those that cost nothing say so.
 
 ### CASAFARI: private sellers
 
-Owners who advertise their property themselves, so that you can call them: price, town and neighbourhood, phone and a link
-to the listing. When it says **Town not confirmed**, the panel looks it up by itself during the day, at no cost.
+Owners who advertise their property themselves, so that you can call them: price, town and neighbourhood, phone and
+**portal**: click it to open the listing. When it says **Town not confirmed**, the panel looks it up by itself during the day, at no cost.
 
 * **Filter and sort**: by sale or rent, price, town, publication date and status, among others.
 * **Log a call**: keeps the outcome and, if you want, the day to call again.

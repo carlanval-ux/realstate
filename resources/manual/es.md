@@ -895,7 +895,7 @@ confirmar el gasto con **Sí, ejecutar**. Las que no cuestan nada ponen **Gratis
 ### CASAFARI: particulares
 
 Los propietarios que anuncian su inmueble por su cuenta, para llamarles. De cada uno: precio, localidad y barrio, teléfono
-y enlace al anuncio. Si pone **Localidad sin confirmar**, el panel la busca solo, sin gastar, a lo largo del día.
+y **portal**: púlsalo para abrir el anuncio. Si pone **Localidad sin confirmar**, el panel la busca solo, sin gastar, a lo largo del día.
 
 * **Filtrar y ordenar**: por venta o alquiler, precio, localidad, fecha de publicación y estado, entre otros.
 * **Apuntar llamada**: guarda el resultado y, si quieres, el día en que hay que volver a llamar.
