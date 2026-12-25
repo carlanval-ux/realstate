@@ -1,0 +1,2118 @@
+{
+    "area": {
+        "code": "ECO",
+        "name": "ECOSISTEMA DEL DESPACHO — ROSABAL / CLARTO",
+        "business_line": "transversal",
+        "sort": 110,
+        "description": "Procesos del ecosistema GHL, Gestoría, Liberu, Tarmio y DocuSeal, del primer contacto a la postventa. PROPUESTA en borrador: pendiente de responsables, aprobación de la dirección y validación jurídica."
+    },
+    "positions": [
+        {
+            "key": "eco_captacion",
+            "name": "Captación comercial (GHL)"
+        },
+        {
+            "key": "eco_gestoria",
+            "name": "Gestoría: administración y contratos"
+        },
+        {
+            "key": "eco_direccion",
+            "name": "Dirección del despacho"
+        }
+    ],
+    "processes": [
+        {
+            "code": "ECO-01",
+            "title": "Captación de clientes de gestoría (GHL)",
+            "category": "comercial",
+            "business_line": "gestoria",
+            "summary": "Cómo entra un lead de gestoría en GoHighLevel, se registra una sola vez y recibe el primer contacto. Proceso en borrador: pendiente de validar por la dirección.",
+            "objective": "Que cada lead de gestoría exista una sola vez en GHL, con su origen y su consentimiento, y reciba un primer contacto rápido.",
+            "expected_result": "Un contacto único en el embudo «Gestoría · Clientes», etapa «Contactado», con origen y consentimiento registrados.",
+            "trigger": "Llega una consulta de gestoría por web, teléfono, WhatsApp, recomendación o campaña.",
+            "requirements": "Acceso a la subcuenta CLARTO de GHL y al embudo «Gestoría · Clientes».",
+            "required_data": "Nombre, teléfono o correo, origen del lead y, si lo hay, consentimiento comercial. El NIF no es obligatorio en esta fase.",
+            "positions": [
+                "eco_captacion"
+            ],
+            "steps": [
+                {
+                    "title": "Registrar el lead en GHL",
+                    "actor": "eco_captacion",
+                    "action": "Cree o localice el contacto en la subcuenta CLARTO de GHL y ábrale una oportunidad en el embudo «Gestoría · Clientes», etapa «Nueva consulta». Rellene el origen (`fuente_original`).",
+                    "done_when": "Existe un único contacto con su oportunidad en «Nueva consulta» y su origen anotado.",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                },
+                {
+                    "title": "Comprobar duplicados y consentimiento",
+                    "actor": "eco_captacion",
+                    "action": "Busque por correo y teléfono antes de crear nada. Registre el consentimiento por finalidad según la política de privacidad; si no hay consentimiento comercial, márquelo y no incluya al contacto en envíos comerciales.",
+                    "done_when": "El contacto es único y su consentimiento comercial (sí o no) consta.",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                },
+                {
+                    "title": "Hacer el primer contacto",
+                    "actor": "eco_captacion",
+                    "action": "Llame o escriba al lead, presente el despacho y confirme que desea que le informemos. Mueva la oportunidad a «Contactado» y deje nota con lo hablado (sin DNI, IBAN ni datos bancarios en las notas).",
+                    "done_when": "Oportunidad en «Contactado» con la nota del primer contacto.",
+                    "deadline": "Objetivo propuesto: 1 día laborable (a validar por la dirección)",
+                    "work_link": null
+                },
+                {
+                    "title": "Pasar a cualificación",
+                    "actor": "eco_captacion",
+                    "action": "Si el lead responde, continúe con ECO-02. Si no responde, aplique la secuencia de seguimiento de GHL y revise la oportunidad pasado el plazo que fije la dirección.",
+                    "done_when": "El lead entra en ECO-02 o queda en seguimiento o en «Perdido» con motivo.",
+                    "deadline": "Según la secuencia de seguimiento",
+                    "work_link": null
+                }
+            ],
+            "decisions": [],
+            "no_decisions": true,
+            "exceptions": [
+                {
+                    "case": "El lead no tiene NIF todavía",
+                    "handling": "Es lo normal. Se trabaja solo con el contacto de GHL; la ficha administrativa no se crea hasta que la oportunidad se acepte (ECO-03).",
+                    "escalate_to": null
+                },
+                {
+                    "case": "El contacto ya existe o pidió la baja de comunicaciones",
+                    "handling": "No cree otro contacto y respete la baja: no se le escribe. Quien recibe una baja la comunica al resto de canales.",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "El lead en realidad quiere vender o alquilar un inmueble",
+                    "handling": "Derívelo a la captación de propietarios (valoraciones); no es un cliente de gestoría.",
+                    "escalate_to": null
+                }
+            ],
+            "escalation": "Dudas sobre consentimiento, bajas o reclamaciones de un lead: a la dirección del despacho el mismo día.",
+            "tools": [
+                {
+                    "type": "externa",
+                    "name": "GoHighLevel · subcuenta CLARTO · embudo «Gestoría · Clientes»",
+                    "url": null,
+                    "note": "Embudo creado el 09/12/2026 con sus etapas; los flujos automáticos de gestoría en GHL: NO VERIFICADO."
+                },
+                {
+                    "type": "documento",
+                    "name": "CONTRATO-EVENTOS §4 · quién emite cada comunicación",
+                    "url": null,
+                    "note": "Captación y seguimiento comercial los emite GHL; Gestoría no envía comunicación comercial."
+                }
+            ],
+            "evidences": "Contacto y oportunidad en GHL con origen, consentimiento y nota del primer contacto.",
+            "deadlines": "Primer contacto: objetivo de 1 día laborable (propuesto, sin validar).",
+            "kpis": [
+                {
+                    "name": "Tiempo hasta el primer contacto",
+                    "target": "A fijar por la dirección",
+                    "frequency": "mensual",
+                    "source": "GHL"
+                },
+                {
+                    "name": "Leads duplicados detectados",
+                    "target": "0 contactos repetidos",
+                    "frequency": "mensual",
+                    "source": "GHL"
+                }
+            ],
+            "related": [
+                {
+                    "code": "ECO-02",
+                    "relation": "siguiente"
+                }
+            ],
+            "automatizaciones": "GHL asigna la oportunidad, envía los mensajes comerciales y de seguimiento (es el único emisor de comunicación comercial) y mueve etapas según sus flujos. Liberu no participa en la captación de gestoría; su captación (valoraciones) es de propietarios de inmuebles.",
+            "estado": "Embudo creado en la subcuenta CLARTO; el detalle de los flujos automáticos de gestoría en GHL no está verificado. Liberu no tiene captación de clientes de gestoría.",
+            "diagram_mermaid": "flowchart TD\n  A[Entra el lead por web, telefono o recomendacion] --> B[Crear o localizar el contacto en GHL]\n  B --> C{Ya existia o pidio la baja?}\n  C -->|Si| D[No duplicar y respetar la baja]\n  C -->|No| E[Registrar origen y consentimiento]\n  E --> F[Primer contacto y etapa Contactado]\n  F --> G[Pasar a ECO-02 Cualificacion]",
+            "keywords": [
+                "captación",
+                "lead",
+                "gestoría",
+                "GHL",
+                "embudo",
+                "primer contacto"
+            ]
+        },
+        {
+            "code": "ECO-02",
+            "title": "Cualificación y datos completos del cliente de gestoría",
+            "category": "comercial",
+            "business_line": "gestoria",
+            "summary": "Del primer contacto a la propuesta: valorar el encaje, recoger los datos completos con el formulario de alta y enviar la propuesta. Borrador.",
+            "objective": "Decidir si el lead encaja con el catálogo y reunir todos los datos necesarios para preparar el contrato sin pedirlos dos veces.",
+            "expected_result": "Oportunidad con «Datos completos recibidos» y propuesta enviada, o cerrada como «Perdido» con motivo.",
+            "trigger": "El lead responde y quiere conocer los servicios de gestoría.",
+            "requirements": "Formulario «Contratación de gestoría» disponible en GHL (hoy NO construido) y catálogo de servicios vigente.",
+            "required_data": "Datos personales y de contacto, datos de empresa si es sociedad, servicio principal y complementos, IBAN y tipo de mandato SEPA, origen del lead.",
+            "positions": [
+                "eco_captacion"
+            ],
+            "steps": [
+                {
+                    "title": "Entender la necesidad",
+                    "actor": "eco_captacion",
+                    "action": "Pregunte qué necesita: gestoría de autónomo o de empresa, gestión laboral, alta o baja de empleados, asesoramiento jurídico, alta de autónomo o creación de sociedad. Mueva la oportunidad a «Cualificado» si encaja.",
+                    "done_when": "La necesidad está anotada y la oportunidad en «Cualificado» o en «Perdido» con motivo.",
+                    "deadline": "En la primera conversación",
+                    "work_link": null,
+                    "decision": 1
+                },
+                {
+                    "title": "Enviar el formulario de alta",
+                    "actor": "eco_captacion",
+                    "action": "Envíe al lead el formulario «Contratación de gestoría» de GHL y pase la oportunidad a «Formulario de alta enviado».",
+                    "done_when": "El lead tiene el enlace del formulario y la etapa está actualizada.",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                },
+                {
+                    "title": "Recibir los datos completos",
+                    "actor": null,
+                    "actor_label": "Automático (GHL)",
+                    "action": "Al enviar el formulario, GHL guarda los datos en los campos del contacto y mueve la oportunidad a «Datos completos recibidos». Los datos sensibles (DNI o NIE, IBAN) viven solo en esos campos, nunca en notas ni mensajes.",
+                    "done_when": "Oportunidad en «Datos completos recibidos» y campos obligatorios rellenos.",
+                    "deadline": "Al enviar el formulario",
+                    "work_link": null
+                },
+                {
+                    "title": "Revisar los datos y reclamar lo que falte",
+                    "actor": "eco_captacion",
+                    "action": "Compruebe que no faltan campos ni documentos; si falta algo, pídalo al cliente. No se prepara propuesta con datos incompletos.",
+                    "done_when": "Todos los campos obligatorios están completos y coherentes.",
+                    "deadline": "1 día laborable",
+                    "work_link": null
+                },
+                {
+                    "title": "Enviar la propuesta",
+                    "actor": "eco_captacion",
+                    "action": "Prepare la propuesta con el catálogo vigente (servicio principal más complementos) y envíela por el canal de GHL. Etapa «Propuesta enviada»; si hay conversación, «En negociación».",
+                    "done_when": "El cliente tiene la propuesta y la etapa está actualizada.",
+                    "deadline": "2 días laborables desde los datos completos (propuesto)",
+                    "work_link": null
+                }
+            ],
+            "decisions": [
+                {
+                    "question": "¿El lead encaja con el catálogo y quiere avanzar?",
+                    "decider": "eco_captacion",
+                    "options": [
+                        {
+                            "label": "Sí",
+                            "goto": "step:2",
+                            "note": null
+                        },
+                        {
+                            "label": "No",
+                            "goto": "end",
+                            "note": "Cierre como «Perdido» con el motivo; si encaja en otra línea, derivar."
+                        }
+                    ]
+                }
+            ],
+            "exceptions": [
+                {
+                    "case": "El cliente no completa el formulario",
+                    "handling": "Recordatorio por GHL; pasado el plazo que fije la dirección, la oportunidad queda en seguimiento o «Perdido».",
+                    "escalate_to": null
+                },
+                {
+                    "case": "Pide un servicio fuera del catálogo (por ejemplo tráfico o extranjería)",
+                    "handling": "No se promete. Se anota como «Otros servicios» y lo valora la dirección: esas especialidades no están habilitadas.",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "Es una sociedad",
+                    "handling": "Se piden los datos de la empresa y de su representante con poder vigente: es quien firmará.",
+                    "escalate_to": null
+                }
+            ],
+            "escalation": "Precios especiales, descuentos o servicios fuera de catálogo: los decide la dirección; no se ofrecen por iniciativa del comercial.",
+            "tools": [
+                {
+                    "type": "formulario",
+                    "name": "Formulario «Contratación de gestoría» (GHL)",
+                    "url": null,
+                    "note": "NO construido: se monta a mano en GHL desde la especificación FORMULARIO-ALTA-CLARTO-GHL.md. Faltan campos por crear en la subcuenta CLARTO (p. ej. dirección fiscal de la empresa) y la revisión legal de privacidad."
+                },
+                {
+                    "type": "externa",
+                    "name": "GoHighLevel · embudo «Gestoría · Clientes»",
+                    "url": null,
+                    "note": null
+                }
+            ],
+            "evidences": "Etapas y campos del contacto en GHL; propuesta enviada.",
+            "deadlines": "Revisión de datos: 1 día laborable. Propuesta: 2 días laborables (plazos propuestos, a validar).",
+            "kpis": [
+                {
+                    "name": "Conversión de «Contactado» a «Datos completos recibidos»",
+                    "target": "A fijar por la dirección",
+                    "frequency": "mensual",
+                    "source": "GHL"
+                },
+                {
+                    "name": "Motivos de pérdida",
+                    "target": "Registrados en el 100 % de los «Perdido»",
+                    "frequency": "trimestral",
+                    "source": "GHL"
+                }
+            ],
+            "related": [
+                {
+                    "code": "ECO-01",
+                    "relation": "anterior"
+                },
+                {
+                    "code": "ECO-03",
+                    "relation": "siguiente"
+                }
+            ],
+            "automatizaciones": "GHL envía el formulario, guarda las respuestas en los campos personalizados del contacto, mueve la etapa a «Datos completos recibidos» y envía los recordatorios si el formulario queda sin completar.",
+            "estado": "Pendiente: el formulario no está construido en GHL, los campos personalizados de gestoría deben crearse en la subcuenta CLARTO (los diez creados por error están en otra cuenta) y falta la revisión legal de privacidad. No se clona el formulario de la aplicación externa de referencia.",
+            "diagram_mermaid": "flowchart TD\n  A[Lead contactado] --> B{Encaja con el catalogo?}\n  B -->|No| X[Perdido con motivo]\n  B -->|Si| C[Etapa Cualificado]\n  C --> D[Enviar formulario de alta]\n  D --> E[GHL guarda los datos y mueve a Datos completos]\n  E --> F{Datos completos?}\n  F -->|No| G[Reclamar lo que falta al cliente]\n  G --> E\n  F -->|Si| H[Enviar propuesta]\n  H --> I[Pasar a ECO-03 Ganado]",
+            "keywords": [
+                "cualificación",
+                "formulario de alta",
+                "datos completos",
+                "propuesta",
+                "catálogo",
+                "gestoría"
+            ]
+        },
+        {
+            "code": "ECO-03",
+            "title": "«Ganado»: aceptación comercial y prealta",
+            "category": "comercial",
+            "business_line": "gestoria",
+            "summary": "Qué pasa cuando el cliente acepta la propuesta: se marca «Ganado» en GHL, se emite opportunity.accepted y se crea la prealta administrativa. Borrador; la emisión y la recepción del evento NO existen todavía.",
+            "objective": "Convertir la aceptación comercial en una prealta administrativa única, trazable y sin duplicados, sin dar todavía acceso al portal ni alta de facturación.",
+            "expected_result": "Ficha en estado «Prealta» (o «Pendiente de datos») vinculada a la oportunidad de GHL por un identificador técnico, sin invitación al portal.",
+            "trigger": "El cliente acepta la propuesta y captación marca la oportunidad como «Ganado».",
+            "requirements": "Datos completos recibidos (ECO-02). Contrato de eventos y de identidad del cliente aprobados por el propietario.",
+            "required_data": "Identificadores de GHL (contacto y oportunidad), servicios aceptados, datos mínimos para la ficha.",
+            "positions": [
+                "eco_captacion",
+                "eco_gestoria"
+            ],
+            "steps": [
+                {
+                    "title": "Confirmar la aceptación del cliente",
+                    "actor": "eco_captacion",
+                    "action": "Compruebe que el cliente aceptó la propuesta por escrito y registre la fecha de aceptación en el campo de GHL correspondiente.",
+                    "done_when": "Aceptación y fecha constan en el contacto.",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                },
+                {
+                    "title": "Comprobar los datos mínimos",
+                    "actor": "eco_captacion",
+                    "action": "Verifique nombre, identificador fiscal, correo, teléfono y servicio principal. Si falta algo, no marque «Ganado» todavía.",
+                    "done_when": "Los datos mínimos están completos.",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                },
+                {
+                    "title": "Marcar la oportunidad como «Ganado»",
+                    "actor": "eco_captacion",
+                    "action": "Solo captación cierra oportunidades. Mueva la oportunidad a «Ganado» en el embudo «Gestoría · Clientes».",
+                    "done_when": "La oportunidad está en «Ganado».",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                },
+                {
+                    "title": "Emitir el evento opportunity.accepted",
+                    "actor": null,
+                    "actor_label": "Automático (GHL)",
+                    "action": "El flujo de «Ganado» envía el evento opportunity.accepted, firmado con HMAC e idempotente, al receptor del alta administrativa. Lleva solo identificadores opacos, sin datos personales innecesarios.",
+                    "done_when": "El receptor responde 2xx (un duplicado también se absorbe con 2xx).",
+                    "deadline": "Inmediato",
+                    "work_link": null
+                },
+                {
+                    "title": "Crear la prealta",
+                    "actor": null,
+                    "actor_label": "Automático (receptor del evento)",
+                    "action": "El receptor crea la ficha con un identificador técnico propio, estado «Prealta», y guarda el vínculo con el contacto y la oportunidad de GHL. No envía invitación al portal ni da de alta en facturación.",
+                    "done_when": "Existe una sola ficha por cliente en esa empresa y está vinculada a GHL.",
+                    "deadline": "Inmediato",
+                    "work_link": null
+                },
+                {
+                    "title": "Revisar la prealta",
+                    "actor": "eco_gestoria",
+                    "action": "Compruebe que no hay duplicados dentro de la empresa (misma terna de identificación) y que los datos están completos para preparar el contrato.",
+                    "done_when": "La prealta está revisada y se decide si falta información.",
+                    "deadline": "1 día laborable",
+                    "work_link": null,
+                    "decision": 1
+                },
+                {
+                    "title": "Pedir los datos que faltan",
+                    "actor": "eco_gestoria",
+                    "action": "Pase la ficha a «Pendiente de datos» y solicite al cliente lo que falte por el canal habitual de Gestoría. Cuando llegue, vuelva a la revisión.",
+                    "done_when": "Los datos llegan y la ficha vuelve a «Prealta» completa.",
+                    "deadline": "3 días laborables (propuesto)",
+                    "work_link": null
+                },
+                {
+                    "title": "Entregar al traspaso",
+                    "actor": "eco_gestoria",
+                    "action": "Con la prealta completa, continúe con ECO-04 (traspaso).",
+                    "done_when": "El traspaso está iniciado.",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                }
+            ],
+            "decisions": [
+                {
+                    "question": "¿La prealta tiene todos los datos para preparar el contrato?",
+                    "decider": "eco_gestoria",
+                    "options": [
+                        {
+                            "label": "Sí",
+                            "goto": "step:8",
+                            "note": null
+                        },
+                        {
+                            "label": "No",
+                            "goto": "step:7",
+                            "note": "Estado «Pendiente de datos»."
+                        }
+                    ]
+                }
+            ],
+            "exceptions": [
+                {
+                    "case": "Evento duplicado o reenviado",
+                    "handling": "Misma clave de idempotencia: se responde 2xx sin reprocesar. Misma clave con contenido distinto es un error 409 y se avisa.",
+                    "escalate_to": null
+                },
+                {
+                    "case": "Evento recibido fuera de orden",
+                    "handling": "Se acepta y se ignora si su transición es anterior a la ya aplicada.",
+                    "escalate_to": null
+                },
+                {
+                    "case": "«Ganado» marcado por error",
+                    "handling": "Reabra la oportunidad en GHL y anule la prealta con motivo; no se borra la ficha.",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "El mismo cliente real contrata a otro despacho",
+                    "handling": "Son dos clientes independientes: no se buscan ni se enlazan fichas entre empresas.",
+                    "escalate_to": null
+                }
+            ],
+            "escalation": "Fallo de entrega del evento tras los reintentos: cola de fallidos y reproceso manual auditado por la dirección o la persona de sistemas.",
+            "tools": [
+                {
+                    "type": "externa",
+                    "name": "GoHighLevel · oportunidad «Ganado» (flujo con webhook)",
+                    "url": null,
+                    "note": "Flujo de «Ganado» de gestoría: NO VERIFICADO."
+                },
+                {
+                    "type": "liberu",
+                    "name": "Propietarios pendientes (equivalente inmobiliario)",
+                    "url": "/admin/{tenant}/propietarios-pendientes",
+                    "note": "Solo existe para propietarios: POST /api/v1/ghl/oportunidad-ganada crea propietario, inmueble en borrador, encargo y tarea. No es la prealta de gestoría."
+                },
+                {
+                    "type": "documento",
+                    "name": "CONTRATO-EVENTOS §1 (opportunity.accepted) e IDENTIDAD-CLIENTE",
+                    "url": null,
+                    "note": "Propuesta documental, no desplegada."
+                }
+            ],
+            "evidences": "Evento con su identificador e idempotency_key; ficha con el vínculo a GHL y su estado.",
+            "deadlines": "Marcar «Ganado» y emitir el evento el mismo día; revisar la prealta en 1 día laborable.",
+            "kpis": [
+                {
+                    "name": "Prealtas duplicadas",
+                    "target": "0",
+                    "frequency": "mensual",
+                    "source": "Ficha de cliente"
+                },
+                {
+                    "name": "Eventos en cola de fallidos",
+                    "target": "0 sin resolver",
+                    "frequency": "semanal",
+                    "source": "Panel de integraciones"
+                }
+            ],
+            "related": [
+                {
+                    "code": "ECO-02",
+                    "relation": "anterior"
+                },
+                {
+                    "code": "ECO-04",
+                    "relation": "siguiente"
+                }
+            ],
+            "automatizaciones": "GHL emite opportunity.accepted al marcar «Ganado». El receptor aplica idempotencia y monotonía por entidad, crea la ficha con identificador técnico y estado «Prealta», y vincula los identificadores de GHL. No se envía invitación al portal ni se da de alta en facturación en esta fase.",
+            "estado": "NO IMPLEMENTADO: opportunity.accepted no existe en el código ni como emisor ni como receptor (contrato PROPUESTA, no desplegado), y el estado «Prealta» tampoco. En Liberu solo existe el alta de propietarios inmobiliarios desde «Ganada». El receptor de gestoría (SaaS Gestoría, Liberu o ambos) está sin decidir.",
+            "diagram_mermaid": "flowchart TD\n  A[Cliente acepta la propuesta] --> B[Comprobar datos minimos]\n  B --> C[Marcar Ganado en GHL]\n  C --> D[GHL emite opportunity.accepted]\n  D --> E[Crear prealta con identificador tecnico]\n  E --> F{Datos completos para el contrato?}\n  F -->|No| G[Pendiente de datos y pedir lo que falta]\n  G --> F\n  F -->|Si| H[Pasar a ECO-04 Traspaso]",
+            "keywords": [
+                "ganado",
+                "aceptación comercial",
+                "prealta",
+                "opportunity.accepted",
+                "evento",
+                "idempotencia",
+                "GHL"
+            ]
+        },
+        {
+            "code": "ECO-04",
+            "title": "Traspaso: de GHL a Gestoría/Liberu y a Tarmio",
+            "category": "operativo",
+            "business_line": "gestoria",
+            "summary": "Cómo pasa el cliente del equipo comercial al equipo que lo atenderá: responsable asignado, tarea y expediente en Tarmio, y comercial desactivado. Borrador.",
+            "objective": "Que el cliente tenga un responsable, un expediente y una tarea de arranque, y que el comercial deje de escribirle.",
+            "expected_result": "Ficha vinculada a GHL con responsable, tarea de alta en Tarmio y expediente abierto; comunicaciones comerciales detenidas.",
+            "trigger": "Prealta completa (ECO-03).",
+            "requirements": "Usuario de integración de Tarmio configurado (ver «Conectar Liberu con TARMIO»).",
+            "required_data": "Identificador técnico del cliente, servicios aceptados, responsable.",
+            "positions": [
+                "eco_gestoria",
+                "eco_direccion",
+                "eco_captacion"
+            ],
+            "steps": [
+                {
+                    "title": "Vincular los identificadores",
+                    "actor": "eco_gestoria",
+                    "action": "Compruebe que la ficha guarda los identificadores de GHL (contacto y oportunidad) y el identificador técnico del cliente. Los identificadores externos son datos de integración, nunca claves de autorización.",
+                    "done_when": "El vínculo está guardado y se consulta siempre acotado por empresa.",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                },
+                {
+                    "title": "Asignar el responsable",
+                    "actor": "eco_direccion",
+                    "action": "Asigne al cliente la persona responsable de su gestión y, si procede, un suplente.",
+                    "done_when": "La ficha tiene responsable.",
+                    "deadline": "1 día laborable",
+                    "work_link": null
+                },
+                {
+                    "title": "Crear la tarea de arranque en Tarmio",
+                    "actor": "eco_gestoria",
+                    "action": "Cree en Tarmio la tarea de alta del cliente, con responsable, vencimiento y enlace a la ficha. Una sola tarea por registro y tipo; si cambia la fecha o el responsable, se actualiza esa misma tarea.",
+                    "done_when": "La tarea existe en Tarmio y enlaza con la ficha.",
+                    "deadline": "1 día laborable",
+                    "work_link": null
+                },
+                {
+                    "title": "Abrir el expediente en Tarmio",
+                    "actor": "eco_gestoria",
+                    "action": "Abra el expediente del cliente en Tarmio, que es la fuente de verdad de los expedientes. Anote en la ficha su referencia.",
+                    "done_when": "Expediente abierto y su referencia anotada.",
+                    "deadline": "1 día laborable",
+                    "work_link": null
+                },
+                {
+                    "title": "Detener lo comercial",
+                    "actor": "eco_captacion",
+                    "action": "Marque en GHL que el contacto ya es cliente para que no reciba nutrición ni propuestas. Deje una nota final de traspaso.",
+                    "done_when": "El contacto ya no recibe comunicación comercial y la nota consta.",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                }
+            ],
+            "decisions": [],
+            "no_decisions": true,
+            "exceptions": [
+                {
+                    "case": "Tarmio no está conectado (modo simulado)",
+                    "handling": "Con TARMIO_DRIVER=simulado las tareas quedan registradas en Liberu con identificador provisional y se crean de verdad al activar el modo http. Mientras tanto, créelas a mano.",
+                    "escalate_to": "Persona de sistemas"
+                },
+                {
+                    "case": "La persona responsable no tiene usuario en Tarmio",
+                    "handling": "Pida el alta del usuario en Tarmio antes de asignarle la tarea.",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "El cliente ya existía en Tarmio",
+                    "handling": "No duplique: reutilice el expediente y enlácelo con la ficha.",
+                    "escalate_to": null
+                }
+            ],
+            "escalation": "Si pasan 2 días laborables sin responsable o sin expediente, avisar a la dirección del despacho.",
+            "tools": [
+                {
+                    "type": "externa",
+                    "name": "Tarmio (tareas y expedientes)",
+                    "url": null,
+                    "note": "Liberu solo escribe tareas en Tarmio: no lee su estado ni recibe eventos suyos."
+                },
+                {
+                    "type": "externa",
+                    "name": "GoHighLevel · contacto y oportunidad",
+                    "url": null,
+                    "note": "El mecanismo para marcar «cliente» en gestoría: NO VERIFICADO (en la captación de propietarios se usa una etiqueta)."
+                },
+                {
+                    "type": "documento",
+                    "name": "IDENTIDAD-CLIENTE (identificadores por sistema) y docs/clarto/tarmio.md",
+                    "url": null,
+                    "note": null
+                }
+            ],
+            "evidences": "Tarea y expediente en Tarmio con referencia; responsable en la ficha; nota de traspaso en GHL.",
+            "deadlines": "Responsable, tarea y expediente: 1 día laborable desde la prealta completa.",
+            "kpis": [
+                {
+                    "name": "Tiempo de traspaso (prealta a expediente abierto)",
+                    "target": "≤ 2 días laborables",
+                    "frequency": "mensual",
+                    "source": "Tarmio"
+                },
+                {
+                    "name": "Clientes sin responsable",
+                    "target": "0",
+                    "frequency": "semanal",
+                    "source": "Ficha de cliente"
+                }
+            ],
+            "related": [
+                {
+                    "code": "ECO-03",
+                    "relation": "anterior"
+                },
+                {
+                    "code": "ECO-05",
+                    "relation": "siguiente"
+                }
+            ],
+            "automatizaciones": "Liberu crea y actualiza en Tarmio una sola tarea por registro de origen y tipo de acción, con reintentos, sin duplicar. GHL deja de enviar comunicación comercial cuando el contacto se marca como cliente.",
+            "estado": "Parcial. Liberu tiene la tarea de Tarmio para los tipos que conoce (alta de propietario, firma, entrada, salida, avería, albarán, revisión de proceso), pero NO existe un tipo «alta de cliente de gestoría»; los eventos de expediente de Tarmio (legal_case.*) son una propuesta no implementada y los envíos reales a Tarmio están desactivados por defecto.",
+            "diagram_mermaid": "flowchart TD\n  A[Prealta completa] --> B[Vincular identificadores de GHL]\n  B --> C[Asignar responsable]\n  C --> D[Crear tarea de arranque en Tarmio]\n  D --> E[Abrir expediente en Tarmio]\n  E --> F[Marcar cliente en GHL y detener lo comercial]\n  F --> G[Pasar a ECO-05 Contrato]",
+            "keywords": [
+                "traspaso",
+                "Tarmio",
+                "expediente",
+                "responsable",
+                "GHL",
+                "tarea de arranque"
+            ]
+        },
+        {
+            "code": "ECO-05",
+            "title": "Contrato de gestoría: preparación y revisión",
+            "category": "administrativo",
+            "business_line": "gestoria",
+            "summary": "Preparar el contrato de gestoría y el mandato SEPA con los datos de la ficha y revisarlo antes de enviarlo a firma. Borrador.",
+            "objective": "Que el contrato enviado a firma sea el correcto para los servicios contratados, esté revisado y no contenga textos obsoletos.",
+            "expected_result": "Contrato aprobado internamente, en estado «Contrato en preparación», listo para enviarse (ECO-06).",
+            "trigger": "Traspaso completado (ECO-04).",
+            "requirements": "Plantilla de contrato revisada legalmente. Los datos del prestador y el identificador de acreedor SEPA confirmados.",
+            "required_data": "Servicios contratados, datos del cliente y del representante, IBAN y tipo de mandato SEPA.",
+            "positions": [
+                "eco_gestoria",
+                "eco_direccion"
+            ],
+            "steps": [
+                {
+                    "title": "Elegir la plantilla",
+                    "actor": "eco_gestoria",
+                    "action": "Elija la versión del contrato según el servicio principal (autónomo o empresa) y los complementos contratados. Use solo plantillas revisadas y activas.",
+                    "done_when": "Plantilla elegida y vigente.",
+                    "deadline": "1 día laborable",
+                    "work_link": {
+                        "label": "Ir a Formularios",
+                        "url": "/admin/{tenant}/formularios"
+                    }
+                },
+                {
+                    "title": "Rellenar con los datos de la ficha",
+                    "actor": "eco_gestoria",
+                    "action": "Genere el documento con los datos de la ficha: cliente, servicios y precios, IBAN y mandato SEPA. El prestador es hoy la persona titular del despacho, por decisión del propietario (09/12/2026). Si falta un dato obligatorio, no se envía.",
+                    "done_when": "No quedan campos vacíos obligatorios.",
+                    "deadline": "1 día laborable",
+                    "work_link": null
+                },
+                {
+                    "title": "Revisar el documento",
+                    "actor": "eco_gestoria",
+                    "action": "Abra la vista previa y compruebe que es exactamente lo que se firmará: nombres, servicios, importes y cláusulas de privacidad vigentes.",
+                    "done_when": "Vista previa revisada sin errores.",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                },
+                {
+                    "title": "Aprobar el envío",
+                    "actor": "eco_direccion",
+                    "action": "La dirección aprueba el documento. El envío a firma lo decide siempre una persona; ninguna automatización lo aprueba.",
+                    "done_when": "Aprobación registrada.",
+                    "deadline": "1 día laborable",
+                    "work_link": null,
+                    "decision": 1
+                }
+            ],
+            "decisions": [
+                {
+                    "question": "¿El contrato es correcto y está aprobado?",
+                    "decider": "eco_direccion",
+                    "options": [
+                        {
+                            "label": "Sí",
+                            "goto": "end",
+                            "note": "Pasa a ECO-06: estado «Pendiente de firma» al enviarse."
+                        },
+                        {
+                            "label": "No",
+                            "goto": "step:2",
+                            "note": "Corregir los datos o la plantilla y volver a revisar."
+                        }
+                    ]
+                }
+            ],
+            "exceptions": [
+                {
+                    "case": "Falta el identificador de acreedor SEPA",
+                    "handling": "No se envía el mandato. Se queda en «Contrato en preparación» hasta confirmarlo con el banco.",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "El cliente quiere cambiar una cláusula",
+                    "handling": "No se modifica la plantilla por cliente: lo decide la dirección con su asesor.",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "El cliente es una sociedad",
+                    "handling": "Debe firmar su representante con poder vigente; se registra en qué calidad firma.",
+                    "escalate_to": null
+                }
+            ],
+            "escalation": "Dudas legales sobre cláusulas, privacidad o mandato SEPA: la dirección las consulta con su asesor (este proceso no es asesoramiento jurídico).",
+            "tools": [
+                {
+                    "type": "liberu",
+                    "name": "Formularios (plantillas de documentos)",
+                    "url": "/admin/{tenant}/formularios",
+                    "note": "En Liberu solo hay una plantilla ficticia de prueba y el acuerdo de colaboración inmobiliaria; no hay contrato de gestoría."
+                },
+                {
+                    "type": "externa",
+                    "name": "SaaS Gestoría · generación del contrato",
+                    "url": null,
+                    "note": "El contrato y el mandato SEPA se generan y firman desde el SaaS de Gestoría, no desde GHL."
+                },
+                {
+                    "type": "documento",
+                    "name": "FORMULARIO-ALTA-CLARTO-GHL.md · bloque 5",
+                    "url": null,
+                    "note": "No copiar cláusulas de la aplicación de referencia: citan normativa de protección de datos derogada."
+                }
+            ],
+            "evidences": "Documento generado con su versión y huella, y la aprobación registrada.",
+            "deadlines": "Preparación y aprobación en 2 días laborables desde el traspaso (propuesto).",
+            "kpis": [
+                {
+                    "name": "Contratos devueltos por error de datos",
+                    "target": "< 5 %",
+                    "frequency": "trimestral",
+                    "source": "Firmas"
+                },
+                {
+                    "name": "Tiempo de preparación",
+                    "target": "≤ 2 días laborables",
+                    "frequency": "mensual",
+                    "source": "Firmas"
+                }
+            ],
+            "related": [
+                {
+                    "code": "ECO-04",
+                    "relation": "anterior"
+                },
+                {
+                    "code": "ECO-06",
+                    "relation": "siguiente"
+                }
+            ],
+            "automatizaciones": "El sistema rellena los campos del documento con los datos de la ficha, indica los que faltan, calcula la huella del documento y bloquea la versión de la plantilla al primer envío. No aprueba ni envía nada por sí solo.",
+            "estado": "Pendiente: no hay contrato de gestoría activo en Liberu (la única plantilla real es el acuerdo de colaboración); las plantillas definitivas, la revisión legal de privacidad y el identificador de acreedor SEPA están sin cerrar.",
+            "diagram_mermaid": "flowchart TD\n  A[Traspaso completado] --> B[Elegir plantilla segun servicios]\n  B --> C[Rellenar con los datos de la ficha]\n  C --> D[Revisar la vista previa]\n  D --> E{Correcto y aprobado?}\n  E -->|No| C\n  E -->|Si| F[Contrato en preparacion listo]\n  F --> G[Pasar a ECO-06 Firma]",
+            "keywords": [
+                "contrato",
+                "gestoría",
+                "mandato SEPA",
+                "plantilla",
+                "revisión",
+                "aprobación"
+            ]
+        },
+        {
+            "code": "ECO-06",
+            "title": "Firma con DocuSeal: envío, firmantes y verificación",
+            "category": "administrativo",
+            "business_line": "gestoria",
+            "summary": "Enviar el contrato a firma, seguir quién ha firmado, verificar la firma parcial o completa con el proveedor y custodiar el PDF firmado. Borrador.",
+            "objective": "Que el contrato quede firmado por todas las partes, con prueba verificable y copia custodiada, sin fiarse de un aviso sin comprobar.",
+            "expected_result": "Solicitud «Completada» conciliada con DocuSeal, PDF firmado y registro de auditoría guardados con su huella.",
+            "trigger": "Contrato aprobado (ECO-05).",
+            "requirements": "Cuenta de DocuSeal de CLARTO activa y webhook configurado.",
+            "required_data": "Documento aprobado, firmantes con su rol y orden de firma, medio de contacto de cada firmante.",
+            "positions": [
+                "eco_gestoria"
+            ],
+            "steps": [
+                {
+                    "title": "Preparar la solicitud de firma",
+                    "actor": "eco_gestoria",
+                    "action": "Indique el documento y los firmantes con su rol y orden. Si el cliente es una sociedad, firma su representante con poder vigente. Comprobar que cada firmante tiene su casilla de firma en el documento.",
+                    "done_when": "Solicitud preparada y sin faltantes.",
+                    "deadline": "El mismo día",
+                    "work_link": {
+                        "label": "Ir a Enviar a firma",
+                        "url": "/admin/{tenant}/enviar-a-firma"
+                    }
+                },
+                {
+                    "title": "Enviar a firma",
+                    "actor": "eco_gestoria",
+                    "action": "Tras la vista previa, envíe. DocuSeal manda el aviso de firma con su correo (emisor único del aviso; Gestoría no envía otro). Al enviar, el contrato pasa a «Pendiente de firma».",
+                    "done_when": "La solicitud está en estado «Enviada».",
+                    "deadline": "Tras la aprobación",
+                    "work_link": null
+                },
+                {
+                    "title": "Seguir la firma parcial",
+                    "actor": "eco_gestoria",
+                    "action": "Mientras falten firmas, la solicitud está «En curso». Mire en la lista quién falta y desde cuándo (en rojo pasados 3 días). Reenvíe el recordatorio; si el SMS con código no llega, reenvíe sin el código por SMS.",
+                    "done_when": "Se sabe quién falta y se ha recordado.",
+                    "deadline": "Cada 2 días laborables mientras falte",
+                    "work_link": {
+                        "label": "Ir a Firmas",
+                        "url": "/admin/{tenant}/firmas"
+                    }
+                },
+                {
+                    "title": "Verificar con el proveedor",
+                    "actor": "eco_gestoria",
+                    "action": "El aviso del proveedor es solo un aviso. Pulse «Comprobar estado» para traer el estado real de DocuSeal. Solo si todos firmaron queda «Completada».",
+                    "done_when": "Estado conciliado con el proveedor.",
+                    "deadline": "Al recibir el aviso",
+                    "work_link": null,
+                    "decision": 1
+                },
+                {
+                    "title": "Custodiar el PDF firmado",
+                    "actor": "eco_gestoria",
+                    "action": "Compruebe que se han guardado el PDF firmado y el registro de auditoría con su huella SHA-256 en el almacén privado, y descárguelos para la ficha.",
+                    "done_when": "PDF firmado y auditoría guardados y con huella.",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                },
+                {
+                    "title": "Enviar copia al cliente",
+                    "actor": "eco_gestoria",
+                    "action": "Envíe al cliente el documento firmado como Gestoría (emisor de la copia) y anote el envío en su ficha.",
+                    "done_when": "El cliente tiene la copia firmada.",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                }
+            ],
+            "decisions": [
+                {
+                    "question": "¿Han firmado todos los firmantes (verificado con el proveedor)?",
+                    "decider": "eco_gestoria",
+                    "options": [
+                        {
+                            "label": "Sí",
+                            "goto": "step:5",
+                            "note": "Estado «Contrato firmado»."
+                        },
+                        {
+                            "label": "Falta alguien",
+                            "goto": "step:3",
+                            "note": "Seguir y recordar."
+                        },
+                        {
+                            "label": "Alguien rechazó",
+                            "goto": "end",
+                            "note": "Se guarda el motivo y se aplica la excepción de rechazo; si caduca, ECO-12."
+                        }
+                    ]
+                }
+            ],
+            "exceptions": [
+                {
+                    "case": "Un firmante rechaza",
+                    "handling": "Quede el motivo registrado, hable con el cliente y, si procede, prepare un documento corregido enlazado al envío anterior (ECO-05).",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "El correo rebota o el SMS no llega",
+                    "handling": "DocuSeal no avisa de rebotes ni de SMS fallidos: la conciliación automática repasa las solicitudes abiertas cada 15 minutos; envíe el enlace por otro medio si es necesario (el enlace es personal).",
+                    "escalate_to": null
+                },
+                {
+                    "case": "Se pierde el aviso del proveedor",
+                    "handling": "Pulse «Comprobar estado» o espere la conciliación automática.",
+                    "escalate_to": null
+                },
+                {
+                    "case": "El firmante no tiene poder vigente o no es quien debe firmar",
+                    "handling": "No se formaliza. Se anula el envío y se repite con el firmante correcto.",
+                    "escalate_to": "Dirección del despacho"
+                }
+            ],
+            "escalation": "Una firma pendiente más de 3 días se avisa al responsable; más de 7, a la dirección.",
+            "tools": [
+                {
+                    "type": "liberu",
+                    "name": "Firmas (lista y detalle)",
+                    "url": "/admin/{tenant}/firmas",
+                    "note": "Estados: enviada, en curso, completada, rechazada, caducada, anulada, error."
+                },
+                {
+                    "type": "liberu",
+                    "name": "Enviar a firma",
+                    "url": "/admin/{tenant}/enviar-a-firma",
+                    "note": null
+                },
+                {
+                    "type": "externa",
+                    "name": "DocuSeal (cuenta CLARTO)",
+                    "url": null,
+                    "note": "Webhook con firma HMAC; el evento solo avisa y el estado se concilia con una consulta autenticada."
+                }
+            ],
+            "evidences": "PDF firmado y registro de auditoría con SHA-256; historial de eventos de la solicitud.",
+            "deadlines": "Recordatorio a los 2 días; aviso interno a los 3 y 7 días sin completar.",
+            "kpis": [
+                {
+                    "name": "Tiempo de envío a completada",
+                    "target": "≤ 5 días laborables",
+                    "frequency": "mensual",
+                    "source": "Firmas"
+                },
+                {
+                    "name": "Firmas rechazadas o caducadas",
+                    "target": "< 10 %",
+                    "frequency": "trimestral",
+                    "source": "Firmas"
+                }
+            ],
+            "related": [
+                {
+                    "code": "ECO-05",
+                    "relation": "anterior"
+                },
+                {
+                    "code": "ECO-07",
+                    "relation": "siguiente"
+                },
+                {
+                    "code": "ECO-12",
+                    "relation": "relacionado"
+                }
+            ],
+            "automatizaciones": "DocuSeal envía el aviso de firma y los recordatorios (a los 2 y 5 días por defecto) y avisa de visto, empezado, firmado, rechazado, completado, caducado y archivado. El panel concilia por GET con el proveedor, repasa cada 15 minutos las solicitudes abiertas, descarga el PDF firmado y la auditoría con su huella y avisa de rechazo, caducidad o error. El evento contract.signed solo debe emitirse tras conciliar.",
+            "estado": "Parcial. Liberu tiene el flujo de firma completo, pero con envíos reales desactivados por defecto (modo simulado) y sin contrato de gestoría real; la firma de gestoría se gestiona desde el SaaS Gestoría, con DocuSeal en pruebas (producción: NO VERIFICADO). Los eventos contract.* son una propuesta no implementada.",
+            "diagram_mermaid": "flowchart TD\n  A[Contrato aprobado] --> B[Preparar firmantes y orden]\n  B --> C[Enviar y estado Pendiente de firma]\n  C --> D[DocuSeal avisa al firmante]\n  D --> E[Comprobar estado con el proveedor]\n  E --> F{Todos firmaron?}\n  F -->|Falta alguien| G[Recordar y esperar]\n  G --> E\n  F -->|Rechazo| H[Registrar motivo y corregir]\n  F -->|Si| I[Guardar PDF firmado y auditoria]\n  I --> J[Copia al cliente]\n  J --> K[Pasar a ECO-07 Formalizacion]",
+            "keywords": [
+                "DocuSeal",
+                "firma",
+                "firmantes",
+                "verificación",
+                "firma parcial",
+                "PDF firmado",
+                "auditoría",
+                "webhook"
+            ]
+        },
+        {
+            "code": "ECO-07",
+            "title": "Formalización de la contratación",
+            "category": "administrativo",
+            "business_line": "gestoria",
+            "summary": "Dar por formalizada la contratación cuando el contrato está firmado y completo, y dejarla lista para el inicio. Borrador.",
+            "objective": "Que solo se considere contratado lo que está firmado, completo y verificado, y que de ahí partan portal, facturación e inicio.",
+            "expected_result": "Contratación en estado «Contratación formalizada» y luego «Pendiente de inicio», con fecha de inicio acordada.",
+            "trigger": "Contrato firmado y conciliado con el proveedor (ECO-06).",
+            "requirements": "PDF firmado y auditoría custodiados.",
+            "required_data": "Contrato firmado, mandato SEPA firmado, IBAN, fecha de inicio acordada.",
+            "positions": [
+                "eco_gestoria",
+                "eco_direccion"
+            ],
+            "steps": [
+                {
+                    "title": "Verificar el contrato firmado",
+                    "actor": "eco_gestoria",
+                    "action": "Compruebe que el PDF firmado coincide con la versión enviada (huella) y que firmaron todas las partes en su calidad correcta.",
+                    "done_when": "Documento verificado y completo.",
+                    "deadline": "El mismo día",
+                    "work_link": {
+                        "label": "Ir a Firmas",
+                        "url": "/admin/{tenant}/firmas"
+                    }
+                },
+                {
+                    "title": "Comprobar los requisitos de alta",
+                    "actor": "eco_gestoria",
+                    "action": "Confirme mandato SEPA firmado, IBAN válido, datos fiscales y la documentación de alta que exija el servicio contratado.",
+                    "done_when": "Requisitos de alta cumplidos o pendientes anotados.",
+                    "deadline": "1 día laborable",
+                    "work_link": null,
+                    "decision": 1
+                },
+                {
+                    "title": "Marcar «Contratación formalizada»",
+                    "actor": "eco_gestoria",
+                    "action": "Cambie el estado a «Contratación formalizada» y fije la fecha de inicio acordada con el cliente; el estado pasa a «Pendiente de inicio».",
+                    "done_when": "Estado actualizado y fecha de inicio registrada.",
+                    "deadline": "1 día laborable",
+                    "work_link": null
+                },
+                {
+                    "title": "Lanzar portal y facturación",
+                    "actor": "eco_gestoria",
+                    "action": "Con la contratación formalizada, inicie ECO-08: invitación al portal, alta en facturación y expediente al día en Tarmio.",
+                    "done_when": "ECO-08 iniciado.",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                }
+            ],
+            "decisions": [
+                {
+                    "question": "¿Se cumplen todos los requisitos de alta?",
+                    "decider": "eco_gestoria",
+                    "options": [
+                        {
+                            "label": "Sí",
+                            "goto": "step:3",
+                            "note": null
+                        },
+                        {
+                            "label": "No",
+                            "goto": "end",
+                            "note": "Queda «Contrato firmado» sin formalizar; se reclama lo que falta y no se da acceso ni se factura."
+                        }
+                    ]
+                }
+            ],
+            "exceptions": [
+                {
+                    "case": "El documento firmado no coincide con el enviado",
+                    "handling": "No se formaliza; se escala y se investiga antes de continuar.",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "Mandato SEPA sin firmar o IBAN inválido",
+                    "handling": "El contrato puede estar firmado pero no se inicia el cobro; se pide corrección al cliente.",
+                    "escalate_to": null
+                },
+                {
+                    "case": "Se firma pero el cliente ya desiste",
+                    "handling": "Aplicar ECO-11 antes de formalizar.",
+                    "escalate_to": null
+                }
+            ],
+            "escalation": "Discrepancias de firma o de requisitos: dirección del despacho en 1 día laborable.",
+            "tools": [
+                {
+                    "type": "liberu",
+                    "name": "Firmas",
+                    "url": "/admin/{tenant}/firmas",
+                    "note": "PDF firmado y registro de auditoría."
+                },
+                {
+                    "type": "externa",
+                    "name": "SaaS Gestoría · ficha de cliente y requisitos de alta",
+                    "url": null,
+                    "note": "Los requisitos de alta existen solo en el panel del SaaS: NO VERIFICADO el estado actual."
+                },
+                {
+                    "type": "externa",
+                    "name": "Tarmio (expediente)",
+                    "url": null,
+                    "note": null
+                }
+            ],
+            "evidences": "Contrato firmado verificado; estado cambiado con fecha y persona.",
+            "deadlines": "Formalizar en 1 día laborable desde la firma completa.",
+            "kpis": [
+                {
+                    "name": "Firmados sin formalizar",
+                    "target": "0 más de 2 días",
+                    "frequency": "semanal",
+                    "source": "Ficha de cliente"
+                },
+                {
+                    "name": "Formalizaciones revertidas",
+                    "target": "0",
+                    "frequency": "trimestral",
+                    "source": "Historial de estado"
+                }
+            ],
+            "related": [
+                {
+                    "code": "ECO-06",
+                    "relation": "anterior"
+                },
+                {
+                    "code": "ECO-08",
+                    "relation": "siguiente"
+                },
+                {
+                    "code": "ECO-11",
+                    "relation": "relacionado"
+                }
+            ],
+            "automatizaciones": "El evento contract.signed, emitido por Gestoría tras conciliar con el proveedor, es el disparador de portal y facturación. Las transiciones se aplican de forma monótona (un evento anterior al estado actual se ignora).",
+            "estado": "NO IMPLEMENTADO: los estados «Contratación formalizada» y «Pendiente de inicio» y la máquina de estados completa del contrato son una propuesta; hoy solo existen los estados de firma (enviada, en curso, completada, rechazada, caducada, anulada, error). El efecto de negocio de «completada» está pendiente de decisión del propietario.",
+            "diagram_mermaid": "flowchart TD\n  A[Contrato firmado y conciliado] --> B[Verificar documento y firmantes]\n  B --> C{Requisitos de alta completos?}\n  C -->|No| D[Reclamar lo que falta y no formalizar]\n  C -->|Si| E[Marcar Contratacion formalizada]\n  E --> F[Pendiente de inicio con fecha acordada]\n  F --> G[Pasar a ECO-08 Portal y facturacion]",
+            "keywords": [
+                "formalización",
+                "contratación formalizada",
+                "contrato firmado",
+                "pendiente de inicio",
+                "requisitos de alta"
+            ]
+        },
+        {
+            "code": "ECO-08",
+            "title": "Portal del cliente, Facturízate y Tarmio tras la firma",
+            "category": "administrativo",
+            "business_line": "gestoria",
+            "summary": "Qué se activa cuando la contratación está formalizada: invitación al portal, alta en Facturízate y expediente al día en Tarmio. Borrador; la integración con Facturízate está pendiente.",
+            "objective": "Dar acceso y facturación solo a quien ha firmado, una sola vez y sin duplicar altas.",
+            "expected_result": "Cliente con acceso al portal, alta en Facturízate hecha o encolada, y expediente de Tarmio actualizado.",
+            "trigger": "Contratación formalizada (ECO-07), que corresponde al evento contract.signed.",
+            "requirements": "Contrato firmado y verificado. Panel de control de Facturízate del grupo operativo.",
+            "required_data": "Identificador técnico del cliente, correo válido del cliente, datos mínimos de empresa para el alta en facturación.",
+            "positions": [
+                "eco_gestoria",
+                "eco_direccion"
+            ],
+            "steps": [
+                {
+                    "title": "Enviar la invitación al portal",
+                    "actor": "eco_gestoria",
+                    "action": "Envíe las claves o invitación de acceso al portal solo ahora, tras la firma, y no en el alta (requisito del propietario, 09/12/2026). El emisor es Gestoría.",
+                    "done_when": "El cliente recibe la invitación y puede entrar.",
+                    "deadline": "1 día laborable desde la formalización",
+                    "work_link": null
+                },
+                {
+                    "title": "Dar de alta en Facturízate",
+                    "actor": null,
+                    "actor_label": "Automático (acción provision) con revisión de Gestoría",
+                    "action": "El evento contract.signed debe disparar la acción de alta (provision) por la cola firmada del panel de control de Facturízate. Antes consulte si el NIF ya tiene instancia para no duplicarla: Facturízate no tiene API pública de alta ni idempotencia por NIF, así que la hace el sistema del despacho.",
+                    "done_when": "Instancia creada o localizada y vinculada al cliente.",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                },
+                {
+                    "title": "Actualizar el expediente en Tarmio",
+                    "actor": "eco_gestoria",
+                    "action": "Marque en Tarmio el expediente como contratado y cree las tareas de arranque que correspondan (ECO-09).",
+                    "done_when": "Expediente y tareas al día.",
+                    "deadline": "1 día laborable",
+                    "work_link": null
+                },
+                {
+                    "title": "Verificar los tres accesos",
+                    "actor": "eco_gestoria",
+                    "action": "Compruebe que el cliente entra en el portal, que su facturación existe y que su expediente está abierto. Anote cualquier fallo.",
+                    "done_when": "Los tres accesos verificados o la incidencia registrada.",
+                    "deadline": "2 días laborables",
+                    "work_link": null,
+                    "decision": 1
+                }
+            ],
+            "decisions": [
+                {
+                    "question": "¿Portal, facturación y expediente funcionan?",
+                    "decider": "eco_gestoria",
+                    "options": [
+                        {
+                            "label": "Sí",
+                            "goto": "end",
+                            "note": "Continúa ECO-09."
+                        },
+                        {
+                            "label": "No",
+                            "goto": "step:2",
+                            "note": "Reproceso manual y auditado desde la cola de fallidos."
+                        }
+                    ]
+                }
+            ],
+            "exceptions": [
+                {
+                    "case": "Falla el alta en Facturízate",
+                    "handling": "La cola reintenta con espera creciente; agotados los intentos pasa a la cola de fallidos y se reprocesa a mano con el mismo identificador, dejando constancia de quién y cuándo.",
+                    "escalate_to": "Persona de sistemas"
+                },
+                {
+                    "case": "El NIF ya tiene instancia en Facturízate",
+                    "handling": "No cree otra: vincule la existente tras comprobar que es el mismo cliente de esta empresa.",
+                    "escalate_to": null
+                },
+                {
+                    "case": "El correo del cliente es inválido",
+                    "handling": "No se envía invitación; se corrige el dato con el cliente antes.",
+                    "escalate_to": null
+                },
+                {
+                    "case": "Ya se envió la invitación en el alta",
+                    "handling": "Es la divergencia conocida del SaaS actual: se corrige en un cambio aparte; mientras tanto, anótelo.",
+                    "escalate_to": "Dirección del despacho"
+                }
+            ],
+            "escalation": "Un cliente firmado sin acceso o sin facturación tras 2 días laborables: dirección del despacho y persona de sistemas.",
+            "tools": [
+                {
+                    "type": "externa",
+                    "name": "Portal del cliente (SaaS Gestoría)",
+                    "url": null,
+                    "note": "La invitación hoy se envía al crear el cliente: divergencia a corregir."
+                },
+                {
+                    "type": "externa",
+                    "name": "Facturízate (panel de control del grupo)",
+                    "url": null,
+                    "note": "PENDIENTE de integrar con este flujo. No existe en este repositorio: la facturación de Liberu es Factúralo, solo para albaranes de propietarios y con envíos desactivados."
+                },
+                {
+                    "type": "externa",
+                    "name": "Tarmio",
+                    "url": null,
+                    "note": null
+                }
+            ],
+            "evidences": "Registro de invitación enviada, alta de Facturízate vinculada y expediente actualizado.",
+            "deadlines": "Portal y facturación: 1 día laborable desde la formalización; verificación en 2.",
+            "kpis": [
+                {
+                    "name": "Clientes firmados sin portal o sin facturación a 2 días",
+                    "target": "0",
+                    "frequency": "semanal",
+                    "source": "Ficha de cliente"
+                },
+                {
+                    "name": "Altas duplicadas en facturación",
+                    "target": "0",
+                    "frequency": "trimestral",
+                    "source": "Facturízate"
+                }
+            ],
+            "related": [
+                {
+                    "code": "ECO-07",
+                    "relation": "anterior"
+                },
+                {
+                    "code": "ECO-09",
+                    "relation": "siguiente"
+                }
+            ],
+            "automatizaciones": "contract.signed dispara la acción de alta en Facturízate y la invitación al portal. La entrega es al menos una vez, idempotente, con reintentos, cola de fallidos por empresa y reproceso manual auditado; cada empresa activa la integración por separado.",
+            "estado": "PENDIENTE / NO IMPLEMENTADO: la integración con Facturízate no existe en Liberu; el flujo de eventos contract.* es una propuesta; la invitación al portal solo tras la firma es un requisito del propietario aún no aplicado en el SaaS actual.",
+            "diagram_mermaid": "flowchart TD\n  A[Contratacion formalizada] --> B[Invitacion al portal solo tras la firma]\n  A --> C[Alta en Facturizate sin duplicar]\n  A --> D[Expediente al dia en Tarmio]\n  B --> E{Los tres accesos funcionan?}\n  C --> E\n  D --> E\n  E -->|No| F[Reproceso manual y auditado]\n  F --> E\n  E -->|Si| G[Pasar a ECO-09 Inicio]",
+            "keywords": [
+                "portal",
+                "Facturízate",
+                "Tarmio",
+                "alta",
+                "provision",
+                "invitación",
+                "contract.signed",
+                "facturación"
+            ]
+        },
+        {
+            "code": "ECO-09",
+            "title": "Inicio del servicio de gestoría",
+            "category": "operativo",
+            "business_line": "gestoria",
+            "summary": "Del «Pendiente de inicio» al «Servicio activo»: bienvenida, documentación inicial, responsable y primeros vencimientos. Borrador.",
+            "objective": "Que el cliente sepa qué se hará y qué debe aportar, y que el servicio empiece con sus plazos controlados.",
+            "expected_result": "Servicio en estado «Servicio activo» con documentación inicial solicitada o recibida y primeros vencimientos registrados.",
+            "trigger": "Fecha de inicio acordada o contratación formalizada y accesos verificados (ECO-08).",
+            "requirements": "Portal y expediente operativos.",
+            "required_data": "Servicios contratados, fecha de inicio, lista de documentación inicial según servicio.",
+            "positions": [
+                "eco_gestoria"
+            ],
+            "steps": [
+                {
+                    "title": "Dar la bienvenida",
+                    "actor": "eco_gestoria",
+                    "action": "Contacte con el cliente: presente a su responsable, explique cómo se trabajará, el calendario y el canal para dudas.",
+                    "done_when": "El cliente ha recibido la bienvenida y sabe a quién dirigirse.",
+                    "deadline": "En la fecha de inicio",
+                    "work_link": null
+                },
+                {
+                    "title": "Pedir la documentación inicial",
+                    "actor": "eco_gestoria",
+                    "action": "Solicite los documentos del catálogo documental según los servicios contratados, con lista y fecha límite. El emisor de la solicitud es Gestoría.",
+                    "done_when": "Solicitud enviada con su lista.",
+                    "deadline": "El mismo día de la bienvenida",
+                    "work_link": null
+                },
+                {
+                    "title": "Registrar los primeros vencimientos",
+                    "actor": "eco_gestoria",
+                    "action": "Anote las primeras obligaciones y sus plazos. Los plazos legales no se calculan por defecto: los declara la plantilla y los valida la dirección o su asesor.",
+                    "done_when": "Vencimientos anotados en el expediente.",
+                    "deadline": "1 semana desde el inicio",
+                    "work_link": null
+                },
+                {
+                    "title": "Activar el servicio",
+                    "actor": "eco_gestoria",
+                    "action": "Con documentación recibida o su plazo en marcha, cambie el estado a «Servicio activo» (evento service.activated).",
+                    "done_when": "Estado «Servicio activo» con fecha.",
+                    "deadline": "En la fecha de inicio o cuando llegue lo imprescindible",
+                    "work_link": null
+                }
+            ],
+            "decisions": [],
+            "no_decisions": true,
+            "exceptions": [
+                {
+                    "case": "El cliente no aporta la documentación",
+                    "handling": "Recordatorio a los 3 días laborables y aviso al responsable; no se presentan trámites sin datos.",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "El cliente pide empezar antes de la fecha acordada",
+                    "handling": "Se valora con la dirección; no se activa un servicio sin contratación formalizada.",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "Un servicio no tiene especialidad habilitada",
+                    "handling": "No se activa ni se promete: la dirección decide (ver ECO-13).",
+                    "escalate_to": "Dirección del despacho"
+                }
+            ],
+            "escalation": "Servicio sin activar a los 5 días laborables de la fecha de inicio: dirección del despacho.",
+            "tools": [
+                {
+                    "type": "externa",
+                    "name": "SaaS Gestoría · expediente y solicitudes documentales",
+                    "url": null,
+                    "note": null
+                },
+                {
+                    "type": "externa",
+                    "name": "Tarmio",
+                    "url": null,
+                    "note": null
+                }
+            ],
+            "evidences": "Solicitud documental, estado «Servicio activo» y vencimientos registrados.",
+            "deadlines": "Bienvenida en la fecha de inicio; vencimientos en 1 semana.",
+            "kpis": [
+                {
+                    "name": "Días de «Pendiente de inicio» a «Servicio activo»",
+                    "target": "≤ 5 días laborables",
+                    "frequency": "mensual",
+                    "source": "Ficha de cliente"
+                },
+                {
+                    "name": "Clientes con documentación inicial completa a 15 días",
+                    "target": "≥ 90 %",
+                    "frequency": "trimestral",
+                    "source": "Expediente"
+                }
+            ],
+            "related": [
+                {
+                    "code": "ECO-08",
+                    "relation": "anterior"
+                },
+                {
+                    "code": "ECO-13",
+                    "relation": "relacionado"
+                },
+                {
+                    "code": "ECO-10",
+                    "relation": "siguiente"
+                }
+            ],
+            "automatizaciones": "Previsto: una plantilla de proceso por servicio que genere tareas, solicitudes documentales y recordatorios de plazo. Hoy no existe un motor de procesos ni un barredor de vencimientos; los plazos se controlan a mano.",
+            "estado": "NO IMPLEMENTADO: el evento service.activated y el estado «Servicio activo» son propuesta; no hay plantilla de proceso por servicio ni recordatorios automáticos de vencimiento.",
+            "diagram_mermaid": "flowchart TD\n  A[Pendiente de inicio] --> B[Bienvenida y presentar al responsable]\n  B --> C[Pedir documentacion inicial]\n  C --> D[Registrar primeros vencimientos]\n  D --> E[Activar el servicio]\n  E --> F[Servicio activo]\n  F --> G[Pasar a ECO-10 Postventa]",
+            "keywords": [
+                "inicio de servicio",
+                "bienvenida",
+                "documentación inicial",
+                "servicio activo",
+                "vencimientos"
+            ]
+        },
+        {
+            "code": "ECO-10",
+            "title": "Postventa y seguimiento del cliente de gestoría",
+            "category": "soporte",
+            "business_line": "gestoria",
+            "summary": "Atender consultas, cambios, quejas, suspensiones y bajas del cliente durante la vida del servicio. Borrador.",
+            "objective": "Que cada petición del cliente se registre, se clasifique y se resuelva en plazo, y que los cambios de contrato queden firmados.",
+            "expected_result": "Petición resuelta y respondida, o servicio suspendido o finalizado con todo cerrado.",
+            "trigger": "El cliente contacta, hay un cambio de datos o servicios, o el cliente pide la baja.",
+            "requirements": "Servicio activo.",
+            "required_data": "Cliente, petición, canal, fecha.",
+            "positions": [
+                "eco_gestoria",
+                "eco_direccion"
+            ],
+            "steps": [
+                {
+                    "title": "Registrar la petición",
+                    "actor": "eco_gestoria",
+                    "action": "Anote la petición, el canal por el que llegó (portal, correo, WhatsApp) y la fecha. Si es una queja, avise a la dirección.",
+                    "done_when": "Petición registrada en el expediente.",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                },
+                {
+                    "title": "Clasificarla",
+                    "actor": "eco_gestoria",
+                    "action": "Clasifique: consulta, cambio de datos, cambio de servicios, queja o baja.",
+                    "done_when": "Tipo asignado.",
+                    "deadline": "El mismo día",
+                    "work_link": null,
+                    "decision": 1
+                },
+                {
+                    "title": "Formalizar el cambio de contrato",
+                    "actor": "eco_gestoria",
+                    "action": "Si cambian los servicios o el precio, prepare el documento corregido y envíelo a firma enlazado al anterior (ECO-05 y ECO-06). Un cambio de IBAN requiere nuevo mandato SEPA.",
+                    "done_when": "Documento corregido firmado.",
+                    "deadline": "5 días laborables",
+                    "work_link": null
+                },
+                {
+                    "title": "Resolver y responder",
+                    "actor": "eco_gestoria",
+                    "action": "Resuelva la petición y responda al cliente por su canal, dejando constancia.",
+                    "done_when": "Respuesta enviada y petición cerrada.",
+                    "deadline": "Consulta: 2 días laborables (propuesto)",
+                    "work_link": null
+                },
+                {
+                    "title": "Tramitar una suspensión o baja",
+                    "actor": "eco_direccion",
+                    "action": "Con la baja confirmada por escrito, pase el servicio a «suspendido» o «finalizado» (service.terminated), retire el acceso al portal, dé de baja la facturación y cierre las tareas, conservando la documentación según la política.",
+                    "done_when": "Estado final, accesos cerrados y facturación dada de baja.",
+                    "deadline": "Según el contrato",
+                    "work_link": null
+                }
+            ],
+            "decisions": [
+                {
+                    "question": "¿Qué tipo de petición es?",
+                    "decider": "eco_gestoria",
+                    "options": [
+                        {
+                            "label": "Cambio de servicios o precio",
+                            "goto": "step:3",
+                            "note": null
+                        },
+                        {
+                            "label": "Consulta, cambio de datos o queja",
+                            "goto": "step:4",
+                            "note": null
+                        },
+                        {
+                            "label": "Baja o suspensión",
+                            "goto": "step:5",
+                            "note": "Si es dentro del plazo de desistimiento, ver ECO-11."
+                        }
+                    ]
+                }
+            ],
+            "exceptions": [
+                {
+                    "case": "Queja o reclamación",
+                    "handling": "Se informa a la dirección el mismo día y se responde por escrito.",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "Petición de un tercero que no es el cliente ni su representante",
+                    "handling": "No se facilita información: se comprueba antes la relación y el poder.",
+                    "escalate_to": null
+                },
+                {
+                    "case": "El cliente pide la baja con trámites pendientes",
+                    "handling": "Se informa de los plazos legales y se conservan los datos necesarios; valida la dirección.",
+                    "escalate_to": "Dirección del despacho"
+                }
+            ],
+            "escalation": "Quejas y reclamaciones: dirección del despacho; retrasos en una respuesta: avisar al responsable a las 48 horas.",
+            "tools": [
+                {
+                    "type": "liberu",
+                    "name": "Solicitud de mejoras (dudas y mejoras internas)",
+                    "url": "/admin/{tenant}/solicitud-mejoras",
+                    "note": "Para dudas sobre procedimientos, no para peticiones de cliente."
+                },
+                {
+                    "type": "externa",
+                    "name": "Portal del cliente y buzón (SaaS Gestoría)",
+                    "url": null,
+                    "note": null
+                },
+                {
+                    "type": "externa",
+                    "name": "Tarmio",
+                    "url": null,
+                    "note": null
+                }
+            ],
+            "evidences": "Petición, respuesta y, en su caso, documento corregido firmado.",
+            "deadlines": "Registro y clasificación el mismo día; respuesta a una consulta en 2 días laborables (propuesto).",
+            "kpis": [
+                {
+                    "name": "Tiempo de respuesta",
+                    "target": "≤ 2 días laborables",
+                    "frequency": "mensual",
+                    "source": "Expediente"
+                },
+                {
+                    "name": "Quejas por cada 100 clientes",
+                    "target": "A fijar",
+                    "frequency": "trimestral",
+                    "source": "Registro"
+                }
+            ],
+            "related": [
+                {
+                    "code": "ECO-09",
+                    "relation": "anterior"
+                },
+                {
+                    "code": "ECO-11",
+                    "relation": "relacionado"
+                }
+            ],
+            "automatizaciones": "Los avisos de estado de trámite, vencimientos y documentación los emite Gestoría; la baja de un contacto es global y se respeta en todos los canales. Previsto: recordatorios automáticos de vencimiento (hoy ausentes).",
+            "estado": "Parcial: los estados «suspendido» y «finalizado» y el evento service.terminated son propuesta; no hay recordatorios automáticos de vencimiento ni encuesta de satisfacción, y el portal no muestra la línea de tiempo del servicio.",
+            "diagram_mermaid": "flowchart TD\n  A[Peticion del cliente] --> B[Registrar y clasificar]\n  B --> C{Tipo de peticion?}\n  C -->|Cambio de servicios| D[Documento corregido y firma]\n  C -->|Consulta o queja| E[Resolver y responder]\n  C -->|Baja o suspension| F[Suspender o finalizar el servicio]\n  D --> E\n  F --> G[Cerrar acceso, facturacion y tareas]",
+            "keywords": [
+                "postventa",
+                "seguimiento",
+                "consulta",
+                "queja",
+                "baja",
+                "suspensión",
+                "cambio de servicios"
+            ]
+        },
+        {
+            "code": "ECO-11",
+            "title": "Desistimiento del cliente",
+            "category": "administrativo",
+            "business_line": "gestoria",
+            "summary": "Qué hacer cuando el cliente comunica que desiste tras contratar. Esqueleto operativo: el plazo y los efectos legales los valida el asesor. Borrador.",
+            "objective": "Atender un desistimiento de forma ordenada, con evidencia, sin dar de alta lo que no debe darse y sin cobros indebidos.",
+            "expected_result": "Contrato en estado «cancelada» con accesos, facturación y mandato SEPA cerrados y confirmación escrita al cliente, o desistimiento rechazado con motivo.",
+            "trigger": "El cliente comunica que no desea continuar con un contrato firmado y no iniciado, o recién iniciado.",
+            "requirements": "Criterio jurídico del despacho sobre plazos y efectos (pendiente).",
+            "required_data": "Fecha y canal de la comunicación, contrato afectado, situación de inicio del servicio.",
+            "positions": [
+                "eco_gestoria",
+                "eco_direccion"
+            ],
+            "steps": [
+                {
+                    "title": "Registrar la comunicación",
+                    "actor": "eco_gestoria",
+                    "action": "Anote fecha, canal y contenido literal de la comunicación y guarde la evidencia. Avise a la dirección el mismo día.",
+                    "done_when": "Comunicación registrada con su evidencia.",
+                    "deadline": "El mismo día",
+                    "work_link": null
+                },
+                {
+                    "title": "Comprobar si procede",
+                    "actor": "eco_direccion",
+                    "action": "Compruebe, con el criterio jurídico del despacho, si procede y en qué condiciones, según el tipo de cliente, la fecha de firma y si el servicio ya empezó. Este proceso no fija plazos: están pendientes de validar con el asesor.",
+                    "done_when": "Decisión tomada y anotada con su motivo.",
+                    "deadline": "1 día laborable",
+                    "work_link": null,
+                    "decision": 1
+                },
+                {
+                    "title": "Cancelar la contratación",
+                    "actor": "eco_gestoria",
+                    "action": "Pase el contrato a «cancelada» (contract.cancelled), retire el acceso al portal si se concedió, detenga el alta o dé de baja en facturación y cierre la tarea en Tarmio.",
+                    "done_when": "Contrato cancelado y accesos cerrados.",
+                    "deadline": "1 día laborable desde la decisión",
+                    "work_link": null
+                },
+                {
+                    "title": "Cerrar lo económico",
+                    "actor": "eco_gestoria",
+                    "action": "Revise cobros y mandato SEPA: no se presentan cobros posteriores y se devuelve lo que corresponda según la decisión.",
+                    "done_when": "Sin cobros pendientes y devoluciones, si las hay, hechas.",
+                    "deadline": "Según la decisión",
+                    "work_link": null
+                },
+                {
+                    "title": "Confirmar por escrito",
+                    "actor": "eco_gestoria",
+                    "action": "Comunique al cliente, por el canal de Gestoría, la decisión y su resultado. Si no procede, indique el motivo y ofrezca el cauce de baja ordinaria (ECO-10).",
+                    "done_when": "El cliente tiene la confirmación escrita.",
+                    "deadline": "2 días laborables",
+                    "work_link": null
+                }
+            ],
+            "decisions": [
+                {
+                    "question": "¿Procede el desistimiento?",
+                    "decider": "eco_direccion",
+                    "options": [
+                        {
+                            "label": "Sí",
+                            "goto": "step:3",
+                            "note": null
+                        },
+                        {
+                            "label": "No",
+                            "goto": "step:5",
+                            "note": "Se explica el motivo y se aplica la baja ordinaria (ECO-10)."
+                        }
+                    ]
+                }
+            ],
+            "exceptions": [
+                {
+                    "case": "El servicio ya había empezado",
+                    "handling": "Se valora con la dirección y su asesor la parte ya prestada; no se improvisa.",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "El cobro ya se presentó",
+                    "handling": "Se detiene lo pendiente y se tramita la devolución que decida la dirección.",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "Lo comunica un tercero",
+                    "handling": "No se actúa sin comprobar que es el cliente o su representante.",
+                    "escalate_to": null
+                }
+            ],
+            "escalation": "Todo desistimiento pasa por la dirección del despacho: no lo resuelve en solitario el equipo operativo.",
+            "tools": [
+                {
+                    "type": "externa",
+                    "name": "SaaS Gestoría · ficha y contrato",
+                    "url": null,
+                    "note": null
+                },
+                {
+                    "type": "externa",
+                    "name": "Facturízate",
+                    "url": null,
+                    "note": "Baja pendiente de integrar."
+                },
+                {
+                    "type": "liberu",
+                    "name": "Firmas (anular un envío abierto)",
+                    "url": "/admin/{tenant}/firmas",
+                    "note": "Un envío aún sin completar puede anularse desde el detalle."
+                }
+            ],
+            "evidences": "Comunicación original, decisión motivada y confirmación al cliente.",
+            "deadlines": "Registro el mismo día; decisión en 1 día laborable; confirmación en 2.",
+            "kpis": [
+                {
+                    "name": "Desistimientos por cada 100 contratos",
+                    "target": "A seguir",
+                    "frequency": "trimestral",
+                    "source": "Ficha de cliente"
+                },
+                {
+                    "name": "Desistimientos resueltos en plazo",
+                    "target": "100 %",
+                    "frequency": "trimestral",
+                    "source": "Ficha de cliente"
+                }
+            ],
+            "related": [
+                {
+                    "code": "ECO-07",
+                    "relation": "relacionado"
+                },
+                {
+                    "code": "ECO-10",
+                    "relation": "relacionado"
+                }
+            ],
+            "automatizaciones": "Al pasar a «cancelada» se emite contract.cancelled; los sistemas que lo reciben cierran sus registros. La baja de un contacto en comunicaciones es global.",
+            "estado": "PENDIENTE de validación jurídica (plazos, forma y efectos del desistimiento NO VERIFICADOS en este proceso). El estado «cancelada» y contract.cancelled son propuesta no implementada; la baja en Facturízate está pendiente.",
+            "diagram_mermaid": "flowchart TD\n  A[El cliente comunica que desiste] --> B[Registrar con evidencia y avisar a direccion]\n  B --> C{Procede segun criterio juridico?}\n  C -->|No| D[Explicar el motivo y baja ordinaria]\n  C -->|Si| E[Cancelar contrato y cerrar accesos]\n  E --> F[Revisar cobros y mandato SEPA]\n  F --> G[Confirmar por escrito al cliente]\n  D --> G",
+            "keywords": [
+                "desistimiento",
+                "cancelación",
+                "baja",
+                "mandato SEPA",
+                "contract.cancelled",
+                "devolución"
+            ]
+        },
+        {
+            "code": "ECO-12",
+            "title": "Caducidad de la firma y reenvío",
+            "category": "administrativo",
+            "business_line": "gestoria",
+            "summary": "Qué hacer cuando un contrato enviado a firma caduca o está a punto de caducar. Borrador.",
+            "objective": "Que ningún contrato quede en «Pendiente de firma» indefinidamente y que un reenvío no cree documentos duplicados.",
+            "expected_result": "Envío ampliado o reenviado y firmado, o contrato cancelado y oportunidad cerrada con motivo.",
+            "trigger": "Se acerca la fecha de caducidad de un envío sin completar, o DocuSeal lo marca caducado.",
+            "requirements": "Envío en estado «Enviada» o «En curso» con fecha de caducidad definida.",
+            "required_data": "Envío afectado, firmantes que faltan, fecha de caducidad.",
+            "positions": [
+                "eco_gestoria",
+                "eco_captacion"
+            ],
+            "steps": [
+                {
+                    "title": "Fijar la caducidad al enviar",
+                    "actor": "eco_gestoria",
+                    "action": "Al enviar a firma, fije una fecha de caducidad acorde a la política de la dirección. Por defecto los envíos no caducan, así que debe ponerse a propósito.",
+                    "done_when": "El envío tiene fecha de caducidad.",
+                    "deadline": "Al enviar",
+                    "work_link": {
+                        "label": "Ir a Enviar a firma",
+                        "url": "/admin/{tenant}/enviar-a-firma"
+                    }
+                },
+                {
+                    "title": "Avisar antes de caducar",
+                    "actor": null,
+                    "actor_label": "Automático (DocuSeal)",
+                    "action": "DocuSeal envía recordatorios a los firmantes pendientes. Gestoría revisa los envíos que caducan en los próximos días.",
+                    "done_when": "Los firmantes pendientes han sido recordados.",
+                    "deadline": "Antes de la caducidad",
+                    "work_link": {
+                        "label": "Ir a Firmas",
+                        "url": "/admin/{tenant}/firmas"
+                    }
+                },
+                {
+                    "title": "Recoger la caducidad",
+                    "actor": null,
+                    "actor_label": "Automático (panel)",
+                    "action": "DocuSeal marca el envío como caducado; el panel lo recoge por el aviso del proveedor o por la conciliación de cada 15 minutos, lo muestra como «Caducada» y avisa.",
+                    "done_when": "El envío figura «Caducada» y se ha avisado.",
+                    "deadline": "Como máximo 15 minutos tras el aviso",
+                    "work_link": null
+                },
+                {
+                    "title": "Decidir con el cliente",
+                    "actor": "eco_captacion",
+                    "action": "Contacte con el cliente y confirme si sigue interesado. Si no, cierre la oportunidad como «Perdido» con el motivo.",
+                    "done_when": "Decisión del cliente anotada.",
+                    "deadline": "2 días laborables",
+                    "work_link": null,
+                    "decision": 1
+                },
+                {
+                    "title": "Ampliar o reenviar",
+                    "actor": "eco_gestoria",
+                    "action": "Si aún no caducó, amplíe la fecha de caducidad desde el detalle del envío. Si ya caducó, cree un nuevo envío del documento corregido, enlazado al anterior, y siga ECO-06.",
+                    "done_when": "Nuevo plazo o nuevo envío en curso.",
+                    "deadline": "1 día laborable",
+                    "work_link": null
+                }
+            ],
+            "decisions": [
+                {
+                    "question": "¿El cliente sigue interesado?",
+                    "decider": "eco_captacion",
+                    "options": [
+                        {
+                            "label": "Sí",
+                            "goto": "step:5",
+                            "note": null
+                        },
+                        {
+                            "label": "No",
+                            "goto": "end",
+                            "note": "Contrato cancelado (contract.expired o contract.cancelled) y oportunidad en «Perdido» con motivo."
+                        }
+                    ]
+                }
+            ],
+            "exceptions": [
+                {
+                    "case": "El cliente firmó justo al caducar",
+                    "handling": "Prevalece el estado real del proveedor: concilie con «Comprobar estado» antes de actuar.",
+                    "escalate_to": null
+                },
+                {
+                    "case": "Caduca un envío al que faltaba solo la firma automática de CLARTO",
+                    "handling": "Firme desde el panel si aún no caducó, o reenvíe.",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "Hay firmas parciales en un envío caducado",
+                    "handling": "No se aprovechan: el contrato es válido solo con el documento completo; se reenvía íntegro.",
+                    "escalate_to": null
+                }
+            ],
+            "escalation": "Dos caducidades consecutivas del mismo contrato: dirección del despacho.",
+            "tools": [
+                {
+                    "type": "liberu",
+                    "name": "Firmas",
+                    "url": "/admin/{tenant}/firmas",
+                    "note": "«Fecha de caducidad»: fijar, ampliar o quitar. Pasada la fecha, queda «Caducada»."
+                },
+                {
+                    "type": "liberu",
+                    "name": "Enviar a firma",
+                    "url": "/admin/{tenant}/enviar-a-firma",
+                    "note": null
+                },
+                {
+                    "type": "externa",
+                    "name": "DocuSeal",
+                    "url": null,
+                    "note": null
+                }
+            ],
+            "evidences": "Envío caducado, aviso interno, decisión del cliente y nuevo envío enlazado.",
+            "deadlines": "Decisión con el cliente en 2 días laborables desde la caducidad; reenvío en 1.",
+            "kpis": [
+                {
+                    "name": "Envíos caducados",
+                    "target": "< 5 %",
+                    "frequency": "trimestral",
+                    "source": "Firmas"
+                },
+                {
+                    "name": "Tiempo de reenvío tras caducar",
+                    "target": "≤ 2 días laborables",
+                    "frequency": "mensual",
+                    "source": "Firmas"
+                }
+            ],
+            "related": [
+                {
+                    "code": "ECO-06",
+                    "relation": "relacionado"
+                }
+            ],
+            "automatizaciones": "DocuSeal marca caducado y emite el evento de caducidad; el panel lo recoge y avisa, y la conciliación periódica cubre avisos perdidos. Gestoría emitiría contract.expired tras conciliar.",
+            "estado": "Parcial: la caducidad y su aviso existen en Liberu para sus envíos, con envíos reales desactivados por defecto. El evento contract.expired y el reflejo del estado del contrato son propuesta.",
+            "diagram_mermaid": "flowchart TD\n  A[Envio pendiente de firma] --> B[Recordatorios de DocuSeal]\n  B --> C[Llega la caducidad]\n  C --> D[El panel lo marca Caducada y avisa]\n  D --> E{El cliente sigue interesado?}\n  E -->|No| F[Cancelar y cerrar la oportunidad con motivo]\n  E -->|Si| G[Ampliar plazo o reenviar enlazado al anterior]\n  G --> H[Volver a ECO-06]",
+            "keywords": [
+                "caducidad",
+                "firma caducada",
+                "reenvío",
+                "DocuSeal",
+                "pendiente de firma",
+                "recordatorio"
+            ]
+        },
+        {
+            "code": "ECO-13",
+            "title": "Distribución del trabajo por servicio contratado",
+            "category": "operativo",
+            "business_line": "gestoria",
+            "summary": "Cómo se reparte cada servicio contratado entre las especialidades del despacho y se convierte en tareas con responsable. Borrador; hoy es manual.",
+            "objective": "Que cada servicio contratado tenga una especialidad responsable, una tarea y un vencimiento, sin que nada quede sin dueño.",
+            "expected_result": "Una tarea o expediente por servicio, con responsable y plazo, y el cliente informado de quién le atiende.",
+            "trigger": "Servicio activo o contratación formalizada (ECO-07 y ECO-09).",
+            "requirements": "Catálogo de servicios y especialidades habilitadas.",
+            "required_data": "Servicios contratados (principal y complementos), especialidades disponibles, carga actual.",
+            "positions": [
+                "eco_direccion",
+                "eco_gestoria"
+            ],
+            "steps": [
+                {
+                    "title": "Listar los servicios contratados",
+                    "actor": "eco_gestoria",
+                    "action": "Anote el servicio principal (gestoría de autónomo, de autónomo pyme, de empresa o de empresa pyme) y los complementos: gestión laboral, alta o baja de empleados, asesoramiento jurídico, alta de autónomo o creación de sociedad y otros.",
+                    "done_when": "Lista de servicios completa.",
+                    "deadline": "El mismo día de la formalización",
+                    "work_link": null
+                },
+                {
+                    "title": "Asignar la especialidad",
+                    "actor": "eco_direccion",
+                    "action": "Asigne cada servicio a su especialidad (propuesta a validar): gestoría fiscal y contable, laboral, jurídica, y mercantil o extranjería solo si están habilitadas. Lo que no tenga especialidad habilitada se decide caso por caso.",
+                    "done_when": "Cada servicio tiene especialidad y responsable.",
+                    "deadline": "1 día laborable",
+                    "work_link": null,
+                    "decision": 1
+                },
+                {
+                    "title": "Crear las tareas",
+                    "actor": "eco_gestoria",
+                    "action": "Cree una tarea o expediente por servicio en Tarmio, con responsable, documentación necesaria y primer vencimiento.",
+                    "done_when": "Tareas creadas y con responsable.",
+                    "deadline": "1 día laborable",
+                    "work_link": null
+                },
+                {
+                    "title": "Informar al cliente",
+                    "actor": "eco_gestoria",
+                    "action": "Comunique al cliente quién le atiende en cada servicio y por qué canal.",
+                    "done_when": "Cliente informado.",
+                    "deadline": "2 días laborables",
+                    "work_link": null
+                },
+                {
+                    "title": "Revisar cargas",
+                    "actor": "eco_direccion",
+                    "action": "Cada semana, revise la distribución por persona y reasigne si hay sobrecarga o ausencias.",
+                    "done_when": "Reparto revisado.",
+                    "deadline": "Semanal",
+                    "work_link": null
+                }
+            ],
+            "decisions": [
+                {
+                    "question": "¿La especialidad del servicio está habilitada?",
+                    "decider": "eco_direccion",
+                    "options": [
+                        {
+                            "label": "Sí",
+                            "goto": "step:3",
+                            "note": null
+                        },
+                        {
+                            "label": "No (mercantil, extranjería, tráfico)",
+                            "goto": "end",
+                            "note": "No se promete ni se activa hasta que el propietario habilite la especialidad."
+                        }
+                    ]
+                }
+            ],
+            "exceptions": [
+                {
+                    "case": "Servicio fuera de catálogo",
+                    "handling": "La dirección decide si se acepta y cómo se factura; nunca se asigna por defecto.",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "La persona responsable está ausente",
+                    "handling": "Pasa al suplente indicado en la ficha.",
+                    "escalate_to": null
+                },
+                {
+                    "case": "Alta de autónomo o creación de sociedad incluidas con la gestoría",
+                    "handling": "Se registran como incluidas; sin gestoría contratada se pide presupuesto.",
+                    "escalate_to": null
+                }
+            ],
+            "escalation": "Servicio sin responsable a los 2 días laborables: dirección del despacho.",
+            "tools": [
+                {
+                    "type": "externa",
+                    "name": "Tarmio (tareas por servicio)",
+                    "url": null,
+                    "note": null
+                },
+                {
+                    "type": "externa",
+                    "name": "SaaS Gestoría · expediente",
+                    "url": null,
+                    "note": null
+                },
+                {
+                    "type": "documento",
+                    "name": "61-MOTOR-FLUJOS-DISENO §5 · plantillas por especialidad",
+                    "url": null,
+                    "note": "Propuesta: mercantil, extranjería y tráfico no están habilitadas; tráfico no existe en el sistema."
+                }
+            ],
+            "evidences": "Tareas por servicio con responsable y vencimiento.",
+            "deadlines": "Asignación en 1 día laborable; tareas en 1; aviso al cliente en 2.",
+            "kpis": [
+                {
+                    "name": "Servicios sin responsable",
+                    "target": "0",
+                    "frequency": "semanal",
+                    "source": "Tarmio"
+                },
+                {
+                    "name": "Carga por persona",
+                    "target": "Equilibrada",
+                    "frequency": "semanal",
+                    "source": "Tarmio"
+                }
+            ],
+            "related": [
+                {
+                    "code": "ECO-09",
+                    "relation": "relacionado"
+                },
+                {
+                    "code": "ECO-14",
+                    "relation": "relacionado"
+                }
+            ],
+            "automatizaciones": "Previsto: una plantilla de proceso por tipo de servicio que genere tareas, solicitudes documentales y recordatorios de plazo. Hoy no existe y todo se hace a mano.",
+            "estado": "NO IMPLEMENTADO: no hay motor de procesos ni plantilla por servicio (el tipo de servicio es un texto libre). El reparto de especialidades de este proceso es una propuesta a validar por el propietario.",
+            "diagram_mermaid": "flowchart TD\n  A[Servicios contratados] --> B[Asignar especialidad a cada servicio]\n  B --> C{Especialidad habilitada?}\n  C -->|No| D[Decide la direccion y no se promete]\n  C -->|Si| E[Crear tarea con responsable y vencimiento]\n  E --> F[Informar al cliente de quien le atiende]\n  F --> G[Revisar cargas cada semana]",
+            "keywords": [
+                "distribución",
+                "servicios",
+                "especialidad",
+                "tareas",
+                "responsable",
+                "carga de trabajo"
+            ]
+        },
+        {
+            "code": "ECO-14",
+            "title": "Agentes de IA por fase: reglas de uso y control",
+            "category": "soporte",
+            "business_line": "transversal",
+            "summary": "Dónde podría ayudar la IA en cada fase del ecosistema y con qué reglas: solo propone, una persona aprueba y no actúa sola. Borrador; no hay agentes de gestoría activos.",
+            "objective": "Fijar, antes de activar nada, qué puede proponer cada agente, con qué datos, quién aprueba y cómo se controlan coste y registro.",
+            "expected_result": "Catálogo de agentes por fase aprobado por la dirección; ninguno activo sin decisión expresa del propietario.",
+            "trigger": "Se plantea usar IA en una fase del ecosistema, o se revisa periódicamente el catálogo.",
+            "requirements": "Decisiones del propietario sobre activación de la IA y proveedor (pendientes).",
+            "required_data": "Fase, entradas permitidas, salida, aprobador, límite de coste.",
+            "positions": [
+                "eco_direccion"
+            ],
+            "steps": [
+                {
+                    "title": "Inventariar candidatos por fase",
+                    "actor": "eco_direccion",
+                    "action": "Para cada fase (ECO-01 a ECO-13) anote qué tarea repetitiva podría proponer una IA, con la tabla de este proceso como punto de partida.",
+                    "done_when": "Inventario revisado y priorizado.",
+                    "deadline": "Revisión trimestral",
+                    "work_link": null
+                },
+                {
+                    "title": "Definir entradas y salida",
+                    "actor": "eco_direccion",
+                    "action": "Para cada candidato fije qué datos recibe (enmascarados: nunca DNI, IBAN, correos ni teléfonos en claro), qué produce (solo una propuesta) y quién la aprueba.",
+                    "done_when": "Ficha del agente completa.",
+                    "deadline": "Antes de activar",
+                    "work_link": null
+                },
+                {
+                    "title": "Decidir la activación",
+                    "actor": "eco_direccion",
+                    "action": "El propietario decide cada activación. Nada se activa sin límite de coste, registro sin contenido y prueba con datos ficticios.",
+                    "done_when": "Decisión registrada.",
+                    "deadline": "Cada caso",
+                    "work_link": null,
+                    "decision": 1
+                },
+                {
+                    "title": "Revisar uso y errores",
+                    "actor": "eco_direccion",
+                    "action": "Revise cada trimestre el registro, el coste y los errores detectados por las personas que aprueban.",
+                    "done_when": "Revisión anotada.",
+                    "deadline": "Trimestral",
+                    "work_link": null
+                }
+            ],
+            "decisions": [
+                {
+                    "question": "¿Se activa el agente?",
+                    "decider": "eco_direccion",
+                    "options": [
+                        {
+                            "label": "Sí",
+                            "goto": "step:4",
+                            "note": "Con límite de coste, aprobador y datos enmascarados."
+                        },
+                        {
+                            "label": "No",
+                            "goto": "end",
+                            "note": "Queda como candidato."
+                        }
+                    ]
+                }
+            ],
+            "exceptions": [
+                {
+                    "case": "La propuesta de la IA contiene un dato erróneo o inventado",
+                    "handling": "La persona que aprueba la rechaza y lo anota; ninguna propuesta avanza un proceso por sí sola.",
+                    "escalate_to": null
+                },
+                {
+                    "case": "Un agente necesita datos personales sin enmascarar",
+                    "handling": "No se activa hasta decidirlo y documentarlo.",
+                    "escalate_to": "Dirección del despacho"
+                },
+                {
+                    "case": "Se supera el límite de coste",
+                    "handling": "Se detiene el agente y se avisa a la dirección.",
+                    "escalate_to": "Dirección del despacho"
+                }
+            ],
+            "escalation": "Cualquier envío, firma, cambio de estado o aprobación hecho por una IA sin una persona es un incidente: se notifica a la dirección el mismo día.",
+            "tools": [
+                {
+                    "type": "liberu",
+                    "name": "Preguntar a CLARTO (consulta de procedimientos)",
+                    "url": "/admin/{tenant}/preguntar-a-clarto",
+                    "note": "Responde solo con procedimientos publicados que la persona puede leer. Módulo apagado por defecto."
+                },
+                {
+                    "type": "liberu",
+                    "name": "Inteligencia artificial (ajustes del proveedor)",
+                    "url": "/admin/{tenant}/inteligencia-artificial",
+                    "note": null
+                },
+                {
+                    "type": "documento",
+                    "name": "61-MOTOR-FLUJOS-DISENO · IA como propuesta (ia_propuesta)",
+                    "url": null,
+                    "note": "Definido pero desactivado hasta decidir la activación de la IA."
+                }
+            ],
+            "evidences": "Ficha de cada agente, decisión de activación y revisión trimestral.",
+            "deadlines": "Revisión trimestral del catálogo.",
+            "kpis": [
+                {
+                    "name": "Propuestas de IA aceptadas sin cambios",
+                    "target": "A medir",
+                    "frequency": "trimestral",
+                    "source": "Registro del agente"
+                },
+                {
+                    "name": "Coste mensual de IA",
+                    "target": "Dentro del límite fijado",
+                    "frequency": "mensual",
+                    "source": "Ajustes de IA"
+                }
+            ],
+            "related": [
+                {
+                    "code": "ECO-13",
+                    "relation": "relacionado"
+                }
+            ],
+            "automatizaciones": "Ninguna activa en gestoría. Reglas comunes de todo agente: solo propone; una persona con permiso aprueba; no envía firma, no cambia estados ni aprueba; datos enmascarados; límite de coste; el registro no guarda el contenido.",
+            "estado": "Candidatos por fase (PROPUESTA, ninguno implementado): captación y cualificación, borrador de respuesta y resumen de la conversación para revisión humana; prealta y traspaso, detección de datos faltantes o posibles duplicados; contrato y firma, revisión de campos vacíos o incoherentes antes de enviar; formalización, lista de comprobación de requisitos; inicio y distribución, propuesta de tareas y de reparto por servicio; postventa, borrador de respuesta y clasificación de la petición; desistimiento y caducidad, borrador de comunicación para aprobar. Existente hoy: solo «Preguntar a CLARTO» sobre procedimientos (apagado por defecto).",
+            "diagram_mermaid": "flowchart TD\n  A[Idea de agente en una fase] --> B[Definir datos enmascarados y salida]\n  B --> C[Fijar aprobador y limite de coste]\n  C --> D{Decide el propietario?}\n  D -->|No| E[Queda como candidato]\n  D -->|Si| F[Activar con prueba de datos ficticios]\n  F --> G[La IA propone y una persona aprueba]\n  G --> H[Revision trimestral]",
+            "keywords": [
+                "IA",
+                "agentes",
+                "inteligencia artificial",
+                "propuesta",
+                "aprobación humana",
+                "fases",
+                "datos enmascarados"
+            ]
+        }
+    ]
+}
