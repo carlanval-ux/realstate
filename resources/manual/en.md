@@ -609,7 +609,7 @@ and confirm it twice. **Pause everything** turns off all the searches. At 10:00 
 link to the PDF report. It opens without signing in for 7 days; after that it asks you to. Do not forward it: it holds
 private sellers' phones.
 
-**CASAFARI searches** is what is paid for. Sale and rent come together.
+**CASAFARI searches** is what is paid for. Those of the corridor ask only for homes **for sale**.
 
 ![Searches with their frequency, cost and buttons](/manual/en/captacion-busquedas.png)
 

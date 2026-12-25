@@ -15,7 +15,8 @@ del panel; las demás consultas, en [inteligencia-inmobiliaria.md](inteligencia-
 
 * **Se paga por página, no por territorio.** Una página cuesta lo mismo en un pueblo que en la provincia entera.
 * Cada búsqueda admite **un solo lugar**. No admite polígonos ni varios lugares a la vez.
-* Venta y alquiler vienen en la misma búsqueda.
+* Una búsqueda puede traer venta y alquiler juntos o solo una de las dos. Desde el 25/12/2026 pedimos **solo venta**: en la primera
+  prueba, 148 de 193 anuncios eran alquileres. Con ese volumen, el corredor pasa de unos 45 € al mes a unos 32 €.
 * **Límites del plan Free**: 1.000 tokens sin caducidad, 500 cada 3 horas, 6 peticiones por minuto, 100 al día, 300 cada 7
   días y 10 búsquedas de lugar al día (se reinician a las 00:00 UTC). Como mucho, 100 anuncios por búsqueda.
 * **Plan AI Agent**: 49 € al mes con 1.500 tokens.

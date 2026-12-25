@@ -413,7 +413,7 @@ it('lets an administrator choose the towns, measures their volume and only spend
     expect($zones()->pluck('nombre')->all())->toBe(['Sagunt/Sagunto', 'València'])->and($zones()->where('diaria', true)->exists())->toBeFalse();
 
     Livewire::test(ZonesPage::class)->assertSee('Sin medir')->assertSee('Ahora no hay ninguna programada')
-        ->mountAction('ciudades')->assertSchemaStateSet(['ciudades' => ['46220', '46250']])
+        ->mountAction('ciudades')->assertSchemaStateSet(['ciudades' => ['46220', '46250'], 'operacion' => 'sale'])
         ->fillForm(['ciudades' => ['46220', '28079']])->callMountedAction()->assertHasFormErrors()   // Madrid is not offered
         ->fillForm(['ciudades' => ['46220', '46078', '46134']])->callMountedAction();
     expect($zones()->pluck('nombre')->all())->toBe(['Sagunt/Sagunto', 'Burjassot', 'Gilet'])->and(casafariPaid())->toBe(0);
@@ -437,6 +437,8 @@ it('lets an administrator choose the towns, measures their volume and only spend
     expect($burjassot->refresh()->location_id)->toBe(88)->and($burjassot->diaria)->toBeFalse()->and(round(PrivateSellers::volume($burjassot), 2))->toBe(0.29)->and(PrivateSellers::volume($sagunto))->toBeNull()
         ->and(PrivateSellers::monthlyTokens(0.29))->toBe(210)->and(PrivateSellers::monthlyTokens(10))->toBe(252)->and(PrivateSellers::monthlyTokens(1000))->toBe(840);
     Livewire::test(ZonesPage::class)->assertSee('0,3')->assertSee('8,40 €');
+    Lead::query()->where('zone_id', $burjassot->id)->oldest('id')->first()->update(['operacion' => 'rent']);   // only what is searched counts
+    expect($burjassot->operacion)->toBe('sale')->and(round(PrivateSellers::volume($burjassot), 2))->toBe(0.14);
 
     // A town CASAFARI does not know is not turned on, nor paid for, until its place is chosen.
     $paid = casafariPaid();
@@ -684,7 +686,7 @@ it('turns the corridor on in two windows with its monthly price, spends nothing 
     expect(Zone::query()->where('diaria', true)->exists())->toBeFalse();
     $page->callMountedAction()->assertActionHidden('corredor')->assertSee('16 / 16')->assertSee('36,96–53,76 €');
     expect(Zone::query()->where('diaria', true)->orderBy('id')->pluck('dias', 'ine')->all())->toEqual(['46C01' => [1, 2, 3, 4, 5], '46250' => [1, 2, 3, 4, 5], '46C06' => [1, 3, 5], '46C07' => [1, 3, 5], '46C08' => [1, 3, 5]])
-        ->and(Zone::query()->orderBy('id')->pluck('location_id')->all())->toBe([3681491, 311522, 3681496, 3681497, 3681498])->and(casafariPaid())->toBe(0)
+        ->and(Zone::query()->orderBy('id')->pluck('location_id')->all())->toBe([3681491, 311522, 3681496, 3681497, 3681498])->and(Zone::query()->distinct()->pluck('operacion')->all())->toBe(['sale'])->and(casafariPaid())->toBe(0)
         ->and(PrivateSellers::nextRun(Zone::query()->where('ine', '46C06')->sole())->toDateTimeString())->toBe('2027-01-15 07:30:00');
 
     // What is inside something already searched is not paid for twice, in either direction.

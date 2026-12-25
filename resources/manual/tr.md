@@ -608,7 +608,7 @@ belediyeler otomatik aranır; turuncu olanlar hazırdır ama kapalıdır.
 duraklat** bütün aramaları kapatır. Saat 10:00'da e-posta ve WhatsApp, PDF raporun bağlantısıyla gelir. Rapor 7 gün boyunca
 giriş yapmadan açılır; sonra giriş ister. Başkasına iletmeyin: bireysel satıcıların telefonlarını içerir.
 
-**CASAFARI aramaları** ödenen kısımdır. Satılık ve kiralık birlikte gelir.
+**CASAFARI aramaları** ödenen kısımdır. Koridordaki aramalar yalnızca **satılık** ilanları ister.
 
 ![Sıklığı, maliyeti ve düğmeleriyle aramalar](/manual/tr/captacion-busquedas.png)
 
