@@ -8,6 +8,7 @@ use App\Support\Places;
 use App\Owners\OwnerProfile;
 use App\Owners\SpanishIds;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -48,19 +49,25 @@ final class GhlHandoff extends Model
     }
 
     /** Files waiting for a person to choose the owner, for one team (handoffs carry no team: via their mandate). */
-    public static function pendingForTeam(int|string|null $teamId): \Illuminate\Database\Eloquent\Builder
+    public static function pendingForTeam(int|string|null $teamId): Builder
     {
         return self::query()->where('status', 'pendiente')
             ->whereIn('instruction_id', Instruction::query()->withTrashed()->select('id')->where('team_id', $teamId));
     }
 
     /** @return array{status: string, reason?: ?string, handoff: self} */
-    public static function process(string $opportunityId, ?GhlClient $ghl = null): array
+    public static function process(string $opportunityId, ?GhlClient $ghl = null, ?int $teamId = null): array
     {
-        $ghl ??= new GhlClient;
+        $ghl ??= new GhlClient();
 
-        return Cache::lock('ghl-opportunity:'.$opportunityId, 60)->block(10, function () use ($opportunityId, $ghl): array {
+        return Cache::lock('ghl-opportunity:'.$opportunityId, 60)->block(10, function () use ($opportunityId, $ghl, $teamId): array {
             $handoff = self::query()->firstOrNew(['opportunity_id' => $opportunityId]);
+            // Tenant-scoped call (inbound events): an opportunity already opened for another team is answered like any
+            // unavailable one, never with that team's ids. $teamId null = legacy single-tenant route (oldest team).
+            if ($teamId !== null && $handoff->exists && $handoff->instruction_id !== null
+                && (int) Instruction::query()->withTrashed()->whereKey($handoff->instruction_id)->value('team_id') !== $teamId) {
+                return ['status' => 'ignorado', 'reason' => 'Oportunidad no disponible', 'handoff' => new self()];
+            }
             if ($handoff->exists && in_array($handoff->status, ['procesado', 'pendiente'], true)) {
                 $handoff->increment('deliveries');
 
@@ -91,8 +98,8 @@ final class GhlHandoff extends Model
             }
 
             try {
-                DB::transaction(function () use ($handoff, $ghl, $opportunity): void {
-                    $team = Team::query()->oldest()->firstOrFail();
+                DB::transaction(function () use ($handoff, $ghl, $opportunity, $teamId): void {
+                    $team = $teamId !== null ? Team::query()->findOrFail($teamId) : Team::query()->oldest()->firstOrFail();
                     $actor = (int) ($team->user_id ?? 1);
                     $fields = self::fields($opportunity, $ghl);
                     $contact = $ghl->contact($handoff->contact_id);
@@ -267,7 +274,7 @@ final class GhlHandoff extends Model
         $city = Places::city($f['municipio'] ?? null, $f['codigo_postal'] ?? null);   // found or created under the postcode's province
         $district = filled($f['zona'] ?? null) ? District::query()->whereRaw('lower(name) = ?', [Str::lower($f['zona'])])->first() : null;
 
-        $property = new Property;
+        $property = new Property();
         $property->forceFill([
             'team_id' => $team->getKey(),
             'created_by' => $actor,
