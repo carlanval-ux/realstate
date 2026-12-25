@@ -571,7 +571,7 @@ görebilir.
 
 ### CASAFARI: bireysel satıcılar
 
-Gayrimenkulünü kendisi yayınlayan mülk sahipleri: fiyat, yerleşim ve mahalle, telefon ve ilan bağlantısı. **Yerleşim
+Gayrimenkulünü kendisi yayınlayan mülk sahipleri: fiyat, yerleşim ve mahalle, telefon ve **portal** (ilanı açmak için tıklayın). **Yerleşim
 belirlenmedi** yazıyorsa panel gün içinde kendiliğinden, ücretsiz olarak bulmaya çalışır.
 
 * **Filtreleme ve sıralama**: satılık veya kiralık, fiyat, yerleşim, yayın tarihi, durum ve diğerleri.

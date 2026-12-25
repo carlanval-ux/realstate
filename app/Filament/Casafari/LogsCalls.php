@@ -92,7 +92,7 @@ trait LogsCalls
                 ->query(fn (Builder $query, array $data): Builder => filled($data['values'] ?? null) ? $towns($query, array_intersect_key(Territory::COMARCAS, array_flip($data['values']))) : $query),
             SelectFilter::make('cp')->label($t('cp'))->multiple()->searchable()->options(fn (): array => $used('cp')),
             SelectFilter::make('tipo')->label($t('tipo'))->multiple()->options(fn (): array => array_map($type, $used('tipo'))),
-            SelectFilter::make('portal')->label($t('portal'))->multiple()->searchable()->options(fn (): array => $used('portal')),
+            SelectFilter::make('portal')->label($t('portal'))->multiple()->searchable()->options(fn (): array => array_map(Lead::portalName(...), $used('portal'))),
             SelectFilter::make('senal')->label($t('senal'))->multiple()->options([...array_combine(Lead::SIGNALS, array_map(fn (string $s): string => __('casafari_captacion.senales.'.$s), Lead::SIGNALS)), 'bajada' => __('casafari_captacion.senales.bajada')])
                 ->query(fn (Builder $query, array $data): Builder => $query->when(filled($data['values'] ?? null), fn (Builder $q) => $q->where(function (Builder $any) use ($data): void {
                     foreach (array_intersect($data['values'], [...Lead::SIGNALS, 'bajada']) as $signal) {

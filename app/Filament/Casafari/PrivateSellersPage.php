@@ -22,6 +22,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
+use Filament\Support\Enums\IconPosition;
 use Filament\Support\Enums\TextSize;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -102,9 +103,11 @@ final class PrivateSellersPage extends Page implements HasTable
                 TextColumn::make('visto_en')->label($t('visto'))->date('d/m/y')->sortable(),
                 TextColumn::make('titulo')->label($t('anuncio'))->wrap()->limit(90)->searchable()->placeholder($t('ver'))->weight(FontWeight::Medium)
                     ->url(fn (Lead $record): string => (string) $record->url, true)
-                    ->description(fn (Lead $record): string => implode(' · ', array_filter([__('casafari.operaciones.'.$record->operacion), $record->portal,
+                    ->description(fn (Lead $record): string => implode(' · ', array_filter([__('casafari.operaciones.'.$record->operacion),
                         ...array_map(fn (string $signal): string => __('casafari_captacion.senales.'.$signal), array_filter(explode(',', (string) $record->senales))),
                         $record->retirado_en ? __('casafari_captacion.retirado', ['fecha' => $record->retirado_en->format('d/m/Y')]) : null, $record->duplicado_de ? __('casafari_captacion.repetido') : null]))),
+                TextColumn::make('portal')->label(__('casafari_captacion.filtros.portal'))->state(fn (Lead $record): string => Lead::portalName($record->portal) ?? $t('ver'))->sortable()
+                    ->color('primary')->icon('heroicon-m-arrow-top-right-on-square')->iconPosition(IconPosition::After)->tooltip($t('ver'))->url(fn (Lead $record): string => (string) $record->url, true),
                 TextColumn::make('ciudad')->label($t('ciudad'))->wrap()->state(fn (Lead $record): ?string => $record->place())->description(fn (Lead $record): ?string => implode(' · ', array_filter([$record->lugar, $record->cp])) ?: null)->placeholder($t('sin_localidad'))->searchable(['ciudad', 'lugar'])->sortable()->wrap(),
                 TextColumn::make('precio')->label($t('precio'))->formatStateUsing(fn ($state): string => StudyReport::euros($state))->placeholder('—')->sortable()
                     ->description(fn (Lead $record): ?string => $record->precio_antes ? __('casafari_captacion.antes', ['precio' => StudyReport::euros($record->precio_antes)]) : null),
