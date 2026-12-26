@@ -362,3 +362,8 @@ Read the [product scope](https://github.com/liberusoftware/documentation/blob/ma
 - Run existing tests and the declared asset build for relevant changes; verify allowed, denied and wrong-tenant journeys when modifying protected behavior.
 - Other presentations live in separate project repositories linked from README.md. Keep their independent npm/pub dependencies outside this PHP host unless an explicit adapter requires assets.
 <!-- liberu-presentation:end -->
+
+
+## UI design and review
+
+Before implementing or changing a user interface, read [DESIGN.md](DESIGN.md) and follow its project-specific conventions, accessibility criteria and review steps. Report tests and actual browser or device checks separately; state any checks that could not be run.
