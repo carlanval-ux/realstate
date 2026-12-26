@@ -595,3 +595,8 @@ documents the boundary and contract between the two repositories:
   cookie auth; `statefulApi()` is deliberately not enabled on this host.
 
 </laravel-boost-guidelines>
+
+
+## UI design and review
+
+Before implementing or changing a user interface, read [DESIGN.md](DESIGN.md) and follow its project-specific conventions, accessibility criteria and review steps. Report tests and actual browser or device checks separately; state any checks that could not be run.
