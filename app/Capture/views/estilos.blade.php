@@ -25,7 +25,7 @@
     .cap-bar i { display: block; height: .75rem; border-radius: .25rem; background: var(--primary-600); min-width: 2px; }
     .cap-bar b { font-variant-numeric: tabular-nums; font-weight: 600; }
     .cap-scroll { overflow-x: auto; }
-    .cap-table { width: 100%; border-collapse: collapse; }
+    .cap-table { width: 100%; border-collapse: collapse; overflow-wrap: normal; }
     .cap-table th, .cap-table td { text-align: start; padding: .5rem .5rem .5rem 0; border-bottom: 1px solid rgba(128,128,128,.25); vertical-align: top; }
     .cap-table .n { text-align: end; font-variant-numeric: tabular-nums; }
     .cap-tag { display: inline-block; border: 1px solid rgba(128,128,128,.4); border-radius: 1rem; padding: .05rem .55rem; font-size: .75rem; }

@@ -121,16 +121,17 @@ final class Metrics
             'argumentario' => $names[$on->id] ?? null,
             'comercial' => $names[$on->responsable_id] ?? null,
         };
-        $rows = [];
+        $rows = $both = [];
         foreach (['elegibles' => 'elegible', 'contactados' => 'contactado', 'conversaciones' => 'conversacion', 'citas' => 'cita_concertada', 'captados' => 'captado'] as $column => $state) {
             foreach (array_keys($this->reached[$state] ?? []) as $id) {
                 $key = $name($this->all()[$id]) ?? __('captacion.estadisticas.sin_asignar');
                 $rows[$key] ??= ['nombre' => $key, 'elegibles' => 0, 'contactados' => 0, 'conversaciones' => 0, 'citas' => 0, 'captados' => 0];
                 $rows[$key][$column]++;
+                $both[$key][$column] = ($both[$key][$column] ?? 0) + (int) isset($this->reached[$column === 'citas' ? 'contactado' : 'elegible'][$id]);   // same rule as rate()
             }
         }
         usort($rows, fn (array $a, array $b): int => [$b['captados'], $b['elegibles']] <=> [$a['captados'], $a['elegibles']]);
 
-        return array_map(fn (array $row): array => [...$row, 'tasa_citas' => $row['contactados'] > 0 ? round(100 * $row['citas'] / $row['contactados'], 1) : null, 'conversion' => $row['elegibles'] > 0 ? round(100 * $row['captados'] / $row['elegibles'], 1) : null], $rows);
+        return array_map(fn (array $row): array => [...$row, 'tasa_citas' => $row['contactados'] > 0 ? round(100 * ($both[$row['nombre']]['citas'] ?? 0) / $row['contactados'], 1) : null, 'conversion' => $row['elegibles'] > 0 ? round(100 * ($both[$row['nombre']]['captados'] ?? 0) / $row['elegibles'], 1) : null], $rows);
     }
 }

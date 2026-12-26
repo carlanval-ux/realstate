@@ -818,6 +818,13 @@ it('counts what happened and leaves our own tests out', function () {
         ->and([$metrics->rate('captado', 'conversacion'), $metrics->rate('cualificado', 'conversacion'), $metrics->rate('respuesta', 'contactado')])->toBe([100.0, 0.0, null])
         ->and(Metrics::euros(1234.5))->toBe('1.234,50 €');
     Livewire::test(StatsPage::class)->assertOk()->assertSee('1.500,00 €')->set('periodo', 'inventado')->assertOk();
+
+    // An appointment with somebody we never wrote to is an appointment, but not one out of the contacted.
+    Appointment::query()->create(['team_id' => $this->team->id, 'opportunity_id' => $on->id, 'user_id' => $this->sales->id, 'modalidad' => 'llamada', 'empieza_en' => now()->addDay(), 'termina_en' => now()->addDay()->addMinutes(15)]);
+    Event::query()->create(['team_id' => $this->team->id, 'opportunity_id' => Funnel::add($this->team->id, ['telefono' => '600000072', 'nombre' => 'Otro', 'ine' => '46220'], $this->admin)->id, 'tipo' => 'estado', 'a' => 'contactado']);
+    $metrics = new Metrics($this->team->id, now()->subDay(), now()->addMinute());
+    $row = $metrics->by('zona')[0];
+    expect([$row['contactados'], $row['citas'], $row['tasa_citas'], $metrics->rate('cita_concertada', 'contactado')])->toBe([1, 1, 0.0, 0.0]);
 });
 
 it('brings the private texts in as drafts, once, and refuses phones and unknown variables', function () {
