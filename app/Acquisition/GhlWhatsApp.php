@@ -265,7 +265,8 @@ final class GhlWhatsApp extends Model
         return filled($metadata['ghl_contact_id'] ?? null) ? (string) $metadata['ghl_contact_id'] : null;
     }
 
-    private static function teamId(): int
+    /** The company the GoHighLevel account belongs to: there is only one key. */
+    public static function teamId(): int
     {
         return (int) Team::query()->oldest()->value('id');   // same team as the valuations API and GhlHandoff
     }

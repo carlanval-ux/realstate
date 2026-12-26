@@ -628,6 +628,59 @@ stops when it reaches its monthly limit.
 What was spent today, this week and this month, the tokens left and the list of every charge, with who ran it. In **Set
 warnings and limit** you decide when it warns you and when it stops querying.
 
+## Automated capture
+<!-- módulo: captacion-automatizada -->
+
+Follows each owner who sells on their own, from the advert to the mandate. It starts from the adverts CASAFARI already brings:
+it makes no searches and **adds no cost**. It is in **Valuations and market data › Automated capture**.
+
+**Most important.** A phone number in an advert is not permission to send advertising by WhatsApp. The panel writes to nobody
+until someone on the team records their permission. Whoever asks agencies not to call is not written to.
+
+### Day to day
+
+1. **Funnel** holds the owners you carry. Open one and call.
+2. If they ask for information by WhatsApp, press **Record permission**: how they gave it, what they said and when.
+3. The campaign writes to them within its hours. If they answer, the panel tells you and nothing automatic is sent any more.
+4. Under **More** you can use **Write** and **Book appointment**, assign it or keep a note.
+5. Move it with **Change status**. It always asks for the reason. When the home is won you can write down the fees.
+
+**Does not want to be contacted**: deletes their data and their adverts, and no search brings them back. It cannot be undone. If they answer BAJA or
+“no me contactéis”, it is done automatically. Sometimes WhatsApp hides their number: then sending stops and the panel tells you. See who
+it is on the capture phone, record the opt-out in their file and press **Resume sending** in **Integrations**.
+
+**Review**: when it is not clear whether an owner or an agency is advertising, the manager decides.
+
+### Who sees what
+
+| Role | What they can do |
+|---|---|
+| Sales | Their own owners and appointments |
+| Manager | All of them: review, assign, pause campaigns and **Stop everything** |
+| Analyst | Summary and statistics, without personal data |
+| Administration | Everything, settings included |
+
+### Getting it going (administrators)
+
+Turn the module on in **Platform settings › Modules**. It starts off and in **simulation**: it goes all the way through, but no
+message leaves.
+
+1. **Settings**: turn on **Analyse the adverts**. Fill in the privacy page and the footer of the first message. **Import texts and services**
+   loads the company's private file, always as drafts.
+2. **Areas and frequency** and **Seller profiles**: where you work and by what rules adverts are classified.
+3. **Sales team**: who carries each area, their substitute and their hours.
+4. **Messages and sequences**: read each text and press **Approve**. Changing one makes a new version, which has to be approved.
+5. **Integrations**: link a number used **only for capture**. If it fails, sending stops; no other number takes its place.
+6. **Campaigns**: create one, press **Dry run** to see whom it would write to, then **Activate**.
+7. Try it with a contact of your own: **Funnel › Add contact**, marked as a test.
+8. When everything is approved, **Settings › Go live**.
+
+**Stop everything**, in **Summary**, stops analysis, sending and GoHighLevel at once. CASAFARI carries on. Only administration can
+resume it.
+
+**GoHighLevel** is optional. If you turn it on, only contacts with permission reach it. The AI agent cannot be turned on until
+the test that it answers capture contacts only has been written down.
+
 ## Client communications
 
 Every client record (owner, contact, tenant, occupant or traveller) and every mandate has:

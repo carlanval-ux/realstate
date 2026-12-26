@@ -627,6 +627,59 @@ aylık sınırına ulaşınca durur.
 Bugün, bu hafta ve bu ay harcanan, kalan token'lar ve kimin çalıştırdığıyla birlikte tüm harcamaların listesi. **Uyarı ve
 sınırları ayarla** bölümünde ne zaman uyaracağına ve ne zaman sorgulamayı durduracağına karar verirsiniz.
 
+## Otomatik kazanım
+<!-- módulo: captacion-automatizada -->
+
+Evini kendisi satan her mülk sahibini ilandan yetki sözleşmesine kadar takip eder. CASAFARI'nin zaten getirdiği ilanlardan
+başlar: arama yapmaz ve **ek maliyet getirmez**. Yeri: **Değerleme ve pazar › Otomatik kazanım**.
+
+**En önemlisi.** İlanda telefon numarası olması, WhatsApp'tan reklam göndermek için izin değildir. Ekipten biri iznini
+kaydetmeden panel kimseye yazmaz. Emlak ofislerinin aramamasını isteyenlere yazılmaz.
+
+### Günlük kullanım
+
+1. **Huni** ekranında sorumlu olduğunuz mülk sahipleri vardır. Birini açın ve arayın.
+2. WhatsApp'tan bilgi isterse **İzin kaydet** düğmesine basın: nasıl verdi, ne dedi ve ne zaman.
+3. Kampanya kendi saatlerinde yazar. Yanıt gelirse panel size haber verir ve artık otomatik mesaj gitmez.
+4. **Daha fazla** altında **Yaz** ve **Randevu ver** vardır; ayrıca atama yapabilir veya not alabilirsiniz.
+5. **Durumu değiştir** ile durumunu değiştirin. Her zaman nedenini sorar. Mülk kazanıldığında ücreti yazabilirsiniz.
+
+**İletişime geçilmesini istemiyor**: verilerini ve ilanlarını siler, hiçbir arama onu geri getirmez. Geri alınamaz. BAJA veya «no me contactéis» diye
+yanıt verirse kendiliğinden yapılır. WhatsApp bazen numarayı gizler: o zaman gönderim durur ve panel size haber verir. Kazanım
+telefonundan kim olduğuna bakın, kaydına listeden çıkmayı işleyin ve **Entegrasyonlar** içinde **Gönderimleri sürdür** düğmesine basın.
+
+**İncele**: ilanı mal sahibinin mi yoksa bir ofisin mi verdiği belli değilse sorumlu karar verir.
+
+### Kim neyi görür
+
+| Rol | Ne yapabilir |
+|---|---|
+| Satış | Kendi mülk sahipleri ve randevuları |
+| Sorumlu | Hepsi: inceleme, atama, kampanyaları duraklatma ve **Her şeyi durdur** |
+| Analist | Kişisel veri olmadan özet ve istatistikler |
+| Yönetim | Ayarlar dahil her şey |
+
+### Çalıştırma (yöneticiler)
+
+Modülü **Platform ayarları › Modüller** bölümünden açın. Kapalı ve **simülasyonda** başlar: bütün yolu yürür ama hiçbir mesaj
+gitmez.
+
+1. **Ayarlar**: **İlanları analiz et** seçeneğini açın. Gizlilik sayfasını ve ilk mesajın altbilgisini yazın. **Metin ve hizmetleri içe aktar**
+   şirketin özel dosyasını her zaman taslak olarak yükler.
+2. **Bölgeler ve sıklık** ve **Satıcı profilleri**: nerede çalışıldığı ve ilanların hangi kurallarla sınıflandırıldığı.
+3. **Satış ekibi**: her bölgeden kim sorumlu, yedeği ve saatleri.
+4. **Mesajlar ve diziler**: her metni okuyun ve **Onayla** düğmesine basın. Değiştirmek, onaylanması gereken yeni bir sürüm oluşturur.
+5. **Entegrasyonlar**: **yalnızca kazanım için** kullanılan bir numara bağlayın. Arızalanırsa gönderim durur; yerine başka numara geçmez.
+6. **Kampanyalar**: bir tane oluşturun, kime yazacağını görmek için **Prova yap**, sonra **Etkinleştir**.
+7. Kendi kişilerinizden biriyle deneyin: **Huni › Kişi ekle**, deneme olarak işaretli.
+8. Her şey onaylanınca **Ayarlar › Gerçeğe geç**.
+
+**Özet** ekranındaki **Her şeyi durdur**, analizi, gönderimi ve GoHighLevel'ı anında durdurur. CASAFARI devam eder. Yalnızca yönetim
+yeniden başlatabilir.
+
+**GoHighLevel** isteğe bağlıdır. Açarsanız oraya yalnızca izni olan kişiler gider. Yapay zekâ temsilcisi, yalnızca kazanım
+kişilerine yanıt verdiği denenip yazılmadan açılamaz.
+
 ## Müşteri iletişimi
 
 Her müşteri kaydında (mülk sahibi, kişi, kiracı, sakin veya misafir) ve her yetkide şunlar bulunur:

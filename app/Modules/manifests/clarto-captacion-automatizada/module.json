@@ -1,0 +1,25 @@
+{
+    "$schema": "https://schemas.liberu.dev/module/v1.json",
+    "name": "clarto-captacion-automatizada",
+    "display_name": "captacion.modulo.nombre",
+    "description": "captacion.modulo.descripcion",
+    "version": "0.1.0",
+    "category": "product",
+    "module_type": "feature",
+    "provider": "App\\Providers\\ClartoCaptureServiceProvider",
+    "requires": {
+        "php": "^8.5",
+        "laravel": "^13.0",
+        "packages": {}
+    },
+    "suggests": [],
+    "capabilities": ["clarto.captacion-automatizada"],
+    "default_enabled": false,
+    "features": ["Reads the private sellers CASAFARI already brought, without asking it for anything", "Classification by editable rules, apart from the permission to write to anyone", "Campaigns with versioned texts, opening hours, follow-up, opt-outs and simulation", "Own WhatsApp number, optional GoHighLevel, sales team, appointments and figures"],
+    "clarto": {
+        "key": "captacion-automatizada",
+        "implementation": "host",
+        "branch": "feat/captacion-automatizada",
+        "gates": ["Analizar anuncios", "Enviar mensajes", "Sincronizar con GoHighLevel"]
+    }
+}

@@ -50,6 +50,12 @@ Route::post('v1/ghl/nutricion', [\App\Http\Controllers\GhlWebhookController::cla
     ->middleware('throttle:300,1')
     ->name('ghl.nutricion');
 
+/* GoHighLevel → Liberu: what the agent and the calendars of «Captación automatizada» tell (App\Capture\Ghl::told). */
+Route::post('v1/ghl/captacion', [\App\Http\Controllers\GhlWebhookController::class, 'capture'])
+    ->withoutMiddleware(ThrottleRequests::class)
+    ->middleware('throttle:120,1')
+    ->name('ghl.captacion');
+
 /*
  * WAHA → Liberu: WhatsApp events of the company line, from the internal network only, HMAC-signed
  * (App\Http\Controllers\WhatsAppWebhookController). Idempotent per event and per message.

@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Capture;
+
+use App\Capture\Models\Appointment;
+use App\Capture\Models\Campaign;
+use App\Capture\Models\Event;
+use App\Capture\Models\Message;
+use App\Capture\Models\Opportunity;
+use App\Capture\Models\Settings;
+use App\Casafari\Models\Area;
+use App\Casafari\Models\Call;
+use App\Casafari\Spending;
+use App\Models\User;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
+
+/**
+ * The figures, counted from what happened (the activity log) and never estimated. Tests of ours are left out. What
+ * CASAFARI's searches cost is their own: this module adds nothing to it.
+ */
+final class Metrics
+{
+    /** @var Collection<int, object>|null bare rows, only when something has to be told apart by them */
+    private ?Collection $all = null;
+
+    /** @var array<string, array<int, true>> state => the ones that got to it in that time */
+    private array $reached = [];
+
+    public function __construct(private readonly int $teamId, private readonly CarbonInterface $from, private readonly CarbonInterface $to)
+    {
+        $mine = fn ($query) => $query->where('team_id', $teamId)->whereIn('opportunity_id', Opportunity::query()->where('team_id', $teamId)->where('prueba', false)->select('id'));
+        foreach ($mine(Event::query())->where('tipo', 'estado')->whereBetween('created_at', [$from, $to])->distinct()->toBase()->get(['opportunity_id', 'a']) as $event) {
+            $this->reached[$event->a][$event->opportunity_id] = true;
+        }
+        $ids = fn ($query): array => array_fill_keys($mine($query)->distinct()->pluck('opportunity_id')->all(), true);
+        $this->reached['respuesta'] = $ids(Message::query()->where('direccion', 'in')->whereBetween('created_at', [$from, $to]));
+        $this->reached['cita_concertada'] = $ids(Appointment::query()->where('estado', '!=', 'reprogramada')->whereBetween('created_at', [$from, $to]));
+        $this->reached['cita_realizada'] = $ids(Appointment::query()->where('estado', 'realizada')->whereBetween('empieza_en', [$from, $to]));
+    }
+
+    /** @return Collection<int, object> */
+    private function all(): Collection
+    {
+        return $this->all ??= Opportunity::query()->where('team_id', $this->teamId)->where('prueba', false)->toBase()->get(['id', 'ine', 'perfil', 'campaign_id', 'responsable_id', 'motivo', 'honorarios'])->keyBy('id');
+    }
+
+    public function count(string $state): int
+    {
+        return count($this->reached[$state] ?? []);
+    }
+
+    /** Detected in that time and not ruled out as an agency, somebody else's or not for sale. */
+    public function valid(): int
+    {
+        return collect(array_keys($this->reached['detectado'] ?? []))->reject(fn (int $id): bool => in_array($this->all()[$id]->motivo, ['agencia', 'posible_agencia', 'varios_anuncios', 'no_es_venta', 'duplicado'], true))->count();
+    }
+
+    /** What the existing searches took, and whatever else the company says it spends a month. @return array{casafari: float, otros: float, total: float} */
+    public function cost(): array
+    {
+        $casafari = (int) Call::query()->where('team_id', $this->teamId)->whereNotNull('zone_id')->whereBetween('created_at', [$this->from, $this->to])->sum('tokens') * Spending::EUROS_PER_TOKEN;
+        $others = (float) Settings::forTeam($this->teamId)->get('coste_otros') * max(1, $this->from->diffInDays($this->to)) / 30.4;
+
+        return ['casafari' => round($casafari, 2), 'otros' => round($others, 2), 'total' => round($casafari + $others, 2)];
+    }
+
+    public static function euros(float $amount): string
+    {
+        return number_format($amount, 2, ',', '.').' €';
+    }
+
+    /** Fees of what was won in that time, as whoever won it wrote them. */
+    public function fees(): float
+    {
+        return (float) $this->all()->only(array_keys($this->reached['captado'] ?? []))->sum('honorarios');
+    }
+
+    /**
+     * The way down for each value of something, the busiest first.
+     *
+     * @param  string  $by  perfil, zona, campana or comercial
+     * @return list<array{nombre: string, elegibles: int, conversaciones: int, citas: int, captados: int, conversion: ?float}>
+     */
+    public function by(string $by): array
+    {
+        $areas = $by === 'zona' ? Area::query()->where('team_id', $this->teamId)->orderBy('id')->get() : collect();
+        $names = match ($by) {
+            'campana' => Campaign::query()->where('team_id', $this->teamId)->pluck('nombre', 'id'),
+            'comercial' => User::query()->whereKey($this->all()->pluck('responsable_id')->filter()->unique())->pluck('name', 'id'),
+            default => collect(),
+        };
+        $name = fn (object $on): ?string => match ($by) {
+            'perfil' => $on->perfil === null ? null : __('captacion.perfiles.'.$on->perfil),
+            'zona' => $areas->first(fn (Area $area): bool => in_array($on->ine, $area->municipios, true))?->nombre,
+            'campana' => $names[$on->campaign_id] ?? null,
+            'comercial' => $names[$on->responsable_id] ?? null,
+        };
+        $rows = [];
+        foreach (['elegibles' => 'elegible', 'conversaciones' => 'conversacion', 'citas' => 'cita_concertada', 'captados' => 'captado'] as $column => $state) {
+            foreach (array_keys($this->reached[$state] ?? []) as $id) {
+                $key = $name($this->all()[$id]) ?? __('captacion.estadisticas.sin_asignar');
+                $rows[$key] ??= ['nombre' => $key, 'elegibles' => 0, 'conversaciones' => 0, 'citas' => 0, 'captados' => 0];
+                $rows[$key][$column]++;
+            }
+        }
+        usort($rows, fn (array $a, array $b): int => [$b['captados'], $b['elegibles']] <=> [$a['captados'], $a['elegibles']]);
+
+        return array_map(fn (array $row): array => [...$row, 'conversion' => $row['elegibles'] > 0 ? round(100 * $row['captados'] / $row['elegibles'], 1) : null], $rows);
+    }
+}

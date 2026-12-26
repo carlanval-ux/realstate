@@ -1,0 +1,97 @@
+# Captación automatizada de inmuebles
+
+Módulo `clarto-captacion-automatizada`. Acompaña a los propietarios que venden por su cuenta, desde el anuncio que ya ha traído
+[CASAFARI](casafari.md) hasta el encargo. **Viene apagado y en simulación.** El uso diario está en el manual del panel.
+
+Este repositorio es público: los textos comerciales, los servicios, los honorarios, los teléfonos y los calendarios no están
+aquí. Son datos de cada empresa y se cargan desde un archivo privado (**Configuración › Importar textos y servicios**).
+
+## 1. Qué no hace
+
+* **No consulta CASAFARI.** Lee la tabla de particulares que llenan las búsquedas programadas. Su coste añadido es cero, y hay una
+  prueba que falla si alguna vez sale una petición.
+* **No escribe a nadie sin permiso.** Cumplir los criterios (*elegible*) y poder recibir mensajes (*autorizado*) son cosas
+  distintas. A *autorizado* solo se llega con `Funnel::grant()`, que guarda de dónde sale el permiso, quién lo apunta y hasta
+  cuándo vale. Un teléfono en un anuncio no es un permiso (LSSI, artículo 21).
+* **No usa otro número.** Si el de captación falla, se suspende y espera a que una persona lo revise.
+* **No inventa.** CASAFARI da el título del anuncio, pero no la descripción: la oposición a agencias se busca en el título. Si a un
+  mensaje le falta un dato, no sale.
+
+## 2. Piezas (`app/Capture`)
+
+| Clase | Qué hace |
+|---|---|
+| `Engine` | Cada cinco minutos, empresa por empresa. Un paso que falla no detiene los demás |
+| `Ingest`, `Classifier`, `Profiles` | Pasan los anuncios de venta a oportunidades y los clasifican con las reglas editables |
+| `Funnel` | Único camino para cambiar de estado. Pide motivo y aplica lo que se deriva: mensajes, bajas y ficha de CASAFARI |
+| `Closers` | Reparte por zona, capacidad, ausencias, principal y suplente |
+| `Campaigns` | Qué le falta a una campaña, a quién escribiría y qué mensajes pone en cola |
+| `Sender` | Única puerta de salida. Vuelve a comprobar todo justo antes de cada mensaje |
+| `Inbound` | Respuestas, bajas, entregas y estado del número. Las bajas cuentan aunque el módulo esté apagado |
+| `Agenda` | Huecos y citas, con los horarios de Liberu o con los calendarios de GoHighLevel |
+| `Ghl` | Sincronización opcional con GoHighLevel |
+| `Metrics` | Cifras contadas a partir del registro de actividad |
+| `PrivateSetup` | Importa el archivo privado, siempre como borrador |
+
+Las pantallas están en `app/Filament/Capture`. Las tablas empiezan por `clarto_captacion_`. Los permisos son
+`captacion_auto.metricas`, `.comercial`, `.operar` y `.configurar`, y se comprueban en el servidor en cada empresa.
+
+## 3. Estados
+
+Detectado → Clasificado → Elegible → Pendiente de permiso → Autorizado → Contactado → Conversación → Cualificado → Cita
+concertada → Negociación → Inmueble captado. Aparte: Cita cancelada, Perdido, Descartado y Baja.
+
+Los anuncios se vuelven a clasificar cuando cambian, cuando cambian las reglas y una vez al día, porque envejecen. Después
+del primer contacto ya no.
+
+## 4. Qué frena un mensaje
+
+Módulo apagado, parada general, comunicación apagada, baja, sin permiso o caducado, anuncio retirado, campaña parada, mismo
+propietario en otra secuencia, descartado o captado por el equipo en CASAFARI, aviso legal incompleto, fuera de horario o festivo, límite diario, número no disponible, dato que falta o texto sin aprobar.
+El motivo queda en el registro.
+
+* Cada mensaje tiene una clave única: no se crea dos veces. Y nadie recibe dos primeros mensajes, aunque cambie la campaña.
+* Lo que se canceló sin salir se retoma si desaparece la causa, salvo baja, respuesta o fin de la secuencia.
+* Los recordatorios de cita también respetan el horario: si tocan fuera, se adelantan al último hueco permitido. La confirmación de una
+  cita recién acordada y lo que escribe una persona salen en el momento, y ninguno de los tres cuenta para el límite diario.
+* Se marca como «enviando» antes de salir. Si el servidor se corta en ese momento, queda como error y **no se repite**.
+* Los simulados no cuentan como enviados: al pasar a real, la secuencia empieza de cero.
+* Al aprobar otra versión de un texto, la usan también los mensajes que aún no han salido. Cada mensaje guarda su versión.
+
+## 5. Bajas
+
+«No quiere que le contactemos», BAJA, STOP, «no me contactéis» o una baja en GoHighLevel hacen lo mismo:
+
+1. Se cancelan los mensajes y las citas.
+2. El teléfono entra en la lista de bajas de WhatsApp, la misma que respeta el resto del panel.
+3. Se borran sus anuncios de CASAFARI y queda solo una huella, para que ninguna búsqueda los traiga de vuelta.
+4. Se borran su nombre, su teléfono y las conversaciones. Se conservan las cifras.
+5. Si estaba en GoHighLevel, se le marca «no molestar» y se le quita la etiqueta del agente, aunque aquí esté todo apagado o parado.
+
+Si WhatsApp oculta el número de quien pide la baja, el envío se suspende hasta que una persona lo mire en el teléfono.
+
+## 6. Número de WhatsApp
+
+Usa una sesión propia, `captacion-<empresa>`, en el mismo servicio que ya tenemos. Se suspende sola con tres rechazos seguidos,
+al desconectarse o si se vincula el número de otra línea.
+
+**Por comprobar antes del piloto:** el conector de WhatsApp con GoHighLevel recibe los avisos de todas las sesiones. Hay que ver
+qué hace con una que no conoce.
+
+## 7. GoHighLevel
+
+Apagado no recibe ninguna llamada, salvo para comunicar una baja o retirar el agente a quien ya estaba allí. Encendido, llegan solo quienes tienen permiso, con referencia, municipio, perfil, servicio,
+fase y responsable; nunca el anuncio. Liberu manda, y cada elemento se guarda con su identificador para no duplicarlo.
+
+* La clave es de una sola empresa: las demás no ven este apartado.
+* Necesita un embudo propio: el de los encargos abre fichas por su cuenta al ganar.
+* Avisos de vuelta: `POST /api/v1/ghl/captacion`, con la clave de los demás avisos. Campos: `evento` (`cita`, `baja`, `humano`,
+  `cualificado`, `sin_interes`, `respuesta`), `contact_id` y `cita_id`. La cita se vuelve a leer de GoHighLevel.
+* Su API no permite crear agentes: los textos se descargan en **Agente de IA** y se pegan allí.
+* Todos los números de una cuenta comparten el mismo proveedor de WhatsApp. **El agente se separa por etiqueta, no por número.**
+  No se puede encender hasta anotar la prueba.
+
+## 8. Pruebas
+
+`tests/Feature/Intelligence/CaptacionAutomatizadaTest.php` recorre los casos de aceptación con datos inventados y servicios
+simulados. Cualquier petición que no esté simulada hace fallar la prueba.
