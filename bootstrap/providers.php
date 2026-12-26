@@ -7,4 +7,5 @@ return [
     App\Providers\ClartoServiceProvider::class,
     App\Providers\ClartoModulesServiceProvider::class,
     App\Providers\ClartoIntelligenceServiceProvider::class,
+    App\Providers\ClartoCaptureServiceProvider::class,
 ];

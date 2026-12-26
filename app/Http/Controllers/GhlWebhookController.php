@@ -6,6 +6,10 @@ namespace App\Http\Controllers;
 
 use App\Acquisition\GhlHandoff;
 use App\Acquisition\GhlWhatsApp;
+use App\Acquisition\NurturePlan;
+use App\Capture\CaptureAccess;
+use App\Capture\CaptureException;
+use App\Capture\Ghl;
 use App\Modules\ClartoModules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -114,8 +118,8 @@ final class GhlWebhookController
         $validator = Validator::make($data, [
             'contact_id' => ['required', 'regex:/^[A-Za-z0-9_-]{6,64}$/'],
             'evento' => ['required', Rule::in(['inicio', 'correo', 'parada'])],
-            'rama' => ['required_if:evento,inicio', 'nullable', Rule::in(array_keys(\App\Acquisition\NurturePlan::SLOTS))],
-            'codigo' => ['required_if:evento,correo', 'nullable', Rule::in(\App\Acquisition\NurturePlan::EMAIL_CODES)],
+            'rama' => ['required_if:evento,inicio', 'nullable', Rule::in(array_keys(NurturePlan::SLOTS))],
+            'codigo' => ['required_if:evento,correo', 'nullable', Rule::in(NurturePlan::EMAIL_CODES)],
             'estado' => ['nullable', Rule::in(['enviado', 'sin_correo'])],
             'asesor_nombre' => ['nullable', 'string', 'max:80'],
             'ambito' => ['nullable', Rule::in(['revision'])],
@@ -123,9 +127,44 @@ final class GhlWebhookController
         if ($validator->fails()) {
             return response()->json(['estado' => 'rechazado', 'motivo' => $validator->errors()->first()], 422);
         }
-        $result = \App\Acquisition\NurturePlan::event($data);
+        $result = NurturePlan::event($data);
 
         return response()->json(array_diff_key($result, ['http' => true]), $result['http']);
+    }
+
+    /**
+     * «Captación automatizada»: the workflows of its own agent and calendars tell an appointment, a handover to a person,
+     * interest, lack of it or an opt-out. Custom data: evento, cita_id (appointments).
+     */
+    public function capture(Request $request): JsonResponse
+    {
+        if (! self::authorised($request)) {
+            return response()->json(['message' => 'No autorizado.'], 401);
+        }
+        if (($request->input('customData.evento') ?? $request->input('evento')) !== 'baja' && ($refusal = ClartoModules::refusal(CaptureAccess::MODULE)) !== null) {
+            return response()->json(['estado' => 'rechazado', 'motivo' => $refusal], 403);
+        }
+        $validator = Validator::make([
+            'contact_id' => (string) ($request->input('contact_id') ?? $request->input('contactId') ?? $request->input('contact.id') ?? $request->input('customData.contact_id') ?? ''),
+            'evento' => (string) ($request->input('customData.evento') ?? $request->input('evento') ?? ''),
+            'cita_id' => $request->input('customData.cita_id') ?? $request->input('cita_id') ?? $request->input('calendar.appointmentId') ?? $request->input('appointment.id'),
+        ], [
+            'contact_id' => ['required', 'regex:/^[A-Za-z0-9_-]{6,64}$/'],
+            'evento' => ['required', Rule::in(['cita', 'baja', 'humano', 'cualificado', 'sin_interes', 'respuesta'])],
+            'cita_id' => ['nullable', 'required_if:evento,cita', 'regex:/^[A-Za-z0-9_-]{6,64}$/'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['estado' => 'rechazado', 'motivo' => $validator->errors()->first()], 422);
+        }
+        try {
+            return response()->json(['estado' => Ghl::told($validator->validated() + ['cita_id' => null])]);
+        } catch (CaptureException $e) {
+            return response()->json(['estado' => 'rechazado', 'motivo' => $e->getMessage()], 422);
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json(['message' => 'No se ha podido comprobar en GHL; se reintentará.'], 503);
+        }
     }
 
     private static function authorised(Request $request): bool

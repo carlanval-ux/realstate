@@ -323,6 +323,27 @@ final class PrivateSellers
         });
     }
 
+    /** The same when only the phone is known, whether it has adverts here or not. */
+    public static function objectPhone(int $teamId, string $phone): void
+    {
+        $hash = self::phoneHash($phone);
+        if ($hash === null) {
+            return;
+        }
+        DB::table('clarto_casafari_objections')->insertOrIgnore(['team_id' => $teamId, 'hash' => $hash, 'created_at' => now()]);
+        $lead = Lead::query()->where('team_id', $teamId)->where('telefono_hash', $hash)->first();
+        if ($lead !== null) {
+            self::object($lead);
+        }
+    }
+
+    public static function objected(int $teamId, ?string $phone): bool
+    {
+        $hash = self::phoneHash($phone);
+
+        return $hash !== null && DB::table('clarto_casafari_objections')->where('team_id', $teamId)->where('hash', $hash)->exists();
+    }
+
     /**
      * The town of each advert, and the neighbourhood when it is known. At once from its coordinates, with the State's
      * free map; then with CASAFARI's own place, which is surer next to a boundary because the coordinates come rounded.
@@ -432,7 +453,7 @@ final class PrivateSellers
                 'lat' => $number('coordinates.lat'), 'lng' => $number('coordinates.lon'), 'titulo' => $title = self::text($row['title'] ?? null, 500),
                 'senales' => Lead::signals(self::text($row['property_type'] ?? null, 40), $title),
                 'nombre' => self::text(data_get($row, 'contact.name'), 190), 'telefono' => $phone, 'email' => $email,
-                'telefono_hash' => self::hashes($phone, null, null)[0] ?? null, 'estado' => 'nuevo', 'borrar_en' => now()->addYear()->toDateString(),
+                'telefono_hash' => self::phoneHash($phone), 'estado' => 'nuevo', 'borrar_en' => now()->addYear()->toDateString(),
             ]);
             $lead->duplicado_de = self::sameHome($lead);
         }
@@ -463,6 +484,12 @@ final class PrivateSellers
     private static function postcode(mixed $value): ?string
     {
         return is_scalar($value) && preg_match('/^\d{5}$/', (string) $value) ? (string) $value : null;
+    }
+
+    /** The mark an owner's phone leaves (telefono_hash), for whoever has to know them again without keeping the number. */
+    public static function phoneHash(?string $phone): ?string
+    {
+        return self::hashes($phone, null, null)[0] ?? null;
     }
 
     /** @return list<string> */

@@ -14,6 +14,7 @@ Estado comprobado el 2026-11-21 con la base de datos del panel (copia), sin desp
 | `clarto-whatsapp` | WhatsApp | 0.1.0 | Activado con la línea vinculada; si no, **pendiente de configurar** (falta WAHA o escanear el QR) | **Sí.** Línea WAHA por equipo, envíos desde fichas y expedientes, avisos a colaboradores y nutrición (`whatsapp.md`). |
 | `clarto-pisos` | Portal pisos.com | 1.0.0 | Pendiente de configurar | **Sí, en simulación.** Los envíos reales esperan la pasarela y las credenciales de pisos.com (`docs/clarto/pisos-com.md`). |
 | `clarto-captacion` | Captación GoHighLevel | 1.0.0 | Pendiente de configurar | **Sí, con GHL simulado** (`clarto:ghl-prueba`). En el servidor faltan `GHL_API_TOKEN`, `GHL_LOCATION_ID`, `GHL_PIPELINE_ID` y `GHL_WEBHOOK_SECRET`. |
+| `clarto-captacion-automatizada` | Captación automatizada | 0.1.0 | Desactivado | **Sí, en simulación.** Embudo de particulares, campañas de WhatsApp con permiso, citas y estadísticas sobre lo que ya trae CASAFARI, sin gasto añadido (`captacion-automatizada.md`). |
 
 Estar en la lista no significa estar implementado: un módulo sin implementación en la versión desplegada se muestra como **«Pendiente de implementar»**, aunque esté activado.
 

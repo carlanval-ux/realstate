@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Capture\Models;
+
+use App\Acquisition\GhlWhatsApp;
+use App\Acquisition\NurturePlan;
+use App\Casafari\Models\Lead;
+use App\Casafari\PrivateSellers;
+use App\Models\User;
+use App\WhatsApp\Phone;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * A home that could be won, on its way from the advert to the mandate. What the owner's advert says is read from CASAFARI's
+ * row (Lead) and not copied: when that row goes, so does the person. Whoever did not come from an advert (they wrote to
+ * us, or are a test of ours) carries their own name and phone, encrypted and for 12 months.
+ *
+ * @property int $team_id
+ * @property ?int $lead_id
+ * @property string $origen casafari, manual or entrante
+ * @property bool $prueba one of our own contacts, left out of the figures
+ * @property string $estado one of Funnel::STATES
+ * @property ?string $motivo
+ * @property ?string $perfil one of Profiles::ALL
+ * @property ?array<string, mixed> $analisis
+ * @property bool $revision a person has to look at it
+ * @property ?string $permiso_origen where the permission to write comes from; null while there is none
+ * @property ?Carbon $permiso_en
+ * @property ?Carbon $permiso_caduca
+ */
+final class Opportunity extends Model
+{
+    /** Where a valid permission can come from. An advert with a phone in it is not one (LSSI, article 21). */
+    public const CONSENTS = ['solicitud', 'llamada', 'escrito', 'presencial', 'cliente'];
+
+    protected $table = 'clarto_captacion_opportunities';
+
+    protected $guarded = ['id'];
+
+    protected $attributes = ['estado' => 'detectado', 'origen' => 'casafari'];
+
+    protected function casts(): array
+    {
+        return ['nombre' => 'encrypted', 'telefono' => 'encrypted', 'permiso_prueba' => 'encrypted', 'nota' => 'encrypted', 'perfiles' => 'array', 'analisis' => 'array', 'prueba' => 'boolean', 'revision' => 'boolean', 'ghl_baja_pendiente' => 'boolean', 'ghl_agente' => 'boolean',
+            'honorarios' => 'float', 'estado_en' => 'datetime', 'clasificado_en' => 'datetime', 'permiso_en' => 'datetime', 'ultima_interaccion' => 'datetime', 'permiso_caduca' => 'date', 'borrar_en' => 'date'];
+    }
+
+    /** «CAP-000123» */
+    public function reference(): string
+    {
+        return sprintf('CAP-%06d', $this->getKey());
+    }
+
+    public function phone(): ?string
+    {
+        return Phone::e164($this->lead_id !== null ? $this->lead?->telefono : $this->telefono);
+    }
+
+    public function person(): ?string
+    {
+        return $this->lead_id !== null ? $this->lead?->nombre : $this->nombre;
+    }
+
+    public function town(): ?string
+    {
+        return $this->lead?->place() ?? $this->ciudad;
+    }
+
+    /** Why it cannot be written to, as far as the law goes; null when it can. Asked again right before every message. */
+    public function refusal(): ?string
+    {
+        return match (true) {
+            $this->phone() === null => 'sin_telefono',
+            GhlWhatsApp::optedOut($this->team_id, $this->phone()), PrivateSellers::objected($this->team_id, $this->phone()) => 'baja',
+            $this->permiso_en === null => 'sin_permiso',
+            $this->permiso_caduca !== null && $this->permiso_caduca->toDateString() < NurturePlan::today()->toDateString() => 'permiso_caducado',
+            $this->lead?->retirado_en !== null => 'retirado',
+            // What a colleague noted on CASAFARI's list after calling them.
+            $this->estado !== 'captado' && in_array($this->lead?->estado, ['descartado', 'captado'], true) => $this->lead->estado.'_equipo',
+            default => null,
+        };
+    }
+
+    /** @return BelongsTo<Lead, $this> */
+    public function lead(): BelongsTo
+    {
+        return $this->belongsTo(Lead::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function responsable(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'responsable_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function permisoPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'permiso_por');
+    }
+
+    /** @return BelongsTo<Service, $this> */
+    public function servicio(): BelongsTo
+    {
+        return $this->belongsTo(Service::class, 'servicio_id');
+    }
+
+    /** @return BelongsTo<Campaign, $this> */
+    public function campaign(): BelongsTo
+    {
+        return $this->belongsTo(Campaign::class);
+    }
+
+    /** @return HasMany<Message, $this> */
+    public function messages(): HasMany
+    {
+        return $this->hasMany(Message::class);
+    }
+
+    /** @return HasMany<Event, $this> */
+    public function events(): HasMany
+    {
+        return $this->hasMany(Event::class);
+    }
+
+    /** @return HasMany<Appointment, $this> */
+    public function appointments(): HasMany
+    {
+        return $this->hasMany(Appointment::class);
+    }
+}

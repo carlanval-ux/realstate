@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\WhatsApp;
 
 use App\Acquisition\GhlHandoff;
+use App\Capture\Inbound;
 use App\Communications\Communications;
 use App\Models\Communication;
 use App\Models\WhatsAppLine;
@@ -71,8 +72,11 @@ final class WhatsApp
     {
         $eventId = (string) ($event['id'] ?? $requestId ?? '');
         $line = WhatsAppLine::query()->where('session', (string) ($event['session'] ?? ''))->first();
-        if ($eventId === '' || $line === null) {
+        if ($eventId === '') {
             return 'ignorado';
+        }
+        if ($line === null) {
+            return Inbound::handle($event, $eventId, $waha);   // the number of «Captación automatizada», if it is that one
         }
 
         // Event row and its effects commit together: a failure lets WAHA retry; a success makes retries no-ops.

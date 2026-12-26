@@ -1,5 +1,6 @@
 <?php
 
+use App\Capture\CaptureAccess;
 use App\Intelligence\Data\Contracts\Provenance;
 use App\Intelligence\Data\Models\Listing;
 use App\Intelligence\Data\Models\Source;
@@ -104,7 +105,7 @@ it('gives a company created later the module roles and a «staff» with its perm
     $analyst = iiRole(User::factory()->create(), $new, IntelligenceAccess::ANALYST);
 
     expect(DB::table('roles')->where('team_id', $new->id)->orderBy('name')->pluck('name')->all())->toBe([IntelligenceAccess::ANALYST, IntelligenceAccess::MANAGER, 'staff'])
-        ->and($held('staff'))->toEqualCanonicalizing([...IntelligenceAccess::ROLE_PERMISSIONS['staff'], ...IntelligenceAccess::PROPERTY_PERMISSIONS])
+        ->and($held('staff'))->toEqualCanonicalizing([...IntelligenceAccess::ROLE_PERMISSIONS['staff'], ...IntelligenceAccess::PROPERTY_PERMISSIONS, CaptureAccess::SALES])
         ->and($held(IntelligenceAccess::ANALYST))->not->toContain(IntelligenceAccess::PROVIDERS, 'Create:Property', 'Delete:Property')
         ->and(IntelligenceAccess::allows($sales, $new->id, IntelligenceAccess::CREATE))->toBeTrue()
         ->and(IntelligenceAccess::allows($sales, $new->id, IntelligenceAccess::VALIDATE))->toBeFalse()

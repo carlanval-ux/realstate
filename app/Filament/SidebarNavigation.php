@@ -30,7 +30,7 @@ final class SidebarNavigation extends NavigationManager
         'operaciones' => ['heroicon-o-key', ['viewings', 'offers', 'sales-progressions', 'alquileres', 'lettings', 'rental-applications', 'lease-agreements', 'alquileres-habilitaciones', 'notas-cobro', 'albaranes', 'articulos-albaran']],
         'comunicaciones' => ['heroicon-o-envelope', ['correo-entrante', 'whatsapp-enviados']],
         'marketing' => ['heroicon-o-megaphone', ['marketing-campaigns', 'news-articles', 'portal-reports', 'rightmove-syncs', 'zoopla-syncs', 'on-the-market-syncs', 'onthemarket-syncs']],
-        'valoraciones' => ['heroicon-o-chart-bar', ['valoraciones', 'valoraciones-manuales', 'inteligencia/estudios', 'inteligencia/comparables', 'inteligencia/casafari/particulares', 'inteligencia/casafari/consultas', 'inteligencia/casafari/informes', 'inteligencia/casafari/zonas', 'inteligencia/casafari/consumo']],
+        'valoraciones' => ['heroicon-o-chart-bar', ['valoraciones', 'valoraciones-manuales', 'inteligencia/estudios', 'inteligencia/comparables', 'inteligencia/casafari/particulares', 'inteligencia/casafari/consultas', 'inteligencia/casafari/informes', 'inteligencia/casafari/zonas', 'inteligencia/casafari/consumo', 'inteligencia/captacion']],
         'documentacion' => ['heroicon-o-document-text', ['instructions', 'formularios', 'firmas']],
         'herramientas' => ['heroicon-o-lifebuoy', ['preguntar-a-clarto', 'procesos', 'manual', 'solicitud-mejoras']],
         'organizacion' => ['heroicon-o-building-library', ['users', 'teams', 'shield/roles', 'agencies', 'branches', 'documentacion-empresa', 'gestion-procesos', 'procesos-areas', 'procesos-puestos', 'procesos-asignaciones']],

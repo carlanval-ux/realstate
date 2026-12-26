@@ -982,6 +982,60 @@ nuevos. Crear una cuesta 1,00 € y cada aviso, 0,04 €; al llegar a su tope de
 Lo gastado hoy, esta semana y este mes, los tokens que quedan y la lista de todos los gastos, con quién lanzó cada uno. En
 **Configurar avisos y tope** se decide a partir de qué gasto avisa y con cuál deja de consultar.
 
+## Captación automatizada
+<!-- módulo: captacion-automatizada -->
+
+Acompaña a cada propietario que vende por su cuenta, desde el anuncio hasta el encargo. Parte de los anuncios que ya trae
+CASAFARI: no hace búsquedas y **no añade gasto**. Está en **Valoraciones e inteligencia › Captación automatizada**.
+
+**Lo más importante.** Que un teléfono salga en un anuncio no es permiso para mandar publicidad por WhatsApp. El panel no
+escribe a nadie hasta que alguien del equipo apunta su permiso. A quien pide que no llamen agencias no se le escribe.
+
+### El día a día
+
+1. En **Embudo** están los propietarios que llevas. Abre una ficha y llama.
+2. Si te pide información por WhatsApp, pulsa **Apuntar permiso**: cómo lo ha dado, qué dijo y cuándo.
+3. La campaña le escribe en su horario. Si contesta, te avisa el panel y ya no le llega nada automático.
+4. Con **Más** puedes **Escribir**, **Dar cita**, asignar o guardar una nota.
+5. Mueve la ficha con **Cambiar estado**. Siempre pide el motivo. Al llegar a **Inmueble captado** puedes apuntar los honorarios.
+
+**No quiere que le contactemos**: borra sus datos y sus anuncios, y ninguna búsqueda lo trae de vuelta. No se puede deshacer.
+Si responde BAJA o «no me contactéis», se hace solo. A veces WhatsApp oculta su número: entonces se paran los envíos y te avisa
+el panel. Mira quién es en el teléfono de captación, apunta la baja en su ficha y pulsa **Reanudar envíos** en
+**Integraciones**.
+
+**Revisar**: cuando no está claro si anuncia un particular o una agencia, lo decide la persona responsable.
+
+### Qué ve cada uno
+
+| Rol | Qué puede hacer |
+|---|---|
+| Comercial | Sus propietarios y sus citas |
+| Responsable | Todos: revisar, asignar, pausar campañas y **Parar todo** |
+| Analista | Resumen y estadísticas, sin datos de personas |
+| Administración | Todo, con la configuración |
+
+### Ponerla en marcha (administradores)
+
+Enciende el módulo en **Configuración de plataforma › Módulos**. Empieza apagado y en **simulación**: hace todo el recorrido,
+pero no sale ningún mensaje.
+
+1. **Configuración**: enciende **Analizar los anuncios**. Escribe la página de privacidad y el pie del primer mensaje.
+   **Importar textos y servicios** carga el archivo privado de la empresa, siempre como borrador.
+2. **Zonas y frecuencias** y **Perfiles de vendedores**: dónde se trabaja y con qué reglas se clasifica.
+3. **Equipo comercial**: quién lleva cada zona, su suplente y su horario.
+4. **Mensajes y secuencias**: lee cada texto y pulsa **Aprobar**. Cambiarlo crea una versión nueva, que hay que aprobar.
+5. **Integraciones**: vincula un número **solo para captación**. Si falla, los envíos se paran; ningún otro número lo sustituye.
+6. **Campañas**: crea una, pulsa **Ensayar** para ver a quién escribiría y **Activar**.
+7. Prueba con un contacto vuestro: **Embudo › Añadir contacto**, marcado como prueba.
+8. Cuando esté todo aprobado, **Configuración › Pasar a real**.
+
+**Parar todo**, en **Resumen**, detiene los análisis, los envíos y GoHighLevel al momento. CASAFARI sigue igual. Solo
+administración puede reanudarlo.
+
+**GoHighLevel** es opcional. Si lo enciendes, allí solo llegan los contactos con permiso. El agente de IA no se puede encender
+hasta anotar la prueba de que contesta solo a captación.
+
 ## Correo entrante
 <!-- módulo: correo -->
 

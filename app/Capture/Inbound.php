@@ -1,0 +1,127 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Capture;
+
+use App\Acquisition\GhlWhatsApp;
+use App\Capture\Models\Event;
+use App\Capture\Models\Line;
+use App\Capture\Models\Message;
+use App\Capture\Models\Opportunity;
+use App\Casafari\PrivateSellers;
+use App\WhatsApp\Phone;
+use App\WhatsApp\Waha;
+use App\WhatsApp\WhatsApp;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * What WhatsApp tells about the module's own number: its connection, deliveries and what owners answer. It works also with
+ * the module off, because an opt-out is always honoured.
+ */
+final class Inbound
+{
+    /** Besides «BAJA», «STOP» and the company's others (GhlWhatsApp::isOptOut). */
+    private const NO_MORE = ['no me contacteis', 'no me contacten', 'no me contactes', 'no me escribais', 'no me escribas', 'no me escriba mas', 'dejad de escribirme', 'deje de escribirme', 'borrad mis datos', 'borre mis datos', 'eliminad mis datos', 'no vuelvan a escribirme', 'no volvais a escribirme'];
+
+    /** @param array<string, mixed> $event already verified (WhatsAppWebhookController) */
+    public static function handle(array $event, string $eventId, ?Waha $waha = null): string
+    {
+        $line = Line::query()->where('session', (string) ($event['session'] ?? ''))->first();
+        if ($line === null) {
+            return 'ignorado';
+        }
+
+        return DB::transaction(function () use ($event, $eventId, $line, $waha): string {
+            $new = DB::table('clarto_whatsapp_events')->insertOrIgnore(['event_id' => mb_substr($eventId, 0, 191), 'event' => mb_substr((string) ($event['event'] ?? ''), 0, 40), 'session' => $line->session, 'created_at' => now()]);
+            if ($new === 0) {
+                return 'duplicado';
+            }
+            $payload = (array) ($event['payload'] ?? []);
+
+            return match ($event['event'] ?? null) {
+                'session.status' => $line->applyStatus((string) ($payload['status'] ?? $line->status), $event['me'] ?? null) ? 'procesado' : 'ignorado',
+                'message.ack' => self::acknowledge($line, $payload) ? 'procesado' : 'ignorado',
+                'message' => self::receive($line, $payload, $waha) ? 'procesado' : 'ignorado',
+                default => 'ignorado',
+            };
+        });
+    }
+
+    /** @param array<string, mixed> $payload */
+    private static function receive(Line $line, array $payload, ?Waha $waha): bool
+    {
+        $id = WhatsApp::messageId($payload);
+        $from = (string) ($payload['from'] ?? '');
+        if ($id === null || ($payload['fromMe'] ?? false) || ! preg_match('/@(c\.us|s\.whatsapp\.net|lid)$/', $from) || Message::query()->where('team_id', $line->team_id)->where('provider_id', $id)->exists()) {
+            return false;
+        }
+        $phone = Phone::fromChatId($from) ?? Phone::fromChatId((string) data_get($payload, '_data.key.remoteJidAlt', data_get($payload, '_data.Info.SenderAlt', '')))
+            ?? (str_ends_with($from, '@lid') ? ($waha ?? new Waha())->phoneForLid($line->session, $from) : null);
+        $body = trim((string) ($payload['body'] ?? ''));
+        $out = self::isOptOut($body);
+        if ($phone === null) {
+            // WhatsApp hides the number: a person looks at the phone. If they want no more, nothing else goes out until then.
+            $out ? $line->suspend('baja_sin_identificar') : Notices::toOperators($line->team_id, __('captacion.avisos.respuesta'), Event::why('escribe_sin_identificar'));
+
+            return true;
+        }
+        $on = self::whose($line->team_id, $phone);
+        if (GhlWhatsApp::optedOut($line->team_id, $phone)) {
+            Event::log($line->team_id, 'bloqueo', 'escribe_tras_baja', $on);
+
+            return true;
+        }
+        if ($on === null && $out) {
+            Funnel::block($line->team_id, $phone);
+
+            return true;
+        }
+        $on ??= Funnel::add($line->team_id, ['nombre' => $payload['_data']['notifyName'] ?? $payload['_data']['Info']['PushName'] ?? null, 'telefono' => $phone], null, 'entrante');
+        Message::query()->create(['team_id' => $line->team_id, 'opportunity_id' => $on->getKey(), 'direccion' => 'in', 'etapa' => 'respuesta', 'cuerpo' => $body !== '' ? $body : '['.__('Attachment').']',
+            'estado' => 'recibido', 'clave' => 'in:'.$line->team_id.':'.$id, 'provider_id' => $id, 'enviado_en' => now()]);
+        $on->forceFill(['ultima_interaccion' => now()])->save();
+        if ($out) {
+            Funnel::move($on, 'baja', 'baja_por_whatsapp');
+
+            return true;
+        }
+        // Somebody answers: whatever was going to be sent by itself is not sent any more.
+        $on->messages()->where('estado', 'pendiente')->whereIn('etapa', ['inicial', 'seguimiento'])->update(['estado' => 'cancelado', 'motivo' => 'ha_respondido']);
+        if (in_array($on->estado, [...Funnel::EARLY, 'autorizado', 'contactado', 'perdido', 'descartado'], true)) {
+            Funnel::move($on, 'conversacion', 'ha_respondido');
+        }
+        Notices::about($on, __('captacion.avisos.respuesta'));
+
+        return true;
+    }
+
+    /** The home that person is being dealt with about: the one with the latest message, else the latest. */
+    private static function whose(int $teamId, string $phone): ?Opportunity
+    {
+        return Opportunity::query()->where('team_id', $teamId)->where('telefono_hash', PrivateSellers::phoneHash($phone))->where('estado', '!=', 'captado')
+            ->orderByRaw('ultima_interaccion is null')->orderByDesc('ultima_interaccion')->orderByDesc('id')->first();
+    }
+
+    public static function isOptOut(string $text): bool
+    {
+        $plain = trim((string) preg_replace('/[^a-z]+/', ' ', Str::lower(Str::ascii($text))));
+
+        // «Baja, por favor» or «quiero darme de baja», but not «es una planta baja» or «¿baja el precio?».
+        $asks = preg_match('/^((hola|buenas|buenos dias|buenas tardes|si|no|por favor) )*(baja|stop)( (por favor|porfa|gracias|muchas|ya|hola|inmediata|un saludo))*$/', $plain) === 1
+            || preg_match('/\b(darme|darnos|dar|dame|dadme|dais|deme|denme|doy|ponme|pido|solicito|causar|quiero)( (me|la|una|mi|ya|por favor))* (de )?baja\b/', $plain) === 1;
+
+        return $asks || GhlWhatsApp::isOptOut($text) || array_any(self::NO_MORE, fn (string $phrase): bool => str_contains(' '.$plain.' ', ' '.$phrase.' '));
+    }
+
+    /** @param array<string, mixed> $payload */
+    private static function acknowledge(Line $line, array $payload): bool
+    {
+        $state = [2 => 'entregado', 3 => 'leido', 4 => 'leido'][(int) ($payload['ack'] ?? 0)] ?? null;
+        $id = WhatsApp::messageId($payload);
+
+        return $state !== null && $id !== null && Message::query()->where('team_id', $line->team_id)->where('provider_id', $id)
+            ->whereIn('estado', $state === 'leido' ? ['enviado', 'entregado'] : ['enviado'])->update(['estado' => $state]) > 0;
+    }
+}
