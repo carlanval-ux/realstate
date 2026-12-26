@@ -83,6 +83,7 @@ return [
         'por_revisar' => 'İncelenecek', 'con_permiso' => 'İzinli', 'sin_responsable' => 'Sorumlusuz', 'mas' => 'Ve :n tane daha, listede.', 'vacio' => 'Henüz fırsat yok', 'vacio_ayuda' => 'Ayarlar’dan analiz açılınca, CASAFARI’nin zaten getirdiklerinden kendiliğinden görünür.',
     ],
     'ficha' => [
+        'resumen' => 'Randevu özeti', 'resumen_ayuda' => 'Mal sahibinin anlattıklarından yapay zekâ temsilcisi yazar. Görüşürken doğrulayın.',
         'oportunidad' => 'Fırsat', 'tambien' => 'Ayrıca:', 'origen' => 'Nereden geliyor', 'origenes' => ['casafari' => 'CASAFARI ilanı', 'manual' => 'Elle eklendi', 'entrante' => 'Bize yazdı'], 'demandas' => 'Onu arayan alıcılar', 'permiso' => 'Yazma izni', 'se_puede' => 'Yazılabilir', 'anuncio' => 'Mal sahibi ve gayrimenkul', 'sin_datos' => 'Mal sahibinin verileri artık saklanmıyor.',
         'precio' => 'Fiyat', 'antes' => 'önceki', 'medidas' => 'Alan', 'dormitorios' => ':n yatak odası|:n yatak odası', 'visto' => 'Yayınlanma', 'fuente' => 'İlan', 'ver_anuncio' => 'İlanı gör', 'conversacion' => 'Görüşme', 'sin_mensajes' => 'Henüz mesaj yok.',
     ],
@@ -153,6 +154,6 @@ return [
         'pasar_a_real' => 'Gerçeğe geç', 'pasar_a_real_ayuda' => 'Bu andan itibaren mesajlar izinli mal sahiplerine gerçekten gider.', 'real' => ['textos' => 'Metinler ve hizmetler onaylandı', 'permisos' => 'İzinlerin nereden geldiği kontrol edildi', 'numero' => 'Bağlı numara yalnızca kazanıma ait', 'propietario' => 'Şirket yönetimi onay verdi'], 'es_real' => 'Gerçek modda: mesajlar gerçekten gider', 'volver_a_simular' => 'Simülasyona dön', 'es_simulacion' => 'Simülasyonda: hiçbir şey gitmez',
         'importar' => 'Metin ve hizmetleri içe aktar', 'importar_ayuda' => 'Şirketin özel dosyasını yapıştırın. Her şey taslak ve kullanım dışı gelir: okunup onaylanmalıdır.', 'importar_texto' => 'Dosya içeriği', 'importado' => 'İçe aktarıldı: onay bekleyen :servicios hizmet ve :textos yeni metin', 'auditoria' => 'Kayıt', 'auditoria_ayuda' => 'Olan her şey, nedeni ve hangi ayar sürümüyle olduğu. Kişisel veri saklamaz.',
     ],
-    'avisos' => ['asignada' => 'Bir kazanım fırsatınız var', 'respuesta' => 'Bir mal sahibi yanıt verdi', 'pide_persona' => 'Bir mal sahibi sizinle konuşmak istiyor'],
+    'avisos' => ['cita' => 'Bir kazanım randevunuz var', 'asignada' => 'Bir kazanım fırsatınız var', 'respuesta' => 'Bir mal sahibi yanıt verdi', 'pide_persona' => 'Bir mal sahibi sizinle konuşmak istiyor'],
     'tarea' => ['titulo' => 'Kazanım: sizi bekliyorlar', 'ayuda' => 'İzin istenmesi, yanıtlanması veya yeniden randevu verilmesi gereken mal sahipleri.'],
 ];

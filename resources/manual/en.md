@@ -705,7 +705,8 @@ From then on:
 * If someone sets a stage that does not apply, such as an appointment nobody booked, the card goes back to its place.
 * Only contacts with permission reach it. An opt-out is closed there too.
 
-The AI agent cannot be turned on until the test that it answers capture contacts only has been written down.
+The AI agent cannot be turned on until the test that it answers capture contacts only has been written down. When it books an
+appointment, whoever carries it is told, and the card shows the **Summary for the appointment** at the top: motivation, objections and the service that may fit.
 
 ## Client communications
 

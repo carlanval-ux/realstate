@@ -83,6 +83,7 @@ return [
         'por_revisar' => 'Por revisar', 'con_permiso' => 'Con permiso', 'sin_responsable' => 'Sin responsable', 'mas' => 'Y :n más, en la lista.', 'vacio' => 'Todavía no hay oportunidades', 'vacio_ayuda' => 'Aparecen solas al encender el análisis en Configuración, con lo que ya ha traído CASAFARI.',
     ],
     'ficha' => [
+        'resumen' => 'Resumen para la cita', 'resumen_ayuda' => 'Lo escribe el agente de IA con lo que ha contado el propietario. Compruébalo al hablar.',
         'oportunidad' => 'Oportunidad', 'tambien' => 'También:', 'origen' => 'De dónde viene', 'origenes' => ['casafari' => 'Anuncio de CASAFARI', 'manual' => 'Añadido a mano', 'entrante' => 'Nos ha escrito'], 'demandas' => 'Compradores que lo buscan', 'permiso' => 'Permiso para escribirle', 'se_puede' => 'Se le puede escribir', 'anuncio' => 'Propietario e inmueble', 'sin_datos' => 'Los datos del propietario ya no se conservan.',
         'precio' => 'Precio', 'antes' => 'antes', 'medidas' => 'Superficie', 'dormitorios' => ':n dormitorio|:n dormitorios', 'visto' => 'Publicado', 'fuente' => 'Anuncio', 'ver_anuncio' => 'Ver anuncio', 'conversacion' => 'Conversación', 'sin_mensajes' => 'Aún no hay mensajes.',
     ],
@@ -153,6 +154,6 @@ return [
         'pasar_a_real' => 'Pasar a real', 'pasar_a_real_ayuda' => 'Desde ese momento los mensajes salen de verdad a los propietarios con permiso.', 'real' => ['textos' => 'Los textos y los servicios están aprobados', 'permisos' => 'Se ha revisado de dónde salen los permisos', 'numero' => 'El número vinculado es solo para captación', 'propietario' => 'La dirección de la empresa ha dado su visto bueno'], 'es_real' => 'En real: los mensajes salen de verdad', 'volver_a_simular' => 'Volver a simulación', 'es_simulacion' => 'En simulación: no sale nada',
         'importar' => 'Importar textos y servicios', 'importar_ayuda' => 'Pega el archivo privado de la empresa. Todo entra como borrador y sin usar: hay que leerlo y aprobarlo.', 'importar_texto' => 'Contenido del archivo', 'importado' => 'Importado: :servicios servicios y :textos textos nuevos, por aprobar', 'auditoria' => 'Registro', 'auditoria_ayuda' => 'Todo lo que ha pasado, por qué y con qué versión de la configuración. No guarda datos personales.',
     ],
-    'avisos' => ['asignada' => 'Tienes una oportunidad de captación', 'respuesta' => 'Un propietario ha respondido', 'pide_persona' => 'Un propietario quiere hablar contigo'],
+    'avisos' => ['cita' => 'Tienes una cita de captación', 'asignada' => 'Tienes una oportunidad de captación', 'respuesta' => 'Un propietario ha respondido', 'pide_persona' => 'Un propietario quiere hablar contigo'],
     'tarea' => ['titulo' => 'Captación: esperan por ti', 'ayuda' => 'Propietarios a los que hay que pedir permiso, contestar o volver a dar cita.'],
 ];

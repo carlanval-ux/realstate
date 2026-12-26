@@ -8,6 +8,16 @@
 @endphp
 @include('captacion::estilos')
 <div class="cap">
+    @if (filled($on->ghl_resumen))
+        @php($next = $appointments->firstWhere('estado', 'confirmada'))
+        <section class="cap-box">
+            <h3>{{ __('captacion.ficha.resumen') }}</h3>
+            @if ($next)<p><strong>{{ $day($next->empieza_en) }} · {{ __('captacion.modalidades.'.$next->modalidad) }}</strong></p>@endif
+            <p style="white-space: pre-line">{{ $on->sheet() }}</p>
+            <p style="white-space: pre-line">{{ $on->ghl_resumen }}</p>
+            <p class="cap-soft">{{ __('captacion.ficha.resumen_ayuda') }}</p>
+        </section>
+    @endif
     <div class="cap-two">
         <section class="cap-box">
             <h3>{{ __('captacion.ficha.oportunidad') }}</h3>

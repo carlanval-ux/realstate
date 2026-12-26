@@ -197,6 +197,10 @@ final class Ghl
 
                     return;
                 }
+                $summary = $ghl->value($contact, 'contact', 'captacion_resumen');
+                if ($summary !== null) {
+                    $on->forceFill(['ghl_resumen' => mb_substr($summary, 0, 3000)])->save();
+                }
                 self::appointments($on, $settings);
                 $result = $ghl->value($contact, 'contact', 'captacion_resultado');
                 if ($result !== null) {
@@ -218,7 +222,7 @@ final class Ghl
         // What was already sent and has not moved costs nothing: its mark says so.
         $some = Opportunity::query()->where('team_id', $settings->team_id)->where('prueba', false)->whereIn('estado', self::SHARED)->whereNotNull('permiso_en')
             ->where(fn ($q) => $q->where('ghl_intentos', '<', self::MAX_TRIES)->orWhere('updated_at', '<', now()->subHours(6)))
-            ->with(['lead', 'servicio', 'campaign'])->orderByDesc('updated_at')->limit(200)->get();
+            ->with(['lead.zone', 'servicio', 'campaign'])->orderByDesc('updated_at')->limit(200)->get();
         foreach ($some as $on) {
             if ($done >= 20) {
                 break;
@@ -273,6 +277,11 @@ final class Ghl
             $answer = $ghl->call('POST', '/contacts/upsert', array_filter(['locationId' => config('ghl.location_id'), 'name' => $on->person(), 'phone' => $on->phone(), 'source' => 'Liberu · Captación'], filled(...)));
             $on->forceFill(['ghl_contact_id' => (string) ($answer['contact']['id'] ?? throw new CaptureException('ghl_sin_respuesta'))])->save();
         }
+        // Before its agent may talk: it asks nothing of what is already known.
+        $sheet = $ghl->fieldsPayload('contact', ['captacion_ficha' => $on->sheet()]);
+        if ($sheet !== []) {
+            $ghl->call('PUT', '/contacts/'.rawurlencode($on->ghl_contact_id), ['customFields' => $sheet]);
+        }
         $tag = (string) $settings->get('ghl_etiqueta');
         $agent = $tag.'-agente';
         $talks = $on->refusal() === null && self::agentMayTalk($on, $settings);
@@ -316,7 +325,7 @@ final class Ghl
 
     private static function mark(Opportunity $on, Settings $settings): string
     {
-        return hash('sha256', implode('|', [$on->estado, $on->responsable_id, $on->servicio_id, $on->permiso_origen, $settings->get('ghl_pipeline'), json_encode($settings->get('ghl_etapas')), $settings->get('ghl_etiqueta'), self::agentMayTalk($on, $settings) ? 1 : 0]));
+        return hash('sha256', implode('|', [$on->estado, $on->responsable_id, $on->servicio_id, $on->permiso_origen, $on->sheet(), $settings->get('ghl_pipeline'), json_encode($settings->get('ghl_etapas')), $settings->get('ghl_etiqueta'), self::agentMayTalk($on, $settings) ? 1 : 0]));
     }
 
     /** Whoever does not want to be contacted: no WhatsApp from there either. */
@@ -328,6 +337,10 @@ final class Ghl
         $ghl->removeTags((string) $on->ghl_contact_id, [$settings->get('ghl_etiqueta').'-agente']);
         foreach ($on->appointments()->where('motivo', 'baja')->whereNotNull('ghl_event_id')->where('empieza_en', '>', now())->get() as $appointment) {
             self::closeAppointment($appointment, 'cancelada');
+        }
+        $notes = $ghl->fieldsPayload('contact', ['captacion_ficha' => '', 'captacion_resumen' => '']);
+        if ($notes !== []) {
+            $ghl->call('PUT', '/contacts/'.rawurlencode((string) $on->ghl_contact_id), ['customFields' => $notes]);
         }
         $on->forceFill(['ghl_baja_pendiente' => false, 'ghl_agente' => false])->save();
         Event::log($on->team_id, 'ghl', 'ghl_baja', $on);

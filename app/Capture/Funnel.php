@@ -218,7 +218,7 @@ final class Funnel
     {
         self::cancelMessages($on, 'datos_retirados');
         $on->messages()->whereNotNull('cuerpo')->update(['cuerpo' => null]);
-        $on->forceFill(['lead_id' => null, 'nombre' => null, 'telefono' => null, 'nota' => null, 'permiso_prueba' => null, 'permiso_en' => null, 'permiso_origen' => null])->save();
+        $on->forceFill(['lead_id' => null, 'nombre' => null, 'telefono' => null, 'nota' => null, 'ghl_resumen' => null, 'permiso_prueba' => null, 'permiso_en' => null, 'permiso_origen' => null])->save();
     }
 
     /**

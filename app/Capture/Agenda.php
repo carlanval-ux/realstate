@@ -116,7 +116,10 @@ final class Agenda
         Event::log($on->team_id, 'cita', $appointment->modalidad, $on, null, 'confirmada');
         Funnel::move($on, 'cita', 'cita_concertada');
         $on->forceFill(['responsable_id' => $on->responsable_id ?? $appointment->user_id, 'ultima_interaccion' => now()])->save();
-        if (! $told) {
+        if ($told) {
+            $on->unsetRelation('responsable');
+            Notices::about($on, __('captacion.avisos.cita'), $appointment->empieza_en->copy()->timezone(Clock::TZ)->format('d/m/Y H:i').' · '.__('captacion.modalidades.'.$appointment->modalidad));
+        } else {
             self::queue($on, $settings, 'cita', 'cita:'.$appointment->getKey(), now());
         }
         self::remind($appointment, $settings);

@@ -1060,7 +1060,8 @@ por su nombre. Desde entonces:
 * Si alguien pone allí una fase que no toca, como **Cita concertada** sin cita, la ficha vuelve a su sitio.
 * Solo llegan los contactos con permiso. Una baja se cierra también allí.
 
-El agente de IA no se puede encender hasta anotar la prueba de que contesta solo a captación.
+El agente de IA no se puede encender hasta anotar la prueba de que contesta solo a captación. Cuando concierta una cita, avisa a
+quien la lleva, y la ficha enseña arriba el **Resumen para la cita**: motivación, objeciones y servicio que puede encajar.
 
 ## Correo entrante
 <!-- módulo: correo -->

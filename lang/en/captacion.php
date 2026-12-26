@@ -83,6 +83,7 @@ return [
         'por_revisar' => 'To review', 'con_permiso' => 'With permission', 'sin_responsable' => 'Nobody in charge', 'mas' => 'And :n more, in the list.', 'vacio' => 'No opportunities yet', 'vacio_ayuda' => 'They appear by themselves when the analysis is switched on in Settings, from what CASAFARI has already brought.',
     ],
     'ficha' => [
+        'resumen' => 'Summary for the appointment', 'resumen_ayuda' => 'Written by the AI agent from what the owner has said. Check it when you talk.',
         'oportunidad' => 'Opportunity', 'tambien' => 'Also:', 'origen' => 'Where it comes from', 'origenes' => ['casafari' => 'CASAFARI advert', 'manual' => 'Added by hand', 'entrante' => 'Wrote to us'], 'demandas' => 'Buyers looking for it', 'permiso' => 'Permission to write', 'se_puede' => 'Can be written to', 'anuncio' => 'Owner and property', 'sin_datos' => 'The owner’s data is no longer kept.',
         'precio' => 'Price', 'antes' => 'was', 'medidas' => 'Floor area', 'dormitorios' => ':n bedroom|:n bedrooms', 'visto' => 'Published', 'fuente' => 'Advert', 'ver_anuncio' => 'View advert', 'conversacion' => 'Conversation', 'sin_mensajes' => 'No messages yet.',
     ],
@@ -153,6 +154,6 @@ return [
         'pasar_a_real' => 'Go live', 'pasar_a_real_ayuda' => 'From that moment messages are really sent to owners with permission.', 'real' => ['textos' => 'The texts and services are approved', 'permisos' => 'Where the permissions come from has been checked', 'numero' => 'The linked number is for capture only', 'propietario' => 'Company management has given its approval'], 'es_real' => 'Live: messages are really sent', 'volver_a_simular' => 'Back to simulation', 'es_simulacion' => 'In simulation: nothing is sent',
         'importar' => 'Import texts and services', 'importar_ayuda' => 'Paste the company’s private file. Everything comes in as a draft and not in use: it must be read and approved.', 'importar_texto' => 'File contents', 'importado' => 'Imported: :servicios services and :textos new texts, awaiting approval', 'auditoria' => 'Log', 'auditoria_ayuda' => 'Everything that has happened, why and with which version of the settings. It keeps no personal data.',
     ],
-    'avisos' => ['asignada' => 'You have a capture opportunity', 'respuesta' => 'An owner has replied', 'pide_persona' => 'An owner wants to talk to you'],
+    'avisos' => ['cita' => 'You have a capture appointment', 'asignada' => 'You have a capture opportunity', 'respuesta' => 'An owner has replied', 'pide_persona' => 'An owner wants to talk to you'],
     'tarea' => ['titulo' => 'Capture: waiting for you', 'ayuda' => 'Owners who need to be asked for permission, answered or given a new appointment.'],
 ];

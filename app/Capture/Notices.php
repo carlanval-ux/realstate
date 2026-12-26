@@ -29,15 +29,16 @@ final class Notices
     }
 
     /** To whoever carries it. */
-    public static function about(Opportunity $on, string $title): void
+    public static function about(Opportunity $on, string $title, ?string $detail = null): void
     {
         $user = $on->responsable;
+        $body = implode(' · ', array_filter([$on->reference(), $on->town(), $detail]));
         if (! $user instanceof User) {
-            self::toOperators($on->team_id, $title, $on->reference().' · '.$on->town());
+            self::toOperators($on->team_id, $title, $body);
 
             return;
         }
-        rescue(fn () => Notification::make()->info()->title($title)->body($on->reference().' · '.$on->town())
+        rescue(fn () => Notification::make()->info()->title($title)->body($body)
             ->actions([Action::make('abrir')->label(__('captacion.abrir'))->url(OpportunityPage::getUrl(['oportunidad' => $on->getKey()], panel: 'admin', tenant: Team::query()->find($on->team_id)))])
             ->sendToDatabase($user), report: true);
     }

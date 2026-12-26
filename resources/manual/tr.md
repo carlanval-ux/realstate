@@ -704,7 +704,8 @@ eşleşir. Bundan sonra:
 * Biri uygun olmayan bir aşama seçerse, örneğin verilmemiş bir randevu, kart yerine döner.
 * Oraya yalnızca izni olan kişiler gider. Listeden çıkan orada da kapatılır.
 
-Yapay zekâ temsilcisi, yalnızca kazanım kişilerine yanıt verdiği denenip yazılmadan açılamaz.
+Yapay zekâ temsilcisi, yalnızca kazanım kişilerine yanıt verdiği denenip yazılmadan açılamaz. Randevu verdiğinde sorumlu kişiye
+haber gider ve kartın üstünde **Randevu özeti** görünür: motivasyon, itirazlar ve uygun olabilecek hizmet.
 
 ## Müşteri iletişimi
 
