@@ -25,7 +25,9 @@ final class Settings extends Model
     public const DEFAULTS = [
         // The four things that can be turned on, each on its own, and the simulation that holds them back.
         'analisis' => false, 'comunicacion' => false, 'ghl' => false, 'agenda_ghl' => false, 'ia_ghl' => false,
-        'simulacion' => true, 'ia_clasificar' => false,
+        'simulacion' => true, 'ia_clasificar' => false, 'ia_respuestas' => false,
+        // Days without anything happening after which each one is closed by itself (0: never), and hours an appointment waits to be marked.
+        'plazos' => ['clasificado' => 15, 'pendiente_permiso' => 30, 'autorizado' => 30, 'conversacion' => 7, 'cualificado' => 10, 'cita_cancelada' => 7, 'negociacion' => 45], 'cita_cierre_h' => 24,
         'historico_dias' => 7, 'zonas' => [],
         'dias' => [1, 2, 3, 4, 5], 'ventanas' => [['desde' => '10:00', 'hasta' => '13:30'], ['desde' => '16:00', 'hasta' => '19:00']],
         'seguimiento_dias' => 3, 'limite_diario' => 20,

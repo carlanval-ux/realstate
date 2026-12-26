@@ -33,6 +33,8 @@ final class Notices
     {
         $user = $on->responsable;
         if (! $user instanceof User) {
+            self::toOperators($on->team_id, $title, $on->reference().' · '.$on->town());
+
             return;
         }
         rescue(fn () => Notification::make()->info()->title($title)->body($on->reference().' · '.$on->town())

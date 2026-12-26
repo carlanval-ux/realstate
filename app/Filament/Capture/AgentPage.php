@@ -20,7 +20,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * «Agente de IA»: what GoHighLevel's agent is told, kept here with its versions, and what it still lacks before it may
- * talk to anybody. Its API does not let an agent be created from outside, so the texts are copied there by hand.
+ * talk to anybody. The texts are copied there by hand: it is a single agent, and its key has no permission to change it.
  */
 final class AgentPage extends Page
 {

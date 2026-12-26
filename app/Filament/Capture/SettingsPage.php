@@ -22,6 +22,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
@@ -46,7 +47,7 @@ final class SettingsPage extends Page implements HasTable
 
     private const NEEDS = [CaptureAccess::CONFIGURE];
 
-    private const KEYS = [...Settings::SWITCHES, 'historico_dias', 'privacidad_url', 'pie_inicial', 'coste_otros', 'llamada_min', 'video_min', 'recordatorios'];
+    private const KEYS = [...Settings::SWITCHES, 'historico_dias', 'privacidad_url', 'pie_inicial', 'coste_otros', 'llamada_min', 'video_min', 'recordatorios', 'plazos', 'cita_cierre_h', 'ia_respuestas'];
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-adjustments-horizontal';
 
@@ -56,7 +57,7 @@ final class SettingsPage extends Page implements HasTable
 
     protected function toSettings(array $data): array
     {
-        return [...$data, 'historico_dias' => (int) $data['historico_dias'], 'llamada_min' => (int) $data['llamada_min'], 'video_min' => (int) $data['video_min'], 'coste_otros' => round((float) $data['coste_otros'], 2),
+        return [...$data, 'historico_dias' => (int) $data['historico_dias'], 'llamada_min' => (int) $data['llamada_min'], 'video_min' => (int) $data['video_min'], 'coste_otros' => round((float) $data['coste_otros'], 2), 'cita_cierre_h' => (int) $data['cita_cierre_h'], 'plazos' => array_map(intval(...), array_intersect_key($data['plazos'], Settings::DEFAULTS['plazos'])),
             'recordatorios' => collect($data['recordatorios'] ?? [])->map(intval(...))->filter(fn (int $h): bool => $h > 0 && $h <= 168)->unique()->sortDesc()->values()->all()];
     }
 
@@ -86,6 +87,12 @@ final class SettingsPage extends Page implements HasTable
                 TextInput::make('llamada_min')->label($t('llamada_min'))->integer()->minValue(5)->maxValue(120)->suffix('min')->required(),
                 TextInput::make('video_min')->label($t('video_min'))->integer()->minValue(5)->maxValue(120)->suffix('min')->required(),
                 TagsInput::make('recordatorios')->label($t('recordatorios'))->helperText($t('recordatorios_ayuda'))->nestedRecursiveRules(['integer', 'between:1,168']),
+            ]),
+            Section::make($t('automatico'))->description($t('automatico_ayuda'))->columns(['default' => 1, 'md' => 4])->schema([
+                Toggle::make('ia_respuestas')->label($t('ia_respuestas'))->helperText($t('ia_respuestas_ayuda'))->columnSpanFull(),
+                Grid::make(['default' => 1, 'sm' => 2, 'md' => 4])->statePath('plazos')->columnSpanFull()
+                    ->schema(array_map(fn (string $state): TextInput => TextInput::make($state)->label(__('captacion.estados.'.$state))->integer()->minValue(0)->maxValue(365)->suffix(mb_strtolower(__('captacion.campos.dias')))->required(), array_keys(Settings::DEFAULTS['plazos']))),
+                TextInput::make('cita_cierre_h')->label($t('cita_cierre_h'))->helperText($t('cita_cierre_ayuda'))->integer()->minValue(1)->maxValue(168)->suffix('h')->required()->columnSpan(['md' => 2]),
             ]),
             Section::make($t('otros'))->columns(['default' => 1, 'md' => 2])->schema([
                 TextInput::make('historico_dias')->label($t('historico_dias'))->helperText($t('historico_ayuda'))->integer()->minValue(0)->maxValue(90)->required(),

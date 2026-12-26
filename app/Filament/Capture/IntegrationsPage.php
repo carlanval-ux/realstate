@@ -31,6 +31,7 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\View as SchemaView;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Throwable;
 
@@ -47,8 +48,6 @@ final class IntegrationsPage extends Page
     private const NEEDS = [CaptureAccess::CONFIGURE];
 
     private const KEYS = ['ghl_pipeline', 'ghl_etapas', 'ghl_etiqueta'];
-
-    private const GHL_STAGES = ['autorizado', 'contactado', 'conversacion', 'cualificado', 'cita', 'cita_cancelada', 'negociacion', 'captado', 'perdido'];
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-puzzle-piece';
 
@@ -108,11 +107,20 @@ final class IntegrationsPage extends Page
         };
 
         return $schema->statePath('data')->components([
-            Select::make('ghl_pipeline')->label($t('embudo'))->helperText($t('embudo_ayuda'))->options($pipelines)->live(),
+            Select::make('ghl_pipeline')->label($t('embudo'))->helperText($t('embudo_ayuda'))->options($pipelines)->live()
+                ->afterStateUpdated(fn () => $this->data['ghl_etapas'] = $this->matchStages()),
             TextInput::make('ghl_etiqueta')->label($t('etiqueta'))->helperText($t('etiqueta_ayuda'))->required()->regex('/^[a-z0-9-]{3,40}$/'),
             Fieldset::make($t('fases'))->statePath('ghl_etapas')->columns(['default' => 1, 'md' => 3])
-                ->schema(array_map(fn (string $state): Select => Select::make($state)->label(__('captacion.estados.'.$state))->options($stages)->placeholder('—'), self::GHL_STAGES)),
+                ->schema(array_map(fn (string $state): Select => Select::make($state)->label(__('captacion.estados.'.$state))->options($stages)->placeholder('—'), Ghl::SHARED)),
         ]);
+    }
+
+    /** @return array<string, ?string> the stage called like each state, so that nobody has to pair nine of them by hand */
+    private function matchStages(): array
+    {
+        $named = array_flip(array_map(fn (string $name): string => Str::slug($name, '_'), $this->pipelines[$this->data['ghl_pipeline'] ?? '']['etapas'] ?? []));
+
+        return collect(Ghl::SHARED)->mapWithKeys(fn (string $state): array => [$state => $named[$state] ?? $named[Str::slug(__('captacion.estados.'.$state, locale: 'es'), '_')] ?? null])->all();
     }
 
     public function content(Schema $schema): Schema

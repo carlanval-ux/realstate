@@ -640,9 +640,27 @@ kaydetmeden panel kimseye yazmaz. Emlak ofislerinin aramamasını isteyenlere ya
 
 1. **Huni** ekranında sorumlu olduğunuz mülk sahipleri vardır. Birini açın ve arayın.
 2. WhatsApp'tan bilgi isterse **İzin kaydet** düğmesine basın: nasıl verdi, ne dedi ve ne zaman.
-3. Kampanya kendi saatlerinde yazar. Yanıt gelirse panel size haber verir ve artık otomatik mesaj gitmez.
+3. Kampanya kendi saatlerinde yazar. Yanıt gelirse panel size haber verir ve artık kampanya mesajı gitmez.
 4. **Daha fazla** altında **Yaz** ve **Randevu ver** vardır; ayrıca atama yapabilir veya not alabilirsiniz.
-5. **Durumu değiştir** ile durumunu değiştirin. Her zaman nedenini sorar. Mülk kazanıldığında ücreti yazabilirsiniz.
+
+Kazanım numarasına ilk yazan mal sahibiyse izin kendiliğinden kaydedilir.
+
+### Huni kendiliğinden ilerler
+
+| Ne olur | Nereye gider |
+|---|---|
+| İlk mesaj gider | **İletişime geçildi** |
+| Mal sahibi yanıt verir | **Görüşme** |
+| Aracıya veya yapay zekâ okumasına göre ilgileniyor | **Nitelikli** |
+| Randevu verilir | **Randevu alındı** |
+| Randevu iptal olur veya gelmez | **Randevu iptal edildi**; yalnızca bir kez yenisi önerilir |
+| Randevu geçti | **Pazarlık** |
+| Satış yetki sözleşmesini panelde imzalar | **Portföye alındı** |
+| Hayır der veya sürede gelişme olmaz | **Kaybedildi** |
+
+Randevuya gelmezse kaydında işaretleyin: 24 saat sonra yapılmış sayılır. **Durumu değiştir** düzeltmek içindir ve her zaman
+nedenini sorar. **Kaybedildi** durumundaki biri yeniden yazarsa **Görüşme** durumuna döner.
+Portföye alınan bir mülkün ücreti **Daha fazla › Hizmet ve not** içinde yazılır.
 
 **İletişime geçilmesini istemiyor**: verilerini ve ilanlarını siler, hiçbir arama onu geri getirmez. Geri alınamaz. BAJA veya «no me contactéis» diye
 yanıt verirse kendiliğinden yapılır. WhatsApp bazen numarayı gizler: o zaman gönderim durur ve panel size haber verir. Kazanım
@@ -677,8 +695,16 @@ gitmez.
 **Özet** ekranındaki **Her şeyi durdur**, analizi, gönderimi ve GoHighLevel'ı anında durdurur. CASAFARI devam eder. Yalnızca yönetim
 yeniden başlatabilir.
 
-**GoHighLevel** isteğe bağlıdır. Açarsanız oraya yalnızca izni olan kişiler gider. Yapay zekâ temsilcisi, yalnızca kazanım
-kişilerine yanıt verdiği denenip yazılmadan açılamaz.
+Süreler ve yanıtların yapay zekâ ile okunması **Ayarlar › Otomatik ilerleme** bölümündedir.
+
+**GoHighLevel** isteğe bağlıdır ve aynı huniyi gösterir. **Entegrasyonlar** içinde kazanım hunisini seçin: aşamalar adlarına göre
+eşleşir. Bundan sonra:
+
+* Panelde taşınan orada hemen taşınır. Orada taşınan yaklaşık beş dakikada panele gelir.
+* Biri uygun olmayan bir aşama seçerse, örneğin verilmemiş bir randevu, kart yerine döner.
+* Oraya yalnızca izni olan kişiler gider. Listeden çıkan orada da kapatılır.
+
+Yapay zekâ temsilcisi, yalnızca kazanım kişilerine yanıt verdiği denenip yazılmadan açılamaz.
 
 ## Müşteri iletişimi
 

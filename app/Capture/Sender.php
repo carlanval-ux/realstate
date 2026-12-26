@@ -56,6 +56,7 @@ final class Sender
         $service = in_array($message->etapa, self::SERVICE, true);
         $manual = $message->etapa === 'manual';
         $first = $message->etapa === 'inicial';
+        $again = $message->etapa === 'reagendar';
 
         return match (true) {
             ! ClartoModules::enabled(CaptureAccess::MODULE) => 'modulo_apagado',
@@ -68,8 +69,8 @@ final class Sender
             ($refusal = $on->refusal()) !== null => $refusal,
             $service && self::appointmentValues($message) === [] => 'cita_pasada',
             $manual => null,
-            ! $service && $campaign?->estado !== 'activa' => 'campana_parada',
-            ! $service && $on->estado !== ($first ? 'autorizado' : 'contactado') => 'fin_de_secuencia',
+            ! $service && ! $again && $campaign?->estado !== 'activa' => 'campana_parada',
+            ! $service && $on->estado !== ($first ? 'autorizado' : ($again ? 'cita_cancelada' : 'contactado')) => 'fin_de_secuencia',
             ! $service && (Campaigns::busy($on) || ($first && Campaigns::written($settings, $on, $message))) => 'ya_en_secuencia',
             $first && Campaigns::missingNotice($settings) !== [] => 'pie_incompleto',
             // Only the confirmation of what has just been agreed goes at once.

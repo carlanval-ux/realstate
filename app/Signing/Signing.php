@@ -622,6 +622,11 @@ final class Signing
             report($e);
         }
         try {
+            \App\Capture\Funnel::mandateSigned($request);   // a home won by «Captación automatizada»
+        } catch (Throwable $e) {
+            report($e);
+        }
+        try {
             // A signed owner mandate: its expected charge («Prefactura → Notas»), once per document.
             $note = \App\Albaranes\CollectionNote::fromSignature($request);
             if ($note?->wasRecentlyCreated && $note->base_amount === null) {

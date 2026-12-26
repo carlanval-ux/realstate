@@ -995,9 +995,27 @@ escribe a nadie hasta que alguien del equipo apunta su permiso. A quien pide que
 
 1. En **Embudo** están los propietarios que llevas. Abre una ficha y llama.
 2. Si te pide información por WhatsApp, pulsa **Apuntar permiso**: cómo lo ha dado, qué dijo y cuándo.
-3. La campaña le escribe en su horario. Si contesta, te avisa el panel y ya no le llega nada automático.
+3. La campaña le escribe en su horario. Si contesta, te avisa el panel y ya no le llega ninguna campaña.
 4. Con **Más** puedes **Escribir**, **Dar cita**, asignar o guardar una nota.
-5. Mueve la ficha con **Cambiar estado**. Siempre pide el motivo. Al llegar a **Inmueble captado** puedes apuntar los honorarios.
+
+Si es el propietario quien escribe primero al número de captación, el permiso se apunta solo.
+
+### El embudo avanza solo
+
+| Qué pasa | A dónde va |
+|---|---|
+| Sale el primer mensaje | **Contactado** |
+| El propietario contesta | **Conversación** |
+| Le interesa, según el agente o la lectura con IA | **Cualificado** |
+| Se da una cita | **Cita concertada** |
+| La cita se anula o no se presenta | **Cita cancelada**, y se le ofrece otra una sola vez |
+| La cita ya ha pasado | **Negociación** |
+| Firma el encargo de venta en el panel | **Inmueble captado** |
+| Dice que no, o no hay novedades en el plazo | **Perdido** |
+
+Si no se presenta a la cita, márcalo en su ficha: a las 24 horas se da por hecha. **Cambiar estado** sirve para corregir y
+siempre pide el motivo. Quien está **Perdido** y vuelve a escribir, vuelve a **Conversación**. Los honorarios de un
+inmueble captado se apuntan en **Más › Servicio y nota**.
 
 **No quiere que le contactemos**: borra sus datos y sus anuncios, y ninguna búsqueda lo trae de vuelta. No se puede deshacer.
 Si responde BAJA o «no me contactéis», se hace solo. A veces WhatsApp oculta su número: entonces se paran los envíos y te avisa
@@ -1033,8 +1051,16 @@ pero no sale ningún mensaje.
 **Parar todo**, en **Resumen**, detiene los análisis, los envíos y GoHighLevel al momento. CASAFARI sigue igual. Solo
 administración puede reanudarlo.
 
-**GoHighLevel** es opcional. Si lo enciendes, allí solo llegan los contactos con permiso. El agente de IA no se puede encender
-hasta anotar la prueba de que contesta solo a captación.
+En **Configuración › Avance automático** se cambian los plazos y se enciende la lectura de respuestas con IA.
+
+**GoHighLevel** es opcional y muestra el mismo embudo. En **Integraciones** elige el de captación: las fases se emparejan solas
+por su nombre. Desde entonces:
+
+* Lo que se mueve en el panel se mueve allí al momento. Lo que se mueve allí llega al panel en unos cinco minutos.
+* Si alguien pone allí una fase que no toca, como **Cita concertada** sin cita, la ficha vuelve a su sitio.
+* Solo llegan los contactos con permiso. Una baja se cierra también allí.
+
+El agente de IA no se puede encender hasta anotar la prueba de que contesta solo a captación.
 
 ## Correo entrante
 <!-- módulo: correo -->

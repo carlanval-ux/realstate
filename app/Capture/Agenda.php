@@ -150,6 +150,14 @@ final class Agenda
         Event::log($on->team_id, 'cita', $why, $on, 'confirmada', $state);
         if (in_array($state, ['cancelada', 'no_presentado'], true) && $on->estado === 'cita') {
             Funnel::move($on, 'cita_cancelada', $state === 'cancelada' ? $why : 'no_presentado');
+            $settings = Settings::forTeam($on->team_id);
+            $next = Clock::next(now(), $settings->get('dias'), $settings->get('ventanas'));
+            if ($next !== null && Text::approved($on->team_id, 'reagendar', $on->campaign->idioma ?? 'es', $on->perfil, $on->campaign_id) !== null) {   // offered again, once per home
+                Message::query()->firstOrCreate(['clave' => Campaigns::key($settings, 'reag:'.$on->getKey())], ['team_id' => $on->team_id, 'opportunity_id' => $on->getKey(), 'campaign_id' => $on->campaign_id, 'etapa' => 'reagendar', 'enviar_en' => $next]);
+            }
+        }
+        if ($state === 'realizada' && $on->estado === 'cita') {
+            Funnel::move($on, 'negociacion', 'cita_realizada');
         }
     }
 

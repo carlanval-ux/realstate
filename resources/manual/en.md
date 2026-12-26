@@ -641,9 +641,27 @@ until someone on the team records their permission. Whoever asks agencies not to
 
 1. **Funnel** holds the owners you carry. Open one and call.
 2. If they ask for information by WhatsApp, press **Record permission**: how they gave it, what they said and when.
-3. The campaign writes to them within its hours. If they answer, the panel tells you and nothing automatic is sent any more.
+3. The campaign writes to them within its hours. If they answer, the panel tells you and no campaign writes to them again.
 4. Under **More** you can use **Write** and **Book appointment**, assign it or keep a note.
-5. Move it with **Change status**. It always asks for the reason. When the home is won you can write down the fees.
+
+If the owner is the one who writes first to the capture number, the permission is recorded by itself.
+
+### The funnel moves by itself
+
+| What happens | Where it goes |
+|---|---|
+| The first message goes out | **Contacted** |
+| The owner answers | **Conversation** |
+| They are interested, according to the agent or the AI reading | **Qualified** |
+| An appointment is booked | **Appointment booked** |
+| It is cancelled or they do not turn up | **Appointment cancelled**, and another is offered only once |
+| The appointment has passed | **Negotiation** |
+| They sign the sale mandate in the panel | **Mandate won** |
+| They say no, or there is no news within the time limit | **Lost** |
+
+If they do not turn up, mark it in their file: after 24 hours the appointment is taken as held. **Change status** is there to
+put something right and always asks for the reason. Whoever is **Lost** and writes again goes back to **Conversation**.
+The fees of a home you have won go in **More › Service and note**.
 
 **Does not want to be contacted**: deletes their data and their adverts, and no search brings them back. It cannot be undone. If they answer BAJA or
 “no me contactéis”, it is done automatically. Sometimes WhatsApp hides their number: then sending stops and the panel tells you. See who
@@ -678,8 +696,16 @@ message leaves.
 **Stop everything**, in **Summary**, stops analysis, sending and GoHighLevel at once. CASAFARI carries on. Only administration can
 resume it.
 
-**GoHighLevel** is optional. If you turn it on, only contacts with permission reach it. The AI agent cannot be turned on until
-the test that it answers capture contacts only has been written down.
+**Settings › Automatic progress** holds the time limits and turns on the reading of replies with AI.
+
+**GoHighLevel** is optional and shows the same funnel. Choose the capture one in **Integrations**: the stages are paired by name.
+From then on:
+
+* What moves in the panel moves there at once. What moves there reaches the panel in about five minutes.
+* If someone sets a stage that does not apply, such as an appointment nobody booked, the card goes back to its place.
+* Only contacts with permission reach it. An opt-out is closed there too.
+
+The AI agent cannot be turned on until the test that it answers capture contacts only has been written down.
 
 ## Client communications
 

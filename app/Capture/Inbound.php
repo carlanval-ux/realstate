@@ -87,6 +87,14 @@ final class Inbound
 
             return true;
         }
+        if ($on->permiso_en === null && $on->perfil !== Profiles::OPPOSED) {
+            // Whoever writes to us first is asking for it. What they said is in the conversation; of the others a person decides.
+            rescue(fn () => Funnel::grant($on, 'solicitud', 'Nos escribió por WhatsApp al número de captación el '.now(Clock::TZ)->format('d/m/Y H:i')), report: false);
+            $on->refresh();
+        }
+        if ($on->responsable_id === null) {
+            Closers::assign($on);
+        }
         // Somebody answers: whatever was going to be sent by itself is not sent any more.
         $on->messages()->where('estado', 'pendiente')->whereIn('etapa', ['inicial', 'seguimiento'])->update(['estado' => 'cancelado', 'motivo' => 'ha_respondido']);
         if (in_array($on->estado, [...Funnel::EARLY, 'autorizado', 'contactado', 'perdido', 'descartado'], true)) {

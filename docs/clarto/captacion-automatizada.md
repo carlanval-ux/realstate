@@ -29,7 +29,8 @@ aquí. Son datos de cada empresa y se cargan desde un archivo privado (**Configu
 | `Sender` | Única puerta de salida. Vuelve a comprobar todo justo antes de cada mensaje |
 | `Inbound` | Respuestas, bajas, entregas y estado del número. Las bajas cuentan aunque el módulo esté apagado |
 | `Agenda` | Huecos y citas, con los horarios de Liberu o con los calendarios de GoHighLevel |
-| `Ghl` | Sincronización opcional con GoHighLevel |
+| `Autopilot` | Hace avanzar o cierra cada oportunidad sin que nadie la mueva |
+| `Ghl` | El mismo embudo en GoHighLevel, en los dos sentidos. Opcional |
 | `Metrics` | Cifras contadas a partir del registro de actividad |
 | `PrivateSetup` | Importa el archivo privado, siempre como borrador |
 
@@ -43,6 +44,15 @@ concertada → Negociación → Inmueble captado. Aparte: Cita cancelada, Perdid
 
 Los anuncios se vuelven a clasificar cuando cambian, cuando cambian las reglas y una vez al día, porque envejecen. Después
 del primer contacto ya no.
+
+Nadie tiene que mover el embudo. Avanza con lo que pasa: mensaje enviado, respuesta, interés, cita, cita pasada (a las
+`cita_cierre_h` horas), encargo firmado (`Funnel::mandateSigned()`) o plazo vencido (`plazos`, en días sin novedades; 0 no cierra
+nunca). Lo que estuvo apagado o parado no cuenta para el plazo. Quien escribe después de cerrarse vuelve a Conversación.
+
+* Quien escribe primero al número de captación está pidiendo información: el permiso se apunta solo, con la fecha. A quien pidió
+  que no llamaran agencias se lo apunta una persona.
+* Tras una cita anulada o fallida se ofrece otra, una vez, con el texto `reagendar` aprobado.
+* `ia_respuestas` (apagado) lee las respuestas con la IA del panel, sin números, y solo acepta tres palabras. Si no, decide una persona.
 
 ## 4. Qué frena un mensaje
 
@@ -80,14 +90,29 @@ qué hace con una que no conoce.
 
 ## 7. GoHighLevel
 
-Apagado no recibe ninguna llamada, salvo para comunicar una baja o retirar el agente a quien ya estaba allí. Encendido, llegan solo quienes tienen permiso, con referencia, municipio, perfil, servicio,
-fase y responsable; nunca el anuncio. Liberu manda, y cada elemento se guarda con su identificador para no duplicarlo.
+Apagado no recibe ninguna llamada, salvo para comunicar una baja, cerrar lo que ya no sigue o retirar el agente a quien ya estaba allí.
+Encendido, llegan solo quienes tienen permiso, con referencia, municipio, perfil, servicio, fase y responsable; nunca el anuncio.
+
+**Un solo embudo en dos sitios.** `ghl_fase` guarda el último estado en el que los dos estuvieron de acuerdo.
+
+| Quién se ha movido | Qué se hace |
+|---|---|
+| Solo Liberu | Se lleva a GoHighLevel al momento, y si falla, en la vuelta de cinco minutos |
+| Solo GoHighLevel | Se aplica aquí si una persona podría hacerlo (`Funnel::BY_HAND`); si no, se devuelve a su fase |
+| Los dos | Vale Liberu |
+| Baja, descartado o permiso retirado | Allí queda en Perdido |
+
+* Cada estado necesita su fase. Sin las nueve no se enciende. Al elegir el embudo se emparejan por el nombre.
+* No necesita flujos de trabajo: cada cinco minutos lee el embudo y, de quien está hablando, su contacto y sus citas. El agente
+  apunta el resultado en el campo de contacto `captacion_resultado` (`interesado`, `sin_interes`, `persona`, `baja`).
 
 * La clave es de una sola empresa: las demás no ven este apartado.
 * Necesita un embudo propio: el de los encargos abre fichas por su cuenta al ganar.
-* Avisos de vuelta: `POST /api/v1/ghl/captacion`, con la clave de los demás avisos. Campos: `evento` (`cita`, `baja`, `humano`,
-  `cualificado`, `sin_interes`, `respuesta`), `contact_id` y `cita_id`. La cita se vuelve a leer de GoHighLevel.
-* Su API no permite crear agentes: los textos se descargan en **Agente de IA** y se pegan allí.
+* Avisos de vuelta, opcionales, para no esperar a la siguiente lectura: `POST /api/v1/ghl/captacion`, con la clave de los demás avisos. Campos: `evento` (`cita`, `baja`, `humano`,
+  `cualificado`, `sin_interes`, `respuesta`), `contact_id` y `cita_id`. Las citas se vuelven a leer de GoHighLevel.
+* Los textos del agente se descargan en **Agente de IA** y se pegan allí.
+* Dar citas desde Liberu en sus calendarios (`agenda_ghl`) necesita que la clave tenga permiso de calendarios. Leer las que da el
+  agente no lo necesita.
 * Todos los números de una cuenta comparten el mismo proveedor de WhatsApp. **El agente se separa por etiqueta, no por número.**
   No se puede encender hasta anotar la prueba.
 
