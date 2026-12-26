@@ -15,6 +15,7 @@ use App\Capture\Models\Settings;
 use App\Modules\ClartoModules;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -199,18 +200,28 @@ final class Ghl
                 }
                 $summary = $ghl->value($contact, 'contact', 'captacion_resumen');
                 if ($summary !== null) {
-                    $on->forceFill(['ghl_resumen' => mb_substr($summary, 0, 3000)])->save();
+                    $on->forceFill(['ghl_resumen' => self::merged($on->ghl_resumen, $summary)])->save();
                 }
                 self::appointments($on, $settings);
                 $result = $ghl->value($contact, 'contact', 'captacion_resultado');
                 if ($result !== null) {
                     self::heard($on->refresh(), self::RESULTS[$result] ?? '');
-                    $ghl->call('PUT', '/contacts/'.rawurlencode((string) $on->ghl_contact_id), ['customFields' => $ghl->fieldsPayload('contact', ['captacion_resultado' => ''])]);
+                }
+                // Its agent only writes in an empty field: once read, both are left ready for what comes next.
+                $read = array_filter(['captacion_resultado' => $result, 'captacion_resumen' => $summary], filled(...));
+                if ($read !== []) {
+                    $ghl->call('PUT', '/contacts/'.rawurlencode((string) $on->ghl_contact_id), ['customFields' => $ghl->fieldsPayload('contact', array_fill_keys(array_keys($read), ''))]);
                 }
             }) ? 1 : 0;
         }
 
         return $done;
+    }
+
+    /** One thing a line («Motivación: …»): what it says again replaces what it said, and the rest stays. */
+    private static function merged(?string $before, string $now): string
+    {
+        return mb_substr(Str::of($before."\n".$now)->explode("\n")->map(trim(...))->filter()->keyBy(fn (string $line): string => mb_strtolower(Str::before($line, ':')))->implode("\n"), 0, 3000);
     }
 
     public static function sync(Settings $settings): int

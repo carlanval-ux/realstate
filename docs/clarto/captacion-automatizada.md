@@ -106,7 +106,8 @@ Encendido, llegan solo quienes tienen permiso, con referencia, municipio, perfil
 * No necesita flujos de trabajo: cada cinco minutos lee el embudo y, de quien está hablando, su contacto y sus citas. El agente
   apunta el resultado en el campo de contacto `captacion_resultado` (`interesado`, `sin_interes`, `persona`, `baja`).
 * El agente recibe en `captacion_ficha` los datos del inmueble que ya se conocen, nunca el texto del anuncio, y escribe en
-  `captacion_resumen` lo que averigua. Liberu lo guarda cifrado, lo enseña arriba en la ficha y lo borra en los dos sitios con una baja.
+  `captacion_resumen` lo que averigua, una línea por dato. Solo escribe en campos vacíos: Liberu los vacía al leerlos y va juntando las
+  líneas. Lo guarda cifrado, lo enseña arriba en la ficha y lo borra en los dos sitios con una baja.
 
 * La clave es de una sola empresa: las demás no ven este apartado.
 * Necesita un embudo propio: el de los encargos abre fichas por su cuenta al ganar.

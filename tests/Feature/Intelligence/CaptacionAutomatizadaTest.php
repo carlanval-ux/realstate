@@ -686,15 +686,18 @@ it('goes from the first message to the signed mandate without anybody moving it'
     $fields = fn (): array => array_column($ghl->contact['customFields'] ?? [], 'value', 'id');
     expect($fields()['campoFicha'])->toBe($on->sheet())->toContain('Municipio: ')->not->toContain('Piso ficticio');   // what is known, not the advert's words
     $ghl->contact['customFields'][] = ['id' => 'campoResultado', 'value' => 'interesado'];
-    $ghl->contact['customFields'][] = ['id' => 'campoResumen', 'value' => 'Motivación: se muda en primavera'];
+    $ghl->contact['customFields'][] = ['id' => 'campoResumen', 'value' => "Motivación: se muda en primavera\nObjeciones: pagó mucho a una agencia"];
     Engine::tick();
-    expect($on->refresh()->only(['estado', 'ghl_resumen']))->toBe(['estado' => 'cualificado', 'ghl_resumen' => 'Motivación: se muda en primavera'])->and($fields())->not->toHaveKey('campoResultado');
+    expect($on->refresh()->only(['estado', 'ghl_resumen']))->toBe(['estado' => 'cualificado', 'ghl_resumen' => "Motivación: se muda en primavera\nObjeciones: pagó mucho a una agencia"])->and($fields())->not->toHaveKeys(['campoResultado', 'campoResumen'])->toHaveKey('campoFicha');
+    $ghl->contact['customFields'][] = ['id' => 'campoResumen', 'value' => "Motivación: se muda en marzo\nServicio adecuado: Standard"];   // completed later: nothing it said before is lost
+    Engine::tick();
+    expect($on->refresh()->ghl_resumen)->toBe("Motivación: se muda en marzo\nObjeciones: pagó mucho a una agencia\nServicio adecuado: Standard");
 
     // The appointment it books, the change of time and the one after, with only one alive.
     $ghl->events = [['id' => 'cita-1', 'calendarId' => 'calendarioFicticio', 'appoinmentStatus' => 'confirmed', 'startTime' => '2027-01-13 12:00:00', 'endTime' => '2027-01-13 12:15:00', 'dateAdded' => '2027-01-12T10:00:00Z']];
     Engine::tick();
     expect($on->refresh()->estado)->toBe('cita')->and($this->sales->notifications()->where('data->title', __('captacion.avisos.cita'))->count())->toBe(1);
-    $this->actingAs($this->sales)->get(OpportunityPage::getUrl(['oportunidad' => $on->id], panel: 'admin', tenant: $this->team))->assertOk()->assertSee('Motivación: se muda en primavera');
+    $this->actingAs($this->sales)->get(OpportunityPage::getUrl(['oportunidad' => $on->id], panel: 'admin', tenant: $this->team))->assertOk()->assertSee('Motivación: se muda en marzo');
     $ghl->events[] = ['id' => 'cita-2', 'calendarId' => 'calendarioFicticio', 'appoinmentStatus' => 'confirmed', 'startTime' => '2027-01-14 12:00:00', 'endTime' => '2027-01-14 12:15:00', 'dateAdded' => '2027-01-12T10:05:00Z'];
     Engine::tick();
     expect(Appointment::query()->orderBy('id')->pluck('estado', 'ghl_event_id')->all())->toBe(['cita-1' => 'reprogramada', 'cita-2' => 'confirmada']);
