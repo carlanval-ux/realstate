@@ -706,7 +706,15 @@ From then on:
 * Only contacts with permission reach it. An opt-out is closed there too.
 
 The AI agent cannot be turned on until the test that it answers capture contacts only has been written down. When it books an
-appointment, whoever carries it is told, and the card shows the **Summary for the appointment** at the top: motivation, objections and the service that may fit.
+appointment, whoever carries it is told, and the card shows the **Summary for the appointment** at the top: motivation, objections and the service that may fit,
+with the owner's name and the link to the advert. The card also shows their **Interest**: high, medium or low.
+
+About fees, the agent only says the percentage written in its instructions. The rest is explained by whoever makes the call.
+
+### Statistics
+
+The main figure is **Appointments booked**. Below it are the reply, qualification, appointment and attendance rates, and what each held
+appointment costs. The tables compare by profile, area, campaign, first message and person, to see what works best.
 
 ## Client communications
 

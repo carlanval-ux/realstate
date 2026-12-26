@@ -1061,7 +1061,15 @@ por su nombre. Desde entonces:
 * Solo llegan los contactos con permiso. Una baja se cierra también allí.
 
 El agente de IA no se puede encender hasta anotar la prueba de que contesta solo a captación. Cuando concierta una cita, avisa a
-quien la lleva, y la ficha enseña arriba el **Resumen para la cita**: motivación, objeciones y servicio que puede encajar.
+quien la lleva, y la ficha enseña arriba el **Resumen para la cita**: motivación, objeciones y servicio que puede encajar,
+con el nombre del propietario y el enlace al anuncio. En la ficha también sale su **Interés**: alto, medio o bajo.
+
+De los honorarios, el agente solo dice el porcentaje que figure en sus instrucciones. Lo demás lo explica quien hace la llamada.
+
+### Estadísticas
+
+La cifra principal es **Citas concertadas**. Debajo salen las tasas de respuesta, cualificación, citas y asistencia, y lo que cuesta cada cita
+realizada. Las tablas comparan por perfil, zona, campaña, primer mensaje y persona, para ver qué funciona mejor.
 
 ## Correo entrante
 <!-- módulo: correo -->

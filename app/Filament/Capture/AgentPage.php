@@ -6,7 +6,6 @@ namespace App\Filament\Capture;
 
 use App\Capture\CaptureAccess;
 use App\Capture\Ghl;
-use App\Capture\Models\Service;
 use App\Capture\Models\Text;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -92,14 +91,11 @@ final class AgentPage extends Page
         ];
     }
 
-    /** Everything to be copied into GoHighLevel, in one file: only approved answers and services in use. */
+    /** Everything to be copied into GoHighLevel, in one file. Services and their conditions are left out: they are for the call. */
     private static function package(): string
     {
         $settings = self::settings();
         $parts = ['# '.__('captacion.agente.instrucciones'), (string) $settings->get('ia_instrucciones'), '# '.__('captacion.agente.conocimiento'), (string) $settings->get('ia_conocimiento')];
-        foreach (Service::query()->where('team_id', self::team())->where('activo', true)->orderBy('nombre')->get() as $service) {
-            $parts[] = '## '.$service->nombre."\n\n".implode("\n\n", array_filter([$service->comision === null ? null : rtrim(rtrim(number_format($service->comision, 2, ',', ''), '0'), ',').' % · '.$service->impuestos, $service->alcance, $service->condiciones, $service->argumentario]));
-        }
         foreach (Text::query()->where('team_id', self::team())->where('etapa', 'objecion')->where('estado', 'aprobado')->orderBy('objecion')->get() as $text) {
             $parts[] = '## «'.$text->objecion."»\n\n".$text->cuerpo;
         }

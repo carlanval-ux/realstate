@@ -36,7 +36,13 @@ final class Ghl
     private const TALKING = ['contactado', 'conversacion', 'cualificado', 'cita', 'cita_cancelada'];
 
     /** What the agent writes down in the contact, and what it means here. */
-    private const RESULTS = ['interesado' => 'cualificado', 'sin_interes' => 'sin_interes', 'persona' => 'humano', 'baja' => 'baja'];
+    private const RESULTS = ['interesado' => 'cualificado', 'sin_interes' => 'sin_interes', 'persona' => 'humano', 'baja' => 'baja', 'no_elegible' => 'no_elegible'];
+
+    /** How interested its agent sees the owner. The last two are also a result. */
+    public const INTEREST = ['alto', 'medio', 'bajo', 'sin_interes', 'no_elegible'];
+
+    /** Fields its agent writes. It only does so when they are empty: once read, they are emptied. */
+    private const WRITTEN = ['captacion_resultado', 'captacion_interes', 'captacion_resumen'];
 
     public static function on(Settings $settings): bool
     {
@@ -189,33 +195,35 @@ final class Ghl
         }
         $done = 0;
         foreach (Opportunity::query()->where('team_id', $settings->team_id)->whereNotNull('ghl_contact_id')->whereIn('estado', self::TALKING)->orderByRaw('ghl_leido_en is not null')->orderBy('ghl_leido_en')->limit(40)->get() as $on) {
-            $done += self::attempt($on, function () use ($on, $settings): void {
-                $on->forceFill(['ghl_leido_en' => now()])->save();
-                $ghl = new GhlClient();
-                $contact = $ghl->contact((string) $on->ghl_contact_id);
-                if (($contact['dnd'] ?? false) === true || ($contact['dndSettings']['WhatsApp']['status'] ?? null) === 'active') {
-                    self::noMore($on);
-
-                    return;
-                }
-                $summary = $ghl->value($contact, 'contact', 'captacion_resumen');
-                if ($summary !== null) {
-                    $on->forceFill(['ghl_resumen' => self::merged($on->ghl_resumen, $summary)])->save();
-                }
-                self::appointments($on, $settings);
-                $result = $ghl->value($contact, 'contact', 'captacion_resultado');
-                if ($result !== null) {
-                    self::heard($on->refresh(), self::RESULTS[$result] ?? '');
-                }
-                // Its agent only writes in an empty field: once read, both are left ready for what comes next.
-                $read = array_filter(['captacion_resultado' => $result, 'captacion_resumen' => $summary], filled(...));
-                if ($read !== []) {
-                    $ghl->call('PUT', '/contacts/'.rawurlencode((string) $on->ghl_contact_id), ['customFields' => $ghl->fieldsPayload('contact', array_fill_keys(array_keys($read), ''))]);
-                }
-            }) ? 1 : 0;
+            $done += self::attempt($on, fn () => self::read($on, $settings)) ? 1 : 0;
         }
 
         return $done;
+    }
+
+    private static function read(Opportunity $on, Settings $settings): void
+    {
+        $on->forceFill(['ghl_leido_en' => now()])->save();
+        $ghl = new GhlClient();
+        $contact = $ghl->contact((string) $on->ghl_contact_id);
+        if (($contact['dnd'] ?? false) === true || ($contact['dndSettings']['WhatsApp']['status'] ?? null) === 'active') {
+            self::noMore($on);
+
+            return;
+        }
+        $said = collect(self::WRITTEN)->mapWithKeys(fn (string $key): array => [$key => $ghl->value($contact, 'contact', $key)])->filter()->all();
+        if (isset($said['captacion_resumen'])) {
+            $on->ghl_resumen = self::merged($on->ghl_resumen, $said['captacion_resumen']);
+        }
+        if (in_array($said['captacion_interes'] ?? null, self::INTEREST, true)) {
+            $on->analisis = [...($on->analisis ?? []), 'interes' => $said['captacion_interes']];
+        }
+        $on->save();
+        self::appointments($on, $settings);
+        if ($said !== []) {
+            self::heard($on->refresh(), self::RESULTS[$said['captacion_resultado'] ?? ''] ?? self::RESULTS[$said['captacion_interes'] ?? ''] ?? '');
+            $ghl->call('PUT', '/contacts/'.rawurlencode((string) $on->ghl_contact_id), ['customFields' => $ghl->fieldsPayload('contact', array_fill_keys(array_keys($said), ''))]);
+        }
     }
 
     /** One thing a line («Motivación: …»): what it says again replaces what it said, and the rest stays. */
@@ -308,7 +316,7 @@ final class Ghl
         $body = array_filter([
             'pipelineId' => $settings->get('ghl_pipeline'), ...self::place($on, $settings), 'name' => 'Captación · '.$on->town().' · '.$on->reference(),
             'assignedTo' => Closer::query()->where('team_id', $on->team_id)->where('user_id', $on->responsable_id)->value('ghl_user_id'),
-            'customFields' => $ghl->fieldsPayload('opportunity', ['captacion_referencia' => $on->reference(), 'captacion_perfil' => $on->perfil, 'captacion_servicio' => $on->servicio?->nombre, 'captacion_fase' => $on->estado, 'captacion_permiso' => $on->permiso_origen, 'municipio' => $on->town()]),
+            'customFields' => $ghl->fieldsPayload('opportunity', ['captacion_referencia' => $on->reference(), 'captacion_perfil' => $on->perfil, 'captacion_servicio' => $on->servicio?->nombre, 'captacion_fase' => $on->estado, 'captacion_permiso' => $on->permiso_origen, 'captacion_campana' => $on->campaign?->nombre, 'captacion_inmueble' => $on->lead_id === null ? null : 'INM-'.$on->lead_id, 'municipio' => $on->town()]),
         ], filled(...));
         if ($on->ghl_opportunity_id !== null) {
             try {
@@ -336,7 +344,7 @@ final class Ghl
 
     private static function mark(Opportunity $on, Settings $settings): string
     {
-        return hash('sha256', implode('|', [$on->estado, $on->responsable_id, $on->servicio_id, $on->permiso_origen, $on->sheet(), $settings->get('ghl_pipeline'), json_encode($settings->get('ghl_etapas')), $settings->get('ghl_etiqueta'), self::agentMayTalk($on, $settings) ? 1 : 0]));
+        return hash('sha256', implode('|', [$on->estado, $on->responsable_id, $on->servicio_id, $on->campaign_id, $on->permiso_origen, $on->sheet(), $settings->get('ghl_pipeline'), json_encode($settings->get('ghl_etapas')), $settings->get('ghl_etiqueta'), self::agentMayTalk($on, $settings) ? 1 : 0]));
     }
 
     /** Whoever does not want to be contacted: no WhatsApp from there either. */
@@ -371,6 +379,9 @@ final class Ghl
         } catch (Throwable $e) {
             report($e);
             $on->forceFill(['ghl_intentos' => $on->ghl_intentos + 1])->save();
+            if ($on->ghl_intentos === self::MAX_TRIES) {
+                Notices::about($on, __('captacion.avisos.ghl_falla'));
+            }
             Event::log($on->team_id, 'error', 'GoHighLevel: '.($e instanceof CaptureException ? $e->getMessage() : class_basename($e)), $on);   // its answer may carry their phone
 
             return false;
@@ -448,6 +459,9 @@ final class Ghl
         if ($on === null || (! self::on($settings = Settings::forTeam($on->team_id)) && $data['evento'] !== 'baja')) {   // an opt-out counts always
             return 'ignorado';
         }
+        if ($data['evento'] === 'lectura') {   // something has changed there: read at once, without waiting for the round
+            return in_array($on->estado, self::TALKING, true) && self::attempt($on, fn () => self::read($on, $settings)) ? 'procesado' : 'ignorado';
+        }
         $data['evento'] === 'cita' ? self::appointments($on, $settings) : self::heard($on, $data['evento']);
 
         return 'procesado';
@@ -461,6 +475,7 @@ final class Ghl
             'humano' => self::handOver($on),
             'cualificado' => in_array($on->estado, ['contactado', 'conversacion'], true) && Funnel::move($on, 'cualificado', $why),
             'sin_interes' => in_array($on->estado, ['contactado', 'conversacion', 'cualificado', 'cita_cancelada'], true) && Funnel::move($on, 'perdido', 'sin_interes'),
+            'no_elegible' => in_array($on->estado, ['contactado', 'conversacion', 'cualificado', 'cita_cancelada'], true) && Funnel::move($on, 'descartado', 'no_elegible'),
             'respuesta' => in_array($on->estado, ['autorizado', 'contactado'], true) && Funnel::move($on, 'conversacion', 'ha_respondido'),
             default => null,
         };

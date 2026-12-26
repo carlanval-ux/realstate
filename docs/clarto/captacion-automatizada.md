@@ -104,7 +104,8 @@ Encendido, llegan solo quienes tienen permiso, con referencia, municipio, perfil
 
 * Cada estado necesita su fase. Sin las nueve no se enciende. Al elegir el embudo se emparejan por el nombre.
 * No necesita flujos de trabajo: cada cinco minutos lee el embudo y, de quien está hablando, su contacto y sus citas. El agente
-  apunta el resultado en el campo de contacto `captacion_resultado` (`interesado`, `sin_interes`, `persona`, `baja`).
+  apunta el resultado en el campo de contacto `captacion_resultado` (`interesado`, `sin_interes`, `no_elegible`, `persona`, `baja`) y el interés en `captacion_interes` (`alto`, `medio`, `bajo`,
+  `sin_interes`, `no_elegible`). «No elegible» descarta la oportunidad.
 * El agente recibe en `captacion_ficha` los datos del inmueble que ya se conocen, nunca el texto del anuncio, y escribe en
   `captacion_resumen` lo que averigua, una línea por dato. Solo escribe en campos vacíos: Liberu los vacía al leerlos y va juntando las
   líneas. Lo guarda cifrado, lo enseña arriba en la ficha y lo borra en los dos sitios con una baja.
@@ -112,16 +113,42 @@ Encendido, llegan solo quienes tienen permiso, con referencia, municipio, perfil
 * La clave es de una sola empresa: las demás no ven este apartado.
 * Necesita un embudo propio: el de los encargos abre fichas por su cuenta al ganar.
 * Avisos de vuelta, opcionales, para no esperar a la siguiente lectura: `POST /api/v1/ghl/captacion`, con la clave de los demás avisos. Campos: `evento` (`cita`, `baja`, `humano`,
-  `cualificado`, `sin_interes`, `respuesta`), `contact_id` y `cita_id`. Las citas se vuelven a leer de GoHighLevel.
+  `cualificado`, `sin_interes`, `respuesta`, `lectura`), `contact_id` y `cita_id`. `lectura` relee el contacto entero al momento. Las citas
+  se vuelven a leer de GoHighLevel.
 * Los recordatorios de cita los manda siempre Liberu, también los de las citas que da el agente: los calendarios de GoHighLevel no avisan
   al propietario. La confirmación solo sale si la cita se ha dado aquí; el agente ya la confirma en la conversación.
-* Los textos del agente se descargan en **Agente de IA** y se pegan allí.
+* Si falla cinco veces seguidas, avisa a quien lleva la oportunidad.
+* Identificadores: contacto y oportunidad de GoHighLevel, `captacion_referencia` (oportunidad de Liberu), `captacion_inmueble` (anuncio),
+  `captacion_campana` (campaña) y el de cada cita, que se guarda aquí.
+* Los textos del agente se descargan en **Agente de IA** y se pegan allí. No llevan los servicios ni sus condiciones: son para la llamada.
 * Dar citas desde Liberu en sus calendarios (`agenda_ghl`) necesita que la clave tenga permiso de calendarios. Leer las que da el
   agente no lo necesita.
 * Todos los números de una cuenta comparten el mismo proveedor de WhatsApp. **El agente se separa por etiqueta, no por número.**
   No se puede encender hasta anotar la prueba.
 
-## 8. Pruebas
+**Quién manda en cada estado**
+
+| Estado | Lo decide |
+|---|---|
+| Detectado, clasificado, elegible, autorizado | Liberu |
+| Contactado | Liberu, al enviar el primer mensaje |
+| Conversación | Liberu, al recibir la respuesta en el número de captación |
+| Cualificado, sin interés, no elegible | El agente en GoHighLevel, o la lectura con IA de Liberu si el agente está apagado. Nunca los dos |
+| Cita concertada, cambiada o cancelada | El calendario de GoHighLevel, o la agenda de Liberu si `agenda_ghl` está apagado |
+| Negociación | Liberu, cuando pasa la cita; una persona puede moverlo |
+| Captado | Liberu, con el encargo firmado; una persona puede moverlo |
+| Perdido, descartado, baja | Cualquiera de los dos, al momento |
+
+**Quién envía cada cosa.** Primer mensaje, seguimiento único, confirmación de las citas dadas en el panel, recordatorios y volver a dar cita:
+Liberu. Conversación y confirmación de la cita que da el agente: el agente. Los calendarios y flujos de GoHighLevel no escriben al propietario.
+
+## 8. Cifras (`Metrics`)
+
+Cada propietario cuenta una vez en cada paso, por la fecha en que llegó. Tasas: respuesta y citas sobre los contactados; cualificación sobre los
+que han conversado (quien concierta cita cuenta como cualificado); asistencia sobre las citas ya pasadas. El coste por cita usa las
+realizadas. «Por primer mensaje» separa por texto y versión.
+
+## 9. Pruebas
 
 `tests/Feature/Intelligence/CaptacionAutomatizadaTest.php` recorre los casos de aceptación con datos inventados y servicios
 simulados. Cualquier petición que no esté simulada hace fallar la prueba.

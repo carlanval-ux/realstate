@@ -31,10 +31,10 @@
             @else
                 <div class="cap-scroll" tabindex="0" role="region" aria-label="{{ $title }}">
                     <table class="cap-table">
-                        <thead><tr><th scope="col">{{ __('captacion.campos.nombre') }}</th>@foreach (['elegibles', 'conversaciones', 'citas', 'captados', 'conversion'] as $column)<th scope="col" class="n">{{ $t('columnas.'.$column) }}</th>@endforeach</tr></thead>
+                        <thead><tr><th scope="col">{{ __('captacion.campos.nombre') }}</th>@foreach (['elegibles', 'contactados', 'conversaciones', 'citas', 'captados', 'tasa_citas', 'conversion'] as $column)<th scope="col" class="n">{{ $t('columnas.'.$column) }}</th>@endforeach</tr></thead>
                         <tbody>
                             @foreach ($rows as $row)
-                                <tr><th scope="row" style="font-weight: 500">{{ $row['nombre'] }}</th><td class="n">{{ $row['elegibles'] }}</td><td class="n">{{ $row['conversaciones'] }}</td><td class="n">{{ $row['citas'] }}</td><td class="n">{{ $row['captados'] }}</td><td class="n">{{ $row['conversion'] === null ? '—' : number_format($row['conversion'], 1, ',', '.').' %' }}</td></tr>
+                                <tr><th scope="row" style="font-weight: 500">{{ $row['nombre'] }}</th><td class="n">{{ $row['elegibles'] }}</td><td class="n">{{ $row['contactados'] }}</td><td class="n">{{ $row['conversaciones'] }}</td><td class="n">{{ $row['citas'] }}</td><td class="n">{{ $row['captados'] }}</td><td class="n">{{ \App\Capture\Metrics::percent($row['tasa_citas']) }}</td><td class="n">{{ \App\Capture\Metrics::percent($row['conversion']) }}</td></tr>
                             @endforeach
                         </tbody>
                     </table>

@@ -150,7 +150,7 @@ final class GhlWebhookController
             'cita_id' => $request->input('customData.cita_id') ?? $request->input('cita_id') ?? $request->input('calendar.appointmentId') ?? $request->input('appointment.id'),
         ], [
             'contact_id' => ['required', 'regex:/^[A-Za-z0-9_-]{6,64}$/'],
-            'evento' => ['required', Rule::in(['cita', 'baja', 'humano', 'cualificado', 'sin_interes', 'respuesta'])],
+            'evento' => ['required', Rule::in(['cita', 'baja', 'humano', 'cualificado', 'sin_interes', 'respuesta', 'lectura'])],
             'cita_id' => ['nullable', 'required_if:evento,cita', 'regex:/^[A-Za-z0-9_-]{6,64}$/'],
         ]);
         if ($validator->fails()) {

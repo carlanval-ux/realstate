@@ -13,6 +13,7 @@
         <section class="cap-box">
             <h3>{{ __('captacion.ficha.resumen') }}</h3>
             @if ($next)<p><strong>{{ $day($next->empieza_en) }} · {{ __('captacion.modalidades.'.$next->modalidad) }}</strong></p>@endif
+            <p>{{ $on->person() ?: __('captacion.ficha.sin_nombre') }}@if ($lead?->url) · <a href="{{ $lead->url }}" target="_blank" rel="noopener noreferrer">{{ __('captacion.ficha.ver_anuncio') }}</a>@endif</p>
             <p style="white-space: pre-line">{{ $on->sheet() }}</p>
             <p style="white-space: pre-line">{{ $on->ghl_resumen }}</p>
             <p class="cap-soft">{{ __('captacion.ficha.resumen_ayuda') }}</p>
@@ -24,6 +25,7 @@
             <dl class="cap-dl">
                 <div><dt>{{ $c('estado') }}</dt><dd><strong>{{ __('captacion.estados.'.$on->estado) }}</strong> @if ($on->prueba)<span class="cap-tag">{{ __('captacion.embudo.de_prueba') }}</span>@endif<br><small>{{ Event::why($on->motivo) }} · {{ $day($on->estado_en) }}</small></dd></div>
                 <div><dt>{{ $c('perfil') }}</dt><dd>{{ $on->perfil ? __('captacion.perfiles.'.$on->perfil) : '—' }}@if (count($on->perfiles ?? []) > 1)<br><small>{{ __('captacion.ficha.tambien') }} {{ collect($on->perfiles)->reject(fn ($p) => $p === $on->perfil)->map(fn ($p) => __('captacion.perfiles.'.$p))->implode(', ') }}</small>@endif</dd></div>
+                @if ($on->analisis['interes'] ?? null)<div><dt>{{ $c('interes') }}</dt><dd>{{ __('captacion.intereses.'.$on->analisis['interes']) }}</dd></div>@endif
                 <div><dt>{{ $c('responsable') }}</dt><dd>{{ $on->responsable?->name ?? '—' }}</dd></div>
                 <div><dt>{{ $c('servicio') }}</dt><dd>{{ $on->servicio?->nombre ?? '—' }}</dd></div>
                 <div><dt>{{ $c('campana') }}</dt><dd>{{ $on->campaign?->nombre ?? '—' }}</dd></div>

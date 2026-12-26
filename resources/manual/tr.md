@@ -705,7 +705,15 @@ eşleşir. Bundan sonra:
 * Oraya yalnızca izni olan kişiler gider. Listeden çıkan orada da kapatılır.
 
 Yapay zekâ temsilcisi, yalnızca kazanım kişilerine yanıt verdiği denenip yazılmadan açılamaz. Randevu verdiğinde sorumlu kişiye
-haber gider ve kartın üstünde **Randevu özeti** görünür: motivasyon, itirazlar ve uygun olabilecek hizmet.
+haber gider ve kartın üstünde **Randevu özeti** görünür: motivasyon, itirazlar ve uygun olabilecek hizmet,
+mal sahibinin adı ve ilan bağlantısıyla birlikte. Kartta **İlgi** düzeyi de görünür: yüksek, orta veya düşük.
+
+Ücretler hakkında temsilci yalnızca talimatlarında yazan yüzdeyi söyler. Gerisini aramayı yapan kişi açıklar.
+
+### İstatistikler
+
+Ana rakam: **Alınan randevular**. Altında yanıt, nitelendirme, randevu ve katılım oranları ile gerçekleşen her randevunun maliyeti yer alır.
+Tablolar neyin daha iyi işlediğini görmek için profile, bölgeye, kampanyaya, ilk mesaja ve kişiye göre karşılaştırır.
 
 ## Müşteri iletişimi
 

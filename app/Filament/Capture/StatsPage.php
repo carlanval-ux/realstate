@@ -62,13 +62,15 @@ final class StatsPage extends Page
                 [$t('detectados'), $m->count('detectado'), $t('detectados_nota', ['n' => $m->valid()])], [$t('elegibles'), $m->count('elegible'), $t('elegibles_nota')],
                 [$t('contactados'), $m->count('contactado'), $t('contactados_nota')], [$t('respuestas'), $m->count('respuesta'), $t('conversaciones', ['n' => $m->count('conversacion')])],
                 [$t('citas'), $m->count('cita_concertada'), $t('citas_nota', ['n' => $met])], [$t('captados'), $won, $t('captados_nota')],
+                [$t('tasa_respuesta'), Metrics::percent($m->rate('respuesta', 'contactado')), $t('tasa_respuesta_nota')], [$t('tasa_cualificacion'), Metrics::percent($m->rate('cualificado', 'conversacion')), $t('tasa_cualificacion_nota')],
+                [$t('tasa_citas'), Metrics::percent($m->rate('cita_concertada', 'contactado')), $t('tasa_citas_nota')], [$t('tasa_asistencia'), Metrics::percent($m->rate('cita_realizada', ['cita_realizada', 'cita_fallida'])), $t('tasa_asistencia_nota')],
                 [$t('coste'), Metrics::euros($cost['total']), $t('coste_nota', ['casafari' => Metrics::euros($cost['casafari']), 'otros' => Metrics::euros($cost['otros'])])],
-                [$t('por_cita'), $each($m->count('cita_concertada')), $t('por_captado', ['n' => $each($won)])],
+                [$t('por_cita'), $each($met), $t('por_captado', ['c' => $each($m->count('cita_concertada')), 'n' => $each($won)])],
                 [$t('honorarios'), $fees > 0 ? Metrics::euros($fees) : '—', $fees > 0 ? $t('rentabilidad', ['n' => Metrics::euros($fees - $cost['total'])]) : $t('honorarios_nota')],
             ],
             'funnel' => collect(['detectado', 'elegible', 'autorizado', 'contactado', 'conversacion', 'cita', 'negociacion', 'captado'])->map(fn (string $s): array => [__('captacion.estados.'.$s), $m->count($s === 'cita' ? 'cita_concertada' : $s)])->all(),
             'aside' => collect(Funnel::ASIDE)->map(fn (string $s): array => [__('captacion.estados.'.$s), $m->count($s)])->all(),
-            'tables' => collect(['perfil', 'zona', 'campana', ...(self::may(CaptureAccess::OPERATE, CaptureAccess::CONFIGURE) ? ['comercial'] : [])])->mapWithKeys(fn (string $by): array => [$t('por.'.$by) => $m->by($by)])->all(),
+            'tables' => collect(['perfil', 'zona', 'campana', 'argumentario', ...(self::may(CaptureAccess::OPERATE, CaptureAccess::CONFIGURE) ? ['comercial'] : [])])->mapWithKeys(fn (string $by): array => [$t('por.'.$by) => $m->by($by)])->all(),
         ];
     }
 }
