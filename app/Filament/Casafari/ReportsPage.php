@@ -85,7 +85,7 @@ final class ReportsPage extends Page implements HasTable
         $t = fn (string $key): string => __('casafari.informes.'.$key);
         $kinds = ['anuncio' => $t('tipo_anuncio'), 'cartera' => $t('tipo_cartera'), 'zona' => $t('tipo_zona'), 'consulta' => $t('tipo_consulta')];
 
-        return $table
+        return $table->stackedOnMobile()
             ->query(fn (): Builder => Report::query()->where('team_id', Filament::getTenant()?->getKey())->with('user'))
             ->columns([
                 TextColumn::make('created_at')->label($t('fecha'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->sortable(),

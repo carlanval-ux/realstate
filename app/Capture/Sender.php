@@ -36,7 +36,7 @@ final class Sender
     {
         self::closeUnconfirmed($settings->team_id);
         $sent = 0;
-        $due = Message::query()->where('team_id', $settings->team_id)->where('estado', 'pendiente')->where('enviar_en', '<=', now())->orderBy('enviar_en')->orderBy('id')->limit(50)->pluck('id');
+        $due = Message::query()->where('team_id', $settings->team_id)->where('estado', 'pendiente')->where('enviar_en', '<=', now())->orderByRaw("case when etapa in ('cita', 'recordatorio') then 0 else 1 end")->orderBy('enviar_en')->orderBy('id')->limit(50)->pluck('id');
         foreach ($due as $id) {
             if ($sent >= self::BATCH) {
                 break;
@@ -56,6 +56,7 @@ final class Sender
         $service = in_array($message->etapa, self::SERVICE, true);
         $manual = $message->etapa === 'manual';
         $first = $message->etapa === 'inicial';
+        $again = $message->etapa === 'reagendar';
 
         return match (true) {
             ! ClartoModules::enabled(CaptureAccess::MODULE) => 'modulo_apagado',
@@ -68,8 +69,8 @@ final class Sender
             ($refusal = $on->refusal()) !== null => $refusal,
             $service && self::appointmentValues($message) === [] => 'cita_pasada',
             $manual => null,
-            ! $service && $campaign?->estado !== 'activa' => 'campana_parada',
-            ! $service && $on->estado !== ($first ? 'autorizado' : 'contactado') => 'fin_de_secuencia',
+            ! $service && ! $again && $campaign?->estado !== 'activa' => 'campana_parada',
+            ! $service && $on->estado !== ($first ? 'autorizado' : ($again ? 'cita_cancelada' : 'contactado')) => 'fin_de_secuencia',
             ! $service && (Campaigns::busy($on) || ($first && Campaigns::written($settings, $on, $message))) => 'ya_en_secuencia',
             $first && Campaigns::missingNotice($settings) !== [] => 'pie_incompleto',
             // Only the confirmation of what has just been agreed goes at once.
@@ -77,6 +78,17 @@ final class Sender
             ! $service && self::sentToday($settings) >= (int) $settings->get('limite_diario') => 'limite_diario',
             default => null,
         };
+    }
+
+    /** Is there still a buyer looking for something like it? If not, it is written to as whatever else it is, or not at all. */
+    private static function stillWanted(Opportunity $on, Settings $settings): bool
+    {
+        $fits = (new Classifier($settings))->classify($on->lead, 'particular')['perfiles'];
+        if (! in_array('demanda', $fits, true)) {
+            $on->forceFill(['perfil' => $fits[0] ?? $on->perfil, 'perfiles' => $fits])->save();
+        }
+
+        return $fits !== [];
     }
 
     /** @return bool true when it went out (or was simulated) */
@@ -94,6 +106,11 @@ final class Sender
             return false;
         }
         $on = $message->opportunity;
+        if ($message->etapa === 'inicial' && $on->perfil === 'demanda' && $on->lead !== null && ! self::stillWanted($on, $settings)) {
+            self::hold($message, 'sin_comprador');
+
+            return false;
+        }
         if ($message->etapa !== 'manual') {
             $made = Campaigns::compose($message->campaign, $on, $message->etapa, self::appointmentValues($message));
             if ($made['falta'] !== []) {
@@ -217,6 +234,9 @@ final class Sender
     /** @return array{0: list<int>, 1: list<array{desde: string, hasta: string}>} days and windows */
     private static function hours(Message $message): array
     {
+        if ($message->etapa === 'recordatorio') {
+            return Clock::REMINDERS;
+        }
         $from = $message->campaign ?? Settings::forTeam($message->team_id);
 
         return $from instanceof Settings ? [$from->get('dias'), $from->get('ventanas')] : [$from->dias, $from->ventanas];

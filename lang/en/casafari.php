@@ -49,6 +49,7 @@ return [
     ],
 
     'particulares' => [
+        'anuncios' => 'Listings', 'graficas' => 'Charts', 'tarjetas' => ['publicados' => 'Published', 'con_telefono' => 'With phone', 'llamados' => 'Already called', 'con_cita' => 'With appointment', 'captados' => 'Won'], 'por_publicacion' => 'by date published', 'por_localidad' => 'By town', 'por_portal' => 'By portal',
         'menu' => 'Private sellers', 'titulo' => 'Owners advertising their property',
         'aviso_titulo' => 'Before you call',
         'aviso' => 'Call only about that property, say from the start who you are and that you saw the listing, and explain that they may ask not to be called again. If they do, press «Do not call again»: their data is deleted and they do not come back. No bulk messages. Data is deleted by itself after 12 months.',
@@ -96,7 +97,14 @@ return [
         'nota' => 'CASAFARI data as of :fecha, on asking prices, not closing prices. It is an indicative commercial valuation, not an official appraisal.',
     ],
 
+    'periodo' => [
+        'titulo' => 'Period', 'elegir' => ['semana' => '7 days', 'mes' => 'One month', 'trimestre' => 'Three months', 'ano' => 'One year', 'fechas' => 'Choose dates'], 'desde' => 'From', 'hasta' => 'To',
+        'rango' => 'From :desde to :hasta', 'por' => ['dia' => 'by day', 'semana' => 'by week', 'mes' => 'by month'], 'actual' => 'This period', 'anterior' => 'Previous period',
+        'mas' => ':n more than before', 'menos' => ':n fewer than before', 'igual' => 'Same as before', 'tabla' => 'See the numbers', 'vacio' => 'Nothing in this period',
+    ],
+
     'consumo' => [
+        'evolucion' => 'Trend', 'gastado' => 'Spent (€)', 'en_que' => 'On what', 'precios_pestana' => 'Prices and plan',
         'menu' => 'Spending', 'titulo' => 'CASAFARI spending', 'configurar' => 'Set warnings and limit', 'quedan' => 'Tokens left', 'plan' => '«:plan» plan', 'sin_respuesta' => 'CASAFARI is not answering now', 'hasta' => 'At the pace of the last 7 days they last until :fecha', 'parada' => 'The account is stopped: :motivo',
         'periodos' => ['diario' => 'Today', 'semanal' => 'This week', 'mensual' => 'This month'], 'tokens' => ':n tokens', 'aviso_en' => 'Warning at :euros', 'tope' => 'Limit: at :euros the panel stops querying',
         'cuando_titulo' => 'When we pay', 'ahora' => 'now',

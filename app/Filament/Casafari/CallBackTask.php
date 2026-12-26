@@ -45,7 +45,7 @@ final class CallBackTask extends TableWidget
     {
         $t = fn (string $key): string => __('casafari.particulares.'.$key);
 
-        return $table
+        return $table->stackedOnMobile()
             ->query(fn (): Builder => self::query()->with('zone'))
             ->heading($t('volver_tarea'))->description($t('volver_tarea_ayuda'))
             ->defaultSort('volver_en')->paginated([5, 10, 25])->defaultPaginationPageOption(5)

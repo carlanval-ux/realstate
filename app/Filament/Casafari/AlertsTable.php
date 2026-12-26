@@ -44,7 +44,7 @@ final class AlertsTable extends TableWidget
         $zones = fn (): array => Zone::query()->where('team_id', $team)->orderBy('nombre')->pluck('nombre', 'id')->all();
         $events = array_combine(Feed::EVENTS, array_map(fn (string $e): string => $t('eventos.'.$e), Feed::EVENTS));
 
-        return $table
+        return $table->stackedOnMobile()
             ->heading($t('titulo'))->description($t('ayuda'))
             ->query(fn (): Builder => Feed::query()->where('team_id', $team)->latest('id'))
             ->columns([

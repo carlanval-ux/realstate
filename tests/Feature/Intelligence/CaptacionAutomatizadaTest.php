@@ -8,6 +8,7 @@ use App\Capture\Clock;
 use App\Capture\Closers;
 use App\Capture\Engine;
 use App\Capture\Funnel;
+use App\Capture\Ghl;
 use App\Capture\Inbound;
 use App\Capture\Ingest;
 use App\Capture\Metrics;
@@ -26,6 +27,7 @@ use App\Casafari\Models\Area;
 use App\Casafari\Models\Call;
 use App\Casafari\Models\Lead;
 use App\Casafari\Models\Zone;
+use App\Casafari\Period;
 use App\Casafari\PrivateSellers;
 use App\Filament\Capture\AgentPage;
 use App\Filament\Capture\AreasPage;
@@ -44,7 +46,9 @@ use App\Filament\Capture\TextsPage;
 use App\Intelligence\IntelligenceAccess;
 use App\Models\User;
 use App\Models\WhatsAppLine;
+use App\Owners\OwnerIntakes;
 use App\SearchRequests\SearchRequest;
+use App\Signing\SignatureRequest;
 use App\WhatsApp\WhatsApp;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
@@ -54,7 +58,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Liberu\Foundation\Organizations\Models\Team;
+use Liberu\RealEstate\Parties\Models\Party;
 use Livewire\Livewire;
+use Tests\Feature\Intelligence\Ai\SimulatedCompleter;
 
 const CAPTURE_SCREENS = [SummaryPage::class, FunnelPage::class, StatsPage::class, CampaignsPage::class, TextsPage::class, ProfilesPage::class, AreasPage::class, TeamPage::class, AgentPage::class, IntegrationsPage::class, SettingsPage::class];
 
@@ -374,9 +380,10 @@ it('an answer ends what was going to be sent by itself, and a person carries on'
     $page->callAction('mover', ['estado' => 'cualificado', 'motivo' => 'Quiere vender'])->assertHasNoActionErrors();
     expect($on->refresh()->estado)->toBe('cualificado')->and(Event::query()->where('a', 'cualificado')->sole()->only(['de', 'motivo', 'user_id']))->toBe(['de' => 'conversacion', 'motivo' => 'Quiere vender', 'user_id' => $this->sales->id]);
 
-    // Somebody who writes first gets in, but is not written to by any campaign.
+    // Somebody who writes first has asked for it: they get in and may be answered, but no campaign writes to them.
     ($this->writes)('Quiero vender mi piso', '34600000077', 'in-9');
-    expect(Opportunity::query()->where('origen', 'entrante')->sole()->only(['estado', 'permiso_en']))->toBe(['estado' => 'conversacion', 'permiso_en' => null]);
+    Engine::tick();
+    expect(Opportunity::query()->where('origen', 'entrante')->sole()->only(['estado', 'permiso_origen']))->toBe(['estado' => 'conversacion', 'permiso_origen' => 'solicitud'])->and(captureSent())->toHaveCount(2);
 });
 
 it('never has the same owner in two sequences', function () {
@@ -511,43 +518,81 @@ it('gives appointments in free hours, one at a time, with their reminders', func
     expect($appointment->refresh()->estado)->toBe('reprogramada')->and(Appointment::query()->where('estado', 'confirmada')->count())->toBe(1);
     Agenda::close(Appointment::query()->where('estado', 'confirmada')->sole(), 'cancelada', 'No puede');
     expect($on->refresh()->estado)->toBe('cita_cancelada')->and(Message::query()->where('etapa', 'recordatorio')->where('estado', 'pendiente')->count())->toBe(0);
-    // Monday first thing: the day before is a Sunday, and an hour before is too early. Both go to Friday's last moment, once.
+    // Monday first thing: the day before is a Sunday, so that one goes on Saturday evening; the other, that same morning.
     Agenda::book($other, $this->sales->id, 'llamada', Carbon::parse('2027-01-18 10:00', 'Europe/Madrid'));
-    expect($other->messages()->where('etapa', 'recordatorio')->sole()->enviar_en->timezone('Europe/Madrid')->format('Y-m-d H:i'))->toBe('2027-01-15 18:45');
+    expect($other->messages()->where('etapa', 'recordatorio')->orderBy('enviar_en')->get()->map(fn (Message $m): string => $m->enviar_en->timezone('Europe/Madrid')->format('d H:i'))->all())->toBe(['16 20:15', '18 09:00']);
     $closer->update(['ausente_hasta' => '2027-01-31']);
     expect(Agenda::slots($closer->refresh(), 'llamada'))->toBe([]);
 });
 
-it('takes to GoHighLevel only whoever allowed it, in its own pipeline, and nothing while it is off', function () {
-    $ghl = [];
-    fakeCapture(['https://services.leadconnectorhq.com/*' => function (Request $r) use (&$ghl) {
-        $ghl[] = [$r->method(), parse_url($r->url(), PHP_URL_PATH), $r->data()];
+/** An invented GoHighLevel that remembers what it is told: contacts, opportunities and appointments. */
+function fakeGhl(): stdClass
+{
+    $ghl = (object) ['calls' => [], 'opportunities' => [], 'contact' => [], 'events' => []];
+    fakeCapture(['https://services.leadconnectorhq.com/*' => function (Request $r) use ($ghl) {
+        $path = (string) parse_url($r->url(), PHP_URL_PATH);
+        $id = basename($path);
+        $ghl->calls[] = [$r->method(), $path, $r->data()];
+        if (str_starts_with($path, '/opportunities/') && ! in_array($id, ['opportunities', 'search', 'pipelines'], true)) {
+            if (! isset($ghl->opportunities[$id])) {
+                return Http::response(['message' => 'Not found'], 404);
+            }
+            $r->method() === 'PUT' && $ghl->opportunities[$id] = [...$ghl->opportunities[$id], ...$r->data()];
+
+            return Http::response(['opportunity' => $ghl->opportunities[$id]]);
+        }
+        if ($path === '/opportunities/' && $r->method() === 'POST') {
+            $id = 'oportunidad-'.(count($ghl->opportunities) + 1);
+            $ghl->opportunities[$id] = [...$r->data(), 'id' => $id];
+
+            return Http::response(['opportunity' => $ghl->opportunities[$id]]);
+        }
+        if ($path === '/contacts/contactoFicticio' && $r->method() === 'PUT' && isset($r->data()['customFields'])) {
+            $fields = array_column($r->data()['customFields'], 'fieldValue', 'id') + array_column($ghl->contact['customFields'] ?? [], 'value', 'id');
+            $ghl->contact = ['customFields' => collect($fields)->filter()->map(fn (string $value, string $id): array => ['id' => $id, 'value' => $value])->values()->all()];
+        }
 
         return Http::response(match (true) {
-            str_contains($r->url(), '/contacts/upsert') => ['contact' => ['id' => 'contactoFicticio']],
-            str_contains($r->url(), '/customFields') => ['customFields' => []],
-            str_contains($r->url(), '/opportunities/') => ['opportunity' => ['id' => 'oportunidadFicticia']],
-            str_contains($r->url(), '/appointments/') => ['appointment' => ['id' => 'citaFicticia', 'calendarId' => 'calendarioFicticio', 'contactId' => 'contactoFicticio', 'appointmentStatus' => 'confirmed', 'startTime' => '2027-01-14T12:00:00+01:00']],
+            $id === 'upsert' => ['contact' => ['id' => 'contactoFicticio']],
+            $id === 'customFields' => ['customFields' => [['id' => 'campoResultado', 'fieldKey' => 'contact.captacion_resultado'], ['id' => 'campoFicha', 'fieldKey' => 'contact.captacion_ficha'], ['id' => 'campoResumen', 'fieldKey' => 'contact.captacion_resumen'], ['id' => 'campoInteres', 'fieldKey' => 'contact.captacion_interes']]],
+            $id === 'search' => ['opportunities' => array_values($ghl->opportunities), 'meta' => []],
+            $id === 'pipelines' => ['pipelines' => [['id' => 'embudoFicticio', 'name' => 'Captación', 'stages' => collect(['Autorizado', 'Contactado', 'Conversación', 'Cualificado', 'Cita concertada', 'Cita cancelada', 'Negociación', 'Captado', 'Perdido'])->map(fn (string $name): array => ['id' => 'fase-'.$name, 'name' => $name])->all()]]],
+            $path === '/contacts/contactoFicticio/appointments' => ['events' => $ghl->events],
+            $path === '/contacts/contactoFicticio' => ['contact' => ['id' => 'contactoFicticio', ...$ghl->contact]],
             default => [],
         });
     }]);
     config(['ghl.token' => 'ficticio', 'ghl.location_id' => 'ubicacionFicticia', 'ghl.pipeline_id' => 'embudoDeEncargos', 'ghl.webhook_secret' => 'secreto-ficticio']);
+
+    return $ghl;
+}
+
+const CAPTURE_GHL = ['ghl' => true, 'ghl_pipeline' => 'embudoFicticio', 'ghl_etapas' => ['autorizado' => 'f-autorizado', 'contactado' => 'f-contactado', 'conversacion' => 'f-conversacion', 'cualificado' => 'f-cualificado', 'cita' => 'f-cita', 'cita_cancelada' => 'f-cancelada', 'negociacion' => 'f-negociacion', 'captado' => 'f-captado', 'perdido' => 'f-perdido']];
+
+it('takes to GoHighLevel only whoever allowed it, in its own pipeline, and nothing while it is off', function () {
+    $ghl = fakeGhl();
     ($this->real)();
     ($this->closer)($this->sales, ['calendario_llamada' => 'calendarioFicticio']);
     ($this->lead)();
     $on = ($this->allowed)();
     Engine::tick();
-    expect($ghl)->toBe([]);
+    expect($ghl->calls)->toBe([]);
 
-    Settings::forTeam($this->team->id)->put(['ghl' => true, 'ghl_pipeline' => 'embudoFicticio', 'ghl_etapas' => ['contactado' => 'faseFicticia']]);
+    // Without a stage for each state it is not turned on: the two could say different things.
+    Settings::forTeam($this->team->id)->put([...CAPTURE_GHL, 'ghl_etapas' => ['contactado' => 'f-contactado']]);
     Engine::tick();
-    $calls = count($ghl);
+    expect($ghl->calls)->toBe([])->and(Ghl::missing(Settings::forTeam($this->team->id)))->toBe('ghl_sin_fases');
+
+    Settings::forTeam($this->team->id)->put(CAPTURE_GHL);
+    $writes = fn (): int => collect($ghl->calls)->where(0, '!=', 'GET')->count();
     Engine::tick();
-    expect(count($ghl))->toBe($calls)->and($on->refresh()->only(['ghl_contact_id', 'ghl_opportunity_id']))->toBe(['ghl_contact_id' => 'contactoFicticio', 'ghl_opportunity_id' => 'oportunidadFicticia'])
-        ->and(collect($ghl)->where(1, '/contacts/upsert'))->toHaveCount(1)
-        ->and(collect($ghl)->firstWhere(1, '/opportunities/')[2])->toMatchArray(['pipelineId' => 'embudoFicticio', 'pipelineStageId' => 'faseFicticia', 'status' => 'open'])
-        ->and(json_encode($ghl))->not->toContain('Piso ficticio')
-        ->and(json_encode(collect($ghl)->where(0, 'POST')->values()))->not->toContain('captacion-particulares-agente');
+    $before = $writes();
+    Engine::tick();
+    expect($writes())->toBe($before)->and($on->refresh()->only(['ghl_contact_id', 'ghl_opportunity_id']))->toBe(['ghl_contact_id' => 'contactoFicticio', 'ghl_opportunity_id' => 'oportunidad-1'])
+        ->and(collect($ghl->calls)->where(1, '/contacts/upsert'))->toHaveCount(1)
+        ->and($ghl->opportunities['oportunidad-1'])->toMatchArray(['pipelineId' => 'embudoFicticio', 'pipelineStageId' => 'f-contactado', 'status' => 'open'])
+        ->and(json_encode($ghl->calls))->not->toContain('Piso ficticio')
+        ->and(json_encode(collect($ghl->calls)->where(0, 'POST')->values()))->not->toContain('captacion-particulares-agente');
 
     // Its agent talks only while everything is on: a stop silences it at once.
     Settings::forTeam($this->team->id)->put(['ia_ghl' => true, 'ia_aislamiento' => 'Probado el 12/01']);
@@ -561,10 +606,18 @@ it('takes to GoHighLevel only whoever allowed it, in its own pipeline, and nothi
     $tell = fn (array $body, string $key = 'secreto-ficticio') => $this->postJson(route('ghl.captacion'), $body, ['X-Clarto-Webhook-Secret' => $key]);
     $tell(['evento' => 'baja', 'contact_id' => 'contactoFicticio'], 'otro')->assertUnauthorized();
     $tell(['evento' => 'inventado', 'contact_id' => 'contactoFicticio'])->assertUnprocessable();
+    $ghl->events = [['id' => 'citaDeOtro', 'calendarId' => 'calendarioDeOtroEquipo', 'appoinmentStatus' => 'confirmed', 'startTime' => '2027-01-14 09:00:00'], ['id' => 'citaFicticia', 'calendarId' => 'calendarioFicticio', 'appoinmentStatus' => 'confirmed', 'startTime' => '2027-01-14 12:00:00']];
     $tell(['evento' => 'cita', 'contact_id' => 'contactoFicticio', 'cita_id' => 'citaFicticia'])->assertOk();
     $tell(['evento' => 'cita', 'contact_id' => 'contactoFicticio', 'cita_id' => 'citaFicticia'])->assertOk();
-    expect(Appointment::query()->sole()->only(['ghl_event_id', 'modalidad', 'user_id']))->toBe(['ghl_event_id' => 'citaFicticia', 'modalidad' => 'llamada', 'user_id' => $this->sales->id])
-        ->and($on->refresh()->estado)->toBe('cita')->and(Message::query()->whereIn('etapa', ['cita', 'recordatorio'])->count())->toBe(0);
+    $appointment = Appointment::query()->sole();
+    expect($appointment->only(['ghl_event_id', 'modalidad', 'user_id']))->toBe(['ghl_event_id' => 'citaFicticia', 'modalidad' => 'llamada', 'user_id' => $this->sales->id])
+        ->and($appointment->empieza_en->timezone('Europe/Madrid')->format('d H:i'))->toBe('14 12:00')
+        ->and($on->refresh()->estado)->toBe('cita')->and(Message::query()->whereIn('etapa', ['cita', 'recordatorio'])->pluck('etapa')->all())->toBe(['recordatorio', 'recordatorio']);
+
+    // Another time there: its reminders move with it.
+    $ghl->events[1]['startTime'] = '2027-01-15 12:00:00';
+    $tell(['evento' => 'cita', 'contact_id' => 'contactoFicticio', 'cita_id' => 'citaFicticia'])->assertOk();
+    expect(Message::query()->where('etapa', 'recordatorio')->where('estado', 'pendiente')->orderBy('enviar_en')->get()->map(fn (Message $m): string => $m->enviar_en->timezone('Europe/Madrid')->format('d H:i'))->all())->toBe(['14 12:00', '15 11:00']);
 
     // An opt-out counts with the module off too, and is told back.
     config(['modules.enabled' => []]);
@@ -573,7 +626,184 @@ it('takes to GoHighLevel only whoever allowed it, in its own pipeline, and nothi
     expect($on->refresh()->only(['estado', 'ghl_baja_pendiente']))->toBe(['estado' => 'baja', 'ghl_baja_pendiente' => true]);
     config(['modules.enabled' => ['clarto-captacion-automatizada']]);
     Engine::tick();
-    expect($on->refresh()->ghl_baja_pendiente)->toBeFalse()->and(collect($ghl)->contains(fn (array $c): bool => isset($c[2]['dndSettings'])))->toBeTrue();
+    expect($on->refresh()->ghl_baja_pendiente)->toBeFalse()->and($ghl->contact)->toBe(['customFields' => []])->and(collect($ghl->calls)->contains(fn (array $c): bool => isset($c[2]['dndSettings'])))->toBeTrue()
+        ->and($ghl->opportunities['oportunidad-1'])->toMatchArray(['pipelineStageId' => 'f-perdido', 'status' => 'lost']);
+});
+
+it('keeps both funnels in the same place, whichever side it is moved from', function () {
+    $ghl = fakeGhl();
+    ($this->real)(CAPTURE_GHL);
+    $on = ($this->allowed)();
+    $there = fn (): array => Arr::only($ghl->opportunities[$on->refresh()->ghl_opportunity_id], ['pipelineStageId', 'status']);
+    $drag = function (array $to) use ($ghl, $on): void {
+        $ghl->opportunities[$on->refresh()->ghl_opportunity_id] = [...$ghl->opportunities[$on->ghl_opportunity_id], ...$to];
+        Engine::tick();
+    };
+    expect($there())->toBe(['pipelineStageId' => 'f-autorizado', 'status' => 'open']);   // at once, without waiting for the round
+    Engine::tick();
+    expect($there())->toBe(['pipelineStageId' => 'f-contactado', 'status' => 'open']);
+
+    // Here, and there at once.
+    Funnel::move($on, 'conversacion', 'Ha llamado');
+    expect($there()['pipelineStageId'])->toBe('f-conversacion');
+
+    // There, and here on the next round.
+    $drag(['pipelineStageId' => 'f-cualificado']);
+    expect($on->refresh()->only(['estado', 'motivo']))->toBe(['estado' => 'cualificado', 'motivo' => 'movida_en_ghl'])->and($there()['pipelineStageId'])->toBe('f-cualificado');
+
+    // Where it makes no sense (an appointment nobody has booked): put back.
+    $drag(['pipelineStageId' => 'f-cita']);
+    expect($on->refresh()->estado)->toBe('cualificado')->and($there()['pipelineStageId'])->toBe('f-cualificado')->and(Event::query()->where('motivo', 'ghl_devuelta')->count())->toBe(1);
+
+    // Both at the same time: what was done here counts.
+    Opportunity::query()->whereKey($on->id)->update(['estado' => 'negociacion']);
+    $drag(['pipelineStageId' => 'f-conversacion']);
+    expect($on->refresh()->estado)->toBe('negociacion')->and($there()['pipelineStageId'])->toBe('f-negociacion');
+
+    // Given up there, and back when the owner writes, even if somebody had deleted it.
+    $drag(['status' => 'lost']);
+    expect($on->refresh()->estado)->toBe('perdido')->and($there())->toBe(['pipelineStageId' => 'f-perdido', 'status' => 'lost']);
+    unset($ghl->opportunities[$on->ghl_opportunity_id]);
+    ($this->writes)('Me lo he pensado mejor');
+    expect($on->refresh()->estado)->toBe('conversacion')->and($there())->toBe(['pipelineStageId' => 'f-conversacion', 'status' => 'open']);
+
+    // What has no stage there is closed there, and stays so.
+    Funnel::move($on, 'descartado', 'No es suyo');
+    expect($there())->toBe(['pipelineStageId' => 'f-perdido', 'status' => 'lost']);
+    $drag(['pipelineStageId' => 'f-cualificado', 'status' => 'open']);
+    expect($on->refresh()->estado)->toBe('descartado')->and($there()['status'])->toBe('lost');
+});
+
+it('goes from the first message to the signed mandate without anybody moving it', function () {
+    $ghl = fakeGhl();
+    ($this->real)([...CAPTURE_GHL, 'ia_ghl' => true, 'ia_aislamiento' => 'Probado con un contacto nuestro']);
+    ($this->closer)($this->sales, ['calendario_llamada' => 'calendarioFicticio']);
+    $on = ($this->allowed)();
+    Engine::tick();
+    ($this->writes)('Cuéntame más');
+    expect($on->refresh()->only(['estado', 'ghl_agente']))->toBe(['estado' => 'conversacion', 'ghl_agente' => true]);
+
+    // What the agent writes down in the contact, read once.
+    $fields = fn (): array => array_column($ghl->contact['customFields'] ?? [], 'value', 'id');
+    expect($fields()['campoFicha'])->toBe($on->sheet())->toContain('Municipio: ')->not->toContain('Piso ficticio');   // what is known, not the advert's words
+    $ghl->contact['customFields'][] = ['id' => 'campoResultado', 'value' => 'interesado'];
+    $ghl->contact['customFields'][] = ['id' => 'campoResumen', 'value' => "Motivación: se muda en primavera\nObjeciones: pagó mucho a una agencia"];
+    Engine::tick();
+    expect($on->refresh()->only(['estado', 'ghl_resumen']))->toBe(['estado' => 'cualificado', 'ghl_resumen' => "Motivación: se muda en primavera\nObjeciones: pagó mucho a una agencia"])->and($fields())->not->toHaveKeys(['campoResultado', 'campoResumen'])->toHaveKey('campoFicha');
+    $ghl->contact['customFields'][] = ['id' => 'campoResumen', 'value' => "Motivación: se muda en marzo\nServicio adecuado: Standard"];   // completed later: nothing it said before is lost
+    $ghl->contact['customFields'][] = ['id' => 'campoInteres', 'value' => 'alto'];
+    $this->postJson(route('ghl.captacion'), ['evento' => 'lectura', 'contact_id' => 'contactoFicticio'], ['X-Clarto-Webhook-Secret' => 'secreto-ficticio'])->assertOk()->assertJson(['estado' => 'procesado']);   // told there: read without waiting
+    expect($on->refresh()->analisis['interes'])->toBe('alto')->and($fields())->toHaveKey('campoFicha')->not->toHaveKeys(['campoInteres', 'campoResumen']);
+    expect($on->ghl_resumen)->toBe("Motivación: se muda en marzo\nObjeciones: pagó mucho a una agencia\nServicio adecuado: Standard");
+
+    // The appointment it books, the change of time and the one after, with only one alive.
+    $ghl->events = [['id' => 'cita-1', 'calendarId' => 'calendarioFicticio', 'appoinmentStatus' => 'confirmed', 'startTime' => '2027-01-13 12:00:00', 'endTime' => '2027-01-13 12:15:00', 'dateAdded' => '2027-01-12T10:00:00Z']];
+    Engine::tick();
+    expect($on->refresh()->estado)->toBe('cita')->and($this->sales->notifications()->where('data->title', __('captacion.avisos.cita'))->count())->toBe(1);
+    $this->actingAs($this->sales)->get(OpportunityPage::getUrl(['oportunidad' => $on->id], panel: 'admin', tenant: $this->team))->assertOk()->assertSee('Motivación: se muda en marzo');
+    $ghl->events[] = ['id' => 'cita-2', 'calendarId' => 'calendarioFicticio', 'appoinmentStatus' => 'confirmed', 'startTime' => '2027-01-14 12:00:00', 'endTime' => '2027-01-14 12:15:00', 'dateAdded' => '2027-01-12T10:05:00Z'];
+    Engine::tick();
+    expect(Appointment::query()->orderBy('id')->pluck('estado', 'ghl_event_id')->all())->toBe(['cita-1' => 'reprogramada', 'cita-2' => 'confirmada']);
+
+    Carbon::setTestNow(Carbon::parse('2027-01-14 18:00', 'Europe/Madrid')->utc());
+    Engine::tick();
+    expect($on->refresh()->estado)->toBe('cita');   // still time to say they did not turn up
+    Carbon::setTestNow(Carbon::parse('2027-01-15 13:00', 'Europe/Madrid')->utc());
+    Engine::tick();
+    expect($on->refresh()->only(['estado', 'ghl_agente']))->toBe(['estado' => 'negociacion', 'ghl_agente' => false])->and($ghl->opportunities[$on->ghl_opportunity_id]['pipelineStageId'])->toBe('f-negociacion');
+
+    $party = Party::query()->create(['team_id' => $this->team->id, 'created_by' => $this->admin->id, 'type' => 'vendor', 'name' => 'Persona Ficticia', 'phone' => '+34 600 000 001']);
+    Funnel::mandateSigned(new SignatureRequest(['team_id' => $this->team->id, 'party_id' => $party->id, 'template_key' => 'otro-documento']));
+    expect($on->refresh()->estado)->toBe('negociacion');
+    Funnel::mandateSigned(new SignatureRequest(['team_id' => $this->team->id, 'party_id' => $party->id, 'template_key' => OwnerIntakes::SALE_TEMPLATE_KEY]));
+    expect($on->refresh()->only(['estado', 'motivo']))->toBe(['estado' => 'captado', 'motivo' => 'encargo_firmado'])->and($ghl->opportunities[$on->ghl_opportunity_id])->toMatchArray(['pipelineStageId' => 'f-captado', 'status' => 'won'])
+        ->and(Event::query()->where('tipo', 'estado')->where('opportunity_id', $on->id)->orderBy('id')->pluck('a')->all())->toBe(['detectado', 'clasificado', 'elegible', 'autorizado', 'contactado', 'conversacion', 'cualificado', 'cita', 'negociacion', 'captado']);
+});
+
+it('drops what the agent finds is not for us, and tells somebody when GoHighLevel keeps failing', function () {
+    $ghl = fakeGhl();
+    ($this->real)(CAPTURE_GHL);
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    Engine::tick();
+    ($this->writes)('Ya lo vendí');
+    $ghl->contact['customFields'][] = ['id' => 'campoInteres', 'value' => 'no_elegible'];
+    Engine::tick();
+    expect($on->refresh()->only(['estado', 'motivo']))->toBe(['estado' => 'descartado', 'motivo' => 'no_elegible']);
+    Engine::tick();   // closed there in the round that follows
+    expect($ghl->opportunities[$on->ghl_opportunity_id]['status'])->toBe('lost');
+
+    $on->forceFill(['estado' => 'conversacion', 'ghl_intentos' => 4, 'responsable_id' => $this->sales->id])->save();
+    config(['ghl.api_url' => 'https://ghl-caido.invalid']);
+    Http::fake(['ghl-caido.invalid/*' => Http::response([], 500)]);
+    Engine::tick();
+    expect($this->sales->notifications()->where('data->title', __('captacion.avisos.ghl_falla'))->count())->toBe(1);
+});
+
+it('closes by itself what nobody answers, and offers another time once to whoever missed theirs', function () {
+    fakeCapture();
+    ($this->real)();
+    Text::draft(['team_id' => $this->team->id, 'etapa' => 'reagendar', 'cuerpo' => 'Texto de prueba para otra cita.'])->approve();
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    $waiting = ($this->lead)();
+    Engine::tick();
+    $waiting = ($this->of)($waiting);
+    expect($waiting->estado)->toBe('pendiente_permiso');
+    ($this->writes)('Dime');
+    foreach (['2027-01-13 12:00', '2027-01-14 12:00'] as $at) {
+        Agenda::close(Agenda::book($on->refresh(), $this->sales->id, 'llamada', Carbon::parse($at, 'Europe/Madrid')), 'no_presentado', 'No contestó');
+        Engine::tick();
+    }
+    expect($on->refresh()->estado)->toBe('cita_cancelada')->and(array_count_values(captureSent())['Texto de prueba para otra cita.'])->toBe(1);
+
+    Carbon::setTestNow(now()->addDays(6));
+    Engine::tick();
+    expect($on->refresh()->estado)->toBe('cita_cancelada');
+    Carbon::setTestNow(now()->addDays(2));
+    Engine::tick();
+    expect($on->refresh()->only(['estado', 'motivo']))->toBe(['estado' => 'perdido', 'motivo' => 'plazo_vencido']);
+
+    // What was off does not count: after a month stopped nobody is closed on the first round.
+    Settings::forTeam($this->team->id)->stop('Vacaciones');
+    Carbon::setTestNow(now()->addDays(40));
+    Settings::forTeam($this->team->id)->resume();
+    Engine::tick();
+    expect($waiting->refresh()->estado)->toBe('pendiente_permiso');
+    Carbon::setTestNow(now()->addDays(31));
+    $waiting->lead->update(['visto_en' => now()->subDay()->toDateString()]);
+    Engine::tick();
+    expect($waiting->refresh()->estado)->toBe('descartado');
+});
+
+it('reads the answers with the AI, simulado, only when asked to and without any number', function () {
+    fakeCapture();
+    ($this->real)();
+    ($this->closer)($this->sales);
+    $ai = SimulatedCompleter::install(['Interesado.', 'no_interesado', 'cualquier otra cosa']);
+    $on = ($this->allowed)();
+    Engine::tick();
+    ($this->writes)('Sí, llámame al 600000001');
+    Engine::tick();
+    expect($ai->calls)->toBe([])->and($on->refresh()->estado)->toBe('conversacion');
+
+    Settings::forTeam($this->team->id)->put(['ia_respuestas' => true]);
+    Engine::tick();
+    Engine::tick();
+    expect($ai->calls)->toHaveCount(1)->and($ai->calls[0]['user'])->toBe('Sí, llámame al #########')->and($on->refresh()->only(['estado', 'motivo']))->toBe(['estado' => 'cualificado', 'motivo' => 'lee_interesado']);
+    ($this->writes)('Al final no, gracias', id: 'in-2');
+    Engine::tick();
+    expect($on->refresh()->estado)->toBe('perdido');
+    ($this->writes)('Hola de nuevo', id: 'in-3');
+    Engine::tick();
+    expect($on->refresh()->estado)->toBe('conversacion')->and(Message::query()->where('direccion', 'in')->latest('id')->value('motivo'))->toBe('lee_duda');
+});
+
+it('pairs the stages of GoHighLevel by their name', function () {
+    fakeGhl();
+    Livewire::test(IntegrationsPage::class)->callAction(TestAction::make('leer')->schemaComponent(true, 'content'))->set('data.ghl_pipeline', 'embudoFicticio')
+        ->assertSet('data.ghl_etapas.cita', 'fase-Cita concertada')->assertSet('data.ghl_etapas.captado', 'fase-Captado')->call('save')->assertHasNoFormErrors();
+    expect(Ghl::missing(Settings::forTeam($this->team->id)))->toBeNull();
 });
 
 it('counts what happened and leaves our own tests out', function () {
@@ -585,9 +815,93 @@ it('counts what happened and leaves our own tests out', function () {
     $on->forceFill(['honorarios' => 1500])->save();
     $metrics = new Metrics($this->team->id, now()->subDay(), now()->addMinute());
     expect([$metrics->count('elegible'), $metrics->count('captado'), $metrics->fees()])->toBe([1, 1, 1500.0])
-        ->and($metrics->by('zona'))->toBe([['nombre' => 'Zona ficticia', 'elegibles' => 1, 'conversaciones' => 1, 'citas' => 0, 'captados' => 1, 'conversion' => 100.0]])
-        ->and(Metrics::euros(1234.5))->toBe('1.234,50 €');
+        ->and($metrics->by('zona'))->toBe([['nombre' => 'Zona ficticia', 'elegibles' => 1, 'contactados' => 0, 'conversaciones' => 1, 'citas' => 0, 'captados' => 1, 'tasa_citas' => null, 'conversion' => 100.0]])
+        ->and([$metrics->rate('captado', 'conversacion'), $metrics->rate('cualificado', 'conversacion'), $metrics->rate('respuesta', 'contactado')])->toBe([100.0, 0.0, null])
+        ->and(Metrics::euros(1234.5))->toBe('1.234,50 €')
+        ->and($metrics->series('captado', Period::of('semana')))->toBe([0, 0, 0, 0, 0, 0, 1]);
+    foreach (['detectados', 'coste', 'inventada'] as $measure) {
+        Livewire::withQueryParams(['periodo' => 'fechas', 'desde' => '2027-01-01', 'hasta' => '2027-01-12', 'medida' => $measure, 'corte' => 'zona'])->test(StatsPage::class)->assertOk()->assertSee('Zona ficticia');
+    }
     Livewire::test(StatsPage::class)->assertOk()->assertSee('1.500,00 €')->set('periodo', 'inventado')->assertOk();
+
+    // An appointment with somebody we never wrote to is an appointment, but not one out of the contacted.
+    Appointment::query()->create(['team_id' => $this->team->id, 'opportunity_id' => $on->id, 'user_id' => $this->sales->id, 'modalidad' => 'llamada', 'empieza_en' => now()->addDay(), 'termina_en' => now()->addDay()->addMinutes(15)]);
+    Event::query()->create(['team_id' => $this->team->id, 'opportunity_id' => Funnel::add($this->team->id, ['telefono' => '600000072', 'nombre' => 'Otro', 'ine' => '46220'], $this->admin)->id, 'tipo' => 'estado', 'a' => 'contactado']);
+    $metrics = new Metrics($this->team->id, now()->subDay(), now()->addMinute());
+    $row = $metrics->by('zona')[0];
+    expect([$row['contactados'], $row['citas'], $row['tasa_citas'], $metrics->rate('cita_concertada', 'contactado')])->toBe([1, 1, 0.0, 0.0]);
+});
+
+it('looks at any time step by step, against the one before it', function () {
+    $week = Period::of('semana');
+    expect([$week->from->toDateString(), $week->to->toDateString(), $week->step, count($week->starts)])->toBe(['2027-01-06', '2027-01-12', 'dia', 7])
+        ->and([$week->previous()->from->toDateString(), $week->previous()->to->toDateString()])->toBe(['2026-12-30', '2027-01-05'])
+        ->and([Period::of('ano')->step, count(Period::of('ano')->starts), count(Period::of('ano')->previous()->starts)])->toBe(['mes', 12, 12])
+        ->and(Period::of('fechas', '2027-01-10', '2027-01-08')->from->toDateString())->toBe('2027-01-08')
+        ->and([Period::of('inventado')->preset, Period::of('fechas', '2027-02-31')->preset])->toBe(['mes', 'mes'])
+        // Half past eleven at night in UTC is already tomorrow in Madrid; what falls outside is left out.
+        ->and($week->fill([['2027-01-11 23:30:00', 2], ['2027-01-06 09:00:00', 1], ['2027-01-13 10:00:00', 5], ['2027-01-01 10:00:00', 5]]))->toBe([1, 0, 0, 0, 0, 0, 2]);
+});
+
+it('opens on each card what it stands for, and on each step of the board only its own', function () {
+    ($this->lead)();
+    ($this->settings)();
+    ($this->closer)($this->sales);
+    Engine::tick();
+    foreach (['incidencias', 'revision', 'permiso', 'citas', 'nuevos', 'mensajes', 'captados', 'actividad', 'inventado'] as $panel) {
+        Livewire::withQueryParams(['panel' => $panel])->test(SummaryPage::class)->assertOk();
+    }
+    Livewire::test(SummaryPage::class)->set('panel', 'permiso')->assertSee('CAP-');
+    // The list, in another tab, always has them all: what changes is the board.
+    $seen = fn (string $phase): int => substr_count(Livewire::withQueryParams(['fase' => $phase])->test(FunnelPage::class)->assertOk()->html(), 'CAP-');
+    expect($seen('permiso'))->toBeGreaterThan($seen('cierre'))->and($seen('inventada'))->toBe($seen('permiso'));
+    Livewire::withQueryParams(['vista' => 'lista', 'filters' => ['estado' => ['values' => ['captado']]]])->test(FunnelPage::class)->assertCanNotSeeTableRecords(Opportunity::query()->get());
+    $this->actingAs($this->sales);
+    Livewire::test(FunnelPage::class)->assertOk()->assertDontSee('Por entrar');
+});
+
+it('brings back an advert that ran out of time only once it fits a profile', function () {
+    $lead = ($this->lead)(['visto_en' => now()->subDays(20)->toDateString()]);
+    ($this->settings)();
+    Engine::tick();
+    expect(($this->of)($lead)->only(['estado', 'perfil']))->toBe(['estado' => 'clasificado', 'perfil' => null]);
+    Funnel::move(($this->of)($lead), 'descartado', 'plazo_vencido');
+    Carbon::setTestNow(now()->addDay());
+    Engine::tick();
+    expect(($this->of)($lead)->estado)->toBe('descartado');
+    Carbon::setTestNow(now()->addMinute());
+    $lead->update(['precio' => 90000, 'precio_antes' => 100000]);
+    Engine::tick();
+    expect(($this->of)($lead)->only(['estado', 'perfil']))->toBe(['estado' => 'elegible', 'perfil' => 'bajada']);
+});
+
+it('does not count as attended an appointment nobody has confirmed, asks about it and lets it be put right', function () {
+    fakeCapture();
+    ($this->real)();
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    $appointment = Agenda::book($on, $this->sales->id, 'llamada', Carbon::parse('2027-01-13 12:00', 'Europe/Madrid'));
+    $told = $this->sales->notifications()->count();
+    Carbon::setTestNow(Carbon::parse('2027-01-15 12:30', 'Europe/Madrid')->utc());
+    Engine::tick();
+    $metrics = new Metrics($this->team->id, now()->subWeek(), now());
+    expect($appointment->refresh()->guessed())->toBeTrue()->and($on->refresh()->estado)->toBe('negociacion')
+        ->and([$metrics->count('cita_realizada'), $metrics->count('cita_sin_confirmar')])->toBe([0, 1])->and($this->sales->notifications()->count())->toBeGreaterThan($told);
+    Agenda::close($appointment, 'no_presentado', 'No contestó');
+    expect($appointment->refresh()->estado)->toBe('no_presentado')->and($on->refresh()->estado)->toBe('cita_cancelada');
+    Agenda::close($appointment, 'realizada', 'Tarde');
+    expect($appointment->refresh()->estado)->toBe('no_presentado');
+});
+
+it('does not tell anybody about a buyer who is no longer looking', function () {
+    fakeCapture();
+    SearchRequest::query()->create(['team_id' => $this->team->id, 'title' => 'Ático ficticio', 'operation' => 'compra', 'property_type' => 'atico', 'municipality' => 'Sagunto', 'budget_max' => 160000, 'bedrooms_min' => 2, 'status' => 'abierta', 'respond_by' => now()->addMonth()->toDateString()]);
+    ($this->real)([], ['perfiles' => ['demanda']]);
+    $on = ($this->allowed)(['tipo' => 'penthouse', 'precio' => 150000]);
+    expect($on->perfil)->toBe('demanda');
+    SearchRequest::query()->update(['status' => 'cerrada']);
+    Engine::tick();
+    expect($on->refresh()->perfil)->toBe('nuevo')->and(captureSent())->toHaveCount(1);
 });
 
 it('brings the private texts in as drafts, once, and refuses phones and unknown variables', function () {

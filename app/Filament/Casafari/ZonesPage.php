@@ -264,7 +264,7 @@ final class ZonesPage extends Page implements HasTable
         $zone = fn (Zone $record): array => ['zona_id' => $record->getKey()];
         $monthly = fn (Zone $record): Builder => Call::query()->where('zone_id', $record->getKey())->where('created_at', '>=', Spending::start('mensual')->utc());
 
-        return $table
+        return $table->stackedOnMobile()
             ->description(fn (): string => $t('ayuda').' '.self::total().' '.__('casafari.zonas.avisan', ['personas' => DailyReport::recipients(Filament::getTenant()?->getKey())->pluck('name')->implode(', ')]))
             ->query(fn (): Builder => self::zones())
             ->columns([

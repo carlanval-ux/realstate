@@ -75,9 +75,9 @@ final class TextsPage extends Page implements HasTable
             ->query(fn (): Builder => Text::query()->whereIn('id', Text::query()->selectRaw('max(id)')->where('team_id', self::team())->groupBy('campaign_id', 'perfil', 'etapa', 'objecion', 'idioma'))->with('campaign'))
             ->columns([
                 TextColumn::make('etapa')->label(__('captacion.campos.texto'))->state(fn (Text $record): string => $record->label())->weight(FontWeight::Medium)->wrap()->sortable()
-                    ->description(fn (Text $record): string => str($record->cuerpo)->squish()->limit(140)->toString()),
-                TextColumn::make('campaign.nombre')->label(__('captacion.campos.campana'))->default(__('captacion.mensajes.biblioteca'))->wrap(),
-                TextColumn::make('idioma')->label(__('captacion.campos.idioma'))->formatStateUsing(fn (string $state): string => self::languages()[$state] ?? $state),
+                    ->description(fn (Text $record): string => str($record->cuerpo)->squish()->limit(90)->toString()),
+                TextColumn::make('campaign.nombre')->label(__('captacion.campos.campana'))->default(__('captacion.mensajes.biblioteca'))->wrap()->visibleFrom('xl'),
+                TextColumn::make('idioma')->label(__('captacion.campos.idioma'))->formatStateUsing(fn (string $state): string => self::languages()[$state] ?? $state)->visibleFrom('xl'),
                 TextColumn::make('estado')->label(__('captacion.campos.estado'))->badge()->state(fn (Text $record): string => $record->estado)->formatStateUsing(fn (string $state, Text $record): string => __('captacion.mensajes.estados.'.$state).' · v'.$record->version)
                     ->color(fn (string $state): string => ['aprobado' => 'success', 'borrador' => 'warning'][$state] ?? 'gray')
                     ->description(fn (Text $record): ?string => $record->estado === 'borrador' ? (($v = $inUse($record)) === null ? __('captacion.mensajes.ninguna_en_uso') : __('captacion.mensajes.en_uso', ['v' => $v])) : null),
@@ -98,7 +98,7 @@ final class TextsPage extends Page implements HasTable
                     ->action(fn (Text $record) => self::attempt(fn () => $record->approve(), __('captacion.mensajes.aprobado_hecho'))),
             ])
             ->emptyStateHeading(__('captacion.mensajes.vacio'))->emptyStateDescription(__('captacion.mensajes.vacio_ayuda'))
-            ->defaultSort('etapa');
+            ->defaultSort('etapa')->defaultPaginationPageOption(10)->stackedOnMobile();
     }
 
     /** How it reads, with made-up details that say they are. */

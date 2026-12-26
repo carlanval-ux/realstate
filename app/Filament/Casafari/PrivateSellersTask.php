@@ -38,7 +38,7 @@ final class PrivateSellersTask extends TableWidget
     {
         $t = fn (string $key): string => __('casafari.diario.'.$key);
 
-        return $table
+        return $table->stackedOnMobile()
             ->query(fn (): Builder => self::query()->withCount(['leads as por_llamar' => fn (Builder $q) => $q->where('estado', 'nuevo')]))
             ->heading($t('tarea'))->description($t('tarea_ayuda'))
             ->defaultSort('id', 'desc')->paginated([5, 10, 25])->defaultPaginationPageOption(5)

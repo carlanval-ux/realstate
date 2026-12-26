@@ -9,8 +9,12 @@ use App\Capture\Models\Event;
 use App\Capture\Models\Opportunity;
 use App\Casafari\PrivateSellers;
 use App\Models\User;
+use App\Modules\ClartoModules;
+use App\Owners\OwnerIntakes;
+use App\Signing\SignatureRequest;
 use App\WhatsApp\Phone;
 use Illuminate\Support\Facades\DB;
+use Liberu\RealEstate\Parties\Models\Party;
 
 /**
  * The way from advert to mandate. Every change goes through move(), which refuses what makes no sense, writes down why
@@ -101,6 +105,9 @@ final class Funnel
         if ($moved && $to === 'baja') {
             self::suppress($on);
         }
+        if ($moved) {
+            Ghl::soon($on);
+        }
 
         return $moved;
     }
@@ -131,6 +138,25 @@ final class Funnel
                 self::move($on, 'autorizado', 'permiso_'.$source);
             }
         });
+    }
+
+    /** The owner has signed the sale mandate (Signing::afterSigned): the home is won, wherever it was. */
+    public static function mandateSigned(SignatureRequest $request): void
+    {
+        if (! ClartoModules::enabled(CaptureAccess::MODULE) || ! str_starts_with((string) $request->template_key, OwnerIntakes::SALE_TEMPLATE_KEY)) {
+            return;
+        }
+        $party = Party::query()->find($request->party_id);
+        $phone = Phone::e164($party?->phone);
+        if ($phone === null) {
+            return;
+        }
+        // ponytail: with several homes of the same owner, the one dealt with last; the property's address could tell them apart.
+        $on = Opportunity::query()->where('team_id', $request->team_id ?? $party->team_id)->where('telefono_hash', PrivateSellers::phoneHash($phone))->whereNotIn('estado', ['captado', 'baja'])
+            ->orderByRaw('ultima_interaccion is null')->orderByDesc('ultima_interaccion')->orderByDesc('id')->first();
+        if ($on !== null) {
+            self::move($on, 'captado', 'encargo_firmado');
+        }
     }
 
     /** The permission is over, but the owner has not asked for more than that. */
@@ -192,7 +218,7 @@ final class Funnel
     {
         self::cancelMessages($on, 'datos_retirados');
         $on->messages()->whereNotNull('cuerpo')->update(['cuerpo' => null]);
-        $on->forceFill(['lead_id' => null, 'nombre' => null, 'telefono' => null, 'nota' => null, 'permiso_prueba' => null, 'permiso_en' => null, 'permiso_origen' => null])->save();
+        $on->forceFill(['lead_id' => null, 'nombre' => null, 'telefono' => null, 'nota' => null, 'ghl_resumen' => null, 'permiso_prueba' => null, 'permiso_en' => null, 'permiso_origen' => null])->save();
     }
 
     /**

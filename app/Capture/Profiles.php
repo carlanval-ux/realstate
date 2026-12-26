@@ -23,7 +23,7 @@ final class Profiles
         'demanda' => ['prioridad' => 1],
         'bajada' => ['prioridad' => 2, 'umbral' => 1],
         'republicado' => ['prioridad' => 3, 'umbral' => 15],
-        'antiguo' => ['prioridad' => 4, 'umbral' => 90],
+        'antiguo' => ['prioridad' => 4, 'umbral' => 30],
         'nuevo' => ['prioridad' => 5, 'umbral' => 15],
         self::OPPOSED => ['prioridad' => 6, 'revisar' => true, 'seguimiento' => false],
     ];

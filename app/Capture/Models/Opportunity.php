@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Lang;
 
 /**
  * A home that could be won, on its way from the advert to the mandate. What the owner's advert says is read from CASAFARI's
@@ -28,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property ?string $motivo
  * @property ?string $perfil one of Profiles::ALL
  * @property ?array<string, mixed> $analisis
+ * @property ?string $ghl_resumen what GoHighLevel's agent found out talking to the owner
  * @property bool $revision a person has to look at it
  * @property ?string $permiso_origen where the permission to write comes from; null while there is none
  * @property ?Carbon $permiso_en
@@ -46,8 +48,8 @@ final class Opportunity extends Model
 
     protected function casts(): array
     {
-        return ['nombre' => 'encrypted', 'telefono' => 'encrypted', 'permiso_prueba' => 'encrypted', 'nota' => 'encrypted', 'perfiles' => 'array', 'analisis' => 'array', 'prueba' => 'boolean', 'revision' => 'boolean', 'ghl_baja_pendiente' => 'boolean', 'ghl_agente' => 'boolean',
-            'honorarios' => 'float', 'estado_en' => 'datetime', 'clasificado_en' => 'datetime', 'permiso_en' => 'datetime', 'ultima_interaccion' => 'datetime', 'permiso_caduca' => 'date', 'borrar_en' => 'date'];
+        return ['nombre' => 'encrypted', 'telefono' => 'encrypted', 'permiso_prueba' => 'encrypted', 'nota' => 'encrypted', 'ghl_resumen' => 'encrypted', 'perfiles' => 'array', 'analisis' => 'array', 'prueba' => 'boolean', 'revision' => 'boolean', 'ghl_baja_pendiente' => 'boolean', 'ghl_agente' => 'boolean',
+            'honorarios' => 'float', 'estado_en' => 'datetime', 'clasificado_en' => 'datetime', 'permiso_en' => 'datetime', 'ultima_interaccion' => 'datetime', 'permiso_caduca' => 'date', 'borrar_en' => 'date', 'ghl_leido_en' => 'datetime'];
     }
 
     /** «CAP-000123» */
@@ -69,6 +71,26 @@ final class Opportunity extends Model
     public function town(): ?string
     {
         return $this->lead?->place() ?? $this->ciudad;
+    }
+
+    /**
+     * What is already known of the home, one thing a line: the agent does not ask it again and whoever closes has it at
+     * hand. Never the advert's own words, which somebody else wrote and the agent could take for instructions.
+     */
+    public function sheet(): string
+    {
+        $lead = $this->lead;
+        $type = 'casafari.tipos.'.$lead?->tipo;
+        $euros = fn (?float $n): ?string => $n ? number_format($n, 0, ',', '.').' €' : null;
+
+        return collect([
+            'campos.inmueble' => $lead !== null && Lang::has($type) ? __($type) : null,
+            'campos.municipio' => $lead?->exactPlace() ?: $this->town(),
+            'ficha.precio' => implode(' · ', array_filter([$euros($lead?->precio), $lead?->precio_antes ? __('captacion.ficha.antes').' '.$euros($lead->precio_antes) : null])),
+            'ficha.medidas' => implode(' · ', array_filter([$lead?->superficie ? number_format($lead->superficie, 0, ',', '.').' m²' : null, $lead?->dormitorios ? trans_choice('captacion.ficha.dormitorios', $lead->dormitorios, ['n' => $lead->dormitorios]) : null])),
+            'ficha.visto' => $lead?->visto_en?->format('d/m/Y'),
+            'campos.perfil' => $this->perfil ? __('captacion.perfiles.'.$this->perfil) : null,
+        ])->filter()->map(fn (string $value, string $label): string => __('captacion.'.$label).': '.$value)->implode("\n");
     }
 
     /** Why it cannot be written to, as far as the law goes; null when it can. Asked again right before every message. */

@@ -308,7 +308,10 @@ it('opens every screen, with and without a key, in the three languages', functio
         }
     }
     app()->setLocale('es');
-    Livewire::test(SpendingPage::class)->assertSee('Plan gratuito · ahora')->assertSee('Qué cuesta cada ejecución')->assertSee('1,16 € (29 tokens)');
+    foreach (['publicados', 'captados', 'inventada'] as $measure) {
+        Livewire::withQueryParams(['vista' => 'graficas', 'medida' => $measure, 'periodo' => 'trimestre'])->test(PrivateSellersPage::class)->assertOk();
+    }
+    Livewire::test(SpendingPage::class)->set('periodo', 'ano')->assertOk()->assertSee('Plan gratuito · ahora')->assertSee('Qué cuesta cada ejecución')->assertSee('1,16 € (29 tokens)');
     config(['services.casafari.key' => null]);
     foreach ([PrivateSellersPage::class, ReportsPage::class, ZonesPage::class, SpendingPage::class] as $page) {
         Livewire::test($page)->assertOk()->assertSee('Falta la clave de CASAFARI');

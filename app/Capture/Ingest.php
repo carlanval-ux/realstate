@@ -56,7 +56,7 @@ final class Ingest
     {
         $table = (new Opportunity())->getTable();
         $pending = Opportunity::query()->where('team_id', $settings->team_id)->whereNotNull('lead_id')
-            ->where(fn (Builder $q) => $q->whereIn('estado', Funnel::EARLY)->orWhere(fn (Builder $q) => $q->where('estado', 'descartado')->where('motivo', 'fuera_de_zona')))
+            ->where(fn (Builder $q) => $q->whereIn('estado', Funnel::EARLY)->orWhere(fn (Builder $q) => $q->where('estado', 'descartado')->where(fn (Builder $q) => $q->where('motivo', 'fuera_de_zona')->orWhere(fn (Builder $q) => $q->where('motivo', 'plazo_vencido')->whereNull('perfil')))))
             ->where(fn (Builder $q) => $q->whereNull('clasificado_en')->orWhere('config_version', '!=', $settings->version)->orWhere('clasificado_en', '<', now(Clock::TZ)->startOfDay()->utc())
                 ->orWhereExists(fn ($q) => $q->from('clarto_casafari_leads')->whereColumn('clarto_casafari_leads.id', $table.'.lead_id')->whereColumn('clarto_casafari_leads.updated_at', '>', $table.'.clasificado_en')))
             ->with('lead.zone')->orderBy('clasificado_en')->orderBy('id')->limit(self::BATCH)->get();
@@ -105,6 +105,12 @@ final class Ingest
     /** @param array{estado: string, motivo: string, perfil: ?string, perfiles: list<string>, revision: bool, datos: array<string, mixed>} $result */
     private static function apply(Opportunity $on, array $result, Settings $settings): void
     {
+        // It ran out of time without fitting any profile: it only comes back when it fits one (its price drops, it grows old).
+        if ($on->estado === 'descartado' && $on->motivo === 'plazo_vencido' && $result['estado'] !== 'elegible') {
+            $on->forceFill(['clasificado_en' => now(), 'config_version' => $settings->version])->save();
+
+            return;
+        }
         // Already past the rules (a person accepted it, or somebody is after the permission): only what rules it out counts.
         $kept = $result['estado'] === 'clasificado' && in_array($on->estado, ['elegible', 'pendiente_permiso'], true) && ! in_array($result['motivo'], ['oposicion_agencias', 'zona_desconocida'], true);
         $on->forceFill([

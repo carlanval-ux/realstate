@@ -29,11 +29,13 @@ aquí. Son datos de cada empresa y se cargan desde un archivo privado (**Configu
 | `Sender` | Única puerta de salida. Vuelve a comprobar todo justo antes de cada mensaje |
 | `Inbound` | Respuestas, bajas, entregas y estado del número. Las bajas cuentan aunque el módulo esté apagado |
 | `Agenda` | Huecos y citas, con los horarios de Liberu o con los calendarios de GoHighLevel |
-| `Ghl` | Sincronización opcional con GoHighLevel |
+| `Autopilot` | Hace avanzar o cierra cada oportunidad sin que nadie la mueva |
+| `Ghl` | El mismo embudo en GoHighLevel, en los dos sentidos. Opcional |
 | `Metrics` | Cifras contadas a partir del registro de actividad |
 | `PrivateSetup` | Importa el archivo privado, siempre como borrador |
 
-Las pantallas están en `app/Filament/Capture`. Las tablas empiezan por `clarto_captacion_`. Los permisos son
+Las pantallas están en `app/Filament/Capture`. Comparten con las de CASAFARI el periodo (`App\Casafari\Period` y `PicksPeriod`), las tarjetas
+(`casafari::tarjetas`) y la gráfica (`TrendChart`, con sus números en una tabla). Las tablas empiezan por `clarto_captacion_`. Los permisos son
 `captacion_auto.metricas`, `.comercial`, `.operar` y `.configurar`, y se comprueban en el servidor en cada empresa.
 
 ## 3. Estados
@@ -42,17 +44,31 @@ Detectado → Clasificado → Elegible → Pendiente de permiso → Autorizado �
 concertada → Negociación → Inmueble captado. Aparte: Cita cancelada, Perdido, Descartado y Baja.
 
 Los anuncios se vuelven a clasificar cuando cambian, cuando cambian las reglas y una vez al día, porque envejecen. Después
-del primer contacto ya no.
+del primer contacto ya no. Un anuncio cuenta como «lleva tiempo en venta» desde los 30 días. Lo que se cerró por plazo sin haber
+encajado en ningún perfil vuelve si más adelante encaja.
+
+Nadie tiene que mover el embudo. Avanza con lo que pasa: mensaje enviado, respuesta, interés, cita, cita pasada (a las
+`cita_cierre_h` horas), encargo firmado (`Funnel::mandateSigned()`) o plazo vencido (`plazos`, en días sin novedades; 0 no cierra
+nunca). Lo que estuvo apagado o parado no cuenta para el plazo. Quien escribe después de cerrarse vuelve a Conversación.
+
+* Quien escribe primero al número de captación está pidiendo información: el permiso se apunta solo, con la fecha. A quien pidió
+  que no llamaran agencias se lo apunta una persona.
+* Una cita pasada que nadie ha confirmado hace avanzar el embudo, pero no cuenta como asistencia. Se avisa a quien la lleva, y puede
+  corregirse en la ficha.
+* Tras una cita anulada o fallida se ofrece otra, una vez, con el texto `reagendar` aprobado.
+* `ia_respuestas` (apagado) lee las respuestas con la IA del panel, sin números, y solo acepta tres palabras. Si no, decide una persona.
 
 ## 4. Qué frena un mensaje
 
 Módulo apagado, parada general, comunicación apagada, baja, sin permiso o caducado, anuncio retirado, campaña parada, mismo
-propietario en otra secuencia, descartado o captado por el equipo en CASAFARI, aviso legal incompleto, fuera de horario o festivo, límite diario, número no disponible, dato que falta o texto sin aprobar.
+propietario en otra secuencia, descartado o captado por el equipo en CASAFARI, aviso legal incompleto, fuera de horario o festivo, límite diario, número no disponible, dato que falta, texto sin aprobar o, en «tenemos un comprador», que la búsqueda ya
+no siga activa.
 El motivo queda en el registro.
 
 * Cada mensaje tiene una clave única: no se crea dos veces. Y nadie recibe dos primeros mensajes, aunque cambie la campaña.
 * Lo que se canceló sin salir se retoma si desaparece la causa, salvo baja, respuesta o fin de la secuencia.
-* Los recordatorios de cita también respetan el horario: si tocan fuera, se adelantan al último hueco permitido. La confirmación de una
+* Los recordatorios de cita tienen su propio horario, de lunes a sábado de 9:00 a 20:30: si tocan fuera, se adelantan al último hueco
+  permitido. Las confirmaciones y los recordatorios salen antes que los demás mensajes. La confirmación de una
   cita recién acordada y lo que escribe una persona salen en el momento, y ninguno de los tres cuenta para el límite diario.
 * Se marca como «enviando» antes de salir. Si el servidor se corta en ese momento, queda como error y **no se repite**.
 * Los simulados no cuentan como enviados: al pasar a real, la secuencia empieza de cero.
@@ -80,18 +96,66 @@ qué hace con una que no conoce.
 
 ## 7. GoHighLevel
 
-Apagado no recibe ninguna llamada, salvo para comunicar una baja o retirar el agente a quien ya estaba allí. Encendido, llegan solo quienes tienen permiso, con referencia, municipio, perfil, servicio,
-fase y responsable; nunca el anuncio. Liberu manda, y cada elemento se guarda con su identificador para no duplicarlo.
+Apagado no recibe ninguna llamada, salvo para comunicar una baja, cerrar lo que ya no sigue o retirar el agente a quien ya estaba allí.
+Encendido, llegan solo quienes tienen permiso, con referencia, municipio, perfil, servicio, fase y responsable; nunca el anuncio.
+
+**Un solo embudo en dos sitios.** `ghl_fase` guarda el último estado en el que los dos estuvieron de acuerdo.
+
+| Quién se ha movido | Qué se hace |
+|---|---|
+| Solo Liberu | Se lleva a GoHighLevel al momento, y si falla, en la vuelta de cinco minutos |
+| Solo GoHighLevel | Se aplica aquí si una persona podría hacerlo (`Funnel::BY_HAND`); si no, se devuelve a su fase |
+| Los dos | Vale Liberu |
+| Baja, descartado o permiso retirado | Allí queda en Perdido |
+
+* Cada estado necesita su fase. Sin las nueve no se enciende. Al elegir el embudo se emparejan por el nombre.
+* No necesita flujos de trabajo: cada cinco minutos lee el embudo y, de quien está hablando, su contacto y sus citas. El agente
+  apunta el resultado en el campo de contacto `captacion_resultado` (`interesado`, `sin_interes`, `no_elegible`, `persona`, `baja`) y el interés en `captacion_interes` (`alto`, `medio`, `bajo`,
+  `sin_interes`, `no_elegible`). «No elegible» descarta la oportunidad.
+* El agente recibe en `captacion_ficha` los datos del inmueble que ya se conocen, nunca el texto del anuncio, y escribe en
+  `captacion_resumen` lo que averigua, una línea por dato. Solo escribe en campos vacíos: Liberu los vacía al leerlos y va juntando las
+  líneas. Lo guarda cifrado, lo enseña arriba en la ficha y lo borra en los dos sitios con una baja.
 
 * La clave es de una sola empresa: las demás no ven este apartado.
 * Necesita un embudo propio: el de los encargos abre fichas por su cuenta al ganar.
-* Avisos de vuelta: `POST /api/v1/ghl/captacion`, con la clave de los demás avisos. Campos: `evento` (`cita`, `baja`, `humano`,
-  `cualificado`, `sin_interes`, `respuesta`), `contact_id` y `cita_id`. La cita se vuelve a leer de GoHighLevel.
-* Su API no permite crear agentes: los textos se descargan en **Agente de IA** y se pegan allí.
+* Avisos de vuelta, opcionales, para no esperar a la siguiente lectura: `POST /api/v1/ghl/captacion`, con la clave de los demás avisos. Campos: `evento` (`cita`, `baja`, `humano`,
+  `cualificado`, `sin_interes`, `respuesta`, `lectura`), `contact_id` y `cita_id`. `lectura` relee el contacto entero al momento. Las citas
+  se vuelven a leer de GoHighLevel.
+* Los recordatorios de cita los manda siempre Liberu, también los de las citas que da el agente: los calendarios de GoHighLevel no avisan
+  al propietario. La confirmación solo sale si la cita se ha dado aquí; el agente ya la confirma en la conversación.
+* Si falla cinco veces seguidas, avisa a quien lleva la oportunidad.
+* Identificadores: contacto y oportunidad de GoHighLevel, `captacion_referencia` (oportunidad de Liberu), `captacion_inmueble` (anuncio),
+  `captacion_campana` (campaña) y el de cada cita, que se guarda aquí.
+* Los textos del agente se descargan en **Agente de IA** y se pegan allí. No llevan los servicios ni sus condiciones: son para la llamada.
+* Dar citas desde Liberu en sus calendarios (`agenda_ghl`) necesita que la clave tenga permiso de calendarios. Leer las que da el
+  agente no lo necesita.
 * Todos los números de una cuenta comparten el mismo proveedor de WhatsApp. **El agente se separa por etiqueta, no por número.**
   No se puede encender hasta anotar la prueba.
 
-## 8. Pruebas
+**Quién manda en cada estado**
+
+| Estado | Lo decide |
+|---|---|
+| Detectado, clasificado, elegible, autorizado | Liberu |
+| Contactado | Liberu, al enviar el primer mensaje |
+| Conversación | Liberu, al recibir la respuesta en el número de captación |
+| Cualificado, sin interés, no elegible | El agente en GoHighLevel, o la lectura con IA de Liberu si el agente está apagado. Nunca los dos |
+| Cita concertada, cambiada o cancelada | El calendario de GoHighLevel, o la agenda de Liberu si `agenda_ghl` está apagado |
+| Negociación | Liberu, cuando pasa la cita; una persona puede moverlo |
+| Captado | Liberu, con el encargo firmado; una persona puede moverlo |
+| Perdido, descartado, baja | Cualquiera de los dos, al momento |
+
+**Quién envía cada cosa.** Primer mensaje, seguimiento único, confirmación de las citas dadas en el panel, recordatorios y volver a dar cita:
+Liberu. Conversación y confirmación de la cita que da el agente: el agente. Los calendarios y flujos de GoHighLevel no escriben al propietario.
+
+## 8. Cifras (`Metrics`)
+
+Cada propietario cuenta una vez en cada paso, por la fecha en que llegó. Tasas: respuesta y citas sobre los contactados; cualificación sobre los
+que han conversado (quien concierta cita cuenta como cualificado); asistencia sobre las citas ya pasadas. El coste por cita usa las
+realizadas. Las citas sin confirmar no cuentan como asistencia, y los mensajes simulados no entran en «Por primer mensaje».
+`Metrics::series()` da cada cifra a lo largo del periodo, por días, semanas o meses según lo largo que sea. «Por primer mensaje» separa por texto y versión.
+
+## 9. Pruebas
 
 `tests/Feature/Intelligence/CaptacionAutomatizadaTest.php` recorre los casos de aceptación con datos inventados y servicios
 simulados. Cualquier petición que no esté simulada hace fallar la prueba.

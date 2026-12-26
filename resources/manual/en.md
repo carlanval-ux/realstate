@@ -576,6 +576,7 @@ Owners who advertise their property themselves, so that you can call them: price
 
 * **Filter and sort**: by sale or rent, price, town, publication date and status, among others.
 * **Log a call**: keeps the outcome and, if you want, the day to call again.
+* **Charts**: the second tab shows how many were published, called or won in the time you choose, and by town and portal.
 * **Several at once**: tick them and press **Discard the ticked ones** or **Assign**.
 * **Do not call again**: if they ask for it, deletes their data from all their listings. It cannot be undone.
 
@@ -625,7 +626,8 @@ stops when it reaches its monthly limit.
 
 ### CASAFARI: spending
 
-What was spent today, this week and this month, the tokens left and the list of every charge, with who ran it. In **Set
+At the top, what was spent today, this week and this month, and the tokens left. Below, four tabs: how it has gone over the time you choose,
+every charge with who ran it, prices and plan, and Claude. In **Set
 warnings and limit** you decide when it warns you and when it stops querying.
 
 ## Automated capture
@@ -641,9 +643,31 @@ until someone on the team records their permission. Whoever asks agencies not to
 
 1. **Funnel** holds the owners you carry. Open one and call.
 2. If they ask for information by WhatsApp, press **Record permission**: how they gave it, what they said and when.
-3. The campaign writes to them within its hours. If they answer, the panel tells you and nothing automatic is sent any more.
+3. The campaign writes to them within its hours. If they answer, the panel tells you and no campaign writes to them again.
 4. Under **More** you can use **Write** and **Book appointment**, assign it or keep a note.
-5. Move it with **Change status**. It always asks for the reason. When the home is won you can write down the fees.
+
+If the owner is the one who writes first to the capture number, the permission is recorded by itself.
+
+### The funnel moves by itself
+
+| What happens | Where it goes |
+|---|---|
+| The first message goes out | **Contacted** |
+| The owner answers | **Conversation** |
+| They are interested, according to the agent or the AI reading | **Qualified** |
+| An appointment is booked | **Appointment booked** |
+| It is cancelled or they do not turn up | **Appointment cancelled**, and another is offered only once |
+| The appointment has passed | **Negotiation** |
+| They sign the sale mandate in the panel | **Mandate won** |
+| They say no, or there is no news within the time limit | **Lost** |
+
+The **Funnel** has five cards, one per stage: press one to see only its owners, and again to see them all. In **Summary**, each card opens its
+list below.
+
+After each appointment, note in the file whether it took place. If nobody has said anything after 24 hours, the funnel moves on and the panel
+tells you, but it does not count as attended until you confirm it. **Change status** is there to
+put something right and always asks for the reason. Whoever is **Lost** and writes again goes back to **Conversation**.
+The fees of a home you have won go in **More › Service and note**.
 
 **Does not want to be contacted**: deletes their data and their adverts, and no search brings them back. It cannot be undone. If they answer BAJA or
 “no me contactéis”, it is done automatically. Sometimes WhatsApp hides their number: then sending stops and the panel tells you. See who
@@ -678,8 +702,26 @@ message leaves.
 **Stop everything**, in **Summary**, stops analysis, sending and GoHighLevel at once. CASAFARI carries on. Only administration can
 resume it.
 
-**GoHighLevel** is optional. If you turn it on, only contacts with permission reach it. The AI agent cannot be turned on until
-the test that it answers capture contacts only has been written down.
+**Settings › Automatic progress** holds the time limits and turns on the reading of replies with AI.
+
+**GoHighLevel** is optional and shows the same funnel. Choose the capture one in **Integrations**: the stages are paired by name.
+From then on:
+
+* What moves in the panel moves there at once. What moves there reaches the panel in about five minutes.
+* If someone sets a stage that does not apply, such as an appointment nobody booked, the card goes back to its place.
+* Only contacts with permission reach it. An opt-out is closed there too.
+
+The AI agent cannot be turned on until the test that it answers capture contacts only has been written down. When it books an
+appointment, whoever carries it is told, and the card shows the **Summary for the appointment** at the top: motivation, objections and the service that may fit,
+with the owner's name and the link to the advert. The card also shows their **Interest**: high, medium or low.
+
+About fees, the agent only says the percentage written in its instructions. The rest is explained by whoever makes the call.
+
+### Statistics
+
+Choose the time at the top: **7 days**, **One month**, **Three months**, **One year** or **Choose dates**. Press a card and the chart shows how
+it has gone; the dashed line is the period before. **See the numbers** opens the same information as a table. Below are the reply, qualification, appointment and attendance rates, and what each held
+appointment costs. The tables compare by profile, area, campaign, first message and person, to see what works best.
 
 ## Client communications
 

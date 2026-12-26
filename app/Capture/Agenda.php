@@ -105,51 +105,74 @@ final class Agenda
         });
     }
 
-    /** What follows from an appointment, booked here or in GoHighLevel. */
-    public static function booked(Appointment $appointment, Settings $settings): void
+    /**
+     * What follows from an appointment, booked here or in GoHighLevel.
+     *
+     * @param  bool  $told  whoever booked it has just told the owner in the same conversation (GoHighLevel's agent)
+     */
+    public static function booked(Appointment $appointment, Settings $settings, bool $told = false): void
     {
         $on = $appointment->opportunity;
         Event::log($on->team_id, 'cita', $appointment->modalidad, $on, null, 'confirmada');
         Funnel::move($on, 'cita', 'cita_concertada');
         $on->forceFill(['responsable_id' => $on->responsable_id ?? $appointment->user_id, 'ultima_interaccion' => now()])->save();
-        // GoHighLevel tells about its own appointments: two notices of the same one would be one too many.
-        if ($appointment->ghl_event_id !== null || $on->refusal() !== null) {
-            return;
+        if ($told) {
+            $on->unsetRelation('responsable');
+            Notices::about($on, __('captacion.avisos.cita'), $appointment->empieza_en->copy()->timezone(Clock::TZ)->format('d/m/Y H:i').' · '.__('captacion.modalidades.'.$appointment->modalidad));
+        } else {
+            self::queue($on, $settings, 'cita', 'cita:'.$appointment->getKey(), now());
         }
-        $queue = function (string $stage, string $key, Carbon $when) use ($on, $settings): void {
-            if ($when->isFuture() || $stage === 'cita') {
-                if (Text::approved($on->team_id, $stage, $on->campaign->idioma ?? 'es', $on->perfil, $on->campaign_id) !== null) {
-                    Message::query()->firstOrCreate(['clave' => Campaigns::key($settings, $key)], ['team_id' => $on->team_id, 'opportunity_id' => $on->getKey(), 'campaign_id' => $on->campaign_id, 'etapa' => $stage, 'enviar_en' => $when]);
-                }
-            }
-        };
-        $queue('cita', 'cita:'.$appointment->getKey(), now());
+        self::remind($appointment, $settings);
+    }
+
+    /** Its reminders, by our own number wherever it was booked: GoHighLevel's calendars tell the owner nothing. Those of a time it no longer has are dropped. */
+    public static function remind(Appointment $appointment, Settings $settings): void
+    {
+        $on = $appointment->opportunity;
+        $on->messages()->where('estado', 'pendiente')->where('etapa', 'recordatorio')->update(['estado' => 'cancelado', 'motivo' => 'cita_reprogramada']);
         $times = [];
         foreach ((array) $settings->get('recordatorios') as $hours) {
             // Never on a Sunday or at night: the last moment before that is allowed, and not twice at the same one.
-            $when = Clock::last($appointment->empieza_en->copy()->subHours((int) $hours), $on->campaign->dias ?? $settings->get('dias'), $on->campaign->ventanas ?? $settings->get('ventanas'));
-            if ($when !== null && ! in_array($when->getTimestamp(), $times, true)) {
+            $when = Clock::last($appointment->empieza_en->copy()->subHours((int) $hours), ...Clock::REMINDERS);
+            if ($when !== null && $when->isFuture() && ! in_array($when->getTimestamp(), $times, true)) {
                 $times[] = $when->getTimestamp();
-                $queue('recordatorio', 'rec:'.$appointment->getKey().':'.(int) $hours, $when);
+                self::queue($on, $settings, 'recordatorio', 'rec:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp().':'.(int) $hours, $when);
             }
         }
     }
 
-    /** Held, not turned up, or cancelled. */
+    private static function queue(Opportunity $on, Settings $settings, string $stage, string $key, Carbon $when): void
+    {
+        if ($on->refusal() === null && Text::approved($on->team_id, $stage, $on->campaign->idioma ?? 'es', $on->perfil, $on->campaign_id) !== null) {
+            Message::query()->firstOrCreate(['clave' => Campaigns::key($settings, $key)], ['team_id' => $on->team_id, 'opportunity_id' => $on->getKey(), 'campaign_id' => $on->campaign_id, 'etapa' => $stage, 'enviar_en' => $when]);
+        }
+    }
+
+    /** Held, not turned up, or cancelled. What was taken for held because nobody said anything can still be put right. */
     public static function close(Appointment $appointment, string $state, string $why, bool $tellGhl = true): void
     {
-        if ($appointment->estado !== 'confirmada' || ! in_array($state, ['realizada', 'no_presentado', 'cancelada', 'reprogramada'], true)) {
+        $guessed = $appointment->guessed();
+        if (($appointment->estado !== 'confirmada' && ! $guessed) || ! in_array($state, ['realizada', 'no_presentado', 'cancelada', 'reprogramada'], true)) {
             return;
         }
         if ($tellGhl && $appointment->ghl_event_id !== null) {
             Ghl::closeAppointment($appointment, $state);
         }
         $on = $appointment->opportunity;
+        $before = $appointment->estado;
         $appointment->forceFill(['estado' => $state, 'motivo' => mb_strimwidth($why, 0, 290, '…')])->save();
         $on->messages()->where('estado', 'pendiente')->whereIn('etapa', ['cita', 'recordatorio'])->update(['estado' => 'cancelado', 'motivo' => 'cita_'.$state]);
-        Event::log($on->team_id, 'cita', $why, $on, 'confirmada', $state);
-        if (in_array($state, ['cancelada', 'no_presentado'], true) && $on->estado === 'cita') {
+        Event::log($on->team_id, 'cita', $why, $on, $before, $state);
+        if (in_array($state, ['cancelada', 'no_presentado'], true) && ($on->estado === 'cita' || ($guessed && $on->estado === 'negociacion'))) {
             Funnel::move($on, 'cita_cancelada', $state === 'cancelada' ? $why : 'no_presentado');
+            $settings = Settings::forTeam($on->team_id);
+            $next = Clock::next(now(), $settings->get('dias'), $settings->get('ventanas'));
+            if ($next !== null) {   // offered again, once per home
+                self::queue($on, $settings, 'reagendar', 'reag:'.$on->getKey(), $next);
+            }
+        }
+        if ($state === 'realizada' && $on->estado === 'cita') {
+            Funnel::move($on, 'negociacion', 'cita_realizada');
         }
     }
 

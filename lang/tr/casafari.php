@@ -49,6 +49,7 @@ return [
     ],
 
     'particulares' => [
+        'anuncios' => 'İlanlar', 'graficas' => 'Grafikler', 'tarjetas' => ['publicados' => 'Yayınlanan', 'con_telefono' => 'Telefonlu', 'llamados' => 'Aranan', 'con_cita' => 'Randevulu', 'captados' => 'Portföye alınan'], 'por_publicacion' => 'yayın tarihine göre', 'por_localidad' => 'Yerleşime göre', 'por_portal' => 'Portala göre',
         'menu' => 'Bireysel satıcılar', 'titulo' => 'Gayrimenkulünü kendisi yayınlayanlar',
         'aviso_titulo' => 'Aramadan önce',
         'aviso' => 'Yalnızca o gayrimenkul için ara; baştan kim olduğunu ve ilanı gördüğünü söyle, bir daha aranmamayı isteyebileceğini açıkla. İsterse «Bir daha arama»ya bas: verileri silinir ve bir daha görünmez. Toplu mesaj yok. Veriler 12 ay sonra kendiliğinden silinir.',
@@ -96,7 +97,14 @@ return [
         'nota' => ':fecha tarihli CASAFARI verileri; satış değil ilan fiyatlarıdır. Yaklaşık ticari değerlemedir, resmî ekspertiz değildir.',
     ],
 
+    'periodo' => [
+        'titulo' => 'Dönem', 'elegir' => ['semana' => '7 gün', 'mes' => 'Bir ay', 'trimestre' => 'Üç ay', 'ano' => 'Bir yıl', 'fechas' => 'Tarih seç'], 'desde' => 'Başlangıç', 'hasta' => 'Bitiş',
+        'rango' => ':desde – :hasta', 'por' => ['dia' => 'günlere göre', 'semana' => 'haftalara göre', 'mes' => 'aylara göre'], 'actual' => 'Bu dönem', 'anterior' => 'Önceki dönem',
+        'mas' => 'Öncekinden :n fazla', 'menos' => 'Öncekinden :n az', 'igual' => 'Öncekiyle aynı', 'tabla' => 'Sayıları gör', 'vacio' => 'Bu dönemde bir şey yok',
+    ],
+
     'consumo' => [
+        'evolucion' => 'Gelişim', 'gastado' => 'Harcanan (€)', 'en_que' => 'Neye', 'precios_pestana' => 'Fiyatlar ve plan',
         'menu' => 'Harcama', 'titulo' => 'CASAFARI harcaması', 'configurar' => 'Uyarı ve sınırları ayarla', 'quedan' => 'Kalan token', 'plan' => '«:plan» planı', 'sin_respuesta' => 'CASAFARI şu anda yanıt vermiyor', 'hasta' => 'Son 7 günün hızıyla :fecha tarihine kadar yeter', 'parada' => 'Hesap durduruldu: :motivo',
         'periodos' => ['diario' => 'Bugün', 'semanal' => 'Bu hafta', 'mensual' => 'Bu ay'], 'tokens' => ':n token', 'aviso_en' => ':euros olunca uyarı', 'tope' => 'Sınır: :euros olunca panel sorgulamayı durdurur',
         'cuando_titulo' => 'Ne zaman ödenir', 'ahora' => 'şimdi',

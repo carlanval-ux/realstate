@@ -899,6 +899,7 @@ y **portal**: púlsalo para abrir el anuncio. Si pone **Localidad sin confirmar*
 
 * **Filtrar y ordenar**: por venta o alquiler, precio, localidad, fecha de publicación y estado, entre otros.
 * **Apuntar llamada**: guarda el resultado y, si quieres, el día en que hay que volver a llamar.
+* **Gráficas**: la segunda pestaña enseña cuántos se han publicado, llamado o captado en el periodo que elijas, y por localidad y portal.
 * **En masivo**: marca varios y pulsa **Descartar los marcados** o **Asignar**.
 * **No volver a llamar**: si te lo piden, borra sus datos de todos sus anuncios. No se puede deshacer.
 
@@ -979,7 +980,8 @@ nuevos. Crear una cuesta 1,00 € y cada aviso, 0,04 €; al llegar a su tope de
 
 ### CASAFARI: consumo
 
-Lo gastado hoy, esta semana y este mes, los tokens que quedan y la lista de todos los gastos, con quién lanzó cada uno. En
+Arriba, lo gastado hoy, esta semana y este mes, y los tokens que quedan. Debajo, cuatro pestañas: **Evolución**, con la gráfica del periodo
+que elijas; **Todos los gastos**, con quién lanzó cada uno; **Precios y plan**, y **Claude**. En
 **Configurar avisos y tope** se decide a partir de qué gasto avisa y con cuál deja de consultar.
 
 ## Captación automatizada
@@ -995,9 +997,31 @@ escribe a nadie hasta que alguien del equipo apunta su permiso. A quien pide que
 
 1. En **Embudo** están los propietarios que llevas. Abre una ficha y llama.
 2. Si te pide información por WhatsApp, pulsa **Apuntar permiso**: cómo lo ha dado, qué dijo y cuándo.
-3. La campaña le escribe en su horario. Si contesta, te avisa el panel y ya no le llega nada automático.
+3. La campaña le escribe en su horario. Si contesta, te avisa el panel y ya no le llega ninguna campaña.
 4. Con **Más** puedes **Escribir**, **Dar cita**, asignar o guardar una nota.
-5. Mueve la ficha con **Cambiar estado**. Siempre pide el motivo. Al llegar a **Inmueble captado** puedes apuntar los honorarios.
+
+Si es el propietario quien escribe primero al número de captación, el permiso se apunta solo.
+
+### El embudo avanza solo
+
+| Qué pasa | A dónde va |
+|---|---|
+| Sale el primer mensaje | **Contactado** |
+| El propietario contesta | **Conversación** |
+| Le interesa, según el agente o la lectura con IA | **Cualificado** |
+| Se da una cita | **Cita concertada** |
+| La cita se anula o no se presenta | **Cita cancelada**, y se le ofrece otra una sola vez |
+| La cita ya ha pasado | **Negociación** |
+| Firma el encargo de venta en el panel | **Inmueble captado** |
+| Dice que no, o no hay novedades en el plazo | **Perdido** |
+
+El **Embudo** tiene cinco tarjetas, una por fase: pulsa una para ver solo sus propietarios, y otra vez para verlos todos. En **Resumen**, cada
+tarjeta abre debajo su lista.
+
+Después de cada cita, apunta en la ficha si se hizo. Si a las 24 horas nadie ha dicho nada, el embudo avanza y te avisa el panel, pero no
+cuenta como asistencia hasta que lo confirmes. **Cambiar estado** sirve para corregir y
+siempre pide el motivo. Quien está **Perdido** y vuelve a escribir, vuelve a **Conversación**. Los honorarios de un
+inmueble captado se apuntan en **Más › Servicio y nota**.
 
 **No quiere que le contactemos**: borra sus datos y sus anuncios, y ninguna búsqueda lo trae de vuelta. No se puede deshacer.
 Si responde BAJA o «no me contactéis», se hace solo. A veces WhatsApp oculta su número: entonces se paran los envíos y te avisa
@@ -1033,8 +1057,26 @@ pero no sale ningún mensaje.
 **Parar todo**, en **Resumen**, detiene los análisis, los envíos y GoHighLevel al momento. CASAFARI sigue igual. Solo
 administración puede reanudarlo.
 
-**GoHighLevel** es opcional. Si lo enciendes, allí solo llegan los contactos con permiso. El agente de IA no se puede encender
-hasta anotar la prueba de que contesta solo a captación.
+En **Configuración › Avance automático** se cambian los plazos y se enciende la lectura de respuestas con IA.
+
+**GoHighLevel** es opcional y muestra el mismo embudo. En **Integraciones** elige el de captación: las fases se emparejan solas
+por su nombre. Desde entonces:
+
+* Lo que se mueve en el panel se mueve allí al momento. Lo que se mueve allí llega al panel en unos cinco minutos.
+* Si alguien pone allí una fase que no toca, como **Cita concertada** sin cita, la ficha vuelve a su sitio.
+* Solo llegan los contactos con permiso. Una baja se cierra también allí.
+
+El agente de IA no se puede encender hasta anotar la prueba de que contesta solo a captación. Cuando concierta una cita, avisa a
+quien la lleva, y la ficha enseña arriba el **Resumen para la cita**: motivación, objeciones y servicio que puede encajar,
+con el nombre del propietario y el enlace al anuncio. En la ficha también sale su **Interés**: alto, medio o bajo.
+
+De los honorarios, el agente solo dice el porcentaje que figure en sus instrucciones. Lo demás lo explica quien hace la llamada.
+
+### Estadísticas
+
+Arriba eliges el periodo: **7 días**, **Un mes**, **Tres meses**, **Un año** o **Elegir fechas**. Pulsa una tarjeta y la gráfica enseña cómo ha
+ido; la línea discontinua es el periodo anterior. **Ver los números** abre la misma información en una tabla. Debajo salen las tasas de respuesta, cualificación, citas y asistencia, y lo que cuesta cada cita
+realizada. Las tablas comparan por perfil, zona, campaña, primer mensaje y persona, para ver qué funciona mejor.
 
 ## Correo entrante
 <!-- módulo: correo -->

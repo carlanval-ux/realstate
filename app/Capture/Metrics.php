@@ -10,8 +10,10 @@ use App\Capture\Models\Event;
 use App\Capture\Models\Message;
 use App\Capture\Models\Opportunity;
 use App\Capture\Models\Settings;
+use App\Capture\Models\Text;
 use App\Casafari\Models\Area;
 use App\Casafari\Models\Call;
+use App\Casafari\Period;
 use App\Casafari\Spending;
 use App\Models\User;
 use Carbon\CarbonInterface;
@@ -26,19 +28,22 @@ final class Metrics
     /** @var Collection<int, object>|null bare rows, only when something has to be told apart by them */
     private ?Collection $all = null;
 
-    /** @var array<string, array<int, true>> state => the ones that got to it in that time */
+    /** @var array<string, array<int, string>> state => the ones that got to it in that time, and when they first did */
     private array $reached = [];
 
     public function __construct(private readonly int $teamId, private readonly CarbonInterface $from, private readonly CarbonInterface $to)
     {
         $mine = fn ($query) => $query->where('team_id', $teamId)->whereIn('opportunity_id', Opportunity::query()->where('team_id', $teamId)->where('prueba', false)->select('id'));
-        foreach ($mine(Event::query())->where('tipo', 'estado')->whereBetween('created_at', [$from, $to])->distinct()->toBase()->get(['opportunity_id', 'a']) as $event) {
-            $this->reached[$event->a][$event->opportunity_id] = true;
+        foreach ($mine(Event::query())->where('tipo', 'estado')->whereBetween('created_at', [$from, $to])->groupBy('opportunity_id', 'a')->toBase()->selectRaw('opportunity_id, a, min(created_at) as primera')->get() as $event) {
+            $this->reached[$event->a][$event->opportunity_id] = $event->primera;
         }
-        $ids = fn ($query): array => array_fill_keys($mine($query)->distinct()->pluck('opportunity_id')->all(), true);
-        $this->reached['respuesta'] = $ids(Message::query()->where('direccion', 'in')->whereBetween('created_at', [$from, $to]));
-        $this->reached['cita_concertada'] = $ids(Appointment::query()->where('estado', '!=', 'reprogramada')->whereBetween('created_at', [$from, $to]));
-        $this->reached['cita_realizada'] = $ids(Appointment::query()->where('estado', 'realizada')->whereBetween('empieza_en', [$from, $to]));
+        $ids = fn ($query, string $at = 'created_at'): array => $mine($query)->whereBetween($at, [$from, $to])->groupBy('opportunity_id')->toBase()->selectRaw("opportunity_id, min({$at}) as primera")->pluck('primera', 'opportunity_id')->all();
+        $this->reached['respuesta'] = $ids(Message::query()->where('direccion', 'in'));
+        $this->reached['cita_concertada'] = $ids(Appointment::query()->where('estado', '!=', 'reprogramada'));
+        $this->reached['cita_fallida'] = $ids(Appointment::query()->where('estado', 'no_presentado'), 'empieza_en');
+        $this->reached['cualificado'] = ($this->reached['cualificado'] ?? []) + $this->reached['cita_concertada'];   // whoever takes an appointment was interested
+        $this->reached['cita_realizada'] = $ids(Appointment::query()->where('estado', 'realizada')->where(fn ($q) => $q->whereNull('motivo')->orWhere('motivo', '!=', Appointment::GUESSED)), 'empieza_en');
+        $this->reached['cita_sin_confirmar'] = $ids(Appointment::query()->where('estado', 'realizada')->where('motivo', Appointment::GUESSED), 'empieza_en');
     }
 
     /** @return Collection<int, object> */
@@ -50,6 +55,42 @@ final class Metrics
     public function count(string $state): int
     {
         return count($this->reached[$state] ?? []);
+    }
+
+    /** @return list<int|float> how many got to it in each step of the period */
+    public function series(string $state, Period $period): array
+    {
+        return $period->fill(array_map(fn (string $at): array => [$at, 1], $this->reached[$state] ?? []));
+    }
+
+    /** @return list<int|float> what cost() adds up to, step by step */
+    public function costs(Period $period): array
+    {
+        $rows = Call::query()->where('team_id', $this->teamId)->whereNotNull('zone_id')->whereBetween('created_at', [$this->from, $this->to])->toBase()->get(['created_at', 'tokens'])
+            ->map(fn (object $call): array => [$call->created_at, $call->tokens * Spending::EUROS_PER_TOKEN])->all();
+        $daily = (float) Settings::forTeam($this->teamId)->get('coste_otros') / 30.4;
+        for ($day = $period->from; $daily > 0 && $day->lte($period->to); $day = $day->addDay()) {
+            $rows[] = [$day->addHours(12)->utc(), $daily];
+        }
+
+        return array_map(fn (int|float $amount): float => round((float) $amount, 2), $period->fill($rows));
+    }
+
+    /**
+     * How many of the ones that got to a step got to another too, in %; null when nobody got to the first.
+     *
+     * @param  string|list<string>  $of
+     */
+    public function rate(string $step, string|array $of): ?float
+    {
+        $all = array_replace([], ...array_map(fn (string $state): array => $this->reached[$state] ?? [], (array) $of));
+
+        return $all === [] ? null : round(100 * count(array_intersect_key($this->reached[$step] ?? [], $all)) / count($all), 1);
+    }
+
+    public static function percent(?float $rate): string
+    {
+        return $rate === null ? '—' : number_format($rate, 1, ',', '.').' %';
     }
 
     /** Detected in that time and not ruled out as an agency, somebody else's or not for sale. */
@@ -81,8 +122,8 @@ final class Metrics
     /**
      * The way down for each value of something, the busiest first.
      *
-     * @param  string  $by  perfil, zona, campana or comercial
-     * @return list<array{nombre: string, elegibles: int, conversaciones: int, citas: int, captados: int, conversion: ?float}>
+     * @param  string  $by  perfil, zona, campana, argumentario (the first message they got) or comercial
+     * @return list<array{nombre: string, elegibles: int, contactados: int, conversaciones: int, citas: int, captados: int, tasa_citas: ?float, conversion: ?float}>
      */
     public function by(string $by): array
     {
@@ -90,24 +131,28 @@ final class Metrics
         $names = match ($by) {
             'campana' => Campaign::query()->where('team_id', $this->teamId)->pluck('nombre', 'id'),
             'comercial' => User::query()->whereKey($this->all()->pluck('responsable_id')->filter()->unique())->pluck('name', 'id'),
+            'argumentario' => Message::query()->where('team_id', $this->teamId)->where('etapa', 'inicial')->whereIn('estado', Message::SENT)->whereNotNull('text_id')->with('text')->get(['opportunity_id', 'text_id'])
+                ->mapWithKeys(fn (Message $message): array => [$message->opportunity_id => $message->text instanceof Text ? $message->text->label().' v'.$message->text->version : null]),
             default => collect(),
         };
         $name = fn (object $on): ?string => match ($by) {
             'perfil' => $on->perfil === null ? null : __('captacion.perfiles.'.$on->perfil),
             'zona' => $areas->first(fn (Area $area): bool => in_array($on->ine, $area->municipios, true))?->nombre,
             'campana' => $names[$on->campaign_id] ?? null,
+            'argumentario' => $names[$on->id] ?? null,
             'comercial' => $names[$on->responsable_id] ?? null,
         };
-        $rows = [];
-        foreach (['elegibles' => 'elegible', 'conversaciones' => 'conversacion', 'citas' => 'cita_concertada', 'captados' => 'captado'] as $column => $state) {
+        $rows = $both = [];
+        foreach (['elegibles' => 'elegible', 'contactados' => 'contactado', 'conversaciones' => 'conversacion', 'citas' => 'cita_concertada', 'captados' => 'captado'] as $column => $state) {
             foreach (array_keys($this->reached[$state] ?? []) as $id) {
                 $key = $name($this->all()[$id]) ?? __('captacion.estadisticas.sin_asignar');
-                $rows[$key] ??= ['nombre' => $key, 'elegibles' => 0, 'conversaciones' => 0, 'citas' => 0, 'captados' => 0];
+                $rows[$key] ??= ['nombre' => $key, 'elegibles' => 0, 'contactados' => 0, 'conversaciones' => 0, 'citas' => 0, 'captados' => 0];
                 $rows[$key][$column]++;
+                $both[$key][$column] = ($both[$key][$column] ?? 0) + (int) isset($this->reached[$column === 'citas' ? 'contactado' : 'elegible'][$id]);   // same rule as rate()
             }
         }
         usort($rows, fn (array $a, array $b): int => [$b['captados'], $b['elegibles']] <=> [$a['captados'], $a['elegibles']]);
 
-        return array_map(fn (array $row): array => [...$row, 'conversion' => $row['elegibles'] > 0 ? round(100 * $row['captados'] / $row['elegibles'], 1) : null], $rows);
+        return array_map(fn (array $row): array => [...$row, 'tasa_citas' => $row['contactados'] > 0 ? round(100 * ($both[$row['nombre']]['citas'] ?? 0) / $row['contactados'], 1) : null, 'conversion' => $row['elegibles'] > 0 ? round(100 * ($both[$row['nombre']]['captados'] ?? 0) / $row['elegibles'], 1) : null], $rows);
     }
 }

@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class Text extends Model
 {
-    public const STAGES = ['inicial', 'seguimiento', 'objecion', 'cita', 'recordatorio'];
+    public const STAGES = ['inicial', 'seguimiento', 'objecion', 'cita', 'recordatorio', 'reagendar'];
 
     public const STATES = ['borrador', 'aprobado', 'retirado'];
 

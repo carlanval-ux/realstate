@@ -61,7 +61,7 @@ final class AreasTable extends TableWidget
         ];
         $clean = fn (array $data): array => [...$data, 'municipios' => array_values(array_map(strval(...), $data['municipios']))];
 
-        return $table
+        return $table->stackedOnMobile()
             ->heading($t('titulo'))->description($t('ayuda'))
             ->query(fn (): Builder => Area::query()->where('team_id', $team)->with('responsable')->orderByDesc('activa')->orderBy('id'))
             ->columns([

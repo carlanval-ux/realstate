@@ -59,7 +59,7 @@ final class ProfilesPage extends Page
         $sections = [];
         foreach (array_keys(Profiles::ALL) as $key) {
             $opposed = $key === Profiles::OPPOSED;
-            $sections[] = Section::make(__('captacion.perfiles.'.$key))->description($t('que_es.'.$key))->compact()->collapsed()->columns(['default' => 1, 'md' => 2, 'lg' => 3])->statePath('perfiles.'.$key)->schema($opposed ? [] : array_values(array_filter([
+            $sections[] = Section::make(__('captacion.perfiles.'.$key))->description($t('que_es.'.$key))->compact()->collapsed()->columns(['default' => 1, 'sm' => 2])->statePath('perfiles.'.$key)->schema($opposed ? [] : array_values(array_filter([
                 Toggle::make('activo')->label($t('activo'))->inline(false),
                 TextInput::make('prioridad')->label($t('prioridad'))->helperText($t('prioridad_ayuda'))->integer()->minValue(1)->maxValue(20)->required(),
                 array_key_exists('umbral', Profiles::ALL[$key]) ? TextInput::make('umbral')->label($t('umbral.'.$key))->integer()->minValue(0)->maxValue($key === 'bajada' ? 90 : 1000)->suffix($key === 'bajada' ? '%' : $t('dias'))->required() : null,
@@ -71,9 +71,9 @@ final class ProfilesPage extends Page
             ])));
         }
 
-        return $schema->statePath('data')->disabled(self::locked())->components([
+        return $schema->statePath('data')->disabled(self::locked())->columns(['default' => 1, 'lg' => 2])->components([
             ...$sections,
-            Section::make($t('exclusiones'))->description($t('exclusiones_ayuda'))->schema([
+            Section::make($t('exclusiones'))->description($t('exclusiones_ayuda'))->compact()->columnSpanFull()->columns(['default' => 1, 'lg' => 2])->schema([
                 TagsInput::make('palabras_oposicion')->label($t('palabras_oposicion'))->helperText($t('palabras_oposicion_ayuda'))->placeholder($t('palabra_nueva'))->required(),
                 TagsInput::make('palabras_agencia')->label($t('palabras_agencia'))->helperText($t('palabras_agencia_ayuda'))->placeholder($t('palabra_nueva'))->required(),
                 TextInput::make('anuncios_por_telefono')->label($t('anuncios_por_telefono'))->helperText($t('anuncios_por_telefono_ayuda'))->integer()->minValue(2)->maxValue(50)->required(),
