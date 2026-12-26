@@ -260,12 +260,18 @@ final class Sender
         if (in_array($message->estado, ['cancelado', 'error'], true)) {
             throw new CaptureException((string) $message->motivo);
         }
-        if (! ($on->refresh()->analisis['humano'] ?? false)) {   // a person has taken over: GoHighLevel's agent does not talk at the same time
+        self::takenOver($on->refresh());
+
+        return $message;
+    }
+
+    /** A person has taken over: GoHighLevel's agent does not talk at the same time. */
+    public static function takenOver(Opportunity $on): void
+    {
+        if (! ($on->analisis['humano'] ?? false)) {
             $on->forceFill(['analisis' => [...($on->analisis ?? []), 'humano' => true]])->save();
             Ghl::soon($on);
         }
-
-        return $message;
     }
 
     private static function hold(Message $message, string $why, ?string $detail = null): void

@@ -182,7 +182,11 @@ final class Agenda
         }
         $appointment->forceFill(['resultado' => $result, 'resultado_en' => now()])->save();
         self::close($appointment, $result === 'no_asiste' ? 'no_presentado' : 'realizada', 'resultado_'.$result, $tellGhl);
-        self::after($appointment->opportunity->refresh(), $result, $day);
+        $on = $appointment->opportunity->refresh();
+        // They have already agreed to talk again: that appointment goes on, unless there is nothing left to talk about.
+        if (! in_array($result, ['propuesta', 'pensarlo', 'seguimiento'], true) || ! $on->hasAppointmentAhead()) {
+            self::after($on, $result, $day);
+        }
     }
 
     /** Where each result leads, also of a call that was not in the diary. */
@@ -266,8 +270,13 @@ final class Agenda
         $on = $appointment->opportunity;
         $before = $appointment->estado;
         $appointment->forceFill(['estado' => $state, 'motivo' => mb_strimwidth($why, 0, 290, '…'), ...($state === 'no_presentado' ? ['resultado' => 'no_asiste', 'resultado_en' => $appointment->resultado_en ?? now()] : [])])->save();
-        $on->messages()->where('estado', 'pendiente')->whereIn('etapa', ['cita', 'recordatorio'])->update(['estado' => 'cancelado', 'motivo' => 'cita_'.$state]);
+        // Its own messages, not those of another appointment.
+        $id = $appointment->getKey();
+        $on->messages()->where('estado', 'pendiente')->where(fn ($q) => $q->where('clave', 'like', '%cita:'.$id)->orWhere('clave', 'like', '%cita:'.$id.':email')->orWhere('clave', 'like', '%rec:'.$id.':%'))->update(['estado' => 'cancelado', 'motivo' => 'cita_'.$state]);
         Event::log($on->team_id, 'cita', $why, $on, $before, $state);
+        if ($on->hasAppointmentAhead($id)) {
+            return;   // where it is now is told by the one to come
+        }
         if (in_array($state, ['cancelada', 'no_presentado'], true) && in_array($on->estado, ['cita', 'cita_pendiente', 'cita_cancelada'], true)) {
             Funnel::move($on, 'cita_cancelada', $state === 'cancelada' ? $why : 'no_presentado');
             $settings = Settings::forTeam($on->team_id);

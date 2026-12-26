@@ -52,7 +52,8 @@ final class Inbound
     }
 
     /**
-     * What our number has sent without passing through here: it is kept with the rest of the conversation.
+     * What our number has sent without passing through here: it is kept with the rest of the conversation. WhatsApp says
+     * whether it was written on the phone itself: then a person has taken over, and the agent does not talk at the same time.
      *
      * @param  array<string, mixed>  $payload
      */
@@ -69,9 +70,13 @@ final class Inbound
         if ($on === null || $on->estado === 'baja' || $on->messages()->where('direccion', 'out')->where('canal', 'whatsapp')->where('updated_at', '>', now()->subMinutes(10))->where(fn ($q) => $q->where('estado', 'enviando')->orWhere(fn ($q) => $q->where('estado', 'enviado')->whereNull('provider_id')))->exists()) {
             return false;
         }
-        Message::query()->create(['team_id' => $line->team_id, 'opportunity_id' => $on->getKey(), 'direccion' => 'out', 'etapa' => 'agente', 'cuerpo' => trim((string) ($payload['body'] ?? '')) ?: '['.__('Attachment').']',
+        $person = ($payload['source'] ?? null) === 'app';
+        Message::query()->create(['team_id' => $line->team_id, 'opportunity_id' => $on->getKey(), 'direccion' => 'out', 'etapa' => $person ? 'manual' : 'agente', 'cuerpo' => trim((string) ($payload['body'] ?? '')) ?: '['.__('Attachment').']',
             'estado' => 'enviado', 'clave' => 'out:'.$line->team_id.':'.$id, 'provider_id' => $id, 'enviado_en' => now()]);
         $on->forceFill(['ultima_interaccion' => now()])->save();
+        if ($person) {
+            Sender::takenOver($on);
+        }
 
         return true;
     }
@@ -94,7 +99,7 @@ final class Inbound
 
             return true;
         }
-        $on = self::whose($line->team_id, $phone);
+        $on = self::whose($line->team_id, $phone, clients: ! $out);   // of a client only the messages stop: their file stays
         if (GhlWhatsApp::optedOut($line->team_id, $phone)) {
             Event::log($line->team_id, 'bloqueo', 'escribe_tras_baja', $on);
 
@@ -132,17 +137,17 @@ final class Inbound
             Sequences::one($on->refresh(), 'entrante', 'entrante:'.$on->getKey(), now());   // GoHighLevel's agent does not know of them yet
         }
         // Nobody else is going to answer: whoever carries it is told wherever they are, once a day at most.
-        $alone = in_array($on->estado, ['cita_pendiente', 'negociacion', 'encargo'], true) || ($on->analisis['humano'] ?? false);
+        $alone = in_array($on->estado, ['cita_pendiente', 'negociacion', 'encargo', 'captado'], true) || ($on->analisis['humano'] ?? false);
         $alone ? Notices::closer($on, 'respuesta:'.$on->getKey().':'.now(Clock::TZ)->toDateString(), __('captacion.avisos.respuesta')) : Notices::about($on, __('captacion.avisos.respuesta'));
 
         return true;
     }
 
-    /** The home that person is being dealt with about: the one with the latest message, else the latest. */
-    private static function whose(int $teamId, string $phone): ?Opportunity
+    /** The home that person is being dealt with about: the one with the latest message, else the latest. Then the one they have signed for, and last what is over. */
+    private static function whose(int $teamId, string $phone, bool $clients = true): ?Opportunity
     {
-        return Opportunity::query()->where('team_id', $teamId)->where('telefono_hash', PrivateSellers::phoneHash($phone))->where('estado', '!=', 'captado')
-            ->orderByRaw("estado in ('perdido', 'descartado', 'baja')")->orderByRaw('ultima_interaccion is null')->orderByDesc('ultima_interaccion')->orderByDesc('id')->first();
+        return Opportunity::query()->where('team_id', $teamId)->where('telefono_hash', PrivateSellers::phoneHash($phone))->when(! $clients, fn ($q) => $q->where('estado', '!=', 'captado'))
+            ->orderByRaw("case when estado in ('perdido', 'descartado', 'baja') then 2 when estado = 'captado' then 1 else 0 end")->orderByRaw('ultima_interaccion is null')->orderByDesc('ultima_interaccion')->orderByDesc('id')->first();
     }
 
     public static function isOptOut(string $text): bool

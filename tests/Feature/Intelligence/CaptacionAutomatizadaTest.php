@@ -24,6 +24,7 @@ use App\Capture\Models\Service;
 use App\Capture\Models\Settings;
 use App\Capture\Models\Text;
 use App\Capture\PrivateSetup;
+use App\Capture\Sequences;
 use App\Casafari\Models\Area;
 use App\Casafari\Models\Call;
 use App\Casafari\Models\Lead;
@@ -46,6 +47,7 @@ use App\Filament\Capture\TeamPage;
 use App\Filament\Capture\TextsPage;
 use App\Intelligence\IntelligenceAccess;
 use App\Models\Communication;
+use App\Models\PropertyTerms;
 use App\Models\User;
 use App\Models\WhatsAppLine;
 use App\Owners\OwnerIntake;
@@ -54,6 +56,7 @@ use App\SearchRequests\SearchRequest;
 use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
+use App\Signing\SigningFailed;
 use App\WhatsApp\WhatsApp;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
@@ -544,6 +547,9 @@ function fakeGhl(): stdClass
         $path = (string) parse_url($r->url(), PHP_URL_PATH);
         $id = basename($path);
         $ghl->calls[] = [$r->method(), $path, $r->data()];
+        if (($ghl->down ?? false) && $r->method() === 'PUT') {
+            return Http::response([], 500);
+        }
         if (str_starts_with($path, '/opportunities/') && ! in_array($id, ['opportunities', 'search', 'pipelines'], true)) {
             if (! isset($ghl->opportunities[$id])) {
                 return Http::response(['message' => 'Not found'], 404);
@@ -887,6 +893,135 @@ it('does not send a mandate that does not say what was agreed, nor without all i
     $last = $on->refresh()->firma;
     Funnel::move($on, 'perdido', 'Ya no vende', byHand: true);
     expect($last->refresh()->status)->toBe('anulada')->and($on->refresh()->encargo_estado)->toBeNull();
+});
+
+it('never leaves two mandates to sign for one home, nor sends one with the module off, and keeps a client as a client', function () {
+    Storage::fake(config('firma.disk'));
+    fakeCapture();
+    captureMandate();
+    $service = captureService($this->team->id);
+    ($this->real)();
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    Closers::assign($on);
+    Funnel::move($on, 'conversacion', 'Ha llamado');
+    $terms = ['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000];
+    Mandates::prepare($on, $terms, $this->sales->id);
+    $first = OwnerIntake::query()->findOrFail($on->intake_id);
+
+    // Off: prepared, and nothing to sign. A form of a mandate made again since never brings a rental contract.
+    config(['modules.enabled' => []]);
+    expect(OwnerIntakes::submit($first, CAPTURE_OWNER)['ok'])->toBeTrue()->and($on->refresh()->encargo_estado)->toBe('preparado')
+        ->and(Mandates::retry($on, $this->sales->id))->toBe('preparado')->and(SignatureRequest::query()->count())->toBe(0);
+    config(['modules.enabled' => ['clarto-captacion-automatizada']]);
+    $known = [...$terms, 'party_id' => $on->party_id, 'property_id' => $on->property_id];
+    expect(Mandates::prepare($on, $known, $this->sales->id))->toBe('pendiente_firma');
+    $first->forceFill(['outcome' => 'error_firma'])->save();
+    expect(fn () => OwnerIntakes::retry($first))->toThrow(SigningFailed::class)->and(SignatureRequest::query()->count())->toBe(1);
+
+    // The one already out cannot be cancelled: there is no other one.
+    $out = $on->firma;
+    $out->forceFill(['environment' => 'otro'])->save();
+    expect(captureReason(fn () => Mandates::prepare($on, [...$known, 'precio' => 90000], $this->sales->id)))->toBe('firma_sin_anular')->and($on->refresh()->only(['encargo_estado', 'signature_request_id']))->toBe(['encargo_estado' => 'pendiente_firma', 'signature_request_id' => $out->id]);
+    $out->forceFill(['environment' => null])->save();
+    Mandates::prepare($on, [...$known, 'precio' => 90000], $this->sales->id);
+    expect($out->refresh()->status)->toBe('anulada')->and(SignatureRequest::query()->where('status', '!=', 'anulada')->sole()->id)->toBe($on->refresh()->signature_request_id);
+
+    // Another opportunity of theirs that turns out to be the same home.
+    $twin = ($this->allowed)(['telefono' => $on->phone()]);
+    Closers::assign($twin);
+    Funnel::move($twin, 'conversacion', 'Ha llamado');
+    Mandates::prepare($twin, [...$terms, 'precio' => 80000, 'party_id' => $on->party_id], $this->sales->id);
+    expect(OwnerIntakes::submit(OwnerIntake::query()->findOrFail($twin->intake_id), CAPTURE_OWNER)['errors'])->toBe([])
+        ->and($twin->refresh()->only(['encargo_estado', 'property_id']))->toBe(['encargo_estado' => 'datos_recibidos', 'property_id' => null])
+        ->and((float) PropertyTerms::query()->where('property_id', $on->property_id)->sole()->sale_price)->toBe(90000.0)->and(SignatureRequest::query()->count())->toBe(2);
+    Funnel::move($twin, 'perdido', 'Es el mismo piso', byHand: true);
+
+    // Signed, and whoever had to tell failed: the next round sees it. What they write afterwards does not make them new.
+    $on->firma->forceFill(['status' => 'completada', 'completed_at' => now()])->save();
+    Engine::tick();
+    expect($on->refresh()->only(['estado', 'encargo_estado']))->toBe(['estado' => 'captado', 'encargo_estado' => 'firmado']);
+    $count = Opportunity::query()->count();
+    ($this->writes)('Muchas gracias');
+    expect(Opportunity::query()->count())->toBe($count)->and($on->messages()->where('direccion', 'in')->sole()->cuerpo)->toBe('Muchas gracias')->and($on->refresh()->estado)->toBe('captado')->and($twin->refresh()->estado)->toBe('perdido')
+        ->and($this->sales->notifications()->where('data->title', __('captacion.avisos.respuesta'))->count())->toBe(1);
+    ($this->writes)('BAJA', id: 'in-2');
+    expect($on->refresh()->estado)->toBe('captado')->and(DB::table('clarto_whatsapp_optouts')->count())->toBe(1);
+});
+
+it('goes on with the appointment to come whatever is said of the one before, and takes the same day twice', function () {
+    fakeCapture();
+    ($this->real)();
+    Text::draft(['team_id' => $this->team->id, 'etapa' => 'retomar', 'cuerpo' => 'Quedamos en volver a hablar.'])->approve();
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    $first = Agenda::book($on, $this->sales->id, 'llamada', Carbon::parse('2027-01-13 12:00', 'Europe/Madrid'));
+    Carbon::setTestNow(Carbon::parse('2027-01-13 12:30', 'Europe/Madrid')->utc());
+    Agenda::close($first, 'realizada', 'desde_ghl');
+    expect($on->refresh()->estado)->toBe('cita_pendiente');
+    Agenda::book($on, $this->sales->id, 'llamada', Carbon::parse('2027-01-14 12:00', 'Europe/Madrid'));
+    $reminders = fn (): int => $on->messages()->where('etapa', 'recordatorio')->where('estado', 'pendiente')->count();
+    $before = $reminders();
+    Engine::tick();
+    Agenda::result($first->refresh(), 'pensarlo');
+    expect($before)->toBeGreaterThan(0)->and($reminders())->toBe($before)->and($on->refresh()->estado)->toBe('cita')->and($first->refresh()->resultado)->toBe('pensarlo');
+
+    // One held with the mandate already under way is asked about too, and does not take it back.
+    Funnel::move($on, 'encargo', 'Acepta');
+    Carbon::setTestNow(Carbon::parse('2027-01-14 13:20', 'Europe/Madrid')->utc());
+    Engine::tick();
+    expect($on->refresh()->estado)->toBe('encargo')->and($this->sales->notifications()->where('data->title', __('captacion.avisos.sin_resultado'))->count())->toBe(1);
+
+    $other = ($this->allowed)();
+    Funnel::move($other, 'conversacion', 'Ha llamado');
+    $day = Carbon::parse('2027-01-25 09:00', 'Europe/Madrid');
+    Sequences::later($other, $day);
+    Funnel::cancelMessages($other, 'ha_respondido');
+    Carbon::setTestNow(now()->addMinute());
+    Sequences::later($other, $day);
+    expect($other->messages()->where('etapa', 'retomar')->where('estado', 'pendiente')->count())->toBe(1);
+});
+
+it('applies once what GoHighLevel says even if it fails, refuses what makes no sense there, and is quiet when a person writes on the phone', function () {
+    $ghl = fakeGhl();
+    ($this->real)([...CAPTURE_GHL, 'agenda_ghl' => true, 'ia_ghl' => true, 'ia_aislamiento' => 'Probado']);
+    Text::draft(['team_id' => $this->team->id, 'etapa' => 'tras_llamada', 'cuerpo' => 'Texto de prueba tras la llamada.'])->approve();
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)(['telefono' => '600000060']);
+    Closers::assign($on);
+    Engine::tick();
+    expect($on->refresh()->ghl_agente)->toBeTrue();
+    Carbon::setTestNow(now()->addMinutes(15));
+    WhatsApp::handleEvent(['event' => 'message.any', 'session' => 'captacion-'.$this->team->id, 'payload' => ['id' => 'movil-1', 'from' => '34600000099@c.us', 'to' => '34600000060@c.us', 'body' => 'Soy yo, desde el móvil', 'fromMe' => true, 'source' => 'app']], 'evento-movil-1');
+    expect($on->messages()->where('provider_id', 'movil-1')->sole()->etapa)->toBe('manual')->and($on->messages()->where('etapa', 'agente')->count())->toBe(0)->and($on->refresh()->ghl_agente)->toBeFalse();
+
+    Funnel::move($on, 'conversacion', 'Ha llamado');
+    Engine::tick();
+    $card = (string) $on->refresh()->ghl_opportunity_id;
+    $write = function (string $result) use ($ghl, $card): void {
+        $ghl->opportunities[$card]['customFields'][] = ['id' => 'opLlamada', 'value' => __('captacion.resultados.'.$result)];
+    };
+    $write('pensarlo');
+    $ghl->down = true;
+    Engine::tick();
+    Engine::tick();
+    expect($on->refresh()->estado)->toBe('conversacion')->and($on->messages()->where('etapa', 'tras_llamada')->count())->toBe(0);
+    $ghl->down = false;
+    Engine::tick();
+    Engine::tick();
+    expect($on->refresh()->estado)->toBe('negociacion')->and($on->messages()->where('etapa', 'tras_llamada')->count())->toBe(1);
+
+    // From «discarded» to «lost» is another reason, not another chance.
+    Funnel::move($on, 'descartado', 'no_elegible');
+    Engine::tick();
+    $ghl->opportunities[$card] = [...$ghl->opportunities[$card], 'pipelineStageId' => 'f-perdido', 'status' => 'lost'];
+    Engine::tick();
+    expect($on->refresh()->estado)->toBe('perdido')->and($ghl->opportunities[$card])->toMatchArray(['pipelineStageId' => 'f-perdido', 'status' => 'lost']);
+    $write('acepta');
+    Engine::tick();
+    Engine::tick();
+    expect($on->refresh()->estado)->toBe('perdido')->and(array_column($ghl->opportunities[$card]['customFields'], 'id'))->not->toContain('opLlamada')
+        ->and($this->sales->notifications()->where('data->title', __('captacion.avisos.resultado_no_valido'))->count())->toBe(1);
 });
 
 it('leaves the mandate prepared while simulating, except with one of our own contacts', function () {

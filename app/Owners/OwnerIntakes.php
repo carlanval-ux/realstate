@@ -513,6 +513,9 @@ final class OwnerIntakes
             $property->forceFill(['city_id' => $city->getKey(), 'region_id' => $city->region_id])->save();
         }
         $capture = Mandates::forIntake($intake);
+        if ($capture === null && $intake->isSale()) {   // of a mandate prepared again since: self::sign() is the rental one
+            throw new SigningFailed(__('propietarios.formulario.reintento_no_aplica'));
+        }
         $capture !== null ? Mandates::retry($capture, auth()->id()) : self::sign($intake);
 
         return (string) $intake->refresh()->outcome;

@@ -11,6 +11,7 @@ use App\Capture\Models\Closer;
 use App\Capture\Models\Event;
 use App\Capture\Models\Opportunity;
 use App\Capture\Models\Settings;
+use App\Signing\SignatureRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -59,10 +60,10 @@ final class Autopilot
         $hours = array_map(intval(...), (array) $settings->get('avisos_resultado'));
         rsort($hours);
         $past = Appointment::query()->where('team_id', $settings->team_id)->whereIn('estado', ['confirmada', 'realizada'])->whereNull('resultado')->where('termina_en', '<', now())
-            ->whereHas('opportunity', fn ($q) => $q->whereIn('estado', ['cita', 'cita_pendiente']))->with(['opportunity', 'user'])->limit(200)->get();
+            ->whereHas('opportunity', fn ($q) => $q->whereIn('estado', ['cita', 'cita_pendiente', 'encargo']))->with(['opportunity', 'user'])->limit(200)->get();
         foreach ($past as $appointment) {
             $on = $appointment->opportunity;
-            if ($on->estado === 'cita') {
+            if ($on->estado === 'cita' && ! $on->hasAppointmentAhead()) {
                 $moved += Funnel::move($on, 'cita_pendiente', 'cita_sin_resultado') ? 1 : 0;
             }
             $due = array_find($hours, fn (int $h): bool => $appointment->termina_en->copy()->addHours($h)->isPast());
@@ -83,11 +84,17 @@ final class Autopilot
         }
     }
 
-    /** In case nobody told that a document was declined, ran out or was cancelled by hand. */
+    /** In case nobody told that a document was signed, declined, ran out or was cancelled by hand, or it could not be cancelled when its mandate was given up. */
     private static function watchMandates(Settings $settings): void
     {
         foreach (Opportunity::query()->where('team_id', $settings->team_id)->where('encargo_estado', 'pendiente_firma')->whereHas('firma', fn ($q) => $q->whereIn('status', ['rechazada', 'caducada', 'anulada']))->with('firma')->get() as $on) {
             Mandates::changed($on->firma);
+        }
+        foreach (Opportunity::query()->where('team_id', $settings->team_id)->whereNotIn('estado', ['captado', 'baja'])->whereHas('firma', fn ($q) => $q->where('status', 'completada'))->with('firma')->get() as $on) {
+            rescue(fn () => Mandates::signed($on, $on->firma));
+        }
+        foreach (Opportunity::query()->where('team_id', $settings->team_id)->whereNull('encargo_estado')->whereHas('firma', fn ($q) => $q->whereNotIn('status', SignatureRequest::FINAL))->get() as $on) {
+            rescue(fn () => Mandates::drop($on));
         }
     }
 
@@ -127,7 +134,7 @@ final class Autopilot
                 // Whoever asked for a person is waiting for us, not the other way round.
                 ->where(fn ($q) => $q->whereNull('analisis->humano')->orWhere('analisis->humano', false)->orWhere('ultima_interaccion', '<', $doubts))
                 ->whereDoesntHave('messages', fn ($q) => $q->whereIn('estado', ['pendiente', 'enviando']))
-                ->whereDoesntHave('appointments', fn ($q) => $q->where('estado', 'confirmada'))->limit(200)->get();
+                ->whereDoesntHave('appointments', fn ($q) => $q->where('estado', 'confirmada')->where('empieza_en', '>', now()))->limit(200)->get();
             foreach ($forgotten as $one) {
                 $closed += Funnel::move($one, $early ? 'descartado' : 'perdido', 'plazo_vencido') ? 1 : 0;
             }

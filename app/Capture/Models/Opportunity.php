@@ -107,6 +107,12 @@ final class Opportunity extends Model
         ])->filter()->map(fn (string $value, string $label): string => __('captacion.'.$label).': '.$value)->implode("\n");
     }
 
+    /** There is an appointment still to come, besides that one. */
+    public function hasAppointmentAhead(?int $besides = null): bool
+    {
+        return $this->appointments()->where('estado', 'confirmada')->where('empieza_en', '>', now())->when($besides, fn ($q) => $q->whereKeyNot($besides))->exists();
+    }
+
     /** Why it cannot be written to, as far as the law goes; null when it can. Asked again right before every message. */
     public function refusal(): ?string
     {

@@ -199,14 +199,17 @@ final class Ghl
         if (self::agrees($on, $there, $settings, $ghl) || ($there['pipelineId'] ?? null) !== $settings->get('ghl_pipeline')) {
             return;
         }
-        if ($ghl->value($there, 'opportunity', self::SAID[0]) !== null && in_array($on->estado, Funnel::BUSY, true)) {
+        if ($ghl->value($there, 'opportunity', self::SAID[0]) !== null && $on->estado !== 'baja') {
             self::result($on, $there, $ghl);
 
             return;   // where it goes now is told by what follows from it
         }
         $why = $ghl->value($there, 'opportunity', 'captacion_motivo');
         $stage = array_search($there['pipelineStageId'] ?? '', self::stages($settings), true) ?: null;
-        if ($on->estado === $on->ghl_fase && $on->estado === 'descartado' && ! in_array($stage, [null, ...self::CLOSED], true) && $on->permiso_en !== null) {
+        $again = $on->estado === $on->ghl_fase && $on->estado === 'descartado' && $on->permiso_en !== null;
+        if ($again && $stage === 'perdido') {
+            Funnel::move($on, 'perdido', 'movida_en_ghl');   // closed for another reason, not taken up again
+        } elseif ($again && ! in_array($stage, [null, 'captado', ...self::CLOSED], true)) {
             $on->forceFill(['analisis' => [...($on->analisis ?? []), 'veredicto' => 'particular']])->save();
             Funnel::move($on, 'conversacion', 'movida_en_ghl');   // taken up again there: a person says it is for us after all
         } elseif (! in_array($on->estado, self::SHARED, true) && ($stage !== 'baja' || $on->estado === 'baja')) {
@@ -252,23 +255,28 @@ final class Ghl
         $said = Str::slug((string) $ghl->value($there, 'opportunity', self::SAID[0]), '_');
         $result = array_find(Appointment::RESULTS, fn (string $one): bool => in_array($said, [$one, Str::slug(__('captacion.resultados.'.$one, locale: 'es'), '_')], true));
         $day = self::day($ghl->value($there, 'opportunity', self::SAID[1]));
-        if ($result === 'seguimiento' && ($day === null || $day->lte(now()))) {
+        $busy = in_array($on->estado, Funnel::BUSY, true);
+        if ($busy && $result === 'seguimiento' && ($day === null || $day->lte(now()))) {
             Notices::closer($on, 'falta_fecha:'.$on->getKey().':'.now()->toDateString(), __('captacion.avisos.falta_fecha'));
 
             return;   // both fields stay as they are until the day is there
         }
         $appointment = $on->appointments()->orderByDesc('empieza_en')->get()->first(fn (Appointment $one): bool => $one->unanswered());
+        // Emptied first: if GoHighLevel fails here it is read again, and it is never applied twice.
+        $empty = $ghl->fieldsPayload('opportunity', array_fill_keys(self::SAID, ''));
+        $ghl->call('PUT', '/opportunities/'.rawurlencode((string) $on->ghl_opportunity_id), ['customFields' => $empty]);
         try {
-            if ($result === null) {
-                throw new CaptureException('resultado_desconocido');
+            if ($result === null || ! $busy) {
+                throw new CaptureException($result === null ? 'resultado_desconocido' : 'cambio_imposible');
             }
             $appointment !== null ? Agenda::result($appointment, $result, $day) : Agenda::after($on, $result, $day);
             Event::log($on->team_id, 'ghl', 'resultado_en_ghl', $on, null, $result);
-        } catch (CaptureException $e) {
-            Notices::closer($on, 'resultado_ghl:'.$on->getKey().':'.now()->toDateString(), __('captacion.avisos.resultado_no_valido'), $e->getMessage());
+        } catch (Throwable $e) {
+            if (! $e instanceof CaptureException) {
+                report($e);
+            }
+            Notices::closer($on, 'resultado_ghl:'.$on->getKey().':'.now()->toDateString(), __('captacion.avisos.resultado_no_valido'), $e instanceof CaptureException ? $e->getMessage() : null);
         }
-        $empty = $ghl->fieldsPayload('opportunity', array_fill_keys(self::SAID, ''));
-        $ghl->call('PUT', '/opportunities/'.rawurlencode((string) $on->ghl_opportunity_id), ['customFields' => $empty]);
         $on->refresh()->forceFill(['ghl_huella' => null])->save();
     }
 

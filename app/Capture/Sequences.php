@@ -56,7 +56,7 @@ final class Sequences
         $at = Clock::next($day->copy()->setTimezone(Clock::TZ)->startOfDay(), (array) $settings->get('dias'), (array) $settings->get('ventanas')) ?? $day;
         $on->messages()->where('estado', 'pendiente')->where('etapa', 'retomar')->update(['estado' => 'cancelado', 'motivo' => 'fecha_acordada', 'updated_at' => now()]);
         $on->forceFill(['seguir_en' => $at])->save();
-        self::one($on, 'retomar', $on->getKey().':retomar:'.$at->toDateString(), $at);
+        self::one($on, 'retomar', $on->getKey().':retomar:'.$at->toDateString().':'.now()->getTimestamp(), $at);   // the same day may be asked for again
     }
 
     /**

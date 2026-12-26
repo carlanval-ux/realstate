@@ -9,6 +9,7 @@ use App\Capture\Models\Opportunity;
 use App\Capture\Models\Service;
 use App\Capture\Models\Settings;
 use App\Models\PropertyTerms;
+use App\Modules\ClartoModules;
 use App\Owners\OwnerIntake;
 use App\Owners\OwnerIntakes;
 use App\Owners\OwnerProfile;
@@ -16,7 +17,9 @@ use App\Signing\SignatureRequest;
 use App\Signing\SignatureSigner;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
+use Closure;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
 use Liberu\RealEstate\Instructions\Models\Instruction;
 use Liberu\RealEstate\Parties\Models\Party;
@@ -48,7 +51,23 @@ final class Mandates
      */
     public static function prepare(Opportunity $on, array $data, ?int $userId): string
     {
-        if (! in_array($on->estado, self::FROM, true)) {
+        return self::alone($on, fn (): string => self::prepareNow($on, $data, $userId));
+    }
+
+    /** One at a time for each opportunity, on what it says now: two clicks never leave two documents to sign. */
+    private static function alone(Opportunity $on, Closure $work): mixed
+    {
+        return Cache::lock('captacion.encargo.'.$on->getKey(), 120)->block(20, function () use ($on, $work): mixed {
+            $on->refresh();
+
+            return $work();
+        });
+    }
+
+    /** @param array<string, mixed> $data */
+    private static function prepareNow(Opportunity $on, array $data, ?int $userId): string
+    {
+        if (! in_array($on->estado, self::FROM, true) || $on->firma?->status === 'completada') {
             throw new CaptureException('cambio_imposible');
         }
         if (($refusal = $on->refusal()) !== null) {
@@ -64,10 +83,11 @@ final class Mandates
         if ((filled($data['party_id'] ?? null) && $party === null) || (filled($data['property_id'] ?? null) && $property === null)) {
             throw new CaptureException('ficha_de_otro');
         }
-        if ($property !== null && Opportunity::query()->where('property_id', $property->getKey())->whereKeyNot($on->getKey())->whereIn('estado', ['encargo', 'captado'])->exists()) {
+        if ($property !== null && self::taken($on, $property)) {
             throw new CaptureException('inmueble_en_otra');
         }
 
+        self::cancelOpen($on);
         self::drop($on);
         $on->forceFill([
             'servicio_id' => $service->getKey(), 'party_id' => $party?->getKey(), 'property_id' => $property?->getKey(), 'intake_id' => null, 'signature_request_id' => null,
@@ -86,6 +106,30 @@ final class Mandates
         }
 
         return (string) $on->refresh()->encargo_estado;
+    }
+
+    /** That home already has a mandate, signed or on its way, in another opportunity. */
+    private static function taken(Opportunity $on, Property $property): bool
+    {
+        return Opportunity::query()->where('property_id', $property->getKey())->whereKeyNot($on->getKey())->whereIn('estado', ['encargo', 'captado'])->exists();
+    }
+
+    /**
+     * The document already out stops being possible to sign before another one goes. If that fails, there is no other one.
+     *
+     * @throws CaptureException
+     */
+    private static function cancelOpen(Opportunity $on): void
+    {
+        if ($on->firma === null || $on->firma->isFinal()) {
+            return;
+        }
+        try {
+            Signing::make()->cancel($on->firma);
+        } catch (Throwable $e) {
+            report($e);
+            throw new CaptureException('firma_sin_anular');
+        }
     }
 
     /** @return Collection<int, Property> the homes already on that owner's file */
@@ -153,20 +197,28 @@ final class Mandates
     public static function received(OwnerIntake $intake): bool
     {
         $on = self::forIntake($intake);
-        if ($on === null || $on->estado !== 'encargo') {
-            return false;
-        }
+
+        return $on !== null && self::alone($on, fn (): bool => $on->estado === 'encargo' && $on->intake_id === $intake->getKey() && self::receivedNow($on, $intake));
+    }
+
+    private static function receivedNow(Opportunity $on, OwnerIntake $intake): bool
+    {
         $party = $intake->party()->first();
         $property = $intake->property()->first();
-        self::link($on, $party, $property);
+        $taken = self::taken($on, $property);   // only known now, by its cadastral reference: the terms of the other one stay
+        if (! $taken) {
+            self::link($on, $party, $property);
+        }
         $on->forceFill(['encargo' => array_diff_key([...(array) $on->encargo, 'titulares' => $intake->answers['co_owners'] ?? []], ['enlace' => 1])])->save();
         self::state($on, 'datos_recibidos');
         Sequences::stop($on, 'datos', 'datos_recibidos');
         $reference = $property->clartoTerms()->first()?->cadastral_reference;
-        if (filled($reference) && PropertyTerms::query()->where('team_id', $on->team_id)->where('cadastral_reference', $reference)->where('property_id', '!=', $property->getKey())->exists()) {
-            // The same home on somebody else's file: a person looks at it before anybody signs anything.
-            self::stuck($on, __('captacion.encargo.catastro_repetido'));
-            $intake->forceFill(['outcome' => 'pendiente_agencia', 'outcome_detail' => __('captacion.encargo.catastro_repetido')])->save();
+        $repeated = filled($reference) && PropertyTerms::query()->where('team_id', $on->team_id)->where('cadastral_reference', $reference)->where('property_id', '!=', $property->getKey())->exists();
+        if ($taken || $repeated) {
+            // The same home in another mandate or on somebody else's file: a person looks at it before anybody signs anything.
+            $why = $taken ? Event::why('inmueble_en_otra') : __('captacion.encargo.catastro_repetido');
+            self::stuck($on, $why);
+            $intake->forceFill(['outcome' => 'pendiente_agencia', 'outcome_detail' => $why])->save();
 
             return true;
         }
@@ -187,9 +239,15 @@ final class Mandates
     /** «Reintentar» once what was missing is there. @throws CaptureException */
     public static function retry(Opportunity $on, ?int $userId): string
     {
+        return self::alone($on, fn (): string => self::retryNow($on, $userId));
+    }
+
+    private static function retryNow(Opportunity $on, ?int $userId): string
+    {
         if ($on->estado !== 'encargo' || $on->party_id === null || $on->property_id === null || ! in_array($on->encargo_estado, ['datos_recibidos', 'preparado', 'rechazado', 'caducado'], true)) {
             throw new CaptureException('cambio_imposible');
         }
+        self::cancelOpen($on);
         self::link($on, Party::query()->findOrFail($on->party_id), Property::query()->findOrFail($on->property_id));
         self::send($on, $userId);
 
@@ -224,12 +282,22 @@ final class Mandates
         return Signing::missing((clone $template)->forceFill(['fields' => $fields]), Signing::prefill($template, $ctx)['values']) === [];
     }
 
-    /** The approved document, with what was agreed, out for signature. In simulation it stays prepared, except with one of ours. */
+    /**
+     * The approved document, with what was agreed, out for signature. With the module off or stopped it stays prepared; in
+     * simulation too, except with one of ours.
+     */
     private static function send(Opportunity $on, ?int $userId): void
     {
         $intake = OwnerIntake::query()->find($on->intake_id);
         self::state($on, 'preparado');
         $settings = Settings::forTeam($on->team_id);
+        $off = ! ClartoModules::enabled(CaptureAccess::MODULE);
+        if ($off || $settings->stopped()) {
+            Event::log($on->team_id, 'encargo', $off ? 'modulo_apagado' : 'parada', $on, null, 'preparado');
+            $intake?->forceFill(['outcome' => 'pendiente_agencia', 'outcome_detail' => __('captacion.encargo.apagado')])->save();
+
+            return;
+        }
         if ($settings->get('simulacion') && ! $on->prueba) {
             Event::log($on->team_id, 'encargo', 'simulado', $on, null, 'preparado');
             $intake?->forceFill(['outcome' => 'pendiente_agencia', 'outcome_detail' => __('captacion.encargo.simulado')])->save();
