@@ -38,3 +38,7 @@
 - [Ant Design — Grid](https://ant.design/components/grid/)
 
 WCAG define los requisitos AA aplicables; las guías de sistemas de diseño son criterios de referencia y no sustituyen las convenciones del proyecto. Este documento no certifica conformidad.
+
+## Complemento local opcional
+
+Si existe `DESIGN.local.md`, léelo antes de crear, modificar o auditar interfaces, además de este contrato. Conserva las reglas del proyecto y no publiques complementos locales privados ni sus evidencias.
