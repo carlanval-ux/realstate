@@ -88,9 +88,30 @@ final class Clock
         return $here->setTimezone((string) config('app.timezone'));
     }
 
+    /**
+     * The same hour some working days earlier.
+     *
+     * @param  list<int|string>  $days
+     */
+    public static function workingDaysBefore(CarbonInterface $from, int $n, array $days): Carbon
+    {
+        $here = Carbon::instance($from)->setTimezone(self::TZ);
+        for ($guard = 0; $n > 0 && $guard < 60; $guard++) {
+            $here = $here->subDay();
+            $n -= self::workingDay($here, $days) ? 1 : 0;
+        }
+
+        return $here->setTimezone((string) config('app.timezone'));
+    }
+
+    public static function holiday(CarbonInterface $day): bool
+    {
+        return in_array($day->format('Y-m-d'), (array) config('valoraciones.nutricion_whatsapp.festivos'), true);
+    }
+
     /** @param list<int|string> $days */
     private static function workingDay(CarbonInterface $day, array $days): bool
     {
-        return in_array($day->dayOfWeekIso, array_map(intval(...), $days), true) && ! in_array($day->format('Y-m-d'), (array) config('valoraciones.nutricion_whatsapp.festivos'), true);
+        return in_array($day->dayOfWeekIso, array_map(intval(...), $days), true) && ! self::holiday($day);
     }
 }

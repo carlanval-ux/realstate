@@ -23,6 +23,9 @@ use Illuminate\Support\Carbon;
  */
 final class Line extends Model
 {
+    /** Also what goes out without passing through here: GoHighLevel's agent, or somebody from the phone itself. */
+    public const EVENTS = [...Waha::EVENTS, 'message.any'];
+
     /** Refusals in a row that suspend it. */
     public const MAX_FAILURES = 3;
 

@@ -129,6 +129,12 @@ final class Classifier
             && ($rules[$key]['precio_min'] === null || $lead->precio >= $rules[$key]['precio_min']) && ($rules[$key]['precio_max'] === null || ($lead->precio !== null && $lead->precio <= $rules[$key]['precio_max'])));
         usort($kept, fn (string $a, string $b): int => $rules[$a]['prioridad'] <=> $rules[$b]['prioridad']);
 
+        // Being like none of the others is no reason to leave it out.
+        $generic = $rules['generico'];
+        if ($kept === [] && $generic['activo'] && ($generic['precio_min'] === null || $lead->precio >= $generic['precio_min']) && ($generic['precio_max'] === null || ($lead->precio !== null && $lead->precio <= $generic['precio_max']))) {
+            $kept = ['generico'];
+        }
+
         return [array_values($kept), $facts];
     }
 

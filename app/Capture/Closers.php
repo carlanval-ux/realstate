@@ -16,7 +16,8 @@ use Liberu\Foundation\Organizations\Models\Team;
 /** Who closes what: the main person of the area with the least on their hands; when none can, the substitute. */
 final class Closers
 {
-    private const OPEN = ['pendiente_permiso', 'autorizado', 'contactado', 'conversacion', 'cualificado', 'cita', 'cita_cancelada', 'negociacion'];
+    /** What counts towards the most each one can carry. */
+    public const OPEN = ['pendiente_permiso', 'autorizado', ...Funnel::BUSY];
 
     /** Gives every eligible one without anybody to whoever carries its area. From there on it waits for the permission. */
     public static function share(Settings $settings): int

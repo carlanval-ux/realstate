@@ -111,16 +111,16 @@ final class IntegrationsPage extends Page
                 ->afterStateUpdated(fn () => $this->data['ghl_etapas'] = $this->matchStages()),
             TextInput::make('ghl_etiqueta')->label($t('etiqueta'))->helperText($t('etiqueta_ayuda'))->required()->regex('/^[a-z0-9-]{3,40}$/'),
             Fieldset::make($t('fases'))->statePath('ghl_etapas')->columns(['default' => 1, 'md' => 3])
-                ->schema(array_map(fn (string $state): Select => Select::make($state)->label(__('captacion.estados.'.$state))->options($stages)->placeholder('—'), Ghl::SHARED)),
+                ->schema(array_map(fn (string $state): Select => Select::make($state)->label(__('captacion.estados.'.$state))->options($stages)->placeholder('—'), Ghl::STAGES)),
         ]);
     }
 
-    /** @return array<string, ?string> the stage called like each state, so that nobody has to pair nine of them by hand */
+    /** @return array<string, ?string> the stage called like each state, so that nobody has to pair them by hand */
     private function matchStages(): array
     {
         $named = array_flip(array_map(fn (string $name): string => Str::slug($name, '_'), $this->pipelines[$this->data['ghl_pipeline'] ?? '']['etapas'] ?? []));
 
-        return collect(Ghl::SHARED)->mapWithKeys(fn (string $state): array => [$state => $named[$state] ?? $named[Str::slug(__('captacion.estados.'.$state, locale: 'es'), '_')] ?? null])->all();
+        return collect(Ghl::STAGES)->mapWithKeys(fn (string $state): array => [$state => $named[$state] ?? $named[Str::slug(__('captacion.estados.'.$state, locale: 'es'), '_')] ?? null])->all();
     }
 
     public function content(Schema $schema): Schema
@@ -141,7 +141,7 @@ final class IntegrationsPage extends Page
                 SchemaView::make('filament.whatsapp.poll')->visible(fn (): bool => in_array($status(), ['STARTING', 'SCAN_QR_CODE'], true)),
                 Actions::make([
                     Action::make('vincular')->label($t('whatsapp.vincular'))->icon('heroicon-m-qr-code')->visible(fn (): bool => in_array($status(), ['SIN_CREAR', 'STOPPED', 'FAILED'], true))
-                        ->requiresConfirmation()->modalDescription($t('whatsapp.vincular_ayuda'))->action(fn () => $this->lineAction(fn (Waha $w, Line $l) => $w->start($l->session))),
+                        ->requiresConfirmation()->modalDescription($t('whatsapp.vincular_ayuda'))->action(fn () => $this->lineAction(fn (Waha $w, Line $l) => $w->start($l->session, Line::EVENTS))),
                     Action::make('comprobar')->label($t('comprobar'))->icon('heroicon-m-arrow-path')->color('gray')->visible(fn (): bool => $status() !== 'SIN_CREAR')->action(fn () => $this->pollLine()),
                     Action::make('levantar')->label($t('whatsapp.levantar'))->icon('heroicon-m-play')->color('success')->requiresConfirmation()->modalDescription($t('whatsapp.levantar_ayuda'))
                         ->visible(fn (): bool => $this->line()->suspendida_en !== null && $status() === WhatsAppLine::WORKING)->action(function (): void {

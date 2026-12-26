@@ -30,7 +30,10 @@ final class PropertyTerms extends Model
 
     /** The sale keys of a signing document (inmueble.* and contrato.*), see saleTerms(). */
     public const SALE_KEYS = ['venta_exclusiva', 'venta_sin_exclusiva', 'venta_duracion_meses', 'venta_prorroga_automatica', 'venta_prorroga_escrita',
-        'venta_comision_pct', 'precio_venta', 'venta_comision_importe'];
+        'venta_comision_pct', 'precio_venta', 'venta_comision_importe', 'venta_comision_total', 'venta_penalizacion_pct'];
+
+    /** VAT on the fees: a private seller is told the whole amount. */
+    public const VAT = 21;
 
     /** Weights and letters of the two control letters of a Spanish cadastral reference (Dirección General del Catastro). */
     private const CADASTRAL_WEIGHTS = [13, 15, 12, 5, 4, 17, 9, 21, 3, 7, 1];
@@ -40,7 +43,7 @@ final class PropertyTerms extends Model
     protected function casts(): array
     {
         return ['rent_fixed' => 'decimal:2', 'rent_fee' => 'decimal:2', 'rent_min' => 'decimal:2', 'rent_max' => 'decimal:2', 'sale_months' => 'integer',
-            'sale_commission_pct' => 'decimal:2', 'sale_price' => 'decimal:2'];
+            'sale_commission_pct' => 'decimal:2', 'sale_price' => 'decimal:2', 'sale_penalty_pct' => 'decimal:2'];
     }
 
     protected static function booted(): void
@@ -161,6 +164,8 @@ final class PropertyTerms extends Model
             'venta_comision_pct' => $this->sale_commission_pct,
             'precio_venta' => $this->sale_price,
             'venta_comision_importe' => $this->saleCommission(),
+            'venta_comision_total' => ($fee = $this->saleCommission()) === null ? null : number_format((float) $fee * (100 + self::VAT) / 100, 2, '.', ''),
+            'venta_penalizacion_pct' => $this->sale_mandate === 'exclusiva' ? $this->sale_penalty_pct : null,
         ];
     }
 

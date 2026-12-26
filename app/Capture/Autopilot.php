@@ -7,10 +7,12 @@ namespace App\Capture;
 use App\Ai\AiUnavailable;
 use App\Ai\Contracts\TextCompleter;
 use App\Capture\Models\Appointment;
+use App\Capture\Models\Closer;
 use App\Capture\Models\Event;
 use App\Capture\Models\Opportunity;
 use App\Capture\Models\Settings;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /** Nobody has to move the funnel by hand: what has already happened takes each one on, and what never happens closes it. */
@@ -21,39 +23,109 @@ final class Autopilot
 
     public static function run(Settings $settings): int
     {
-        return self::closeAppointments($settings) + self::closeForgotten($settings);
+        self::remindClosers($settings);
+        self::callBack($settings);
+        self::watchMandates($settings);
+        self::watchTeam($settings);
+
+        return self::askResults($settings) + self::closeForgotten($settings);
     }
 
-    /** An appointment nobody has said anything about goes on as held, but whoever had it is asked: until then it does not count as attended. */
-    private static function closeAppointments(Settings $settings): int
+    /** Whoever has the appointment is told again some hours before, unless they have just been told of it. */
+    private static function remindClosers(Settings $settings): void
     {
-        $past = Appointment::query()->where('team_id', $settings->team_id)->where('estado', 'confirmada')
-            ->where('termina_en', '<', now()->subHours(max(1, (int) $settings->get('cita_cierre_h'))))->with('opportunity')->limit(100)->get();
-        foreach ($past as $appointment) {
-            if ($appointment->ghl_event_id !== null) {
-                rescue(fn () => Ghl::closeAppointment($appointment, 'realizada'));   // if it cannot be told there, it goes on here all the same
+        $hours = array_map(intval(...), (array) $settings->get('avisos_comercial'));
+        sort($hours);
+        if ($hours === []) {
+            return;
+        }
+        $next = Appointment::query()->where('team_id', $settings->team_id)->where('estado', 'confirmada')->whereBetween('empieza_en', [now(), now()->addHours(max($hours))])->with(['opportunity', 'user'])->limit(200)->get();
+        foreach ($next as $appointment) {
+            $due = array_find($hours, fn (int $h): bool => $appointment->empieza_en->copy()->subHours($h)->isPast());
+            if ($due !== null && $appointment->created_at->lt($appointment->empieza_en->copy()->subHours($due))) {
+                $on = $appointment->opportunity;
+                Notices::closer($on, 'antes:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp().':'.$due, __('captacion.avisos.cita_proxima'), Agenda::when($appointment).($appointment->enlace ? "\n".$appointment->enlace : ''), to: $appointment->user);
             }
-            Agenda::close($appointment, 'realizada', Appointment::GUESSED, tellGhl: false);
-            Notices::about($appointment->opportunity, __('captacion.avisos.sin_resultado'), $appointment->empieza_en->copy()->timezone(Clock::TZ)->format('d/m/Y H:i'));
+        }
+    }
+
+    /**
+     * An appointment whose time has passed has not been held until somebody says so: it waits for its result, and whoever
+     * had it is asked again and again.
+     */
+    private static function askResults(Settings $settings): int
+    {
+        $moved = 0;
+        $hours = array_map(intval(...), (array) $settings->get('avisos_resultado'));
+        rsort($hours);
+        $past = Appointment::query()->where('team_id', $settings->team_id)->whereIn('estado', ['confirmada', 'realizada'])->whereNull('resultado')->where('termina_en', '<', now())
+            ->whereHas('opportunity', fn ($q) => $q->whereIn('estado', ['cita', 'cita_pendiente']))->with(['opportunity', 'user'])->limit(200)->get();
+        foreach ($past as $appointment) {
+            $on = $appointment->opportunity;
+            if ($on->estado === 'cita') {
+                $moved += Funnel::move($on, 'cita_pendiente', 'cita_sin_resultado') ? 1 : 0;
+            }
+            $due = array_find($hours, fn (int $h): bool => $appointment->termina_en->copy()->addHours($h)->isPast());
+            if ($due !== null) {
+                Notices::closer($on, 'resultado:'.$appointment->getKey().':'.$due, __('captacion.avisos.sin_resultado'), Agenda::when($appointment), to: $appointment->user, action: 'resultado');
+            }
         }
 
-        return $past->count();
+        return $moved;
+    }
+
+    /** The day the owner asked for has come. */
+    private static function callBack(Settings $settings): void
+    {
+        foreach (Opportunity::query()->where('team_id', $settings->team_id)->where('seguir_en', '<=', now())->limit(100)->get() as $on) {
+            Notices::closer($on, 'seguir:'.$on->getKey().':'.$on->seguir_en->toDateString(), __('captacion.avisos.toca_llamar'));
+            $on->forceFill(['seguir_en' => null, 'ultima_interaccion' => now()])->save();   // from today its time to be closed counts again
+        }
+    }
+
+    /** In case nobody told that a document was declined, ran out or was cancelled by hand. */
+    private static function watchMandates(Settings $settings): void
+    {
+        foreach (Opportunity::query()->where('team_id', $settings->team_id)->where('encargo_estado', 'pendiente_firma')->whereHas('firma', fn ($q) => $q->whereIn('status', ['rechazada', 'caducada', 'anulada']))->with('firma')->get() as $on) {
+            Mandates::changed($on->firma);
+        }
+    }
+
+    /** Homes nobody can take, and appointments of somebody who is away: a person decides, told once a day. */
+    private static function watchTeam(Settings $settings): void
+    {
+        $key = fn (string $what): string => 'captacion.'.$what.'.'.$settings->team_id.'.'.now(Clock::TZ)->toDateString();
+        $waiting = Opportunity::query()->where('team_id', $settings->team_id)->where('estado', 'elegible')->whereNull('responsable_id')->where('estado_en', '<', now()->subDay())->count();
+        if ($waiting > 0 && Cache::add($key('sin_comercial'), 1, now()->addDay())) {
+            Notices::toOperators($settings->team_id, __('captacion.avisos.sin_comercial'), trans_choice('captacion.avisos.sin_comercial_n', $waiting, ['n' => $waiting]));
+        }
+        foreach (Closer::query()->where('team_id', $settings->team_id)->whereDate('ausente_hasta', '>=', now(Clock::TZ)->toDateString())->with('user')->get() as $closer) {
+            $left = Appointment::query()->where('team_id', $settings->team_id)->where('user_id', $closer->user_id)->where('estado', 'confirmada')->whereBetween('empieza_en', [now(), $closer->ausente_hasta->copy()->endOfDay()])->count();
+            if ($left > 0 && Cache::add($key('ausente.'.$closer->getKey()), 1, now()->addDay())) {
+                Notices::toOperators($settings->team_id, __('captacion.avisos.citas_de_ausente', ['name' => $closer->user?->name]), trans_choice('captacion.avisos.citas_de_ausente_n', $left, ['n' => $left]));
+            }
+        }
     }
 
     /** Nothing has happened for as long as was agreed: it is closed, and comes back by itself if the owner writes. */
     private static function closeForgotten(Settings $settings): int
     {
         $closed = 0;
-        foreach ((array) $settings->get('plazos') as $state => $days) {
+        foreach ([...Settings::DEFAULTS['plazos'], ...(array) $settings->get('plazos')] as $state => $days) {
             $early = in_array($state, Funnel::EARLY, true);
             $on = $early ? 'analisis' : 'comunicacion';
-            $before = now()->subDays((int) $days);
+            // After the call it is counted in working days.
+            $before = in_array($state, ['negociacion', 'encargo'], true) ? Clock::workingDaysBefore(now(), (int) $days, (array) $settings->get('dias')) : now()->subDays((int) $days);
+            $doubts = now()->subDays(max((int) $days, (int) $settings->get('dudas_dias')));
             // Whatever was off did not count: its time starts when it is turned on.
             if ((int) $days < 1 || ! $settings->get($on) || self::since($settings, $on)->gt($before)) {
                 continue;
             }
             $forgotten = Opportunity::query()->where('team_id', $settings->team_id)->where('estado', $state)->where('estado_en', '<', $before)
                 ->where(fn ($q) => $q->whereNull('ultima_interaccion')->orWhere('ultima_interaccion', '<', $before))
+                ->whereNull('seguir_en')
+                // Whoever asked for a person is waiting for us, not the other way round.
+                ->where(fn ($q) => $q->whereNull('analisis->humano')->orWhere('analisis->humano', false)->orWhere('ultima_interaccion', '<', $doubts))
                 ->whereDoesntHave('messages', fn ($q) => $q->whereIn('estado', ['pendiente', 'enviando']))
                 ->whereDoesntHave('appointments', fn ($q) => $q->where('estado', 'confirmada'))->limit(200)->get();
             foreach ($forgotten as $one) {

@@ -29,7 +29,7 @@ final class OwnerIntake extends Model
     /** How long a page of the form can be sent after opening it (its anti-CSRF token). */
     private const TOKEN_HOURS = 24;
 
-    /** «alquiler»: rental mandate, the owner also gives rent and expenses and gets the contract to sign. «venta»: sale, only owner, location and account; the agency does the rest. */
+    /** «alquiler»: rental mandate, the owner also gives rent and expenses and gets the contract to sign. «venta»: sale, only owner and location; the agency does the rest. */
     public const OPERATIONS = ['alquiler', 'venta'];
 
     /** Languages the page is shown in (the contract signed is always the Spanish one). */

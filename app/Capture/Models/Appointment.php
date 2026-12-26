@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property string $estado one of STATES
  * @property Carbon $empieza_en
  * @property Carbon $termina_en
+ * @property ?string $resultado what came of it, one of RESULTS; null until whoever had it says so
  */
 final class Appointment extends Model
 {
@@ -23,8 +24,8 @@ final class Appointment extends Model
 
     public const STATES = ['confirmada', 'realizada', 'no_presentado', 'cancelada', 'reprogramada'];
 
-    /** Why it is «realizada» when nobody has said so. */
-    public const GUESSED = 'cita_pasada_sola';
+    /** What whoever had it can say of it. Having been held says nothing about a mandate. */
+    public const RESULTS = ['no_asiste', 'acepta', 'propuesta', 'pensarlo', 'seguimiento', 'no_interesado', 'no_elegible'];
 
     protected $table = 'clarto_captacion_appointments';
 
@@ -34,13 +35,13 @@ final class Appointment extends Model
 
     protected function casts(): array
     {
-        return ['empieza_en' => 'datetime', 'termina_en' => 'datetime'];
+        return ['empieza_en' => 'datetime', 'termina_en' => 'datetime', 'resultado_en' => 'datetime'];
     }
 
-    /** Taken for held because its time passed and nobody said anything. */
-    public function guessed(): bool
+    /** Its time has come and nobody has said what came of it: that is not taken for held. */
+    public function unanswered(): bool
     {
-        return $this->estado === 'realizada' && $this->motivo === self::GUESSED;
+        return $this->resultado === null && in_array($this->estado, ['confirmada', 'realizada'], true) && $this->empieza_en->isPast();
     }
 
     /** @return BelongsTo<Opportunity, $this> */

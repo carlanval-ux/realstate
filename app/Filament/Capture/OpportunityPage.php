@@ -55,17 +55,17 @@ final class OpportunityPage extends Page
     public function content(Schema $schema): Schema
     {
         return $schema->components([Html::make(function (): View {
-            $on = $this->on()->load(['lead', 'servicio', 'campaign', 'responsable', 'permisoPor', 'messages.text', 'appointments.user']);
+            $on = $this->on()->load(['lead', 'servicio', 'campaign', 'responsable', 'permisoPor', 'messages.text', 'appointments.user', 'firma.signers']);
 
-            return view('captacion::ficha', ['on' => $on, 'messages' => $on->messages->sortBy('id'), 'events' => $on->events()->with('user')->latest('id')->limit(40)->get(), 'appointments' => $on->appointments->sortByDesc('empieza_en')]);
+            return view('captacion::ficha', ['on' => $on, 'messages' => $on->messages->where('direccion', '!=', 'int')->sortBy('id'), 'events' => $on->events()->with('user')->latest('id')->limit(40)->get(), 'appointments' => $on->appointments->sortByDesc('empieza_en')]);
         })]);
     }
 
     protected function getHeaderActions(): array
     {
         return [
-            $this->revisarAction(), $this->permisoAction(), $this->moverAction(),
-            ActionGroup::make([$this->escribirAction(), $this->citaAction(), $this->asignarAction(), $this->datosAction(), $this->retirarPermisoAction(), $this->bajaAction()])
+            $this->revisarAction(), $this->permisoAction(), $this->resultadoAction(), $this->encargoAction(), $this->reintentarEncargoAction(),
+            ActionGroup::make([$this->moverAction(), $this->escribirAction(), $this->citaAction(), $this->asignarAction(), $this->datosAction(), $this->retirarPermisoAction(), $this->bajaAction()])
                 ->label(__('captacion.acciones.mas'))->dropdownWidth(Width::ExtraSmall)->button()->color('gray')->icon('heroicon-m-chevron-down'),
         ];
     }

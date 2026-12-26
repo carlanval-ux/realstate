@@ -113,13 +113,14 @@ final class PropertyDetailsTab
                 ->helperText(__('propietarios.rent_fee_help'))->visible(fn (Get $get): bool => ! $sale($get))->columnSpan(2),
             TextInput::make('expenses_included')->label(__('propietarios.fields.expenses_included'))->maxLength(500)->columnSpanFull()->visible(fn (Get $get): bool => ! $sale($get)),
             Fieldset::make(__('propietarios.sale_settings'))->columns(3)->columnSpanFull()->visible($sale)->schema([
-                Select::make('sale_mandate')->label(__('propietarios.fields.sale_mandate'))
+                Select::make('sale_mandate')->label(__('propietarios.fields.sale_mandate'))->live()
                     ->options(array_combine(PropertyTerms::SALE_MANDATES, array_map(fn (string $m): string => __('propietarios.sale_mandates.'.$m), PropertyTerms::SALE_MANDATES))),
                 TextInput::make('sale_months')->label(__('propietarios.fields.sale_months'))->integer()->minValue(1)->maxValue(60)->suffix(__('propietarios.months')),
                 Select::make('sale_renewal')->label(__('propietarios.fields.sale_renewal'))
                     ->options(array_combine(PropertyTerms::SALE_RENEWALS, array_map(fn (string $r): string => __('propietarios.sale_renewals.'.$r), PropertyTerms::SALE_RENEWALS))),
                 TextInput::make('sale_price')->label(__('propietarios.fields.sale_price'))->numeric()->minValue(0)->maxValue(9999999999)->suffix('€')->live(onBlur: true),
                 TextInput::make('sale_commission_pct')->label(__('propietarios.fields.sale_commission_pct'))->numeric()->minValue(0)->maxValue(100)->suffix('%')->live(onBlur: true),
+                TextInput::make('sale_penalty_pct')->label(__('propietarios.fields.sale_penalty_pct'))->helperText(__('propietarios.sale_penalty_help'))->numeric()->minValue(0)->maxValue(10)->suffix('%')->visible(fn (Get $get): bool => $get('sale_mandate') === 'exclusiva'),
                 TextEntry::make('sale_commission_amount')->label(__('propietarios.fields.sale_commission_amount'))
                     ->state(fn (Get $get): string => is_numeric($get('sale_price')) && is_numeric($get('sale_commission_pct'))
                         ? number_format((float) $get('sale_price') * (float) $get('sale_commission_pct') / 100, 2, ',', '.').' €' : '—'),

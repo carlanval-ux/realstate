@@ -38,12 +38,15 @@ final class Metrics
             $this->reached[$event->a][$event->opportunity_id] = $event->primera;
         }
         $ids = fn ($query, string $at = 'created_at'): array => $mine($query)->whereBetween($at, [$from, $to])->groupBy('opportunity_id')->toBase()->selectRaw("opportunity_id, min({$at}) as primera")->pluck('primera', 'opportunity_id')->all();
+        $this->reached['entregado'] = $ids(Message::query()->where('direccion', 'out')->whereIn('estado', ['entregado', 'leido']), 'enviado_en');
         $this->reached['respuesta'] = $ids(Message::query()->where('direccion', 'in'));
         $this->reached['cita_concertada'] = $ids(Appointment::query()->where('estado', '!=', 'reprogramada'));
         $this->reached['cita_fallida'] = $ids(Appointment::query()->where('estado', 'no_presentado'), 'empieza_en');
         $this->reached['cualificado'] = ($this->reached['cualificado'] ?? []) + $this->reached['cita_concertada'];   // whoever takes an appointment was interested
-        $this->reached['cita_realizada'] = $ids(Appointment::query()->where('estado', 'realizada')->where(fn ($q) => $q->whereNull('motivo')->orWhere('motivo', '!=', Appointment::GUESSED)), 'empieza_en');
-        $this->reached['cita_sin_confirmar'] = $ids(Appointment::query()->where('estado', 'realizada')->where('motivo', Appointment::GUESSED), 'empieza_en');
+        $this->reached['cita_realizada'] = $ids(Appointment::query()->where('estado', 'realizada'), 'empieza_en');
+        $this->reached['cita_sin_confirmar'] = $ids(Appointment::query()->where('estado', 'confirmada')->where('termina_en', '<', now()), 'empieza_en');
+        $this->reached['acepta'] = $ids(Appointment::query()->where('resultado', 'acepta'), 'empieza_en');
+        $this->reached['encargo_enviado'] = $ids(Event::query()->where('tipo', 'encargo')->where('a', 'pendiente_firma'));
     }
 
     /** @return Collection<int, object> */
@@ -106,6 +109,12 @@ final class Metrics
         $others = (float) Settings::forTeam($this->teamId)->get('coste_otros') * max(1, $this->from->diffInDays($this->to)) / 30.4;
 
         return ['casafari' => round($casafari, 2), 'otros' => round($others, 2), 'total' => round($casafari + $others, 2)];
+    }
+
+    /** What each one of that step has cost; null when there is none. */
+    public function costPer(string $state): ?float
+    {
+        return $this->count($state) === 0 ? null : round($this->cost()['total'] / $this->count($state), 2);
     }
 
     public static function euros(float $amount): string

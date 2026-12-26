@@ -78,11 +78,13 @@ final class StatsPage extends Page
         return [
             'period' => $period, 'cards' => $cards, 'measure' => $measure, 'cuts' => $cuts, 'cut' => $cut, 'rows' => $m->by($cut),
             'chart' => ['titulo' => $t($measure).($measure === 'coste' ? ' (€)' : ''), 'valores' => $series($m, $period, $measure), 'antes' => $series($old, $before, $measure)],
-            'funnel' => collect(['detectado', 'elegible', 'autorizado', 'contactado', 'conversacion', 'cita', 'negociacion', 'captado'])->map(fn (string $s): array => [__('captacion.estados.'.$s), $m->count($s === 'cita' ? 'cita_concertada' : $s)])->all(),
+            'funnel' => collect(['detectado', 'elegible', 'autorizado', 'contactado', 'conversacion', 'cita', 'negociacion', 'encargo', 'captado'])->map(fn (string $s): array => [__('captacion.estados.'.$s), $m->count($s === 'cita' ? 'cita_concertada' : $s)])->all(),
             'aside' => collect(Funnel::ASIDE)->map(fn (string $s): array => [__('captacion.estados.'.$s), $m->count($s)])->all(),
             'rates' => [
+                [$t('tasa_entrega'), $m->rate('entregado', 'contactado'), $t('tasa_entrega_nota')],
                 [$t('tasa_respuesta'), $m->rate('respuesta', 'contactado'), $t('tasa_respuesta_nota')], [$t('tasa_cualificacion'), $m->rate('cualificado', 'conversacion'), $t('tasa_cualificacion_nota')],
                 [$t('tasa_citas'), $m->rate('cita_concertada', 'contactado'), $t('tasa_citas_nota')], [$t('tasa_asistencia'), $m->rate('cita_realizada', ['cita_realizada', 'cita_fallida']), $t('tasa_asistencia_nota')],
+                [$t('tasa_positivas'), $m->rate('cualificado', 'respuesta'), $t('tasa_positivas_nota')], [$t('tasa_firma'), $m->rate('captado', 'encargo_enviado'), $t('tasa_firma_nota', ['n' => $m->count('encargo_enviado')])],
             ],
             'money' => [
                 [$t('por_cita'), $each($met), $t('por_captado', ['c' => $each($m->count('cita_concertada')), 'n' => $each($won)])],

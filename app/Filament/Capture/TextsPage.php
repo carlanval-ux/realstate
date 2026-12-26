@@ -58,6 +58,8 @@ final class TextsPage extends Page implements HasTable
                     Select::make('perfil')->label(__('captacion.campos.perfil'))->options(Profiles::names())->placeholder(__('captacion.campos.cualquiera')),
                     Select::make('campaign_id')->label(__('captacion.campos.campana'))->options(fn (): array => Campaign::query()->where('team_id', self::team())->where('estado', '!=', 'archivada')->pluck('nombre', 'id')->all())->placeholder(__('captacion.mensajes.biblioteca')),
                     Select::make('idioma')->label(__('captacion.campos.idioma'))->options(self::languages())->default('es')->required()->selectablePlaceholder(false),
+                    Select::make('variante')->label(__('captacion.campos.variante'))->options(array_combine(Text::VARIANTS, Text::VARIANTS))->placeholder(__('captacion.mensajes.control'))->helperText(__('captacion.mensajes.variante_ayuda'))->live(),
+                    Select::make('elemento')->label(__('captacion.campos.elemento'))->options(collect(Text::ELEMENTS)->mapWithKeys(fn (string $e): array => [$e => __('captacion.mensajes.elementos.'.$e)])->all())->required()->visible(fn (Get $get): bool => filled($get('variante'))),
                     self::bodyField(),
                 ])
                 ->action(fn (array $data) => self::attempt(fn () => Text::draft([...$data, 'team_id' => self::team()]), __('captacion.mensajes.borrador_guardado'))),
@@ -72,7 +74,7 @@ final class TextsPage extends Page implements HasTable
 
         return $table
             // The latest version of each text.
-            ->query(fn (): Builder => Text::query()->whereIn('id', Text::query()->selectRaw('max(id)')->where('team_id', self::team())->groupBy('campaign_id', 'perfil', 'etapa', 'objecion', 'idioma'))->with('campaign'))
+            ->query(fn (): Builder => Text::query()->whereIn('id', Text::query()->selectRaw('max(id)')->where('team_id', self::team())->groupBy('campaign_id', 'perfil', 'etapa', 'objecion', 'idioma', 'variante'))->with('campaign'))
             ->columns([
                 TextColumn::make('etapa')->label(__('captacion.campos.texto'))->state(fn (Text $record): string => $record->label())->weight(FontWeight::Medium)->wrap()->sortable()
                     ->description(fn (Text $record): string => str($record->cuerpo)->squish()->limit(90)->toString()),
@@ -92,7 +94,7 @@ final class TextsPage extends Page implements HasTable
                     ->modalContent(fn (Text $record): View => view('captacion::texto', ['sample' => self::sample($record), 'versions' => $record->versions()->with('aprobadoPor')->orderByDesc('version')->limit(20)->get()]))->modalSubmitAction(false)->modalCancelActionLabel(__('captacion.cerrar')),
                 Action::make('editar')->label(__('captacion.editar'))->modalSubmitActionLabel(__('captacion.guardar'))->icon('heroicon-m-pencil-square')->visible($configure)->modalHeading(fn (Text $record): string => $record->label())->modalDescription(__('captacion.mensajes.editar_ayuda'))
                     ->fillForm(fn (Text $record): array => ['cuerpo' => $record->cuerpo])->schema([self::bodyField()])
-                    ->action(fn (Text $record, array $data) => self::attempt(fn () => Text::draft([...$record->only(['team_id', 'campaign_id', 'perfil', 'etapa', 'objecion', 'idioma']), 'cuerpo' => $data['cuerpo']]), __('captacion.mensajes.borrador_guardado'))),
+                    ->action(fn (Text $record, array $data) => self::attempt(fn () => Text::draft([...$record->only([...Text::KEY, 'elemento']), 'cuerpo' => $data['cuerpo']]), __('captacion.mensajes.borrador_guardado'))),
                 Action::make('aprobar')->label(__('captacion.mensajes.aprobar'))->icon('heroicon-m-check')->color('success')->visible(fn (Text $record): bool => $configure() && $record->estado === 'borrador')
                     ->modalHeading(fn (Text $record): string => __('captacion.mensajes.aprobar').' · '.$record->label())->modalContent(fn (Text $record): View => view('captacion::texto', ['sample' => self::sample($record), 'versions' => collect()]))->modalSubmitActionLabel(__('captacion.mensajes.aprobar'))
                     ->action(fn (Text $record) => self::attempt(fn () => $record->approve(), __('captacion.mensajes.aprobado_hecho'))),
@@ -111,7 +113,9 @@ final class TextsPage extends Page implements HasTable
         $settings = self::settings();
         $values['{enlace_privacidad}'] = $settings->get('privacidad_url') ?? $values['{enlace_privacidad}'];
 
-        return strtr($text->cuerpo.($text->etapa === 'inicial' && filled($settings->get('pie_inicial')) ? "\n\n".$settings->get('pie_inicial') : ''), $values);
+        $body = $text->cuerpo.($text->etapa === 'inicial' && filled($settings->get('pie_inicial')) ? "\n\n".$settings->get('pie_inicial') : '');
+
+        return strtr((string) preg_replace('/\[\[([^\[\]|]*)(?:\|[^\[\]]*)?\]\]/u', '$1', $body), $values);
     }
 
     /** @return array<string, string> */

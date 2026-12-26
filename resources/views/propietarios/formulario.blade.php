@@ -10,6 +10,7 @@
     use App\Owners\OwnerProfile;
     // A sale link (only owner, location and account; the agency sets the rest): its own wording where it differs.
     $sale = isset($intake) && $intake->isSale();
+$capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the mandate is agreed: every owner, start at once
     $t = fn (string $k, array $r = []) => __('propietarios.formulario.'.($sale && \Illuminate\Support\Facades\Lang::has('propietarios.formulario.venta.'.$k) ? 'venta.' : '').$k, $r);
     $c = fn (string $k) => __('propietarios.formulario.campo.'.$k);
     $v = fn (string $k) => $old[$k] ?? null;
@@ -92,7 +93,7 @@
 </div></header>
 <main><div class="wrap">
 @if ($estado === 'enviado')
-    <div class="card ok"><h1>{{ $t('gracias') }}</h1><p>{{ $t('gracias_texto') }}</p></div>
+    <div class="card ok"><h1>{{ $t('gracias') }}</h1><p>{{ $capture ? __('captacion.formulario.gracias') : $t('gracias_texto') }}</p></div>
 @elseif ($estado !== 'activo')
     <div class="card err"><h1>{{ $t('estado_'.$estado) }}</h1><p>{{ $t($estado === 'pagina_caducada' ? 'pagina_caducada_texto' : 'estado_texto') }}</p>
         @if ($contacto)<p><strong>CLARTO</strong> · {{ $contacto }}</p>@endif</div>
@@ -254,6 +255,29 @@
             @unless ($sale)<label for="expenses_included">{{ $c('expenses_included') }}</label><textarea id="expenses_included" name="expenses_included" required maxlength="500" placeholder="{{ $t('gastos_ejemplo') }}">{{ $v('expenses_included') }}</textarea>@endunless
         </div>
 
+        @if ($capture)
+        @php($others = array_values((array) ($old['co_owners'] ?? [])))
+        <div class="card" data-tipo="fisica"><h2>{{ __('captacion.formulario.titulares') }}</h2>
+            <p class="help">{{ __('captacion.formulario.titulares_ayuda') }}</p>
+            @foreach ([0, 1, 2] as $i)
+                <details @if (isset($others[$i])) open @endif><summary>{{ __('captacion.formulario.titular', ['n' => $i + 2]) }}</summary>
+                    <div class="grid">
+                        <div><label for="co_{{ $i }}_name">{{ __('captacion.formulario.nombre') }}</label><input type="text" id="co_{{ $i }}_name" name="co_owners[{{ $i }}][name]" value="{{ $others[$i]['name'] ?? '' }}" maxlength="200"></div>
+                        <div><label for="co_{{ $i }}_tax_id">{{ __('captacion.formulario.documento') }}</label><input type="text" id="co_{{ $i }}_tax_id" name="co_owners[{{ $i }}][tax_id]" value="{{ $others[$i]['tax_id'] ?? '' }}" maxlength="20"></div>
+                        <div><label for="co_{{ $i }}_email">{{ $c('email') }}</label><input type="email" id="co_{{ $i }}_email" name="co_owners[{{ $i }}][email]" value="{{ $others[$i]['email'] ?? '' }}" maxlength="255"></div>
+                        <div><label for="co_{{ $i }}_phone">{{ $c('phone') }}</label><input type="tel" id="co_{{ $i }}_phone" name="co_owners[{{ $i }}][phone]" value="{{ $others[$i]['phone'] ?? '' }}" maxlength="30"></div>
+                    </div>
+                </details>
+            @endforeach
+        </div>
+
+        <div class="card" data-tipo="fisica"><h2>{{ __('captacion.formulario.empezar') }}</h2>
+            <p class="help">{{ __('captacion.formulario.desistimiento') }}</p>
+            <label class="check"><input type="checkbox" name="early_start" value="1" required> <span>{{ __('captacion.formulario.empezar_ya') }}</span></label>
+        </div>
+        @endif
+
+        @unless ($sale)
         <div class="card"><h2>{{ $t('seccion_cobro') }}</h2>
             <p class="help">{{ $t('cobro_ayuda') }}</p>
             <div class="grid">
@@ -262,6 +286,7 @@
             </div>
             @if ($hasIban)<p class="help">{{ $t('iban_guardado', ['iban' => $old['iban_masked']]) }}</p>@endif
         </div>
+        @endunless
 
         @unless ($sale)
         <div class="card"><h2>{{ $t('seccion_notas') }}</h2>
@@ -273,7 +298,7 @@
             <p class="help">{{ $t('privacidad_resumen') }}</p>
             <label class="check"><input type="checkbox" name="privacy" value="1" required> <span>{{ $t('privacidad_acepto') }} <a href="{{ OwnerIntakes::PRIVACY_URL }}" target="_blank" rel="noopener noreferrer">{{ $t('privacidad_enlace') }}</a>.</span></label>
             <button type="submit">{{ $t('enviar') }}</button>
-            <p class="help">{{ $t('tras_enviar') }}</p>
+            <p class="help">{{ $capture ? __('captacion.formulario.tras_enviar') : $t('tras_enviar') }}</p>
         </div>
     </form>
     <script nonce="{{ $nonce }}">

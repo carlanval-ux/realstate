@@ -12,8 +12,10 @@ use App\Capture\Models\Opportunity;
 use App\Capture\Models\Settings;
 use App\Capture\Models\Text;
 use App\Casafari\Models\Area;
+use App\Casafari\Models\Lead;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Lang;
 
 /** Campaigns: what they need before being turned on, whom they would write to, and putting their messages in the queue. */
 final class Campaigns
@@ -80,7 +82,8 @@ final class Campaigns
 
     public static function cancelPending(Campaign $campaign, string $why): int
     {
-        return $campaign->messages()->where('estado', 'pendiente')->update(['estado' => 'cancelado', 'motivo' => $why, 'updated_at' => now()]);
+        // Appointments, mandates and whatever has been agreed with the owner go on: they are not the campaign's any more.
+        return $campaign->messages()->where('estado', 'pendiente')->whereIn('etapa', ['inicial', 'seguimiento'])->update(['estado' => 'cancelado', 'motivo' => $why, 'updated_at' => now()]);
     }
 
     /** A draft with the same settings and its own copy of its texts, also as drafts. */
@@ -90,7 +93,7 @@ final class Campaigns
             $copy = $campaign->fresh()->replicate(['activada_en', 'activada_por'])->fill(['nombre' => mb_strimwidth(__('captacion.campanas.copia_de', ['nombre' => $campaign->nombre]), 0, 118, '…'), 'estado' => 'borrador']);
             $copy->save();
             foreach ($campaign->texts()->where('estado', 'aprobado')->get() as $text) {
-                Text::draft([...$text->only(['team_id', 'perfil', 'etapa', 'objecion', 'idioma', 'cuerpo']), 'campaign_id' => $copy->getKey()]);
+                Text::draft([...$text->only([...Text::KEY, 'elemento', 'cuerpo']), 'campaign_id' => $copy->getKey()]);
             }
 
             return $copy;
@@ -198,13 +201,19 @@ final class Campaigns
     public static function compose(?Campaign $campaign, Opportunity $on, string $stage, array $more = [], ?Text $text = null): array
     {
         $settings = Settings::forTeam($on->team_id);
-        $text ??= Text::approved($on->team_id, $stage, $campaign->idioma ?? 'es', $on->perfil, $campaign?->getKey());
+        $text ??= Text::approved($on->team_id, $stage, $campaign->idioma ?? 'es', $on->perfil, $campaign?->getKey(), (int) $on->getKey());
         if ($text === null) {
             return ['texto' => null, 'cuerpo' => '', 'falta' => ['texto']];
         }
         $values = [...self::values($settings, $on), ...$more];
         $missing = [];
         $body = $text->cuerpo.($stage === 'inicial' && filled($settings->get('pie_inicial')) ? "\n\n".$settings->get('pie_inicial') : '');
+        // «[[ with {this}|otherwise ]]»
+        $body = (string) preg_replace_callback('/\[\[([^\[\]|]*)(?:\|([^\[\]]*))?\]\]/u', function (array $m) use ($values): string {
+            preg_match_all('/\{([a-z_]+)\}/', $m[1], $asked);
+
+            return array_any($asked[1], fn (string $key): bool => blank($values[$key] ?? null)) ? ($m[2] ?? '') : $m[1];
+        }, $body);
         $body = (string) preg_replace_callback('/\{([a-z_]+)\}/', function (array $m) use ($values, &$missing): string {
             if (blank($values[$m[1]] ?? null)) {
                 $missing[] = $m[1];
@@ -214,6 +223,7 @@ final class Campaigns
 
             return (string) $values[$m[1]];
         }, $body);
+        $body = str_replace([' de el ', ' a el '], [' del ', ' al '], $body);   // «de {el_inmueble}» → «del piso»
 
         return ['texto' => $text, 'cuerpo' => $body, 'falta' => array_values(array_unique($missing))];
     }
@@ -223,13 +233,18 @@ final class Campaigns
     {
         $lead = $on->lead;
         $euros = fn (?float $amount): ?string => $amount === null ? null : number_format($amount, 0, ',', '.').' €';
-        $days = $on->analisis['dias'] ?? null;
+        $days = $lead?->visto_en === null ? null : (int) $lead->visto_en->diffInDays(now(Clock::TZ)->startOfDay());
+        $home = Lang::has('captacion.inmuebles.'.$lead?->tipo) ? __('captacion.inmuebles.'.$lead?->tipo) : __('captacion.inmuebles.otro');
 
         return [
             'nombre' => filled($on->person()) ? (string) str((string) $on->person())->trim()->before(' ') : null,
-            'municipio' => $on->town(), 'inmueble' => $lead?->titulo, 'antiguedad' => $days === null ? null : trans_choice('captacion.dias', (int) $days, ['n' => $days]),
+            'municipio' => $on->town(), 'inmueble' => $lead?->titulo, 'portal' => Lead::portalName($lead?->portal), 'enlace_anuncio' => $lead?->url,
+            'tipo_inmueble' => $home, 'el_inmueble' => __('captacion.inmuebles_articulo.'.(in_array($home, (array) __('captacion.inmuebles_femeninos'), true) ? 'ella' : 'el'), ['inmueble' => $home]),
+            'dias_publicado' => $days === null ? null : trans_choice('captacion.dias', $days, ['n' => $days]), 'fecha_publicacion' => $lead?->visto_en?->format('d/m/Y'),
+            'perfil' => $on->perfil === null ? null : __('captacion.perfiles.'.$on->perfil),
             'precio_anterior' => $euros($lead?->precio_antes), 'precio_actual' => $euros($lead?->precio), 'servicio' => $on->servicio?->activo ? $on->servicio->nombre : null,
-            'enlace_privacidad' => $settings->get('privacidad_url'), 'comercial' => $on->responsable?->name,
+            'enlace_privacidad' => $settings->get('privacidad_url'), 'web_clarto' => $settings->get('web'), 'comercial' => $on->responsable?->name,
+            'enlace_datos' => ($on->encargo['enlace'] ?? null), 'enlace_firma' => Mandates::signLink($on),
         ];
     }
 

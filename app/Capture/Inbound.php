@@ -9,6 +9,7 @@ use App\Capture\Models\Event;
 use App\Capture\Models\Line;
 use App\Capture\Models\Message;
 use App\Capture\Models\Opportunity;
+use App\Capture\Models\Settings;
 use App\Casafari\PrivateSellers;
 use App\WhatsApp\Phone;
 use App\WhatsApp\Waha;
@@ -44,9 +45,35 @@ final class Inbound
                 'session.status' => $line->applyStatus((string) ($payload['status'] ?? $line->status), $event['me'] ?? null) ? 'procesado' : 'ignorado',
                 'message.ack' => self::acknowledge($line, $payload) ? 'procesado' : 'ignorado',
                 'message' => self::receive($line, $payload, $waha) ? 'procesado' : 'ignorado',
+                'message.any' => self::overhear($line, $payload, $waha) ? 'procesado' : 'ignorado',
                 default => 'ignorado',
             };
         });
+    }
+
+    /**
+     * What our number has sent without passing through here: it is kept with the rest of the conversation.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private static function overhear(Line $line, array $payload, ?Waha $waha): bool
+    {
+        $id = WhatsApp::messageId($payload);
+        $to = (string) ($payload['to'] ?? '');
+        if ($id === null || ! ($payload['fromMe'] ?? false) || ! preg_match('/@(c\.us|s\.whatsapp\.net|lid)$/', $to) || Message::query()->where('team_id', $line->team_id)->where('provider_id', $id)->exists()) {
+            return false;
+        }
+        $phone = Phone::fromChatId($to) ?? (str_ends_with($to, '@lid') ? ($waha ?? new Waha())->phoneForLid($line->session, $to) : null);
+        $on = $phone === null ? null : self::whose($line->team_id, $phone);
+        // One of ours may still be waiting for WhatsApp's answer, without its number yet.
+        if ($on === null || $on->estado === 'baja' || $on->messages()->where('direccion', 'out')->where('canal', 'whatsapp')->where('updated_at', '>', now()->subMinutes(10))->where(fn ($q) => $q->where('estado', 'enviando')->orWhere(fn ($q) => $q->where('estado', 'enviado')->whereNull('provider_id')))->exists()) {
+            return false;
+        }
+        Message::query()->create(['team_id' => $line->team_id, 'opportunity_id' => $on->getKey(), 'direccion' => 'out', 'etapa' => 'agente', 'cuerpo' => trim((string) ($payload['body'] ?? '')) ?: '['.__('Attachment').']',
+            'estado' => 'enviado', 'clave' => 'out:'.$line->team_id.':'.$id, 'provider_id' => $id, 'enviado_en' => now()]);
+        $on->forceFill(['ultima_interaccion' => now()])->save();
+
+        return true;
     }
 
     /** @param array<string, mixed> $payload */
@@ -78,6 +105,7 @@ final class Inbound
 
             return true;
         }
+        $new = $on === null;
         $on ??= Funnel::add($line->team_id, ['nombre' => $payload['_data']['notifyName'] ?? $payload['_data']['Info']['PushName'] ?? null, 'telefono' => $phone], null, 'entrante');
         Message::query()->create(['team_id' => $line->team_id, 'opportunity_id' => $on->getKey(), 'direccion' => 'in', 'etapa' => 'respuesta', 'cuerpo' => $body !== '' ? $body : '['.__('Attachment').']',
             'estado' => 'recibido', 'clave' => 'in:'.$line->team_id.':'.$id, 'provider_id' => $id, 'enviado_en' => now()]);
@@ -96,11 +124,16 @@ final class Inbound
             Closers::assign($on);
         }
         // Somebody answers: whatever was going to be sent by itself is not sent any more.
-        $on->messages()->where('estado', 'pendiente')->whereIn('etapa', ['inicial', 'seguimiento'])->update(['estado' => 'cancelado', 'motivo' => 'ha_respondido']);
+        $on->messages()->where('estado', 'pendiente')->whereIn('etapa', ['inicial', 'seguimiento', 'reagendar', ...array_keys(Settings::DEFAULTS['secuencias']['llamada']), ...array_keys(Settings::DEFAULTS['secuencias']['propuesta'])])->update(['estado' => 'cancelado', 'motivo' => 'ha_respondido']);
         if (in_array($on->estado, [...Funnel::EARLY, 'autorizado', 'contactado', 'perdido', 'descartado'], true)) {
             Funnel::move($on, 'conversacion', 'ha_respondido');
         }
-        Notices::about($on, __('captacion.avisos.respuesta'));
+        if ($new) {
+            Sequences::one($on->refresh(), 'entrante', 'entrante:'.$on->getKey(), now());   // GoHighLevel's agent does not know of them yet
+        }
+        // Nobody else is going to answer: whoever carries it is told wherever they are, once a day at most.
+        $alone = in_array($on->estado, ['cita_pendiente', 'negociacion', 'encargo'], true) || ($on->analisis['humano'] ?? false);
+        $alone ? Notices::closer($on, 'respuesta:'.$on->getKey().':'.now(Clock::TZ)->toDateString(), __('captacion.avisos.respuesta')) : Notices::about($on, __('captacion.avisos.respuesta'));
 
         return true;
     }
@@ -109,7 +142,7 @@ final class Inbound
     private static function whose(int $teamId, string $phone): ?Opportunity
     {
         return Opportunity::query()->where('team_id', $teamId)->where('telefono_hash', PrivateSellers::phoneHash($phone))->where('estado', '!=', 'captado')
-            ->orderByRaw('ultima_interaccion is null')->orderByDesc('ultima_interaccion')->orderByDesc('id')->first();
+            ->orderByRaw("estado in ('perdido', 'descartado', 'baja')")->orderByRaw('ultima_interaccion is null')->orderByDesc('ultima_interaccion')->orderByDesc('id')->first();
     }
 
     public static function isOptOut(string $text): bool
