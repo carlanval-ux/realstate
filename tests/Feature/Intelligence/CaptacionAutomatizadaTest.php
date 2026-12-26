@@ -610,7 +610,12 @@ it('takes to GoHighLevel only whoever allowed it, in its own pipeline, and nothi
     $appointment = Appointment::query()->sole();
     expect($appointment->only(['ghl_event_id', 'modalidad', 'user_id']))->toBe(['ghl_event_id' => 'citaFicticia', 'modalidad' => 'llamada', 'user_id' => $this->sales->id])
         ->and($appointment->empieza_en->timezone('Europe/Madrid')->format('d H:i'))->toBe('14 12:00')
-        ->and($on->refresh()->estado)->toBe('cita')->and(Message::query()->whereIn('etapa', ['cita', 'recordatorio'])->count())->toBe(0);
+        ->and($on->refresh()->estado)->toBe('cita')->and(Message::query()->whereIn('etapa', ['cita', 'recordatorio'])->pluck('etapa')->all())->toBe(['recordatorio', 'recordatorio']);
+
+    // Another time there: its reminders move with it.
+    $ghl->events[1]['startTime'] = '2027-01-15 12:00:00';
+    $tell(['evento' => 'cita', 'contact_id' => 'contactoFicticio', 'cita_id' => 'citaFicticia'])->assertOk();
+    expect(Message::query()->where('etapa', 'recordatorio')->where('estado', 'pendiente')->orderBy('enviar_en')->get()->map(fn (Message $m): string => $m->enviar_en->timezone('Europe/Madrid')->format('d H:i'))->all())->toBe(['14 12:00', '15 11:00']);
 
     // An opt-out counts with the module off too, and is told back.
     config(['modules.enabled' => []]);

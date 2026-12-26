@@ -110,6 +110,8 @@ Encendido, llegan solo quienes tienen permiso, con referencia, municipio, perfil
 * Necesita un embudo propio: el de los encargos abre fichas por su cuenta al ganar.
 * Avisos de vuelta, opcionales, para no esperar a la siguiente lectura: `POST /api/v1/ghl/captacion`, con la clave de los demás avisos. Campos: `evento` (`cita`, `baja`, `humano`,
   `cualificado`, `sin_interes`, `respuesta`), `contact_id` y `cita_id`. Las citas se vuelven a leer de GoHighLevel.
+* Los recordatorios de cita los manda siempre Liberu, también los de las citas que da el agente: los calendarios de GoHighLevel no avisan
+  al propietario. La confirmación solo sale si la cita se ha dado aquí; el agente ya la confirma en la conversación.
 * Los textos del agente se descargan en **Agente de IA** y se pegan allí.
 * Dar citas desde Liberu en sus calendarios (`agenda_ghl`) necesita que la clave tenga permiso de calendarios. Leer las que da el
   agente no lo necesita.

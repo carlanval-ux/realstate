@@ -500,6 +500,7 @@ final class Ghl
         if ($known !== null) {
             if ($known->estado === 'confirmada' && ! $known->empieza_en->equalTo($start)) {
                 $known->forceFill($times)->save();
+                Agenda::remind($known, $settings);
                 Event::log($on->team_id, 'cita', 'reprogramada', $on, null, 'confirmada');
             }
 
@@ -511,7 +512,7 @@ final class Ghl
             foreach ($on->appointments()->where('estado', 'confirmada')->whereKeyNot($made->getKey())->get() as $old) {
                 rescue(fn () => Agenda::close($old, 'reprogramada', 'reprogramada'));
             }
-            Agenda::booked($made, $settings);
+            Agenda::booked($made, $settings, told: true);
         }
     }
 }
