@@ -21,6 +21,7 @@ use App\Filament\Casafari\ReportPage;
 use App\Filament\Casafari\ReportsPage;
 use App\Filament\Casafari\SpendingPage;
 use App\Filament\Casafari\ToolsPage;
+use App\Filament\Casafari\TrendChart;
 use App\Filament\Casafari\ZonesPage;
 use App\Filament\Intelligence\ComparablesPage;
 use App\Filament\Intelligence\IntelligenceScreens;
@@ -148,6 +149,7 @@ final class ClartoIntelligenceServiceProvider extends ServiceProvider
         // «CASAFARI»: private sellers of the zones turned on, the balance every hour and nothing kept over 12 months.
         View::addNamespace('casafari', app_path('Casafari/views'));
         Livewire::component('clarto-casafari-areas', AreasTable::class);
+        Livewire::component('clarto-grafica', TrendChart::class);
         Livewire::component('clarto-casafari-alertas', AlertsTable::class);
         Livewire::component('clarto-casafari-tarea', PrivateSellersTask::class);
         FilamentView::registerRenderHook(PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE,

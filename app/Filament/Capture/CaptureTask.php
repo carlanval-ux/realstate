@@ -33,7 +33,7 @@ final class CaptureTask extends TableWidget
 
     public function table(Table $table): Table
     {
-        return $table
+        return $table->stackedOnMobile()
             ->query(fn (): Builder => self::query()->with('lead'))
             ->heading(__('captacion.tarea.titulo'))->description(__('captacion.tarea.ayuda'))
             ->defaultSort('estado_en')->paginated([5, 10, 25])->defaultPaginationPageOption(5)

@@ -49,6 +49,7 @@ return [
     ],
 
     'particulares' => [
+        'anuncios' => 'Anuncios', 'graficas' => 'Gráficas', 'tarjetas' => ['publicados' => 'Publicados', 'con_telefono' => 'Con teléfono', 'llamados' => 'Ya llamados', 'con_cita' => 'Con cita', 'captados' => 'Captados'], 'por_publicacion' => 'por fecha de publicación', 'por_localidad' => 'Por localidad', 'por_portal' => 'Por portal',
         'menu' => 'Particulares', 'titulo' => 'Particulares que anuncian su inmueble',
         'aviso_titulo' => 'Antes de llamar',
         'aviso' => 'Llama solo por ese inmueble, di desde el principio quién eres y que has visto su anuncio, y explica que puede pedir que no se le vuelva a llamar. Si lo pide, pulsa «No volver a llamar»: se borran sus datos y no vuelve a aparecer. Nada de envíos masivos. Los datos se borran solos a los 12 meses.',
@@ -96,7 +97,14 @@ return [
         'nota' => 'Datos de CASAFARI a :fecha, sobre precios anunciados, no de cierre. Es una valoración comercial orientativa, no una tasación oficial.',
     ],
 
+    'periodo' => [
+        'titulo' => 'Periodo', 'elegir' => ['semana' => '7 días', 'mes' => 'Un mes', 'trimestre' => 'Tres meses', 'ano' => 'Un año', 'fechas' => 'Elegir fechas'], 'desde' => 'Desde', 'hasta' => 'Hasta',
+        'rango' => 'Del :desde al :hasta', 'por' => ['dia' => 'por días', 'semana' => 'por semanas', 'mes' => 'por meses'], 'actual' => 'Este periodo', 'anterior' => 'Periodo anterior',
+        'mas' => ':n más que antes', 'menos' => ':n menos que antes', 'igual' => 'Igual que antes', 'tabla' => 'Ver los números', 'vacio' => 'Nada en este periodo',
+    ],
+
     'consumo' => [
+        'evolucion' => 'Evolución', 'gastado' => 'Gastado (€)', 'en_que' => 'En qué', 'precios_pestana' => 'Precios y plan',
         'menu' => 'Consumo', 'titulo' => 'Consumo de CASAFARI', 'configurar' => 'Configurar avisos y tope', 'quedan' => 'Tokens que quedan', 'plan' => 'Plan «:plan»', 'sin_respuesta' => 'CASAFARI no responde ahora', 'hasta' => 'Al ritmo de los últimos 7 días, llegan hasta el :fecha', 'parada' => 'La cuenta está parada: :motivo',
         'periodos' => ['diario' => 'Hoy', 'semanal' => 'Esta semana', 'mensual' => 'Este mes'], 'tokens' => ':n tokens', 'aviso_en' => 'Aviso al llegar a :euros', 'tope' => 'Tope: a :euros el panel deja de consultar',
         'cuando_titulo' => 'Cuándo se paga', 'ahora' => 'ahora',

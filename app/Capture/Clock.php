@@ -12,6 +12,9 @@ final class Clock
 {
     public const TZ = 'Europe/Madrid';
 
+    /** Days and hours to remind somebody of an appointment they have made: wider than those to offer them anything. */
+    public const REMINDERS = [[1, 2, 3, 4, 5, 6], [['desde' => '09:00', 'hasta' => '20:30']]];
+
     /**
      * @param  list<int|string>  $days  1 is Monday
      * @param  list<array{desde: string, hasta: string}>  $windows

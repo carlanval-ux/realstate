@@ -13,10 +13,11 @@ use Closure;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\TimePicker;
 use Filament\Notifications\Notification;
-use Filament\Schemas\Components\Callout;
-use Filament\Support\Icons\Heroicon;
+use Filament\Schemas\Components\Html;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 
 /**
@@ -110,8 +111,8 @@ trait InCapture
     /** @param  bool  $perDay  each one says of which day it is */
     protected static function hoursField(string $name = 'ventanas'): Repeater
     {
-        return Repeater::make($name)->label(__('captacion.campos.ventanas'))->helperText(__('captacion.campos.ventanas_ayuda'))->minItems(1)->maxItems(6)->reorderable(false)->columns(2)
-            ->addActionLabel(__('captacion.campos.ventana_nueva'))->schema(self::fromTo());
+        return Repeater::make($name)->label(__('captacion.campos.ventanas'))->helperText(__('captacion.campos.ventanas_ayuda'))->minItems(1)->maxItems(6)->reorderable(false)->compact()
+            ->table([TableColumn::make(__('captacion.campos.desde')), TableColumn::make(__('captacion.campos.hasta'))])->addActionLabel(__('captacion.campos.ventana_nueva'))->schema(self::fromTo());
     }
 
     /** @return list<TimePicker> */
@@ -148,22 +149,17 @@ trait InCapture
     }
 
     /** Off, simulating or stopped: said at the top of every screen that could make somebody think otherwise. */
-    protected static function banner(): Callout
+    protected static function banner(): Html
     {
-        $state = function (): string {
+        return Html::make(function (): View {
             $settings = self::settings();
 
-            return match (true) {
+            return view('captacion::banda', ['motivo' => (string) $settings->parada_motivo, 'estado' => match (true) {
                 $settings->stopped() => 'parada',
                 ! $settings->get('analisis') && ! $settings->get('comunicacion') => 'apagada',
                 (bool) $settings->get('simulacion') => 'simulacion',
                 default => 'real',
-            };
-        };
-
-        return Callout::make(fn (): string => __('captacion.banda.'.$state().'.titulo'))
-            ->description(fn (): string => __('captacion.banda.'.$state().'.texto', ['motivo' => (string) self::settings()->parada_motivo]))
-            ->status(fn (): string => ['parada' => 'danger', 'apagada' => 'info', 'simulacion' => 'info', 'real' => 'success'][$state()])
-            ->icon(fn (): Heroicon => ['parada' => Heroicon::OutlinedStopCircle, 'apagada' => Heroicon::OutlinedPauseCircle, 'simulacion' => Heroicon::OutlinedBeaker, 'real' => Heroicon::OutlinedSignal][$state()]);
+            }]);
+        });
     }
 }

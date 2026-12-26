@@ -13,6 +13,7 @@ use App\Capture\Models\Settings;
 use App\Capture\Models\Text;
 use App\Casafari\Models\Area;
 use App\Casafari\Models\Call;
+use App\Casafari\Period;
 use App\Casafari\Spending;
 use App\Models\User;
 use Carbon\CarbonInterface;
@@ -27,21 +28,22 @@ final class Metrics
     /** @var Collection<int, object>|null bare rows, only when something has to be told apart by them */
     private ?Collection $all = null;
 
-    /** @var array<string, array<int, true>> state => the ones that got to it in that time */
+    /** @var array<string, array<int, string>> state => the ones that got to it in that time, and when they first did */
     private array $reached = [];
 
     public function __construct(private readonly int $teamId, private readonly CarbonInterface $from, private readonly CarbonInterface $to)
     {
         $mine = fn ($query) => $query->where('team_id', $teamId)->whereIn('opportunity_id', Opportunity::query()->where('team_id', $teamId)->where('prueba', false)->select('id'));
-        foreach ($mine(Event::query())->where('tipo', 'estado')->whereBetween('created_at', [$from, $to])->distinct()->toBase()->get(['opportunity_id', 'a']) as $event) {
-            $this->reached[$event->a][$event->opportunity_id] = true;
+        foreach ($mine(Event::query())->where('tipo', 'estado')->whereBetween('created_at', [$from, $to])->groupBy('opportunity_id', 'a')->toBase()->selectRaw('opportunity_id, a, min(created_at) as primera')->get() as $event) {
+            $this->reached[$event->a][$event->opportunity_id] = $event->primera;
         }
-        $ids = fn ($query): array => array_fill_keys($mine($query)->distinct()->pluck('opportunity_id')->all(), true);
-        $this->reached['respuesta'] = $ids(Message::query()->where('direccion', 'in')->whereBetween('created_at', [$from, $to]));
-        $this->reached['cita_concertada'] = $ids(Appointment::query()->where('estado', '!=', 'reprogramada')->whereBetween('created_at', [$from, $to]));
-        $this->reached['cita_fallida'] = $ids(Appointment::query()->where('estado', 'no_presentado')->whereBetween('empieza_en', [$from, $to]));
+        $ids = fn ($query, string $at = 'created_at'): array => $mine($query)->whereBetween($at, [$from, $to])->groupBy('opportunity_id')->toBase()->selectRaw("opportunity_id, min({$at}) as primera")->pluck('primera', 'opportunity_id')->all();
+        $this->reached['respuesta'] = $ids(Message::query()->where('direccion', 'in'));
+        $this->reached['cita_concertada'] = $ids(Appointment::query()->where('estado', '!=', 'reprogramada'));
+        $this->reached['cita_fallida'] = $ids(Appointment::query()->where('estado', 'no_presentado'), 'empieza_en');
         $this->reached['cualificado'] = ($this->reached['cualificado'] ?? []) + $this->reached['cita_concertada'];   // whoever takes an appointment was interested
-        $this->reached['cita_realizada'] = $ids(Appointment::query()->where('estado', 'realizada')->whereBetween('empieza_en', [$from, $to]));
+        $this->reached['cita_realizada'] = $ids(Appointment::query()->where('estado', 'realizada')->where(fn ($q) => $q->whereNull('motivo')->orWhere('motivo', '!=', Appointment::GUESSED)), 'empieza_en');
+        $this->reached['cita_sin_confirmar'] = $ids(Appointment::query()->where('estado', 'realizada')->where('motivo', Appointment::GUESSED), 'empieza_en');
     }
 
     /** @return Collection<int, object> */
@@ -53,6 +55,25 @@ final class Metrics
     public function count(string $state): int
     {
         return count($this->reached[$state] ?? []);
+    }
+
+    /** @return list<int|float> how many got to it in each step of the period */
+    public function series(string $state, Period $period): array
+    {
+        return $period->fill(array_map(fn (string $at): array => [$at, 1], $this->reached[$state] ?? []));
+    }
+
+    /** @return list<int|float> what cost() adds up to, step by step */
+    public function costs(Period $period): array
+    {
+        $rows = Call::query()->where('team_id', $this->teamId)->whereNotNull('zone_id')->whereBetween('created_at', [$this->from, $this->to])->toBase()->get(['created_at', 'tokens'])
+            ->map(fn (object $call): array => [$call->created_at, $call->tokens * Spending::EUROS_PER_TOKEN])->all();
+        $daily = (float) Settings::forTeam($this->teamId)->get('coste_otros') / 30.4;
+        for ($day = $period->from; $daily > 0 && $day->lte($period->to); $day = $day->addDay()) {
+            $rows[] = [$day->addHours(12)->utc(), $daily];
+        }
+
+        return array_map(fn (int|float $amount): float => round((float) $amount, 2), $period->fill($rows));
     }
 
     /**
@@ -110,7 +131,7 @@ final class Metrics
         $names = match ($by) {
             'campana' => Campaign::query()->where('team_id', $this->teamId)->pluck('nombre', 'id'),
             'comercial' => User::query()->whereKey($this->all()->pluck('responsable_id')->filter()->unique())->pluck('name', 'id'),
-            'argumentario' => Message::query()->where('team_id', $this->teamId)->where('etapa', 'inicial')->whereIn('estado', [...Message::SENT, 'simulado'])->whereNotNull('text_id')->with('text')->get(['opportunity_id', 'text_id'])
+            'argumentario' => Message::query()->where('team_id', $this->teamId)->where('etapa', 'inicial')->whereIn('estado', Message::SENT)->whereNotNull('text_id')->with('text')->get(['opportunity_id', 'text_id'])
                 ->mapWithKeys(fn (Message $message): array => [$message->opportunity_id => $message->text instanceof Text ? $message->text->label().' v'.$message->text->version : null]),
             default => collect(),
         };

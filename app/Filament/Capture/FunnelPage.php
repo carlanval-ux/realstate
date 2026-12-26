@@ -35,6 +35,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Livewire\Attributes\Url;
 
 /** «Embudo de captación»: the board, the same as a list to filter, and the appointments. */
 final class FunnelPage extends Page implements HasTable
@@ -47,14 +48,30 @@ final class FunnelPage extends Page implements HasTable
 
     private const NEEDS = [CaptureAccess::SALES, CaptureAccess::OPERATE, CaptureAccess::CONFIGURE];
 
-    /** Cards of each column: the rest is in the list. */
-    private const CARDS = 12;
+    /** The states of the board, in the five steps they make up. */
+    private const PHASES = [
+        'entrada' => ['detectado', 'clasificado', 'elegible'], 'permiso' => ['pendiente_permiso', 'autorizado'], 'conversacion' => ['contactado', 'conversacion', 'cualificado'],
+        'cita' => ['cita', 'cita_cancelada'], 'cierre' => ['negociacion', 'captado'],
+    ];
+
+    /** Cards of each step, when all of them are seen and when it is seen alone: the rest is in the list. */
+    private const CARDS = 10;
+
+    private const CARDS_ALONE = 36;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-view-columns';
 
     protected static ?int $navigationSort = 2;
 
     protected static ?string $slug = 'embudo';
+
+    /** The only step seen, or all of them. */
+    #[Url]
+    public string $fase = '';
+
+    /** @var array<string, mixed>|null in the address, so that «Resumen» opens the list filtered */
+    #[Url(as: 'filters')]
+    public ?array $tableFilters = null;
 
     /** @return list<string> also lit inside an opportunity, so that the strip says where one is */
     public static function getNavigationItemActiveRoutePattern(): array
@@ -71,7 +88,7 @@ final class FunnelPage extends Page implements HasTable
             // Before the tabs: otherwise the table draws the windows inside its own tab, and from the others they are not seen.
             SchemaView::make('filament-actions::components.modals'),
             Tabs::make('embudo')->persistTabInQueryString('vista')->tabs([
-                Tab::make($t('tablero'))->id('tablero')->icon('heroicon-m-view-columns')->schema([Html::make(fn (): View => view('captacion::tablero', ['columns' => self::board()]))]),
+                Tab::make($t('tablero'))->id('tablero')->icon('heroicon-m-view-columns')->schema([Html::make(fn (): View => view('captacion::tablero', $this->board()))]),
                 Tab::make($t('lista'))->id('lista')->icon('heroicon-m-list-bullet')->schema([EmbeddedTable::make()]),
                 Tab::make($t('citas'))->id('citas')->icon('heroicon-m-calendar-days')->schema([Html::make(fn (): View => view('captacion::citas', ['appointments' => self::appointments(), 'withOwner' => true]))]),
             ]),
@@ -141,7 +158,7 @@ final class FunnelPage extends Page implements HasTable
                     })->deselectRecordsAfterCompletion(),
             ])
             ->emptyStateHeading(__('captacion.embudo.vacio'))->emptyStateDescription(__('captacion.embudo.vacio_ayuda'))
-            ->defaultSort('id', 'desc');
+            ->defaultSort('id', 'desc')->stackedOnMobile();
     }
 
     public static function color(string $state): string
@@ -162,15 +179,20 @@ final class FunnelPage extends Page implements HasTable
         return CaptureAccess::limit(Opportunity::query(), auth()->user(), self::team());
     }
 
-    /** @return list<array{estado: string, total: int, tarjetas: Collection<int, Opportunity>}> */
-    private static function board(): array
+    /** @return array{fase: string, phases: list<array{clave: string, total: int, estados: array<string, int>, tarjetas: Collection<int, Opportunity>}>} */
+    private function board(): array
     {
         // What has nobody in charge yet can only be seen by whoever runs it: a salesperson's board starts where theirs does.
-        $states = self::may(CaptureAccess::OPERATE, CaptureAccess::CONFIGURE) ? Funnel::BOARD : array_values(array_diff(Funnel::BOARD, ['detectado', 'clasificado', 'elegible']));
-        $totals = self::visible()->selectRaw('estado, count(*) as n')->groupBy('estado')->pluck('n', 'estado');
+        $phases = self::may(CaptureAccess::OPERATE, CaptureAccess::CONFIGURE) ? self::PHASES : array_diff_key(self::PHASES, ['entrada' => 1]);
+        $alone = isset($phases[$this->fase]) ? $this->fase : '';
+        $totals = self::visible()->toBase()->selectRaw('estado, count(*) as n')->groupBy('estado')->pluck('n', 'estado');
 
-        return array_map(fn (string $state): array => ['estado' => $state, 'total' => (int) ($totals[$state] ?? 0),
-            'tarjetas' => isset($totals[$state]) ? self::visible()->where('estado', $state)->with(['lead', 'responsable'])->orderByDesc('revision')->orderByDesc('estado_en')->limit(self::CARDS)->get() : collect()], $states);
+        return ['fase' => $alone, 'phases' => array_values(array_map(function (string $key, array $states) use ($totals, $alone): array {
+            $counts = array_map(fn (string $state): int => (int) ($totals[$state] ?? 0), array_combine($states, $states));
+
+            return ['clave' => $key, 'total' => array_sum($counts), 'estados' => $counts, 'tarjetas' => array_sum($counts) === 0 || ($alone !== '' && $alone !== $key) ? collect()
+                : self::visible()->whereIn('estado', $states)->with(['lead', 'responsable'])->orderByDesc('revision')->orderByDesc('estado_en')->limit($alone === $key ? self::CARDS_ALONE : self::CARDS)->get()];
+        }, array_keys($phases), $phases))];
     }
 
     /** @return Collection<int, Appointment> */

@@ -36,7 +36,7 @@ final class Sender
     {
         self::closeUnconfirmed($settings->team_id);
         $sent = 0;
-        $due = Message::query()->where('team_id', $settings->team_id)->where('estado', 'pendiente')->where('enviar_en', '<=', now())->orderBy('enviar_en')->orderBy('id')->limit(50)->pluck('id');
+        $due = Message::query()->where('team_id', $settings->team_id)->where('estado', 'pendiente')->where('enviar_en', '<=', now())->orderByRaw("case when etapa in ('cita', 'recordatorio') then 0 else 1 end")->orderBy('enviar_en')->orderBy('id')->limit(50)->pluck('id');
         foreach ($due as $id) {
             if ($sent >= self::BATCH) {
                 break;
@@ -80,6 +80,17 @@ final class Sender
         };
     }
 
+    /** Is there still a buyer looking for something like it? If not, it is written to as whatever else it is, or not at all. */
+    private static function stillWanted(Opportunity $on, Settings $settings): bool
+    {
+        $fits = (new Classifier($settings))->classify($on->lead, 'particular')['perfiles'];
+        if (! in_array('demanda', $fits, true)) {
+            $on->forceFill(['perfil' => $fits[0] ?? $on->perfil, 'perfiles' => $fits])->save();
+        }
+
+        return $fits !== [];
+    }
+
     /** @return bool true when it went out (or was simulated) */
     private static function one(Message $message, ?Waha $waha): bool
     {
@@ -95,6 +106,11 @@ final class Sender
             return false;
         }
         $on = $message->opportunity;
+        if ($message->etapa === 'inicial' && $on->perfil === 'demanda' && $on->lead !== null && ! self::stillWanted($on, $settings)) {
+            self::hold($message, 'sin_comprador');
+
+            return false;
+        }
         if ($message->etapa !== 'manual') {
             $made = Campaigns::compose($message->campaign, $on, $message->etapa, self::appointmentValues($message));
             if ($made['falta'] !== []) {
@@ -218,6 +234,9 @@ final class Sender
     /** @return array{0: list<int>, 1: list<array{desde: string, hasta: string}>} days and windows */
     private static function hours(Message $message): array
     {
+        if ($message->etapa === 'recordatorio') {
+            return Clock::REMINDERS;
+        }
         $from = $message->campaign ?? Settings::forTeam($message->team_id);
 
         return $from instanceof Settings ? [$from->get('dias'), $from->get('ventanas')] : [$from->dias, $from->ventanas];

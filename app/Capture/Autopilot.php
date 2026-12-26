@@ -24,7 +24,7 @@ final class Autopilot
         return self::closeAppointments($settings) + self::closeForgotten($settings);
     }
 
-    /** An appointment nobody has said anything about was held. Who did not turn up is said by a person or GoHighLevel. */
+    /** An appointment nobody has said anything about goes on as held, but whoever had it is asked: until then it does not count as attended. */
     private static function closeAppointments(Settings $settings): int
     {
         $past = Appointment::query()->where('team_id', $settings->team_id)->where('estado', 'confirmada')
@@ -33,7 +33,8 @@ final class Autopilot
             if ($appointment->ghl_event_id !== null) {
                 rescue(fn () => Ghl::closeAppointment($appointment, 'realizada'));   // if it cannot be told there, it goes on here all the same
             }
-            Agenda::close($appointment, 'realizada', 'cita_pasada_sola', tellGhl: false);
+            Agenda::close($appointment, 'realizada', Appointment::GUESSED, tellGhl: false);
+            Notices::about($appointment->opportunity, __('captacion.avisos.sin_resultado'), $appointment->empieza_en->copy()->timezone(Clock::TZ)->format('d/m/Y H:i'));
         }
 
         return $past->count();

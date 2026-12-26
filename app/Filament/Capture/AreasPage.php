@@ -49,12 +49,12 @@ final class AreasPage extends Page
 
     public function form(Schema $schema): Schema
     {
-        return $schema->statePath('data')->disabled(self::locked())->components([
-            Section::make(__('captacion.zonas.comerciales'))->description(__('captacion.zonas.comerciales_ayuda'))->schema([
-                CheckboxList::make('zonas')->label(__('captacion.campos.zonas'))->options(fn (): array => self::areas())->helperText(__('captacion.zonas.ninguna_es_todas'))->columns(['default' => 1, 'md' => 2]),
+        return $schema->statePath('data')->disabled(self::locked())->columns(['default' => 1, 'xl' => 3])->components([
+            Section::make(__('captacion.zonas.comerciales'))->description(__('captacion.zonas.comerciales_ayuda'))->compact()->schema([
+                CheckboxList::make('zonas')->label(__('captacion.campos.zonas'))->options(fn (): array => self::areas())->helperText(__('captacion.zonas.ninguna_es_todas'))->columns(['default' => 1, 'sm' => 2, 'xl' => 1]),
             ]),
-            Section::make(__('captacion.zonas.horario'))->description(__('captacion.zonas.horario_ayuda'))->schema([
-                self::daysField(), self::hoursField(),
+            Section::make(__('captacion.zonas.horario'))->description(__('captacion.zonas.horario_ayuda'))->compact()->columnSpan(['xl' => 2])->columns(['default' => 1, 'md' => 2])->schema([
+                self::daysField()->columnSpanFull(), self::hoursField()->columnSpanFull(),
                 TextInput::make('limite_diario')->label(__('captacion.campos.limite_diario'))->helperText(__('captacion.campos.limite_ayuda'))->integer()->minValue(1)->maxValue(200)->required(),
                 TextInput::make('seguimiento_dias')->label(__('captacion.campos.seguimiento_dias'))->helperText(__('captacion.zonas.seguimiento_ayuda'))->integer()->minValue(1)->maxValue(30)->required(),
             ]),
@@ -65,7 +65,7 @@ final class AreasPage extends Page
     {
         return $schema->components([
             self::formBox(),
-            Section::make(__('captacion.zonas.busquedas'))->description(__('captacion.zonas.busquedas_ayuda'))->schema([Html::make(fn (): View => view('captacion::busquedas', ['zones' => self::searches(), 'areas' => self::coverage(), 'link' => ZonesPage::canAccess() ? ZonesPage::getUrl(['vista' => 'busquedas']) : null]))]),
+            Section::make(__('captacion.zonas.busquedas'))->description(__('captacion.zonas.busquedas_ayuda'))->compact()->collapsible()->schema([Html::make(fn (): View => view('captacion::busquedas', ['zones' => self::searches(), 'areas' => self::coverage(), 'link' => ZonesPage::canAccess() ? ZonesPage::getUrl(['vista' => 'busquedas']) : null]))]),
         ]);
     }
 

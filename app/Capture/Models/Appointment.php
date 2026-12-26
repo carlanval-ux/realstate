@@ -23,6 +23,9 @@ final class Appointment extends Model
 
     public const STATES = ['confirmada', 'realizada', 'no_presentado', 'cancelada', 'reprogramada'];
 
+    /** Why it is «realizada» when nobody has said so. */
+    public const GUESSED = 'cita_pasada_sola';
+
     protected $table = 'clarto_captacion_appointments';
 
     protected $guarded = ['id'];
@@ -32,6 +35,12 @@ final class Appointment extends Model
     protected function casts(): array
     {
         return ['empieza_en' => 'datetime', 'termina_en' => 'datetime'];
+    }
+
+    /** Taken for held because its time passed and nobody said anything. */
+    public function guessed(): bool
+    {
+        return $this->estado === 'realizada' && $this->motivo === self::GUESSED;
     }
 
     /** @return BelongsTo<Opportunity, $this> */

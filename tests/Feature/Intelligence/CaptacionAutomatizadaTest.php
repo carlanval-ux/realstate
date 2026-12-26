@@ -27,6 +27,7 @@ use App\Casafari\Models\Area;
 use App\Casafari\Models\Call;
 use App\Casafari\Models\Lead;
 use App\Casafari\Models\Zone;
+use App\Casafari\Period;
 use App\Casafari\PrivateSellers;
 use App\Filament\Capture\AgentPage;
 use App\Filament\Capture\AreasPage;
@@ -517,9 +518,9 @@ it('gives appointments in free hours, one at a time, with their reminders', func
     expect($appointment->refresh()->estado)->toBe('reprogramada')->and(Appointment::query()->where('estado', 'confirmada')->count())->toBe(1);
     Agenda::close(Appointment::query()->where('estado', 'confirmada')->sole(), 'cancelada', 'No puede');
     expect($on->refresh()->estado)->toBe('cita_cancelada')->and(Message::query()->where('etapa', 'recordatorio')->where('estado', 'pendiente')->count())->toBe(0);
-    // Monday first thing: the day before is a Sunday, and an hour before is too early. Both go to Friday's last moment, once.
+    // Monday first thing: the day before is a Sunday, so that one goes on Saturday evening; the other, that same morning.
     Agenda::book($other, $this->sales->id, 'llamada', Carbon::parse('2027-01-18 10:00', 'Europe/Madrid'));
-    expect($other->messages()->where('etapa', 'recordatorio')->sole()->enviar_en->timezone('Europe/Madrid')->format('Y-m-d H:i'))->toBe('2027-01-15 18:45');
+    expect($other->messages()->where('etapa', 'recordatorio')->orderBy('enviar_en')->get()->map(fn (Message $m): string => $m->enviar_en->timezone('Europe/Madrid')->format('d H:i'))->all())->toBe(['16 20:15', '18 09:00']);
     $closer->update(['ausente_hasta' => '2027-01-31']);
     expect(Agenda::slots($closer->refresh(), 'llamada'))->toBe([]);
 });
@@ -816,7 +817,11 @@ it('counts what happened and leaves our own tests out', function () {
     expect([$metrics->count('elegible'), $metrics->count('captado'), $metrics->fees()])->toBe([1, 1, 1500.0])
         ->and($metrics->by('zona'))->toBe([['nombre' => 'Zona ficticia', 'elegibles' => 1, 'contactados' => 0, 'conversaciones' => 1, 'citas' => 0, 'captados' => 1, 'tasa_citas' => null, 'conversion' => 100.0]])
         ->and([$metrics->rate('captado', 'conversacion'), $metrics->rate('cualificado', 'conversacion'), $metrics->rate('respuesta', 'contactado')])->toBe([100.0, 0.0, null])
-        ->and(Metrics::euros(1234.5))->toBe('1.234,50 €');
+        ->and(Metrics::euros(1234.5))->toBe('1.234,50 €')
+        ->and($metrics->series('captado', Period::of('semana')))->toBe([0, 0, 0, 0, 0, 0, 1]);
+    foreach (['detectados', 'coste', 'inventada'] as $measure) {
+        Livewire::withQueryParams(['periodo' => 'fechas', 'desde' => '2027-01-01', 'hasta' => '2027-01-12', 'medida' => $measure, 'corte' => 'zona'])->test(StatsPage::class)->assertOk()->assertSee('Zona ficticia');
+    }
     Livewire::test(StatsPage::class)->assertOk()->assertSee('1.500,00 €')->set('periodo', 'inventado')->assertOk();
 
     // An appointment with somebody we never wrote to is an appointment, but not one out of the contacted.
@@ -825,6 +830,78 @@ it('counts what happened and leaves our own tests out', function () {
     $metrics = new Metrics($this->team->id, now()->subDay(), now()->addMinute());
     $row = $metrics->by('zona')[0];
     expect([$row['contactados'], $row['citas'], $row['tasa_citas'], $metrics->rate('cita_concertada', 'contactado')])->toBe([1, 1, 0.0, 0.0]);
+});
+
+it('looks at any time step by step, against the one before it', function () {
+    $week = Period::of('semana');
+    expect([$week->from->toDateString(), $week->to->toDateString(), $week->step, count($week->starts)])->toBe(['2027-01-06', '2027-01-12', 'dia', 7])
+        ->and([$week->previous()->from->toDateString(), $week->previous()->to->toDateString()])->toBe(['2026-12-30', '2027-01-05'])
+        ->and([Period::of('ano')->step, count(Period::of('ano')->starts), count(Period::of('ano')->previous()->starts)])->toBe(['mes', 12, 12])
+        ->and(Period::of('fechas', '2027-01-10', '2027-01-08')->from->toDateString())->toBe('2027-01-08')
+        ->and([Period::of('inventado')->preset, Period::of('fechas', '2027-02-31')->preset])->toBe(['mes', 'mes'])
+        // Half past eleven at night in UTC is already tomorrow in Madrid; what falls outside is left out.
+        ->and($week->fill([['2027-01-11 23:30:00', 2], ['2027-01-06 09:00:00', 1], ['2027-01-13 10:00:00', 5], ['2027-01-01 10:00:00', 5]]))->toBe([1, 0, 0, 0, 0, 0, 2]);
+});
+
+it('opens on each card what it stands for, and on each step of the board only its own', function () {
+    ($this->lead)();
+    ($this->settings)();
+    ($this->closer)($this->sales);
+    Engine::tick();
+    foreach (['incidencias', 'revision', 'permiso', 'citas', 'nuevos', 'mensajes', 'captados', 'actividad', 'inventado'] as $panel) {
+        Livewire::withQueryParams(['panel' => $panel])->test(SummaryPage::class)->assertOk();
+    }
+    Livewire::test(SummaryPage::class)->set('panel', 'permiso')->assertSee('CAP-');
+    // The list, in another tab, always has them all: what changes is the board.
+    $seen = fn (string $phase): int => substr_count(Livewire::withQueryParams(['fase' => $phase])->test(FunnelPage::class)->assertOk()->html(), 'CAP-');
+    expect($seen('permiso'))->toBeGreaterThan($seen('cierre'))->and($seen('inventada'))->toBe($seen('permiso'));
+    Livewire::withQueryParams(['vista' => 'lista', 'filters' => ['estado' => ['values' => ['captado']]]])->test(FunnelPage::class)->assertCanNotSeeTableRecords(Opportunity::query()->get());
+    $this->actingAs($this->sales);
+    Livewire::test(FunnelPage::class)->assertOk()->assertDontSee('Por entrar');
+});
+
+it('brings back an advert that ran out of time only once it fits a profile', function () {
+    $lead = ($this->lead)(['visto_en' => now()->subDays(20)->toDateString()]);
+    ($this->settings)();
+    Engine::tick();
+    expect(($this->of)($lead)->only(['estado', 'perfil']))->toBe(['estado' => 'clasificado', 'perfil' => null]);
+    Funnel::move(($this->of)($lead), 'descartado', 'plazo_vencido');
+    Carbon::setTestNow(now()->addDay());
+    Engine::tick();
+    expect(($this->of)($lead)->estado)->toBe('descartado');
+    Carbon::setTestNow(now()->addMinute());
+    $lead->update(['precio' => 90000, 'precio_antes' => 100000]);
+    Engine::tick();
+    expect(($this->of)($lead)->only(['estado', 'perfil']))->toBe(['estado' => 'elegible', 'perfil' => 'bajada']);
+});
+
+it('does not count as attended an appointment nobody has confirmed, asks about it and lets it be put right', function () {
+    fakeCapture();
+    ($this->real)();
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    $appointment = Agenda::book($on, $this->sales->id, 'llamada', Carbon::parse('2027-01-13 12:00', 'Europe/Madrid'));
+    $told = $this->sales->notifications()->count();
+    Carbon::setTestNow(Carbon::parse('2027-01-15 12:30', 'Europe/Madrid')->utc());
+    Engine::tick();
+    $metrics = new Metrics($this->team->id, now()->subWeek(), now());
+    expect($appointment->refresh()->guessed())->toBeTrue()->and($on->refresh()->estado)->toBe('negociacion')
+        ->and([$metrics->count('cita_realizada'), $metrics->count('cita_sin_confirmar')])->toBe([0, 1])->and($this->sales->notifications()->count())->toBeGreaterThan($told);
+    Agenda::close($appointment, 'no_presentado', 'No contestó');
+    expect($appointment->refresh()->estado)->toBe('no_presentado')->and($on->refresh()->estado)->toBe('cita_cancelada');
+    Agenda::close($appointment, 'realizada', 'Tarde');
+    expect($appointment->refresh()->estado)->toBe('no_presentado');
+});
+
+it('does not tell anybody about a buyer who is no longer looking', function () {
+    fakeCapture();
+    SearchRequest::query()->create(['team_id' => $this->team->id, 'title' => 'Ático ficticio', 'operation' => 'compra', 'property_type' => 'atico', 'municipality' => 'Sagunto', 'budget_max' => 160000, 'bedrooms_min' => 2, 'status' => 'abierta', 'respond_by' => now()->addMonth()->toDateString()]);
+    ($this->real)([], ['perfiles' => ['demanda']]);
+    $on = ($this->allowed)(['tipo' => 'penthouse', 'precio' => 150000]);
+    expect($on->perfil)->toBe('demanda');
+    SearchRequest::query()->update(['status' => 'cerrada']);
+    Engine::tick();
+    expect($on->refresh()->perfil)->toBe('nuevo')->and(captureSent())->toHaveCount(1);
 });
 
 it('brings the private texts in as drafts, once, and refuses phones and unknown variables', function () {

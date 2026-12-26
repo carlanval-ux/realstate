@@ -34,7 +34,8 @@ aquí. Son datos de cada empresa y se cargan desde un archivo privado (**Configu
 | `Metrics` | Cifras contadas a partir del registro de actividad |
 | `PrivateSetup` | Importa el archivo privado, siempre como borrador |
 
-Las pantallas están en `app/Filament/Capture`. Las tablas empiezan por `clarto_captacion_`. Los permisos son
+Las pantallas están en `app/Filament/Capture`. Comparten con las de CASAFARI el periodo (`App\Casafari\Period` y `PicksPeriod`), las tarjetas
+(`casafari::tarjetas`) y la gráfica (`TrendChart`, con sus números en una tabla). Las tablas empiezan por `clarto_captacion_`. Los permisos son
 `captacion_auto.metricas`, `.comercial`, `.operar` y `.configurar`, y se comprueban en el servidor en cada empresa.
 
 ## 3. Estados
@@ -43,7 +44,8 @@ Detectado → Clasificado → Elegible → Pendiente de permiso → Autorizado �
 concertada → Negociación → Inmueble captado. Aparte: Cita cancelada, Perdido, Descartado y Baja.
 
 Los anuncios se vuelven a clasificar cuando cambian, cuando cambian las reglas y una vez al día, porque envejecen. Después
-del primer contacto ya no.
+del primer contacto ya no. Un anuncio cuenta como «lleva tiempo en venta» desde los 30 días. Lo que se cerró por plazo sin haber
+encajado en ningún perfil vuelve si más adelante encaja.
 
 Nadie tiene que mover el embudo. Avanza con lo que pasa: mensaje enviado, respuesta, interés, cita, cita pasada (a las
 `cita_cierre_h` horas), encargo firmado (`Funnel::mandateSigned()`) o plazo vencido (`plazos`, en días sin novedades; 0 no cierra
@@ -51,18 +53,22 @@ nunca). Lo que estuvo apagado o parado no cuenta para el plazo. Quien escribe de
 
 * Quien escribe primero al número de captación está pidiendo información: el permiso se apunta solo, con la fecha. A quien pidió
   que no llamaran agencias se lo apunta una persona.
+* Una cita pasada que nadie ha confirmado hace avanzar el embudo, pero no cuenta como asistencia. Se avisa a quien la lleva, y puede
+  corregirse en la ficha.
 * Tras una cita anulada o fallida se ofrece otra, una vez, con el texto `reagendar` aprobado.
 * `ia_respuestas` (apagado) lee las respuestas con la IA del panel, sin números, y solo acepta tres palabras. Si no, decide una persona.
 
 ## 4. Qué frena un mensaje
 
 Módulo apagado, parada general, comunicación apagada, baja, sin permiso o caducado, anuncio retirado, campaña parada, mismo
-propietario en otra secuencia, descartado o captado por el equipo en CASAFARI, aviso legal incompleto, fuera de horario o festivo, límite diario, número no disponible, dato que falta o texto sin aprobar.
+propietario en otra secuencia, descartado o captado por el equipo en CASAFARI, aviso legal incompleto, fuera de horario o festivo, límite diario, número no disponible, dato que falta, texto sin aprobar o, en «tenemos un comprador», que la búsqueda ya
+no siga activa.
 El motivo queda en el registro.
 
 * Cada mensaje tiene una clave única: no se crea dos veces. Y nadie recibe dos primeros mensajes, aunque cambie la campaña.
 * Lo que se canceló sin salir se retoma si desaparece la causa, salvo baja, respuesta o fin de la secuencia.
-* Los recordatorios de cita también respetan el horario: si tocan fuera, se adelantan al último hueco permitido. La confirmación de una
+* Los recordatorios de cita tienen su propio horario, de lunes a sábado de 9:00 a 20:30: si tocan fuera, se adelantan al último hueco
+  permitido. Las confirmaciones y los recordatorios salen antes que los demás mensajes. La confirmación de una
   cita recién acordada y lo que escribe una persona salen en el momento, y ninguno de los tres cuenta para el límite diario.
 * Se marca como «enviando» antes de salir. Si el servidor se corta en ese momento, queda como error y **no se repite**.
 * Los simulados no cuentan como enviados: al pasar a real, la secuencia empieza de cero.
@@ -146,7 +152,8 @@ Liberu. Conversación y confirmación de la cita que da el agente: el agente. Lo
 
 Cada propietario cuenta una vez en cada paso, por la fecha en que llegó. Tasas: respuesta y citas sobre los contactados; cualificación sobre los
 que han conversado (quien concierta cita cuenta como cualificado); asistencia sobre las citas ya pasadas. El coste por cita usa las
-realizadas. «Por primer mensaje» separa por texto y versión.
+realizadas. Las citas sin confirmar no cuentan como asistencia, y los mensajes simulados no entran en «Por primer mensaje».
+`Metrics::series()` da cada cifra a lo largo del periodo, por días, semanas o meses según lo largo que sea. «Por primer mensaje» separa por texto y versión.
 
 ## 9. Pruebas
 

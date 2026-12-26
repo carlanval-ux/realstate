@@ -8,93 +8,93 @@
 @endphp
 @include('captacion::estilos')
 <div class="cap">
-    @if (filled($on->ghl_resumen))
-        @php($next = $appointments->firstWhere('estado', 'confirmada'))
-        <section class="cap-box">
-            <h3>{{ __('captacion.ficha.resumen') }}</h3>
-            @if ($next)<p><strong>{{ $day($next->empieza_en) }} · {{ __('captacion.modalidades.'.$next->modalidad) }}</strong></p>@endif
-            <p>{{ $on->person() ?: __('captacion.ficha.sin_nombre') }}@if ($lead?->url) · <a href="{{ $lead->url }}" target="_blank" rel="noopener noreferrer">{{ __('captacion.ficha.ver_anuncio') }}</a>@endif</p>
-            <p style="white-space: pre-line">{{ $on->sheet() }}</p>
-            <p style="white-space: pre-line">{{ $on->ghl_resumen }}</p>
-            <p class="cap-soft">{{ __('captacion.ficha.resumen_ayuda') }}</p>
-        </section>
-    @endif
-    <div class="cap-two">
-        <section class="cap-box">
-            <h3>{{ __('captacion.ficha.oportunidad') }}</h3>
-            <dl class="cap-dl">
-                <div><dt>{{ $c('estado') }}</dt><dd><strong>{{ __('captacion.estados.'.$on->estado) }}</strong> @if ($on->prueba)<span class="cap-tag">{{ __('captacion.embudo.de_prueba') }}</span>@endif<br><small>{{ Event::why($on->motivo) }} · {{ $day($on->estado_en) }}</small></dd></div>
-                <div><dt>{{ $c('perfil') }}</dt><dd>{{ $on->perfil ? __('captacion.perfiles.'.$on->perfil) : '—' }}@if (count($on->perfiles ?? []) > 1)<br><small>{{ __('captacion.ficha.tambien') }} {{ collect($on->perfiles)->reject(fn ($p) => $p === $on->perfil)->map(fn ($p) => __('captacion.perfiles.'.$p))->implode(', ') }}</small>@endif</dd></div>
-                @if ($on->analisis['interes'] ?? null)<div><dt>{{ $c('interes') }}</dt><dd>{{ __('captacion.intereses.'.$on->analisis['interes']) }}</dd></div>@endif
-                <div><dt>{{ $c('responsable') }}</dt><dd>{{ $on->responsable?->name ?? '—' }}</dd></div>
-                <div><dt>{{ $c('servicio') }}</dt><dd>{{ $on->servicio?->nombre ?? '—' }}</dd></div>
-                <div><dt>{{ $c('campana') }}</dt><dd>{{ $on->campaign?->nombre ?? '—' }}</dd></div>
-                <div><dt>{{ __('captacion.ficha.origen') }}</dt><dd>{{ __('captacion.ficha.origenes.'.$on->origen) }}</dd></div>
-                @if ($on->honorarios !== null)<div><dt>{{ $c('honorarios') }}</dt><dd>{{ $euros($on->honorarios) }}</dd></div>@endif
-                @if ($on->analisis['demandas'] ?? null)<div><dt>{{ __('captacion.ficha.demandas') }}</dt><dd>{{ implode(', ', $on->analisis['demandas']) }}</dd></div>@endif
-            </dl>
-            @if (filled($on->nota))<p style="white-space: pre-wrap; margin: .75rem 0 0"><strong>{{ $c('nota') }}:</strong> {{ $on->nota }}</p>@endif
-        </section>
-
-        <section class="cap-box">
-            <h3>{{ __('captacion.ficha.permiso') }}</h3>
-            <p><span class="cap-dot cap-dot--{{ $refusal === null ? 'si' : 'mal' }}">{{ $refusal === null ? __('captacion.ficha.se_puede') : Event::why($refusal) }}</span></p>
-            @if ($on->permiso_en !== null)
-                <dl class="cap-dl">
-                    <div><dt>{{ __('captacion.permiso.origen') }}</dt><dd>{{ __('captacion.motivos.permiso_'.$on->permiso_origen) }}</dd></div>
-                    <div><dt>{{ __('captacion.permiso.apuntado') }}</dt><dd>{{ $on->permisoPor?->name ?? '—' }} · {{ $day($on->permiso_en) }}</dd></div>
-                    <div><dt>{{ __('captacion.permiso.caduca') }}</dt><dd>{{ $on->permiso_caduca?->format('d/m/Y') ?? __('captacion.permiso.sin_caducidad') }}</dd></div>
-                    <div><dt>{{ __('captacion.permiso.prueba') }}</dt><dd>{{ $on->permiso_prueba }}</dd></div>
-                </dl>
-            @else
-                <p class="cap-soft">{{ __('captacion.permiso.ayuda') }}</p>
-            @endif
-        </section>
-    </div>
-
-    <section class="cap-box">
-        <h3>{{ __('captacion.ficha.anuncio') }}</h3>
-        @if ($lead === null && $on->phone() === null)
-            <p class="cap-soft">{{ __('captacion.ficha.sin_datos') }}</p>
-        @else
-            <dl class="cap-dl">
-                <div><dt>{{ $c('nombre') }}</dt><dd>{{ $on->person() ?: '—' }}</dd></div>
-                <div><dt>{{ $c('telefono') }}</dt><dd>@if ($on->phone())<a href="tel:{{ $on->phone() }}">{{ $on->phone() }}</a>@else — @endif</dd></div>
-                <div><dt>{{ $c('municipio') }}</dt><dd>{{ $on->town() ?? '—' }}</dd></div>
-                @if ($lead !== null)
-                    <div><dt>{{ __('captacion.ficha.precio') }}</dt><dd>{{ $euros($lead->precio) }}@if ($lead->precio_antes) <small>({{ __('captacion.ficha.antes') }} {{ $euros($lead->precio_antes) }})</small>@endif</dd></div>
-                    <div><dt>{{ __('captacion.ficha.medidas') }}</dt><dd>{{ implode(' · ', array_filter([$lead->superficie ? number_format($lead->superficie, 0, ',', '.').' m²' : null, $lead->dormitorios ? trans_choice('captacion.ficha.dormitorios', $lead->dormitorios, ['n' => $lead->dormitorios]) : null])) ?: '—' }}</dd></div>
-                    <div><dt>{{ __('captacion.ficha.visto') }}</dt><dd>{{ $lead->visto_en?->format('d/m/Y') ?? '—' }}</dd></div>
-                    <div><dt>{{ __('captacion.ficha.fuente') }}</dt><dd>@if ($lead->url)<a href="{{ $lead->url }}" target="_blank" rel="noopener noreferrer">{{ \App\Casafari\Models\Lead::portalName($lead->portal) ?? __('captacion.ficha.ver_anuncio') }}</a>@else — @endif</dd></div>
-                @endif
-            </dl>
-        @endif
-    </section>
-
     <div class="cap-two cap-two--wide">
-        <section class="cap-box">
-            <h3>{{ __('captacion.ficha.conversacion') }}</h3>
-            @if ($messages->isEmpty())
-                <p class="cap-soft">{{ __('captacion.ficha.sin_mensajes') }}</p>
-            @else
-                <ul class="cap-list">
-                    @foreach ($messages as $message)
-                        <li>
-                            @if (filled($message->cuerpo))<div class="cap-msg @if ($message->direccion === 'out') cap-msg--out @endif">{{ $message->cuerpo }}</div>@endif
-                            <small>{{ __('captacion.envios.'.$message->estado) }} · {{ __('captacion.etapas.'.$message->etapa) }}@if ($message->text) v{{ $message->text->version }}@endif · {{ $day($message->enviado_en ?? $message->enviar_en) }}@if ($message->motivo) · {{ Event::why($message->motivo) }}@endif</small>
-                        </li>
-                    @endforeach
-                </ul>
+        <div class="cap-pila">
+            @if (filled($on->ghl_resumen))
+                @php($next = $appointments->firstWhere('estado', 'confirmada'))
+                <section class="cap-box">
+                    <h3>{{ __('captacion.ficha.resumen') }}</h3>
+                    @if ($next)<p><strong>{{ $day($next->empieza_en) }} · {{ __('captacion.modalidades.'.$next->modalidad) }}</strong></p>@endif
+                    <p>{{ $on->person() ?: __('captacion.ficha.sin_nombre') }}@if ($lead?->url) · <a href="{{ $lead->url }}" target="_blank" rel="noopener noreferrer">{{ __('captacion.ficha.ver_anuncio') }}</a>@endif</p>
+                    <p style="white-space: pre-line">{{ $on->sheet() }}</p>
+                    <p style="white-space: pre-line">{{ $on->ghl_resumen }}</p>
+                    <p class="cap-soft">{{ __('captacion.ficha.resumen_ayuda') }}</p>
+                </section>
             @endif
-        </section>
-        <section class="cap-box">
-            <h3>{{ __('captacion.embudo.citas') }}</h3>
-            @include('captacion::citas')
-        </section>
+            <section class="cap-box">
+                <h3>{{ __('captacion.ficha.conversacion') }}</h3>
+                @if ($messages->isEmpty())
+                    <p class="cap-soft">{{ __('captacion.ficha.sin_mensajes') }}</p>
+                @else
+                    <ul class="cap-list cap-scroll--alto" tabindex="0" aria-label="{{ __('captacion.ficha.conversacion') }}">
+                        @foreach ($messages as $message)
+                            <li>
+                                @if (filled($message->cuerpo))<div class="cap-msg @if ($message->direccion === 'out') cap-msg--out @endif">{{ $message->cuerpo }}</div>@endif
+                                <small>{{ __('captacion.envios.'.$message->estado) }} · {{ __('captacion.etapas.'.$message->etapa) }}@if ($message->text) v{{ $message->text->version }}@endif · {{ $day($message->enviado_en ?? $message->enviar_en) }}@if ($message->motivo) · {{ Event::why($message->motivo) }}@endif</small>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </section>
+            @if ($appointments->isNotEmpty())
+                <section class="cap-box">
+                    <h3>{{ __('captacion.embudo.citas') }}</h3>
+                    @include('captacion::citas')
+                </section>
+            @endif
+            <details class="cap-box">
+                <summary style="cursor: pointer; font-weight: 600">{{ __('captacion.resumen.actividad') }} ({{ $events->count() }})</summary>
+                <div class="cap-scroll--alto" style="margin-top: .6rem" tabindex="0" role="region" aria-label="{{ __('captacion.resumen.actividad') }}">@include('captacion::actividad')</div>
+            </details>
+        </div>
+        <div class="cap-pila">
+            <section class="cap-box">
+                <h3>{{ __('captacion.ficha.anuncio') }}</h3>
+                @if ($lead === null && $on->phone() === null)
+                    <p class="cap-soft">{{ __('captacion.ficha.sin_datos') }}</p>
+                @else
+                    <dl class="cap-dl">
+                        <div><dt>{{ $c('nombre') }}</dt><dd>{{ $on->person() ?: '—' }}</dd></div>
+                        <div><dt>{{ $c('telefono') }}</dt><dd>@if ($on->phone())<a href="tel:{{ $on->phone() }}">{{ $on->phone() }}</a>@else — @endif</dd></div>
+                        <div><dt>{{ $c('municipio') }}</dt><dd>{{ $on->town() ?? '—' }}</dd></div>
+                        @if ($lead !== null)
+                            <div><dt>{{ __('captacion.ficha.precio') }}</dt><dd>{{ $euros($lead->precio) }}@if ($lead->precio_antes) <small>({{ __('captacion.ficha.antes') }} {{ $euros($lead->precio_antes) }})</small>@endif</dd></div>
+                            <div><dt>{{ __('captacion.ficha.medidas') }}</dt><dd>{{ implode(' · ', array_filter([$lead->superficie ? number_format($lead->superficie, 0, ',', '.').' m²' : null, $lead->dormitorios ? trans_choice('captacion.ficha.dormitorios', $lead->dormitorios, ['n' => $lead->dormitorios]) : null])) ?: '—' }}</dd></div>
+                            <div><dt>{{ __('captacion.ficha.visto') }}</dt><dd>{{ $lead->visto_en?->format('d/m/Y') ?? '—' }}</dd></div>
+                            <div><dt>{{ __('captacion.ficha.fuente') }}</dt><dd>@if ($lead->url)<a href="{{ $lead->url }}" target="_blank" rel="noopener noreferrer">{{ \App\Casafari\Models\Lead::portalName($lead->portal) ?? __('captacion.ficha.ver_anuncio') }}</a>@else — @endif</dd></div>
+                        @endif
+                    </dl>
+                @endif
+            </section>
+            <section class="cap-box">
+                <h3>{{ __('captacion.ficha.oportunidad') }}</h3>
+                <dl class="cap-dl">
+                    <div><dt>{{ $c('estado') }}</dt><dd><strong>{{ __('captacion.estados.'.$on->estado) }}</strong> @if ($on->prueba)<span class="cap-tag">{{ __('captacion.embudo.de_prueba') }}</span>@endif<br><small>{{ Event::why($on->motivo) }} · {{ $day($on->estado_en) }}</small></dd></div>
+                    <div><dt>{{ $c('perfil') }}</dt><dd>{{ $on->perfil ? __('captacion.perfiles.'.$on->perfil) : '—' }}@if (count($on->perfiles ?? []) > 1)<br><small>{{ __('captacion.ficha.tambien') }} {{ collect($on->perfiles)->reject(fn ($p) => $p === $on->perfil)->map(fn ($p) => __('captacion.perfiles.'.$p))->implode(', ') }}</small>@endif</dd></div>
+                    @if ($on->analisis['interes'] ?? null)<div><dt>{{ $c('interes') }}</dt><dd>{{ __('captacion.intereses.'.$on->analisis['interes']) }}</dd></div>@endif
+                    <div><dt>{{ $c('responsable') }}</dt><dd>{{ $on->responsable?->name ?? '—' }}</dd></div>
+                    <div><dt>{{ $c('servicio') }}</dt><dd>{{ $on->servicio?->nombre ?? '—' }}</dd></div>
+                    <div><dt>{{ $c('campana') }}</dt><dd>{{ $on->campaign?->nombre ?? '—' }}</dd></div>
+                    <div><dt>{{ __('captacion.ficha.origen') }}</dt><dd>{{ __('captacion.ficha.origenes.'.$on->origen) }}</dd></div>
+                    @if ($on->honorarios !== null)<div><dt>{{ $c('honorarios') }}</dt><dd>{{ $euros($on->honorarios) }}</dd></div>@endif
+                    @if ($on->analisis['demandas'] ?? null)<div><dt>{{ __('captacion.ficha.demandas') }}</dt><dd>{{ implode(', ', $on->analisis['demandas']) }}</dd></div>@endif
+                </dl>
+                @if (filled($on->nota))<p style="white-space: pre-wrap; margin: .75rem 0 0"><strong>{{ $c('nota') }}:</strong> {{ $on->nota }}</p>@endif
+            </section>
+            <section class="cap-box">
+                <h3>{{ __('captacion.ficha.permiso') }}</h3>
+                <p><span class="cap-dot cap-dot--{{ $refusal === null ? 'si' : 'mal' }}">{{ $refusal === null ? __('captacion.ficha.se_puede') : Event::why($refusal) }}</span></p>
+                @if ($on->permiso_en !== null)
+                    <dl class="cap-dl">
+                        <div><dt>{{ __('captacion.permiso.origen') }}</dt><dd>{{ __('captacion.motivos.permiso_'.$on->permiso_origen) }}</dd></div>
+                        <div><dt>{{ __('captacion.permiso.apuntado') }}</dt><dd>{{ $on->permisoPor?->name ?? '—' }} · {{ $day($on->permiso_en) }}</dd></div>
+                        <div><dt>{{ __('captacion.permiso.caduca') }}</dt><dd>{{ $on->permiso_caduca?->format('d/m/Y') ?? __('captacion.permiso.sin_caducidad') }}</dd></div>
+                        <div><dt>{{ __('captacion.permiso.prueba') }}</dt><dd>{{ $on->permiso_prueba }}</dd></div>
+                    </dl>
+                @else
+                    <p class="cap-soft">{{ __('captacion.permiso.ayuda') }}</p>
+                @endif
+            </section>
+        </div>
     </div>
-
-    <section class="cap-box">
-        <h3>{{ __('captacion.resumen.actividad') }}</h3>
-        @include('captacion::actividad')
-    </section>
 </div>

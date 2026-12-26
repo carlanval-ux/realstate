@@ -6,13 +6,15 @@ namespace App\Filament\Capture;
 
 use App\Capture\CaptureAccess;
 use App\Capture\Ghl;
-use App\Capture\Models\Text;
+use App\Capture\Models\Text as CaptureText;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Html;
-use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -48,12 +50,10 @@ final class AgentPage extends Page
         $t = fn (string $key): string => __('captacion.agente.'.$key);
 
         return $schema->statePath('data')->disabled(self::locked())->components([
-            Section::make($t('textos'))->description($t('textos_ayuda'))->schema([
-                Textarea::make('ia_instrucciones')->label($t('instrucciones'))->rows(14)->maxLength(12000),
-                Textarea::make('ia_conocimiento')->label($t('conocimiento'))->helperText($t('conocimiento_ayuda'))->rows(10)->maxLength(20000),
-            ]),
-            Section::make($t('aislamiento'))->description($t('aislamiento_ayuda'))->schema([
-                Textarea::make('ia_aislamiento')->label($t('prueba'))->helperText($t('prueba_ayuda'))->rows(4)->minLength(20)->maxLength(2000),
+            Tabs::make($t('textos'))->tabs([
+                Tab::make($t('instrucciones'))->icon('heroicon-m-chat-bubble-left-right')->schema([Text::make($t('textos_ayuda')), Textarea::make('ia_instrucciones')->label($t('instrucciones'))->hiddenLabel()->rows(16)->maxLength(12000)]),
+                Tab::make($t('conocimiento'))->icon('heroicon-m-book-open')->schema([Textarea::make('ia_conocimiento')->label($t('conocimiento'))->hiddenLabel()->helperText($t('conocimiento_ayuda'))->rows(16)->maxLength(20000)]),
+                Tab::make($t('prueba'))->icon('heroicon-m-shield-check')->schema([Text::make($t('aislamiento_ayuda')), Textarea::make('ia_aislamiento')->label($t('aislamiento'))->helperText($t('prueba_ayuda'))->rows(5)->minLength(20)->maxLength(2000)]),
             ]),
         ]);
     }
@@ -61,7 +61,7 @@ final class AgentPage extends Page
     public function content(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make(__('captacion.agente.estado'))->schema([Html::make(fn (): View => view('captacion::agente', ['steps' => self::steps()]))]),
+            Html::make(fn (): View => view('captacion::agente', ['steps' => self::steps()])),
             self::formBox(),
         ]);
     }
@@ -96,7 +96,7 @@ final class AgentPage extends Page
     {
         $settings = self::settings();
         $parts = ['# '.__('captacion.agente.instrucciones'), (string) $settings->get('ia_instrucciones'), '# '.__('captacion.agente.conocimiento'), (string) $settings->get('ia_conocimiento')];
-        foreach (Text::query()->where('team_id', self::team())->where('etapa', 'objecion')->where('estado', 'aprobado')->orderBy('objecion')->get() as $text) {
+        foreach (CaptureText::query()->where('team_id', self::team())->where('etapa', 'objecion')->where('estado', 'aprobado')->orderBy('objecion')->get() as $text) {
             $parts[] = '## «'.$text->objecion."»\n\n".$text->cuerpo;
         }
 

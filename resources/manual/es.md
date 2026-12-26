@@ -899,6 +899,7 @@ y **portal**: púlsalo para abrir el anuncio. Si pone **Localidad sin confirmar*
 
 * **Filtrar y ordenar**: por venta o alquiler, precio, localidad, fecha de publicación y estado, entre otros.
 * **Apuntar llamada**: guarda el resultado y, si quieres, el día en que hay que volver a llamar.
+* **Gráficas**: la segunda pestaña enseña cuántos se han publicado, llamado o captado en el periodo que elijas, y por localidad y portal.
 * **En masivo**: marca varios y pulsa **Descartar los marcados** o **Asignar**.
 * **No volver a llamar**: si te lo piden, borra sus datos de todos sus anuncios. No se puede deshacer.
 
@@ -979,7 +980,8 @@ nuevos. Crear una cuesta 1,00 € y cada aviso, 0,04 €; al llegar a su tope de
 
 ### CASAFARI: consumo
 
-Lo gastado hoy, esta semana y este mes, los tokens que quedan y la lista de todos los gastos, con quién lanzó cada uno. En
+Arriba, lo gastado hoy, esta semana y este mes, y los tokens que quedan. Debajo, cuatro pestañas: **Evolución**, con la gráfica del periodo
+que elijas; **Todos los gastos**, con quién lanzó cada uno; **Precios y plan**, y **Claude**. En
 **Configurar avisos y tope** se decide a partir de qué gasto avisa y con cuál deja de consultar.
 
 ## Captación automatizada
@@ -1013,7 +1015,11 @@ Si es el propietario quien escribe primero al número de captación, el permiso 
 | Firma el encargo de venta en el panel | **Inmueble captado** |
 | Dice que no, o no hay novedades en el plazo | **Perdido** |
 
-Si no se presenta a la cita, márcalo en su ficha: a las 24 horas se da por hecha. **Cambiar estado** sirve para corregir y
+El **Embudo** tiene cinco tarjetas, una por fase: pulsa una para ver solo sus propietarios, y otra vez para verlos todos. En **Resumen**, cada
+tarjeta abre debajo su lista.
+
+Después de cada cita, apunta en la ficha si se hizo. Si a las 24 horas nadie ha dicho nada, el embudo avanza y te avisa el panel, pero no
+cuenta como asistencia hasta que lo confirmes. **Cambiar estado** sirve para corregir y
 siempre pide el motivo. Quien está **Perdido** y vuelve a escribir, vuelve a **Conversación**. Los honorarios de un
 inmueble captado se apuntan en **Más › Servicio y nota**.
 
@@ -1068,7 +1074,8 @@ De los honorarios, el agente solo dice el porcentaje que figure en sus instrucci
 
 ### Estadísticas
 
-La cifra principal es **Citas concertadas**. Debajo salen las tasas de respuesta, cualificación, citas y asistencia, y lo que cuesta cada cita
+Arriba eliges el periodo: **7 días**, **Un mes**, **Tres meses**, **Un año** o **Elegir fechas**. Pulsa una tarjeta y la gráfica enseña cómo ha
+ido; la línea discontinua es el periodo anterior. **Ver los números** abre la misma información en una tabla. Debajo salen las tasas de respuesta, cualificación, citas y asistencia, y lo que cuesta cada cita
 realizada. Las tablas comparan por perfil, zona, campaña, primer mensaje y persona, para ver qué funciona mejor.
 
 ## Correo entrante

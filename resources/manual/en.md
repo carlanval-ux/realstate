@@ -576,6 +576,7 @@ Owners who advertise their property themselves, so that you can call them: price
 
 * **Filter and sort**: by sale or rent, price, town, publication date and status, among others.
 * **Log a call**: keeps the outcome and, if you want, the day to call again.
+* **Charts**: the second tab shows how many were published, called or won in the time you choose, and by town and portal.
 * **Several at once**: tick them and press **Discard the ticked ones** or **Assign**.
 * **Do not call again**: if they ask for it, deletes their data from all their listings. It cannot be undone.
 
@@ -625,7 +626,8 @@ stops when it reaches its monthly limit.
 
 ### CASAFARI: spending
 
-What was spent today, this week and this month, the tokens left and the list of every charge, with who ran it. In **Set
+At the top, what was spent today, this week and this month, and the tokens left. Below, four tabs: how it has gone over the time you choose,
+every charge with who ran it, prices and plan, and Claude. In **Set
 warnings and limit** you decide when it warns you and when it stops querying.
 
 ## Automated capture
@@ -659,7 +661,11 @@ If the owner is the one who writes first to the capture number, the permission i
 | They sign the sale mandate in the panel | **Mandate won** |
 | They say no, or there is no news within the time limit | **Lost** |
 
-If they do not turn up, mark it in their file: after 24 hours the appointment is taken as held. **Change status** is there to
+The **Funnel** has five cards, one per stage: press one to see only its owners, and again to see them all. In **Summary**, each card opens its
+list below.
+
+After each appointment, note in the file whether it took place. If nobody has said anything after 24 hours, the funnel moves on and the panel
+tells you, but it does not count as attended until you confirm it. **Change status** is there to
 put something right and always asks for the reason. Whoever is **Lost** and writes again goes back to **Conversation**.
 The fees of a home you have won go in **More › Service and note**.
 
@@ -713,7 +719,8 @@ About fees, the agent only says the percentage written in its instructions. The 
 
 ### Statistics
 
-The main figure is **Appointments booked**. Below it are the reply, qualification, appointment and attendance rates, and what each held
+Choose the time at the top: **7 days**, **One month**, **Three months**, **One year** or **Choose dates**. Press a card and the chart shows how
+it has gone; the dashed line is the period before. **See the numbers** opens the same information as a table. Below are the reply, qualification, appointment and attendance rates, and what each held
 appointment costs. The tables compare by profile, area, campaign, first message and person, to see what works best.
 
 ## Client communications

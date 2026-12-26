@@ -55,7 +55,7 @@ final class TeamPage extends Page implements HasTable
         $configure = fn (): bool => self::may(CaptureAccess::CONFIGURE);
         $save = fn (Closer $closer, array $data) => self::attempt(fn () => $closer->fill(self::clean($data))->save(), __('captacion.guardado'));
 
-        return $table
+        return $table->stackedOnMobile()
             ->query(fn (): Builder => Closer::query()->where('team_id', self::team())->with('user')->select('clarto_captacion_closers.*')
                 ->selectSub(Opportunity::query()->selectRaw('count(*)')->whereColumn('responsable_id', 'clarto_captacion_closers.user_id')->whereColumn('team_id', 'clarto_captacion_closers.team_id')->whereIn('estado', ['pendiente_permiso', 'autorizado', 'contactado', 'conversacion', 'cualificado', 'cita', 'cita_cancelada', 'negociacion']), 'carga'))
             ->columns([

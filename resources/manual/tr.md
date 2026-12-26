@@ -576,6 +576,7 @@ belirlenmedi** yazıyorsa panel gün içinde kendiliğinden, ücretsiz olarak bu
 
 * **Filtreleme ve sıralama**: satılık veya kiralık, fiyat, yerleşim, yayın tarihi, durum ve diğerleri.
 * **Aramayı kaydet**: sonucu ve isterseniz yeniden aranacak günü saklar.
+* **Grafikler**: ikinci sekme, seçtiğiniz dönemde kaç ilan yayınlandığını, kaçının arandığını veya portföye alındığını, yerleşim ve portala göre gösterir.
 * **Toplu işlem**: birkaçını işaretleyip **Seçilenleri ele** veya **Ata** düğmesine basın.
 * **Bir daha arama**: kişi isterse tüm ilanlarındaki verilerini siler. Geri alınamaz.
 
@@ -624,7 +625,8 @@ aylık sınırına ulaşınca durur.
 
 ### CASAFARI: tüketim
 
-Bugün, bu hafta ve bu ay harcanan, kalan token'lar ve kimin çalıştırdığıyla birlikte tüm harcamaların listesi. **Uyarı ve
+Üstte bugün, bu hafta ve bu ay harcananlar ile kalan token'lar. Altta dört sekme: seçtiğiniz dönemdeki gidişat, kimin çalıştırdığıyla
+birlikte tüm harcamalar, fiyatlar ve plan, bir de Claude. **Uyarı ve
 sınırları ayarla** bölümünde ne zaman uyaracağına ve ne zaman sorgulamayı durduracağına karar verirsiniz.
 
 ## Otomatik kazanım
@@ -658,7 +660,11 @@ Kazanım numarasına ilk yazan mal sahibiyse izin kendiliğinden kaydedilir.
 | Satış yetki sözleşmesini panelde imzalar | **Portföye alındı** |
 | Hayır der veya sürede gelişme olmaz | **Kaybedildi** |
 
-Randevuya gelmezse kaydında işaretleyin: 24 saat sonra yapılmış sayılır. **Durumu değiştir** düzeltmek içindir ve her zaman
+**Huni** ekranında her aşama için bir kart vardır: yalnızca o aşamadakileri görmek için karta basın, hepsini görmek için yeniden basın.
+**Özet** ekranında her kart altında kendi listesini açar.
+
+Her randevudan sonra yapılıp yapılmadığını kayda yazın. 24 saat içinde kimse bir şey yazmazsa huni ilerler ve panel size haber verir, ama siz
+onaylamadan katılım sayılmaz. **Durumu değiştir** düzeltmek içindir ve her zaman
 nedenini sorar. **Kaybedildi** durumundaki biri yeniden yazarsa **Görüşme** durumuna döner.
 Portföye alınan bir mülkün ücreti **Daha fazla › Hizmet ve not** içinde yazılır.
 
@@ -712,7 +718,8 @@ mal sahibinin adı ve ilan bağlantısıyla birlikte. Kartta **İlgi** düzeyi d
 
 ### İstatistikler
 
-Ana rakam: **Alınan randevular**. Altında yanıt, nitelendirme, randevu ve katılım oranları ile gerçekleşen her randevunun maliyeti yer alır.
+Üstten dönemi seçin: **7 gün**, **Bir ay**, **Üç ay**, **Bir yıl** veya **Tarih seç**. Bir karta basın, grafik nasıl gittiğini gösterir;
+kesikli çizgi önceki dönemdir. **Sayıları gör** aynı bilgiyi tablo olarak açar. Altında yanıt, nitelendirme, randevu ve katılım oranları ile gerçekleşen her randevunun maliyeti yer alır.
 Tablolar neyin daha iyi işlediğini görmek için profile, bölgeye, kampanyaya, ilk mesaja ve kişiye göre karşılaştırır.
 
 ## Müşteri iletişimi

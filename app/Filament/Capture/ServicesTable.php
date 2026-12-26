@@ -52,7 +52,7 @@ final class ServicesTable extends TableWidget
             Notification::make()->success()->title(__('captacion.guardado'))->send();
         };
 
-        return $table
+        return $table->stackedOnMobile()
             ->heading($t('titulo'))->description($t('ayuda'))
             ->query(fn (): Builder => Service::query()->where('team_id', $team)->orderByDesc('activo')->orderBy('nombre'))
             ->columns([

@@ -70,17 +70,17 @@ final class CampaignsPage extends Page implements HasTable
         $names = fn (string $key, array $values): string => collect($values)->map(fn ($v): string => __('captacion.'.$key.'.'.$v))->implode(', ');
         $configure = fn (): bool => self::may(CaptureAccess::CONFIGURE);
 
-        return $table
+        return $table->stackedOnMobile()
             ->query(fn (): Builder => Campaign::query()->where('team_id', self::team())->withCount([
                 'messages as enviados' => fn (Builder $q) => $q->whereIn('estado', Message::SENT)->where('etapa', 'inicial'), 'messages as simulados' => fn (Builder $q) => $q->where('estado', 'simulado'), 'messages as pendientes' => fn (Builder $q) => $q->where('estado', 'pendiente'),
             ]))
             ->columns([
                 TextColumn::make('nombre')->label(__('captacion.campos.nombre'))->weight(FontWeight::Medium)->searchable()->wrap()->description(fn (Campaign $record): string => $names('perfiles', $record->perfiles)),
                 TextColumn::make('estado')->label(__('captacion.campos.estado'))->badge()->formatStateUsing(fn (string $state): string => __('captacion.campanas.estados.'.$state))->color(fn (string $state): string => ['activa' => 'success', 'pausada' => 'warning'][$state] ?? 'gray')->sortable(),
-                TextColumn::make('zonas')->label(__('captacion.campos.zonas'))->state(fn (Campaign $record): string => blank($record->zonas) ? __('captacion.campos.todas') : implode(', ', array_intersect_key(self::areas(), array_flip($record->zonas))))->wrap(),
+                TextColumn::make('zonas')->label(__('captacion.campos.zonas'))->state(fn (Campaign $record): string => blank($record->zonas) ? __('captacion.campos.todas') : implode(', ', array_intersect_key(self::areas(), array_flip($record->zonas))))->wrap()->visibleFrom('xl'),
                 TextColumn::make('horario')->label(__('captacion.campanas.horario'))->state(fn (Campaign $record): string => collect($record->ventanas)->map(fn (array $w): string => $w['desde'].'–'.$w['hasta'])->implode(' · '))
                     ->description(fn (Campaign $record): string => collect($record->dias)->map(fn ($d): string => mb_strtolower(mb_substr(self::weekdays()[(int) $d] ?? '', 0, 3)))->implode(', ')),
-                TextColumn::make('envios')->label(__('captacion.campanas.envios'))->state(fn (Campaign $record): string => __('captacion.campanas.envios_de', ['enviados' => $record->enviados, 'simulados' => $record->simulados, 'pendientes' => $record->pendientes]))->wrap(),
+                TextColumn::make('envios')->label(__('captacion.campanas.envios'))->state(fn (Campaign $record): string => __('captacion.campanas.envios_de', ['enviados' => $record->enviados, 'simulados' => $record->simulados, 'pendientes' => $record->pendientes]))->wrap()->visibleFrom('lg'),
             ])
             ->filters([SelectFilter::make('estado')->label(__('captacion.campos.estado'))->multiple()->options(collect(Campaign::STATES)->mapWithKeys(fn (string $s): array => [$s => __('captacion.campanas.estados.'.$s)])->all())
                 ->query(fn (Builder $query, array $data): Builder => filled($data['values'] ?? null) ? $query->whereIn('estado', $data['values']) : $query->where('estado', '!=', 'archivada'))])->deferFilters(false)

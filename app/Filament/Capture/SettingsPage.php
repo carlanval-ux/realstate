@@ -71,30 +71,30 @@ final class SettingsPage extends Page implements HasTable
             }
         };
 
-        return $schema->statePath('data')->components([
-            Section::make($t('partes'))->description($t('partes_ayuda'))->schema([
+        return $schema->statePath('data')->columns(['default' => 1, 'xl' => 2])->components([
+            Section::make($t('partes'))->description($t('partes_ayuda'))->compact()->columnSpanFull()->columns(['default' => 1, 'md' => 2, 'xl' => 3])->schema([
                 Toggle::make('analisis')->label($t('analisis'))->helperText($t('analisis_ayuda')),
                 Toggle::make('comunicacion')->label($t('comunicacion'))->helperText($t('comunicacion_ayuda')),
                 Toggle::make('ghl')->label($t('ghl'))->helperText($t('ghl_ayuda'))->rule($needs(Ghl::missing(...))),
                 Toggle::make('agenda_ghl')->label($t('agenda_ghl'))->helperText($t('agenda_ghl_ayuda'))->rule($needs(fn (): ?string => $this->data['ghl'] ?? false ? null : 'ghl_apagado')),
                 Toggle::make('ia_ghl')->label($t('ia_ghl'))->helperText($t('ia_ghl_ayuda'))->rule($needs(fn (Settings $s): ?string => ! ($this->data['ghl'] ?? false) ? 'ghl_apagado' : (blank($s->get('ia_aislamiento')) ? 'ia_sin_aislar' : null))),
             ]),
-            Section::make($t('primer_mensaje'))->description($t('primer_mensaje_ayuda'))->schema([
+            Section::make($t('primer_mensaje'))->description($t('primer_mensaje_ayuda'))->compact()->schema([
                 TextInput::make('privacidad_url')->label($t('privacidad_url'))->url()->startsWith(['https://'])->maxLength(300),
                 Textarea::make('pie_inicial')->label($t('pie_inicial'))->helperText($t('pie_inicial_ayuda'))->rows(3)->maxLength(600),
             ]),
-            Section::make($t('citas'))->columns(['default' => 1, 'md' => 3])->schema([
+            Section::make($t('citas'))->compact()->columns(['default' => 1, 'sm' => 2])->schema([
                 TextInput::make('llamada_min')->label($t('llamada_min'))->integer()->minValue(5)->maxValue(120)->suffix('min')->required(),
                 TextInput::make('video_min')->label($t('video_min'))->integer()->minValue(5)->maxValue(120)->suffix('min')->required(),
-                TagsInput::make('recordatorios')->label($t('recordatorios'))->helperText($t('recordatorios_ayuda'))->nestedRecursiveRules(['integer', 'between:1,168']),
+                TagsInput::make('recordatorios')->label($t('recordatorios'))->helperText($t('recordatorios_ayuda'))->nestedRecursiveRules(['integer', 'between:1,168'])->columnSpanFull(),
+                TextInput::make('cita_cierre_h')->label($t('cita_cierre_h'))->helperText($t('cita_cierre_ayuda'))->integer()->minValue(1)->maxValue(168)->suffix('h')->required()->columnSpanFull(),
             ]),
-            Section::make($t('automatico'))->description($t('automatico_ayuda'))->columns(['default' => 1, 'md' => 4])->schema([
-                Toggle::make('ia_respuestas')->label($t('ia_respuestas'))->helperText($t('ia_respuestas_ayuda'))->columnSpanFull(),
-                Grid::make(['default' => 1, 'sm' => 2, 'md' => 4])->statePath('plazos')->columnSpanFull()
+            Section::make($t('automatico'))->description($t('automatico_ayuda'))->compact()->columnSpanFull()->schema([
+                Toggle::make('ia_respuestas')->label($t('ia_respuestas'))->helperText($t('ia_respuestas_ayuda')),
+                Grid::make(['default' => 2, 'md' => 4, '2xl' => 7])->statePath('plazos')->columnSpanFull()
                     ->schema(array_map(fn (string $state): TextInput => TextInput::make($state)->label(__('captacion.estados.'.$state))->integer()->minValue(0)->maxValue(365)->suffix(mb_strtolower(__('captacion.campos.dias')))->required(), array_keys(Settings::DEFAULTS['plazos']))),
-                TextInput::make('cita_cierre_h')->label($t('cita_cierre_h'))->helperText($t('cita_cierre_ayuda'))->integer()->minValue(1)->maxValue(168)->suffix('h')->required()->columnSpan(['md' => 2]),
             ]),
-            Section::make($t('otros'))->columns(['default' => 1, 'md' => 2])->schema([
+            Section::make($t('otros'))->compact()->columnSpanFull()->columns(['default' => 1, 'md' => 2])->schema([
                 TextInput::make('historico_dias')->label($t('historico_dias'))->helperText($t('historico_ayuda'))->integer()->minValue(0)->maxValue(90)->required(),
                 TextInput::make('coste_otros')->label($t('coste_otros'))->helperText($t('coste_otros_ayuda'))->numeric()->minValue(0)->suffix('€')->required(),
             ]),
@@ -169,6 +169,6 @@ final class SettingsPage extends Page implements HasTable
                 TextColumn::make('config_version')->label(__('captacion.campos.version'))->prefix('v'),
             ])
             ->filters([SelectFilter::make('tipo')->label(__('captacion.campos.que'))->multiple()->options($types)])->deferFilters(false)
-            ->defaultSort('id', 'desc')->paginated([25, 50, 100]);
+            ->defaultSort('id', 'desc')->paginated([10, 25, 50, 100])->defaultPaginationPageOption(10)->stackedOnMobile();
     }
 }

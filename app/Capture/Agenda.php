@@ -133,7 +133,7 @@ final class Agenda
         $times = [];
         foreach ((array) $settings->get('recordatorios') as $hours) {
             // Never on a Sunday or at night: the last moment before that is allowed, and not twice at the same one.
-            $when = Clock::last($appointment->empieza_en->copy()->subHours((int) $hours), $on->campaign->dias ?? $settings->get('dias'), $on->campaign->ventanas ?? $settings->get('ventanas'));
+            $when = Clock::last($appointment->empieza_en->copy()->subHours((int) $hours), ...Clock::REMINDERS);
             if ($when !== null && $when->isFuture() && ! in_array($when->getTimestamp(), $times, true)) {
                 $times[] = $when->getTimestamp();
                 self::queue($on, $settings, 'recordatorio', 'rec:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp().':'.(int) $hours, $when);
@@ -148,20 +148,22 @@ final class Agenda
         }
     }
 
-    /** Held, not turned up, or cancelled. */
+    /** Held, not turned up, or cancelled. What was taken for held because nobody said anything can still be put right. */
     public static function close(Appointment $appointment, string $state, string $why, bool $tellGhl = true): void
     {
-        if ($appointment->estado !== 'confirmada' || ! in_array($state, ['realizada', 'no_presentado', 'cancelada', 'reprogramada'], true)) {
+        $guessed = $appointment->guessed();
+        if (($appointment->estado !== 'confirmada' && ! $guessed) || ! in_array($state, ['realizada', 'no_presentado', 'cancelada', 'reprogramada'], true)) {
             return;
         }
         if ($tellGhl && $appointment->ghl_event_id !== null) {
             Ghl::closeAppointment($appointment, $state);
         }
         $on = $appointment->opportunity;
+        $before = $appointment->estado;
         $appointment->forceFill(['estado' => $state, 'motivo' => mb_strimwidth($why, 0, 290, '…')])->save();
         $on->messages()->where('estado', 'pendiente')->whereIn('etapa', ['cita', 'recordatorio'])->update(['estado' => 'cancelado', 'motivo' => 'cita_'.$state]);
-        Event::log($on->team_id, 'cita', $why, $on, 'confirmada', $state);
-        if (in_array($state, ['cancelada', 'no_presentado'], true) && $on->estado === 'cita') {
+        Event::log($on->team_id, 'cita', $why, $on, $before, $state);
+        if (in_array($state, ['cancelada', 'no_presentado'], true) && ($on->estado === 'cita' || ($guessed && $on->estado === 'negociacion'))) {
             Funnel::move($on, 'cita_cancelada', $state === 'cancelada' ? $why : 'no_presentado');
             $settings = Settings::forTeam($on->team_id);
             $next = Clock::next(now(), $settings->get('dias'), $settings->get('ventanas'));
