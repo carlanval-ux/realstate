@@ -1,3 +1,7 @@
+## UI design and review
+
+Before creating, changing, reviewing or auditing any user interface, including in read-only tasks, open and read [DESIGN.md](DESIGN.md) and, if it exists, `DESIGN.local.md`, and apply their project-specific conventions, accessibility criteria and review steps. Do not give a verdict on an interface without having read them in the current session. Report tests and actual browser or device checks separately; state any checks that could not be run.
+
 <!-- lerd:begin -->
 ## Lerd, a local PHP development environment
 
@@ -362,8 +366,3 @@ Read the [product scope](https://github.com/liberusoftware/documentation/blob/ma
 - Run existing tests and the declared asset build for relevant changes; verify allowed, denied and wrong-tenant journeys when modifying protected behavior.
 - Other presentations live in separate project repositories linked from README.md. Keep their independent npm/pub dependencies outside this PHP host unless an explicit adapter requires assets.
 <!-- liberu-presentation:end -->
-
-
-## UI design and review
-
-Before creating, changing, reviewing or auditing any user interface, including in read-only tasks, open and read [DESIGN.md](DESIGN.md) and, if it exists, `DESIGN.local.md`, and apply their project-specific conventions, accessibility criteria and review steps. Do not give a verdict on an interface without having read them in the current session. Report tests and actual browser or device checks separately; state any checks that could not be run.
