@@ -38,7 +38,7 @@ final class Agenda
         $from = now(Clock::TZ)->addHour()->ceilMinutes(15);
         $calendar = self::calendar($settings, $closer, $kind);
         if ($calendar !== null) {
-            return array_values(array_filter(Ghl::freeSlots($calendar, $from, $from->copy()->addDays($days)), fn (Carbon $at): bool => ! $closer->awayOn($at) && ! Clock::holiday($at) && ! self::taken($closer->team_id, $closer->user_id, $at, $minutes)));
+            return array_values(array_filter(Ghl::freeSlots($calendar, $from, $from->copy()->addDays($days), $closer->ghl_user_id), fn (Carbon $at): bool => ! $closer->awayOn($at) && ! Clock::holiday($at) && ! self::taken($closer->team_id, $closer->user_id, $at, $minutes)));
         }
         $slots = [];
         for ($i = 0; $i <= $days; $i++) {
@@ -79,7 +79,7 @@ final class Agenda
             $calendar = self::calendar($settings, $closer, $kind);
             $eventId = null;
             if ($calendar !== null) {
-                if (! array_any(Ghl::freeSlots($calendar, $at->copy()->subHour(), $at->copy()->addDay()), fn (Carbon $free): bool => $free->equalTo($at))) {
+                if (! array_any(Ghl::freeSlots($calendar, $at->copy()->subHour(), $at->copy()->addDay(), $closer->ghl_user_id), fn (Carbon $free): bool => $free->equalTo($at))) {
                     throw new CaptureException('hueco_ocupado');
                 }
                 $eventId = Ghl::book($on, $closer, $calendar, $at, $minutes, $link);
@@ -129,6 +129,9 @@ final class Agenda
         }
         $on->forceFill(['responsable_id' => $on->responsable_id ?? $appointment->user_id, 'ultima_interaccion' => now(), 'seguir_en' => null])->save();
         $on->unsetRelation('responsable');
+        if ($told) {
+            self::carry($on, $appointment->user_id);   // GoHighLevel shares them out in turns: whoever got the call carries the home
+        }
         Sequences::one($on, 'cita', 'cita:'.$appointment->getKey(), now(), $told ? ['email'] : ['whatsapp', 'email']);
         Notices::closer($on, 'cita:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp(), __('captacion.avisos.cita'), self::when($appointment)."\n".$on->sheet().(filled($on->ghl_resumen) ? "\n".$on->ghl_resumen : ''), to: $appointment->user);
         self::remind($appointment, $settings);
@@ -143,6 +146,27 @@ final class Agenda
         }
         Notices::closer($on, 'cita:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp(), __('captacion.avisos.cita_cambiada'), self::when($appointment), to: $appointment->user);
         self::remind($appointment, $settings);
+    }
+
+    /** Given to somebody else in GoHighLevel at the same time: they are told, and the owner's reminders stay as they were. */
+    public static function hand(Appointment $appointment, int $userId): void
+    {
+        $appointment->forceFill(['user_id' => $userId])->save();
+        $appointment->unsetRelation('user');
+        $on = $appointment->opportunity;
+        self::carry($on, $userId);
+        Notices::closer($on, 'cita:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp().':'.$userId, __('captacion.avisos.cita'), self::when($appointment)."\n".$on->sheet().(filled($on->ghl_resumen) ? "\n".$on->ghl_resumen : ''), to: $appointment->user);
+    }
+
+    /** A mandate already under way stays with whoever is preparing it. */
+    private static function carry(Opportunity $on, int $userId): void
+    {
+        if ($on->responsable_id === $userId || $on->estado === 'encargo') {
+            return;
+        }
+        $on->forceFill(['responsable_id' => $userId])->save();
+        $on->unsetRelation('responsable');
+        Event::log($on->team_id, 'asignado', $on->responsable?->name, $on);
     }
 
     /** «12/01/2027 11:00 · Llamada» */

@@ -1090,6 +1090,37 @@ it('gives each result of the call its own way on, said here or in GoHighLevel, a
     ['no_elegible', 'descartado', 'f-descartado', []],
 ])->with(['liberu', 'ghl']);
 
+it('leaves the home with whoever GoHighLevel gives the call to, in turns or by hand', function () {
+    $ghl = fakeGhl();
+    ($this->real)([...CAPTURE_GHL, 'agenda_ghl' => true]);
+    $calendars = ['calendario_llamada' => 'calendarioFicticio', 'calendario_video' => 'videoFicticio'];
+    ($this->closer)($this->sales, [...$calendars, 'ghl_user_id' => 'usuarioUno']);
+    $second = ($this->closer)($this->admin, [...$calendars, 'ghl_user_id' => 'usuarioDos']);
+    $on = ($this->allowed)();
+    Closers::assign($on);
+    Engine::tick();
+    expect($on->refresh()->responsable_id)->toBe($this->sales->id);
+    $now = fn (): array => [Appointment::query()->sole()->user_id, $on->refresh()->responsable_id, $ghl->opportunities[$on->ghl_opportunity_id]['assignedTo']];
+    $told = fn (User $user): int => $user->notifications()->where('data->title', __('captacion.avisos.cita'))->count();
+    $reminders = fn (): int => $on->messages()->where('etapa', 'recordatorio')->where('estado', 'pendiente')->count();
+
+    $ghl->events = [['id' => 'cita-1', 'calendarId' => 'videoFicticio', 'assignedUserId' => 'usuarioDos', 'appoinmentStatus' => 'confirmed', 'startTime' => '2027-01-14 12:00:00', 'address' => 'https://meet.google.com/abc-defg-hij']];
+    Engine::tick();
+    Engine::tick();
+    expect($now())->toBe([$this->admin->id, $this->admin->id, 'usuarioDos'])->and([$told($this->sales), $told($this->admin), $reminders()])->toBe([0, 1, 2])
+        ->and(Appointment::query()->sole()->only(['modalidad', 'enlace']))->toBe(['modalidad' => 'videollamada', 'enlace' => 'https://meet.google.com/abc-defg-hij']);
+
+    // Given to the other by hand, at the same time: told once, and the owner's reminders are still there.
+    $ghl->events[0]['assignedUserId'] = 'usuarioUno';
+    Engine::tick();
+    Engine::tick();
+    expect($now())->toBe([$this->sales->id, $this->sales->id, 'usuarioUno'])->and([$told($this->sales), $told($this->admin), $reminders()])->toBe([1, 1, 2]);
+
+    // The free hours asked for are those of that person, not of anybody in the calendar.
+    Agenda::slots($second, 'llamada');
+    expect(collect($ghl->calls)->last(fn (array $call): bool => str_ends_with($call[1], '/free-slots'))[2]['userId'])->toBe('usuarioDos');
+});
+
 it('tells whoever has the appointment on time, asks what came of it, and takes the hour in GoHighLevel too', function () {
     $ghl = fakeGhl();
     ($this->real)([...CAPTURE_GHL, 'agenda_ghl' => true]);
