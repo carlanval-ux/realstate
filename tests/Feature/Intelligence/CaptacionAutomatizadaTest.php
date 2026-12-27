@@ -1360,6 +1360,24 @@ it('lets its agent talk only once GoHighLevel has, word for word, what the owner
     expect($sheet())->toContain($on->reference(), $twin->reference(), captureSent()[0], 'Sobre la otra casa.')->not->toContain('Escrito a mano.');
 });
 
+it('greets at once whoever writes first, and its agent says nothing until that has gone out', function () {
+    fakeGhl();
+    ($this->real)([...CAPTURE_GHL, 'agenda_ghl' => true, 'ia_ghl' => true, 'ia_aislamiento' => 'Probado']);
+    Text::draft(['team_id' => $this->team->id, 'etapa' => 'entrante', 'cuerpo' => 'Saludo de prueba.'])->approve();
+    ($this->closer)($this->sales, ['calendario_llamada' => 'calendarioFicticio']);
+    Line::query()->update(['status' => 'STOPPED']);
+    ($this->writes)('Hola', '34600000077', 'in-9');
+    $on = Opportunity::query()->where('origen', 'entrante')->sole();
+    expect(captureSent())->toBe([])->and($on->ghl_contact_id)->not->toBeNull()->and($on->ghl_agente)->toBeFalse();
+
+    Line::query()->update(['status' => 'WORKING', 'status_at' => now()]);
+    Engine::tick();
+    expect(captureSent())->toBe(['Saludo de prueba.'])->and($on->refresh()->ghl_agente)->toBeTrue();
+
+    ($this->writes)('Buenas', '34600000078', 'in-10');   // without any round
+    expect(captureSent())->toBe(['Saludo de prueba.', 'Saludo de prueba.']);
+});
+
 it('gives a result to the appointment its card says, and to no other', function () {
     $ghl = fakeGhl();
     ($this->real)(CAPTURE_GHL);
