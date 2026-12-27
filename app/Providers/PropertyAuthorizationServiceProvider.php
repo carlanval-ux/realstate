@@ -84,7 +84,7 @@ class PropertyAuthorizationServiceProvider extends ServiceProvider
             return;
         }
 
-        foreach (Route::getRoutes() as $route) {
+        foreach (Route::getRoutes()->getRoutes() as $route) {
             [$ability, $target] = self::API_ROUTES[str((string) $route->getName())->after('real-estate.')->toString()] ?? [null, null];
 
             if ($ability !== null) {

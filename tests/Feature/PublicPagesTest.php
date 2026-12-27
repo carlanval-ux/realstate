@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Providers\AppServiceProvider;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
 use Liberu\Foundation\Organizations\Models\Team;
@@ -85,4 +86,13 @@ it('links each contact error to its field', function (): void {
         expect($html)->toMatch('/id="contact-'.$field.'"[^>]*aria-invalid="true"[^>]*aria-describedby="contact-'.$field.'-error"/')
             ->toMatch('/id="contact-'.$field.'-error"[^>]*role="alert"/');
     }
+});
+
+it('leaves cached routes as they were stored', function (): void {
+    app()->instance('routes.cached', true);
+    $route = Route::getRoutes()->getByName('property.list')->setAction(['middleware' => [], 'as' => 'property.list', 'uses' => fn () => null]);
+
+    app()->register(AppServiceProvider::class, force: true);
+
+    expect($route->middleware())->toBe([]);
 });

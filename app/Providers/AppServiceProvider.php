@@ -63,7 +63,7 @@ class AppServiceProvider extends ServiceProvider
 
         $names = ['property.list', 'property.search', 'property.compare', 'property.book', 'property.detail'];
 
-        foreach (Route::getRoutes() as $route) {
+        foreach (Route::getRoutes()->getRoutes() as $route) {
             if (in_array($route->getName(), $names, true) && ! in_array('web', $route->middleware(), true)) {
                 $route->middleware('web');
             }

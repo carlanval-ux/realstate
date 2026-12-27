@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Providers\PropertyAuthorizationServiceProvider;
 use Illuminate\Routing\Route as ApiRoute;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -161,4 +162,14 @@ it('does not require permissions to read', function (): void {
     foreach (['properties', "properties/{$property}", 'property-categories', 'property-templates'] as $path) {
         $this->getJson('/api/v1/real-estate/'.$path)->assertOk();
     }
+});
+
+it('leaves cached routes as they were stored', function (): void {
+    app()->instance('routes.cached', true);
+    $route = Route::getRoutes()->getByName('real-estate.properties.store');
+    $middleware = $route->middleware();
+
+    app()->register(PropertyAuthorizationServiceProvider::class, force: true);
+
+    expect($route->middleware())->toBe($middleware);
 });
