@@ -41,6 +41,7 @@ use Illuminate\Support\Facades\Lang;
  * @property ?int $property_id this home, and not another of the same owner
  * @property ?int $intake_id the owner form sent for this home (OwnerIntake)
  * @property ?int $signature_request_id its mandate, and no other (SignatureRequest)
+ * @property ?array<string, mixed> $propuesta the last proposal: its terms, and in «estado» how far it has got (Proposals)
  * @property ?array<string, mixed> $encargo what was agreed on the call
  * @property ?string $encargo_estado one of Mandates::STATES
  * @property ?Carbon $seguir_en the day the owner asked to be called back: until then nothing is closed
@@ -58,7 +59,7 @@ final class Opportunity extends Model
 
     protected function casts(): array
     {
-        return ['nombre' => 'encrypted', 'telefono' => 'encrypted', 'permiso_prueba' => 'encrypted', 'nota' => 'encrypted', 'ghl_resumen' => 'encrypted', 'motivacion' => 'encrypted', 'email' => 'encrypted', 'encargo' => 'encrypted:array', 'encargo_en' => 'datetime', 'seguir_en' => 'datetime', 'ghl_agente_en' => 'datetime', 'perfiles' => 'array', 'analisis' => 'array', 'prueba' => 'boolean', 'revision' => 'boolean', 'ghl_baja_pendiente' => 'boolean', 'ghl_agente' => 'boolean',
+        return ['nombre' => 'encrypted', 'telefono' => 'encrypted', 'permiso_prueba' => 'encrypted', 'nota' => 'encrypted', 'ghl_resumen' => 'encrypted', 'motivacion' => 'encrypted', 'email' => 'encrypted', 'encargo' => 'encrypted:array', 'propuesta' => 'encrypted:array', 'encargo_en' => 'datetime', 'seguir_en' => 'datetime', 'ghl_agente_en' => 'datetime', 'perfiles' => 'array', 'analisis' => 'array', 'prueba' => 'boolean', 'revision' => 'boolean', 'ghl_baja_pendiente' => 'boolean', 'ghl_agente' => 'boolean',
             'honorarios' => 'float', 'estado_en' => 'datetime', 'clasificado_en' => 'datetime', 'permiso_en' => 'datetime', 'ultima_interaccion' => 'datetime', 'permiso_caduca' => 'date', 'borrar_en' => 'date', 'ghl_leido_en' => 'datetime'];
     }
 

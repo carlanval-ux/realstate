@@ -20,7 +20,6 @@ use App\Signing\SigningFailed;
 use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Validator;
 use Liberu\RealEstate\Instructions\Models\Instruction;
 use Liberu\RealEstate\Parties\Models\Party;
 use Liberu\RealEstate\Properties\Models\Property;
@@ -73,11 +72,7 @@ final class Mandates
         if (($refusal = $on->refusal()) !== null) {
             throw new CaptureException($refusal);
         }
-        $service = Service::query()->where('team_id', $on->team_id)->where('activo', true)->find($data['servicio_id']);
-        $valid = Validator::make($data, ['comision' => ['required', 'numeric'], 'meses' => ['required', 'integer'], 'precio' => ['required', 'numeric', 'min:1000', 'max:99999999'], 'email' => ['nullable', 'email']]);
-        if ($service === null || $valid->fails() || ! $service->allows((float) $data['comision'], (int) $data['meses'])) {
-            throw new CaptureException('condiciones_fuera');
-        }
+        [$service, $terms] = Service::agreed($on->team_id, $data);
         $party = filled($data['party_id'] ?? null) ? Party::query()->where('team_id', $on->team_id)->find($data['party_id']) : null;
         $property = $party !== null && filled($data['property_id'] ?? null) ? self::homes($party)->firstWhere('id', (int) $data['property_id']) : null;
         if ((filled($data['party_id'] ?? null) && $party === null) || (filled($data['property_id'] ?? null) && $property === null)) {
@@ -94,8 +89,7 @@ final class Mandates
         $on->forceFill([
             'servicio_id' => $service->getKey(), 'party_id' => $party?->getKey(), 'property_id' => $property?->getKey(), 'intake_id' => null, 'signature_request_id' => null,
             'email' => filled($data['email'] ?? null) ? mb_strtolower(trim((string) $data['email'])) : $on->email,
-            'encargo' => ['servicio' => $service->nombre, 'alcance' => $service->alcance, 'comision' => (float) $data['comision'], 'meses' => (int) $data['meses'], 'precio' => (float) $data['precio'],
-                'exclusiva' => $service->exclusiva, 'prorroga' => $service->prorroga, 'penalizacion' => $service->exclusiva ? $service->penalizacion : null, 'por' => $userId, 'en' => now()->toIso8601String(), ...$kept],
+            'encargo' => [...$terms, 'por' => $userId, 'en' => now()->toIso8601String(), ...$kept],
         ])->save();
         $on->unsetRelation('servicio')->unsetRelation('firma');
         Agenda::accepted($on);

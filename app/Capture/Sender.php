@@ -45,7 +45,7 @@ final class Sender
     private const STATES = [
         'inicial' => ['autorizado'], 'seguimiento' => ['contactado'], 'entrante' => ['contactado', 'conversacion'], 'reagendar' => ['cita_cancelada'],
         'retomar' => ['contactado', 'conversacion', 'cualificado', 'cita_cancelada', 'negociacion'], 'firmado' => ['captado'],
-        'llamada' => ['negociacion'], 'propuesta' => ['negociacion'], 'datos' => ['encargo'], 'firma' => ['encargo'],
+        'llamada' => ['negociacion'], 'propuesta' => ['negociacion'], Proposals::STAGE => ['negociacion', 'cita'], 'datos' => ['encargo'], 'firma' => ['encargo'],
     ];
 
     /** What is asked of the owner after agreeing the mandate, and in which of its states. */
@@ -65,6 +65,7 @@ final class Sender
             $sent += $gone;
             $cold += $isCold ? $gone : 0;
         }
+        Proposals::settle($settings);
 
         return $sent;
     }
@@ -185,7 +186,9 @@ final class Sender
         $stage = $message->etapa;
         $sent = rescue(fn () => Communications::send($message->team_id, null, 'email', (string) $on->email(), (string) $message->cuerpo, [
             'key' => 'captacion:mensaje:'.$message->getKey(), 'source' => 'captacion', 'related' => $on,
-            'subject' => __('captacion.asuntos.'.(Sequences::of($stage) ?? $stage)), 'attachments' => $stage === 'firmado' ? self::signedCopy($on) : [],
+            'subject' => __('captacion.asuntos.'.(Sequences::of($stage) ?? $stage)), 'attachments' => match ($stage) {
+                'firmado' => self::signedCopy($on), Proposals::STAGE => [[$on->reference().'.pdf', Proposals::pdf($on), 'application/pdf']], default => [],
+            },
         ]), report: true);
         $ok = $sent?->status === 'enviado';
         $message->forceFill($ok ? ['estado' => 'enviado', 'enviado_en' => now()] : ['estado' => 'error', 'motivo' => 'envio_fallido'])->save();
@@ -237,6 +240,7 @@ final class Sender
                 Campaigns::queue($settings, $campaign, $on, 'seguimiento', Clock::workingDaysAfter(now(), $campaign->seguimiento_dias, $campaign->dias));
             }
         }
+        Ghl::soon($on);   // its agent has to know what the owner has just read
 
         return true;
     }
@@ -316,7 +320,7 @@ final class Sender
     /** @return array{0: list<int>, 1: list<array{desde: string, hasta: string}>} days and windows */
     private static function hours(Message $message): array
     {
-        if ($message->etapa === 'recordatorio' || $message->etapa === 'firmado' || isset(self::MANDATE[Sequences::of($message->etapa)])) {
+        if (in_array($message->etapa, ['recordatorio', 'firmado', Proposals::STAGE], true) || isset(self::MANDATE[Sequences::of($message->etapa)])) {
             return Clock::REMINDERS;
         }
         $from = $message->campaign ?? Settings::forTeam($message->team_id);

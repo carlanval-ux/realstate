@@ -244,7 +244,7 @@ final class Campaigns
             'perfil' => $on->perfil === null ? null : __('captacion.perfiles.'.$on->perfil),
             'precio_anterior' => $euros($lead?->precio_antes), 'precio_actual' => $euros($lead?->precio), 'servicio' => $on->servicio?->activo ? $on->servicio->nombre : null,
             'enlace_privacidad' => $settings->get('privacidad_url'), 'web_clarto' => $settings->get('web'), 'comercial' => $on->responsable?->name,
-            'enlace_datos' => ($on->encargo['enlace'] ?? null), 'enlace_firma' => Mandates::signLink($on), 'motivacion' => $on->motivacion,
+            'enlace_datos' => ($on->encargo['enlace'] ?? null), 'enlace_firma' => Mandates::signLink($on), 'enlace_propuesta' => Proposals::link($on), 'motivacion' => $on->motivacion,
         ];
     }
 

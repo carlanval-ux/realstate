@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\DB;
 final class Text extends Model
 {
     public const STAGES = ['inicial', 'seguimiento', 'entrante', 'objecion', 'cita', 'recordatorio', 'reagendar', 'retomar',
-        'tras_llamada', 'seguir_1', 'seguir_2', 'seguir_3', 'propuesta_1', 'propuesta_2', 'propuesta_3',
+        'tras_llamada', 'seguir_1', 'seguir_2', 'seguir_3', 'propuesta_envio', 'propuesta_1', 'propuesta_2', 'propuesta_3',
         'datos', 'datos_1', 'datos_2', 'datos_3', 'firma', 'firma_1', 'firma_2', 'firma_3', 'firmado'];
 
     public const VARIANTS = ['B', 'C', 'D'];
@@ -43,7 +43,7 @@ final class Text extends Model
     public const LANGUAGES = ['es', 'ca', 'en', 'fr', 'de'];
 
     public const VARIABLES = ['nombre', 'portal', 'municipio', 'tipo_inmueble', 'el_inmueble', 'inmueble', 'precio_actual', 'precio_anterior', 'dias_publicado', 'fecha_publicacion', 'enlace_anuncio', 'perfil', 'servicio', 'comercial',
-        'modalidad', 'fecha_cita', 'hora_cita', 'enlace_videollamada', 'enlace_datos', 'enlace_firma', 'enlace_privacidad', 'web_clarto', 'motivacion'];
+        'modalidad', 'fecha_cita', 'hora_cita', 'enlace_videollamada', 'enlace_propuesta', 'enlace_datos', 'enlace_firma', 'enlace_privacidad', 'web_clarto', 'motivacion'];
 
     public const KEY = ['team_id', 'campaign_id', 'perfil', 'etapa', 'objecion', 'idioma', 'variante'];
 

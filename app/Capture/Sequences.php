@@ -18,7 +18,7 @@ use Illuminate\Support\Carbon;
 final class Sequences
 {
     /** By e-mail too when there is one: what the owner has asked for or agreed, never promotion. */
-    public const BOTH = ['cita', 'recordatorio', 'datos', 'datos_1', 'datos_2', 'datos_3', 'firma', 'firma_1', 'firma_2', 'firma_3', 'firmado'];
+    public const BOTH = ['cita', 'recordatorio', Proposals::STAGE, 'datos', 'datos_1', 'datos_2', 'datos_3', 'firma', 'firma_1', 'firma_2', 'firma_3', 'firmado'];
 
     /** Which one a stage belongs to. */
     public static function of(string $stage): ?string

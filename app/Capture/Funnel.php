@@ -75,6 +75,13 @@ final class Funnel
      */
     public static function move(Opportunity $on, string $to, string $why, bool $byHand = false): bool
     {
+        // An opt-out is kept whole (the state, the phone blocked, the data gone) or not at all: whoever told it tells it again.
+        return $to === 'baja' ? DB::transaction(fn (): bool => self::change($on, $to, $why, $byHand)) : self::change($on, $to, $why, $byHand);
+    }
+
+    /** @throws CaptureException */
+    private static function change(Opportunity $on, string $to, string $why, bool $byHand): bool
+    {
         $from = null;
         $moved = DB::transaction(function () use ($on, $to, $why, $byHand, &$from): bool {
             $on->setRawAttributes(Opportunity::query()->lockForUpdate()->findOrFail($on->getKey())->getAttributes(), true);
@@ -260,7 +267,7 @@ final class Funnel
         $on->messages()->whereNotNull('cuerpo')->update(['cuerpo' => null]);
         // What went out through «Comunicaciones» about this home: e-mails to the owner and notices to whoever carries it.
         Communication::query()->where('related_type', $on->getMorphClass())->where('related_id', (string) $on->getKey())->delete();
-        $on->forceFill(['lead_id' => null, 'nombre' => null, 'telefono' => null, 'email' => null, 'nota' => null, 'ghl_resumen' => null, 'motivacion' => null, 'encargo' => null, 'seguir_en' => null, 'permiso_prueba' => null, 'permiso_en' => null, 'permiso_origen' => null])->save();
+        $on->forceFill(['lead_id' => null, 'nombre' => null, 'telefono' => null, 'email' => null, 'nota' => null, 'ghl_resumen' => null, 'motivacion' => null, 'encargo' => null, 'propuesta' => null, 'seguir_en' => null, 'permiso_prueba' => null, 'permiso_en' => null, 'permiso_origen' => null])->save();
     }
 
     /**

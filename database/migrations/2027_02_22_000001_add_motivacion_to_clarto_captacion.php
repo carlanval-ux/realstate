@@ -12,13 +12,14 @@ return new class() extends Migration
     {
         Schema::table('clarto_captacion_opportunities', function (Blueprint $table): void {
             $table->text('motivacion')->nullable();
+            $table->text('propuesta')->nullable();
         });
     }
 
     public function down(): void
     {
         Schema::table('clarto_captacion_opportunities', function (Blueprint $table): void {
-            $table->dropColumn('motivacion');
+            $table->dropColumn(['motivacion', 'propuesta']);
         });
     }
 };

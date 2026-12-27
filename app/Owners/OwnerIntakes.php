@@ -334,7 +334,9 @@ final class OwnerIntakes
 
         return collect(self::FIELDS)->mapWithKeys(fn (string $f): array => [$f => str_starts_with($f, 'representative')
             ? $representative($f)
-            : (in_array($f, self::COMPANY_FIELDS, true) ? '«'.__('propietarios.fields.'.$f).'»' : '«'.__('propietarios.formulario.campo.'.$f).'»')])->all();
+            : (in_array($f, self::COMPANY_FIELDS, true) ? '«'.__('propietarios.fields.'.$f).'»' : '«'.__('propietarios.formulario.campo.'.$f).'»')])
+            ->merge(collect(['name' => 'captacion.formulario.nombre', 'tax_id' => 'captacion.formulario.documento', 'email' => 'propietarios.formulario.campo.email', 'phone' => 'propietarios.formulario.campo.phone'])
+                ->mapWithKeys(fn (string $label, string $f): array => ['co_owners.*.'.$f => '«'.__($label).'»']))->all();
     }
 
     /** @param array<string, mixed> $data */
