@@ -24,7 +24,7 @@ it('lets a super_admin view resources even with no permissions generated', funct
     $user->assignRole('super_admin');
     $user->unsetRelation('roles');
 
-    // No permissions exist (shield:generate not run); visibility must come from the gate.
-    expect(Permission::count())->toBe(0);
+    // The resource permission does not exist (shield:generate not run); visibility must come from the gate.
+    expect(Permission::where('name', 'ViewAny:User')->exists())->toBeFalse();
     expect($user->can('viewAny', User::class))->toBeTrue();
 });

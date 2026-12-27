@@ -11,7 +11,7 @@ it('loads every registered admin panel resource index and create page without a 
     $owner->forceFill(['current_team_id' => $team->id])->save();
 
     setPermissionsTeamId($team->id);
-    $owner->assignRole(Role::create(['name' => 'super_admin', 'guard_name' => 'web']));
+    $owner->assignRole(Role::findOrCreate('super_admin', 'web'));
     Gate::before(fn ($user) => $user->hasRole('super_admin') ? true : null);
 
     $this->actingAs($owner);
