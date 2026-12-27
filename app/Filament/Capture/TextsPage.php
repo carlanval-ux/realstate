@@ -8,6 +8,7 @@ use App\Capture\CaptureAccess;
 use App\Capture\Models\Campaign;
 use App\Capture\Models\Text;
 use App\Capture\Profiles;
+use App\Capture\Sequences;
 use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
@@ -55,6 +56,8 @@ final class TextsPage extends Page implements HasTable
                 ->schema([
                     Select::make('etapa')->label(__('captacion.campos.etapa'))->options(collect(Text::STAGES)->mapWithKeys(fn (string $s): array => [$s => __('captacion.etapas.'.$s)])->all())->required()->live()->default('inicial'),
                     TextInput::make('objecion')->label(__('captacion.campos.objecion'))->maxLength(60)->required()->visible(fn (Get $get): bool => $get('etapa') === 'objecion'),
+                    Select::make('objecion')->label(__('captacion.campos.objecion_llamada'))->options(collect(Text::OBJECTIONS)->mapWithKeys(fn (string $one): array => [$one => __('captacion.objeciones.'.$one)])->all())->placeholder(__('captacion.campos.cualquiera'))
+                        ->visible(fn (Get $get): bool => in_array(Sequences::of((string) $get('etapa')), ['llamada', 'propuesta'], true)),
                     Select::make('perfil')->label(__('captacion.campos.perfil'))->options(Profiles::names())->placeholder(__('captacion.campos.cualquiera')),
                     Select::make('campaign_id')->label(__('captacion.campos.campana'))->options(fn (): array => Campaign::query()->where('team_id', self::team())->where('estado', '!=', 'archivada')->pluck('nombre', 'id')->all())->placeholder(__('captacion.mensajes.biblioteca')),
                     Select::make('idioma')->label(__('captacion.campos.idioma'))->options(self::languages())->default('es')->required()->selectablePlaceholder(false),

@@ -77,6 +77,8 @@
                     <div><dt>{{ $c('servicio') }}</dt><dd>{{ $on->servicio?->nombre ?? '—' }}</dd></div>
                     <div><dt>{{ $c('campana') }}</dt><dd>{{ $on->campaign?->nombre ?? '—' }}</dd></div>
                     <div><dt>{{ __('captacion.ficha.origen') }}</dt><dd>{{ __('captacion.ficha.origenes.'.$on->origen) }}</dd></div>
+                    @if ($on->analisis['objecion'] ?? null)<div><dt>{{ $c('objecion_llamada') }}</dt><dd>{{ __('captacion.objeciones.'.$on->analisis['objecion']) }}</dd></div>@endif
+                    @if (filled($on->motivacion))<div><dt>{{ $c('motivacion') }}</dt><dd>{{ $on->motivacion }}</dd></div>@endif
                     @if ($on->seguir_en)<div><dt>{{ $c('seguir_en') }}</dt><dd>{{ $on->seguir_en->copy()->timezone('Europe/Madrid')->format('d/m/Y') }}</dd></div>@endif
                     @if ($on->honorarios !== null)<div><dt>{{ $c('honorarios') }}</dt><dd>{{ $euros($on->honorarios) }}</dd></div>@endif
                     @if ($on->analisis['demandas'] ?? null)<div><dt>{{ __('captacion.ficha.demandas') }}</dt><dd>{{ implode(', ', $on->analisis['demandas']) }}</dd></div>@endif
@@ -96,6 +98,7 @@
                             <div><dt>{{ __('captacion.encargo.meses') }}</dt><dd>{{ $agreed['meses'] }}</dd></div>
                             <div><dt>{{ __('captacion.encargo.precio') }}</dt><dd>{{ $euros($agreed['precio']) }}</dd></div>
                         @endif
+                        @if ($agreed['inicio_inmediato']['en'] ?? null)<div><dt>{{ __('captacion.encargo.inicio_inmediato') }}</dt><dd>{{ __('captacion.encargo.inicio_aceptado', ['fecha' => $day(\Illuminate\Support\Carbon::parse($agreed['inicio_inmediato']['en']))]) }}</dd></div>@endif
                         @if ($left)<div><dt>{{ __('captacion.encargo.falta_firma') }}</dt><dd>{{ $left->name }}</dd></div>@endif
                     </dl>
                     @if ($on->encargo_estado === 'pendiente_datos' && filled($agreed['enlace'] ?? null))

@@ -9,8 +9,10 @@ use App\Capture\Models\Closer;
 use App\Capture\Models\Event;
 use App\Capture\Models\Opportunity;
 use App\Capture\Models\Settings;
+use App\Capture\Models\Text;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 /**
  * Calls and video calls. With GoHighLevel's calendars on, its free hours are the ones offered and it is asked again just
@@ -195,7 +197,7 @@ final class Agenda
         if ($on->estado === 'encargo' || ! in_array($on->estado, Funnel::BUSY, true)) {
             return;
         }
-        $on->forceFill(['ultima_interaccion' => now()])->save();
+        $on->forceFill(['ultima_interaccion' => now()])->remember(['propuesta_pendiente' => null]);
         match ($result) {
             'acepta' => Funnel::move($on, 'encargo', 'resultado_acepta'),
             'propuesta', 'pensarlo', 'seguimiento' => Funnel::move($on, 'negociacion', 'resultado_'.$result),
@@ -212,11 +214,41 @@ final class Agenda
         };
     }
 
-    /** Its reminders ask whether they have seen it: whoever carries it sends it first. */
+    /** Nothing is written about a proposal that has not gone out: whoever carries it sends it and says so (proposalSent). */
     private static function askForProposal(Opportunity $on): void
     {
+        Sequences::stopAll($on, 'otra_secuencia');
+        $on->remember(['propuesta_pendiente' => true]);
+        Notices::closer($on, 'propuesta:'.$on->getKey().':'.$on->estado_en?->getTimestamp(), __('captacion.avisos.preparar_propuesta'), action: 'propuestaEnviada');
+    }
+
+    /**
+     * The proposal is in the owner's hands: only from now on is it followed up.
+     *
+     * @throws CaptureException
+     */
+    public static function proposalSent(Opportunity $on): void
+    {
+        if ($on->estado !== 'negociacion') {
+            throw new CaptureException('cambio_imposible');
+        }
+        $on->forceFill(['ultima_interaccion' => now()])->remember(['propuesta_pendiente' => null]);
+        Event::log($on->team_id, 'encargo', 'propuesta_enviada', $on);
         Sequences::start($on, 'propuesta');
-        Notices::closer($on, 'propuesta:'.$on->getKey().':'.$on->estado_en?->getTimestamp(), __('captacion.avisos.preparar_propuesta'));
+    }
+
+    /** What held the owner back on the call and what moves them, for what is written to them afterwards. Said again, it replaces what it said. */
+    public static function note(Opportunity $on, ?string $objection, ?string $motive): void
+    {
+        $slug = Str::slug((string) $objection, '_');
+        $known = array_find(Text::OBJECTIONS, fn (string $one): bool => in_array($slug, [$one, Str::slug(__('captacion.objeciones.'.$one, locale: 'es'), '_')], true));
+        // It goes into a message as it is: no links, phones or anything the texts use for themselves.
+        $motive = Str::squish((string) preg_replace('/[{}\[\]|]/', '', (string) $motive));
+        $motive = $motive === '' || mb_strlen($motive) > 80 || preg_match('/https?:|www\.|(?:\d[\s.\-]?){9,}/i', $motive) === 1 ? null : $motive;
+        if ($known === null && $motive === null) {
+            return;
+        }
+        $on->forceFill(['motivacion' => $motive ?? $on->motivacion])->remember(['objecion' => $known ?? ($on->analisis['objecion'] ?? null)]);
     }
 
     /** Terms have been agreed with them: whatever call was waiting for its result has it. */

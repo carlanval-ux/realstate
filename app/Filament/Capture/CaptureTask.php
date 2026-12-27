@@ -30,8 +30,7 @@ final class CaptureTask extends TableWidget
     {
         return Opportunity::query()->where('team_id', Filament::getTenant()?->getKey())->where('responsable_id', auth()->id())
             ->where(fn (Builder $q) => $q->whereIn('estado', ['pendiente_permiso', 'conversacion', 'cualificado', 'cita_pendiente', 'cita_cancelada'])
-                // A mandate only waits for us when it is not waiting for the owner.
-                ->orWhere(fn (Builder $q) => $q->where('estado', 'encargo')->where(fn (Builder $q) => $q->whereNull('encargo_estado')->orWhereNotIn('encargo_estado', ['pendiente_datos', 'pendiente_firma', 'firmado']))));
+                ->orWhere(fn (Builder $q) => $q->ourTurn()));
     }
 
     public function table(Table $table): Table

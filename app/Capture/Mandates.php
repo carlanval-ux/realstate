@@ -18,6 +18,7 @@ use App\Signing\SignatureSigner;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
 use Closure;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
@@ -40,6 +41,9 @@ final class Mandates
 
     /** What the document has to say by itself: the penalty is not the same for every service. */
     private const PENALTY_KEY = 'venta_penalizacion_pct';
+
+    /** And that a person (not a company) asked for the work to start at once, with when they did. */
+    private const EARLY_KEY = 'venta_inicio_inmediato';
 
     /**
      * What was agreed on the call. The company sets the limits of each service: outside them nothing is prepared.
@@ -89,16 +93,19 @@ final class Mandates
 
         self::cancelOpen($on);
         self::drop($on);
+        // Of the same owner and the same home, what they have already filled in still counts: who else owns it and that we may start.
+        $kept = $party !== null && $property !== null && $on->party_id === $party->getKey() && $on->property_id === $property->getKey() ? array_intersect_key((array) $on->encargo, ['titulares' => 1, 'inicio_inmediato' => 1]) : [];
         $on->forceFill([
             'servicio_id' => $service->getKey(), 'party_id' => $party?->getKey(), 'property_id' => $property?->getKey(), 'intake_id' => null, 'signature_request_id' => null,
             'email' => filled($data['email'] ?? null) ? mb_strtolower(trim((string) $data['email'])) : $on->email,
-            'encargo' => ['servicio' => $service->nombre, 'comision' => (float) $data['comision'], 'meses' => (int) $data['meses'], 'precio' => (float) $data['precio'],
-                'exclusiva' => $service->exclusiva, 'prorroga' => $service->prorroga, 'penalizacion' => $service->exclusiva ? $service->penalizacion : null, 'por' => $userId, 'en' => now()->toIso8601String()],
+            'encargo' => ['servicio' => $service->nombre, 'alcance' => $service->alcance, 'comision' => (float) $data['comision'], 'meses' => (int) $data['meses'], 'precio' => (float) $data['precio'],
+                'exclusiva' => $service->exclusiva, 'prorroga' => $service->prorroga, 'penalizacion' => $service->exclusiva ? $service->penalizacion : null, 'por' => $userId, 'en' => now()->toIso8601String(), ...$kept],
         ])->save();
         $on->unsetRelation('servicio')->unsetRelation('firma');
         Agenda::accepted($on);
         Funnel::move($on, 'encargo', 'encargo_preparado');
-        if ($party !== null && $property !== null && self::nothingMissing($on, $party, $property)) {
+        // Without a form there is no acceptance of the start: only a company, which does not need it, goes straight to signing.
+        if ($party !== null && $property !== null && (isset($kept['inicio_inmediato']) || self::type($party) === 'juridica') && self::nothingMissing($on, $party, $property)) {
             self::link($on, $party, $property);
             self::send($on, $userId);
         } else {
@@ -106,6 +113,12 @@ final class Mandates
         }
 
         return (string) $on->refresh()->encargo_estado;
+    }
+
+    /** «fisica» or «juridica» */
+    private static function type(Party $party): string
+    {
+        return OwnerProfile::query()->where('party_id', $party->getKey())->value('person_type') ?? 'fisica';
     }
 
     /** That home already has a mandate, signed or on its way, in another opportunity. */
@@ -209,7 +222,9 @@ final class Mandates
         if (! $taken) {
             self::link($on, $party, $property);
         }
-        $on->forceFill(['encargo' => array_diff_key([...(array) $on->encargo, 'titulares' => $intake->answers['co_owners'] ?? []], ['enlace' => 1])])->save();
+        // Its proof stays whole in the form (its words, their hash, when, from where); here, where to find it.
+        $early = $intake->early_start_requested ? ['en' => $intake->withdrawal_informed_at?->toIso8601String(), 'intake_id' => $intake->getKey(), 'sha256' => $intake->consent['early_start']['sha256'] ?? null] : null;
+        $on->forceFill(['encargo' => array_diff_key([...(array) $on->encargo, 'titulares' => $intake->answers['co_owners'] ?? [], 'inicio_inmediato' => $early], ['enlace' => 1])])->save();
         self::state($on, 'datos_recibidos');
         Sequences::stop($on, 'datos', 'datos_recibidos');
         $reference = $property->clartoTerms()->first()?->cadastral_reference;
@@ -270,8 +285,7 @@ final class Mandates
 
     private static function nothingMissing(Opportunity $on, Party $party, Property $property): bool
     {
-        $type = OwnerProfile::query()->where('party_id', $party->getKey())->value('person_type') ?? 'fisica';
-        $template = OwnerIntakes::template($type, OwnerIntakes::SALE_TEMPLATE_KEY);
+        $template = OwnerIntakes::template(self::type($party), OwnerIntakes::SALE_TEMPLATE_KEY);
         if ($template === null || blank($party->email) || blank($party->phone)) {
             return false;
         }
@@ -306,13 +320,21 @@ final class Mandates
         }
         try {
             $party = Party::query()->findOrFail($on->party_id);
-            $type = OwnerProfile::query()->where('party_id', $party->getKey())->value('person_type') ?? 'fisica';
+            $type = self::type($party);
             $template = OwnerIntakes::template($type, OwnerIntakes::SALE_TEMPLATE_KEY) ?? throw new SigningFailed(__('captacion.encargo.sin_plantilla'));
             $keys = collect((array) $template->fields)->pluck('key');
-            if (($on->encargo['penalizacion'] ?? null) !== null && ! $keys->contains(self::PENALTY_KEY)) {
+            if ((($on->encargo['penalizacion'] ?? null) !== null && ! $keys->contains(self::PENALTY_KEY)) || ($type === 'fisica' && ! $keys->contains(self::EARLY_KEY))) {
                 throw new SigningFailed(__('captacion.encargo.plantilla_antigua'));
             }
+            $start = $on->encargo['inicio_inmediato']['en'] ?? null;
+            if ($type === 'fisica' && $start === null) {
+                throw new SigningFailed(__('captacion.encargo.sin_inicio_inmediato'));
+            }
             $more = self::coOwners((array) ($on->encargo['titulares'] ?? []));
+            $more['values'] += ['venta_modalidad' => $on->encargo['servicio'] ?? null, 'venta_modalidad_alcance' => $on->encargo['alcance'] ?? null];   // which service it is, and what it includes
+            if ($start !== null) {
+                $more['values'][self::EARLY_KEY] = Carbon::parse($start)->timezone(Clock::TZ)->format('d/m/Y H:i');
+            }
             if (collect($more['signers'])->keys()->diff(collect((array) $template->roles)->pluck('key'))->isNotEmpty()) {
                 throw new SigningFailed(__('captacion.encargo.sin_sitio_titulares'));
             }

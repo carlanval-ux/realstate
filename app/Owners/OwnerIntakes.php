@@ -419,7 +419,8 @@ final class OwnerIntakes
         $consent = self::consentRecord($intake, $ip, $userAgent, $code, $locale);
         $early = (bool) ($data['early_start'] ?? false);
         if ($early) {   // what they were told of the 14 days and what they asked for, word by word
-            $consent['early_start'] = ['notice' => trans('captacion.formulario.desistimiento', [], $locale), 'checkbox' => trans('captacion.formulario.empezar_ya', [], $locale)];
+            $told = ['notice' => trans('captacion.formulario.desistimiento', [], $locale), 'checkbox' => trans('captacion.formulario.empezar_ya', [], $locale)];
+            $consent['early_start'] = [...$told, 'at' => $consent['at'], 'at_utc' => $consent['at_utc'], 'sha256' => hash('sha256', implode("\n", $told))];
         }
         $profile->forceFill([
             'privacy_consent_at' => now(), 'privacy_consent_version' => OwnerProfile::CONSENT_VERSION, 'consent_source' => 'formulario',

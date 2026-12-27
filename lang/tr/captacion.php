@@ -76,6 +76,7 @@ return [
         'cita_sin_resultado' => 'Randevu geçti, sonucu eksik', 'falta_fecha' => 'Yeniden aranacağı günü belirtin', 'estado_captado' => 'Yetki zaten imzalandı', 'estado_perdido' => 'Fırsat kaybedildi olarak işaretlendi',
         'estado_descartado' => 'Fırsat elendi', 'estado_cita_cancelada' => 'Randevu iptal edildi', 'sin_correo' => 'E-posta adresi yok', 'sin_copia_firmada' => 'İmzalı kopya henüz gelmedi',
         'firma_de_otro_titular' => 'Diğer sahibin imzası eksik: o kişiye haber verildi.', 'agenda_ghl_apagada' => 'Önce GoHighLevel takvimlerindeki randevuları açın: yoksa temsilci dolu saatleri önerir',
+        'supresion_pedida' => 'Verilerinin silinmesini istedi', 'pide_resolver' => 'Yetkiyi sona erdirmek istiyor', 'varios_inmuebles' => 'Birden fazla mülkü var ve hangisi olduğu belli değil: hiçbiri değiştirilmedi', 'propuesta_enviada' => 'Teklif sahibe gönderildi',
     ],
     'campos' => [
         'interes' => 'İlgi',
@@ -86,6 +87,7 @@ return [
         'cuando' => 'Ne zaman', 'que' => 'Ne', 'quien' => 'Kim', 'automatico' => 'Otomatik', 'version' => 'Ayarlar',
         'email' => 'E-posta', 'email_ayuda' => 'Onay, randevu hatırlatmaları ve yetki belgesini göndermek için.', 'telefono_ayuda' => 'İlanda yoktu. Eklenince diğerleri gibi sınıflandırılır.', 'resultado' => 'Ne oldu',
         'seguir_en' => 'Yeniden iletişim tarihi', 'variante' => 'Deneme varyantı', 'elemento' => 'Ana metinden farkı',
+        'objecion_llamada' => 'Onu durduran', 'objecion_llamada_ayuda' => 'Bunun için onaylı bir metin varsa takiplerde o kullanılır. Yoksa genel metin.', 'motivacion' => 'Satma nedeni', 'motivacion_ayuda' => 'Ona söyleyeceğiniz gibi birkaç kelime: «yazdan önce taşınmak». Mesajda aynen yer alabilir. Hassas bir şey yazmayın.',
     ],
     'resumen' => [
         'nada' => 'Burada bir şey yok.', 'ver_todos' => 'Hepsini gör', 'incidencias_nota' => 'Bu hafta', 'actividad_nota' => 'Bugünkü değişiklikler',
@@ -114,6 +116,7 @@ return [
         'revisar' => 'İncele', 'quien' => 'İlanı kim veriyor?', 'es_particular' => 'Bireysel mal sahibi', 'es_profesional' => 'Acente veya profesyonel', 'revisada' => 'İncelendi', 'asignar' => 'Ata', 'asignar_ayuda' => '«Satış ekibi» içinde etkin olanlar listelenir.', 'asignada' => 'Atandı', 'descartar' => 'Ele', 'descartadas' => ':total içinden :n elendi',
         'datos' => 'İletişim, hizmet ve not', 'escribir' => 'Yaz', 'escribir_real' => 'Kazanım numarasından hemen gider.', 'escribir_simulado' => 'Simülasyondayız: kaydedilir ama gitmez.', 'usar_texto' => 'Hazır bir yanıttan başla', 'enviado' => 'Mesaj gönderildi', 'simulado' => 'Simüle edildi: hiçbir şey gitmedi', 'cita' => 'Randevu ver', 'mas' => 'Daha fazla',
         'resultado' => 'Sonucu kaydet', 'encargo' => 'Satış yetkisi hazırla', 'reintentar_encargo' => 'Yetkiyi yeniden gönder',
+        'propuesta_enviada' => 'Teklif gönderildi', 'propuesta_enviada_ayuda' => 'Teklif sahibin eline geçince işaretleyin. Takipler o andan itibaren gider ve yanıt verirse durur.', 'baja_supresion' => 'Verilerinin silinmesini de istiyor', 'baja_supresion_ayuda' => 'Yazılmamasının yanında ekibe haber verilir: bir ay içinde yazılı yanıt verilmelidir.',
     ],
     'citas' => [
         'hueco' => 'Boş saat', 'hueco_ayuda' => 'Madrid saati, önümüzdeki 7 gün.', 'sin_huecos' => 'Boş saat kalmadı', 'enlace' => 'Görüntülü görüşme bağlantısı', 'entrar' => 'Görüntülü görüşmeye katıl', 'se_mueve' => 'Zaten bir randevusu var: yenisiyle değiştirilir.', 'reservada' => 'Randevu verildi', 'ninguna' => 'Randevu yok.',
@@ -134,7 +137,7 @@ return [
         'corchetes' => 'Kapatılmamış çift köşeli ayraç var: [[böyle|ya da böyle]].', 'variante' => 'varyant :v', 'control' => 'Ana metin (kontrol)', 'variante_ayuda' => 'Karşılaştırmak için ana metinle birlikte sahiplere dağıtılır. Her seferinde tek bir şeyi değiştirin.',
         'elementos' => ['economico' => 'Ekonomik argüman', 'valor' => 'Değer önerisi', 'pregunta' => 'Kapanış sorusu', 'longitud' => 'Uzunluk', 'personalizacion' => 'Kişiselleştirme', 'honorarios' => 'Ücretlerin gündeme geldiği an'],
     ],
-    'ejemplo' => ['nombre' => 'Lucía', 'municipio' => 'Sagunto', 'inmueble' => 'Örnek daire', 'precio_anterior' => '150.000 €', 'precio_actual' => '142.000 €', 'servicio' => 'Örnek hizmet', 'enlace_privacidad' => 'https://ejemplo.es/privacidad', 'comercial' => 'Marta', 'fecha_cita' => '12 Ocak 2027 Salı', 'modalidad' => 'telefon görüşmesi', 'hora_cita' => '11:00', 'portal' => 'Örnek portal', 'tipo_inmueble' => 'daire', 'el_inmueble' => 'daire', 'dias_publicado' => '95 gün', 'fecha_publicacion' => '09/10/2026', 'enlace_anuncio' => 'https://ornek.com/ilan', 'perfil' => 'Uzun süredir satılmıyor', 'enlace_videollamada' => 'https://ornek.com/video', 'enlace_datos' => 'https://ornek.com/form', 'enlace_firma' => 'https://ornek.com/imza', 'web_clarto' => 'https://ornek.com'],
+    'ejemplo' => ['nombre' => 'Lucía', 'municipio' => 'Sagunto', 'inmueble' => 'Örnek daire', 'precio_anterior' => '150.000 €', 'precio_actual' => '142.000 €', 'servicio' => 'Örnek hizmet', 'enlace_privacidad' => 'https://ejemplo.es/privacidad', 'comercial' => 'Marta', 'fecha_cita' => '12 Ocak 2027 Salı', 'modalidad' => 'telefon görüşmesi', 'hora_cita' => '11:00', 'portal' => 'Örnek portal', 'tipo_inmueble' => 'daire', 'el_inmueble' => 'daire', 'dias_publicado' => '95 gün', 'fecha_publicacion' => '09/10/2026', 'enlace_anuncio' => 'https://ornek.com/ilan', 'perfil' => 'Uzun süredir satılmıyor', 'enlace_videollamada' => 'https://ornek.com/video', 'enlace_datos' => 'https://ornek.com/form', 'enlace_firma' => 'https://ornek.com/imza', 'web_clarto' => 'https://ornek.com', 'motivacion' => 'yazdan önce taşınmak'],
     'reglas' => [
         'que_es' => ['nuevo' => 'Yayınlanalı birkaç gün oldu.', 'antiguo' => 'Uzun süredir yayında ve hâlâ satışta.', 'bajada' => 'Fiyatı düşürdü.', 'republicado' => 'Aynı gayrimenkul bir süre sonra yeniden yayınlandı.', 'demanda' => 'Onu arayan etkin bir satın alma talebi var: belediye, tür, fiyat, alan ve yatak odası.', 'rechaza_agencias' => 'İlanı acentelerin aramamasını istiyor. Sonradan mal sahibi kendisi bilgi istemedikçe yazılmaz.', 'generico' => 'Diğerlerinden hiçbirine uymuyor ve ölçütleri karşılıyor.'],
         'activo' => 'Kullanımda', 'prioridad' => 'Sıra', 'prioridad_ayuda' => 'Birkaçı uyarsa en küçük numara geçerlidir.', 'umbral' => ['nuevo' => 'En fazla', 'antiguo' => 'En az', 'bajada' => 'En az indirim', 'republicado' => 'Aradan geçen en az'], 'dias' => 'gün', 'precio_min' => 'En düşük fiyat', 'precio_max' => 'En yüksek fiyat', 'servicio' => 'Önerilen hizmet', 'revisar' => 'Her zaman elle incele', 'revisar_ayuda' => 'Devam etmeden önce bir kişi kabul eder.', 'seguimiento' => 'Takipli',
@@ -185,8 +188,8 @@ return [
         'secuencias' => 'Görüşme sonrası takipler', 'secuencias_ayuda' => 'Her mesaja kadar iş günü. 0: hemen. Boş: gönderilmez. Yanıt, imza, randevu değişikliği veya vazgeçme olunca kendiliğinden durur.', 'firma_dias' => 'Yetkiyi imzalama süresi (gün)', 'firma_dias_ayuda' => 'Sonra bağlantının süresi dolar ve yeniden göndermek gerekir.',
         'secuencia' => ['llamada' => 'Düşünmek istiyor', 'propuesta' => 'Teklifi var', 'datos' => 'Bilgileri tamamlaması gerekiyor', 'firma' => 'İmzalaması gerekiyor'],
     ],
-    'avisos' => ['sin_resultado' => 'Randevuda ne olduğunu kaydedin', 'ghl_falla' => 'GoHighLevel yanıt vermiyor: bir fırsat güncellenmiyor', 'cita' => 'Bir kazanım randevunuz var', 'asignada' => 'Bir kazanım fırsatınız var', 'respuesta' => 'Bir mal sahibi yanıt verdi', 'pide_persona' => 'Bir mal sahibi sizinle konuşmak istiyor', 'cita_ambigua' => 'GoHighLevel’da hangi mülke ait olduğu belli olmayan bir randevu var', 'cita_cambiada' => 'Bir portföy randevusunun saati değişti', 'cita_cancelada' => 'Bir portföy randevusu iptal edildi', 'cita_proxima' => 'Portföy randevunuz yaklaşıyor', 'toca_llamar' => 'Bugün bir mülk sahibiyle yeniden iletişim günü', 'preparar_encargo' => 'Bir sahip kabul etti: satış yetkisini hazırlayın', 'preparar_propuesta' => 'Bir sahip teklifinizi bekliyor', 'sin_comercial' => 'Sorumlusu olmayan mülk sahipleri var', 'sin_comercial_n' => ':n fırsat dünden beri bekliyor: ekibin bölgelerini ve kapasitesini kontrol edin.|:n fırsat dünden beri bekliyor: ekibin bölgelerini ve kapasitesini kontrol edin.', 'citas_de_ausente' => ':name yok ve randevuları var', 'citas_de_ausente_n' => ':n randevu taşınmalı veya devredilmeli.|:n randevu taşınmalı veya devredilmeli.', 'sin_whatsapp' => 'Bir sahibin o numarada WhatsApp’ı yok', 'falta_un_titular' => 'Diğer sahibin imzası eksik', 'falta_fecha' => 'Gün belirtmeden takip istediniz', 'firmado' => 'Satış yetkisi imzalandı', 'firmado_tras_baja' => 'Vazgeçen biri yetkisini imzaladı', 'encargo_parado' => 'Bir satış yetkisine bakmanız gerekiyor', 'encargo_rechazado' => 'Bir sahip yetkiyi imzalamadı', 'encargo_caducado' => 'Bir yetkinin imza süresi doldu', 'ganada_sin_firma' => 'GoHighLevel’da kazanıldı görünüyor ama yetki imzalı değil: aşamasına geri döner', 'movimiento_devuelto' => 'GoHighLevel’da «:estado» aşamasına taşındı, bulunduğu yerden mümkün değil: aşamasına geri döner', 'ia_agotada' => 'Yapay zekâ temsilcisi aylık sınırına ulaştı', 'ia_agotada_n' => ':n kez yanıtladı. Gelecek aya kadar bir kişi yanıtlar veya Ayarlar’da sınırı yükseltin.', 'resultado_no_valido' => 'GoHighLevel’da kaydedilen sonuç uygulanamadı', 'volver' => 'Bir sahip daha sonra aranmak istiyor: günü yazın'],
-    'tarea' => ['titulo' => 'Kazanım: sizi bekliyorlar', 'ayuda' => 'İzin istenecek, yanıtlanacak, yeniden randevu verilecek, sonucu kaydedilecek veya yetkisi hazırlanacak sahipler.'],
+    'avisos' => ['sin_resultado' => 'Randevuda ne olduğunu kaydedin', 'ghl_falla' => 'GoHighLevel yanıt vermiyor: bir fırsat güncellenmiyor', 'cita' => 'Bir kazanım randevunuz var', 'asignada' => 'Bir kazanım fırsatınız var', 'respuesta' => 'Bir mal sahibi yanıt verdi', 'pide_persona' => 'Bir mal sahibi sizinle konuşmak istiyor', 'cita_ambigua' => 'GoHighLevel’da hangi mülke ait olduğu belli olmayan bir randevu var: referansını randevu başlığına yazın', 'cita_cambiada' => 'Bir portföy randevusunun saati değişti', 'cita_cancelada' => 'Bir portföy randevusu iptal edildi', 'cita_proxima' => 'Portföy randevunuz yaklaşıyor', 'toca_llamar' => 'Bugün bir mülk sahibiyle yeniden iletişim günü', 'preparar_encargo' => 'Bir sahip kabul etti: satış yetkisini hazırlayın', 'preparar_propuesta' => 'Bir sahip teklifinizi bekliyor', 'sin_comercial' => 'Sorumlusu olmayan mülk sahipleri var', 'sin_comercial_n' => ':n fırsat dünden beri bekliyor: ekibin bölgelerini ve kapasitesini kontrol edin.|:n fırsat dünden beri bekliyor: ekibin bölgelerini ve kapasitesini kontrol edin.', 'citas_de_ausente' => ':name yok ve randevuları var', 'citas_de_ausente_n' => ':n randevu taşınmalı veya devredilmeli.|:n randevu taşınmalı veya devredilmeli.', 'sin_whatsapp' => 'Bir sahibin o numarada WhatsApp’ı yok', 'falta_un_titular' => 'Diğer sahibin imzası eksik', 'falta_fecha' => 'Gün belirtmeden takip istediniz', 'firmado' => 'Satış yetkisi imzalandı', 'firmado_tras_baja' => 'Vazgeçen biri yetkisini imzaladı', 'encargo_parado' => 'Bir satış yetkisine bakmanız gerekiyor', 'encargo_rechazado' => 'Bir sahip yetkiyi imzalamadı', 'encargo_caducado' => 'Bir yetkinin imza süresi doldu', 'ganada_sin_firma' => 'GoHighLevel’da kazanıldı görünüyor ama yetki imzalı değil: aşamasına geri döner', 'movimiento_devuelto' => 'GoHighLevel’da «:estado» aşamasına taşındı, bulunduğu yerden mümkün değil: aşamasına geri döner', 'ia_agotada' => 'Yapay zekâ temsilcisi aylık sınırına ulaştı', 'ia_agotada_n' => ':n kez yanıtladı. Gelecek aya kadar bir kişi yanıtlar veya Ayarlar’da sınırı yükseltin.', 'resultado_no_valido' => 'GoHighLevel’da kaydedilen sonuç uygulanamadı', 'volver' => 'Bir sahip daha sonra aranmak istiyor: günü yazın', 'varios_inmuebles' => 'Birden fazla mülkü olan bir sahip bir şey söyledi, hangisi olduğu belli değil: doğru olana kaydedin', 'propuesta_espera' => 'Bir teklif hâlâ gönderilmedi: gönderip işaretleyin', 'encargo_espera' => 'Bir satış yetkisi hâlâ sizi bekliyor', 'pide_resolver' => 'Bir sahip yetkisini sona erdirmek istiyor: arayın. Hiçbir şey iptal edilmedi', 'supresion' => 'Biri verilerinin silinmesini istiyor: bir ay içinde yazılı yanıt verin', 'supresion_sin_contrato' => 'Yetkisi yok. Kazanım verileri silindi: başka bir dosyada olup olmadığını kontrol edin', 'supresion_con_contrato' => 'İmzalı veya süren bir yetkisi var: belgeleri saklanır. Yanıtta belirtin'],
+    'tarea' => ['titulo' => 'Kazanım: sizi bekliyorlar', 'ayuda' => 'İzin istenecek, yanıtlanacak, yeniden randevu verilecek, sonucu kaydedilecek, teklifi gönderilecek veya yetkisi hazırlanacak sahipler.'],
     'resultados' => [
         'no_asiste' => 'Katılmadı',
         'acepta' => 'Katıldı ve yetkiyi almayı kabul etti',
@@ -200,7 +203,7 @@ return [
         'sin_cita' => 'Bu görüşme ajandada yoktu.',
         'no_asiste' => 'Başka bir randevu önerilir.',
         'acepta' => 'Sonraki adım: «Satış yetkisi hazırla».',
-        'propuesta' => 'Teklifi gönderin: hatırlatmalar sonra kendiliğinden gider.',
+        'propuesta' => 'Gönderin ve «Teklif gönderildi» olarak işaretleyin: o zamana kadar takip gitmez.',
         'pensarlo' => 'Şimdi yazılır ve planlanan takipler yapılır.',
         'seguimiento' => 'O güne kadar yazılmaz. Gün gelince size haber verilir.',
         'no_interesado' => 'Fırsat kaybedildi olarak kapatılır.',
@@ -230,12 +233,13 @@ return [
         'catastro_repetido' => 'Bu kadastro numarası paneldeki başka bir mülkte var: imzaya göndermeden önce kontrol edin.',
         'simulado' => 'Simülasyonda: yetki hazır, ancak imzaya gönderilmiyor.',
         'sin_plantilla' => 'Formlar’da satış yetkisi şablonu eksik.',
-        'plantilla_antigua' => 'Kullanılan yetki şablonu kararlaştırılan cezayı içermiyor: Formlar’a yeni sürümü yükleyin.',
+        'plantilla_antigua' => 'Kullanılan yetki şablonu cezayı veya hemen başlamayı içermiyor: Formlar’a yeni sürümü yükleyin.',
         'sin_sitio_titulares' => 'Kullanılan yetki şablonunda tüm sahiplerin imzası için yer yok: Formlar’a yeni sürümü yükleyin.',
         'error' => 'İmzaya gönderilemedi. Yeniden deneyin.',
         'nif_en_otra_ficha' => 'Girilen kimlik numarası başka bir dosyada var: o dosyayı seçip yetkiyi yeniden hazırlayın.',
         'estados' => ['pendiente_datos' => 'Bilgi bekleniyor', 'datos_recibidos' => 'Bilgiler alındı', 'preparado' => 'Yetki hazır', 'pendiente_firma' => 'İmza bekleniyor', 'firmado' => 'İmzalandı', 'rechazado' => 'Reddedildi', 'caducado' => 'Süresi doldu'],
         'queda' => ['pendiente_datos' => 'Sahibi güvenli formu alacak. Doldurmazsa hatırlatmalar kendiliğinden gider.', 'datos_recibidos' => 'İmzaya göndermeden önce kontrol edilmesi gereken bir şey var: dosyaya bakın.', 'preparado' => 'Hazır ama imzaya çıkmadı: nedeni dosyanın etkinliğinde.', 'pendiente_firma' => 'İmzaya çıktı. Herkes imzalayınca size haber verilir.'],
+        'sin_inicio_inmediato' => 'Sahip hemen başlamamızı onaylamadı: formu göndermek için yetkiyi yeniden hazırlayın.', 'inicio_inmediato' => 'Hemen başlama', 'inicio_aceptado' => 'Sahip :fecha tarihinde kabul etti',
     ],
     'asuntos' => [
         'cita' => 'CLARTO Solutions randevunuz',
@@ -289,4 +293,12 @@ return [
         'ella' => ':inmueble',
     ],
     'inmuebles_femeninos' => ['ev', 'villa', 'kır evi', 'çiftlik', 'arsa', 'oda', 'otopark yeri', 'ambar', 'sanayi binası', 'ofis', 'konut'],
+    'objeciones' => [
+        'honorarios' => 'Komisyon',
+        'exclusividad' => 'Münhasırlık',
+        'confianza' => 'Önceki kötü bir deneyim',
+        'por_su_cuenta' => 'Kendi başına devam etmek istiyor',
+        'precio' => 'Fiyatta anlaşamıyor',
+        'plazo' => 'Acelesi yok',
+    ],
 ];

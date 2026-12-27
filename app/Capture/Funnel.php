@@ -91,6 +91,9 @@ final class Funnel
             if ($byHand && $from === 'descartado') {
                 $on->analisis = [...($on->analisis ?? []), 'veredicto' => 'particular'];   // a person says the rules got it wrong
             }
+            if (isset($on->analisis['propuesta_pendiente'])) {
+                $on->analisis = array_diff_key($on->analisis, ['propuesta_pendiente' => 1]);
+            }
             $on->forceFill(['estado' => $to, 'motivo' => mb_strimwidth($why, 0, 290, '…'), 'estado_en' => now(), 'revision' => $byHand ? false : $on->revision, 'seguir_en' => in_array($to, ['captado', 'encargo', ...self::ASIDE], true) ? null : $on->seguir_en])->save();
             Event::log($on->team_id, 'estado', $why, $on, $from, $to);
             if (in_array($to, ['captado', 'cita_pendiente', 'negociacion', 'encargo', ...self::ASIDE], true)) {
@@ -199,7 +202,8 @@ final class Funnel
     private static function suppress(Opportunity $on): void
     {
         $lead = $on->lead;
-        DB::transaction(function () use ($on, $lead): void {
+        $why = $on->motivo === 'supresion_pedida' ? 'supresion_pedida' : 'baja_del_propietario';
+        DB::transaction(function () use ($on, $lead, $why): void {
             $same = Opportunity::query()->where('team_id', $on->team_id)->where('estado', '!=', 'captado')
                 ->where(fn ($q) => $q->whereKey($on->getKey())->when($on->telefono_hash, fn ($q, $hash) => $q->orWhere('telefono_hash', $hash)))->get();
             $phone = $same->map(fn (Opportunity $one): ?string => $one->phone())->filter()->first();
@@ -211,15 +215,33 @@ final class Funnel
             }
             foreach ($same as $other) {
                 if ($other->estado !== 'baja') {
-                    Event::log($other->team_id, 'estado', 'baja_del_propietario', $other, $other->estado, 'baja');
+                    Event::log($other->team_id, 'estado', $why, $other, $other->estado, 'baja');
                 }
                 $other->appointments()->where('estado', 'confirmada')->update(['estado' => 'cancelada', 'motivo' => 'baja']);
                 Mandates::drop($other);
-                $other->forceFill(['estado' => 'baja', 'motivo' => 'baja_del_propietario', 'estado_en' => $other->estado_en ?? now(), 'ghl_baja_pendiente' => $other->ghl_contact_id !== null, 'ghl_intentos' => 0]);
+                $other->forceFill(['estado' => 'baja', 'motivo' => $why, 'estado_en' => $other->estado_en ?? now(), 'ghl_baja_pendiente' => $other->ghl_contact_id !== null, 'ghl_intentos' => 0]);
                 self::forget($other);
             }
         });
         $on->refresh();
+    }
+
+    /**
+     * They ask for their data to be deleted, which is more than wanting no more messages: somebody has to answer them within
+     * a month. What was signed is kept for as long as the law says, and that is part of the answer.
+     */
+    public static function erasureAsked(int $teamId, ?string $phoneHash, ?Opportunity $on): void
+    {
+        $signed = $phoneHash !== null && self::signedBy($teamId, $phoneHash) !== null;
+        Notices::toOperators($teamId, __('captacion.avisos.supresion'), implode(' · ', array_filter([$on?->reference(), __('captacion.avisos.supresion_'.($signed ? 'con' : 'sin').'_contrato')])));
+    }
+
+    /** The home that owner has signed for, or whose mandate is under way. */
+    public static function signedBy(int $teamId, string $phoneHash): ?Opportunity
+    {
+        return Opportunity::query()->where('team_id', $teamId)->where('telefono_hash', $phoneHash)
+            ->where(fn ($q) => $q->whereIn('estado', ['captado', 'encargo'])->orWhereHas('firma', fn ($q) => $q->where('status', 'completada')))
+            ->orderByRaw("estado = 'captado' desc")->latest('id')->first();
     }
 
     /** Nobody writes to that phone again and no search brings it back. Of a client only the first: their file stays. */
@@ -238,7 +260,7 @@ final class Funnel
         $on->messages()->whereNotNull('cuerpo')->update(['cuerpo' => null]);
         // What went out through «Comunicaciones» about this home: e-mails to the owner and notices to whoever carries it.
         Communication::query()->where('related_type', $on->getMorphClass())->where('related_id', (string) $on->getKey())->delete();
-        $on->forceFill(['lead_id' => null, 'nombre' => null, 'telefono' => null, 'email' => null, 'nota' => null, 'ghl_resumen' => null, 'encargo' => null, 'seguir_en' => null, 'permiso_prueba' => null, 'permiso_en' => null, 'permiso_origen' => null])->save();
+        $on->forceFill(['lead_id' => null, 'nombre' => null, 'telefono' => null, 'email' => null, 'nota' => null, 'ghl_resumen' => null, 'motivacion' => null, 'encargo' => null, 'seguir_en' => null, 'permiso_prueba' => null, 'permiso_en' => null, 'permiso_origen' => null])->save();
     }
 
     /**

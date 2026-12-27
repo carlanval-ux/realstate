@@ -24,7 +24,13 @@ use Illuminate\Support\Str;
 final class Inbound
 {
     /** Besides «BAJA», «STOP» and the company's others (GhlWhatsApp::isOptOut). */
-    private const NO_MORE = ['no me contacteis', 'no me contacten', 'no me contactes', 'no me escribais', 'no me escribas', 'no me escriba mas', 'dejad de escribirme', 'deje de escribirme', 'borrad mis datos', 'borre mis datos', 'eliminad mis datos', 'no vuelvan a escribirme', 'no volvais a escribirme'];
+    private const NO_MORE = ['no me contacteis', 'no me contacten', 'no me contactes', 'no me escribais', 'no me escribas', 'no me escriba mas', 'dejad de escribirme', 'deje de escribirme', 'no vuelvan a escribirme', 'no volvais a escribirme'];
+
+    /** Their data deleted (GDPR, article 17): no more messages either, and somebody has to answer them. */
+    private const ERASE = '/\b(borr|elimin|suprim|quit)\w*( \w+){0,2} mis datos\b|\bderecho (de supresion|al olvido)\b/';
+
+    /** The mandate they signed, or were about to, ended. It has its own terms: nothing here ends it, a person does. */
+    private const END = '/\b(rescind\w*|rescision|desist\w*)\b|\b(cancel|anul|resolv|romp|baja)\w*( \w+){0,4} (contrato|encargo|exclusiva)\b/';
 
     /** @param array<string, mixed> $event already verified (WhatsAppWebhookController) */
     public static function handle(array $event, string $eventId, ?Waha $waha = null): string
@@ -92,6 +98,7 @@ final class Inbound
         $phone = Phone::fromChatId($from) ?? Phone::fromChatId((string) data_get($payload, '_data.key.remoteJidAlt', data_get($payload, '_data.Info.SenderAlt', '')))
             ?? (str_ends_with($from, '@lid') ? ($waha ?? new Waha())->phoneForLid($line->session, $from) : null);
         $body = trim((string) ($payload['body'] ?? ''));
+        $erase = preg_match(self::ERASE, self::plain($body)) === 1;
         $out = self::isOptOut($body);
         if ($phone === null) {
             // WhatsApp hides the number: a person looks at the phone. If they want no more, nothing else goes out until then.
@@ -99,7 +106,26 @@ final class Inbound
 
             return true;
         }
+        $hash = PrivateSellers::phoneHash($phone);
+        // Before anything else, even if they had asked for no more messages: ending a mandate is neither of the other two.
+        if (preg_match(self::END, self::plain($body)) === 1 && ($signed = Funnel::signedBy($line->team_id, $hash)) !== null) {
+            self::keep($line, $signed, $id, $body);
+            Sequences::stopAll($signed, 'pide_resolver');
+            Event::log($line->team_id, 'encargo', 'pide_resolver', $signed);
+            Notices::closer($signed, 'resolver:'.$signed->getKey().':'.now(Clock::TZ)->toDateString(), __('captacion.avisos.pide_resolver'));
+            if ($erase) {
+                Funnel::erasureAsked($line->team_id, $hash, $signed);
+            }
+            if ($out) {
+                Funnel::block($line->team_id, $phone);   // if they want no more messages either, they stop as well
+            }
+
+            return true;
+        }
         $on = self::whose($line->team_id, $phone, clients: ! $out);   // of a client only the messages stop: their file stays
+        if ($erase) {
+            Funnel::erasureAsked($line->team_id, $hash, $on);
+        }
         if (GhlWhatsApp::optedOut($line->team_id, $phone)) {
             Event::log($line->team_id, 'bloqueo', 'escribe_tras_baja', $on);
 
@@ -112,11 +138,9 @@ final class Inbound
         }
         $new = $on === null;
         $on ??= Funnel::add($line->team_id, ['nombre' => $payload['_data']['notifyName'] ?? $payload['_data']['Info']['PushName'] ?? null, 'telefono' => $phone], null, 'entrante');
-        Message::query()->create(['team_id' => $line->team_id, 'opportunity_id' => $on->getKey(), 'direccion' => 'in', 'etapa' => 'respuesta', 'cuerpo' => $body !== '' ? $body : '['.__('Attachment').']',
-            'estado' => 'recibido', 'clave' => 'in:'.$line->team_id.':'.$id, 'provider_id' => $id, 'enviado_en' => now()]);
-        $on->forceFill(['ultima_interaccion' => now()])->save();
+        self::keep($line, $on, $id, $body);
         if ($out) {
-            Funnel::move($on, 'baja', 'baja_por_whatsapp');
+            Funnel::move($on, 'baja', $erase ? 'supresion_pedida' : 'baja_por_whatsapp');
 
             return true;
         }
@@ -143,6 +167,13 @@ final class Inbound
         return true;
     }
 
+    private static function keep(Line $line, Opportunity $on, string $id, string $body): void
+    {
+        Message::query()->create(['team_id' => $line->team_id, 'opportunity_id' => $on->getKey(), 'direccion' => 'in', 'etapa' => 'respuesta', 'cuerpo' => $body !== '' ? $body : '['.__('Attachment').']',
+            'estado' => 'recibido', 'clave' => 'in:'.$line->team_id.':'.$id, 'provider_id' => $id, 'enviado_en' => now()]);
+        $on->forceFill(['ultima_interaccion' => now()])->save();
+    }
+
     /** The home that person is being dealt with about: the one with the latest message, else the latest. Then the one they have signed for, and last what is over. */
     private static function whose(int $teamId, string $phone, bool $clients = true): ?Opportunity
     {
@@ -150,15 +181,21 @@ final class Inbound
             ->orderByRaw("case when estado in ('perdido', 'descartado', 'baja') then 2 when estado = 'captado' then 1 else 0 end")->orderByRaw('ultima_interaccion is null')->orderByDesc('ultima_interaccion')->orderByDesc('id')->first();
     }
 
+    /** Without accents, signs or capitals. */
+    private static function plain(string $text): string
+    {
+        return trim((string) preg_replace('/[^a-z]+/', ' ', Str::lower(Str::ascii($text))));
+    }
+
     public static function isOptOut(string $text): bool
     {
-        $plain = trim((string) preg_replace('/[^a-z]+/', ' ', Str::lower(Str::ascii($text))));
+        $plain = self::plain($text);
 
         // «Baja, por favor» or «quiero darme de baja», but not «es una planta baja» or «¿baja el precio?».
         $asks = preg_match('/^((hola|buenas|buenos dias|buenas tardes|si|no|por favor) )*(baja|stop)( (por favor|porfa|gracias|muchas|ya|hola|inmediata|un saludo))*$/', $plain) === 1
             || preg_match('/\b(darme|darnos|dar|dame|dadme|dais|deme|denme|doy|ponme|pido|solicito|causar|quiero)( (me|la|una|mi|ya|por favor))* (de )?baja\b/', $plain) === 1;
 
-        return $asks || GhlWhatsApp::isOptOut($text) || array_any(self::NO_MORE, fn (string $phrase): bool => str_contains(' '.$plain.' ', ' '.$phrase.' '));
+        return $asks || preg_match(self::ERASE, $plain) === 1 || GhlWhatsApp::isOptOut($text) || array_any(self::NO_MORE, fn (string $phrase): bool => str_contains(' '.$plain.' ', ' '.$phrase.' '));
     }
 
     /** @param array<string, mixed> $payload */

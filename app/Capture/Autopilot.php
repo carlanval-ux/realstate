@@ -28,6 +28,7 @@ final class Autopilot
         self::callBack($settings);
         self::watchMandates($settings);
         self::watchTeam($settings);
+        self::remindTeam($settings);
 
         return self::askResults($settings) + self::closeForgotten($settings);
     }
@@ -98,6 +99,18 @@ final class Autopilot
         }
     }
 
+    /** A proposal to send or a mandate to move on is never given up by itself: whoever carries it is reminded, less and less often. */
+    private static function remindTeam(Settings $settings): void
+    {
+        foreach (Opportunity::query()->where('team_id', $settings->team_id)->ourTurn()->limit(200)->get() as $on) {
+            $since = $on->encargo_en !== null && $on->estado === 'encargo' ? $on->encargo_en : $on->estado_en;
+            $due = array_find([10, 5, 2], fn (int $days): bool => $since?->lt(Clock::workingDaysBefore(now(), $days, (array) $settings->get('dias'))) ?? false);
+            if ($due !== null) {
+                Notices::closer($on, 'nuestro:'.$on->getKey().':'.$since->getTimestamp().':'.$due, __('captacion.avisos.'.($on->estado === 'encargo' ? 'encargo_espera' : 'propuesta_espera')), action: $on->estado === 'encargo' ? null : 'propuestaEnviada');
+            }
+        }
+    }
+
     /** Homes nobody can take, and appointments of somebody who is away: a person decides, told once a day. */
     private static function watchTeam(Settings $settings): void
     {
@@ -130,7 +143,7 @@ final class Autopilot
             }
             $forgotten = Opportunity::query()->where('team_id', $settings->team_id)->where('estado', $state)->where('estado_en', '<', $before)
                 ->where(fn ($q) => $q->whereNull('ultima_interaccion')->orWhere('ultima_interaccion', '<', $before))
-                ->whereNull('seguir_en')
+                ->whereNull('seguir_en')->whereNotIn('id', Opportunity::query()->ourTurn()->select('id'))
                 // Whoever asked for a person is waiting for us, not the other way round.
                 ->where(fn ($q) => $q->whereNull('analisis->humano')->orWhere('analisis->humano', false)->orWhere('ultima_interaccion', '<', $doubts))
                 ->whereDoesntHave('messages', fn ($q) => $q->whereIn('estado', ['pendiente', 'enviando']))

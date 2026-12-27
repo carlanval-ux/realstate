@@ -22,6 +22,7 @@ use App\Capture\Models\Text;
 use App\Capture\Profiles;
 use App\Capture\Sender;
 use App\Communications\Communications;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
@@ -90,7 +91,14 @@ trait OnOpportunity
         return Action::make('baja')->label(__('captacion.acciones.baja'))->icon('heroicon-m-no-symbol')->color('danger')->requiresConfirmation()
             ->visible(fn (): bool => $this->on()->estado !== 'baja' && $this->on()->estado !== 'captado')
             ->modalDescription(__('captacion.acciones.baja_ayuda'))
-            ->action(fn () => self::attempt(fn () => Funnel::move($this->on(), 'baja', 'baja_del_propietario'), __('captacion.acciones.baja_hecha')));
+            ->schema([Checkbox::make('supresion')->label(__('captacion.acciones.baja_supresion'))->helperText(__('captacion.acciones.baja_supresion_ayuda'))])
+            ->action(fn (array $data) => self::attempt(function () use ($data): void {
+                $on = $this->on();
+                if ($data['supresion'] ?? false) {
+                    Funnel::erasureAsked($on->team_id, $on->telefono_hash, $on);
+                }
+                Funnel::move($on, 'baja', ($data['supresion'] ?? false) ? 'supresion_pedida' : 'baja_del_propietario');
+            }, __('captacion.acciones.baja_hecha')));
     }
 
     public function revisarAction(): Action
@@ -183,12 +191,41 @@ trait OnOpportunity
                     ->options(collect(Appointment::RESULTS)->reject(fn (string $s): bool => $s === 'no_asiste' && $this->appointment($arguments) === null)->mapWithKeys(fn (string $s): array => [$s => __('captacion.resultados.'.$s)])->all())
                     ->helperText(fn (Get $get): ?string => filled($get('resultado')) ? __('captacion.resultados_ayuda.'.$get('resultado')) : null),
                 DatePicker::make('dia')->label(__('captacion.campos.seguir_en'))->native()->required()->minDate(fn (): string => now(Clock::TZ)->addDay()->toDateString())->visible(fn (Get $get): bool => $get('resultado') === 'seguimiento'),
+                ...self::whatWasSaid(fn (Get $get): bool => in_array($get('resultado'), ['propuesta', 'pensarlo', 'seguimiento'], true)),
             ])
             ->action(function (array $arguments, array $data): void {
                 $appointment = $this->appointment($arguments);
                 $day = filled($data['dia'] ?? null) ? Carbon::parse((string) $data['dia'], Clock::TZ) : null;
-                self::attempt(fn () => $appointment === null ? Agenda::after($this->on(), (string) $data['resultado'], $day) : Agenda::result($appointment, (string) $data['resultado'], $day), __('captacion.guardado'));
+                self::attempt(function () use ($appointment, $data, $day): void {
+                    $on = $appointment->opportunity ?? $this->on();
+                    Agenda::note($on, $data['objecion'] ?? null, $data['motivacion'] ?? null);
+                    $appointment === null ? Agenda::after($on, (string) $data['resultado'], $day) : Agenda::result($appointment, (string) $data['resultado'], $day);
+                }, __('captacion.guardado'));
             });
+    }
+
+    /** The owner has the proposal: only then is it followed up. */
+    public function propuestaEnviadaAction(): Action
+    {
+        return Action::make('propuestaEnviada')->label(__('captacion.acciones.propuesta_enviada'))->modalSubmitActionLabel(__('captacion.acciones.propuesta_enviada'))->icon('heroicon-m-paper-airplane')->color('success')
+            ->visible(fn (): bool => $this->on()->estado === 'negociacion' && ($this->on()->analisis['propuesta_pendiente'] ?? false))
+            ->modalDescription(__('captacion.acciones.propuesta_enviada_ayuda'))
+            ->schema(self::whatWasSaid(fn (): bool => true))
+            ->action(fn (array $data) => self::attempt(function () use ($data): void {
+                $on = $this->on();
+                Agenda::note($on, $data['objecion'] ?? null, $data['motivacion'] ?? null);
+                Agenda::proposalSent($on);
+            }, __('captacion.guardado')));
+    }
+
+    /** @return list<Select|TextInput> what the messages after the call take into account */
+    private static function whatWasSaid(Closure $visible): array
+    {
+        return [
+            Select::make('objecion')->label(__('captacion.campos.objecion_llamada'))->helperText(__('captacion.campos.objecion_llamada_ayuda'))->visible($visible)
+                ->options(collect(Text::OBJECTIONS)->mapWithKeys(fn (string $one): array => [$one => __('captacion.objeciones.'.$one)])->all()),
+            TextInput::make('motivacion')->label(__('captacion.campos.motivacion'))->helperText(__('captacion.campos.motivacion_ayuda'))->visible($visible)->maxLength(80)->notRegex('/https?:|www\.|[{}\[\]|]|(?:\d[\s.\-]?){9,}/i'),
+        ];
     }
 
     /** One still to come, from the list. */
