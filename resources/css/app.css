@@ -35,6 +35,7 @@
 /* text-gray-400 in the module views is below 4.5:1 on white. */
 .public-page {
     --color-gray-400: var(--color-gray-500, #6a7282);
+    overflow-wrap: break-word;
 }
 
 /* Unlayered on purpose: border-gray-300 in the module views is below 3:1. */
