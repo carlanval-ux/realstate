@@ -73,7 +73,7 @@ class AppServiceProvider extends ServiceProvider
 
         $names = ['property.list', 'property.search', 'property.compare', 'property.book', 'property.detail'];
 
-        foreach (Route::getRoutes() as $route) {
+        foreach (Route::getRoutes()->getRoutes() as $route) {
             if (in_array($route->getName(), $names, true) && ! in_array('web', $route->middleware(), true)) {
                 $route->middleware('web');
             }
@@ -88,7 +88,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $previousTeam = getPermissionsTeamId();
         $user->unsetRelation('roles')->unsetRelation('permissions');
-        setPermissionsTeamId($property->team_id);
+        setPermissionsTeamId($property->getAttribute('team_id'));
 
         try {
             return $user->can('update', $property);
