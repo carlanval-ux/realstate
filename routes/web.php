@@ -10,8 +10,8 @@ use Liberu\RealEstate\MarketingLivewire\Components\NewsArticleList;
 use Liberu\RealEstate\MarketingLivewire\Components\NewsDetail;
 use Liberu\RealEstate\PartiesLivewire\Http\Controllers\ContactEnquiryController;
 use Liberu\RealEstate\PropertiesLivewire\Components\WishlistManager;
+use Liberu\RealEstate\ValuationsLivewire\Components\Calculators;
 use Liberu\RealEstate\ValuationsLivewire\Components\PropertyValuationEstimator;
-use Livewire\Livewire;
 
 Route::get('/', function () {
     return view('welcome');
@@ -19,7 +19,7 @@ Route::get('/', function () {
 
 Route::view('/contact', 'real-estate-parties-livewire::contact-enquiry-page')->name('contact.show');
 Route::post('/contact', [ContactEnquiryController::class, 'store'])->middleware('throttle:10,1')->name('contact.submit');
-Route::get('/calculators', fn () => response(Livewire::mount('calculators')))->name('calculators');
+Route::livewire('/calculators', Calculators::class)->name('calculators');
 Route::livewire('/news', NewsArticleList::class)->name('news.list');
 Route::livewire('/news/{slug}', NewsDetail::class)->name('news.detail');
 Route::livewire('/properties/{propertyId}/valuation', PropertyValuationEstimator::class)

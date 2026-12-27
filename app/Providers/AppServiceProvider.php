@@ -10,6 +10,7 @@ use Filament\Resources\Events\RecordCreated;
 use Filament\Resources\Pages\Page;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use JoelButcher\Socialstream\Contracts\OAuthLoginResponse;
 use JoelButcher\Socialstream\Contracts\OAuthRegisterResponse;
@@ -30,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->booted(function (): void {
             $this->configureSocialLogins();
+            $this->addWebMiddlewareToPropertyRoutes();
         });
 
         $this->configureUserRolesField();
@@ -47,6 +49,25 @@ class AppServiceProvider extends ServiceProvider
         $this->app->extend(OAuthRegisterResponse::class, fn ($default) => new SpaAwareOAuthResponse($default));
 
         Event::listen(NewOAuthRegistration::class, SyncNewOAuthUserToCrm::class);
+    }
+
+    /**
+     * The module registers these pages without the web group, so they had no
+     * session. route:cache runs this callback too and stores the result.
+     */
+    private function addWebMiddlewareToPropertyRoutes(): void
+    {
+        if ($this->app->routesAreCached()) {
+            return;
+        }
+
+        $names = ['property.list', 'property.search', 'property.compare', 'property.book', 'property.detail'];
+
+        foreach (Route::getRoutes() as $route) {
+            if (in_array($route->getName(), $names, true) && ! in_array('web', $route->middleware(), true)) {
+                $route->middleware('web');
+            }
+        }
     }
 
     private function configureUserRolesField(): void

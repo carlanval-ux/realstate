@@ -43,7 +43,7 @@ Priorities: **P0** blocks the product, **P1** blocks some users or breaks AA on 
 
 ### P0
 
-**UX-01. Property pages run without a session.** `modules/real-estate-properties-livewire/routes/web.php` registers its five routes without the `web` middleware, and `route:list` shows an empty middleware list for them.
+**UX-01. Property pages run without a session.** `modules/real-estate-properties-livewire/routes/web.php` registers its five routes without the `web` middleware, and `route:list` shows an empty middleware list for them. **Fixed** in the public pages change: the host adds the group in `AppServiceProvider`, also with cached routes. Visitors still see no data (UX-02).
 - Signed in as an administrator with nine seeded properties, `/properties` first loads "0 properties found." and `/properties/1` returns 403.
 - Typing in the search box then shows results, because the Livewire update request does carry the session.
 - The same responses lack the headers that `/contact` sends, including `X-Frame-Options` and `X-Content-Type-Options`.
@@ -52,7 +52,7 @@ Priorities: **P0** blocks the product, **P1** blocks some users or breaks AA on 
 
 **UX-02. Visitors cannot see any property.** Independently of UX-01, `PropertyList` and `PropertyDetail` read the team from the signed-in user. A visitor gets an empty list, also after searching, and a 403. A missing property (`/properties/999999`) also answers 403. Whether visitors should see published properties is a product decision; today there is no public catalogue.
 
-**UX-03. Listing and property pages have no stylesheet.** `resources/views/layouts/app.blade.php` loads only `resources/js/app.js`, whose CSS is Leaflet's. The Tailwind classes in the views have no effect: Times New Roman, default blue links, everything against the left edge. `/news`, `/properties/search`, `/properties/{id}/book` and `/properties/{id}/valuation` load the same way. `/calculators` loads no stylesheet at all.
+**UX-03. Listing and property pages have no stylesheet.** `resources/views/layouts/app.blade.php` loads only `resources/js/app.js`, whose CSS is Leaflet's. The Tailwind classes in the views have no effect: Times New Roman, default blue links, everything against the left edge. `/news`, `/properties/search`, `/properties/{id}/book` and `/properties/{id}/valuation` load the same way. `/calculators` loads no stylesheet at all. **Fixed** in the public pages change: the layout loads the application stylesheet, and `/calculators` uses that layout.
 
 ![Public listing as shipped, 1440 px](images/public-listing-1440.png)
 
@@ -60,13 +60,13 @@ Priorities: **P0** blocks the product, **P1** blocks some users or breaks AA on 
 
 **UX-04. The home page is not about property.** Title and heading read "A foundation you keep, not scaffold you rip out". It has no link to `/properties` or `/contact`. It also claims "Tested, WCAG AA", which these measurements do not support.
 
-**UX-05. Pages using the shared layout have no title.** Line 6 of `layouts/app.blade.php` reads `<title="{{ ... }}</title>`, which is not valid markup, so `document.title` is empty (WCAG 2.4.2).
+**UX-05. Pages using the shared layout have no title.** Line 6 of `layouts/app.blade.php` reads `<title="{{ ... }}</title>`, which is not valid markup, so `document.title` is empty (WCAG 2.4.2). **Fixed** in the public pages change: the title is the application name; there are no page-specific titles yet.
 
 **UX-06. The listing does not let people choose or open a property (diagnostic).** Each result is an address and a status, with no photo, price or link to its page. The administrator sees "Mark under offer", "Mark sold" and "Withdraw" beside "Favorite"; the "Withdraw" button has no confirmation in the template. The 24 filter controls, including the internal "Needs syncing", come before the first result. There are no headings.
 
-**UX-07. Controls are too small on public pages.** Text fields measure 177 × 21 px, selects 19 px high and checkboxes 13 × 13 px: 24 controls below 24 px in the listing and five in contact, "Send message" included (105 × 21 px). WCAG 2.5.8 allows some exceptions for spacing and unmodified browser controls; the project aims for 44 px on frequent controls.
+**UX-07. Controls are too small on public pages.** Text fields measure 177 × 21 px, selects 19 px high and checkboxes 13 × 13 px: 24 controls below 24 px in the listing and five in contact, "Send message" included (105 × 21 px). WCAG 2.5.8 allows some exceptions for spacing and unmodified browser controls; the project aims for 44 px on frequent controls. **Fixed** in the public pages change: fields and buttons are at least 44 px high and checkboxes 24 × 24 px.
 
-**UX-08. Contact errors are not connected to their fields.** After an empty submission the three messages appear as plain text in the body colour. No field gets `aria-invalid` or `aria-describedby`, nothing is announced, and focus returns to the top of the page (WCAG 1.3.1, 3.3.1). The page also nests two `main` elements.
+**UX-08. Contact errors are not connected to their fields.** After an empty submission the three messages appear as plain text in the body colour. No field gets `aria-invalid` or `aria-describedby`, and focus is lost (WCAG 1.3.1, 3.3.1). The page also nests two `main` elements. Correction: the first version of this report said nothing was announced, but the messages already had `role="alert"`. **Fixed** in the public pages change: errors are linked to their fields, focus moves to the first invalid field, and there is one `main`.
 
 **UX-09. Raw translation keys in the panel.** `filament.media_document.fields.photo`, `filament.property.fields.property_type` and `filament.property.actions.withdraw` appear in the list. The second is also a required label in the form, and its error reads "The filament.property.fields.property_type field is required." One navigation group stays in Russian ("Недвижимость") with the interface in English.
 
@@ -100,13 +100,13 @@ Text fields do have a clear 2 px ring.
 
 ![Property page with the diagnostic change, 1440 px](images/public-detail-diagnostic-1440.png)
 
-**UX-17. Dark mode is partial.** Listing and property page stay light. On contact, the skip link measures 3.24 against its background (needs 4.5).
+**UX-17. Dark mode is partial.** Listing and property page stay light. On contact, the skip link measures 3.24 against its background (needs 4.5). **Contact fixed**; the listing and property page still stay light.
 
 **UX-18. The last form tab is cut off at 1440 px.** "Regional Features" ends at 1,481 px, with no visual hint that the tab bar scrolls. The form spreads about 50 fields over eight tabs.
 
 ### P3
 
-- **UX-19.** Contact content touches the left edge of the window (0 px margin).
+- **UX-19.** Contact content touches the left edge of the window (0 px margin). **Fixed:** 16 px or more.
 - **UX-20.** The home page jumps from `h1` to `h4`.
 - **UX-21.** Panel controls are 32 to 40 px high, below the project's preferred 44 px; row checkboxes are 16 px and "Change language" is 22 px wide.
 - **UX-22.** Panel field borders measure about 1.25 against white.
