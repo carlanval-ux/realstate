@@ -645,6 +645,11 @@ final class Ghl
     /** The agent talks from the first message until the appointment is held, and stops when a person takes over. */
     private static function agentMayTalk(Opportunity $on, Settings $settings): bool
     {
+        // Whoever writes to us first reads our greeting, which says they talk to a virtual assistant, before anything of its own.
+        if ($on->messages()->where('etapa', 'entrante')->whereIn('estado', ['pendiente', 'enviando'])->exists()) {
+            return false;
+        }
+
         // Without its calendars both could give the same hour away.
         return $settings->get('ia_ghl') && $settings->get('agenda_ghl') && filled($settings->get('ia_aislamiento')) && in_array($on->estado, self::TALKING, true) && ! ($on->analisis['humano'] ?? false) && ! self::spent($settings);
     }
