@@ -66,3 +66,6 @@ docs/superpowers
 # Installed from Packagist, not carried here.
 /modules/module-manager/
 /modules/module-manager-filament/
+
+# optional private design notes; see DESIGN.md
+DESIGN.local.md
