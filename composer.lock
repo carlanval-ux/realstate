@@ -8601,16 +8601,16 @@
         },
         {
             "name": "liberusoftware/audit",
-            "version": "1.10.0",
+            "version": "1.11.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-audit.git",
-                "reference": "a2a10e80311af78bf697ee6c710ec6580b07f778"
+                "reference": "2893608e719f7bfd8ac808a46be7a266ec906768"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-audit/zipball/a2a10e80311af78bf697ee6c710ec6580b07f778",
-                "reference": "a2a10e80311af78bf697ee6c710ec6580b07f778",
+                "url": "https://api.github.com/repos/liberusoftware/module-audit/zipball/2893608e719f7bfd8ac808a46be7a266ec906768",
+                "reference": "2893608e719f7bfd8ac808a46be7a266ec906768",
                 "shasum": ""
             },
             "require": {
@@ -8641,9 +8641,10 @@
             "description": "Contextual material-change audit records with correlation and retention boundaries.",
             "support": {
                 "issues": "https://github.com/liberusoftware/module-audit/issues",
-                "source": "https://github.com/liberusoftware/module-audit/tree/v1.10.0"
+                "source": "https://github.com/liberusoftware/module-audit/tree/v1.11.1"
             },
-            "time": "2026-11-05T16:06:54+00:00"
+            "time": "2026-11-22T21:30:51+00:00",
+            "published-time": "2026-11-22T21:30:57+00:00"
         },
         {
             "name": "liberusoftware/audit-api",
@@ -9639,16 +9640,16 @@
         },
         {
             "name": "liberusoftware/identity-core",
-            "version": "1.7.0",
+            "version": "1.8.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-identity-core.git",
-                "reference": "67381d9c850f8e35dfd049456d2a1bded25b4e38"
+                "reference": "5fd737b40bdc1d1840d84a2792a330d8807c0cf7"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-identity-core/zipball/67381d9c850f8e35dfd049456d2a1bded25b4e38",
-                "reference": "67381d9c850f8e35dfd049456d2a1bded25b4e38",
+                "url": "https://api.github.com/repos/liberusoftware/module-identity-core/zipball/5fd737b40bdc1d1840d84a2792a330d8807c0cf7",
+                "reference": "5fd737b40bdc1d1840d84a2792a330d8807c0cf7",
                 "shasum": ""
             },
             "require": {
@@ -9678,9 +9679,10 @@
             "description": "Provider-neutral identity policy, normalization, and versioned security events.",
             "support": {
                 "issues": "https://github.com/liberusoftware/module-identity-core/issues",
-                "source": "https://github.com/liberusoftware/module-identity-core/tree/v1.7.0"
+                "source": "https://github.com/liberusoftware/module-identity-core/tree/v1.8.1"
             },
-            "time": "2026-11-02T16:46:36+00:00"
+            "time": "2026-11-22T21:30:51+00:00",
+            "published-time": "2026-11-22T21:30:57+00:00"
         },
         {
             "name": "liberusoftware/identity-core-api",

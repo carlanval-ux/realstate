@@ -18,7 +18,7 @@
       "name": "identity-core"
     }
   },
-  "version": "1.7.0",
+  "version": "1.8.1",
   "autoload-dev": {
     "psr-4": {
       "Liberu\\Foundation\\Identity\\Tests\\": "tests/"
