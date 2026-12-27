@@ -720,10 +720,10 @@ final class Ghl
      *
      * @throws CaptureException
      */
-    public static function freeSlots(string $calendar, Carbon $from, Carbon $to): array
+    public static function freeSlots(string $calendar, Carbon $from, Carbon $to, ?string $userId = null): array
     {
         try {
-            $answer = (new GhlClient())->get('/calendars/'.rawurlencode($calendar).'/free-slots?'.http_build_query(['startDate' => $from->getTimestampMs(), 'endDate' => $to->getTimestampMs(), 'timezone' => Clock::TZ]));
+            $answer = (new GhlClient())->get('/calendars/'.rawurlencode($calendar).'/free-slots?'.http_build_query(['startDate' => $from->getTimestampMs(), 'endDate' => $to->getTimestampMs(), 'timezone' => Clock::TZ, 'userId' => $userId]));
         } catch (Throwable $e) {
             report($e);
             throw new CaptureException('ghl_sin_respuesta');
@@ -900,6 +900,9 @@ final class Ghl
         $kind = $closer->calendario_video === $event['calendarId'] ? 'videollamada' : 'llamada';
         $times = ['empieza_en' => $start, 'termina_en' => isset($event['endTime']) ? $moment((string) $event['endTime']) : $start->copy()->addMinutes(Agenda::minutes($settings, $kind))];
         if ($known !== null) {
+            if ($closer->user_id !== $known->user_id && filled($closer->ghl_user_id) && $closer->ghl_user_id === ($event['assignedUserId'] ?? null)) {
+                DB::transaction(fn () => Agenda::hand($known, $closer->user_id));
+            }
             if (! $known->empieza_en->equalTo($start)) {
                 DB::transaction(function () use ($known, $times, $on, $settings): void {
                     $known->forceFill($times)->save();
