@@ -9,6 +9,7 @@ use App\Acquisition\NurturePlan;
 use App\Casafari\Models\Lead;
 use App\Casafari\PrivateSellers;
 use App\Models\User;
+use App\Signing\SignatureRequest;
 use App\WhatsApp\Phone;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -34,6 +35,13 @@ use Illuminate\Support\Facades\Lang;
  * @property ?string $permiso_origen where the permission to write comes from; null while there is none
  * @property ?Carbon $permiso_en
  * @property ?Carbon $permiso_caduca
+ * @property ?int $party_id the owner's file, once there is one
+ * @property ?int $property_id this home, and not another of the same owner
+ * @property ?int $intake_id the owner form sent for this home (OwnerIntake)
+ * @property ?int $signature_request_id its mandate, and no other (SignatureRequest)
+ * @property ?array<string, mixed> $encargo what was agreed on the call
+ * @property ?string $encargo_estado one of Mandates::STATES
+ * @property ?Carbon $seguir_en the day the owner asked to be called back: until then nothing is closed
  */
 final class Opportunity extends Model
 {
@@ -48,7 +56,7 @@ final class Opportunity extends Model
 
     protected function casts(): array
     {
-        return ['nombre' => 'encrypted', 'telefono' => 'encrypted', 'permiso_prueba' => 'encrypted', 'nota' => 'encrypted', 'ghl_resumen' => 'encrypted', 'perfiles' => 'array', 'analisis' => 'array', 'prueba' => 'boolean', 'revision' => 'boolean', 'ghl_baja_pendiente' => 'boolean', 'ghl_agente' => 'boolean',
+        return ['nombre' => 'encrypted', 'telefono' => 'encrypted', 'permiso_prueba' => 'encrypted', 'nota' => 'encrypted', 'ghl_resumen' => 'encrypted', 'email' => 'encrypted', 'encargo' => 'encrypted:array', 'encargo_en' => 'datetime', 'seguir_en' => 'datetime', 'ghl_agente_en' => 'datetime', 'perfiles' => 'array', 'analisis' => 'array', 'prueba' => 'boolean', 'revision' => 'boolean', 'ghl_baja_pendiente' => 'boolean', 'ghl_agente' => 'boolean',
             'honorarios' => 'float', 'estado_en' => 'datetime', 'clasificado_en' => 'datetime', 'permiso_en' => 'datetime', 'ultima_interaccion' => 'datetime', 'permiso_caduca' => 'date', 'borrar_en' => 'date', 'ghl_leido_en' => 'datetime'];
     }
 
@@ -60,12 +68,18 @@ final class Opportunity extends Model
 
     public function phone(): ?string
     {
-        return Phone::e164($this->lead_id !== null ? $this->lead?->telefono : $this->telefono);
+        return Phone::e164($this->lead?->telefono ?: $this->telefono);
+    }
+
+    /** The one the owner gave us; else the advert's, if it had any. */
+    public function email(): ?string
+    {
+        return filter_var($this->email ?: $this->lead?->email, FILTER_VALIDATE_EMAIL) ?: null;
     }
 
     public function person(): ?string
     {
-        return $this->lead_id !== null ? $this->lead?->nombre : $this->nombre;
+        return $this->nombre ?: $this->lead?->nombre;
     }
 
     public function town(): ?string
@@ -93,6 +107,12 @@ final class Opportunity extends Model
         ])->filter()->map(fn (string $value, string $label): string => __('captacion.'.$label).': '.$value)->implode("\n");
     }
 
+    /** There is an appointment still to come, besides that one. */
+    public function hasAppointmentAhead(?int $besides = null): bool
+    {
+        return $this->appointments()->where('estado', 'confirmada')->where('empieza_en', '>', now())->when($besides, fn ($q) => $q->whereKeyNot($besides))->exists();
+    }
+
     /** Why it cannot be written to, as far as the law goes; null when it can. Asked again right before every message. */
     public function refusal(): ?string
     {
@@ -101,7 +121,8 @@ final class Opportunity extends Model
             GhlWhatsApp::optedOut($this->team_id, $this->phone()), PrivateSellers::objected($this->team_id, $this->phone()) => 'baja',
             $this->permiso_en === null => 'sin_permiso',
             $this->permiso_caduca !== null && $this->permiso_caduca->toDateString() < NurturePlan::today()->toDateString() => 'permiso_caducado',
-            $this->lead?->retirado_en !== null => 'retirado',
+            // Once we are talking, the advert is no longer what matters.
+            $this->lead?->retirado_en !== null && ! in_array($this->estado, ['cita', 'cita_pendiente', 'negociacion', 'encargo', 'captado'], true) => 'retirado',
             // What a colleague noted on CASAFARI's list after calling them.
             $this->estado !== 'captado' && in_array($this->lead?->estado, ['descartado', 'captado'], true) => $this->lead->estado.'_equipo',
             default => null,
@@ -124,6 +145,12 @@ final class Opportunity extends Model
     public function permisoPor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'permiso_por');
+    }
+
+    /** @return BelongsTo<SignatureRequest, $this> */
+    public function firma(): BelongsTo
+    {
+        return $this->belongsTo(SignatureRequest::class, 'signature_request_id');
     }
 
     /** @return BelongsTo<Service, $this> */

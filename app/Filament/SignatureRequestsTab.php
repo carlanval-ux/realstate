@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament;
 
+use App\Capture\CaptureException;
 use App\Filament\Owners\KeyHandoverAction;
 use App\Owners\OwnerIntake;
 use App\Owners\OwnerIntakes;
@@ -47,7 +48,7 @@ final class SignatureRequestsTab
                 $intake = $failed($record);
                 try {
                     $outcome = $intake ? OwnerIntakes::retry($intake) : 'error_firma';
-                } catch (\App\Signing\SigningFailed $e) {
+                } catch (\App\Signing\SigningFailed|CaptureException $e) {
                     Notification::make()->danger()->title($e->getMessage())->send();
 
                     return;

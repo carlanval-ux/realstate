@@ -25,14 +25,14 @@ final class Engine
                 self::step($settings, fn () => Ingest::run($settings));
                 self::step($settings, fn () => Closers::share($settings));
             }
+            // First what happened there (somebody may have asked for no more messages), then what follows from it, and both sides end up in the same place.
+            self::step($settings, fn () => Ghl::pull($settings));
+            self::step($settings, fn () => Ghl::listen($settings));
             if ($settings->get('comunicacion')) {
                 self::step($settings, fn () => Campaigns::plan($settings));
                 self::step($settings, fn () => Sender::run($settings));
                 self::step($settings, fn () => Sender::closeSilent($settings));
             }
-            // First what happened there, then what follows from it, and both sides end up in the same place.
-            self::step($settings, fn () => Ghl::pull($settings));
-            self::step($settings, fn () => Ghl::listen($settings));
             self::step($settings, fn () => Autopilot::read($settings));
             self::step($settings, fn () => Autopilot::run($settings));
             self::step($settings, fn () => Ghl::sync($settings));

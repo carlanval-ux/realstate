@@ -25,13 +25,17 @@ final class Waha
         return $response->status() === 404 ? null : $response->throw()->json();
     }
 
-    /** Creates the session (or refreshes its webhook config when stopped) and starts it. */
-    public function start(string $session): void
+    /**
+     * Creates the session (or refreshes its webhook config when stopped) and starts it.
+     *
+     * @param  list<string>  $events
+     */
+    public function start(string $session, array $events = self::EVENTS): void
     {
         $current = $this->session($session);
         $body = ['name' => $session, 'config' => ['webhooks' => [[
             'url' => (string) config('whatsapp.webhook_url'),
-            'events' => self::EVENTS,
+            'events' => $events,
             'hmac' => ['key' => (string) config('whatsapp.webhook_hmac_key')],
             'retries' => ['policy' => 'exponential', 'delaySeconds' => 2, 'attempts' => 6],
         ]]]];

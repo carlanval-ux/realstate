@@ -552,6 +552,7 @@ final class Signing
                 self::afterSigned($request, $state, 'firma');
             }
             SignatureNotice::changes($request->refresh(), $before);
+            rescue(fn () => \App\Capture\Mandates::changed($request), report: true);
 
             return $request;
         });

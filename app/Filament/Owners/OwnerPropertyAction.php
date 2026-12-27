@@ -78,7 +78,7 @@ final class OwnerPropertyAction
             ]);
             PropertyTerms::query()->create(['property_id' => $property->getKey(), 'team_id' => $teamId]
                 + array_intersect_key($data, array_flip(['cadastral_reference', 'rent_mode', 'rent_fixed', 'rent_min', 'rent_max', 'rent_fee', 'expenses_included',
-                    'sale_mandate', 'sale_months', 'sale_renewal', 'sale_commission_pct', 'sale_price'])));
+                    'sale_mandate', 'sale_months', 'sale_renewal', 'sale_commission_pct', 'sale_price', 'sale_penalty_pct'])));
             $subject = __(($data['deal_type'] ?? 'rent') === 'rent' ? 'propietarios.mandate_subject_rent' : 'propietarios.mandate_subject_sale', ['reference' => $property->reference()]);
             app(CreateInstruction::class)->handle($teamId, $actorId, ['property_id' => $property->getKey(), 'party_id' => $owner->getKey(), 'subject' => $subject]);
 

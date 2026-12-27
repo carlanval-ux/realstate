@@ -7,10 +7,8 @@ namespace App\Capture;
 use App\Capture\Models\Appointment;
 use App\Capture\Models\Closer;
 use App\Capture\Models\Event;
-use App\Capture\Models\Message;
 use App\Capture\Models\Opportunity;
 use App\Capture\Models\Settings;
-use App\Capture\Models\Text;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -37,7 +35,7 @@ final class Agenda
         $from = now(Clock::TZ)->addHour()->ceilMinutes(15);
         $calendar = self::calendar($settings, $closer, $kind);
         if ($calendar !== null) {
-            return array_values(array_filter(Ghl::freeSlots($calendar, $from, $from->copy()->addDays($days)), fn (Carbon $at): bool => ! self::taken($closer->team_id, $closer->user_id, $at, $minutes)));
+            return array_values(array_filter(Ghl::freeSlots($calendar, $from, $from->copy()->addDays($days)), fn (Carbon $at): bool => ! $closer->awayOn($at) && ! Clock::holiday($at) && ! self::taken($closer->team_id, $closer->user_id, $at, $minutes)));
         }
         $slots = [];
         for ($i = 0; $i <= $days; $i++) {
@@ -65,6 +63,7 @@ final class Agenda
         $closer = Closer::query()->where('team_id', $on->team_id)->where('user_id', $userId)->where('activo', true)->first() ?? throw new CaptureException('sin_comercial');
         $settings = Settings::forTeam($on->team_id);
         $minutes = self::minutes($settings, $kind);
+        $link ??= $kind === 'videollamada' ? $closer->enlace_video : null;
         if (! in_array($kind, Appointment::KINDS, true) || $at->isPast() || in_array($on->estado, ['captado', 'perdido', 'descartado', 'baja'], true)) {
             throw new CaptureException('cita_imposible');
         }
@@ -80,7 +79,7 @@ final class Agenda
                 if (! array_any(Ghl::freeSlots($calendar, $at->copy()->subHour(), $at->copy()->addDay()), fn (Carbon $free): bool => $free->equalTo($at))) {
                     throw new CaptureException('hueco_ocupado');
                 }
-                $eventId = Ghl::book($on, $closer, $calendar, $at, $minutes);
+                $eventId = Ghl::book($on, $closer, $calendar, $at, $minutes, $link);
             }
             try {
                 foreach ($previous as $old) {
@@ -114,15 +113,36 @@ final class Agenda
     {
         $on = $appointment->opportunity;
         Event::log($on->team_id, 'cita', $appointment->modalidad, $on, null, 'confirmada');
-        Funnel::move($on, 'cita', 'cita_concertada');
-        $on->forceFill(['responsable_id' => $on->responsable_id ?? $appointment->user_id, 'ultima_interaccion' => now()])->save();
-        if ($told) {
-            $on->unsetRelation('responsable');
-            Notices::about($on, __('captacion.avisos.cita'), $appointment->empieza_en->copy()->timezone(Clock::TZ)->format('d/m/Y H:i').' · '.__('captacion.modalidades.'.$appointment->modalidad));
-        } else {
-            self::queue($on, $settings, 'cita', 'cita:'.$appointment->getKey(), now());
+        foreach (array_keys(Settings::DEFAULTS['secuencias']) as $which) {
+            if (! in_array($which, ['datos', 'firma'], true)) {
+                Sequences::stop($on, $which, 'cita_concertada');
+            }
         }
+        if ($on->estado !== 'encargo') {   // a call about a mandate already under way does not take it back
+            Funnel::move($on, 'cita', 'cita_concertada');
+        }
+        $on->forceFill(['responsable_id' => $on->responsable_id ?? $appointment->user_id, 'ultima_interaccion' => now(), 'seguir_en' => null])->save();
+        $on->unsetRelation('responsable');
+        Sequences::one($on, 'cita', 'cita:'.$appointment->getKey(), now(), $told ? ['email'] : ['whatsapp', 'email']);
+        Notices::closer($on, 'cita:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp(), __('captacion.avisos.cita'), self::when($appointment)."\n".$on->sheet().(filled($on->ghl_resumen) ? "\n".$on->ghl_resumen : ''), to: $appointment->user);
         self::remind($appointment, $settings);
+    }
+
+    /** It has another time: whoever has it is told and the reminders are made again. */
+    public static function moved(Appointment $appointment, Settings $settings): void
+    {
+        $on = $appointment->opportunity;
+        if ($on->estado === 'cita_pendiente') {
+            Funnel::move($on, 'cita', 'cita_reprogramada');
+        }
+        Notices::closer($on, 'cita:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp(), __('captacion.avisos.cita_cambiada'), self::when($appointment), to: $appointment->user);
+        self::remind($appointment, $settings);
+    }
+
+    /** «12/01/2027 11:00 · Llamada» */
+    public static function when(Appointment $appointment): string
+    {
+        return $appointment->empieza_en->copy()->timezone(Clock::TZ)->format('d/m/Y H:i').' · '.__('captacion.modalidades.'.$appointment->modalidad);
     }
 
     /** Its reminders, by our own number wherever it was booked: GoHighLevel's calendars tell the owner nothing. Those of a time it no longer has are dropped. */
@@ -136,43 +156,140 @@ final class Agenda
             $when = Clock::last($appointment->empieza_en->copy()->subHours((int) $hours), ...Clock::REMINDERS);
             if ($when !== null && $when->isFuture() && ! in_array($when->getTimestamp(), $times, true)) {
                 $times[] = $when->getTimestamp();
-                self::queue($on, $settings, 'recordatorio', 'rec:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp().':'.(int) $hours, $when);
+                Sequences::one($on, 'recordatorio', 'rec:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp().':'.(int) $hours, $when);
             }
         }
     }
 
-    private static function queue(Opportunity $on, Settings $settings, string $stage, string $key, Carbon $when): void
+    /**
+     * What came of it, said by whoever had it, here or in GoHighLevel. Having been held is not having accepted anything:
+     * each result has its own way on, and until one is given the appointment waits for it.
+     *
+     * @param  ?Carbon  $day  the one they asked for, in «seguimiento»
+     *
+     * @throws CaptureException
+     */
+    public static function result(Appointment $appointment, string $result, ?Carbon $day = null, bool $tellGhl = true): void
     {
-        if ($on->refusal() === null && Text::approved($on->team_id, $stage, $on->campaign->idioma ?? 'es', $on->perfil, $on->campaign_id) !== null) {
-            Message::query()->firstOrCreate(['clave' => Campaigns::key($settings, $key)], ['team_id' => $on->team_id, 'opportunity_id' => $on->getKey(), 'campaign_id' => $on->campaign_id, 'etapa' => $stage, 'enviar_en' => $when]);
+        if (! in_array($result, Appointment::RESULTS, true) || $appointment->empieza_en->isFuture()) {
+            throw new CaptureException('cita_sin_celebrar');
+        }
+        if ($result === 'seguimiento' && ($day === null || $day->lte(now()))) {
+            throw new CaptureException('falta_fecha');
+        }
+        if (! $appointment->unanswered()) {
+            return;
+        }
+        $appointment->forceFill(['resultado' => $result, 'resultado_en' => now()])->save();
+        self::close($appointment, $result === 'no_asiste' ? 'no_presentado' : 'realizada', 'resultado_'.$result, $tellGhl);
+        $on = $appointment->opportunity->refresh();
+        // They have already agreed to talk again: that appointment goes on, unless there is nothing left to talk about.
+        if (! in_array($result, ['propuesta', 'pensarlo', 'seguimiento'], true) || ! $on->hasAppointmentAhead()) {
+            self::after($on, $result, $day);
         }
     }
 
-    /** Held, not turned up, or cancelled. What was taken for held because nobody said anything can still be put right. */
+    /** Where each result leads, also of a call that was not in the diary. */
+    public static function after(Opportunity $on, string $result, ?Carbon $day = null): void
+    {
+        if ($on->estado === 'encargo' || ! in_array($on->estado, Funnel::BUSY, true)) {
+            return;
+        }
+        $on->forceFill(['ultima_interaccion' => now()])->save();
+        match ($result) {
+            'acepta' => Funnel::move($on, 'encargo', 'resultado_acepta'),
+            'propuesta', 'pensarlo', 'seguimiento' => Funnel::move($on, 'negociacion', 'resultado_'.$result),
+            'no_interesado' => Funnel::move($on, 'perdido', 'sin_interes'),
+            'no_elegible' => Funnel::move($on, 'descartado', 'no_elegible'),
+            default => null,
+        };
+        match ($result) {
+            'acepta' => self::askToPrepare($on),
+            'propuesta' => self::askForProposal($on),
+            'pensarlo' => Sequences::start($on, 'llamada'),
+            'seguimiento' => Sequences::later($on, $day),
+            default => null,
+        };
+    }
+
+    /** Its reminders ask whether they have seen it: whoever carries it sends it first. */
+    private static function askForProposal(Opportunity $on): void
+    {
+        Sequences::start($on, 'propuesta');
+        Notices::closer($on, 'propuesta:'.$on->getKey().':'.$on->estado_en?->getTimestamp(), __('captacion.avisos.preparar_propuesta'));
+    }
+
+    /** Terms have been agreed with them: whatever call was waiting for its result has it. */
+    public static function accepted(Opportunity $on): void
+    {
+        foreach ($on->appointments()->get()->filter(fn (Appointment $one): bool => $one->unanswered()) as $appointment) {
+            $appointment->forceFill(['resultado' => 'acepta', 'resultado_en' => now()])->save();
+            rescue(fn () => self::close($appointment, 'realizada', 'resultado_acepta'));
+        }
+    }
+
+    private static function askToPrepare(Opportunity $on): void
+    {
+        Notices::closer($on, 'preparar:'.$on->getKey().':'.$on->estado_en?->getTimestamp(), __('captacion.avisos.preparar_encargo'), action: 'encargo');
+    }
+
+    /**
+     * Somebody moved the card instead of writing the result down: it says the same. What was still to come is called off
+     * when there is nothing left to talk about.
+     */
+    public static function follow(Opportunity $on, string $to, bool $byHand): void
+    {
+        $said = ['cita_cancelada' => 'no_asiste', 'negociacion' => 'pensarlo', 'encargo' => 'acepta', 'perdido' => 'no_interesado', 'descartado' => 'no_elegible'][$to] ?? null;
+        foreach ($on->appointments()->whereIn('estado', ['confirmada', 'realizada'])->get() as $appointment) {
+            if ($byHand && $said !== null && $appointment->unanswered()) {
+                $appointment->forceFill(['resultado' => $said, 'resultado_en' => now()])->save();
+                rescue(fn () => self::close($appointment, $said === 'no_asiste' ? 'no_presentado' : 'realizada', 'resultado_'.$said));
+            } elseif ($appointment->estado === 'confirmada' && $appointment->empieza_en->isFuture() && (in_array($to, ['captado', 'perdido', 'descartado'], true) || ($byHand && $to === 'cita_cancelada'))) {
+                rescue(fn () => self::close($appointment, 'cancelada', 'estado_'.$to));
+            }
+        }
+        if ($byHand && $to === 'negociacion') {
+            Sequences::start($on, 'llamada');
+        }
+        if ($byHand && $to === 'encargo') {
+            self::askToPrepare($on);
+        }
+    }
+
+    /** Held, not turned up, or cancelled. Held without a result yet is still waiting for it. */
     public static function close(Appointment $appointment, string $state, string $why, bool $tellGhl = true): void
     {
-        $guessed = $appointment->guessed();
-        if (($appointment->estado !== 'confirmada' && ! $guessed) || ! in_array($state, ['realizada', 'no_presentado', 'cancelada', 'reprogramada'], true)) {
+        if (! in_array($appointment->estado, $state === 'realizada' ? ['confirmada'] : ['confirmada', 'realizada'], true) || ! in_array($state, ['realizada', 'no_presentado', 'cancelada', 'reprogramada'], true)
+            || ($appointment->estado === 'realizada' && ($state !== 'no_presentado' || ! in_array($appointment->resultado, [null, 'no_asiste'], true)))) {
             return;
         }
         if ($tellGhl && $appointment->ghl_event_id !== null) {
-            Ghl::closeAppointment($appointment, $state);
+            // One that is over is over, whatever GoHighLevel answers; one called off has to be taken out of its calendar.
+            $appointment->empieza_en->isPast() ? rescue(fn () => Ghl::closeAppointment($appointment, $state)) : Ghl::closeAppointment($appointment, $state);
         }
         $on = $appointment->opportunity;
         $before = $appointment->estado;
-        $appointment->forceFill(['estado' => $state, 'motivo' => mb_strimwidth($why, 0, 290, '…')])->save();
-        $on->messages()->where('estado', 'pendiente')->whereIn('etapa', ['cita', 'recordatorio'])->update(['estado' => 'cancelado', 'motivo' => 'cita_'.$state]);
+        $appointment->forceFill(['estado' => $state, 'motivo' => mb_strimwidth($why, 0, 290, '…'), ...($state === 'no_presentado' ? ['resultado' => 'no_asiste', 'resultado_en' => $appointment->resultado_en ?? now()] : [])])->save();
+        // Its own messages, not those of another appointment.
+        $id = $appointment->getKey();
+        $on->messages()->where('estado', 'pendiente')->where(fn ($q) => $q->where('clave', 'like', '%cita:'.$id)->orWhere('clave', 'like', '%cita:'.$id.':email')->orWhere('clave', 'like', '%rec:'.$id.':%'))->update(['estado' => 'cancelado', 'motivo' => 'cita_'.$state]);
         Event::log($on->team_id, 'cita', $why, $on, $before, $state);
-        if (in_array($state, ['cancelada', 'no_presentado'], true) && ($on->estado === 'cita' || ($guessed && $on->estado === 'negociacion'))) {
+        if ($on->hasAppointmentAhead($id)) {
+            return;   // where it is now is told by the one to come
+        }
+        if (in_array($state, ['cancelada', 'no_presentado'], true) && in_array($on->estado, ['cita', 'cita_pendiente', 'cita_cancelada'], true)) {
             Funnel::move($on, 'cita_cancelada', $state === 'cancelada' ? $why : 'no_presentado');
             $settings = Settings::forTeam($on->team_id);
             $next = Clock::next(now(), $settings->get('dias'), $settings->get('ventanas'));
             if ($next !== null) {   // offered again, once per home
-                self::queue($on, $settings, 'reagendar', 'reag:'.$on->getKey(), $next);
+                Sequences::one($on, 'reagendar', 'reag:'.$on->getKey(), $next);
+            }
+            if ($state === 'cancelada') {
+                Notices::closer($on, 'cancelada:'.$appointment->getKey(), __('captacion.avisos.cita_cancelada'), self::when($appointment), to: $appointment->user);
             }
         }
-        if ($state === 'realizada' && $on->estado === 'cita') {
-            Funnel::move($on, 'negociacion', 'cita_realizada');
+        if ($state === 'realizada' && $appointment->resultado === null && $on->estado === 'cita') {
+            Funnel::move($on, 'cita_pendiente', 'cita_realizada');
         }
     }
 
@@ -188,7 +305,7 @@ final class Agenda
     /** @return list<array{desde: string, hasta: string}> */
     private static function hours(Settings $settings, Closer $closer, Carbon $day): array
     {
-        if ($closer->ausente_hasta !== null && $day->toDateString() <= $closer->ausente_hasta->toDateString()) {
+        if ($closer->awayOn($day)) {
             return [];
         }
         if (blank($closer->turnos)) {

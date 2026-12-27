@@ -1,0 +1,439 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Capture;
+
+use App\Capture\Models\Event;
+use App\Capture\Models\Opportunity;
+use App\Capture\Models\Service;
+use App\Capture\Models\Settings;
+use App\Models\PropertyTerms;
+use App\Modules\ClartoModules;
+use App\Owners\OwnerIntake;
+use App\Owners\OwnerIntakes;
+use App\Owners\OwnerProfile;
+use App\Signing\SignatureRequest;
+use App\Signing\SignatureSigner;
+use App\Signing\Signing;
+use App\Signing\SigningFailed;
+use Closure;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Validator;
+use Liberu\RealEstate\Instructions\Models\Instruction;
+use Liberu\RealEstate\Parties\Models\Party;
+use Liberu\RealEstate\Properties\Models\Property;
+use Throwable;
+
+/**
+ * From «they accept» to the signed sale mandate, with what the panel already had: the owner form (OwnerIntakes), the
+ * sale terms of the property (PropertyTerms), the approved documents of «Formularios» and their signature (Signing). It
+ * only ties them to one opportunity: that home, that form and that document, by their ids and never by a phone number.
+ */
+final class Mandates
+{
+    public const STATES = ['pendiente_datos', 'datos_recibidos', 'preparado', 'pendiente_firma', 'firmado', 'rechazado', 'caducado'];
+
+    /** From where a mandate can be prepared: somebody has already spoken to the owner. */
+    public const FROM = ['conversacion', 'cualificado', 'cita', 'cita_pendiente', 'cita_cancelada', 'negociacion', 'encargo'];
+
+    /** What the document has to say by itself: the penalty is not the same for every service. */
+    private const PENALTY_KEY = 'venta_penalizacion_pct';
+
+    /**
+     * What was agreed on the call. The company sets the limits of each service: outside them nothing is prepared.
+     *
+     * @param  array{servicio_id: int|string, comision: float|string, meses: int|string, precio: float|string, email?: ?string, party_id?: int|string|null, property_id?: int|string|null}  $data
+     * @return string the state it is left in
+     *
+     * @throws CaptureException
+     */
+    public static function prepare(Opportunity $on, array $data, ?int $userId): string
+    {
+        return self::alone($on, fn (): string => self::prepareNow($on, $data, $userId));
+    }
+
+    /** One at a time for each opportunity, on what it says now: two clicks never leave two documents to sign. */
+    private static function alone(Opportunity $on, Closure $work): mixed
+    {
+        return Cache::lock('captacion.encargo.'.$on->getKey(), 120)->block(20, function () use ($on, $work): mixed {
+            $on->refresh();
+
+            return $work();
+        });
+    }
+
+    /** @param array<string, mixed> $data */
+    private static function prepareNow(Opportunity $on, array $data, ?int $userId): string
+    {
+        if (! in_array($on->estado, self::FROM, true) || $on->firma?->status === 'completada') {
+            throw new CaptureException('cambio_imposible');
+        }
+        if (($refusal = $on->refusal()) !== null) {
+            throw new CaptureException($refusal);
+        }
+        $service = Service::query()->where('team_id', $on->team_id)->where('activo', true)->find($data['servicio_id']);
+        $valid = Validator::make($data, ['comision' => ['required', 'numeric'], 'meses' => ['required', 'integer'], 'precio' => ['required', 'numeric', 'min:1000', 'max:99999999'], 'email' => ['nullable', 'email']]);
+        if ($service === null || $valid->fails() || ! $service->allows((float) $data['comision'], (int) $data['meses'])) {
+            throw new CaptureException('condiciones_fuera');
+        }
+        $party = filled($data['party_id'] ?? null) ? Party::query()->where('team_id', $on->team_id)->find($data['party_id']) : null;
+        $property = $party !== null && filled($data['property_id'] ?? null) ? self::homes($party)->firstWhere('id', (int) $data['property_id']) : null;
+        if ((filled($data['party_id'] ?? null) && $party === null) || (filled($data['property_id'] ?? null) && $property === null)) {
+            throw new CaptureException('ficha_de_otro');
+        }
+        if ($property !== null && self::taken($on, $property)) {
+            throw new CaptureException('inmueble_en_otra');
+        }
+
+        self::cancelOpen($on);
+        self::drop($on);
+        $on->forceFill([
+            'servicio_id' => $service->getKey(), 'party_id' => $party?->getKey(), 'property_id' => $property?->getKey(), 'intake_id' => null, 'signature_request_id' => null,
+            'email' => filled($data['email'] ?? null) ? mb_strtolower(trim((string) $data['email'])) : $on->email,
+            'encargo' => ['servicio' => $service->nombre, 'comision' => (float) $data['comision'], 'meses' => (int) $data['meses'], 'precio' => (float) $data['precio'],
+                'exclusiva' => $service->exclusiva, 'prorroga' => $service->prorroga, 'penalizacion' => $service->exclusiva ? $service->penalizacion : null, 'por' => $userId, 'en' => now()->toIso8601String()],
+        ])->save();
+        $on->unsetRelation('servicio')->unsetRelation('firma');
+        Agenda::accepted($on);
+        Funnel::move($on, 'encargo', 'encargo_preparado');
+        if ($party !== null && $property !== null && self::nothingMissing($on, $party, $property)) {
+            self::link($on, $party, $property);
+            self::send($on, $userId);
+        } else {
+            self::ask($on, $party, $property, $userId);
+        }
+
+        return (string) $on->refresh()->encargo_estado;
+    }
+
+    /** That home already has a mandate, signed or on its way, in another opportunity. */
+    private static function taken(Opportunity $on, Property $property): bool
+    {
+        return Opportunity::query()->where('property_id', $property->getKey())->whereKeyNot($on->getKey())->whereIn('estado', ['encargo', 'captado'])->exists();
+    }
+
+    /**
+     * The document already out stops being possible to sign before another one goes. If that fails, there is no other one.
+     *
+     * @throws CaptureException
+     */
+    private static function cancelOpen(Opportunity $on): void
+    {
+        if ($on->firma === null || $on->firma->isFinal()) {
+            return;
+        }
+        try {
+            Signing::make()->cancel($on->firma);
+        } catch (Throwable $e) {
+            report($e);
+            throw new CaptureException('firma_sin_anular');
+        }
+    }
+
+    /** @return Collection<int, Property> the homes already on that owner's file */
+    public static function homes(Party $party): Collection
+    {
+        return Property::query()->where('team_id', $party->team_id)->whereIn('id', Instruction::query()->where('party_id', $party->getKey())->select('property_id'))->orderByDesc('id')->get();
+    }
+
+    /** The secure form, with what is already known filled in: only what the mandate needs is asked for. */
+    private static function ask(Opportunity $on, ?Party $party, ?Property $property, ?int $userId): void
+    {
+        [$intake, $url] = OwnerIntake::issue($party, $property, $userId, 'whatsapp', $on->team_id, $on->phone(), 'venta');
+        $on->forceFill(['intake_id' => $intake->getKey(), 'encargo' => [...(array) $on->encargo, 'enlace' => $url]])->save();
+        self::state($on, 'pendiente_datos');
+        Sequences::start($on, 'datos');
+    }
+
+    /** The form's link while it can still be used; a new one when it has run out. */
+    public static function dataLink(Opportunity $on): ?string
+    {
+        if ($on->encargo_estado !== 'pendiente_datos') {
+            return null;
+        }
+        $intake = OwnerIntake::query()->find($on->intake_id);
+        if ($intake?->state() === 'activo') {
+            return $on->encargo['enlace'] ?? null;
+        }
+        if (! in_array($intake?->state(), ['caducado', 'bloqueado'], true)) {
+            return null;
+        }
+        [$again, $url] = OwnerIntake::issue($intake->party, $intake->property, $intake->sent_by, 'whatsapp', $on->team_id, $on->phone(), 'venta');
+        $on->forceFill(['intake_id' => $again->getKey(), 'encargo' => [...(array) $on->encargo, 'enlace' => $url]])->save();
+
+        return $url;
+    }
+
+    public static function forIntake(OwnerIntake $intake): ?Opportunity
+    {
+        return $intake->isSale() ? Opportunity::query()->where('intake_id', $intake->getKey())->first() : null;
+    }
+
+    /**
+     * What the form shows of an owner who has no file yet.
+     *
+     * @return array<string, mixed>
+     */
+    public static function known(OwnerIntake $intake): array
+    {
+        $on = self::forIntake($intake);
+
+        return $on === null ? [] : ['first_name' => $on->person(), 'phone' => $on->phone(), 'email' => $on->email(), 'property_postal_code' => $on->lead?->cp, 'property_city' => $on->lead?->ciudad ?? $on->ciudad, 'property_city_ine' => $on->lead?->ine ?? $on->ine];
+    }
+
+    /** The home that owner already has with that cadastral reference: it is the same one, not another. */
+    public static function sameHome(OwnerIntake $intake, Party $party, string $cadastral): ?Property
+    {
+        return self::forIntake($intake) === null ? null : self::homes($party)->first(fn (Property $home): bool => $home->clartoTerms?->cadastral_reference === PropertyTerms::normalizeCadastral($cadastral));
+    }
+
+    /**
+     * The owner has sent the form (OwnerIntakes::submit, already in their file and the home's).
+     *
+     * @return bool false: it is not one of these
+     */
+    public static function received(OwnerIntake $intake): bool
+    {
+        $on = self::forIntake($intake);
+
+        return $on !== null && self::alone($on, fn (): bool => $on->estado === 'encargo' && $on->intake_id === $intake->getKey() && self::receivedNow($on, $intake));
+    }
+
+    private static function receivedNow(Opportunity $on, OwnerIntake $intake): bool
+    {
+        $party = $intake->party()->first();
+        $property = $intake->property()->first();
+        $taken = self::taken($on, $property);   // only known now, by its cadastral reference: the terms of the other one stay
+        if (! $taken) {
+            self::link($on, $party, $property);
+        }
+        $on->forceFill(['encargo' => array_diff_key([...(array) $on->encargo, 'titulares' => $intake->answers['co_owners'] ?? []], ['enlace' => 1])])->save();
+        self::state($on, 'datos_recibidos');
+        Sequences::stop($on, 'datos', 'datos_recibidos');
+        $reference = $property->clartoTerms()->first()?->cadastral_reference;
+        $repeated = filled($reference) && PropertyTerms::query()->where('team_id', $on->team_id)->where('cadastral_reference', $reference)->where('property_id', '!=', $property->getKey())->exists();
+        if ($taken || $repeated) {
+            // The same home in another mandate or on somebody else's file: a person looks at it before anybody signs anything.
+            $why = $taken ? Event::why('inmueble_en_otra') : __('captacion.encargo.catastro_repetido');
+            self::stuck($on, $why);
+            $intake->forceFill(['outcome' => 'pendiente_agencia', 'outcome_detail' => $why])->save();
+
+            return true;
+        }
+        self::send($on, $intake->sent_by);
+
+        return true;
+    }
+
+    /** Their document is already on another file: the form cannot say more to them, a person has to look at it. */
+    public static function blocked(OwnerIntake $intake): void
+    {
+        $on = self::forIntake($intake);
+        if ($on !== null) {
+            Notices::closer($on, 'nif:'.$intake->getKey(), __('captacion.avisos.encargo_parado'), __('captacion.encargo.nif_en_otra_ficha'));
+        }
+    }
+
+    /** «Reintentar» once what was missing is there. @throws CaptureException */
+    public static function retry(Opportunity $on, ?int $userId): string
+    {
+        return self::alone($on, fn (): string => self::retryNow($on, $userId));
+    }
+
+    private static function retryNow(Opportunity $on, ?int $userId): string
+    {
+        if ($on->estado !== 'encargo' || $on->party_id === null || $on->property_id === null || ! in_array($on->encargo_estado, ['datos_recibidos', 'preparado', 'rechazado', 'caducado'], true)) {
+            throw new CaptureException('cambio_imposible');
+        }
+        self::cancelOpen($on);
+        self::link($on, Party::query()->findOrFail($on->party_id), Property::query()->findOrFail($on->property_id));
+        self::send($on, $userId);
+
+        return (string) $on->refresh()->encargo_estado;
+    }
+
+    /** The agreed terms go into the home's own sale terms, which is where the document reads them. */
+    private static function link(Opportunity $on, Party $party, Property $property): void
+    {
+        $agreed = (array) $on->encargo;
+        $terms = PropertyTerms::query()->firstOrNew(['property_id' => $property->getKey()], ['team_id' => $property->team_id]);
+        $terms->fill(['sale_mandate' => $agreed['exclusiva'] ? 'exclusiva' : 'sin_exclusiva', 'sale_months' => $agreed['meses'], 'sale_renewal' => $agreed['prorroga'],
+            'sale_commission_pct' => $agreed['comision'], 'sale_price' => $agreed['precio'], 'sale_penalty_pct' => $agreed['penalizacion']])->save();
+        $on->forceFill(['party_id' => $party->getKey(), 'property_id' => $property->getKey()])->save();
+        $profile = OwnerProfile::for($party, 'formulario');
+        if ($profile->responsible_user_id === null && $on->responsable_id !== null) {
+            $profile->forceFill(['responsible_user_id' => $on->responsable_id])->save();   // the notices of the signature reach whoever carries it
+        }
+    }
+
+    private static function nothingMissing(Opportunity $on, Party $party, Property $property): bool
+    {
+        $type = OwnerProfile::query()->where('party_id', $party->getKey())->value('person_type') ?? 'fisica';
+        $template = OwnerIntakes::template($type, OwnerIntakes::SALE_TEMPLATE_KEY);
+        if ($template === null || blank($party->email) || blank($party->phone)) {
+            return false;
+        }
+        $ctx = Signing::context($party, $property, null);
+        $agreed = array_flip(PropertyTerms::SALE_KEYS);
+        $fields = collect((array) $template->fields)->reject(fn (array $f): bool => isset($agreed[$f['key']]))->values()->all();
+
+        return Signing::missing((clone $template)->forceFill(['fields' => $fields]), Signing::prefill($template, $ctx)['values']) === [];
+    }
+
+    /**
+     * The approved document, with what was agreed, out for signature. With the module off or stopped it stays prepared; in
+     * simulation too, except with one of ours.
+     */
+    private static function send(Opportunity $on, ?int $userId): void
+    {
+        $intake = OwnerIntake::query()->find($on->intake_id);
+        self::state($on, 'preparado');
+        $settings = Settings::forTeam($on->team_id);
+        $off = ! ClartoModules::enabled(CaptureAccess::MODULE);
+        if ($off || $settings->stopped()) {
+            Event::log($on->team_id, 'encargo', $off ? 'modulo_apagado' : 'parada', $on, null, 'preparado');
+            $intake?->forceFill(['outcome' => 'pendiente_agencia', 'outcome_detail' => __('captacion.encargo.apagado')])->save();
+
+            return;
+        }
+        if ($settings->get('simulacion') && ! $on->prueba) {
+            Event::log($on->team_id, 'encargo', 'simulado', $on, null, 'preparado');
+            $intake?->forceFill(['outcome' => 'pendiente_agencia', 'outcome_detail' => __('captacion.encargo.simulado')])->save();
+
+            return;
+        }
+        try {
+            $party = Party::query()->findOrFail($on->party_id);
+            $type = OwnerProfile::query()->where('party_id', $party->getKey())->value('person_type') ?? 'fisica';
+            $template = OwnerIntakes::template($type, OwnerIntakes::SALE_TEMPLATE_KEY) ?? throw new SigningFailed(__('captacion.encargo.sin_plantilla'));
+            $keys = collect((array) $template->fields)->pluck('key');
+            if (($on->encargo['penalizacion'] ?? null) !== null && ! $keys->contains(self::PENALTY_KEY)) {
+                throw new SigningFailed(__('captacion.encargo.plantilla_antigua'));
+            }
+            $more = self::coOwners((array) ($on->encargo['titulares'] ?? []));
+            if (collect($more['signers'])->keys()->diff(collect((array) $template->roles)->pluck('key'))->isNotEmpty()) {
+                throw new SigningFailed(__('captacion.encargo.sin_sitio_titulares'));
+            }
+            [$request] = OwnerIntakes::contract($template, $party, Property::query()->findOrFail($on->property_id), null, $userId, $more, now()->addDays(max(1, (int) $settings->get('firma_dias')))->toDateString());
+        } catch (Throwable $e) {
+            if (! $e instanceof SigningFailed) {
+                report($e);
+            }
+            $why = mb_strimwidth($e instanceof SigningFailed ? $e->getMessage() : __('captacion.encargo.error'), 0, 400, '…');
+            $intake?->forceFill(['outcome' => 'error_firma', 'outcome_detail' => $why])->save();
+            self::stuck($on, $why);
+
+            return;
+        }
+        $intake?->forceFill(['outcome' => 'firma_enviada', 'outcome_detail' => null, 'signature_request_id' => $request->getKey()])->save();
+        $on->forceFill(['signature_request_id' => $request->getKey()])->save();
+        $on->unsetRelation('firma');
+        self::state($on, 'pendiente_firma');
+        Sequences::start($on, 'firma');
+    }
+
+    /**
+     * The other owners, one role and two values each: «propietario_2»…
+     *
+     * @param  list<array<string, ?string>>  $owners
+     * @return array{values: array<string, string>, signers: array<string, array{name: string, email: ?string, phone: ?string}>}
+     */
+    private static function coOwners(array $owners): array
+    {
+        $out = ['values' => [], 'signers' => []];
+        foreach (array_values($owners) as $i => $owner) {
+            $role = 'propietario_'.($i + 2);
+            $out['values'] += [$role.'_nombre' => $owner['name'], $role.'_documento' => mb_strtoupper((string) $owner['tax_id'])];
+            $out['signers'][$role] = ['name' => $owner['name'], 'email' => $owner['email'], 'phone' => $owner['phone'] ?? null];
+        }
+
+        return $out;
+    }
+
+    /** Whoever still has to sign, among the owners. */
+    public static function waiting(Opportunity $on): ?SignatureSigner
+    {
+        return $on->encargo_estado === 'pendiente_firma' ? $on->firma?->signers->first(fn (SignatureSigner $one): bool => str_starts_with($one->role, 'propietario') && $one->status !== 'firmado') : null;
+    }
+
+    /** The link of the owner we talk to; null once they have signed, even if others have not. */
+    public static function signLink(Opportunity $on): ?string
+    {
+        $one = self::waiting($on);
+
+        return $one?->role === 'propietario' ? $one->sign_url : null;
+    }
+
+    public static function of(SignatureRequest $request): ?Opportunity
+    {
+        return Opportunity::query()->where('signature_request_id', $request->getKey())->first();
+    }
+
+    /** Everybody has signed that document. */
+    public static function signed(Opportunity $on, SignatureRequest $request): void
+    {
+        if ($on->estado === 'baja') {   // they signed and then asked for no more messages: the document stays, nobody writes
+            Notices::toOperators($on->team_id, __('captacion.avisos.firmado_tras_baja'), $on->reference());
+
+            return;
+        }
+        $agreed = (array) $on->encargo;
+        $on->forceFill(['honorarios' => isset($agreed['precio']) ? round($agreed['precio'] * $agreed['comision'] / 100, 2) : $on->honorarios, 'borrar_en' => null])->save();
+        self::state($on, 'firmado');
+        Funnel::move($on, 'captado', 'encargo_firmado');
+        Sequences::one($on, 'firmado', 'firmado:'.$request->getKey(), now());
+        Notices::closer($on, 'firmado:'.$request->getKey(), __('captacion.avisos.firmado'), outside: false);   // OwnerIntakes::mandateSigned has just written to them
+    }
+
+    /** It was declined, ran out or was cancelled (Signing::reconcile, and every round in case nobody told). */
+    public static function changed(SignatureRequest $request): void
+    {
+        $on = self::of($request);
+        $state = ['rechazada' => 'rechazado', 'caducada' => 'caducado', 'anulada' => 'caducado'][$request->status] ?? null;
+        if ($on === null || $state === null || $on->estado !== 'encargo' || $on->encargo_estado !== 'pendiente_firma') {
+            return;
+        }
+        self::state($on, $state);
+        Sequences::stop($on, 'firma', 'encargo_'.$state);
+        Notices::closer($on, 'encargo:'.$request->getKey().':'.$state, __('captacion.avisos.encargo_'.$state));
+    }
+
+    /** Not that one any more: its form stops working and its document cannot be signed. What was signed stays. */
+    public static function drop(Opportunity $on): void
+    {
+        OwnerIntake::query()->whereKey($on->intake_id)->whereNull('used_at')->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        Sequences::stop($on, 'datos', 'encargo_retirado');
+        Sequences::stop($on, 'firma', 'encargo_retirado');
+        if (in_array($on->encargo_estado, ['pendiente_datos', 'datos_recibidos', 'preparado', 'pendiente_firma'], true)) {
+            $on->forceFill(['encargo_estado' => null, 'encargo_en' => now()])->save();
+        }
+        $id = $on->signature_request_id;
+        if ($id !== null && SignatureRequest::query()->whereKey($id)->whereNotIn('status', SignatureRequest::FINAL)->exists()) {
+            dispatch(function () use ($id): void {
+                $request = SignatureRequest::query()->find($id);
+                if ($request !== null && ! $request->isFinal()) {
+                    Signing::make()->cancel($request);
+                }
+            })->afterCommit();
+        }
+    }
+
+    private static function state(Opportunity $on, string $state): void
+    {
+        if ($on->encargo_estado === $state) {
+            return;
+        }
+        $from = $on->encargo_estado;
+        $on->forceFill(['encargo_estado' => $state, 'encargo_en' => now(), 'ultima_interaccion' => $state === 'datos_recibidos' ? now() : $on->ultima_interaccion])->save();
+        Event::log($on->team_id, 'encargo', 'encargo_'.$state, $on, $from, $state);
+        Ghl::soon($on);
+    }
+
+    private static function stuck(Opportunity $on, string $why): void
+    {
+        Event::log($on->team_id, 'error', $why, $on);
+        Notices::closer($on, 'encargo:'.$on->getKey().':'.hash('xxh32', $why).':'.now()->toDateString(), __('captacion.avisos.encargo_parado'), $why);
+    }
+}

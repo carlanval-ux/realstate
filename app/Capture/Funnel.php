@@ -8,24 +8,22 @@ use App\Acquisition\GhlWhatsApp;
 use App\Capture\Models\Event;
 use App\Capture\Models\Opportunity;
 use App\Casafari\PrivateSellers;
+use App\Models\Communication;
 use App\Models\User;
-use App\Modules\ClartoModules;
-use App\Owners\OwnerIntakes;
 use App\Signing\SignatureRequest;
 use App\WhatsApp\Phone;
 use Illuminate\Support\Facades\DB;
-use Liberu\RealEstate\Parties\Models\Party;
 
 /**
  * The way from advert to mandate. Every change goes through move(), which refuses what makes no sense, writes down why
  * and does what follows from it. Being eligible and being allowed to be written to are two things: nobody is «autorizado»
- * except through grant(), with where the permission comes from.
+ * except through grant(), with where the permission comes from. And nobody is «captado» except by signing (mandateSigned).
  */
 final class Funnel
 {
-    public const BOARD = ['detectado', 'clasificado', 'elegible', 'pendiente_permiso', 'autorizado', 'contactado', 'conversacion', 'cualificado', 'cita', 'negociacion', 'captado'];
+    public const BOARD = ['detectado', 'clasificado', 'elegible', 'pendiente_permiso', 'autorizado', 'contactado', 'conversacion', 'cualificado', 'cita', 'cita_pendiente', 'negociacion', 'encargo', 'captado'];
 
-    /** Out of the board. */
+    /** Out of the board: one that did not go on, a home that is not for us, and an owner who wants no more from us. */
     public const ASIDE = ['cita_cancelada', 'perdido', 'descartado', 'baja'];
 
     public const STATES = [...self::BOARD, ...self::ASIDE];
@@ -34,7 +32,7 @@ final class Funnel
     public const EARLY = ['detectado', 'clasificado', 'elegible', 'pendiente_permiso'];
 
     /** Somebody is already dealing with that owner: no second sequence. */
-    public const BUSY = ['contactado', 'conversacion', 'cualificado', 'cita', 'cita_cancelada', 'negociacion'];
+    public const BUSY = ['contactado', 'conversacion', 'cualificado', 'cita', 'cita_pendiente', 'cita_cancelada', 'negociacion', 'encargo'];
 
     /** @var array<string, list<string>> what a person can do by hand */
     public const BY_HAND = [
@@ -43,15 +41,17 @@ final class Funnel
         'elegible' => ['pendiente_permiso', 'descartado', 'baja'],
         'pendiente_permiso' => ['conversacion', 'perdido', 'descartado', 'baja'],
         'autorizado' => ['conversacion', 'perdido', 'descartado', 'baja'],
-        'contactado' => ['conversacion', 'perdido', 'baja'],
-        'conversacion' => ['cualificado', 'negociacion', 'perdido', 'baja'],
-        'cualificado' => ['negociacion', 'perdido', 'baja'],
-        'cita' => ['negociacion', 'perdido', 'baja'],
-        'cita_cancelada' => ['cualificado', 'negociacion', 'perdido', 'baja'],
-        'negociacion' => ['captado', 'perdido', 'baja'],
+        'contactado' => ['conversacion', 'cualificado', 'perdido', 'descartado', 'baja'],
+        'conversacion' => ['cualificado', 'negociacion', 'encargo', 'perdido', 'descartado', 'baja'],
+        'cualificado' => ['conversacion', 'negociacion', 'encargo', 'perdido', 'descartado', 'baja'],
+        'cita' => ['cita_cancelada', 'negociacion', 'encargo', 'perdido', 'descartado', 'baja'],
+        'cita_pendiente' => ['cita_cancelada', 'negociacion', 'encargo', 'perdido', 'descartado', 'baja'],
+        'cita_cancelada' => ['cualificado', 'negociacion', 'encargo', 'perdido', 'descartado', 'baja'],
+        'negociacion' => ['encargo', 'perdido', 'descartado', 'baja'],
+        'encargo' => ['negociacion', 'perdido', 'descartado', 'baja'],
         'captado' => [],
-        'perdido' => ['conversacion'],
-        'descartado' => ['clasificado'],
+        'perdido' => ['conversacion', 'descartado', 'baja'],
+        'descartado' => ['clasificado', 'baja'],
         'baja' => [],
     ];
 
@@ -75,7 +75,8 @@ final class Funnel
      */
     public static function move(Opportunity $on, string $to, string $why, bool $byHand = false): bool
     {
-        $moved = DB::transaction(function () use ($on, $to, $why, $byHand): bool {
+        $from = null;
+        $moved = DB::transaction(function () use ($on, $to, $why, $byHand, &$from): bool {
             $on->setRawAttributes(Opportunity::query()->lockForUpdate()->findOrFail($on->getKey())->getAttributes(), true);
             $from = $on->estado;
             if ($from === $to) {
@@ -90,9 +91,9 @@ final class Funnel
             if ($byHand && $from === 'descartado') {
                 $on->analisis = [...($on->analisis ?? []), 'veredicto' => 'particular'];   // a person says the rules got it wrong
             }
-            $on->forceFill(['estado' => $to, 'motivo' => mb_strimwidth($why, 0, 290, '…'), 'estado_en' => now(), 'revision' => $byHand ? false : $on->revision])->save();
+            $on->forceFill(['estado' => $to, 'motivo' => mb_strimwidth($why, 0, 290, '…'), 'estado_en' => now(), 'revision' => $byHand ? false : $on->revision, 'seguir_en' => in_array($to, ['captado', 'encargo', ...self::ASIDE], true) ? null : $on->seguir_en])->save();
             Event::log($on->team_id, 'estado', $why, $on, $from, $to);
-            if (in_array($to, ['captado', 'negociacion', ...self::ASIDE], true)) {
+            if (in_array($to, ['captado', 'cita_pendiente', 'negociacion', 'encargo', ...self::ASIDE], true)) {
                 self::cancelMessages($on, 'fin_de_secuencia');
             }
             if ($on->lead !== null && isset(self::LEAD_STATE[$to]) && $on->lead->estado !== self::LEAD_STATE[$to]) {
@@ -102,6 +103,12 @@ final class Funnel
 
             return true;
         });
+        if ($moved) {
+            Agenda::follow($on, $to, $byHand);
+        }
+        if ($moved && $from === 'encargo' && $to !== 'captado') {
+            Mandates::drop($on);
+        }
         if ($moved && $to === 'baja') {
             self::suppress($on);
         }
@@ -140,23 +147,33 @@ final class Funnel
         });
     }
 
-    /** The owner has signed the sale mandate (Signing::afterSigned): the home is won, wherever it was. */
+    /** Everybody has signed a sale mandate (Signing::afterSigned): the home it was made for is won, and no other of that owner. */
     public static function mandateSigned(SignatureRequest $request): void
     {
-        if (! ClartoModules::enabled(CaptureAccess::MODULE) || ! str_starts_with((string) $request->template_key, OwnerIntakes::SALE_TEMPLATE_KEY)) {
-            return;
-        }
-        $party = Party::query()->find($request->party_id);
-        $phone = Phone::e164($party?->phone);
-        if ($phone === null) {
-            return;
-        }
-        // ponytail: with several homes of the same owner, the one dealt with last; the property's address could tell them apart.
-        $on = Opportunity::query()->where('team_id', $request->team_id ?? $party->team_id)->where('telefono_hash', PrivateSellers::phoneHash($phone))->whereNotIn('estado', ['captado', 'baja'])
-            ->orderByRaw('ultima_interaccion is null')->orderByDesc('ultima_interaccion')->orderByDesc('id')->first();
+        $on = Mandates::of($request);
         if ($on !== null) {
-            self::move($on, 'captado', 'encargo_firmado');
+            Mandates::signed($on, $request);
         }
+    }
+
+    /**
+     * How to reach them, when the advert did not say or they have told us. The phone goes to the advert's own row: from
+     * there on it is sorted like any other.
+     *
+     * @throws CaptureException
+     */
+    public static function reach(Opportunity $on, ?string $phone, ?string $email): void
+    {
+        if (filled($phone) && $on->phone() === null) {
+            $phone = Phone::e164($phone) ?? throw new CaptureException('sin_telefono');
+            if (GhlWhatsApp::optedOut($on->team_id, $phone) || PrivateSellers::objected($on->team_id, $phone)) {
+                throw new CaptureException('baja');
+            }
+            $found = ['telefono' => $phone, 'telefono_hash' => PrivateSellers::phoneHash($phone)];
+            $on->lead !== null ? $on->lead->forceFill($found)->save() : $on->forceFill([...$found, 'borrar_en' => $on->borrar_en ?? now()->addYear()->toDateString()]);
+            $on->telefono_hash = $found['telefono_hash'];
+        }
+        $on->forceFill(['email' => filled($email) ? mb_strtolower(trim($email)) : null])->save();
     }
 
     /** The permission is over, but the owner has not asked for more than that. */
@@ -197,6 +214,7 @@ final class Funnel
                     Event::log($other->team_id, 'estado', 'baja_del_propietario', $other, $other->estado, 'baja');
                 }
                 $other->appointments()->where('estado', 'confirmada')->update(['estado' => 'cancelada', 'motivo' => 'baja']);
+                Mandates::drop($other);
                 $other->forceFill(['estado' => 'baja', 'motivo' => 'baja_del_propietario', 'estado_en' => $other->estado_en ?? now(), 'ghl_baja_pendiente' => $other->ghl_contact_id !== null, 'ghl_intentos' => 0]);
                 self::forget($other);
             }
@@ -218,7 +236,9 @@ final class Funnel
     {
         self::cancelMessages($on, 'datos_retirados');
         $on->messages()->whereNotNull('cuerpo')->update(['cuerpo' => null]);
-        $on->forceFill(['lead_id' => null, 'nombre' => null, 'telefono' => null, 'nota' => null, 'ghl_resumen' => null, 'permiso_prueba' => null, 'permiso_en' => null, 'permiso_origen' => null])->save();
+        // What went out through «Comunicaciones» about this home: e-mails to the owner and notices to whoever carries it.
+        Communication::query()->where('related_type', $on->getMorphClass())->where('related_id', (string) $on->getKey())->delete();
+        $on->forceFill(['lead_id' => null, 'nombre' => null, 'telefono' => null, 'email' => null, 'nota' => null, 'ghl_resumen' => null, 'encargo' => null, 'seguir_en' => null, 'permiso_prueba' => null, 'permiso_en' => null, 'permiso_origen' => null])->save();
     }
 
     /**

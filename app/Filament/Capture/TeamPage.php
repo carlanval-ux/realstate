@@ -6,6 +6,7 @@ namespace App\Filament\Capture;
 
 use App\Capture\CaptureAccess;
 use App\Capture\Clock;
+use App\Capture\Closers;
 use App\Capture\Models\Closer;
 use App\Capture\Models\Opportunity;
 use App\Models\User;
@@ -57,7 +58,7 @@ final class TeamPage extends Page implements HasTable
 
         return $table->stackedOnMobile()
             ->query(fn (): Builder => Closer::query()->where('team_id', self::team())->with('user')->select('clarto_captacion_closers.*')
-                ->selectSub(Opportunity::query()->selectRaw('count(*)')->whereColumn('responsable_id', 'clarto_captacion_closers.user_id')->whereColumn('team_id', 'clarto_captacion_closers.team_id')->whereIn('estado', ['pendiente_permiso', 'autorizado', 'contactado', 'conversacion', 'cualificado', 'cita', 'cita_cancelada', 'negociacion']), 'carga'))
+                ->selectSub(Opportunity::query()->selectRaw('count(*)')->whereColumn('responsable_id', 'clarto_captacion_closers.user_id')->whereColumn('team_id', 'clarto_captacion_closers.team_id')->whereIn('estado', Closers::OPEN), 'carga'))
             ->columns([
                 TextColumn::make('user.name')->label(__('captacion.campos.nombre'))->weight(FontWeight::Medium)->description(fn (Closer $record): ?string => $record->ausente_hasta !== null && $record->ausente_hasta->toDateString() >= now(Clock::TZ)->toDateString() ? $t('ausente', ['fecha' => $record->ausente_hasta->format('d/m/Y')]) : null),
                 TextColumn::make('papel')->label($t('papel'))->badge()->formatStateUsing(fn (string $state): string => $t('papeles.'.$state))->color(fn (string $state): string => $state === 'principal' ? 'primary' : 'gray'),
@@ -76,7 +77,7 @@ final class TeamPage extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('editar')->label(__('captacion.editar'))->modalSubmitActionLabel(__('captacion.guardar'))->icon('heroicon-m-pencil-square')->visible($configure)
-                    ->fillForm(fn (Closer $record): array => [...$record->only(['papel', 'zonas', 'capacidad', 'turnos', 'activo', 'ghl_user_id', 'calendario_llamada', 'calendario_video']), 'ausente_hasta' => $record->ausente_hasta?->toDateString()])
+                    ->fillForm(fn (Closer $record): array => [...$record->only(['papel', 'zonas', 'capacidad', 'turnos', 'activo', 'enlace_video', 'ghl_user_id', 'calendario_llamada', 'calendario_video']), 'ausente_hasta' => $record->ausente_hasta?->toDateString()])
                     ->schema(self::fields())->action($save),
             ])
             ->emptyStateHeading($t('vacio'))->emptyStateDescription($t('vacio_ayuda'))->paginated(false);
@@ -101,6 +102,7 @@ final class TeamPage extends Page implements HasTable
             Select::make('zonas')->label(__('captacion.campos.zonas'))->multiple()->options(fn (): array => self::areas())->placeholder(__('captacion.campos.todas')),
             TextInput::make('capacidad')->label($t('capacidad'))->helperText($t('capacidad_ayuda'))->integer()->minValue(1)->maxValue(500)->required(),
             DatePicker::make('ausente_hasta')->label($t('ausente_hasta'))->native(),
+            TextInput::make('enlace_video')->label($t('enlace_video'))->helperText($t('enlace_video_ayuda'))->url()->startsWith(['https://'])->maxLength(500),
             Toggle::make('activo')->label($t('activo')),
             Repeater::make('turnos')->label($t('turnos'))->helperText($t('turnos_ayuda'))->defaultItems(0)->maxItems(21)->reorderable(false)->columns(3)->addActionLabel(__('captacion.campos.ventana_nueva'))
                 ->schema([Select::make('dia')->label(__('captacion.campos.dia'))->options(self::weekdays())->required(), ...self::fromTo()]),

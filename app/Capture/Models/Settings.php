@@ -26,8 +26,21 @@ final class Settings extends Model
         // The four things that can be turned on, each on its own, and the simulation that holds them back.
         'analisis' => false, 'comunicacion' => false, 'ghl' => false, 'agenda_ghl' => false, 'ia_ghl' => false,
         'simulacion' => true, 'ia_clasificar' => false, 'ia_respuestas' => false,
-        // Days without anything happening after which each one is closed by itself (0: never), and hours an appointment waits to be marked.
-        'plazos' => ['clasificado' => 15, 'pendiente_permiso' => 30, 'autorizado' => 30, 'conversacion' => 7, 'cualificado' => 10, 'cita_cancelada' => 7, 'negociacion' => 45], 'cita_cierre_h' => 24,
+        // Days without anything happening after which each one is closed by itself (0: never); the last two are working days.
+        'plazos' => ['clasificado' => 15, 'pendiente_permiso' => 30, 'autorizado' => 30, 'conversacion' => 7, 'cualificado' => 10, 'cita_cancelada' => 7, 'negociacion' => 14, 'encargo' => 14],
+        // The same for whoever has left a question for a person: it is not silence, so it takes longer.
+        'dudas_dias' => 21,
+        // Working days after each thing for every message that goes by itself (0: at once; empty: that one is not sent).
+        'secuencias' => [
+            'llamada' => ['tras_llamada' => 0, 'seguir_1' => 2, 'seguir_2' => 5, 'seguir_3' => 10],
+            'propuesta' => ['propuesta_1' => 2, 'propuesta_2' => 5, 'propuesta_3' => 10],
+            'datos' => ['datos' => 0, 'datos_1' => 1, 'datos_2' => 3, 'datos_3' => 5],
+            'firma' => ['firma' => 0, 'firma_1' => 1, 'firma_2' => 3, 'firma_3' => 7],
+        ],
+        'firma_dias' => 14,
+        // Hours before an appointment to remind whoever has it, and hours after it to ask what came of it.
+        'avisos_comercial' => [24, 1], 'avisos_resultado' => [1, 24, 72],
+        'ia_max_mes' => 200,
         'historico_dias' => 7, 'zonas' => [],
         'dias' => [1, 2, 3, 4, 5], 'ventanas' => [['desde' => '10:00', 'hasta' => '13:30'], ['desde' => '16:00', 'hasta' => '19:00']],
         'seguimiento_dias' => 3, 'limite_diario' => 20,
@@ -36,7 +49,7 @@ final class Settings extends Model
         'palabras_oposicion' => ['abstenerse agencias', 'abstenerse inmobiliarias', 'agencias abstenerse', 'inmobiliarias abstenerse', 'abstenganse agencias', 'abstenganse inmobiliarias', 'no agencias', 'no inmobiliarias', 'agencias no', 'inmobiliarias no', 'sin agencias', 'sin inmobiliarias', 'no intermediarios', 'sin intermediarios', 'no acepto agencias', 'no quiero agencias'],
         'perfiles' => [],
         'llamada_min' => 15, 'video_min' => 25, 'recordatorios' => [24, 1],
-        'privacidad_url' => null, 'pie_inicial' => null, 'coste_otros' => 0,
+        'privacidad_url' => null, 'pie_inicial' => null, 'web' => 'https://clarto.es', 'coste_otros' => 0,
         'ia_instrucciones' => null, 'ia_conocimiento' => null, 'ia_aislamiento' => null,
         'ghl_pipeline' => null, 'ghl_etapas' => [], 'ghl_etiqueta' => 'captacion-particulares',
     ];

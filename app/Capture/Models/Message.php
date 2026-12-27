@@ -13,8 +13,9 @@ use Illuminate\Support\Carbon;
  * One message, waiting, sent or received. Its key is unique: the same message is never made twice. What was sent keeps the
  * version of the text it came from.
  *
+ * @property string $canal whatsapp or email
  * @property string $direccion in or out
- * @property string $etapa one of Text::STAGES, or manual, or respuesta (received)
+ * @property string $etapa one of Text::STAGES, or manual, respuesta (received) or agente (written by GoHighLevel's)
  * @property ?string $cuerpo encrypted; empty once the person's data is gone
  * @property string $estado one of STATES
  * @property ?Carbon $enviar_en

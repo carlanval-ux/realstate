@@ -145,7 +145,7 @@ final class TestOwnerProfiles extends Command
             && OwnerProfile::duplicates($team->getKey(), null, '611000001', null)->contains('id', $owner->getKey())
             && OwnerProfile::duplicates($team->getKey(), null, null, '12345678z')->contains('id', $owner->getKey())
             && OwnerProfile::duplicates($team->getKey(), 'nadie@example.com', '699999999', null)->isEmpty());
-        $this->check('ficha: pendientes de completar (IBAN, consentimiento RGPD)', $profile !== null && in_array('iban', $profile->missingFields(), true) && in_array('privacy_consent_at', $profile->missingFields(), true)
+        $this->check('ficha: pendiente de completar el consentimiento RGPD; el IBAN no, porque solo vende', $profile !== null && ! in_array('iban', $profile->missingFields(), true) && in_array('privacy_consent_at', $profile->missingFields(), true)
             && ! in_array('tax_id', $profile->missingFields(), true));
         $this->check('sin permiso: NIF enmascarado', OwnerProfile::canSeeSensitive() === false && $profile?->displayTaxId() === '•••••678Z');
 

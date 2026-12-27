@@ -26,6 +26,7 @@ final class Profiles
         'antiguo' => ['prioridad' => 4, 'umbral' => 30],
         'nuevo' => ['prioridad' => 5, 'umbral' => 15],
         self::OPPOSED => ['prioridad' => 6, 'revisar' => true, 'seguimiento' => false],
+        'generico' => ['prioridad' => 9],
     ];
 
     /** @return array{activo: bool, prioridad: int, umbral: ?int, precio_min: ?int, precio_max: ?int, servicio_id: ?int, revisar: bool, seguimiento: bool} */

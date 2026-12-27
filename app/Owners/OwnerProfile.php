@@ -8,9 +8,11 @@ use App\Acquisition\GhlHandoff;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Liberu\RealEstate\Instructions\Models\Instruction;
 use Liberu\RealEstate\Parties\Models\Party;
+use Liberu\RealEstate\Properties\Models\Property;
 use Liberu\RealEstate\Valuations\Models\Valuation;
 
 /**
@@ -178,6 +180,15 @@ final class OwnerProfile extends Model
         return (new \App\Acquisition\GhlClient)->value($contact, 'contact', $name);
     }
 
+    /** @return Builder owners (party_id) with homes for sale and none to let */
+    public static function onlySelling(): Builder
+    {
+        $homes = fn (string $is): Builder => Instruction::query()->toBase()->select('party_id')->whereNotNull('party_id')->whereNull('deleted_at')
+            ->whereIn('property_id', Property::query()->toBase()->select('id')->where('deal_type', $is, 'sale'));
+
+        return $homes('=')->whereNotIn('party_id', $homes('!='));
+    }
+
     /**
      * Data still missing before a mandate can be signed and billed (translation keys of the fields).
      *
@@ -194,7 +205,7 @@ final class OwnerProfile extends Model
             'phone' => $party?->phone,
             'preferred_channel' => $this->preferred_channel,
             'privacy_consent_at' => $this->privacy_consent_at,
-            'iban' => $this->iban,
+            'iban' => blank($this->iban) && $this->party_id !== null && self::onlySelling()->where('party_id', $this->party_id)->exists() ? 'no' : $this->iban,   // only a landlord is paid through us
         ];
         if ($this->person_type === 'juridica') {
             $required += ['legal_name' => $this->legal_name, 'legal_form' => $this->legal_form, 'board_type' => $this->board_type,

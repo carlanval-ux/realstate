@@ -126,7 +126,7 @@ final class CampaignsPage extends Page implements HasTable
     {
         return [
             TextInput::make('nombre')->label(__('captacion.campos.nombre'))->required()->maxLength(120),
-            CheckboxList::make('perfiles')->label(__('captacion.campos.perfiles'))->options(array_diff_key(Profiles::names(), [Profiles::OPPOSED => 1]))->helperText(__('captacion.campanas.perfiles_ayuda'))->columns(['default' => 1, 'md' => 2])->required(),
+            CheckboxList::make('perfiles')->label(__('captacion.campos.perfiles'))->options(Profiles::names())->helperText(__('captacion.campanas.perfiles_ayuda'))->columns(['default' => 1, 'md' => 2])->required(),
             Select::make('zonas')->label(__('captacion.campos.zonas'))->multiple()->options(fn (): array => self::areas())->placeholder(__('captacion.campos.todas')),
             Select::make('idioma')->label(__('captacion.campos.idioma'))->options(TextsPage::languages())->required()->selectablePlaceholder(false),
             self::daysField(),
@@ -141,7 +141,7 @@ final class CampaignsPage extends Page implements HasTable
      */
     private static function clean(array $data): array
     {
-        return [...$data, 'perfiles' => array_values(array_diff(array_intersect($data['perfiles'], array_keys(Profiles::ALL)), [Profiles::OPPOSED])), 'zonas' => array_values(array_intersect(self::numbers($data['zonas'] ?? []), array_keys(self::areas()))),
+        return [...$data, 'perfiles' => array_values(array_intersect($data['perfiles'], array_keys(Profiles::ALL))), 'zonas' => array_values(array_intersect(self::numbers($data['zonas'] ?? []), array_keys(self::areas()))),
             'dias' => self::numbers($data['dias']), 'ventanas' => self::windows($data['ventanas']), 'seguimiento_dias' => filled($data['seguimiento_dias'] ?? null) ? (int) $data['seguimiento_dias'] : null];
     }
 }

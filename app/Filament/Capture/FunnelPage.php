@@ -51,7 +51,7 @@ final class FunnelPage extends Page implements HasTable
     /** The states of the board, in the five steps they make up. */
     private const PHASES = [
         'entrada' => ['detectado', 'clasificado', 'elegible'], 'permiso' => ['pendiente_permiso', 'autorizado'], 'conversacion' => ['contactado', 'conversacion', 'cualificado'],
-        'cita' => ['cita', 'cita_cancelada'], 'cierre' => ['negociacion', 'captado'],
+        'cita' => ['cita', 'cita_pendiente', 'cita_cancelada'], 'cierre' => ['negociacion', 'encargo', 'captado'],
     ];
 
     /** Cards of each step, when all of them are seen and when it is seen alone: the rest is in the list. */
@@ -165,9 +165,9 @@ final class FunnelPage extends Page implements HasTable
     {
         return match ($state) {
             'autorizado', 'cualificado', 'cita', 'captado' => 'success',
-            'contactado', 'conversacion', 'negociacion' => 'primary',
+            'contactado', 'conversacion', 'negociacion', 'encargo' => 'primary',
             'elegible' => 'info',
-            'pendiente_permiso', 'cita_cancelada' => 'warning',
+            'pendiente_permiso', 'cita_pendiente', 'cita_cancelada' => 'warning',
             'baja', 'perdido' => 'danger',
             default => 'gray',
         };

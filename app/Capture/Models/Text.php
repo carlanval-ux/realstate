@@ -11,26 +11,38 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
 
 /**
- * One version of one text. The same text (campaign, profile, stage, objection and language) has many versions and one
- * approved at most, the only one that is sent. Editing never touches a version: it makes the next one, as a draft.
+ * One version of one text. The same text (campaign, profile, stage, objection, language and variant) has many versions and
+ * one approved at most, the only one that is sent. Editing never touches a version: it makes the next one, as a draft.
+ *
+ * What depends on something not always known goes between double brackets, with what to say otherwise after the bar:
+ * «Hola[[, {nombre}]]», «[[tu anuncio en {portal}|tu anuncio]]».
  *
  * @property ?int $campaign_id only for that campaign; null is the library, for all of them
  * @property ?string $perfil null is for any profile
  * @property string $etapa one of STAGES
  * @property ?string $objecion what the owner says, for the texts that answer it
+ * @property ?string $variante null is the control; «B», «C»… are tried against it
+ * @property ?string $elemento the one thing the variant changes, one of ELEMENTS
  * @property string $estado one of STATES
  */
 final class Text extends Model
 {
-    public const STAGES = ['inicial', 'seguimiento', 'objecion', 'cita', 'recordatorio', 'reagendar'];
+    public const STAGES = ['inicial', 'seguimiento', 'entrante', 'objecion', 'cita', 'recordatorio', 'reagendar', 'retomar',
+        'tras_llamada', 'seguir_1', 'seguir_2', 'seguir_3', 'propuesta_1', 'propuesta_2', 'propuesta_3',
+        'datos', 'datos_1', 'datos_2', 'datos_3', 'firma', 'firma_1', 'firma_2', 'firma_3', 'firmado'];
+
+    public const VARIANTS = ['B', 'C', 'D'];
+
+    public const ELEMENTS = ['economico', 'valor', 'pregunta', 'longitud', 'personalizacion', 'honorarios'];
 
     public const STATES = ['borrador', 'aprobado', 'retirado'];
 
     public const LANGUAGES = ['es', 'ca', 'en', 'fr', 'de'];
 
-    public const VARIABLES = ['nombre', 'municipio', 'inmueble', 'antiguedad', 'precio_anterior', 'precio_actual', 'servicio', 'enlace_privacidad', 'comercial', 'fecha_cita', 'modalidad', 'enlace_cita'];
+    public const VARIABLES = ['nombre', 'portal', 'municipio', 'tipo_inmueble', 'el_inmueble', 'inmueble', 'precio_actual', 'precio_anterior', 'dias_publicado', 'fecha_publicacion', 'enlace_anuncio', 'perfil', 'servicio', 'comercial',
+        'modalidad', 'fecha_cita', 'hora_cita', 'enlace_videollamada', 'enlace_datos', 'enlace_firma', 'enlace_privacidad', 'web_clarto'];
 
-    private const KEY = ['team_id', 'campaign_id', 'perfil', 'etapa', 'objecion', 'idioma'];
+    public const KEY = ['team_id', 'campaign_id', 'perfil', 'etapa', 'objecion', 'idioma', 'variante'];
 
     protected $table = 'clarto_captacion_texts';
 
@@ -53,7 +65,7 @@ final class Text extends Model
         $data = [...array_fill_keys(self::KEY, null), 'idioma' => 'es', ...$data];
 
         return DB::transaction(function () use ($data): self {
-            $text = new self([...array_intersect_key($data, array_flip([...self::KEY, 'cuerpo'])), 'creado_por' => auth()->id()]);
+            $text = new self([...array_intersect_key($data, array_flip([...self::KEY, 'elemento', 'cuerpo'])), 'creado_por' => auth()->id()]);
             $text->version = (int) $text->versions()->max('version') + 1;
             $text->save();
             Event::log($text->team_id, 'texto', $text->label().' · v'.$text->version);
@@ -83,18 +95,27 @@ final class Text extends Model
         return $query;
     }
 
-    /** The text to send: the campaign's before the library's, the profile's before the one for any. */
-    public static function approved(int $teamId, string $stage, string $language, ?string $profile = null, ?int $campaignId = null): ?self
+    /**
+     * The text to send: the campaign's before the library's, the profile's before the one for any. With variants on trial
+     * each owner always gets the same one, by turns.
+     */
+    public static function approved(int $teamId, string $stage, string $language, ?string $profile = null, ?int $campaignId = null, int $turn = 0): ?self
     {
-        return self::query()->where(['team_id' => $teamId, 'etapa' => $stage, 'idioma' => $language, 'estado' => 'aprobado'])
+        $some = self::query()->where(['team_id' => $teamId, 'etapa' => $stage, 'idioma' => $language, 'estado' => 'aprobado'])
             ->where(fn (Builder $q) => $q->whereNull('campaign_id')->orWhere('campaign_id', $campaignId))
             ->where(fn (Builder $q) => $q->whereNull('perfil')->orWhere('perfil', $profile))
-            ->orderByRaw('campaign_id is null, perfil is null')->first();
+            ->orderByRaw('campaign_id is null, perfil is null, variante is not null, variante')->get();
+        $same = $some->where('campaign_id', $some->first()?->campaign_id)->where('perfil', $some->first()?->perfil)->values();
+
+        return $same->isEmpty() ? null : $same[$turn % $same->count()];
     }
 
-    /** Why that text cannot be used, or null: variables that do not exist, or a phone number inside. */
+    /** Why that text cannot be used, or null: variables that do not exist, brackets left open or a phone number inside. */
     public static function problem(string $body): ?string
     {
+        if (preg_match('/\[\[|\]\]/', (string) preg_replace('/\[\[[^\[\]]*\]\]/u', '', $body)) === 1) {
+            return __('captacion.mensajes.corchetes');
+        }
         preg_match_all('/\{([^{}]*)\}/u', $body, $found);
         $unknown = array_diff($found[1], self::VARIABLES);
         if ($unknown !== []) {
@@ -106,7 +127,7 @@ final class Text extends Model
 
     public function label(): string
     {
-        return implode(' · ', array_filter([__('captacion.etapas.'.$this->etapa), $this->perfil ? __('captacion.perfiles.'.$this->perfil) : null, $this->objecion]));
+        return implode(' · ', array_filter([__('captacion.etapas.'.$this->etapa), $this->perfil ? __('captacion.perfiles.'.$this->perfil) : null, $this->objecion, $this->variante ? __('captacion.mensajes.variante', ['v' => $this->variante]) : null]));
     }
 
     /** @return BelongsTo<Campaign, $this> */

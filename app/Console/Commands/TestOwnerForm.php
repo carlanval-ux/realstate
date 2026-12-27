@@ -433,9 +433,9 @@ final class TestOwnerForm extends Command
 
         $page = (string) $this->http('GET', $path)->getContent();
         $token = preg_match('/name="_token" value="([^"]+)"/', $page, $m) ? $m[1] : '';
-        $this->check('venta: la página pide solo datos del cliente, ubicación del inmueble y cuenta (sin tipo, renta, gastos ni notas)',
+        $this->check('venta: la página pide solo datos del cliente, y ubicación del inmueble (sin cuenta, tipo, renta, gastos ni notas)',
             str_contains($page, e(__('propietarios.formulario.venta.titulo'))) && str_contains($page, 'name="person_type"') && str_contains($page, 'name="tax_id"')
-            && str_contains($page, 'id="property_address"') && str_contains($page, 'name="property_city_ine"') && str_contains($page, 'id="buscar-rc"') && str_contains($page, 'name="iban"')
+            && str_contains($page, 'id="property_address"') && str_contains($page, 'name="property_city_ine"') && str_contains($page, 'id="buscar-rc"') && ! str_contains($page, 'name="iban"')
             && str_contains($page, e(__('propietarios.formulario.venta.privacidad_resumen'))) && ! str_contains($page, 'name="property_type"') && ! str_contains($page, 'name="rent_mode"')
             && ! str_contains($page, 'name="expenses_included"') && ! str_contains($page, 'name="notes"') && ! str_contains($page, 'name="sale_price"'));
         $this->check('venta: dirección del inmueble con Google Places (desplegable propio) y municipio INE, como en alquiler', collect(['property', 'fiscal'])
@@ -447,13 +447,12 @@ final class TestOwnerForm extends Command
             'phone' => '+34 600 000 191', 'email' => 'marta.ficticia@example.com',
             'fiscal_address' => 'Calle Ficticia Venta 1', 'fiscal_postal_code' => '46500', 'fiscal_city' => 'Sagunto', 'fiscal_country' => 'ES',
             'property_address' => 'Calle Ficticia Venta 7, 2.º', 'property_postal_code' => '46520', 'property_city' => 'Puerto de Sagunto',
-            'cadastral_reference' => '9872023 VH5797S 0001 WX', 'iban' => self::IBAN_2, 'privacy' => '1', '_token' => $token];
-        $this->check('venta: sin cuenta bancaria no se guarda', $this->http('POST', $path, ['iban' => ''] + $valid)->getStatusCode() === 422 && $intake->refresh()->used_at === null);
+            'cadastral_reference' => '9872023 VH5797S 0001 WX', 'privacy' => '1', '_token' => $token];
         $notices = fn (User $u): int => DB::table('notifications')->where('notifiable_id', $u->getKey())->count();
         $before = $notices($manager);
         $faked = Http::recorded()->count();
         // What the agency sets, if someone sends it anyway, is ignored.
-        $r = $this->http('POST', $path, $valid + ['rent_mode' => 'fija', 'rent_fixed' => '999', 'expenses_included' => 'X', 'property_type' => 'land', 'notes' => 'X']);
+        $r = $this->http('POST', $path, $valid + ['iban' => self::IBAN_2, 'rent_mode' => 'fija', 'rent_fixed' => '999', 'expenses_included' => 'X', 'property_type' => 'land', 'notes' => 'X']);
         $intake->refresh();
         $property = $intake->property()->first();
         $terms = PropertyTerms::query()->where('property_id', $property?->getKey())->first();
@@ -461,8 +460,8 @@ final class TestOwnerForm extends Command
         $profile = OwnerProfile::query()->where('party_id', $owner->getKey())->first();
         $this->check('venta: enviado, gracias con el texto de venta', $r->getStatusCode() === 200 && str_contains((string) $r->getContent(), e(__('propietarios.formulario.venta.gracias_texto'))),
             mb_substr(strip_tags((string) $r->getContent()), 0, 400));
-        $this->check('venta: ficha del propietario actualizada (nombre, documento, cuenta cifrada) y consentimiento con el texto de venta', $owner->fresh()->name === 'Marta Ficticia Venta'
-            && $profile?->tax_id === '33333333P' && $profile->iban === self::IBAN_2 && $profile->privacy_consent_at !== null
+        $this->check('venta: ficha del propietario actualizada (nombre, documento; la cuenta no se guarda) y consentimiento con el texto de venta', $owner->fresh()->name === 'Marta Ficticia Venta'
+            && $profile?->tax_id === '33333333P' && $profile->iban === null && ! array_key_exists('iban', (array) $intake->answers) && $profile->privacy_consent_at !== null
             && ($intake->consent['notice'] ?? null) === trans('propietarios.formulario.venta.privacidad_resumen', [], 'es') && ! array_key_exists('rent_mode', (array) $intake->answers));
         $this->check('venta: ficha del inmueble precreada en venta, municipio INE y referencia catastral; sin renta ni gastos', $property !== null
             && ($deal instanceof \BackedEnum ? $deal->value : $deal) === 'sale' && $property->address === 'Calle Ficticia Venta 7, 2.º' && $property->city?->ine_code === '46220'

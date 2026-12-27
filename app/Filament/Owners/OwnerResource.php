@@ -376,7 +376,7 @@ final class OwnerResource extends Resource
                 Filter::make('incomplete')->label(__('propietarios.filters.incomplete'))->toggle()
                     ->query(fn (Builder $query) => $query->where(fn (Builder $q) => $q
                         ->whereNotIn('id', OwnerProfile::query()->select('party_id'))
-                        ->orWhereIn('id', OwnerProfile::query()->select('party_id')->where(fn (Builder $p) => $p->whereNull('tax_id')->orWhereNull('iban')->orWhereNull('privacy_consent_at')->orWhereNull('fiscal_address'))))),
+                        ->orWhereIn('id', OwnerProfile::query()->select('party_id')->where(fn (Builder $p) => $p->whereNull('tax_id')->orWhere(fn (Builder $i) => $i->whereNull('iban')->whereNotIn('party_id', OwnerProfile::onlySelling()))->orWhereNull('privacy_consent_at')->orWhereNull('fiscal_address'))))),
             ])
             ->recordUrl(fn (Party $record): string => self::getUrl('view', ['record' => $record]))
             ->recordActions([ViewAction::make(), EditAction::make()])

@@ -56,6 +56,7 @@
                     <dl class="cap-dl">
                         <div><dt>{{ $c('nombre') }}</dt><dd>{{ $on->person() ?: '—' }}</dd></div>
                         <div><dt>{{ $c('telefono') }}</dt><dd>@if ($on->phone())<a href="tel:{{ $on->phone() }}">{{ $on->phone() }}</a>@else — @endif</dd></div>
+                        <div><dt>{{ $c('email') }}</dt><dd>{{ $on->email() ?? '—' }}</dd></div>
                         <div><dt>{{ $c('municipio') }}</dt><dd>{{ $on->town() ?? '—' }}</dd></div>
                         @if ($lead !== null)
                             <div><dt>{{ __('captacion.ficha.precio') }}</dt><dd>{{ $euros($lead->precio) }}@if ($lead->precio_antes) <small>({{ __('captacion.ficha.antes') }} {{ $euros($lead->precio_antes) }})</small>@endif</dd></div>
@@ -76,11 +77,32 @@
                     <div><dt>{{ $c('servicio') }}</dt><dd>{{ $on->servicio?->nombre ?? '—' }}</dd></div>
                     <div><dt>{{ $c('campana') }}</dt><dd>{{ $on->campaign?->nombre ?? '—' }}</dd></div>
                     <div><dt>{{ __('captacion.ficha.origen') }}</dt><dd>{{ __('captacion.ficha.origenes.'.$on->origen) }}</dd></div>
+                    @if ($on->seguir_en)<div><dt>{{ $c('seguir_en') }}</dt><dd>{{ $on->seguir_en->copy()->timezone('Europe/Madrid')->format('d/m/Y') }}</dd></div>@endif
                     @if ($on->honorarios !== null)<div><dt>{{ $c('honorarios') }}</dt><dd>{{ $euros($on->honorarios) }}</dd></div>@endif
                     @if ($on->analisis['demandas'] ?? null)<div><dt>{{ __('captacion.ficha.demandas') }}</dt><dd>{{ implode(', ', $on->analisis['demandas']) }}</dd></div>@endif
                 </dl>
                 @if (filled($on->nota))<p style="white-space: pre-wrap; margin: .75rem 0 0"><strong>{{ $c('nota') }}:</strong> {{ $on->nota }}</p>@endif
             </section>
+            @if ($on->encargo_estado !== null)
+                @php($agreed = (array) $on->encargo)
+                @php($left = \App\Capture\Mandates::waiting($on))
+                <section class="cap-box">
+                    <h3>{{ __('captacion.estados.encargo') }}</h3>
+                    <p><strong>{{ __('captacion.encargo.estados.'.$on->encargo_estado) }}</strong> <small>· {{ $day($on->encargo_en) }}</small></p>
+                    <dl class="cap-dl">
+                        @if (isset($agreed['servicio']))
+                            <div><dt>{{ __('captacion.encargo.modalidad') }}</dt><dd>{{ $agreed['servicio'] }}@if ($agreed['exclusiva']) · {{ __('captacion.servicios.exclusiva') }}@endif</dd></div>
+                            <div><dt>{{ __('captacion.encargo.comision') }}</dt><dd>{{ rtrim(rtrim(number_format($agreed['comision'], 2, ',', ''), '0'), ',') }} %</dd></div>
+                            <div><dt>{{ __('captacion.encargo.meses') }}</dt><dd>{{ $agreed['meses'] }}</dd></div>
+                            <div><dt>{{ __('captacion.encargo.precio') }}</dt><dd>{{ $euros($agreed['precio']) }}</dd></div>
+                        @endif
+                        @if ($left)<div><dt>{{ __('captacion.encargo.falta_firma') }}</dt><dd>{{ $left->name }}</dd></div>@endif
+                    </dl>
+                    @if ($on->encargo_estado === 'pendiente_datos' && filled($agreed['enlace'] ?? null))
+                        <p><a href="{{ $agreed['enlace'] }}" target="_blank" rel="noopener noreferrer">{{ __('captacion.encargo.ver_formulario') }}</a></p>
+                    @endif
+                </section>
+            @endif
             <section class="cap-box">
                 <h3>{{ __('captacion.ficha.permiso') }}</h3>
                 <p><span class="cap-dot cap-dot--{{ $refusal === null ? 'si' : 'mal' }}">{{ $refusal === null ? __('captacion.ficha.se_puede') : Event::why($refusal) }}</span></p>

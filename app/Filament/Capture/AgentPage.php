@@ -86,6 +86,7 @@ final class AgentPage extends Page
             [$t('instrucciones'), filled($settings->get('ia_instrucciones'))],
             [$t('conocimiento'), filled($settings->get('ia_conocimiento'))],
             [$t('ghl'), Ghl::missing($settings) === null && (bool) $settings->get('ghl')],
+            [$t('agenda'), (bool) $settings->get('agenda_ghl')],
             [$t('aislamiento'), filled($settings->get('ia_aislamiento'))],
             [$t('encendido'), (bool) $settings->get('ia_ghl')],
         ];

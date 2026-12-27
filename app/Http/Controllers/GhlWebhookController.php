@@ -134,7 +134,8 @@ final class GhlWebhookController
 
     /**
      * «Captación automatizada»: the workflows of its own agent and calendars tell an appointment, a handover to a person,
-     * interest, lack of it or an opt-out. Custom data: evento, cita_id (appointments).
+     * interest, lack of it, an opt-out or that an opportunity has been changed by hand. Custom data: evento, cita_id
+     * (appointments), oportunidad_id (opportunities).
      */
     public function capture(Request $request): JsonResponse
     {
@@ -148,16 +149,18 @@ final class GhlWebhookController
             'contact_id' => (string) ($request->input('contact_id') ?? $request->input('contactId') ?? $request->input('contact.id') ?? $request->input('customData.contact_id') ?? ''),
             'evento' => (string) ($request->input('customData.evento') ?? $request->input('evento') ?? ''),
             'cita_id' => $request->input('customData.cita_id') ?? $request->input('cita_id') ?? $request->input('calendar.appointmentId') ?? $request->input('appointment.id'),
+            'oportunidad_id' => $request->input('customData.oportunidad_id') ?? $request->input('oportunidad_id') ?? $request->input('opportunity_id') ?? $request->input('opportunity.id'),
         ], [
             'contact_id' => ['required', 'regex:/^[A-Za-z0-9_-]{6,64}$/'],
-            'evento' => ['required', Rule::in(['cita', 'baja', 'humano', 'cualificado', 'sin_interes', 'respuesta', 'lectura'])],
+            'evento' => ['required', Rule::in(['cita', 'baja', 'humano', 'cualificado', 'sin_interes', 'respuesta', 'lectura', 'oportunidad'])],
+            'oportunidad_id' => ['nullable', 'required_if:evento,oportunidad', 'regex:/^[A-Za-z0-9_-]{6,64}$/'],
             'cita_id' => ['nullable', 'required_if:evento,cita', 'regex:/^[A-Za-z0-9_-]{6,64}$/'],
         ]);
         if ($validator->fails()) {
             return response()->json(['estado' => 'rechazado', 'motivo' => $validator->errors()->first()], 422);
         }
         try {
-            return response()->json(['estado' => Ghl::told($validator->validated() + ['cita_id' => null])]);
+            return response()->json(['estado' => Ghl::told($validator->validated() + ['cita_id' => null, 'oportunidad_id' => null])]);
         } catch (CaptureException $e) {
             return response()->json(['estado' => 'rechazado', 'motivo' => $e->getMessage()], 422);
         } catch (Throwable $e) {

@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 final class Event extends Model
 {
-    public const TYPES = ['estado', 'permiso', 'asignado', 'envio', 'bloqueo', 'cita', 'campana', 'texto', 'linea', 'ghl', 'config', 'parada', 'reanudado', 'error'];
+    public const TYPES = ['estado', 'permiso', 'asignado', 'envio', 'bloqueo', 'cita', 'encargo', 'campana', 'texto', 'linea', 'ghl', 'config', 'parada', 'reanudado', 'error'];
 
     public const UPDATED_AT = null;
 

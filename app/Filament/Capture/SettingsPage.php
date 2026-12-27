@@ -22,6 +22,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Components\Section;
@@ -47,7 +48,7 @@ final class SettingsPage extends Page implements HasTable
 
     private const NEEDS = [CaptureAccess::CONFIGURE];
 
-    private const KEYS = [...Settings::SWITCHES, 'historico_dias', 'privacidad_url', 'pie_inicial', 'coste_otros', 'llamada_min', 'video_min', 'recordatorios', 'plazos', 'cita_cierre_h', 'ia_respuestas'];
+    private const KEYS = [...Settings::SWITCHES, 'historico_dias', 'privacidad_url', 'pie_inicial', 'web', 'coste_otros', 'llamada_min', 'video_min', 'recordatorios', 'avisos_comercial', 'avisos_resultado', 'plazos', 'dudas_dias', 'secuencias', 'firma_dias', 'ia_respuestas', 'ia_max_mes'];
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-adjustments-horizontal';
 
@@ -57,8 +58,12 @@ final class SettingsPage extends Page implements HasTable
 
     protected function toSettings(array $data): array
     {
-        return [...$data, 'historico_dias' => (int) $data['historico_dias'], 'llamada_min' => (int) $data['llamada_min'], 'video_min' => (int) $data['video_min'], 'coste_otros' => round((float) $data['coste_otros'], 2), 'cita_cierre_h' => (int) $data['cita_cierre_h'], 'plazos' => array_map(intval(...), array_intersect_key($data['plazos'], Settings::DEFAULTS['plazos'])),
-            'recordatorios' => collect($data['recordatorios'] ?? [])->map(intval(...))->filter(fn (int $h): bool => $h > 0 && $h <= 168)->unique()->sortDesc()->values()->all()];
+        $whole = ['historico_dias', 'llamada_min', 'video_min', 'dudas_dias', 'firma_dias', 'ia_max_mes'];
+        $hours = fn (string $key): array => collect($data[$key] ?? [])->map(intval(...))->filter(fn (int $h): bool => $h > 0 && $h <= 168)->unique()->sortDesc()->values()->all();
+
+        return [...$data, ...array_map(intval(...), array_intersect_key($data, array_flip($whole))), 'coste_otros' => round((float) $data['coste_otros'], 2), 'plazos' => array_map(intval(...), array_intersect_key($data['plazos'], Settings::DEFAULTS['plazos'])),
+            'recordatorios' => $hours('recordatorios'), 'avisos_comercial' => $hours('avisos_comercial'), 'avisos_resultado' => array_reverse($hours('avisos_resultado')),
+            'secuencias' => collect(Settings::DEFAULTS['secuencias'])->map(fn (array $steps, string $which): array => collect($steps)->map(fn (int $days, string $stage): ?int => filled($data['secuencias'][$which][$stage] ?? null) ? (int) $data['secuencias'][$which][$stage] : null)->all())->all()];
     }
 
     public function form(Schema $schema): Schema
@@ -77,22 +82,37 @@ final class SettingsPage extends Page implements HasTable
                 Toggle::make('comunicacion')->label($t('comunicacion'))->helperText($t('comunicacion_ayuda')),
                 Toggle::make('ghl')->label($t('ghl'))->helperText($t('ghl_ayuda'))->rule($needs(Ghl::missing(...))),
                 Toggle::make('agenda_ghl')->label($t('agenda_ghl'))->helperText($t('agenda_ghl_ayuda'))->rule($needs(fn (): ?string => $this->data['ghl'] ?? false ? null : 'ghl_apagado')),
-                Toggle::make('ia_ghl')->label($t('ia_ghl'))->helperText($t('ia_ghl_ayuda'))->rule($needs(fn (Settings $s): ?string => ! ($this->data['ghl'] ?? false) ? 'ghl_apagado' : (blank($s->get('ia_aislamiento')) ? 'ia_sin_aislar' : null))),
+                Toggle::make('ia_ghl')->label($t('ia_ghl'))->helperText($t('ia_ghl_ayuda'))->rule($needs(fn (Settings $s): ?string => match (true) {
+                    ! ($this->data['ghl'] ?? false) => 'ghl_apagado',
+                    // Without its calendars it would offer hours that are already taken here.
+                    ! ($this->data['agenda_ghl'] ?? false) => 'agenda_ghl_apagada',
+                    blank($s->get('ia_aislamiento')) => 'ia_sin_aislar',
+                    default => null,
+                })),
+                TextInput::make('ia_max_mes')->label($t('ia_max_mes'))->helperText($t('ia_max_ayuda'))->integer()->minValue(0)->maxValue(5000)->required(),
             ]),
             Section::make($t('primer_mensaje'))->description($t('primer_mensaje_ayuda'))->compact()->schema([
                 TextInput::make('privacidad_url')->label($t('privacidad_url'))->url()->startsWith(['https://'])->maxLength(300),
+                TextInput::make('web')->label($t('web'))->url()->startsWith(['https://'])->maxLength(300)->required(),
                 Textarea::make('pie_inicial')->label($t('pie_inicial'))->helperText($t('pie_inicial_ayuda'))->rows(3)->maxLength(600),
             ]),
             Section::make($t('citas'))->compact()->columns(['default' => 1, 'sm' => 2])->schema([
                 TextInput::make('llamada_min')->label($t('llamada_min'))->integer()->minValue(5)->maxValue(120)->suffix('min')->required(),
                 TextInput::make('video_min')->label($t('video_min'))->integer()->minValue(5)->maxValue(120)->suffix('min')->required(),
                 TagsInput::make('recordatorios')->label($t('recordatorios'))->helperText($t('recordatorios_ayuda'))->nestedRecursiveRules(['integer', 'between:1,168'])->columnSpanFull(),
-                TextInput::make('cita_cierre_h')->label($t('cita_cierre_h'))->helperText($t('cita_cierre_ayuda'))->integer()->minValue(1)->maxValue(168)->suffix('h')->required()->columnSpanFull(),
+                TagsInput::make('avisos_comercial')->label($t('avisos_comercial'))->nestedRecursiveRules(['integer', 'between:1,168'])->columnSpanFull(),
+                TagsInput::make('avisos_resultado')->label($t('avisos_resultado'))->helperText($t('avisos_resultado_ayuda'))->nestedRecursiveRules(['integer', 'between:1,168'])->columnSpanFull(),
             ]),
             Section::make($t('automatico'))->description($t('automatico_ayuda'))->compact()->columnSpanFull()->schema([
                 Toggle::make('ia_respuestas')->label($t('ia_respuestas'))->helperText($t('ia_respuestas_ayuda')),
                 Grid::make(['default' => 2, 'md' => 4, '2xl' => 7])->statePath('plazos')->columnSpanFull()
                     ->schema(array_map(fn (string $state): TextInput => TextInput::make($state)->label(__('captacion.estados.'.$state))->integer()->minValue(0)->maxValue(365)->suffix(mb_strtolower(__('captacion.campos.dias')))->required(), array_keys(Settings::DEFAULTS['plazos']))),
+                TextInput::make('dudas_dias')->label($t('dudas_dias'))->helperText($t('dudas_ayuda'))->integer()->minValue(0)->maxValue(365)->required(),
+            ]),
+            Section::make($t('secuencias'))->description($t('secuencias_ayuda'))->compact()->columnSpanFull()->columns(['default' => 1, 'xl' => 2])->schema([
+                ...array_map(fn (string $which): Fieldset => Fieldset::make($t('secuencia.'.$which))->statePath('secuencias.'.$which)->columns(['default' => 2, 'md' => 4])
+                    ->schema(array_map(fn (string $stage): TextInput => TextInput::make($stage)->label(__('captacion.etapas.'.$stage))->integer()->minValue(0)->maxValue(60)->placeholder('—'), array_keys(Settings::DEFAULTS['secuencias'][$which]))), array_keys(Settings::DEFAULTS['secuencias'])),
+                TextInput::make('firma_dias')->label($t('firma_dias'))->helperText($t('firma_dias_ayuda'))->integer()->minValue(1)->maxValue(60)->required(),
             ]),
             Section::make($t('otros'))->compact()->columnSpanFull()->columns(['default' => 1, 'md' => 2])->schema([
                 TextInput::make('historico_dias')->label($t('historico_dias'))->helperText($t('historico_ayuda'))->integer()->minValue(0)->maxValue(90)->required(),

@@ -9,6 +9,7 @@ use App\Capture\Models\Event;
 use App\Capture\Models\Line;
 use App\Capture\Models\Message;
 use App\Capture\Models\Opportunity;
+use App\Capture\Models\Settings;
 use App\Casafari\PrivateSellers;
 use App\WhatsApp\Phone;
 use App\WhatsApp\Waha;
@@ -44,9 +45,40 @@ final class Inbound
                 'session.status' => $line->applyStatus((string) ($payload['status'] ?? $line->status), $event['me'] ?? null) ? 'procesado' : 'ignorado',
                 'message.ack' => self::acknowledge($line, $payload) ? 'procesado' : 'ignorado',
                 'message' => self::receive($line, $payload, $waha) ? 'procesado' : 'ignorado',
+                'message.any' => self::overhear($line, $payload, $waha) ? 'procesado' : 'ignorado',
                 default => 'ignorado',
             };
         });
+    }
+
+    /**
+     * What our number has sent without passing through here: it is kept with the rest of the conversation. WhatsApp says
+     * whether it was written on the phone itself: then a person has taken over, and the agent does not talk at the same time.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private static function overhear(Line $line, array $payload, ?Waha $waha): bool
+    {
+        $id = WhatsApp::messageId($payload);
+        $to = (string) ($payload['to'] ?? '');
+        if ($id === null || ! ($payload['fromMe'] ?? false) || ! preg_match('/@(c\.us|s\.whatsapp\.net|lid)$/', $to) || Message::query()->where('team_id', $line->team_id)->where('provider_id', $id)->exists()) {
+            return false;
+        }
+        $phone = Phone::fromChatId($to) ?? (str_ends_with($to, '@lid') ? ($waha ?? new Waha())->phoneForLid($line->session, $to) : null);
+        $on = $phone === null ? null : self::whose($line->team_id, $phone);
+        // One of ours may still be waiting for WhatsApp's answer, without its number yet.
+        if ($on === null || $on->estado === 'baja' || $on->messages()->where('direccion', 'out')->where('canal', 'whatsapp')->where('updated_at', '>', now()->subMinutes(10))->where(fn ($q) => $q->where('estado', 'enviando')->orWhere(fn ($q) => $q->where('estado', 'enviado')->whereNull('provider_id')))->exists()) {
+            return false;
+        }
+        $person = ($payload['source'] ?? null) === 'app';
+        Message::query()->create(['team_id' => $line->team_id, 'opportunity_id' => $on->getKey(), 'direccion' => 'out', 'etapa' => $person ? 'manual' : 'agente', 'cuerpo' => trim((string) ($payload['body'] ?? '')) ?: '['.__('Attachment').']',
+            'estado' => 'enviado', 'clave' => 'out:'.$line->team_id.':'.$id, 'provider_id' => $id, 'enviado_en' => now()]);
+        $on->forceFill(['ultima_interaccion' => now()])->save();
+        if ($person) {
+            Sender::takenOver($on);
+        }
+
+        return true;
     }
 
     /** @param array<string, mixed> $payload */
@@ -67,7 +99,7 @@ final class Inbound
 
             return true;
         }
-        $on = self::whose($line->team_id, $phone);
+        $on = self::whose($line->team_id, $phone, clients: ! $out);   // of a client only the messages stop: their file stays
         if (GhlWhatsApp::optedOut($line->team_id, $phone)) {
             Event::log($line->team_id, 'bloqueo', 'escribe_tras_baja', $on);
 
@@ -78,6 +110,7 @@ final class Inbound
 
             return true;
         }
+        $new = $on === null;
         $on ??= Funnel::add($line->team_id, ['nombre' => $payload['_data']['notifyName'] ?? $payload['_data']['Info']['PushName'] ?? null, 'telefono' => $phone], null, 'entrante');
         Message::query()->create(['team_id' => $line->team_id, 'opportunity_id' => $on->getKey(), 'direccion' => 'in', 'etapa' => 'respuesta', 'cuerpo' => $body !== '' ? $body : '['.__('Attachment').']',
             'estado' => 'recibido', 'clave' => 'in:'.$line->team_id.':'.$id, 'provider_id' => $id, 'enviado_en' => now()]);
@@ -96,20 +129,25 @@ final class Inbound
             Closers::assign($on);
         }
         // Somebody answers: whatever was going to be sent by itself is not sent any more.
-        $on->messages()->where('estado', 'pendiente')->whereIn('etapa', ['inicial', 'seguimiento'])->update(['estado' => 'cancelado', 'motivo' => 'ha_respondido']);
+        $on->messages()->where('estado', 'pendiente')->whereIn('etapa', ['inicial', 'seguimiento', 'reagendar', ...array_keys(Settings::DEFAULTS['secuencias']['llamada']), ...array_keys(Settings::DEFAULTS['secuencias']['propuesta'])])->update(['estado' => 'cancelado', 'motivo' => 'ha_respondido']);
         if (in_array($on->estado, [...Funnel::EARLY, 'autorizado', 'contactado', 'perdido', 'descartado'], true)) {
             Funnel::move($on, 'conversacion', 'ha_respondido');
         }
-        Notices::about($on, __('captacion.avisos.respuesta'));
+        if ($new) {
+            Sequences::one($on->refresh(), 'entrante', 'entrante:'.$on->getKey(), now());   // GoHighLevel's agent does not know of them yet
+        }
+        // Nobody else is going to answer: whoever carries it is told wherever they are, once a day at most.
+        $alone = in_array($on->estado, ['cita_pendiente', 'negociacion', 'encargo', 'captado'], true) || ($on->analisis['humano'] ?? false);
+        $alone ? Notices::closer($on, 'respuesta:'.$on->getKey().':'.now(Clock::TZ)->toDateString(), __('captacion.avisos.respuesta')) : Notices::about($on, __('captacion.avisos.respuesta'));
 
         return true;
     }
 
-    /** The home that person is being dealt with about: the one with the latest message, else the latest. */
-    private static function whose(int $teamId, string $phone): ?Opportunity
+    /** The home that person is being dealt with about: the one with the latest message, else the latest. Then the one they have signed for, and last what is over. */
+    private static function whose(int $teamId, string $phone, bool $clients = true): ?Opportunity
     {
-        return Opportunity::query()->where('team_id', $teamId)->where('telefono_hash', PrivateSellers::phoneHash($phone))->where('estado', '!=', 'captado')
-            ->orderByRaw('ultima_interaccion is null')->orderByDesc('ultima_interaccion')->orderByDesc('id')->first();
+        return Opportunity::query()->where('team_id', $teamId)->where('telefono_hash', PrivateSellers::phoneHash($phone))->when(! $clients, fn ($q) => $q->where('estado', '!=', 'captado'))
+            ->orderByRaw("case when estado in ('perdido', 'descartado', 'baja') then 2 when estado = 'captado' then 1 else 0 end")->orderByRaw('ultima_interaccion is null')->orderByDesc('ultima_interaccion')->orderByDesc('id')->first();
     }
 
     public static function isOptOut(string $text): bool
