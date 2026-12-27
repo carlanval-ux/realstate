@@ -99,3 +99,48 @@ it('keeps errors and field borders readable in both colour schemes', function ()
 
     expect($light.$dark)->toContain('border: 1px solid var(--ink-muted)');
 });
+
+it('gives every other auth page one main landmark and one level one heading', function (string $view) {
+    $html = $this->withViewErrors([])
+        ->view($view, ['request' => request()])
+        ->__toString();
+
+    expect(substr_count($html, '<main'))->toBe(1)
+        ->and(substr_count($html, '<h1'))->toBe(1)
+        ->and($html)->not->toContain('aria-invalid');
+})->with([
+    'auth.register',
+    'auth.forgot-password',
+    'auth.reset-password',
+    'auth.confirm-password',
+    'auth.two-factor-challenge',
+    'auth.verify-email',
+]);
+
+it('links each auth error to its own field', function (string $view, array $fields) {
+    $errors = array_fill_keys($fields, ['First problem.', 'Second problem.']);
+    $page = HTMLDocument::createFromString(
+        $this->withViewErrors($errors)->view($view, ['request' => request()])->__toString(),
+        LIBXML_NOERROR,
+    );
+
+    foreach ($fields as $id) {
+        $field = $page->getElementById($id);
+        $descriptions = array_map(
+            fn (string $descriptionId): ?string => $page->getElementById($descriptionId)?->textContent,
+            explode(' ', $field->getAttribute('aria-describedby') ?? ''),
+        );
+
+        expect($field->getAttribute('aria-invalid'))->toBe('true')
+            ->and($descriptions)->toBe(['First problem.', 'Second problem.']);
+    }
+
+    expect($page->querySelectorAll('[aria-invalid]')->length)->toBe(count($fields));
+})->with([
+    ['auth.register', ['name', 'email', 'password']],
+    ['auth.forgot-password', ['email']],
+    ['auth.reset-password', ['email', 'password']],
+    ['auth.confirm-password', ['password']],
+    ['auth.two-factor-challenge', ['code']],
+    ['auth.two-factor-challenge', ['recovery_code']],
+]);

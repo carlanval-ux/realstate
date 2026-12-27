@@ -92,7 +92,7 @@
 
         .cs-btn {
             display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem;
-            font: inherit; font-weight: 600; line-height: 1; cursor: pointer; white-space: nowrap;
+            font: inherit; font-weight: 600; line-height: 1.25; cursor: pointer;
             padding: .65rem 1.1rem; border-radius: var(--r-md); border: 1px solid transparent;
             transition: background-color .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
         }
@@ -105,7 +105,7 @@
 
         /* errors */
         .cs-error { margin: .3rem 0 0; font-size: .8rem; color: var(--danger); }
-        .cs-errors { border: 1px solid color-mix(in oklab, var(--danger) 40%, var(--border)); background: color-mix(in oklab, var(--danger) 8%, var(--surface)); border-radius: var(--r-md); padding: .75rem .85rem; }
+        .cs-errors { border: 1px solid color-mix(in oklab, var(--danger) 40%, var(--border)); background: color-mix(in oklab, var(--danger) 8%, var(--surface)); border-radius: var(--r-md); padding: .75rem .85rem; overflow-wrap: break-word; }
         .cs-errors__title { font-weight: 600; font-size: .82rem; color: var(--danger); }
         .cs-errors ul { margin: .4rem 0 0; padding-left: 1.1rem; font-size: .8rem; color: var(--danger); }
 
