@@ -1035,11 +1035,16 @@ El propietario elige. Hay dos agendas en GoHighLevel, una de llamadas y otra de 
 personas del equipo. **Quien recibe la cita pasa a llevar ese inmueble**, en el panel y en GoHighLevel. Si pasas la cita a otra persona en
 GoHighLevel, el inmueble va con ella y se le avisa. Un encargo que ya está en marcha no cambia de manos.
 
+* **Confirmación.** El propietario la recibe por WhatsApp en cuanto reserva, con el enlace si es una videollamada. Si hay correo, también por correo.
+  Si cambia la hora o el enlace, se le envía otra vez.
 * **Avisos.** Por WhatsApp y por correo, 24 horas y 1 hora antes, al propietario y a quien lleva la cita.
+* **Horario de los avisos al equipo.** El WhatsApp y el correo salen de lunes a viernes, de 10:00 a 20:00, y nunca en festivo. Lo que ocurra fuera
+  de ese horario se ve en la campana del panel y se envía al empezar el siguiente día laborable. Vale también para el WhatsApp de los encargos
+  firmados, las altas de venta y los correos asignados. El informe diario de CASAFARI sale a la hora elegida en sus ajustes.
 * **Cambio de hora o anulación.** Los recordatorios se rehacen o se quitan solos. La cita se queda con la misma persona.
 * **Enlace de la videollamada.** Lo crea Google Meet, y para eso cada persona conecta su propia cuenta de Google en GoHighLevel:
   **Configuración › Calendarios › Conexiones › Añadir nuevo**. Sin esa conexión, se usa el **Enlace de sus videollamadas** que figure en
-  **Equipo comercial**.
+  **Equipo comercial**. Si no hay ninguno de los dos, el aviso de la cita lo dice.
 * **Ausencias.** Apúntalas en **Equipo comercial**. Los días que alguien no trabaja se cierran además en sus agendas de GoHighLevel.
 
 ### Después de la llamada

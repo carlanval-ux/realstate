@@ -16,6 +16,9 @@ final class Clock
     /** Days and hours to remind somebody of an appointment they have made: wider than those to offer them anything. */
     public const REMINDERS = [[1, 2, 3, 4, 5, 6], [['desde' => '09:00', 'hasta' => '20:30']]];
 
+    /** Days and hours to send a notice to the team outside the panel. */
+    public const TEAM = [[1, 2, 3, 4, 5], [['desde' => '10:00', 'hasta' => '20:00']]];
+
     /**
      * @param  list<int|string>  $days  1 is Monday
      * @param  list<array{desde: string, hasta: string}>  $windows

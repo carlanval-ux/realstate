@@ -903,6 +903,8 @@ final class Ghl
             return;
         }
         $kind = $closer->calendario_video === $event['calendarId'] ? 'videollamada' : 'llamada';
+        $address = (string) filter_var($event['address'] ?? null, FILTER_VALIDATE_URL);
+        $link = str_starts_with($address, 'https://') ? $address : ($kind === 'videollamada' ? $closer->enlace_video : null);
         $times = ['empieza_en' => $start, 'termina_en' => isset($event['endTime']) ? $moment((string) $event['endTime']) : $start->copy()->addMinutes(Agenda::minutes($settings, $kind))];
         if ($known !== null) {
             if ($closer->user_id !== $known->user_id && filled($closer->ghl_user_id) && $closer->ghl_user_id === ($event['assignedUserId'] ?? null)) {
@@ -914,6 +916,9 @@ final class Ghl
                     Event::log($on->team_id, 'cita', 'reprogramada', $on, null, 'confirmada');
                     Agenda::moved($known, $settings);
                 });
+            }
+            if ($kind === 'videollamada' && filled($link) && $link !== $known->enlace) {
+                DB::transaction(fn () => Agenda::linked($known, $link));
             }
 
             return;
@@ -928,15 +933,14 @@ final class Ghl
             return;
         }
         $on = $live->first() ?? $on;
-        $link = (string) filter_var($event['address'] ?? null, FILTER_VALIDATE_URL);
         // First the one it replaces: if we fail in between, the new one is still there to be read again.
         foreach ($on->appointments()->where('estado', 'confirmada')->where(fn ($q) => $q->whereNull('ghl_event_id')->orWhere('ghl_event_id', '!=', $id))->get() as $old) {
             rescue(fn () => Agenda::close($old, 'reprogramada', 'reprogramada'));
         }
         DB::transaction(function () use ($id, $times, $on, $closer, $kind, $link, $settings): void {
-            $made = Appointment::query()->firstOrCreate(['ghl_event_id' => $id], [...$times, 'team_id' => $on->team_id, 'opportunity_id' => $on->getKey(), 'user_id' => $closer->user_id, 'modalidad' => $kind, 'enlace' => str_starts_with($link, 'https://') ? $link : ($kind === 'videollamada' ? $closer->enlace_video : null)]);
+            $made = Appointment::query()->firstOrCreate(['ghl_event_id' => $id], [...$times, 'team_id' => $on->team_id, 'opportunity_id' => $on->getKey(), 'user_id' => $closer->user_id, 'modalidad' => $kind, 'enlace' => $link]);
             if ($made->wasRecentlyCreated) {
-                Agenda::booked($made, $settings, told: true);
+                Agenda::booked($made, $settings, inTurns: true);
             }
         });
     }

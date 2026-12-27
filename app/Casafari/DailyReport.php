@@ -215,7 +215,7 @@ final class DailyReport
         }
         $key = 'casafari-diario-'.$daily->getKey().'-'.$user->getKey();
         $text = $title."\n".$summary."\n\n".__('casafari.diario.whatsapp', ['url' => $link, 'dias' => self::LINK_DAYS]);
-        $refusal = Responsible::whatsApp($daily->team_id, $user, $text, $key);
+        $refusal = Responsible::whatsApp($daily->team_id, $user, $text, $key, anytime: true);
         // The register, which more people read, keeps the link of the panel, never the signed one.
         Communication::query()->where('idempotency_key', $key)->update(['body' => str_replace($link, self::url($daily), $text)]);
         if ($refusal !== null) {

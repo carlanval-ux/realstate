@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Owners;
 
+use App\Capture\Clock;
 use App\Communications\Communications;
 use App\InboundMail\InboundMailAccess;
 use App\Models\User;
@@ -90,11 +91,13 @@ final class Responsible
 
     /**
      * A WhatsApp to a team member, the same way as the panel's other internal notices: their number in «Informe
-     * semanal → Socios», through Comunicaciones (company line, one send per key). Never throws.
+     * semanal → Socios», through Comunicaciones (company line, one send per key). Never throws. Nobody is written to at
+     * night, on a weekend or on a holiday: it waits for the next working day to start.
      *
-     * @return ?string why it was not sent (null: sent)
+     * @param  bool  $anytime  its hour was chosen in the panel
+     * @return ?string why it was not sent (null: sent, or waiting for working hours)
      */
-    public static function whatsApp(int|string $teamId, ?User $user, string $body, string $key, ?Model $related = null): ?string
+    public static function whatsApp(int|string $teamId, ?User $user, string $body, string $key, ?Model $related = null, bool $anytime = false): ?string
     {
         if ($user === null) {
             return __('propietarios.responsable.sin_responsable');
@@ -105,6 +108,11 @@ final class Responsible
         }
         if (($refusal = ClartoModules::refusal(ClartoModules::WHATSAPP)) !== null) {
             return $refusal;
+        }
+        if (! $anytime && ! Clock::open(now(), ...Clock::TEAM)) {
+            dispatch(fn () => self::whatsApp($teamId, $user, $body, $key, $related, true))->afterCommit()->delay(Clock::next(now(), ...Clock::TEAM));
+
+            return null;
         }
         $sent = rescue(fn () => Communications::send($teamId, null, 'whatsapp', (string) $whatsapp, $body, ['key' => $key, 'source' => 'propietarios', 'related' => $related]), null, report: true);
 

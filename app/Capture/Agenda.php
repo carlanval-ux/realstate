@@ -113,9 +113,9 @@ final class Agenda
     /**
      * What follows from an appointment, booked here or in GoHighLevel.
      *
-     * @param  bool  $told  whoever booked it has just told the owner in the same conversation (GoHighLevel's agent)
+     * @param  bool  $inTurns  GoHighLevel shared it out in turns: whoever got the call carries the home
      */
-    public static function booked(Appointment $appointment, Settings $settings, bool $told = false): void
+    public static function booked(Appointment $appointment, Settings $settings, bool $inTurns = false): void
     {
         $on = $appointment->opportunity;
         Event::log($on->team_id, 'cita', $appointment->modalidad, $on, null, 'confirmada');
@@ -129,12 +129,42 @@ final class Agenda
         }
         $on->forceFill(['responsable_id' => $on->responsable_id ?? $appointment->user_id, 'ultima_interaccion' => now(), 'seguir_en' => null])->save();
         $on->unsetRelation('responsable');
-        if ($told) {
-            self::carry($on, $appointment->user_id);   // GoHighLevel shares them out in turns: whoever got the call carries the home
+        if ($inTurns) {
+            self::carry($on, $appointment->user_id);
         }
-        Sequences::one($on, 'cita', 'cita:'.$appointment->getKey(), now(), $told ? ['email'] : ['whatsapp', 'email']);
-        Notices::closer($on, 'cita:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp(), __('captacion.avisos.cita'), self::when($appointment)."\n".$on->sheet().(filled($on->ghl_resumen) ? "\n".$on->ghl_resumen : ''), to: $appointment->user);
+        self::confirm($appointment, 'cita:'.$appointment->getKey());
+        Notices::closer($on, 'cita:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp(), __('captacion.avisos.cita'), self::when($appointment).self::room($appointment)."\n".$on->sheet().(filled($on->ghl_resumen) ? "\n".$on->ghl_resumen : ''), to: $appointment->user);
         self::remind($appointment, $settings);
+    }
+
+    /**
+     * The owner gets it in writing by WhatsApp, whoever booked it, and by e-mail too when we have it. One still to go out
+     * already says what is true when it does. A video call without its link waits for the next round, in case it gets there.
+     */
+    private static function confirm(Appointment $appointment, string $key): void
+    {
+        $on = $appointment->opportunity;
+        if ($on->messages()->where('etapa', 'cita')->where('estado', 'pendiente')->exists()) {
+            return;
+        }
+        Sequences::one($on, 'cita', $key, now());
+        if ($appointment->modalidad !== 'videollamada' || filled($appointment->enlace)) {
+            $id = $on->getKey();
+            dispatch(fn () => Sender::now($id))->afterCommit();
+        }
+    }
+
+    /** Its link got here after it did, or is another one: whoever has to use it is sent it. */
+    public static function linked(Appointment $appointment, string $link): void
+    {
+        $appointment->forceFill(['enlace' => $link])->save();
+        self::confirm($appointment, 'cita:'.$appointment->getKey().':'.md5($link));
+    }
+
+    /** The link of a video call, or that it has none yet: without it nobody can join. */
+    private static function room(Appointment $appointment): string
+    {
+        return $appointment->modalidad === 'videollamada' ? "\n".($appointment->enlace ?? __('captacion.avisos.sin_enlace')) : '';
     }
 
     /** It has another time: whoever has it is told and the reminders are made again. */
@@ -144,7 +174,8 @@ final class Agenda
         if ($on->estado === 'cita_pendiente') {
             Funnel::move($on, 'cita', 'cita_reprogramada');
         }
-        Notices::closer($on, 'cita:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp(), __('captacion.avisos.cita_cambiada'), self::when($appointment), to: $appointment->user);
+        Notices::closer($on, 'cita:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp(), __('captacion.avisos.cita_cambiada'), self::when($appointment).self::room($appointment), to: $appointment->user);
+        self::confirm($appointment, 'cita:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp());
         self::remind($appointment, $settings);
     }
 
@@ -155,7 +186,7 @@ final class Agenda
         $appointment->unsetRelation('user');
         $on = $appointment->opportunity;
         self::carry($on, $userId);
-        Notices::closer($on, 'cita:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp().':'.$userId, __('captacion.avisos.cita'), self::when($appointment)."\n".$on->sheet().(filled($on->ghl_resumen) ? "\n".$on->ghl_resumen : ''), to: $appointment->user);
+        Notices::closer($on, 'cita:'.$appointment->getKey().':'.$appointment->empieza_en->getTimestamp().':'.$userId, __('captacion.avisos.cita'), self::when($appointment).self::room($appointment)."\n".$on->sheet().(filled($on->ghl_resumen) ? "\n".$on->ghl_resumen : ''), to: $appointment->user);
     }
 
     /** A mandate already under way stays with whoever is preparing it. */

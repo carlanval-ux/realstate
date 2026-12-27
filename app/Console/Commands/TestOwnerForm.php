@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use Illuminate\Support\Facades\Artisan;
+use App\Capture\Clock;
 use App\Collaborators\Import\ImportScope;
 use App\Collaborators\Import\CollaboratorImports;
 use App\Collaborators\Collaborator;
@@ -29,6 +30,7 @@ use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Support\Brand;
+use Carbon\CarbonInterface;
 use Filament\Facades\Filament;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Http\Kernel;
@@ -77,6 +79,9 @@ final class TestOwnerForm extends Command
 
     public function handle(): int
     {
+        // In working hours, whatever the time is: outside them the notices to the team wait.
+        $wait = (int) now()->diffInSeconds(Clock::next(now(), ...Clock::TEAM));
+        Carbon::setTestNow(fn (CarbonInterface $real): CarbonInterface => $real->addSeconds($wait));
         config(['firma.driver' => 'simulado', 'firma.sms.driver' => 'simulado', 'mail.default' => 'array', 'app.url' => 'https://panel.prueba', 'whatsapp.url' => 'https://waha.prueba']);   // every WhatsApp (sign-ups, signed mandates) to a fake WAHA
         // Whatever the server has (a Places key, its own CATASTRO_URL): the suite checks without a key and with Catastro's own URL.
         config(['services.google_places.key' => null, 'valoraciones.catastro.url' => 'https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero',
