@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * «Formulario del propietario» and «Link de registro» (https://panel…/alta/{codigo}, no account needed):
  *  GET  /alta/{codigo}   the form, with what the panel already knows of this owner, while the link is active
- *  POST /alta/{codigo}   the owner's data, the privacy acceptance and the early-start choice
+ *  POST /alta/{codigo}   the owner's data and the privacy acceptance
  * The code is the only credential (OwnerIntake). No session, no cookies: the anti-CSRF token is the page's own
  * (OwnerIntake::formToken) and a POST from another site's page (Origin) is refused. Own rate limiter; same headers as
  * the other private links: noindex, no-referrer, strict CSP, nothing from third parties.

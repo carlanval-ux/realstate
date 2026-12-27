@@ -593,18 +593,18 @@ const CAPTURE_GHL = ['ghl' => true, 'ghl_pipeline' => 'embudoFicticio', 'ghl_eta
 /** What an invented owner writes in the form of a sale. */
 const CAPTURE_OWNER = ['person_type' => 'fisica', 'tax_id_type' => 'nif', 'tax_id' => '33333333P', 'first_name' => 'Persona', 'last_name' => 'Ficticia', 'phone' => '+34 600 000 001', 'email' => 'persona.ficticia@example.com',
     'fiscal_address' => 'Calle Ficticia 1', 'fiscal_postal_code' => '46500', 'fiscal_city' => 'Sagunto', 'fiscal_country' => 'ES', 'property_address' => 'Calle Ficticia 7, 2.º', 'property_postal_code' => '46500', 'property_city' => 'Sagunto',
-    'cadastral_reference' => '9872023 VH5797S 0001 WX', 'early_start' => '1', 'privacy' => '1'];
+    'cadastral_reference' => '9872023 VH5797S 0001 WX', 'privacy' => '1'];
 
 /** An invented and approved sale mandate, with room for a second owner. */
 function captureMandate(array $without = []): FormTemplate
 {
     $role = fn (string $key, string $from, bool $optional = false): array => ['key' => $key, 'label' => $key, 'docuseal_role' => mb_strtoupper($key), 'from' => $from, 'optional' => $optional];
-    $keys = array_diff(['propietario_nombre', 'propietario_documento', 'inmueble_direccion', 'precio_venta', 'venta_comision_pct', 'venta_comision_total', 'venta_duracion_meses', 'venta_penalizacion_pct', 'venta_inicio_inmediato'], $without);
+    $keys = array_diff(['propietario_nombre', 'propietario_documento', 'inmueble_direccion', 'precio_venta', 'venta_comision_pct', 'venta_comision_total', 'venta_duracion_meses', 'venta_penalizacion_pct'], $without);
     $template = new FormTemplate();
     $template->forceFill(['key' => OwnerIntakes::SALE_TEMPLATE_KEY, 'version' => 1 + (int) FormTemplate::query()->max('version'), 'name' => 'Encargo ficticio', 'status' => 'activo', 'signature_level' => 'simple', 'source' => 'panel', 'fictitious' => true,
         'body' => 'DOCUMENTO FICTICIO de {{propietario_nombre}} ({{propietario_documento}}) por {{precio_venta}} €. {{Firma;type=signature;role=PROPIETARIO}} {{#propietario_2_nombre}}{{Firma 2;type=signature;role=PROPIETARIO_2}}{{/propietario_2_nombre}} {{Firma CLARTO;type=signature;role=CLARTO}}',
         'roles' => [$role('propietario', 'owner'), $role('propietario_2', 'other', true), $role('clarto', 'staff')],
-        'fields' => array_values(array_map(fn (string $key): array => ['key' => $key, 'label' => $key, 'source' => '', 'required' => ! in_array($key, ['venta_penalizacion_pct', 'venta_inicio_inmediato'], true), 'role' => 'propietario'], $keys)),
+        'fields' => array_values(array_map(fn (string $key): array => ['key' => $key, 'label' => $key, 'source' => '', 'required' => $key !== 'venta_penalizacion_pct', 'role' => 'propietario'], $keys)),
     ])->save();
 
     return $template;
@@ -840,14 +840,13 @@ it('takes a home from «they accept» to its signed mandate by its own ids, with
     expect(captureSent())->toContain('Tus datos: '.$link)->and(Communication::query()->where('channel', 'email')->where('email', 'persona.ficticia@example.com')->where('related_id', (string) $on->id)->count())->toBe(1);
 
     // The form asks for no account and no terms; what somebody adds is not taken.
-    $this->get(parse_url($link, PHP_URL_PATH))->assertOk()->assertDontSee('name="iban"', false)->assertDontSee('name="sale_price"', false)->assertSee('name="early_start"', false)->assertSee(__('captacion.formulario.desistimiento'));
+    $this->get(parse_url($link, PHP_URL_PATH))->assertOk()->assertDontSee('name="iban"', false)->assertDontSee('name="sale_price"', false)->assertDontSee('name="early_start"', false);
     $intake = OwnerIntake::query()->findOrFail($on->intake_id);
-    expect(OwnerIntakes::submit($intake, Arr::except(CAPTURE_OWNER, 'early_start'))['ok'])->toBeFalse()
-        ->and(OwnerIntakes::submit($intake, [...CAPTURE_OWNER, 'iban' => 'ES9121000418450200051332', 'sale_price' => 1, 'sale_commission_pct' => 0])['ok'])->toBeTrue();
+    expect(OwnerIntakes::submit($intake, [...CAPTURE_OWNER, 'iban' => 'ES9121000418450200051332', 'sale_price' => 1, 'sale_commission_pct' => 0])['ok'])->toBeTrue();
     $on->refresh();
     $request = $on->firma;
-    expect($on->encargo_estado)->toBe('pendiente_firma')->and($intake->refresh()->only(['early_start_requested', 'signature_request_id']))->toBe(['early_start_requested' => true, 'signature_request_id' => $request->id])
-        ->and($intake->answers)->not->toHaveKey('iban')->and($intake->consent['early_start']['notice'])->toBe(__('captacion.formulario.desistimiento'))
+    expect($on->encargo_estado)->toBe('pendiente_firma')->and($intake->refresh()->signature_request_id)->toBe($request->id)
+        ->and($intake->answers)->not->toHaveKey('iban')
         ->and([$request->party_id, $request->property_id])->toBe([$on->party_id, $on->property_id])
         ->and(Arr::only($request->values, ['precio_venta', 'venta_comision_pct', 'venta_comision_total', 'venta_duracion_meses', 'venta_penalizacion_pct']))->toEqual(['precio_venta' => '95.000', 'venta_comision_pct' => '1', 'venta_comision_total' => '1.149,50', 'venta_duracion_meses' => '6', 'venta_penalizacion_pct' => '1'])
         ->and($request->signers()->pluck('role')->all())->toBe(['propietario', 'clarto'])->and($request->expires_at->toDateString())->toBe('2027-01-26')->and($twin->refresh()->estado)->toBe('autorizado');
@@ -1264,10 +1263,10 @@ it('tells apart wanting no more messages, having the data deleted and ending wha
         ->and(DB::table('clarto_whatsapp_optouts')->where('phone', '+34600000060')->exists())->toBeTrue();
 });
 
-it('sends nothing to sign until the owner has said we may start now, and the document says when they did', function () {
+it('goes to signing with what the owner fills in, never on a template without the penalty, and asks once who else owns it', function () {
     Storage::fake(config('firma.disk'));
     fakeCapture();
-    captureMandate(without: ['venta_inicio_inmediato']);
+    captureMandate(without: ['venta_penalizacion_pct']);
     $service = captureService($this->team->id);
     ($this->real)();
     ($this->closer)($this->sales);
@@ -1276,24 +1275,20 @@ it('sends nothing to sign until the owner has said we may start now, and the doc
     Funnel::move($on, 'conversacion', 'Ha llamado');
     $terms = ['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000];
     Mandates::prepare($on, $terms, $this->sales->id);
-    $intake = OwnerIntake::query()->findOrFail($on->intake_id);
-    expect(OwnerIntakes::submit($intake, array_diff_key(CAPTURE_OWNER, ['early_start' => 1]))['ok'])->toBeFalse()
-        ->and(OwnerIntakes::submit($intake->refresh(), CAPTURE_OWNER)['errors'])->toBe([]);
+    expect(OwnerIntakes::submit(OwnerIntake::query()->findOrFail($on->intake_id), CAPTURE_OWNER)['errors'])->toBe([]);
 
     // A template that would not say it is not used.
     expect($on->refresh()->encargo_estado)->toBe('preparado')->and(SignatureRequest::query()->count())->toBe(0);
-    $proof = $intake->refresh()->consent['early_start'];
-    expect($proof)->toHaveKeys(['at', 'at_utc'])->and($proof['sha256'])->toBe(hash('sha256', $proof['notice']."\n".$proof['checkbox']))
-        ->and($on->encargo['inicio_inmediato'])->toMatchArray(['intake_id' => $intake->id, 'sha256' => $proof['sha256']]);
-
     captureMandate();
-    expect(Mandates::retry($on, $this->sales->id))->toBe('pendiente_firma')->and($on->refresh()->firma->values)->toMatchArray(['venta_inicio_inmediato' => '12/01/2027 11:00', 'venta_modalidad' => 'Servicio ficticio']);
+    expect(Mandates::retry($on, $this->sales->id))->toBe('pendiente_firma')->and($on->refresh()->firma->values)->toMatchArray(['venta_modalidad' => 'Servicio ficticio']);
 
-    // Without that proof it stops, and the owner of another home is asked again.
+    // Prepared again, it goes straight to signing; only while nobody has said who else owns it, they are asked.
+    $terms += ['party_id' => $on->party_id, 'property_id' => $on->property_id];
     $on->firma->forceFill(['status' => 'rechazada'])->save();
-    $on->forceFill(['encargo_estado' => 'rechazado', 'encargo' => array_diff_key($on->encargo, ['inicio_inmediato' => 1])])->save();
-    expect(Mandates::retry($on, $this->sales->id))->toBe('preparado')->and(SignatureRequest::query()->count())->toBe(1);
-    expect(Mandates::prepare($on->refresh(), [...$terms, 'party_id' => $on->party_id, 'property_id' => $on->property_id], $this->sales->id))->toBe('pendiente_datos');
+    expect(Mandates::prepare($on->refresh(), $terms, $this->sales->id))->toBe('pendiente_firma')->and(SignatureRequest::query()->count())->toBe(2);
+    $on->refresh()->firma->forceFill(['status' => 'rechazada'])->save();
+    $on->forceFill(['encargo' => array_diff_key($on->encargo, ['titulares' => 1])])->save();
+    expect(Mandates::prepare($on->refresh(), $terms, $this->sales->id))->toBe('pendiente_datos');
 });
 
 it('waits for the day the owner asked for, and lets a person add the phone an advert did not have', function () {

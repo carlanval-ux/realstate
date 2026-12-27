@@ -98,7 +98,6 @@
                             <div><dt>{{ __('captacion.encargo.meses') }}</dt><dd>{{ $agreed['meses'] }}</dd></div>
                             <div><dt>{{ __('captacion.encargo.precio') }}</dt><dd>{{ $euros($agreed['precio']) }}</dd></div>
                         @endif
-                        @if ($agreed['inicio_inmediato']['en'] ?? null)<div><dt>{{ __('captacion.encargo.inicio_inmediato') }}</dt><dd>{{ __('captacion.encargo.inicio_aceptado', ['fecha' => $day(\Illuminate\Support\Carbon::parse($agreed['inicio_inmediato']['en']))]) }}</dd></div>@endif
                         @if ($left)<div><dt>{{ __('captacion.encargo.falta_firma') }}</dt><dd>{{ $left->name }}</dd></div>@endif
                     </dl>
                     @if ($on->encargo_estado === 'pendiente_datos' && filled($agreed['enlace'] ?? null))

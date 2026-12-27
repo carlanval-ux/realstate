@@ -271,10 +271,6 @@ $capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the
             @endforeach
         </div>
 
-        <div class="card" data-tipo="fisica"><h2>{{ __('captacion.formulario.empezar') }}</h2>
-            <p class="help">{{ __('captacion.formulario.desistimiento') }}</p>
-            <label class="check"><input type="checkbox" name="early_start" value="1" required> <span>{{ __('captacion.formulario.empezar_ya') }}</span></label>
-        </div>
         @endif
 
         @unless ($sale)
