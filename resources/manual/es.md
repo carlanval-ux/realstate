@@ -987,7 +987,7 @@ que elijas; **Todos los gastos**, con quién lanzó cada uno; **Precios y plan**
 ## Captación automatizada
 <!-- módulo: captacion-automatizada -->
 
-Acompaña a cada propietario que vende por su cuenta, desde el anuncio hasta el encargo. Parte de los anuncios que ya trae
+Acompaña a cada propietario que vende por su cuenta, desde el anuncio hasta el encargo firmado. Parte de los anuncios que ya trae
 CASAFARI: no hace búsquedas y **no añade gasto**. Está en **Valoraciones e inteligencia › Captación automatizada**.
 
 **Lo más importante.** Que un teléfono salga en un anuncio no es permiso para mandar publicidad por WhatsApp. El panel no
@@ -997,10 +997,12 @@ escribe a nadie hasta que alguien del equipo apunta su permiso. A quien pide que
 
 1. En **Embudo** están los propietarios que llevas. Abre una ficha y llama.
 2. Si te pide información por WhatsApp, pulsa **Apuntar permiso**: cómo lo ha dado, qué dijo y cuándo.
-3. La campaña le escribe en su horario. Si contesta, te avisa el panel y ya no le llega ninguna campaña.
-4. Con **Más** puedes **Escribir**, **Dar cita**, asignar o guardar una nota.
+3. La campaña le escribe en su horario. Si contesta, le atiende el agente de IA, o tú si está apagado.
+4. Cuando hay cita, te llega un aviso con el resumen de lo que ha contado. Llama a la hora acordada.
+5. Al terminar, pulsa **Apuntar el resultado**. Según lo que elijas, el panel hace el resto.
 
-Si es el propietario quien escribe primero al número de captación, el permiso se apunta solo.
+Con **Más** puedes **Escribir**, **Dar cita**, asignar o guardar una nota. Si es el propietario quien escribe primero al número de
+captación, el permiso se apunta solo.
 
 ### El embudo avanza solo
 
@@ -1010,25 +1012,108 @@ Si es el propietario quien escribe primero al número de captación, el permiso 
 | El propietario contesta | **Conversación** |
 | Le interesa, según el agente o la lectura con IA | **Cualificado** |
 | Se da una cita | **Cita concertada** |
+| La cita ya ha pasado | **Cita pendiente de resultado**, hasta que apuntes qué pasó |
 | La cita se anula o no se presenta | **Cita cancelada**, y se le ofrece otra una sola vez |
-| La cita ya ha pasado | **Negociación** |
-| Firma el encargo de venta en el panel | **Inmueble captado** |
+| Pide una propuesta, pensarlo o hablar otro día | **Propuesta y seguimiento** |
+| Acepta y se prepara el encargo | **Encargo de venta** |
+| Firman todos los propietarios | **Inmueble captado** |
 | Dice que no, o no hay novedades en el plazo | **Perdido** |
+| El inmueble no es para nosotros | **Descartado** |
+| No quiere más mensajes | **Baja** |
 
 El **Embudo** tiene cinco tarjetas, una por fase: pulsa una para ver solo sus propietarios, y otra vez para verlos todos. En **Resumen**, cada
 tarjeta abre debajo su lista.
 
-Después de cada cita, apunta en la ficha si se hizo. Si a las 24 horas nadie ha dicho nada, el embudo avanza y te avisa el panel, pero no
-cuenta como asistencia hasta que lo confirmes. **Cambiar estado** sirve para corregir y
-siempre pide el motivo. Quien está **Perdido** y vuelve a escribir, vuelve a **Conversación**. Los honorarios de un
-inmueble captado se apuntan en **Más › Servicio y nota**.
-
-**No quiere que le contactemos**: borra sus datos y sus anuncios, y ninguna búsqueda lo trae de vuelta. No se puede deshacer.
-Si responde BAJA o «no me contactéis», se hace solo. A veces WhatsApp oculta su número: entonces se paran los envíos y te avisa
-el panel. Mira quién es en el teléfono de captación, apunta la baja en su ficha y pulsa **Reanudar envíos** en
-**Integraciones**.
+**Cambiar estado** sirve para corregir y siempre pide el motivo. Quien está **Perdido** y vuelve a escribir, vuelve a **Conversación**.
+Un inmueble no pasa a **Inmueble captado** a mano: hace falta el encargo firmado.
 
 **Revisar**: cuando no está claro si anuncia un particular o una agencia, lo decide la persona responsable.
+
+### Citas: llamada o videollamada
+
+El propietario elige. Hay dos agendas en GoHighLevel, una de llamadas y otra de videollamadas, y las citas **se reparten por turnos** entre las
+personas del equipo. **Quien recibe la cita pasa a llevar ese inmueble**, en el panel y en GoHighLevel. Si pasas la cita a otra persona en
+GoHighLevel, el inmueble va con ella y se le avisa. Un encargo que ya está en marcha no cambia de manos.
+
+* **Avisos.** Por WhatsApp y por correo, 24 horas y 1 hora antes, al propietario y a quien lleva la cita.
+* **Cambio de hora o anulación.** Los recordatorios se rehacen o se quitan solos. La cita se queda con la misma persona.
+* **Enlace de la videollamada.** Lo crea Google Meet, y para eso cada persona conecta su propia cuenta de Google en GoHighLevel:
+  **Configuración › Calendarios › Conexiones › Añadir nuevo**. Sin esa conexión, se usa el **Enlace de sus videollamadas** que figure en
+  **Equipo comercial**.
+* **Ausencias.** Apúntalas en **Equipo comercial**. Los días que alguien no trabaja se cierran además en sus agendas de GoHighLevel.
+
+### Después de la llamada
+
+Una cita no cuenta como hecha hasta que alguien apunta qué pasó. El panel lo pide 1, 24 y 72 horas después. Se puede apuntar en la ficha, con
+**Apuntar el resultado**, o en la tarjeta de GoHighLevel: es lo mismo.
+
+| Resultado | Qué hace el panel |
+|---|---|
+| **No asiste** | Le ofrece otra cita |
+| **Acepta recibir el encargo** | Te pide preparar el encargo de venta |
+| **Solicita propuesta** | Te pide las condiciones y la envía |
+| **Necesita pensarlo** | Le escribe y hace los seguimientos |
+| **Seguimiento en fecha concreta** | No le escribe hasta ese día, y entonces te avisa |
+| **No está interesado** | Se cierra como **Perdido** |
+| **Inmueble no elegible** | Se cierra como **Descartado** |
+
+**Enviar propuesta**: elige servicio, meses, honorarios y precio, dentro de lo que permite cada servicio. El panel prepara el PDF y lo envía por
+WhatsApp y por correo. Los seguimientos empiezan solo si la propuesta ha salido.
+
+Los seguimientos van a los 2, 5 y 10 días laborables. **Si el propietario contesta, se paran.** Si dice «escríbeme el 20 de enero», no se le
+escribe hasta ese día.
+
+### El encargo de venta
+
+1. Pulsa **Preparar encargo de venta** y pon lo que habéis acordado: modalidad, honorarios, duración y precio.
+2. Si faltan datos, el propietario recibe un formulario seguro. Puede añadir a los demás propietarios. En la venta no se pide IBAN.
+3. Con los datos completos, el encargo sale a firmar solo. Los recordatorios también.
+4. Cuando firman todos, el inmueble pasa a **Inmueble captado** y cada uno recibe su copia.
+
+El inicio inmediato del trabajo viene ya en el contrato y se acepta al firmarlo; el formulario no lo pregunta. Si cambian las condiciones,
+prepáralo otra vez: el anterior se anula. El enlace para firmar caduca a los 14 días. En la ficha se ve quién falta por firmar.
+
+### Un propietario con varios inmuebles
+
+Cada inmueble tiene su ficha. El panel sabe de cuál habla por el mensaje al que contesta, por la referencia que nombra o porque se lo aclara al
+agente. Si no está claro, **no cambia ninguno**, para los envíos automáticos y te avisa. Abre la ficha que toque y pulsa
+**Es de este inmueble**.
+
+### Bajas y borrado de datos
+
+**No quiere que le contactemos** borra sus datos y sus anuncios, y ninguna búsqueda lo trae de vuelta. No se puede deshacer. Si responde BAJA o
+«no me contactéis», se hace solo, **también con el módulo apagado**.
+
+* **Pide que borremos sus datos.** Además de la baja, se avisa al equipo: hay que contestarle por escrito en un mes.
+* **Pide cancelar un encargo firmado.** No se cancela nada solo. Se avisa a quien lo lleva para que le llame.
+* **WhatsApp oculta su número.** Se paran los envíos y te avisa el panel. Mira quién es en el teléfono de captación, apunta la baja en su ficha y
+  pulsa **Reanudar envíos** en **Integraciones**.
+
+### El número de captación
+
+Captación tiene **su propio número de WhatsApp**, distinto del número general. Nunca se usa uno en lugar del otro.
+
+| A quién contestas en GoHighLevel | Canal que tienes que elegir |
+|---|---|
+| Propietario de captación | **WhatsApp (EPIKO)** |
+| Cliente del número general | **SMS** (le llega por WhatsApp, como siempre) |
+
+* El contacto lleva una etiqueta con el número por el que habla («wa: +34…»). Se pone sola: **no la quites**.
+* Si el canal y la etiqueta no coinciden, el mensaje **no sale** y GoHighLevel lo marca como fallido, con el motivo.
+* Los mensajes de los colaboradores y de los socios no llegan a GoHighLevel, y el agente no les contesta. Para hacer una prueba, escribe
+  desde un móvil que no sea de ninguno de ellos.
+
+### El agente de IA
+
+Contesta solo a los contactos de captación con permiso. Se presenta como asistente virtual, resuelve dudas generales, pregunta por el inmueble
+y da la cita. No negocia ni cierra nada.
+
+* Deja en la ficha el **Resumen para la cita**, con la motivación, las objeciones y el servicio que puede encajar, y el **Interés**: alto,
+  medio o bajo. También salen en la tarjeta de GoHighLevel.
+* **Si escribe una persona, el agente se calla.** También si el propietario pide hablar con alguien.
+* De los honorarios solo dice lo que figure en sus instrucciones. Lo demás lo explica quien hace la llamada.
+* Tiene un tope de respuestas al mes, que se cambia en **Configuración**.
+* No se puede encender hasta anotar en **Agente de IA** la prueba de que solo contesta a captación.
 
 ### Qué ve cada uno
 
@@ -1046,37 +1131,38 @@ pero no sale ningún mensaje.
 
 1. **Configuración**: enciende **Analizar los anuncios**. Escribe la página de privacidad y el pie del primer mensaje.
    **Importar textos y servicios** carga el archivo privado de la empresa, siempre como borrador.
-2. **Zonas y frecuencias** y **Perfiles de vendedores**: dónde se trabaja y con qué reglas se clasifica.
-3. **Equipo comercial**: quién lleva cada zona, su suplente y su horario.
-4. **Mensajes y secuencias**: lee cada texto y pulsa **Aprobar**. Cambiarlo crea una versión nueva, que hay que aprobar.
-5. **Integraciones**: vincula un número **solo para captación**. Si falla, los envíos se paran; ningún otro número lo sustituye.
-6. **Campañas**: crea una, pulsa **Ensayar** para ver a quién escribiría y **Activar**.
-7. Prueba con un contacto vuestro: **Embudo › Añadir contacto**, marcado como prueba.
-8. Cuando esté todo aprobado, **Configuración › Pasar a real**.
+2. **Configuración › Servicios**: honorarios, duración y penalización de cada servicio, y entre qué límites puede acordarlos el asesor.
+3. **Zonas y frecuencias** y **Perfiles de vendedores**: dónde se trabaja y con qué reglas se clasifica.
+4. **Equipo comercial**: quién lleva cada zona, su suplente, su horario y sus dos agendas de GoHighLevel.
+5. **Mensajes y secuencias**: lee cada texto y pulsa **Aprobar**. Cambiarlo crea una versión nueva, que hay que aprobar. Una **variante**
+   cambia una sola cosa para comparar resultados.
+6. **Integraciones**: vincula un número **solo para captación**. Si falla, los envíos se paran; ningún otro número lo sustituye.
+7. **Campañas**: crea una, pulsa **Ensayar** para ver a quién escribiría y **Activar**.
+8. Prueba con un contacto vuestro: **Embudo › Añadir contacto**, marcado como prueba. No cuenta en las estadísticas ni va a GoHighLevel.
+9. Cuando esté todo aprobado, **Configuración › Pasar a real**.
 
 **Parar todo**, en **Resumen**, detiene los análisis, los envíos y GoHighLevel al momento. CASAFARI sigue igual. Solo
 administración puede reanudarlo.
 
-En **Configuración › Avance automático** se cambian los plazos y se enciende la lectura de respuestas con IA.
+En **Configuración › Avance automático** se cambian los plazos y se enciende la lectura de respuestas con IA. En **Seguimientos después de la
+llamada**, los días de cada mensaje.
 
-**GoHighLevel** es opcional y muestra el mismo embudo. En **Integraciones** elige el de captación: las fases se emparejan solas
-por su nombre. Desde entonces:
+**Para añadir a otra persona a las agendas:** ponla en las dos agendas de GoHighLevel, con su horario y sus festivos; dala de alta en
+**Equipo comercial** con el identificador de GoHighLevel y los de las dos agendas; y pídele que conecte su Google.
 
-* Lo que se mueve en el panel se mueve allí al momento. Lo que se mueve allí llega al panel en unos cinco minutos.
-* Si alguien pone allí una fase que no toca, como **Cita concertada** sin cita, la ficha vuelve a su sitio.
+**GoHighLevel** muestra el mismo embudo. En **Integraciones** elige el de captación: las trece fases se emparejan solas por su nombre.
+Desde entonces:
+
+* Lo que se mueve en un sitio se mueve en el otro al momento. Si un aviso se pierde, el panel lo recupera en unos cinco minutos.
+* Si alguien pone allí una fase que no toca, como **Cita concertada** sin cita o ganada sin firma, la tarjeta vuelve a su sitio y te avisa.
 * Solo llegan los contactos con permiso. Una baja se cierra también allí.
-
-El agente de IA no se puede encender hasta anotar la prueba de que contesta solo a captación. Cuando concierta una cita, avisa a
-quien la lleva, y la ficha enseña arriba el **Resumen para la cita**: motivación, objeciones y servicio que puede encajar,
-con el nombre del propietario y el enlace al anuncio. En la ficha también sale su **Interés**: alto, medio o bajo.
-
-De los honorarios, el agente solo dice el porcentaje que figure en sus instrucciones. Lo demás lo explica quien hace la llamada.
 
 ### Estadísticas
 
 Arriba eliges el periodo: **7 días**, **Un mes**, **Tres meses**, **Un año** o **Elegir fechas**. Pulsa una tarjeta y la gráfica enseña cómo ha
-ido; la línea discontinua es el periodo anterior. **Ver los números** abre la misma información en una tabla. Debajo salen las tasas de respuesta, cualificación, citas y asistencia, y lo que cuesta cada cita
-realizada. Las tablas comparan por perfil, zona, campaña, primer mensaje y persona, para ver qué funciona mejor.
+ido; la línea discontinua es el periodo anterior. **Ver los números** abre la misma información en una tabla. Debajo salen las tasas de entrega,
+respuesta, cualificación, citas, asistencia y encargos firmados, y lo que cuesta cada cita realizada. Las tablas comparan por perfil, zona, campaña,
+primer mensaje y persona, para ver qué funciona mejor. Los contactos de prueba no cuentan.
 
 ## Correo entrante
 <!-- módulo: correo -->

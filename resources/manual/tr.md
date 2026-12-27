@@ -632,7 +632,7 @@ sınırları ayarla** bölümünde ne zaman uyaracağına ve ne zaman sorgulamay
 ## Otomatik kazanım
 <!-- módulo: captacion-automatizada -->
 
-Evini kendisi satan her mülk sahibini ilandan yetki sözleşmesine kadar takip eder. CASAFARI'nin zaten getirdiği ilanlardan
+Evini kendisi satan her mülk sahibini ilandan imzalı yetki sözleşmesine kadar takip eder. CASAFARI'nin zaten getirdiği ilanlardan
 başlar: arama yapmaz ve **ek maliyet getirmez**. Yeri: **Değerleme ve pazar › Otomatik kazanım**.
 
 **En önemlisi.** İlanda telefon numarası olması, WhatsApp'tan reklam göndermek için izin değildir. Ekipten biri iznini
@@ -642,10 +642,12 @@ kaydetmeden panel kimseye yazmaz. Emlak ofislerinin aramamasını isteyenlere ya
 
 1. **Huni** ekranında sorumlu olduğunuz mülk sahipleri vardır. Birini açın ve arayın.
 2. WhatsApp'tan bilgi isterse **İzin kaydet** düğmesine basın: nasıl verdi, ne dedi ve ne zaman.
-3. Kampanya kendi saatlerinde yazar. Yanıt gelirse panel size haber verir ve artık kampanya mesajı gitmez.
-4. **Daha fazla** altında **Yaz** ve **Randevu ver** vardır; ayrıca atama yapabilir veya not alabilirsiniz.
+3. Kampanya kendi saatlerinde yazar. Yanıt gelirse yapay zekâ temsilcisi ilgilenir; kapalıysa siz yanıtlarsınız.
+4. Randevu olunca, anlattıklarının özetiyle birlikte size haber gelir. Kararlaştırılan saatte arayın.
+5. Bitince **Sonucu kaydet** düğmesine basın. Seçiminize göre gerisini panel yapar.
 
-Kazanım numarasına ilk yazan mal sahibiyse izin kendiliğinden kaydedilir.
+**Daha fazla** altında **Yaz** ve **Randevu ver** vardır; ayrıca atama yapabilir veya not alabilirsiniz. Kazanım numarasına ilk yazan mal
+sahibiyse izin kendiliğinden kaydedilir.
 
 ### Huni kendiliğinden ilerler
 
@@ -653,26 +655,106 @@ Kazanım numarasına ilk yazan mal sahibiyse izin kendiliğinden kaydedilir.
 |---|---|
 | İlk mesaj gider | **İletişime geçildi** |
 | Mal sahibi yanıt verir | **Görüşme** |
-| Aracıya veya yapay zekâ okumasına göre ilgileniyor | **Nitelikli** |
+| Temsilciye veya yapay zekâ okumasına göre ilgileniyor | **Nitelikli** |
 | Randevu verilir | **Randevu alındı** |
+| Randevu geçti | Ne olduğunu yazana kadar **Sonucu beklenen randevu** |
 | Randevu iptal olur veya gelmez | **Randevu iptal edildi**; yalnızca bir kez yenisi önerilir |
-| Randevu geçti | **Pazarlık** |
-| Satış yetki sözleşmesini panelde imzalar | **Portföye alındı** |
+| Teklif, düşünme süresi veya başka bir gün ister | **Teklif ve takip** |
+| Kabul eder ve yetki hazırlanır | **Satış yetkisi** |
+| Bütün mal sahipleri imzalar | **Portföye alındı** |
 | Hayır der veya sürede gelişme olmaz | **Kaybedildi** |
+| Mülk bize uygun değil | **Elendi** |
+| Artık mesaj istemiyor | **Listeden çıktı** |
 
-**Huni** ekranında her aşama için bir kart vardır: yalnızca o aşamadakileri görmek için karta basın, hepsini görmek için yeniden basın.
-**Özet** ekranında her kart altında kendi listesini açar.
+**Huni** ekranında her aşama için bir kart, toplam beş kart vardır: yalnızca o aşamadakileri görmek için karta basın, hepsini görmek için
+yeniden basın. **Özet** ekranında her kart altında kendi listesini açar.
 
-Her randevudan sonra yapılıp yapılmadığını kayda yazın. 24 saat içinde kimse bir şey yazmazsa huni ilerler ve panel size haber verir, ama siz
-onaylamadan katılım sayılmaz. **Durumu değiştir** düzeltmek içindir ve her zaman
-nedenini sorar. **Kaybedildi** durumundaki biri yeniden yazarsa **Görüşme** durumuna döner.
-Portföye alınan bir mülkün ücreti **Daha fazla › Hizmet ve not** içinde yazılır.
-
-**İletişime geçilmesini istemiyor**: verilerini ve ilanlarını siler, hiçbir arama onu geri getirmez. Geri alınamaz. BAJA veya «no me contactéis» diye
-yanıt verirse kendiliğinden yapılır. WhatsApp bazen numarayı gizler: o zaman gönderim durur ve panel size haber verir. Kazanım
-telefonundan kim olduğuna bakın, kaydına listeden çıkmayı işleyin ve **Entegrasyonlar** içinde **Gönderimleri sürdür** düğmesine basın.
+**Durumu değiştir** düzeltmek içindir ve her zaman nedenini sorar. **Kaybedildi** durumundaki biri yeniden yazarsa **Görüşme** durumuna döner.
+Bir mülk elle **Portföye alındı** yapılamaz: imzalı yetki gerekir.
 
 **İncele**: ilanı mal sahibinin mi yoksa bir ofisin mi verdiği belli değilse sorumlu karar verir.
+
+### Randevular: telefon veya görüntülü görüşme
+
+Mal sahibi seçer. GoHighLevel'da biri telefon, biri görüntülü görüşme için iki takvim vardır ve randevular ekipte **sırayla dağıtılır**.
+**Randevuyu alan kişi o mülkün de sorumlusu olur**, hem panelde hem GoHighLevel'da. Randevuyu GoHighLevel'da başkasına verirseniz mülk de
+onunla gider ve kendisine haber verilir. Süreci başlamış bir yetki el değiştirmez.
+
+* **Hatırlatmalar.** 24 saat ve 1 saat önce, WhatsApp ve e-posta ile, hem mal sahibine hem randevunun sorumlusuna.
+* **Saat değişikliği veya iptal.** Hatırlatmalar kendiliğinden yenilenir veya kaldırılır. Randevu aynı kişide kalır.
+* **Görüntülü görüşme bağlantısı.** Google Meet oluşturur; bunun için herkes kendi Google hesabını GoHighLevel'a bağlar:
+  **Ayarlar › Takvimler › Bağlantılar › Yeni ekle**. Bağlı değilse **Satış ekibi** içindeki **Görüntülü görüşme bağlantısı** kullanılır.
+* **Yokluklar.** **Satış ekibi** içine yazın. Birinin çalışmadığı günler GoHighLevel takvimlerinde de kapatılır.
+
+### Görüşmeden sonra
+
+Biri ne olduğunu yazana kadar randevu yapılmış sayılmaz. Panel bunu 1, 24 ve 72 saat sonra sorar. Kayıtta **Sonucu kaydet** ile veya
+GoHighLevel kartında yazabilirsiniz: ikisi aynıdır.
+
+| Sonuç | Panel ne yapar |
+|---|---|
+| **Katılmadı** | Başka bir randevu önerir |
+| **Yetkiyi almayı kabul etti** | Satış yetkisini hazırlamanızı ister |
+| **Teklif istedi** | Koşulları sorar ve teklifi gönderir |
+| **Düşünmek istiyor** | Yazar ve takip eder |
+| **Belirli bir tarihte takip** | O güne kadar yazmaz, gün gelince size haber verir |
+| **İlgilenmiyor** | **Kaybedildi** olarak kapanır |
+| **Mülk uygun değil** | **Elendi** olarak kapanır |
+
+**Teklif gönder**: her hizmetin izin verdiği sınırlar içinde hizmeti, süreyi, ücreti ve fiyatı seçin. Panel PDF'i hazırlar, WhatsApp ve e-posta ile
+gönderir. Takipler yalnızca teklif gönderildiyse başlar.
+
+Takipler 2, 5 ve 10 iş günü sonra gider. **Mal sahibi yanıt verirse durur.** «Bana 20 Ocak'ta yaz» derse o güne kadar yazılmaz.
+
+### Satış yetkisi
+
+1. **Satış yetkisi hazırla** düğmesine basın ve anlaştıklarınızı yazın: hizmet, ücret, süre ve fiyat.
+2. Bilgi eksikse mal sahibine güvenli bir form gider. Diğer mal sahiplerini ekleyebilir. Satışta IBAN istenmez.
+3. Bilgiler tamamlanınca yetki kendiliğinden imzaya gider. Hatırlatmalar da öyle.
+4. Herkes imzalayınca mülk **Portföye alındı** olur ve herkese kendi kopyası gider.
+
+İşe hemen başlanması sözleşmede yazılıdır ve imzayla kabul edilir; form bunu sormaz. Koşullar değişirse yeniden hazırlayın: önceki iptal olur.
+İmza bağlantısının süresi 14 günde dolar. Kayıtta kimin imzasının eksik olduğu görünür.
+
+### Birden çok mülkü olan mal sahibi
+
+Her mülkün kendi kaydı vardır. Panel hangisinden söz edildiğini yanıtlanan mesajdan, yazılan referanstan veya temsilciye söylenenden anlar.
+Belli değilse **hiçbirini değiştirmez**, otomatik gönderimleri durdurur ve size haber verir. Doğru kaydı açın ve **Bu mülkle ilgili** düğmesine basın.
+
+### Listeden çıkma ve verilerin silinmesi
+
+**İletişime geçilmesini istemiyor**, verilerini ve ilanlarını siler; hiçbir arama onu geri getirmez. Geri alınamaz. BAJA veya «no me contactéis» diye
+yanıt verirse kendiliğinden yapılır, **modül kapalıyken bile**.
+
+* **Verilerinin silinmesini istiyor.** Listeden çıkarmanın yanında ekibe haber verilir: bir ay içinde yazılı yanıt verilmelidir.
+* **İmzalı bir yetkiyi iptal etmek istiyor.** Hiçbir şey kendiliğinden iptal olmaz. Sorumlusuna, araması için haber verilir.
+* **WhatsApp numarasını gizliyor.** Gönderim durur ve panel size haber verir. Kazanım telefonundan kim olduğuna bakın, kaydına listeden çıkmayı
+  işleyin ve **Entegrasyonlar** içinde **Gönderimleri sürdür** düğmesine basın.
+
+### Kazanım numarası
+
+Kazanımın genel numaradan ayrı, **kendi WhatsApp numarası** vardır. Biri hiçbir zaman ötekinin yerine kullanılmaz.
+
+| GoHighLevel'da kime yanıt veriyorsunuz | Seçilecek kanal |
+|---|---|
+| Kazanımdaki mal sahibi | **WhatsApp (EPIKO)** |
+| Genel numaranın müşterisi | **SMS** (her zamanki gibi WhatsApp'tan ulaşır) |
+
+* Kişide, konuştuğu numarayı gösteren bir etiket vardır («wa: +34…»). Kendiliğinden eklenir: **silmeyin**.
+* Kanal ile etiket uyuşmazsa mesaj **gitmez** ve GoHighLevel onu nedeniyle birlikte başarısız gösterir.
+* İş ortaklarının ve ortakların mesajları GoHighLevel'a gitmez, temsilci onlara yanıt vermez. Denemek için onlara ait olmayan bir telefondan yazın.
+
+### Yapay zekâ temsilcisi
+
+Yalnızca izni olan kazanım kişilerine yanıt verir. Kendini sanal asistan olarak tanıtır, genel soruları yanıtlar, mülkü sorar ve randevu verir.
+Pazarlık yapmaz, hiçbir şeyi sonuçlandırmaz.
+
+* Kayda motivasyon, itirazlar ve uygun olabilecek hizmetle birlikte **Randevu özeti** ile **İlgi** düzeyini bırakır: yüksek, orta veya düşük.
+  Bunlar GoHighLevel kartında da görünür.
+* **Bir kişi yazarsa temsilci susar.** Mal sahibi biriyle konuşmak isterse de susar.
+* Ücretler hakkında yalnızca talimatlarında yazanı söyler. Gerisini aramayı yapan kişi açıklar.
+* Aylık bir yanıt sınırı vardır; **Ayarlar** içinde değiştirilir.
+* Yalnızca kazanım kişilerine yanıt verdiği denenip **Yapay zekâ aracısı** ekranına yazılmadan açılamaz.
 
 ### Kim neyi görür
 
@@ -690,37 +772,37 @@ gitmez.
 
 1. **Ayarlar**: **İlanları analiz et** seçeneğini açın. Gizlilik sayfasını ve ilk mesajın altbilgisini yazın. **Metin ve hizmetleri içe aktar**
    şirketin özel dosyasını her zaman taslak olarak yükler.
-2. **Bölgeler ve sıklık** ve **Satıcı profilleri**: nerede çalışıldığı ve ilanların hangi kurallarla sınıflandırıldığı.
-3. **Satış ekibi**: her bölgeden kim sorumlu, yedeği ve saatleri.
-4. **Mesajlar ve diziler**: her metni okuyun ve **Onayla** düğmesine basın. Değiştirmek, onaylanması gereken yeni bir sürüm oluşturur.
-5. **Entegrasyonlar**: **yalnızca kazanım için** kullanılan bir numara bağlayın. Arızalanırsa gönderim durur; yerine başka numara geçmez.
-6. **Kampanyalar**: bir tane oluşturun, kime yazacağını görmek için **Prova yap**, sonra **Etkinleştir**.
-7. Kendi kişilerinizden biriyle deneyin: **Huni › Kişi ekle**, deneme olarak işaretli.
-8. Her şey onaylanınca **Ayarlar › Gerçeğe geç**.
+2. **Ayarlar › Hizmetler**: her hizmetin ücreti, süresi ve cezası ile danışmanın hangi sınırlar içinde anlaşabileceği.
+3. **Bölgeler ve sıklık** ve **Satıcı profilleri**: nerede çalışıldığı ve ilanların hangi kurallarla sınıflandırıldığı.
+4. **Satış ekibi**: her bölgeden kim sorumlu, yedeği, saatleri ve iki GoHighLevel takvimi.
+5. **Mesajlar ve diziler**: her metni okuyun ve **Onayla** düğmesine basın. Değiştirmek, onaylanması gereken yeni bir sürüm oluşturur. Bir
+   **varyant**, sonuçları karşılaştırmak için tek bir şeyi değiştirir.
+6. **Entegrasyonlar**: **yalnızca kazanım için** kullanılan bir numara bağlayın. Arızalanırsa gönderim durur; yerine başka numara geçmez.
+7. **Kampanyalar**: bir tane oluşturun, kime yazacağını görmek için **Prova yap**, sonra **Etkinleştir**.
+8. Kendi kişilerinizden biriyle deneyin: **Huni › Kişi ekle**, deneme olarak işaretli. İstatistiklere girmez ve GoHighLevel'a gitmez.
+9. Her şey onaylanınca **Ayarlar › Gerçeğe geç**.
 
 **Özet** ekranındaki **Her şeyi durdur**, analizi, gönderimi ve GoHighLevel'ı anında durdurur. CASAFARI devam eder. Yalnızca yönetim
 yeniden başlatabilir.
 
-Süreler ve yanıtların yapay zekâ ile okunması **Ayarlar › Otomatik ilerleme** bölümündedir.
+Süreler ve yanıtların yapay zekâ ile okunması **Ayarlar › Otomatik ilerleme** bölümündedir. Her mesajın günleri **Görüşme sonrası takipler**
+bölümündedir.
 
-**GoHighLevel** isteğe bağlıdır ve aynı huniyi gösterir. **Entegrasyonlar** içinde kazanım hunisini seçin: aşamalar adlarına göre
-eşleşir. Bundan sonra:
+**Takvimlere birini daha eklemek için:** saatleri ve tatilleriyle iki GoHighLevel takvimine ekleyin; **Satış ekibi** içinde GoHighLevel kimliği ve iki
+takvimin kimliğiyle kaydedin; Google hesabını bağlamasını isteyin.
 
-* Panelde taşınan orada hemen taşınır. Orada taşınan yaklaşık beş dakikada panele gelir.
-* Biri uygun olmayan bir aşama seçerse, örneğin verilmemiş bir randevu, kart yerine döner.
+**GoHighLevel** aynı huniyi gösterir. **Entegrasyonlar** içinde kazanım hunisini seçin: on üç aşama adlarına göre eşleşir. Bundan sonra:
+
+* Bir yerde taşınan ötekinde de hemen taşınır. Bir bildirim kaybolursa panel onu yaklaşık beş dakikada telafi eder.
+* Biri orada uygun olmayan bir aşama seçerse, örneğin verilmemiş bir randevu veya imzasız bir kazanç, kart yerine döner ve size haber verilir.
 * Oraya yalnızca izni olan kişiler gider. Listeden çıkan orada da kapatılır.
-
-Yapay zekâ temsilcisi, yalnızca kazanım kişilerine yanıt verdiği denenip yazılmadan açılamaz. Randevu verdiğinde sorumlu kişiye
-haber gider ve kartın üstünde **Randevu özeti** görünür: motivasyon, itirazlar ve uygun olabilecek hizmet,
-mal sahibinin adı ve ilan bağlantısıyla birlikte. Kartta **İlgi** düzeyi de görünür: yüksek, orta veya düşük.
-
-Ücretler hakkında temsilci yalnızca talimatlarında yazan yüzdeyi söyler. Gerisini aramayı yapan kişi açıklar.
 
 ### İstatistikler
 
 Üstten dönemi seçin: **7 gün**, **Bir ay**, **Üç ay**, **Bir yıl** veya **Tarih seç**. Bir karta basın, grafik nasıl gittiğini gösterir;
-kesikli çizgi önceki dönemdir. **Sayıları gör** aynı bilgiyi tablo olarak açar. Altında yanıt, nitelendirme, randevu ve katılım oranları ile gerçekleşen her randevunun maliyeti yer alır.
-Tablolar neyin daha iyi işlediğini görmek için profile, bölgeye, kampanyaya, ilk mesaja ve kişiye göre karşılaştırır.
+kesikli çizgi önceki dönemdir. **Sayıları gör** aynı bilgiyi tablo olarak açar. Altında teslim, yanıt, nitelendirme, randevu, katılım ve imzalanan
+yetki oranları ile gerçekleşen her randevunun maliyeti yer alır. Tablolar neyin daha iyi işlediğini görmek için profile, bölgeye, kampanyaya, ilk
+mesaja ve kişiye göre karşılaştırır. Deneme kişileri sayılmaz.
 
 ## Müşteri iletişimi
 

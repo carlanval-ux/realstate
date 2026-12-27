@@ -633,7 +633,7 @@ warnings and limit** you decide when it warns you and when it stops querying.
 ## Automated capture
 <!-- módulo: captacion-automatizada -->
 
-Follows each owner who sells on their own, from the advert to the mandate. It starts from the adverts CASAFARI already brings:
+Follows each owner who sells on their own, from the advert to the signed mandate. It starts from the adverts CASAFARI already brings:
 it makes no searches and **adds no cost**. It is in **Valuations and market data › Automated capture**.
 
 **Most important.** A phone number in an advert is not permission to send advertising by WhatsApp. The panel writes to nobody
@@ -643,10 +643,12 @@ until someone on the team records their permission. Whoever asks agencies not to
 
 1. **Funnel** holds the owners you carry. Open one and call.
 2. If they ask for information by WhatsApp, press **Record permission**: how they gave it, what they said and when.
-3. The campaign writes to them within its hours. If they answer, the panel tells you and no campaign writes to them again.
-4. Under **More** you can use **Write** and **Book appointment**, assign it or keep a note.
+3. The campaign writes to them within its hours. If they answer, the AI agent deals with them, or you do if it is off.
+4. When there is an appointment, you are told, with a summary of what they have said. Call at the agreed time.
+5. When you finish, press **Record the result**. The panel does the rest according to what you choose.
 
-If the owner is the one who writes first to the capture number, the permission is recorded by itself.
+Under **More** you can use **Write** and **Book appointment**, assign it or keep a note. If the owner is the one who writes first to the
+capture number, the permission is recorded by itself.
 
 ### The funnel moves by itself
 
@@ -656,24 +658,107 @@ If the owner is the one who writes first to the capture number, the permission i
 | The owner answers | **Conversation** |
 | They are interested, according to the agent or the AI reading | **Qualified** |
 | An appointment is booked | **Appointment booked** |
+| The appointment has passed | **Appointment awaiting result**, until you record what happened |
 | It is cancelled or they do not turn up | **Appointment cancelled**, and another is offered only once |
-| The appointment has passed | **Negotiation** |
-| They sign the sale mandate in the panel | **Mandate won** |
+| They ask for a proposal, time to think or another day | **Proposal and follow-up** |
+| They accept and the mandate is prepared | **Sale mandate** |
+| All the owners sign | **Mandate won** |
 | They say no, or there is no news within the time limit | **Lost** |
+| The home is not for us | **Discarded** |
+| They want no more messages | **Opted out** |
 
 The **Funnel** has five cards, one per stage: press one to see only its owners, and again to see them all. In **Summary**, each card opens its
 list below.
 
-After each appointment, note in the file whether it took place. If nobody has said anything after 24 hours, the funnel moves on and the panel
-tells you, but it does not count as attended until you confirm it. **Change status** is there to
-put something right and always asks for the reason. Whoever is **Lost** and writes again goes back to **Conversation**.
-The fees of a home you have won go in **More › Service and note**.
-
-**Does not want to be contacted**: deletes their data and their adverts, and no search brings them back. It cannot be undone. If they answer BAJA or
-“no me contactéis”, it is done automatically. Sometimes WhatsApp hides their number: then sending stops and the panel tells you. See who
-it is on the capture phone, record the opt-out in their file and press **Resume sending** in **Integrations**.
+**Change status** is there to put something right and always asks for the reason. Whoever is **Lost** and writes again goes back to
+**Conversation**. A home does not become **Mandate won** by hand: the signed mandate is needed.
 
 **Review**: when it is not clear whether an owner or an agency is advertising, the manager decides.
+
+### Appointments: phone or video call
+
+The owner chooses. There are two calendars in GoHighLevel, one for phone calls and one for video calls, and appointments **are shared out in
+turns** among the team. **Whoever gets the appointment carries that home from then on**, in the panel and in GoHighLevel. If you give the
+appointment to somebody else in GoHighLevel, the home goes with it and they are told. A mandate already under way does not change hands.
+
+* **Reminders.** By WhatsApp and e-mail, 24 hours and 1 hour before, to the owner and to whoever has the appointment.
+* **Change of time or cancellation.** The reminders are redone or removed by themselves. The appointment stays with the same person.
+* **Video call link.** Google Meet creates it, so each person connects their own Google account in GoHighLevel:
+  **Settings › Calendars › Connections › Add new**. Without that connection, the **Link for their video calls** in **Sales team** is used.
+* **Absences.** Note them in **Sales team**. The days somebody does not work are also closed in their GoHighLevel calendars.
+
+### After the call
+
+An appointment does not count as held until somebody records what happened. The panel asks 1, 24 and 72 hours later. You can do it in the file, with
+**Record the result**, or on the GoHighLevel card: it is the same.
+
+| Result | What the panel does |
+|---|---|
+| **Does not attend** | Offers another appointment |
+| **Agrees to receive the mandate** | Asks you to prepare the sale mandate |
+| **Asks for a proposal** | Asks you for the conditions and sends it |
+| **Needs to think about it** | Writes to them and follows up |
+| **Follow-up on a given date** | Does not write until that day, and then tells you |
+| **Not interested** | Closed as **Lost** |
+| **Home not eligible** | Closed as **Discarded** |
+
+**Send proposal**: choose service, months, fee and price, within what each service allows. The panel prepares the PDF and sends it by WhatsApp and
+e-mail. The follow-ups start only if the proposal has gone out.
+
+Follow-ups go out after 2, 5 and 10 working days. **If the owner answers, they stop.** If they say “write to me on 20 January”, nothing is
+sent until that day.
+
+### The sale mandate
+
+1. Press **Prepare sale mandate** and enter what you have agreed: service, fee, duration and price.
+2. If details are missing, the owner receives a secure form. They can add the other owners. A sale does not ask for an IBAN.
+3. With everything complete, the mandate goes out for signature by itself. So do the reminders.
+4. When everybody has signed, the home becomes **Mandate won** and each person receives their copy.
+
+Starting work at once is already in the contract and is accepted on signing it; the form does not ask. If the conditions change, prepare it
+again: the earlier one is cancelled. The link to sign expires after 14 days. The file shows whose signature is missing.
+
+### An owner with several homes
+
+Each home has its own file. The panel knows which one they mean from the message they reply to, the reference they name or what they tell the
+agent. If it is not clear, **it changes none of them**, stops the automatic messages and tells you. Open the right file and press
+**It is about this home**.
+
+### Opting out and deleting data
+
+**Does not want to be contacted** deletes their data and their adverts, and no search brings them back. It cannot be undone. If they answer BAJA or
+“no me contactéis”, it is done automatically, **even with the module off**.
+
+* **They ask for their data to be deleted.** Besides opting them out, the team is told: they have to be answered in writing within a month.
+* **They ask to cancel a signed mandate.** Nothing is cancelled by itself. Whoever carries it is told to call them.
+* **WhatsApp hides their number.** Sending stops and the panel tells you. See who it is on the capture phone, record the opt-out in their file
+  and press **Resume sending** in **Integrations**.
+
+### The capture number
+
+Capture has **its own WhatsApp number**, different from the general one. Neither is ever used in place of the other.
+
+| Whom you answer in GoHighLevel | Channel to choose |
+|---|---|
+| A capture owner | **WhatsApp (EPIKO)** |
+| A client of the general number | **SMS** (it reaches them by WhatsApp, as always) |
+
+* The contact carries a tag with the number they talk on (“wa: +34…”). It is put there automatically: **do not remove it**.
+* If the channel and the tag do not match, the message **does not go out** and GoHighLevel shows it as failed, with the reason.
+* Messages from collaborators and partners do not reach GoHighLevel, and the agent does not answer them. To try it out, write from a phone
+  that belongs to none of them.
+
+### The AI agent
+
+It only answers capture contacts with permission. It introduces itself as a virtual assistant, answers general questions, asks about the home
+and books the appointment. It does not negotiate or close anything.
+
+* It leaves the **Summary for the appointment** in the file, with the motivation, the objections and the service that may fit, and the
+  **Interest**: high, medium or low. They are also on the GoHighLevel card.
+* **If a person writes, the agent goes quiet.** The same if the owner asks to speak to somebody.
+* About fees it only says what is written in its instructions. The rest is explained by whoever makes the call.
+* It has a limit of replies a month, which is changed in **Settings**.
+* It cannot be turned on until the test that it answers capture contacts only has been written down in **AI agent**.
 
 ### Who sees what
 
@@ -691,37 +776,39 @@ message leaves.
 
 1. **Settings**: turn on **Analyse the adverts**. Fill in the privacy page and the footer of the first message. **Import texts and services**
    loads the company's private file, always as drafts.
-2. **Areas and frequency** and **Seller profiles**: where you work and by what rules adverts are classified.
-3. **Sales team**: who carries each area, their substitute and their hours.
-4. **Messages and sequences**: read each text and press **Approve**. Changing one makes a new version, which has to be approved.
-5. **Integrations**: link a number used **only for capture**. If it fails, sending stops; no other number takes its place.
-6. **Campaigns**: create one, press **Dry run** to see whom it would write to, then **Activate**.
-7. Try it with a contact of your own: **Funnel › Add contact**, marked as a test.
-8. When everything is approved, **Settings › Go live**.
+2. **Settings › Services**: fee, duration and penalty of each service, and the limits within which the adviser may agree them.
+3. **Areas and frequency** and **Seller profiles**: where you work and by what rules adverts are classified.
+4. **Sales team**: who carries each area, their substitute, their hours and their two GoHighLevel calendars.
+5. **Messages and sequences**: read each text and press **Approve**. Changing one makes a new version, which has to be approved. A **variant**
+   changes one single thing, to compare results.
+6. **Integrations**: link a number used **only for capture**. If it fails, sending stops; no other number takes its place.
+7. **Campaigns**: create one, press **Dry run** to see whom it would write to, then **Activate**.
+8. Try it with a contact of your own: **Funnel › Add contact**, marked as a test. It does not count in the statistics or go to GoHighLevel.
+9. When everything is approved, **Settings › Go live**.
 
 **Stop everything**, in **Summary**, stops analysis, sending and GoHighLevel at once. CASAFARI carries on. Only administration can
 resume it.
 
-**Settings › Automatic progress** holds the time limits and turns on the reading of replies with AI.
+**Settings › Automatic progress** holds the time limits and turns on the reading of replies with AI. **Follow-ups after the call** holds the days
+of each message.
 
-**GoHighLevel** is optional and shows the same funnel. Choose the capture one in **Integrations**: the stages are paired by name.
+**To add somebody else to the calendars:** put them in both GoHighLevel calendars, with their hours and holidays; add them in **Sales team**
+with their GoHighLevel ID and those of the two calendars; and ask them to connect their Google account.
+
+**GoHighLevel** shows the same funnel. Choose the capture one in **Integrations**: the thirteen stages are paired by name.
 From then on:
 
-* What moves in the panel moves there at once. What moves there reaches the panel in about five minutes.
-* If someone sets a stage that does not apply, such as an appointment nobody booked, the card goes back to its place.
+* What moves in one place moves in the other at once. If a notice is lost, the panel recovers it in about five minutes.
+* If someone sets a stage there that does not apply, such as an appointment nobody booked or a win nobody signed, the card goes back to its place
+  and you are told.
 * Only contacts with permission reach it. An opt-out is closed there too.
-
-The AI agent cannot be turned on until the test that it answers capture contacts only has been written down. When it books an
-appointment, whoever carries it is told, and the card shows the **Summary for the appointment** at the top: motivation, objections and the service that may fit,
-with the owner's name and the link to the advert. The card also shows their **Interest**: high, medium or low.
-
-About fees, the agent only says the percentage written in its instructions. The rest is explained by whoever makes the call.
 
 ### Statistics
 
 Choose the time at the top: **7 days**, **One month**, **Three months**, **One year** or **Choose dates**. Press a card and the chart shows how
-it has gone; the dashed line is the period before. **See the numbers** opens the same information as a table. Below are the reply, qualification, appointment and attendance rates, and what each held
-appointment costs. The tables compare by profile, area, campaign, first message and person, to see what works best.
+it has gone; the dashed line is the period before. **See the numbers** opens the same information as a table. Below are the delivery, reply,
+qualification, appointment, attendance and signed mandate rates, and what each held appointment costs. The tables compare by profile, area,
+campaign, first message and person, to see what works best. Test contacts do not count.
 
 ## Client communications
 
