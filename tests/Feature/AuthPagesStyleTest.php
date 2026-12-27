@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Dom\HTMLDocument;
 use Illuminate\Support\Str;
 
@@ -144,3 +145,41 @@ it('links each auth error to its own field', function (string $view, array $fiel
     ['auth.two-factor-challenge', ['code']],
     ['auth.two-factor-challenge', ['recovery_code']],
 ]);
+
+it('loads the script that switches the two-factor page to a recovery code', function () {
+    $html = $this->withViewErrors([])->view('auth.two-factor-challenge')->__toString();
+    $page = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+
+    expect($page->querySelector('script[src*="livewire"]'))->not->toBeNull()
+        ->and($html)->toContain('recovery: false')
+        // Only the visible field is submitted.
+        ->and($page->getElementById('code')->getAttribute('x-bind:disabled'))->toBe('recovery')
+        ->and($page->getElementById('recovery_code')->getAttribute('x-bind:disabled'))->toBe('! recovery');
+});
+
+it('returns to the recovery code after rejecting one', function () {
+    $this->withViewErrors(['recovery_code' => 'Invalid.'])
+        ->view('auth.two-factor-challenge')
+        ->assertSee('recovery: true', false);
+});
+
+it('accepts each recovery code only once', function () {
+    $user = User::factory()->create();
+    $user->forceFill([
+        'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'),
+        'two_factor_recovery_codes' => encrypt(json_encode(['fixture-code'])),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+    $attempt = fn (string $code) => $this->withSession(['login.id' => $user->id, 'login.remember' => false])
+        ->post('/two-factor-challenge', ['recovery_code' => $code]);
+
+    $attempt('made-up-code')->assertSessionHasErrors('recovery_code');
+    $this->assertGuest();
+
+    $attempt('fixture-code')->assertSessionHasNoErrors();
+    $this->assertAuthenticatedAs($user);
+
+    auth()->logout();
+    $attempt('fixture-code')->assertSessionHasErrors('recovery_code');
+    $this->assertGuest();
+});
