@@ -681,10 +681,16 @@ The owner chooses. There are two calendars in GoHighLevel, one for phone calls a
 turns** among the team. **Whoever gets the appointment carries that home from then on**, in the panel and in GoHighLevel. If you give the
 appointment to somebody else in GoHighLevel, the home goes with it and they are told. A mandate already under way does not change hands.
 
+* **Confirmation.** The owner gets it by WhatsApp as soon as they book, with the link if it is a video call. If there is an e-mail address, by e-mail
+  too. If the time or the link changes, it is sent again.
+* **Hours of the notices to the team.** WhatsApp and e-mail go out Monday to Friday, 10:00 to 20:00, and never on a holiday. Anything that happens
+  outside those hours shows in the panel's bell and is sent when the next working day starts. The same goes for the WhatsApp about signed
+  mandates, new homes for sale and assigned e-mails. The daily CASAFARI report goes out at the time chosen in its settings.
 * **Reminders.** By WhatsApp and e-mail, 24 hours and 1 hour before, to the owner and to whoever has the appointment.
 * **Change of time or cancellation.** The reminders are redone or removed by themselves. The appointment stays with the same person.
 * **Video call link.** Google Meet creates it, so each person connects their own Google account in GoHighLevel:
-  **Settings › Calendars › Connections › Add new**. Without that connection, the **Link for their video calls** in **Sales team** is used.
+  **Settings › Calendars › Connections › Add new**. Without that connection, the **Link for their video calls** in **Sales team** is used. If there
+  is neither, the notice of the appointment says so.
 * **Absences.** Note them in **Sales team**. The days somebody does not work are also closed in their GoHighLevel calendars.
 
 ### After the call

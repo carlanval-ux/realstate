@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Capture\Clock;
 use App\Collaborators\Collaborator;
 use App\Communications\Communications;
 use App\Filament\Pages\InboundMailInbox;
@@ -13,6 +14,7 @@ use App\Filament\Widgets\InboundMailPendingTable;
 use App\Http\Controllers\InboundMailAttachmentController;
 use App\InboundMail\ImapMailbox;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use App\InboundMail\InboundMail;
 use App\InboundMail\InboundMailAccess;
 use App\InboundMail\InboundMailRule;
@@ -106,6 +108,9 @@ final class TestInboundMail extends Command
 
     public function handle(): int
     {
+        // In working hours, whatever the time is: outside them the notices to the team wait.
+        $wait = (int) now()->diffInSeconds(Clock::next(now(), ...Clock::TEAM));
+        Carbon::setTestNow(fn (CarbonInterface $real): CarbonInterface => $real->addSeconds($wait));
         // GHL configured on purpose: collaborators and property requests must never reach it (owner decision).
         config(['mail.default' => 'array', 'queue.default' => 'sync', 'tarmio.driver' => 'simulado', 'app.staff_only' => false, 'ghl.token' => 'clave-prueba', 'correo-entrante.ai_pause_minutes' => 10,
             'whatsapp.url' => self::WAHA, 'whatsapp.api_key' => 'clave-prueba']);

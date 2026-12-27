@@ -169,7 +169,7 @@ final class Inbound
         if ($new) {
             Sequences::one($on->refresh(), 'entrante', 'entrante:'.$on->getKey(), now());   // GoHighLevel's agent does not know of them yet
             $id = $on->getKey();
-            dispatch(fn () => Sender::greet($id))->afterCommit();
+            dispatch(fn () => Sender::now($id))->afterCommit();
         }
         // Nobody else is going to answer: whoever carries it is told wherever they are, once a day at most.
         $alone = in_array($on->estado, ['cita_pendiente', 'negociacion', 'encargo', 'captado'], true) || ($on->analisis['humano'] ?? false);

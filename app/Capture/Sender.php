@@ -70,10 +70,10 @@ final class Sender
         return $sent;
     }
 
-    /** Whoever has just written for the first time does not wait for the next round. If it cannot go now, that round tries again. */
-    public static function greet(int $opportunityId): void
+    /** Whoever has just written for the first time, or booked, does not wait for the next round. If it cannot go now, that round tries again. */
+    public static function now(int $opportunityId): void
     {
-        foreach (Message::query()->where('opportunity_id', $opportunityId)->where('etapa', 'entrante')->where('estado', 'pendiente')->get() as $message) {
+        foreach (Message::query()->where('opportunity_id', $opportunityId)->whereIn('etapa', self::AT_ONCE)->where('estado', 'pendiente')->get() as $message) {
             self::one($message, null);
         }
     }

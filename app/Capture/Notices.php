@@ -18,7 +18,7 @@ use Liberu\Foundation\Organizations\Models\Team;
 
 /**
  * Notices to the team, and to nobody else: the bell and, to whoever has to do something at a given time, also WhatsApp
- * (their number of «Informe semanal») and e-mail. Those go once each, whatever happens.
+ * (their number of «Informe semanal») and e-mail. Those go once each, whatever happens, and never at night, on a weekend or on a holiday.
  */
 final class Notices
 {
@@ -61,7 +61,7 @@ final class Notices
             }
             Responsible::whatsApp($on->team_id, $user, $body, 'captacion:'.$key.':wa', $on);
             rescue(fn () => Communications::send($on->team_id, null, 'email', (string) $user->email, $body, ['key' => 'captacion:'.$key.':mail', 'source' => 'captacion', 'subject' => $title.' · '.$on->reference(), 'related' => $on]), report: true);
-        })->afterCommit();
+        })->afterCommit()->delay(Clock::next(now(), ...Clock::TEAM));
     }
 
     public static function url(Opportunity $on, ?string $action = null): string

@@ -680,10 +680,16 @@ Mal sahibi seçer. GoHighLevel'da biri telefon, biri görüntülü görüşme i�
 **Randevuyu alan kişi o mülkün de sorumlusu olur**, hem panelde hem GoHighLevel'da. Randevuyu GoHighLevel'da başkasına verirseniz mülk de
 onunla gider ve kendisine haber verilir. Süreci başlamış bir yetki el değiştirmez.
 
+* **Onay.** Mal sahibi randevuyu alır almaz onayı WhatsApp ile alır; görüntülü görüşmeyse bağlantısıyla birlikte. E-posta adresi varsa e-posta ile de
+  gider. Saat veya bağlantı değişirse yeniden gönderilir.
+* **Ekibe giden bildirimlerin saatleri.** WhatsApp ve e-posta pazartesiden cumaya 10:00–20:00 arasında gider, tatil günlerinde gitmez. Bu saatlerin
+  dışında olanlar panelin zilinde görünür ve bir sonraki iş günü başında gönderilir. İmzalanan yetkiler, yeni satılık mülkler ve atanan
+  e-postalar için giden WhatsApp mesajlarında da böyledir. Günlük CASAFARI raporu, ayarlarında seçilen saatte gider.
 * **Hatırlatmalar.** 24 saat ve 1 saat önce, WhatsApp ve e-posta ile, hem mal sahibine hem randevunun sorumlusuna.
 * **Saat değişikliği veya iptal.** Hatırlatmalar kendiliğinden yenilenir veya kaldırılır. Randevu aynı kişide kalır.
 * **Görüntülü görüşme bağlantısı.** Google Meet oluşturur; bunun için herkes kendi Google hesabını GoHighLevel'a bağlar:
-  **Ayarlar › Takvimler › Bağlantılar › Yeni ekle**. Bağlı değilse **Satış ekibi** içindeki **Görüntülü görüşme bağlantısı** kullanılır.
+  **Ayarlar › Takvimler › Bağlantılar › Yeni ekle**. Bağlı değilse **Satış ekibi** içindeki **Görüntülü görüşme bağlantısı** kullanılır. İkisi de
+  yoksa randevu bildirimi bunu belirtir.
 * **Yokluklar.** **Satış ekibi** içine yazın. Birinin çalışmadığı günler GoHighLevel takvimlerinde de kapatılır.
 
 ### Görüşmeden sonra

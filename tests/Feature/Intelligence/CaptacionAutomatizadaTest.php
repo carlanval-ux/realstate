@@ -23,6 +23,7 @@ use App\Capture\Models\Opportunity;
 use App\Capture\Models\Service;
 use App\Capture\Models\Settings;
 use App\Capture\Models\Text;
+use App\Capture\Notices;
 use App\Capture\PrivateSetup;
 use App\Capture\Proposals;
 use App\Capture\Sequences;
@@ -53,19 +54,23 @@ use App\Models\User;
 use App\Models\WhatsAppLine;
 use App\Owners\OwnerIntake;
 use App\Owners\OwnerIntakes;
+use App\Owners\Responsible;
 use App\SearchRequests\SearchRequest;
 use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
+use App\WeeklyReport\WeeklySettings;
 use App\WhatsApp\WhatsApp;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Http\Client\Request;
+use Illuminate\Queue\CallQueuedClosure;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Parties\Models\Party;
@@ -673,7 +678,7 @@ it('takes to GoHighLevel only whoever allowed it, in its own pipeline, and nothi
     $appointment = Appointment::query()->sole();
     expect($appointment->only(['ghl_event_id', 'modalidad', 'user_id']))->toBe(['ghl_event_id' => 'citaFicticia', 'modalidad' => 'llamada', 'user_id' => $this->sales->id])
         ->and($appointment->empieza_en->timezone('Europe/Madrid')->format('d H:i'))->toBe('14 12:00')
-        ->and($on->refresh()->estado)->toBe('cita')->and(Message::query()->whereIn('etapa', ['cita', 'recordatorio'])->pluck('etapa')->all())->toBe(['recordatorio', 'recordatorio']);
+        ->and($on->refresh()->estado)->toBe('cita')->and(Message::query()->whereIn('etapa', ['cita', 'recordatorio'])->pluck('etapa')->all())->toBe(['cita', 'recordatorio', 'recordatorio']);
 
     // Another time there: its reminders move with it.
     $ghl->events[1]['startTime'] = '2027-01-15 12:00:00';
@@ -1376,6 +1381,64 @@ it('greets at once whoever writes first, and its agent says nothing until that h
 
     ($this->writes)('Buenas', '34600000078', 'in-10');   // without any round
     expect(captureSent())->toBe(['Saludo de prueba.', 'Saludo de prueba.']);
+});
+
+it('confirms by WhatsApp what its agent books, and again when the link of the video call or the time is another', function () {
+    $ghl = fakeGhl();
+    ($this->real)([...CAPTURE_GHL, 'agenda_ghl' => true]);
+    $calendars = ['calendario_llamada' => 'calendarioFicticio', 'calendario_video' => 'videoFicticio'];
+    ($this->closer)($this->sales, $calendars);
+    Text::draft(['team_id' => $this->team->id, 'etapa' => 'cita', 'cuerpo' => 'Confirmada a las {hora_cita}.[[ Entra en {enlace_videollamada}]]'])->approve();
+    $on = ($this->allowed)();
+    Closers::assign($on);
+    Engine::tick();
+    $confirmed = fn (): array => array_values(array_filter(captureSent(), fn (string $text): bool => str_starts_with($text, 'Confirmada')));
+
+    // Without an e-mail of theirs, and without a link: they are told anyway, and whoever has it knows what is missing.
+    $ghl->events = [['id' => 'cita-1', 'calendarId' => 'videoFicticio', 'appoinmentStatus' => 'confirmed', 'startTime' => '2027-01-14 12:00:00', 'address' => '']];
+    Engine::tick();
+    expect($confirmed())->toBe(['Confirmada a las 12:00.'])
+        ->and($this->sales->notifications()->where('data->body', 'like', '%'.__('captacion.avisos.sin_enlace').'%')->count())->toBe(1);
+
+    $ghl->events[0]['address'] = 'https://meet.google.com/abc-defg-hij';
+    Engine::tick();
+    Engine::tick();
+    expect(array_slice($confirmed(), 1))->toBe(['Confirmada a las 12:00. Entra en https://meet.google.com/abc-defg-hij']);
+
+    $ghl->events[0]['startTime'] = '2027-01-14 17:00:00';
+    Engine::tick();
+    Engine::tick();
+    expect(array_slice($confirmed(), 2))->toBe(['Confirmada a las 17:00. Entra en https://meet.google.com/abc-defg-hij']);
+});
+
+it('leaves the WhatsApp and the e-mail to the team for working hours', function (string $now, string $goes) {
+    ($this->real)();
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    Closers::assign($on);
+    Queue::fake();
+    Carbon::setTestNow(Carbon::parse($now, 'Europe/Madrid')->utc());
+    Notices::closer($on->refresh(), 'prueba', 'Aviso de prueba');
+    Queue::assertPushed(CallQueuedClosure::class, fn (CallQueuedClosure $job): bool => Carbon::instance($job->delay)->setTimezone('Europe/Madrid')->format('Y-m-d H:i') === $goes);
+})->with([
+    'in hours' => ['2027-01-12 11:00', '2027-01-12 11:00'],
+    'at night' => ['2027-01-12 23:11', '2027-01-13 10:00'],
+    'too early' => ['2027-01-13 09:59', '2027-01-13 10:00'],
+    'a Friday evening' => ['2027-01-15 20:00', '2027-01-18 10:00'],
+    'a Sunday' => ['2027-01-17 12:00', '2027-01-18 10:00'],
+]);
+
+it('leaves any other WhatsApp to the team for working hours too, unless its hour was chosen', function () {
+    config(['modules.enabled' => ['clarto-captacion-automatizada', 'clarto-whatsapp']]);
+    fakeCapture();
+    WhatsAppLine::forTeam($this->team->id)->forceFill(['status' => WhatsAppLine::WORKING])->save();
+    WeeklySettings::forTeam($this->team->id)->fill(['partners' => [['user_id' => $this->sales->id, 'whatsapp' => '+34 600 000 077']]])->save();
+    Queue::fake();
+    Carbon::setTestNow(Carbon::parse('2027-01-16 10:00', 'Europe/Madrid')->utc());   // a Saturday
+    expect(Responsible::whatsApp($this->team->id, $this->sales, 'Aviso', 'prueba-1'))->toBeNull()->and(captureSent())->toBe([]);
+    Queue::assertPushed(CallQueuedClosure::class, fn (CallQueuedClosure $job): bool => Carbon::instance($job->delay)->setTimezone('Europe/Madrid')->format('Y-m-d H:i') === '2027-01-18 10:00');
+    Responsible::whatsApp($this->team->id, $this->sales, 'Informe', 'prueba-2', anytime: true);
+    expect(captureSent())->toBe(['Informe']);
 });
 
 it('gives a result to the appointment its card says, and to no other', function () {
