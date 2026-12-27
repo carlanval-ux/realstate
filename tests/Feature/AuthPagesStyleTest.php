@@ -1,5 +1,6 @@
 <?php
 
+use Dom\HTMLDocument;
 use Illuminate\Support\Str;
 
 // These pages 500'd before the Clear Signal auth components were published
@@ -29,4 +30,72 @@ it('renders the reset-password page', function () {
     $this->get('/reset-password/'.Str::random(40))
         ->assertOk()
         ->assertSee('cs-card', false);
+});
+
+// WCAG contrast ratio of a guest-layout colour over the surface, optionally tinted with that same colour.
+function authColorContrast(string $css, string $token, float $tint = 0): float
+{
+    $channels = function (string $name) use ($css): array {
+        preg_match('/--'.$name.': (#[0-9a-f]{6});/', $css, $match);
+
+        return array_map(hexdec(...), str_split(substr($match[1], 1), 2));
+    };
+    $luminance = function (array $color): float {
+        [$red, $green, $blue] = array_map(
+            fn (float $value): float => $value <= 0.04045 ? $value / 12.92 : (($value + 0.055) / 1.055) ** 2.4,
+            array_map(fn (float $value): float => $value / 255, $color),
+        );
+
+        return 0.2126 * $red + 0.7152 * $green + 0.0722 * $blue;
+    };
+
+    $foreground = $channels($token);
+    $background = array_map(
+        fn (int $front, int $back): float => $front * $tint + $back * (1 - $tint),
+        $foreground,
+        $channels('surface'),
+    );
+    $levels = [$luminance($foreground), $luminance($background)];
+
+    return (max($levels) + 0.05) / (min($levels) + 0.05);
+}
+
+it('gives the login page a main landmark and a level one heading', function () {
+    $html = $this->get('/login')->assertOk()->getContent();
+
+    expect(substr_count($html, '<main'))->toBe(1)
+        ->and(substr_count($html, '<h1'))->toBe(1)
+        ->and($html)->not->toContain('aria-invalid')
+        ->not->toContain('role="alert"');
+});
+
+it('announces rejected credentials and links them to both fields', function () {
+    $html = $this->from('/login')
+        ->followingRedirects()
+        ->post('/login', ['email' => 'nobody@example.test', 'password' => 'wrong-password'])
+        ->assertOk()
+        ->getContent();
+    $page = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+    $alert = $page->querySelector('[role="alert"]');
+
+    expect($alert?->textContent)->toContain(__('auth.failed'));
+
+    // Both fields are flagged, so the page never hints at which one was wrong.
+    foreach (['email', 'password'] as $id) {
+        $field = $page->getElementById($id);
+
+        expect($field->getAttribute('aria-invalid'))->toBe('true')
+            ->and($field->getAttribute('aria-describedby'))->toBe($alert->id);
+    }
+});
+
+it('keeps errors and field borders readable in both colour schemes', function () {
+    [$light, $dark] = explode('@media (prefers-color-scheme: dark)', $this->get('/login')->getContent(), 2);
+
+    foreach ([$light, $dark] as $css) {
+        expect(authColorContrast($css, 'danger', tint: 0.08))->toBeGreaterThanOrEqual(4.5)
+            ->and(authColorContrast($css, 'ink-muted'))->toBeGreaterThanOrEqual(3.0);
+    }
+
+    expect($light.$dark)->toContain('border: 1px solid var(--ink-muted)');
 });
