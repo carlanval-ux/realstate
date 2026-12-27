@@ -6,10 +6,13 @@ use Filament\Facades\Filament;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\File;
 use Liberu\Foundation\Organizations\Models\Team;
+use Liberu\Foundation\RolesPermissions\Models\Permission;
 use Liberu\Foundation\RolesPermissions\Models\Role;
 use Liberu\RealEstate\CoreFilament\Resources\BranchResource\Pages\ListBranches;
 use Liberu\RealEstate\Properties\Domain\PropertyStatus;
 use Liberu\RealEstate\Properties\Models\Property;
+use Liberu\RealEstate\Properties\Models\PropertyKey;
+use Liberu\RealEstate\Properties\Models\PropertyUnit;
 use Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\CreateProperty;
 use Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\ListProperties;
 use Livewire\Livewire;
@@ -134,3 +137,32 @@ it('outlines focus on the panel controls Filament leaves almost unmarked', funct
 
     expect($css)->toMatch('/'.preg_quote($selector, '/').'(,\s+\.[\w-]+)* \{\s+&:focus-visible \{\s+outline: 2px solid var\(--gray-950\);/');
 })->with(['.fi-sidebar-item-btn', '.fi-tenant-menu-trigger', '.fi-tabs-item', '.fi-btn']);
+
+it('applies the property policy to the row actions on the server', function (array $permissions, bool $allowed) {
+    $team = propertyListTeam();
+    $property = listedProperty($team);
+    $member = User::factory()->create(['current_team_id' => $team->id]);
+    $team->users()->attach($member);
+    $role = Role::create(['name' => 'example_role', 'guard_name' => 'web', 'team_id' => $team->id]);
+    $role->givePermissionTo(array_map(fn (string $name) => Permission::findOrCreate($name, 'web'), $permissions));
+    $member->assignRole($role);
+    $this->actingAs($member);
+
+    // Calls the component directly: a hidden button alone would not be enough.
+    $run = fn (string $action, array $data = []) => Livewire::test(ListProperties::class)
+        ->call('mountAction', $action, [], ['table' => true, 'recordKey' => (string) $property->getKey()])
+        ->set('mountedActions.0.data', $data)
+        ->call('callMountedAction');
+
+    $run('unit', ['label' => 'Example unit']);
+    $run('key', ['key_reference' => 'EX-1', 'quantity' => 1]);
+    $run('under_offer');
+    $run('delete');
+
+    expect($property->fresh()->status)->toBe($allowed ? PropertyStatus::UnderOffer : PropertyStatus::Available)
+        ->and(PropertyUnit::query()->count())->toBe($allowed ? 1 : 0)
+        ->and(PropertyKey::query()->count())->toBe($allowed ? 1 : 0);
+})->with([
+    'read only' => [['ViewAny:Property'], false],
+    'can update' => [['ViewAny:Property', 'Update:Property'], true],
+]);

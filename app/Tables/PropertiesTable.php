@@ -2,6 +2,7 @@
 
 namespace App\Tables;
 
+use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\Column;
@@ -11,12 +12,16 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Presentation of the admin property list. The columns and actions still come
- * from the published module; this only decides what is shown first.
+ * from the published module; this decides what is shown first and applies the
+ * property policy to the actions that change a property.
  */
 class PropertiesTable extends Table
 {
     /** The remaining columns are available from the column manager. */
     private const array VISIBLE_COLUMNS = ['title', 'address', 'photo', 'property_type', 'deal_type', 'status', 'price', 'bedrooms'];
+
+    /** These do not change the property. Edit and delete already follow the policy. */
+    private const array UNCHECKED_ACTIONS = ['edit', 'delete', 'favorite', 'similar', 'tax_estimate'];
 
     protected function setUp(): void
     {
@@ -45,6 +50,12 @@ class PropertiesTable extends Table
     public function recordActions(array|ActionGroup $actions, mixed $position = null): static
     {
         if (is_array($actions)) {
+            foreach ($actions as $action) {
+                if ($action instanceof Action && ! in_array($action->getName(), self::UNCHECKED_ACTIONS, true)) {
+                    $action->authorize('update');
+                }
+            }
+
             [$edit, $others] = collect($actions)->partition(fn ($action): bool => $action instanceof EditAction);
             $actions = [...$edit, ActionGroup::make($others->all())];
         }
