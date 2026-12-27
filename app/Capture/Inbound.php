@@ -45,7 +45,8 @@ final class Inbound
         }
 
         return DB::transaction(function () use ($event, $eventId, $line, $waha): string {
-            $new = DB::table('clarto_whatsapp_events')->insertOrIgnore(['event_id' => mb_substr($eventId, 0, 191), 'event' => mb_substr((string) ($event['event'] ?? ''), 0, 40), 'session' => $line->session, 'created_at' => now()]);
+            // WAHA gives «message» and «message.any» of one message the same id: by the id alone, the second to arrive was lost.
+            $new = DB::table('clarto_whatsapp_events')->insertOrIgnore(['event_id' => mb_substr(($event['event'] ?? '').':'.$eventId, 0, 191), 'event' => mb_substr((string) ($event['event'] ?? ''), 0, 40), 'session' => $line->session, 'created_at' => now()]);
             if ($new === 0) {
                 return 'duplicado';
             }
@@ -70,7 +71,8 @@ final class Inbound
     private static function overhear(Line $line, array $payload, ?Waha $waha): bool
     {
         $id = WhatsApp::messageId($payload);
-        $to = (string) ($payload['to'] ?? '');
+        // The chat is the middle of «true_<chat>_<key>»: what is written on the phone itself comes without a usable «to».
+        $to = preg_match('/^true_([^_]+)_/', (string) $id, $m) === 1 ? $m[1] : (string) ($payload['to'] ?? '');
         if ($id === null || ! ($payload['fromMe'] ?? false) || ! preg_match('/@(c\.us|s\.whatsapp\.net|lid)$/', $to) || Message::query()->where('team_id', $line->team_id)->where('provider_id', $id)->exists()) {
             return false;
         }

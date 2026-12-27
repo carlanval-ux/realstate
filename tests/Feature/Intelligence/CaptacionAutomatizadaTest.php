@@ -984,6 +984,21 @@ it('goes on with the appointment to come whatever is said of the one before, and
     expect($other->messages()->where('etapa', 'retomar')->where('estado', 'pendiente')->count())->toBe(1);
 });
 
+it('keeps what an owner writes whichever of its two WhatsApp notices arrives first, and what is written on the phone without a recipient', function () {
+    fakeCapture();
+    ($this->real)();
+    $on = ($this->allowed)(['telefono' => '600000060']);
+    $notice = fn (string $event, array $payload, string $id): string => WhatsApp::handleEvent(['id' => $id, 'event' => $event, 'session' => 'captacion-'.$this->team->id, 'payload' => $payload]);
+    $says = ['id' => 'false_34600000060@c.us_A1', 'from' => '34600000060@c.us', 'body' => '¿Cuánto cobráis?', 'fromMe' => false];
+    $notice('message.any', $says, 'evt_1');
+    $notice('message', $says, 'evt_1');
+    $notice('message', $says, 'evt_1');
+    expect($on->messages()->where('direccion', 'in')->count())->toBe(1);
+
+    $notice('message.any', ['id' => 'true_34600000060@c.us_B2', 'from' => '34600000099@c.us', 'to' => null, 'body' => 'Te llamo yo', 'fromMe' => true, 'source' => 'app'], 'evt_2');
+    expect($on->messages()->where('etapa', 'manual')->count())->toBe(1);
+});
+
 it('applies once what GoHighLevel says even if it fails, refuses what makes no sense there, and is quiet when a person writes on the phone', function () {
     $ghl = fakeGhl();
     ($this->real)([...CAPTURE_GHL, 'agenda_ghl' => true, 'ia_ghl' => true, 'ia_aislamiento' => 'Probado']);
