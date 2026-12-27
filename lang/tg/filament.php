@@ -147,6 +147,7 @@ return [
             'insurance_premium' => 'Ҳаққи суғурта',
             'insurance_expiry_date' => 'Санаи анҷоми суғурта',
             'deal_type' => 'Навъи муомила',
+            'property_type' => 'Навъи амвол',
             'label' => 'Ном',
             'key_reference' => 'Рақами калид',
             'quantity' => 'Миқдор',
@@ -185,6 +186,7 @@ return [
         'actions' => [
             'under_offer' => 'Дар марҳилаи пешниҳод',
             'sold' => 'Фурӯхташуда',
+            'withdraw' => 'Бозпас гирифтан',
             'favorite' => 'Ба баргузидаҳо илова кардан',
             'similar' => 'Амволи монанд',
             'similar_found' => ':count амволи монанд ёфт шуд',
@@ -349,6 +351,7 @@ return [
         'fields' => [
             'property_id' => 'Объект (ID)',
             'kind' => 'Навъ',
+            'photo' => 'Сурат',
             'path' => 'Роҳи файл',
             'path_help' => 'URL-и пурра ё роҳ дар диски захиравии пешфарз.',
             'title' => 'Сарлавҳа',
@@ -703,6 +706,7 @@ return [
             'featured_image' => 'Тасвири асосӣ',
             'published_at' => 'Санаи нашр',
             'is_featured' => 'Интихобшуда',
+            'created_at' => 'Санаи эҷод',
         ],
     ],
 

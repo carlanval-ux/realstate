@@ -14,3 +14,49 @@
 .dark .fi-sidebar-header {
     border-color: var(--gray-800);
 }
+
+/* Filament marks focus on these controls with a background change of about 1.05:1.
+   Neutral colours keep the outline visible with any theme colour. */
+.fi-sidebar-group-btn,
+.fi-sidebar-group-dropdown-trigger-btn,
+.fi-sidebar-item-btn,
+.fi-topbar-item-btn,
+.fi-tenant-menu-trigger,
+.fi-tabs-item,
+.fi-dropdown-list-item,
+.fi-btn {
+    &:focus-visible {
+        outline: 2px solid var(--gray-950);
+        outline-offset: -2px;
+    }
+
+    .dark &:focus-visible {
+        outline-color: var(--color-white);
+    }
+}
+
+.fi-btn:focus-visible {
+    outline-offset: 2px;
+}
+
+/* Nested spacing in rem grows with the text and leaves no room for the fields on a phone. */
+@media (width < 48rem) {
+    .fi-main {
+        padding-inline: min(1rem, 4vw);
+    }
+
+    .fi-sc-tabs.fi-contained .fi-sc-tabs-tab.fi-active,
+    .fi-section:not(.fi-aside) > .fi-section-content-ctn > .fi-section-content {
+        padding: min(1.5rem, 4vw);
+    }
+
+    .fi-section > .fi-section-header {
+        padding-inline: min(1.5rem, 4vw);
+    }
+
+    /* The button that opens the tabs that do not fit. */
+    .fi-sc-tabs > .fi-tabs > .fi-dropdown .fi-tabs-item {
+        white-space: normal;
+        text-align: start;
+    }
+}
