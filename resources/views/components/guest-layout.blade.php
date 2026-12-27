@@ -23,7 +23,7 @@
             --border: #dce4e4;
             --ink: #2a3338;
             --ink-muted: #626e74;
-            --danger: #d23a2c;
+            --danger: #c03023;
             --success: #1f9d57;
             --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
             --r-md: 10px;
@@ -35,7 +35,7 @@
             :root {
                 --canvas: #171c1f; --surface: #1f262a; --surface-sunken: #232c30;
                 --border: #2d353a; --ink: #ecf0f0; --ink-muted: #a5afb3;
-                --brand-emphasis: #43b786; --brand-deep: #43b786;
+                --brand-emphasis: #43b786; --brand-deep: #43b786; --danger: #f28b80;
                 --shadow-md: 0 10px 30px -12px rgba(0,0,0,.5); --shadow-lg: 0 40px 80px -30px rgba(0,0,0,.6);
             }
         }
@@ -51,7 +51,7 @@
         .cs-auth {
             min-height: 100vh; min-height: 100svh;
             display: flex; flex-direction: column; align-items: center; justify-content: center;
-            padding: clamp(1.25rem, 5vw, 2.5rem); position: relative; overflow: hidden;
+            padding: min(5vw, 2.5rem); position: relative; overflow: hidden;
         }
         .cs-auth::before {
             content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
@@ -67,31 +67,31 @@
             width: 100%; max-width: 27rem;
             background: var(--surface); border: 1px solid var(--border);
             border-radius: var(--r-lg); box-shadow: var(--shadow-lg);
-            padding: clamp(1.5rem, 4vw, 2.25rem);
+            padding: clamp(min(1.5rem, 6vw), 4vw, 2.25rem);
         }
 
-        .cs-home { margin-top: 1.5rem; font-size: .8125rem; color: var(--ink-muted); }
-        .cs-home a { color: var(--ink-muted); text-decoration: none; }
+        .cs-home { margin-top: .75rem; font-size: .8125rem; color: var(--ink-muted); }
+        .cs-home a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ink-muted); text-decoration: none; }
         .cs-home a:hover { color: var(--brand-emphasis); }
 
         /* form primitives */
         .cs-label { display: block; font-weight: 500; font-size: .8125rem; color: var(--ink); margin-bottom: .1rem; }
         .cs-input {
-            width: 100%; font: inherit; color: var(--ink);
-            background: var(--surface); border: 1px solid var(--border);
+            width: 100%; min-height: 2.75rem; font: inherit; color: var(--ink);
+            background: var(--surface); border: 1px solid var(--ink-muted);
             border-radius: var(--r-md); padding: .6rem .75rem;
             transition: border-color .15s ease, box-shadow .15s ease;
         }
         .cs-input::placeholder { color: var(--ink-muted); }
         .cs-input:focus {
-            outline: none; border-color: var(--brand-primary);
+            border-color: var(--brand-primary);
             box-shadow: 0 0 0 3px color-mix(in oklab, var(--brand-primary) 22%, transparent);
         }
 
-        .cs-check { width: 1.05rem; height: 1.05rem; accent-color: var(--brand-emphasis); border-radius: 4px; }
+        .cs-check { flex-shrink: 0; width: 1.5rem; height: 1.5rem; accent-color: var(--brand-emphasis); border-radius: 4px; }
 
         .cs-btn {
-            display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+            display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem;
             font: inherit; font-weight: 600; line-height: 1; cursor: pointer; white-space: nowrap;
             padding: .65rem 1.1rem; border-radius: var(--r-md); border: 1px solid transparent;
             transition: background-color .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
@@ -119,9 +119,9 @@
     </style>
 </head>
 <body>
-    <div class="cs-auth">
+    <main class="cs-auth">
         {{ $slot }}
-    </div>
+    </main>
     @stack('modals')
 </body>
 </html>
