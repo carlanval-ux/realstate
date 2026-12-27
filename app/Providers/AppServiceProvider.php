@@ -10,7 +10,6 @@ use Filament\Resources\Events\RecordCreated;
 use Filament\Resources\Pages\Page;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use JoelButcher\Socialstream\Contracts\OAuthLoginResponse;
@@ -21,12 +20,6 @@ use Liberu\Foundation\Identity\Socialstream\Http\Responses\SpaAwareOAuthResponse
 use Liberu\Foundation\Identity\Socialstream\Listeners\SyncNewOAuthUserToCrm;
 use Liberu\Foundation\IdentityFilament\Resources\UserResource\Pages\CreateUser;
 use Liberu\Foundation\Organizations\Models\Team;
-use Liberu\RealEstate\Parties\Models\Party;
-use Liberu\RealEstate\Properties\Models\Property;
-use Liberu\RealEstate\PropertiesLivewire\Components\PropertyList;
-use Liberu\RealEstate\ViewingsLivewire\Components\ViewingBooking;
-use Livewire\Component;
-use Livewire\Livewire;
 
 /**
  * Host behaviour that the published modules do not provide. It lives here
@@ -42,9 +35,6 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->configureUserRolesField();
-
-        Gate::define('update-listed-property', $this->canUpdateListedProperty(...));
-        Livewire::listen('call', $this->authorizePropertyAction(...));
 
         // Filament dispatches this event by name, with the values as arguments.
         Event::listen(RecordCreated::class, $this->attachCreatedUserToTeam(...));
@@ -76,48 +66,6 @@ class AppServiceProvider extends ServiceProvider
         foreach (Route::getRoutes() as $route) {
             if (in_array($route->getName(), $names, true) && ! in_array('web', $route->middleware(), true)) {
                 $route->middleware('web');
-            }
-        }
-    }
-
-    /**
-     * Applies the property policy in the team that owns the property, because
-     * the public pages do not set a permission team as the panels do.
-     */
-    private function canUpdateListedProperty(User $user, Property $property): bool
-    {
-        $previousTeam = getPermissionsTeamId();
-        $user->unsetRelation('roles')->unsetRelation('permissions');
-        setPermissionsTeamId($property->team_id);
-
-        try {
-            return $user->can('update', $property);
-        } finally {
-            setPermissionsTeamId($previousTeam);
-            $user->unsetRelation('roles')->unsetRelation('permissions');
-        }
-    }
-
-    /**
-     * Runs before every Livewire action. The property components are final and
-     * only check the team, so the policy is applied here.
-     */
-    private function authorizePropertyAction(Component $component, string $method, array $params): void
-    {
-        $teamId = auth()->user()?->current_team_id;
-
-        if ($component instanceof PropertyList && in_array($method, ['publish', 'markUnderOffer', 'markSold', 'withdraw', 'saveUnit', 'recordKey'], true)) {
-            abort_if($teamId === null, 403);
-            Gate::authorize('update-listed-property', Property::query()->forTeam($teamId)->findOrFail(array_values($params)[0] ?? null));
-        }
-
-        if ($component instanceof ViewingBooking && $method === 'book' && $teamId !== null) {
-            if ($component->propertyId !== null) {
-                Property::query()->forTeam($teamId)->findOrFail($component->propertyId);
-            }
-
-            if ($component->partyId !== null) {
-                Party::query()->forTeam($teamId)->findOrFail($component->partyId);
             }
         }
     }
