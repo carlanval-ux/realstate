@@ -401,7 +401,7 @@ it('tells the head of sales by e-mail, WhatsApp, panel and task, without owners\
 
     // Nothing new the next day: only the bell. Whoever objects is no longer in the PDF.
     PrivateSellers::object(Lead::query()->where('psl_id', 'psl_1_1')->sole());
-    expect(array_map(Lead::portalName(...), ['Fotocasa for Sale', 'Milanuncios FSBO', 'Idealista', null]))->toBe(['Fotocasa', 'Milanuncios', 'Idealista', null])
+    expect(array_map(Lead::portalName(...), ['Fotocasa for Sale', 'Milanuncios FSBO', 'Idealista', 'Pisos', null]))->toBe(['Fotocasa', 'Milanuncios', 'Idealista', 'Pisos.com', null])
         ->and(Lead::query()->where('psl_id', 'psl_1_2')->sole()->seeIt())->toBe('Ver en Portal ficticio');
     expect(DailyReport::pdf($daily))->not->toContain('https://portal.example/1/1')->toContain('https://portal.example/1/2');
     $this->travelTo(Carbon::parse('2027-01-13 07:30', 'Europe/Madrid'));

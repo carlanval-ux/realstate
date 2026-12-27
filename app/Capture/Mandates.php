@@ -20,7 +20,6 @@ use App\Signing\SigningFailed;
 use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Validator;
 use Liberu\RealEstate\Instructions\Models\Instruction;
 use Liberu\RealEstate\Parties\Models\Party;
 use Liberu\RealEstate\Properties\Models\Property;
@@ -73,11 +72,7 @@ final class Mandates
         if (($refusal = $on->refusal()) !== null) {
             throw new CaptureException($refusal);
         }
-        $service = Service::query()->where('team_id', $on->team_id)->where('activo', true)->find($data['servicio_id']);
-        $valid = Validator::make($data, ['comision' => ['required', 'numeric'], 'meses' => ['required', 'integer'], 'precio' => ['required', 'numeric', 'min:1000', 'max:99999999'], 'email' => ['nullable', 'email']]);
-        if ($service === null || $valid->fails() || ! $service->allows((float) $data['comision'], (int) $data['meses'])) {
-            throw new CaptureException('condiciones_fuera');
-        }
+        [$service, $terms] = Service::agreed($on->team_id, $data);
         $party = filled($data['party_id'] ?? null) ? Party::query()->where('team_id', $on->team_id)->find($data['party_id']) : null;
         $property = $party !== null && filled($data['property_id'] ?? null) ? self::homes($party)->firstWhere('id', (int) $data['property_id']) : null;
         if ((filled($data['party_id'] ?? null) && $party === null) || (filled($data['property_id'] ?? null) && $property === null)) {
@@ -89,16 +84,18 @@ final class Mandates
 
         self::cancelOpen($on);
         self::drop($on);
+        // Of the same owner and the same home, who else owns it, which they have already said, still counts.
+        $kept = $party !== null && $property !== null && $on->party_id === $party->getKey() && $on->property_id === $property->getKey() ? array_intersect_key((array) $on->encargo, ['titulares' => 1]) : [];
         $on->forceFill([
             'servicio_id' => $service->getKey(), 'party_id' => $party?->getKey(), 'property_id' => $property?->getKey(), 'intake_id' => null, 'signature_request_id' => null,
             'email' => filled($data['email'] ?? null) ? mb_strtolower(trim((string) $data['email'])) : $on->email,
-            'encargo' => ['servicio' => $service->nombre, 'comision' => (float) $data['comision'], 'meses' => (int) $data['meses'], 'precio' => (float) $data['precio'],
-                'exclusiva' => $service->exclusiva, 'prorroga' => $service->prorroga, 'penalizacion' => $service->exclusiva ? $service->penalizacion : null, 'por' => $userId, 'en' => now()->toIso8601String()],
+            'encargo' => [...$terms, 'por' => $userId, 'en' => now()->toIso8601String(), ...$kept],
         ])->save();
         $on->unsetRelation('servicio')->unsetRelation('firma');
         Agenda::accepted($on);
         Funnel::move($on, 'encargo', 'encargo_preparado');
-        if ($party !== null && $property !== null && self::nothingMissing($on, $party, $property)) {
+        // Whether there are more owners is only known by asking: until then, only a company goes straight to signing.
+        if ($party !== null && $property !== null && (isset($kept['titulares']) || self::type($party) === 'juridica') && self::nothingMissing($on, $party, $property)) {
             self::link($on, $party, $property);
             self::send($on, $userId);
         } else {
@@ -106,6 +103,12 @@ final class Mandates
         }
 
         return (string) $on->refresh()->encargo_estado;
+    }
+
+    /** «fisica» or «juridica» */
+    private static function type(Party $party): string
+    {
+        return OwnerProfile::query()->where('party_id', $party->getKey())->value('person_type') ?? 'fisica';
     }
 
     /** That home already has a mandate, signed or on its way, in another opportunity. */
@@ -270,8 +273,7 @@ final class Mandates
 
     private static function nothingMissing(Opportunity $on, Party $party, Property $property): bool
     {
-        $type = OwnerProfile::query()->where('party_id', $party->getKey())->value('person_type') ?? 'fisica';
-        $template = OwnerIntakes::template($type, OwnerIntakes::SALE_TEMPLATE_KEY);
+        $template = OwnerIntakes::template(self::type($party), OwnerIntakes::SALE_TEMPLATE_KEY);
         if ($template === null || blank($party->email) || blank($party->phone)) {
             return false;
         }
@@ -306,13 +308,14 @@ final class Mandates
         }
         try {
             $party = Party::query()->findOrFail($on->party_id);
-            $type = OwnerProfile::query()->where('party_id', $party->getKey())->value('person_type') ?? 'fisica';
+            $type = self::type($party);
             $template = OwnerIntakes::template($type, OwnerIntakes::SALE_TEMPLATE_KEY) ?? throw new SigningFailed(__('captacion.encargo.sin_plantilla'));
             $keys = collect((array) $template->fields)->pluck('key');
             if (($on->encargo['penalizacion'] ?? null) !== null && ! $keys->contains(self::PENALTY_KEY)) {
                 throw new SigningFailed(__('captacion.encargo.plantilla_antigua'));
             }
             $more = self::coOwners((array) ($on->encargo['titulares'] ?? []));
+            $more['values'] += ['venta_modalidad' => $on->encargo['servicio'] ?? null, 'venta_modalidad_alcance' => $on->encargo['alcance'] ?? null];   // which service it is, and what it includes
             if (collect($more['signers'])->keys()->diff(collect((array) $template->roles)->pluck('key'))->isNotEmpty()) {
                 throw new SigningFailed(__('captacion.encargo.sin_sitio_titulares'));
             }

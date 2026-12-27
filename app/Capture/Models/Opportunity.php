@@ -11,10 +11,12 @@ use App\Casafari\PrivateSellers;
 use App\Models\User;
 use App\Signing\SignatureRequest;
 use App\WhatsApp\Phone;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Lang;
 
 /**
@@ -30,6 +32,7 @@ use Illuminate\Support\Facades\Lang;
  * @property ?string $motivo
  * @property ?string $perfil one of Profiles::ALL
  * @property ?array<string, mixed> $analisis
+ * @property ?string $motivacion what moves the owner to sell, as whoever had the call would say it to them
  * @property ?string $ghl_resumen what GoHighLevel's agent found out talking to the owner
  * @property bool $revision a person has to look at it
  * @property ?string $permiso_origen where the permission to write comes from; null while there is none
@@ -39,6 +42,7 @@ use Illuminate\Support\Facades\Lang;
  * @property ?int $property_id this home, and not another of the same owner
  * @property ?int $intake_id the owner form sent for this home (OwnerIntake)
  * @property ?int $signature_request_id its mandate, and no other (SignatureRequest)
+ * @property ?array<string, mixed> $propuesta the last proposal: its terms, and in «estado» how far it has got (Proposals)
  * @property ?array<string, mixed> $encargo what was agreed on the call
  * @property ?string $encargo_estado one of Mandates::STATES
  * @property ?Carbon $seguir_en the day the owner asked to be called back: until then nothing is closed
@@ -56,14 +60,51 @@ final class Opportunity extends Model
 
     protected function casts(): array
     {
-        return ['nombre' => 'encrypted', 'telefono' => 'encrypted', 'permiso_prueba' => 'encrypted', 'nota' => 'encrypted', 'ghl_resumen' => 'encrypted', 'email' => 'encrypted', 'encargo' => 'encrypted:array', 'encargo_en' => 'datetime', 'seguir_en' => 'datetime', 'ghl_agente_en' => 'datetime', 'perfiles' => 'array', 'analisis' => 'array', 'prueba' => 'boolean', 'revision' => 'boolean', 'ghl_baja_pendiente' => 'boolean', 'ghl_agente' => 'boolean',
+        return ['nombre' => 'encrypted', 'telefono' => 'encrypted', 'permiso_prueba' => 'encrypted', 'nota' => 'encrypted', 'ghl_resumen' => 'encrypted', 'motivacion' => 'encrypted', 'email' => 'encrypted', 'encargo' => 'encrypted:array', 'propuesta' => 'encrypted:array', 'encargo_en' => 'datetime', 'seguir_en' => 'datetime', 'ghl_agente_en' => 'datetime', 'perfiles' => 'array', 'analisis' => 'array', 'prueba' => 'boolean', 'revision' => 'boolean', 'ghl_baja_pendiente' => 'boolean', 'ghl_agente' => 'boolean',
             'honorarios' => 'float', 'estado_en' => 'datetime', 'clasificado_en' => 'datetime', 'permiso_en' => 'datetime', 'ultima_interaccion' => 'datetime', 'permiso_caduca' => 'date', 'borrar_en' => 'date', 'ghl_leido_en' => 'datetime'];
+    }
+
+    /**
+     * What is known of it besides its columns. Null takes it out.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public function remember(array $values): void
+    {
+        $this->forceFill(['analisis' => array_filter([...($this->analisis ?? []), ...$values], fn (mixed $value): bool => $value !== null)])->save();
+    }
+
+    /**
+     * The next step is ours: a proposal to send, or a mandate that is not waiting for the owner. Nobody is given up meanwhile.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeOurTurn(Builder $query): void
+    {
+        $query->where(fn (Builder $q) => $q->where(fn (Builder $q) => $q->where('estado', 'negociacion')->where('analisis->propuesta_pendiente', true))
+            ->orWhere(fn (Builder $q) => $q->where('estado', 'encargo')->where(fn (Builder $q) => $q->whereNull('encargo_estado')->orWhereNotIn('encargo_estado', ['pendiente_datos', 'pendiente_firma', 'firmado']))));
     }
 
     /** «CAP-000123» */
     public function reference(): string
     {
         return sprintf('CAP-%06d', $this->getKey());
+    }
+
+    /**
+     * Of several homes of the same owner, the one named by its reference in that text; else the one that was made clear in
+     * the last day. Null when it is not known.
+     *
+     * @param  Collection<int, self>  $live
+     */
+    public static function spokenOf(Collection $live, string $text): ?self
+    {
+        $named = $live->filter(fn (self $one): bool => preg_match('/\b'.$one->reference().'\b/i', $text) === 1);
+        if ($named->isNotEmpty()) {
+            return $named->count() === 1 ? $named->first() : null;
+        }
+
+        return $live->first(fn (self $one): bool => isset($one->analisis['habla_de']) && Carbon::parse($one->analisis['habla_de'])->gt(now()->subDay()));
     }
 
     public function phone(): ?string

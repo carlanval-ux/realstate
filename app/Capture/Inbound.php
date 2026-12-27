@@ -14,6 +14,7 @@ use App\Casafari\PrivateSellers;
 use App\WhatsApp\Phone;
 use App\WhatsApp\Waha;
 use App\WhatsApp\WhatsApp;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -24,7 +25,16 @@ use Illuminate\Support\Str;
 final class Inbound
 {
     /** Besides «BAJA», «STOP» and the company's others (GhlWhatsApp::isOptOut). */
-    private const NO_MORE = ['no me contacteis', 'no me contacten', 'no me contactes', 'no me escribais', 'no me escribas', 'no me escriba mas', 'dejad de escribirme', 'deje de escribirme', 'borrad mis datos', 'borre mis datos', 'eliminad mis datos', 'no vuelvan a escribirme', 'no volvais a escribirme'];
+    private const NO_MORE = ['no me contacteis', 'no me contacten', 'no me contactes', 'no me escribais', 'no me escribas', 'no me escriba mas', 'dejad de escribirme', 'deje de escribirme', 'no vuelvan a escribirme', 'no volvais a escribirme'];
+
+    /** On a message of somebody with several homes, until it is known which one it is about. */
+    private const UNCLEAR = 'varios_inmuebles';
+
+    /** Their data deleted (GDPR, article 17): no more messages either, and somebody has to answer them. */
+    private const ERASE = '/\b(borr|elimin|suprim|quit)\w*( \w+){0,2} mis datos\b|\bderecho (de supresion|al olvido)\b/';
+
+    /** The mandate they signed, or were about to, ended. It has its own terms: nothing here ends it, a person does. */
+    private const END = '/\b(rescind\w*|rescision|desist\w*)\b|\b(cancel|anul|resolv|romp|baja)\w*( \w+){0,4} (contrato|encargo|exclusiva)\b/';
 
     /** @param array<string, mixed> $event already verified (WhatsAppWebhookController) */
     public static function handle(array $event, string $eventId, ?Waha $waha = null): string
@@ -92,6 +102,7 @@ final class Inbound
         $phone = Phone::fromChatId($from) ?? Phone::fromChatId((string) data_get($payload, '_data.key.remoteJidAlt', data_get($payload, '_data.Info.SenderAlt', '')))
             ?? (str_ends_with($from, '@lid') ? ($waha ?? new Waha())->phoneForLid($line->session, $from) : null);
         $body = trim((string) ($payload['body'] ?? ''));
+        $erase = preg_match(self::ERASE, self::plain($body)) === 1;
         $out = self::isOptOut($body);
         if ($phone === null) {
             // WhatsApp hides the number: a person looks at the phone. If they want no more, nothing else goes out until then.
@@ -99,7 +110,26 @@ final class Inbound
 
             return true;
         }
-        $on = self::whose($line->team_id, $phone, clients: ! $out);   // of a client only the messages stop: their file stays
+        $hash = PrivateSellers::phoneHash($phone);
+        // Before anything else, even if they had asked for no more messages: ending a mandate is neither of the other two.
+        if (preg_match(self::END, self::plain($body)) === 1 && ($signed = Funnel::signedBy($line->team_id, $hash)) !== null) {
+            self::keep($line, $signed, $id, $body);
+            Sequences::stopAll($signed, 'pide_resolver');
+            Event::log($line->team_id, 'encargo', 'pide_resolver', $signed);
+            Notices::closer($signed, 'resolver:'.$signed->getKey().':'.now(Clock::TZ)->toDateString(), __('captacion.avisos.pide_resolver'));
+            if ($erase) {
+                Funnel::erasureAsked($line->team_id, $hash, $signed);
+            }
+            if ($out) {
+                Funnel::block($line->team_id, $phone);   // if they want no more messages either, they stop as well
+            }
+
+            return true;
+        }
+        [$on, $known] = self::concerning($line->team_id, $phone, $payload, $body, clients: ! $out);   // of a client only the messages stop: their file stays
+        if ($erase) {
+            Funnel::erasureAsked($line->team_id, $hash, $on);
+        }
         if (GhlWhatsApp::optedOut($line->team_id, $phone)) {
             Event::log($line->team_id, 'bloqueo', 'escribe_tras_baja', $on);
 
@@ -112,11 +142,9 @@ final class Inbound
         }
         $new = $on === null;
         $on ??= Funnel::add($line->team_id, ['nombre' => $payload['_data']['notifyName'] ?? $payload['_data']['Info']['PushName'] ?? null, 'telefono' => $phone], null, 'entrante');
-        Message::query()->create(['team_id' => $line->team_id, 'opportunity_id' => $on->getKey(), 'direccion' => 'in', 'etapa' => 'respuesta', 'cuerpo' => $body !== '' ? $body : '['.__('Attachment').']',
-            'estado' => 'recibido', 'clave' => 'in:'.$line->team_id.':'.$id, 'provider_id' => $id, 'enviado_en' => now()]);
-        $on->forceFill(['ultima_interaccion' => now()])->save();
+        self::keep($line, $on, $id, $body, $known || $out ? null : self::UNCLEAR);
         if ($out) {
-            Funnel::move($on, 'baja', 'baja_por_whatsapp');
+            Funnel::move($on, 'baja', $erase ? 'supresion_pedida' : 'baja_por_whatsapp');
 
             return true;
         }
@@ -128,11 +156,14 @@ final class Inbound
         if ($on->responsable_id === null) {
             Closers::assign($on);
         }
-        // Somebody answers: whatever was going to be sent by itself is not sent any more.
-        $on->messages()->where('estado', 'pendiente')->whereIn('etapa', ['inicial', 'seguimiento', 'reagendar', ...array_keys(Settings::DEFAULTS['secuencias']['llamada']), ...array_keys(Settings::DEFAULTS['secuencias']['propuesta'])])->update(['estado' => 'cancelado', 'motivo' => 'ha_respondido']);
-        if (in_array($on->estado, [...Funnel::EARLY, 'autorizado', 'contactado', 'perdido', 'descartado'], true)) {
-            Funnel::move($on, 'conversacion', 'ha_respondido');
+        if (! $known) {
+            // They have answered: nothing goes out by itself about any of them, and none is moved until it is known which one it is.
+            $live = self::busy($line->team_id, $hash)->each(self::quiet(...));
+            Notices::closer($on, 'varios_mensaje:'.$on->getKey().':'.now(Clock::TZ)->toDateString(), __('captacion.avisos.varios_inmuebles'), $live->map->reference()->implode(', ')."\n".$body, action: 'aclarar');
+
+            return true;
         }
+        self::answered($on, $body);
         if ($new) {
             Sequences::one($on->refresh(), 'entrante', 'entrante:'.$on->getKey(), now());   // GoHighLevel's agent does not know of them yet
         }
@@ -143,6 +174,91 @@ final class Inbound
         return true;
     }
 
+    /** Somebody answers: whatever was going to be sent by itself is not sent any more. */
+    private static function quiet(Opportunity $on): void
+    {
+        $on->messages()->where('estado', 'pendiente')->whereIn('etapa', ['inicial', 'seguimiento', 'reagendar', ...array_keys(Settings::DEFAULTS['secuencias']['llamada']), ...array_keys(Settings::DEFAULTS['secuencias']['propuesta'])])->update(['estado' => 'cancelado', 'motivo' => 'ha_respondido']);
+    }
+
+    private static function answered(Opportunity $on, string $body): void
+    {
+        self::quiet($on);
+        if (in_array($on->estado, [...Funnel::EARLY, 'autorizado', 'contactado', 'perdido', 'descartado'], true)) {
+            Funnel::move($on, 'conversacion', 'ha_respondido');
+        }
+        // «Escríbeme el 20 de enero»: it is kept here at once, whether or not GoHighLevel's agent writes it down.
+        $day = in_array($on->estado, ['conversacion', 'cualificado', 'cita_cancelada'], true) ? Clock::asked($body, now()) : null;
+        if ($day !== null) {
+            Sequences::later($on, $day);
+            Event::log($on->team_id, 'conversacion', 'pide_otra_fecha', $on);
+            Ghl::soon($on);
+        }
+    }
+
+    /**
+     * It is known at last which home they were writing about (GoHighLevel's agent has asked them, or a person says so): what
+     * was waiting goes to it, and what they write the next hours too.
+     */
+    public static function belongs(Opportunity $on): void
+    {
+        $homes = Opportunity::query()->where('team_id', $on->team_id)->where('telefono_hash', $on->telefono_hash)->get();
+        $homes->except([$on->getKey()])->filter(fn (Opportunity $one): bool => isset($one->analisis['habla_de']))->each->remember(['habla_de' => null]);
+        $on->remember(['habla_de' => now()->toIso8601String()]);
+        $waiting = Message::query()->whereIn('opportunity_id', $homes->modelKeys())->where('motivo', self::UNCLEAR)->orderBy('id')->get();
+        if ($waiting->isEmpty()) {
+            return;
+        }
+        $waiting->toQuery()->update(['opportunity_id' => $on->getKey(), 'motivo' => null]);
+        Event::log($on->team_id, 'conversacion', 'inmueble_aclarado', $on);
+        self::answered($on, (string) $waiting->last()->cuerpo);
+    }
+
+    /** What somebody with several homes has written without saying of which. @return Collection<int, Message> */
+    public static function unclear(Opportunity $on): Collection
+    {
+        return $on->telefono_hash === null ? collect() : Message::query()->where('team_id', $on->team_id)->where('motivo', self::UNCLEAR)
+            ->whereHas('opportunity', fn ($q) => $q->where('telefono_hash', $on->telefono_hash))->orderBy('id')->get();
+    }
+
+    /** @return Collection<int, Opportunity> the homes that person is being dealt with about, the latest first */
+    private static function busy(int $teamId, string $hash): Collection
+    {
+        return Opportunity::query()->where('team_id', $teamId)->where('telefono_hash', $hash)->whereIn('estado', Funnel::BUSY)->orderByRaw('ultima_interaccion is null')->orderByDesc('ultima_interaccion')->orderByDesc('id')->get();
+    }
+
+    /**
+     * Which home they are writing about, and whether it is known. The message of ours they answer to says it, or its
+     * reference; else it is the only one we are dealing with, or the one just made clear. It is never guessed.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{?Opportunity, bool}
+     */
+    private static function concerning(int $teamId, string $phone, array $payload, string $body, bool $clients): array
+    {
+        $live = self::busy($teamId, PrivateSellers::phoneHash($phone));
+        if ($live->count() < 2) {
+            return [self::whose($teamId, $phone, $clients), true];
+        }
+        $quoted = Str::afterLast((string) data_get($payload, 'replyTo.id'), '_');   // WhatsApp gives the end of its number
+        $to = preg_match('/^\w{6,}$/', $quoted) === 1 ? Message::query()->whereIn('opportunity_id', $live->modelKeys())->whereNotNull('provider_id')->get(['opportunity_id', 'provider_id'])->first(fn (Message $m): bool => Str::afterLast((string) $m->provider_id, '_') === $quoted) : null;
+        $said = Opportunity::spokenOf($live, $body);
+        $on = $live->firstWhere('id', $to?->opportunity_id) ?? $said;
+        if ($on !== null) {
+            self::belongs($on);
+
+            return [$on->refresh(), true];
+        }
+
+        return [$live->first(), false];
+    }
+
+    private static function keep(Line $line, Opportunity $on, string $id, string $body, ?string $why = null): void
+    {
+        Message::query()->create(['team_id' => $line->team_id, 'opportunity_id' => $on->getKey(), 'direccion' => 'in', 'etapa' => 'respuesta', 'cuerpo' => $body !== '' ? $body : '['.__('Attachment').']',
+            'estado' => 'recibido', 'motivo' => $why, 'clave' => 'in:'.$line->team_id.':'.$id, 'provider_id' => $id, 'enviado_en' => now()]);
+        $on->forceFill(['ultima_interaccion' => now()])->save();
+    }
+
     /** The home that person is being dealt with about: the one with the latest message, else the latest. Then the one they have signed for, and last what is over. */
     private static function whose(int $teamId, string $phone, bool $clients = true): ?Opportunity
     {
@@ -150,15 +266,21 @@ final class Inbound
             ->orderByRaw("case when estado in ('perdido', 'descartado', 'baja') then 2 when estado = 'captado' then 1 else 0 end")->orderByRaw('ultima_interaccion is null')->orderByDesc('ultima_interaccion')->orderByDesc('id')->first();
     }
 
+    /** Without accents, signs or capitals. */
+    private static function plain(string $text): string
+    {
+        return trim((string) preg_replace('/[^a-z]+/', ' ', Str::lower(Str::ascii($text))));
+    }
+
     public static function isOptOut(string $text): bool
     {
-        $plain = trim((string) preg_replace('/[^a-z]+/', ' ', Str::lower(Str::ascii($text))));
+        $plain = self::plain($text);
 
         // «Baja, por favor» or «quiero darme de baja», but not «es una planta baja» or «¿baja el precio?».
         $asks = preg_match('/^((hola|buenas|buenos dias|buenas tardes|si|no|por favor) )*(baja|stop)( (por favor|porfa|gracias|muchas|ya|hola|inmediata|un saludo))*$/', $plain) === 1
             || preg_match('/\b(darme|darnos|dar|dame|dadme|dais|deme|denme|doy|ponme|pido|solicito|causar|quiero)( (me|la|una|mi|ya|por favor))* (de )?baja\b/', $plain) === 1;
 
-        return $asks || GhlWhatsApp::isOptOut($text) || array_any(self::NO_MORE, fn (string $phrase): bool => str_contains(' '.$plain.' ', ' '.$phrase.' '));
+        return $asks || preg_match(self::ERASE, $plain) === 1 || GhlWhatsApp::isOptOut($text) || array_any(self::NO_MORE, fn (string $phrase): bool => str_contains(' '.$plain.' ', ' '.$phrase.' '));
     }
 
     /** @param array<string, mixed> $payload */

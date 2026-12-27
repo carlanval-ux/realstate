@@ -18,7 +18,7 @@ use Illuminate\Support\Carbon;
 final class Sequences
 {
     /** By e-mail too when there is one: what the owner has asked for or agreed, never promotion. */
-    public const BOTH = ['cita', 'recordatorio', 'datos', 'datos_1', 'datos_2', 'datos_3', 'firma', 'firma_1', 'firma_2', 'firma_3', 'firmado'];
+    public const BOTH = ['cita', 'recordatorio', Proposals::STAGE, 'datos', 'datos_1', 'datos_2', 'datos_3', 'firma', 'firma_1', 'firma_2', 'firma_3', 'firmado'];
 
     /** Which one a stage belongs to. */
     public static function of(string $stage): ?string
@@ -28,9 +28,7 @@ final class Sequences
 
     public static function start(Opportunity $on, string $which): void
     {
-        foreach (array_keys(Settings::DEFAULTS['secuencias']) as $other) {
-            self::stop($on, $other, 'otra_secuencia');
-        }
+        self::stopAll($on, 'otra_secuencia');
         $settings = Settings::forTeam($on->team_id);
         $run = $on->getKey().':'.$which.':'.now()->getTimestamp();
         foreach ((array) ($settings->get('secuencias')[$which] ?? []) as $stage => $days) {
@@ -46,12 +44,17 @@ final class Sequences
         return $on->messages()->where('estado', 'pendiente')->whereIn('etapa', array_keys(Settings::DEFAULTS['secuencias'][$which]))->update(['estado' => 'cancelado', 'motivo' => $why, 'updated_at' => now()]);
     }
 
+    public static function stopAll(Opportunity $on, string $why): void
+    {
+        foreach (array_keys(Settings::DEFAULTS['secuencias']) as $which) {
+            self::stop($on, $which, $why);
+        }
+    }
+
     /** The day they asked for: until then nothing else is written and nothing is closed. */
     public static function later(Opportunity $on, Carbon $day): void
     {
-        foreach (array_keys(Settings::DEFAULTS['secuencias']) as $which) {
-            self::stop($on, $which, 'fecha_acordada');
-        }
+        self::stopAll($on, 'fecha_acordada');
         $settings = Settings::forTeam($on->team_id);
         $at = Clock::next($day->copy()->setTimezone(Clock::TZ)->startOfDay(), (array) $settings->get('dias'), (array) $settings->get('ventanas')) ?? $day;
         $on->messages()->where('estado', 'pendiente')->where('etapa', 'retomar')->update(['estado' => 'cancelado', 'motivo' => 'fecha_acordada', 'updated_at' => now()]);
@@ -66,7 +69,7 @@ final class Sequences
      */
     public static function one(Opportunity $on, string $stage, string $key, Carbon $when, array $by = ['whatsapp', 'email']): void
     {
-        if ($on->refusal() !== null || Text::approved($on->team_id, $stage, $on->campaign->idioma ?? 'es', $on->perfil, $on->campaign_id) === null) {
+        if ($on->refusal() !== null || Text::approved($on->team_id, $stage, $on->campaign->idioma ?? 'es', $on->perfil, $on->campaign_id, objection: $on->analisis['objecion'] ?? null) === null) {
             return;
         }
         $settings = Settings::forTeam($on->team_id);

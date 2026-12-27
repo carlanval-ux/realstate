@@ -29,6 +29,7 @@ final class StaffOnlyPaths
         's/*', // private answer links of collaborators to property requests: the code is the credential (SearchRequestLinkController)
         'alta/*', // «Formulario del propietario» and «Link de registro»: short link, the code is the credential (OwnerIntakeController)
         'particulares/*.pdf', // CASAFARI's daily report: the signature of the link is the credential (CasafariDailyController::link)
+        'propuesta/*.pdf', // an owner's proposal: the signature of the link is the credential (CaptureProposalController)
         'livewire/*', 'livewire-*/*', 'filament/*',
         'oauth/*', // RequireStaffLogin only lets Google through, and only when its client is configured
         'login', 'logout', 'forgot-password', 'reset-password', 'reset-password/*',

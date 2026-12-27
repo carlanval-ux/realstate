@@ -201,7 +201,7 @@ final class Campaigns
     public static function compose(?Campaign $campaign, Opportunity $on, string $stage, array $more = [], ?Text $text = null): array
     {
         $settings = Settings::forTeam($on->team_id);
-        $text ??= Text::approved($on->team_id, $stage, $campaign->idioma ?? 'es', $on->perfil, $campaign?->getKey(), (int) $on->getKey());
+        $text ??= Text::approved($on->team_id, $stage, $campaign->idioma ?? 'es', $on->perfil, $campaign?->getKey(), (int) $on->getKey(), $on->analisis['objecion'] ?? null);
         if ($text === null) {
             return ['texto' => null, 'cuerpo' => '', 'falta' => ['texto']];
         }
@@ -244,7 +244,7 @@ final class Campaigns
             'perfil' => $on->perfil === null ? null : __('captacion.perfiles.'.$on->perfil),
             'precio_anterior' => $euros($lead?->precio_antes), 'precio_actual' => $euros($lead?->precio), 'servicio' => $on->servicio?->activo ? $on->servicio->nombre : null,
             'enlace_privacidad' => $settings->get('privacidad_url'), 'web_clarto' => $settings->get('web'), 'comercial' => $on->responsable?->name,
-            'enlace_datos' => ($on->encargo['enlace'] ?? null), 'enlace_firma' => Mandates::signLink($on),
+            'enlace_datos' => ($on->encargo['enlace'] ?? null), 'enlace_firma' => Mandates::signLink($on), 'enlace_propuesta' => Proposals::link($on), 'motivacion' => $on->motivacion,
         ];
     }
 

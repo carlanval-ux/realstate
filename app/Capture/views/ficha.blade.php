@@ -77,6 +77,9 @@
                     <div><dt>{{ $c('servicio') }}</dt><dd>{{ $on->servicio?->nombre ?? '—' }}</dd></div>
                     <div><dt>{{ $c('campana') }}</dt><dd>{{ $on->campaign?->nombre ?? '—' }}</dd></div>
                     <div><dt>{{ __('captacion.ficha.origen') }}</dt><dd>{{ __('captacion.ficha.origenes.'.$on->origen) }}</dd></div>
+                    @if ($on->analisis['objecion'] ?? null)<div><dt>{{ $c('objecion_llamada') }}</dt><dd>{{ __('captacion.objeciones.'.$on->analisis['objecion']) }}</dd></div>@endif
+                    @if (filled($on->motivacion))<div><dt>{{ $c('motivacion') }}</dt><dd>{{ $on->motivacion }}</dd></div>@endif
+                    @if ($sent = \App\Capture\Proposals::status($on))<div><dt>{{ __('captacion.propuesta.nombre') }}</dt><dd><a href="{{ \App\Capture\Proposals::link($on) }}" target="_blank" rel="noopener noreferrer">{{ $sent }}</a></dd></div>@endif
                     @if ($on->seguir_en)<div><dt>{{ $c('seguir_en') }}</dt><dd>{{ $on->seguir_en->copy()->timezone('Europe/Madrid')->format('d/m/Y') }}</dd></div>@endif
                     @if ($on->honorarios !== null)<div><dt>{{ $c('honorarios') }}</dt><dd>{{ $euros($on->honorarios) }}</dd></div>@endif
                     @if ($on->analisis['demandas'] ?? null)<div><dt>{{ __('captacion.ficha.demandas') }}</dt><dd>{{ implode(', ', $on->analisis['demandas']) }}</dd></div>@endif

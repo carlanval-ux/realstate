@@ -12,10 +12,14 @@ use App\Capture\Models\Closer;
 use App\Capture\Models\Event;
 use App\Capture\Models\Message;
 use App\Capture\Models\Opportunity;
+use App\Capture\Models\Service;
 use App\Capture\Models\Settings;
 use App\Modules\ClartoModules;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -57,8 +61,11 @@ final class Ghl
     /** Fields its agent writes. It only does so when they are empty: once read, they are emptied. */
     private const WRITTEN = ['captacion_resultado', 'captacion_interes', 'captacion_resumen', 'captacion_volver'];
 
-    /** What whoever had the call fills in on the opportunity: its result and, for a follow-up, the day. Read and emptied. */
-    private const SAID = ['captacion_resultado_llamada', 'captacion_fecha_seguimiento'];
+    /** What whoever had the call fills in on the opportunity: its result, the day of a follow-up, what held the owner back, what moves them and the terms of a proposal. Read and emptied. */
+    private const SAID = ['captacion_resultado_llamada', 'captacion_fecha_seguimiento', 'captacion_objecion', 'captacion_motivacion', 'captacion_propuesta_servicio', 'captacion_propuesta_comision', 'captacion_propuesta_meses', 'captacion_propuesta_precio'];
+
+    /** What its agent is told word for word that we have written. Never the terms agreed on a call, nor what a person wrote. */
+    private const WROTE = ['inicial', 'seguimiento', 'entrante', 'reagendar', 'retomar', 'cita', 'recordatorio'];
 
     public static function on(Settings $settings): bool
     {
@@ -86,20 +93,21 @@ final class Ghl
         return array_filter(array_intersect_key((array) $settings->get('ghl_etapas'), array_flip(self::STAGES)), filled(...));
     }
 
-    /** It has just moved here: there too, without waiting for the next round. */
+    /** It has just moved here: there too, without waiting for the next round. Whoever wants no more messages, even with everything off. */
     public static function soon(Opportunity $on): void
     {
-        if ($on->prueba || ($on->ghl_contact_id === null && $on->permiso_en === null) || ! self::on(Settings::forTeam($on->team_id))) {
+        $gone = $on->estado === 'baja' && $on->ghl_contact_id !== null;
+        if ($on->prueba || ($on->ghl_contact_id === null && $on->permiso_en === null) || (! $gone && ! self::on(Settings::forTeam($on->team_id)))) {
             return;
         }
         $id = $on->getKey();
-        dispatch(function () use ($id): void {
+        dispatch(function () use ($id, $gone): void {
             $on = Opportunity::query()->find($id);
             $settings = $on === null ? null : Settings::forTeam($on->team_id);
-            if ($on === null || ! self::on($settings)) {
+            if ($on === null || (! $gone && ! self::on($settings))) {
                 return;
             }
-            self::belongs($on) ? self::attempt($on, fn () => self::push($on, $settings)) : self::settle($settings);
+            ! $gone && self::belongs($on) ? self::attempt($on, fn () => self::push($on, $settings)) : self::settle($settings);
         })->afterCommit();
     }
 
@@ -144,7 +152,7 @@ final class Ghl
     private static function agrees(Opportunity $on, array $there, Settings $settings, GhlClient $ghl): bool
     {
         return array_diff_assoc(self::place($on, $settings), array_intersect_key($there, ['pipelineStageId' => 1, 'status' => 1])) === []
-            && $ghl->value($there, 'opportunity', self::SAID[0]) === null && self::otherReason($on, $there, $ghl) === null;
+            && $ghl->value($there, 'opportunity', self::SAID[0]) === null && ! isset($on->analisis['ghl_resultado']) && self::otherReason($on, $there, $ghl) === null;
     }
 
     /**
@@ -177,8 +185,8 @@ final class Ghl
         $ghl = new GhlClient();
         $gone = $on->estado === 'baja';
         // Of whoever wants no more from us only its number stays.
-        $fields = ['captacion_motivo' => Event::why($on->motivo), 'captacion_fase' => __('captacion.estados.'.$on->estado, locale: 'es'), 'captacion_encargo' => '', 'captacion_preparar_encargo' => '', ...array_fill_keys(self::SAID, ''),
-            ...($gone ? array_fill_keys(['captacion_perfil', 'captacion_servicio', 'captacion_permiso', 'captacion_campana', 'captacion_inmueble', 'municipio'], '') : [])];
+        $fields = ['captacion_motivo' => Event::why($on->motivo), 'captacion_fase' => __('captacion.estados.'.$on->estado, locale: 'es'), 'captacion_encargo' => '', 'captacion_preparar_encargo' => '', 'captacion_cita' => '', ...array_fill_keys(self::SAID, ''),
+            ...($gone ? array_fill_keys(['captacion_resumen', 'captacion_interes', 'captacion_volver', 'captacion_propuesta', 'captacion_perfil', 'captacion_servicio', 'captacion_permiso', 'captacion_campana', 'captacion_inmueble', 'municipio'], '') : [])];
         try {
             $ghl->call('PUT', '/opportunities/'.rawurlencode((string) $on->ghl_opportunity_id), array_filter(['pipelineId' => $settings->get('ghl_pipeline'), ...self::place($on, $settings),
                 'name' => $gone ? 'Captación · '.$on->reference() : null, 'customFields' => $ghl->fieldsPayload('opportunity', $fields)], filled(...)));
@@ -196,13 +204,17 @@ final class Ghl
     private static function reconcile(Opportunity $on, GhlClient $ghl, Settings $settings): void
     {
         $there = $ghl->opportunity((string) $on->ghl_opportunity_id);   // its searches take a while to notice a change: this does not
+        if ($ghl->value($there, 'opportunity', self::SAID[0]) === null && isset($on->analisis['ghl_resultado'])) {
+            $on->remember(['ghl_resultado' => null]);   // already emptied there: the next one is another, even if it says the same
+        }
         if (self::agrees($on, $there, $settings, $ghl) || ($there['pipelineId'] ?? null) !== $settings->get('ghl_pipeline')) {
             return;
         }
         if ($ghl->value($there, 'opportunity', self::SAID[0]) !== null && $on->estado !== 'baja') {
             self::result($on, $there, $ghl);
+            self::settled($on, $settings);
 
-            return;   // where it goes now is told by what follows from it
+            return;
         }
         $why = $ghl->value($there, 'opportunity', 'captacion_motivo');
         $stage = array_search($there['pipelineStageId'] ?? '', self::stages($settings), true) ?: null;
@@ -238,46 +250,122 @@ final class Ghl
             }
         }
         $on->refresh()->forceFill(['ghl_huella' => null])->save();
-        if (self::belongs($on)) {
+        self::settled($on, $settings);
+    }
+
+    /** What has moved here while it was being looked at (nobody else can tell it meanwhile): there too, in the same go. */
+    private static function settled(Opportunity $on, Settings $settings): void
+    {
+        if (self::belongs($on->refresh())) {
             self::push($on, $settings);
-        } elseif ($on->estado === 'descartado') {
-            self::shut($on, $settings);
+        } elseif (in_array($on->estado, self::CLOSED, true)) {
+            if ($on->ghl_baja_pendiente) {
+                self::forget($on, $settings);
+            }
+            if ($on->ghl_opportunity_id !== null) {
+                self::shut($on, $settings);
+            }
         }
     }
 
     /**
      * What came of the call, written on its card there: it does the same as here, and the field is left empty for the next.
+     * All that follows from it is kept together with its mark, or nothing is: if we fail halfway, it is still there and the
+     * next round takes it up. It is emptied last: if GoHighLevel fails then, its mark says it is done and it is only emptied.
      *
      * @param  array<string, mixed>  $there
      */
     private static function result(Opportunity $on, array $there, GhlClient $ghl): void
     {
-        $said = Str::slug((string) $ghl->value($there, 'opportunity', self::SAID[0]), '_');
+        $card = collect([...self::SAID, 'captacion_cita'])->mapWithKeys(fn (string $key): array => [$key => $ghl->value($there, 'opportunity', $key)])->all();
+        $said = Str::slug((string) $card['captacion_resultado_llamada'], '_');
         $result = array_find(Appointment::RESULTS, fn (string $one): bool => in_array($said, [$one, Str::slug(__('captacion.resultados.'.$one, locale: 'es'), '_')], true));
-        $day = self::day($ghl->value($there, 'opportunity', self::SAID[1]));
-        $busy = in_array($on->estado, Funnel::BUSY, true);
-        if ($busy && $result === 'seguimiento' && ($day === null || $day->lte(now()))) {
+        $day = self::day($card['captacion_fecha_seguimiento']);
+        if (in_array($on->estado, Funnel::BUSY, true) && $result === 'seguimiento' && ($day === null || $day->lte(now()))) {
             Notices::closer($on, 'falta_fecha:'.$on->getKey().':'.now()->toDateString(), __('captacion.avisos.falta_fecha'));
 
             return;   // both fields stay as they are until the day is there
         }
-        $appointment = $on->appointments()->orderByDesc('empieza_en')->get()->first(fn (Appointment $one): bool => $one->unanswered());
-        // Emptied first: if GoHighLevel fails here it is read again, and it is never applied twice.
-        $empty = $ghl->fieldsPayload('opportunity', array_fill_keys(self::SAID, ''));
-        $ghl->call('PUT', '/opportunities/'.rawurlencode((string) $on->ghl_opportunity_id), ['customFields' => $empty]);
-        try {
-            if ($result === null || ! $busy) {
-                throw new CaptureException($result === null ? 'resultado_desconocido' : 'cambio_imposible');
+        // Its objection and what moves them may be put right while it waits to be emptied: that is not another result.
+        $mark = hash('xxh128', implode('|', Arr::except($card, ['captacion_objecion', 'captacion_motivacion'])));
+        if (($on->analisis['ghl_resultado'] ?? null) !== $mark) {
+            try {
+                DB::transaction(function () use ($on, $card, $said, $result, $day, $mark): void {
+                    self::apply($on, $card, $said, $result, $day);
+                    Event::log($on->team_id, 'ghl', 'resultado_en_ghl', $on, null, $result ?? $said);
+                    $on->refresh()->remember(['ghl_resultado' => $mark]);
+                });
+            } catch (CaptureException $e) {
+                $whose = $e->reason === 'cita_sin_identificar';
+                Notices::closer($on->refresh(), 'resultado_ghl:'.$on->getKey().':'.$mark.':'.now()->toDateString(), __('captacion.avisos.'.($whose ? 'cita_sin_identificar' : 'resultado_no_valido')), $whose ? implode("\n", array_filter($card)) : $e->getMessage(), action: $whose ? 'resultado' : null);
+                $on->remember(['ghl_resultado' => $mark]);
             }
-            $appointment !== null ? Agenda::result($appointment, $result, $day) : Agenda::after($on, $result, $day);
-            Event::log($on->team_id, 'ghl', 'resultado_en_ghl', $on, null, $result);
-        } catch (Throwable $e) {
-            if (! $e instanceof CaptureException) {
-                report($e);
-            }
-            Notices::closer($on, 'resultado_ghl:'.$on->getKey().':'.now()->toDateString(), __('captacion.avisos.resultado_no_valido'), $e instanceof CaptureException ? $e->getMessage() : null);
         }
-        $on->refresh()->forceFill(['ghl_huella' => null])->save();
+        $ghl->call('PUT', '/opportunities/'.rawurlencode((string) $on->ghl_opportunity_id), ['customFields' => $ghl->fieldsPayload('opportunity', [...array_fill_keys(self::SAID, ''), 'captacion_cita' => Agenda::label($on) ?? ''])]);
+        $on->forceFill(['ghl_huella' => null])->remember(['ghl_resultado' => null]);
+    }
+
+    /**
+     * Its card says which appointment the result is of, by its number here. If that is not the one waiting for it, or it
+     * does not say, none is touched. Without any waiting it is a call that was not in the diary.
+     *
+     * @param  array<string, ?string>  $card
+     *
+     * @throws CaptureException
+     */
+    private static function apply(Opportunity $on, array $card, string $said, ?string $result, ?Carbon $day): void
+    {
+        if ($said === 'propuesta_enviada') {
+            Agenda::note($on, $card['captacion_objecion'], $card['captacion_motivacion']);
+            Agenda::proposalSent($on);
+
+            return;
+        }
+        if ($result === null || ! in_array($on->estado, Funnel::BUSY, true)) {
+            throw new CaptureException($result === null ? 'resultado_desconocido' : 'cambio_imposible');
+        }
+        $id = preg_match('/#(\d+)\s*$/', (string) $card['captacion_cita'], $found) === 1 ? (int) $found[1] : null;
+        $named = $id === null ? null : $on->appointments()->find($id);
+        $waiting = Agenda::awaiting($on);
+        $waiting = $waiting?->unanswered() ? $waiting : null;
+        if ($named?->resultado === $result && blank($card['captacion_propuesta_servicio'])) {
+            return;   // already said here
+        }
+        if ($id !== $waiting?->getKey() && ($waiting !== null || $named === null || $named->resultado !== null)) {
+            throw new CaptureException('cita_sin_identificar');
+        }
+        if ($waiting === null && $result === 'no_asiste') {
+            throw new CaptureException('cita_sin_celebrar');
+        }
+        Agenda::note($on, $card['captacion_objecion'], $card['captacion_motivacion']);
+        if ($result === 'propuesta' && filled($card['captacion_propuesta_servicio'])) {
+            try {
+                Proposals::send($on, self::terms($on, $card), null, $waiting);
+
+                return;
+            } catch (CaptureException $e) {   // what came of the call counts all the same
+                Notices::closer($on->refresh(), 'propuesta_ghl:'.$on->getKey().':'.now()->getTimestamp(), __('captacion.avisos.propuesta_fallida'), $e->getMessage(), action: 'propuesta');
+            }
+        }
+        $waiting !== null ? Agenda::result($waiting, $result, $day) : Agenda::after($on, $result, $day);
+    }
+
+    /**
+     * The terms of a proposal as its card says them. What the service does not leave to be agreed needs no writing there.
+     *
+     * @param  array<string, ?string>  $card
+     * @return array<string, mixed>
+     */
+    private static function terms(Opportunity $on, array $card): array
+    {
+        $service = Service::agreeable($on->team_id)->get()->first(fn (Service $one): bool => Str::slug($one->nombre) === Str::slug((string) $card['captacion_propuesta_servicio']));
+        $fixed = fn (mixed $from, mixed $to): mixed => $to === null || $to === $from ? $from : null;
+        $number = fn (string $key): ?string => $card[$key] === null ? null : str_replace(',', '.', $card[$key]);
+
+        return ['clave' => (string) Str::uuid(), 'servicio_id' => $service?->getKey(),
+            'comision' => $number('captacion_propuesta_comision') ?? $fixed($service?->comision, $service?->comision_max),
+            'meses' => $number('captacion_propuesta_meses') ?? $fixed($service?->meses_min, $service?->meses_max),
+            'precio' => $number('captacion_propuesta_precio') ?? $on->lead?->precio];
     }
 
     /** A date as GoHighLevel gives it (its milliseconds or «2027-01-20»), at nine in the morning here. */
@@ -310,12 +398,26 @@ final class Ghl
         $on->forceFill(['ghl_leido_en' => now()])->save();
         $ghl = new GhlClient();
         $contact = $ghl->contact((string) $on->ghl_contact_id);
-        if (($contact['dnd'] ?? false) === true || ($contact['dndSettings']['WhatsApp']['status'] ?? null) === 'active') {
+        if (self::silenced($contact)) {
             self::noMore($on);
+            self::settled($on, $settings);
 
             return;
         }
-        $said = collect(self::WRITTEN)->mapWithKeys(fn (string $key): array => [$key => $ghl->value($contact, 'contact', $key)])->filter()->all();
+        $written = collect(self::WRITTEN)->mapWithKeys(fn (string $key): array => [$key => $ghl->value($contact, 'contact', $key)])->filter()->all();
+        // The contact is one and may have several homes: only wanting no more messages is about all of them. Its agent asks
+        // which one it is and writes its reference; else none is touched.
+        $live = self::live($on);
+        $named = $written !== [] && $live->count() > 1 ? Opportunity::spokenOf($live, implode("\n", $written)) : null;
+        if ($named !== null) {
+            $on = $named;
+            Inbound::belongs($on);
+        }
+        $unclear = $named === null && $written !== [] && $live->count() > 1 && ($written['captacion_resultado'] ?? null) !== 'baja';
+        if ($unclear) {
+            self::unclear($on, $live, implode("\n", $written));
+        }
+        $said = $unclear ? [] : $written;
         if (isset($said['captacion_resumen'])) {
             $on->ghl_resumen = self::merged($on->ghl_resumen, $said['captacion_resumen']);
         }
@@ -332,10 +434,34 @@ final class Ghl
             $day !== null && $day->isFuture() ? Sequences::later($on, $day) : Notices::closer($on, 'volver:'.$on->getKey().':'.now()->toDateString(), __('captacion.avisos.volver'), $said['captacion_volver']);
             Event::log($on->team_id, 'ghl', 'pide_otra_fecha', $on);
         }
-        if ($said !== []) {
+        if ($written !== []) {
             self::heard($on->refresh(), self::RESULTS[$said['captacion_resultado'] ?? ''] ?? self::RESULTS[$said['captacion_interes'] ?? ''] ?? '');
-            $ghl->call('PUT', '/contacts/'.rawurlencode((string) $on->ghl_contact_id), ['customFields' => $ghl->fieldsPayload('contact', array_fill_keys(array_keys($said), ''))]);
+            $ghl->call('PUT', '/contacts/'.rawurlencode((string) $on->ghl_contact_id), ['customFields' => $ghl->fieldsPayload('contact', array_fill_keys(array_keys($written), ''))]);
         }
+        self::settled($on, $settings);
+    }
+
+    /** @param array<string, mixed> $contact */
+    private static function silenced(array $contact): bool
+    {
+        return ($contact['dnd'] ?? false) === true || ($contact['dndSettings']['WhatsApp']['status'] ?? null) === 'active';
+    }
+
+    /** @return Collection<int, Opportunity> the homes that same contact is being dealt with about */
+    private static function live(Opportunity $on): Collection
+    {
+        return Opportunity::query()->where('team_id', $on->team_id)->where('ghl_contact_id', $on->ghl_contact_id)->whereIn('estado', self::HEARD)->get();
+    }
+
+    /**
+     * Said of somebody with several homes and without saying of which: none is touched, and a person gets what was said.
+     *
+     * @param  Collection<int, Opportunity>  $live
+     */
+    private static function unclear(Opportunity $on, Collection $live, string $what): void
+    {
+        $live->each(fn (Opportunity $one): Event => Event::log($one->team_id, 'ghl', 'varios_inmuebles', $one));
+        Notices::closer($on, 'varios:'.$on->ghl_contact_id.':'.hash('xxh32', $what).':'.now()->toDateString(), __('captacion.avisos.varios_inmuebles'), $live->map->reference()->implode(', ')."\n".$what);
     }
 
     /** One thing a line («Motivación: …»): what it says again replaces what it said, and the rest stays. */
@@ -385,6 +511,18 @@ final class Ghl
             $done += self::attempt($on, fn () => self::shut($on, $settings)) ? 1 : 0;
         }
         $running = self::on($settings);
+        // Without listening, whoever asks there for no more messages is still heard: a few each round, once an hour each.
+        $quiet = $running ? collect() : Opportunity::query()->where('team_id', $settings->team_id)->whereNotNull('ghl_contact_id')->whereNotIn('estado', ['captado', 'baja'])
+            ->where(fn ($q) => $q->whereNull('ghl_leido_en')->orWhere('ghl_leido_en', '<', now()->subHour()))->orderByRaw('ghl_leido_en is not null')->orderBy('ghl_leido_en')->limit(10)->get();
+        foreach ($quiet as $on) {
+            $done += self::attempt($on, function () use ($on, $settings): void {
+                $on->forceFill(['ghl_leido_en' => now()])->save();
+                if (self::silenced((new GhlClient())->contact((string) $on->ghl_contact_id))) {
+                    self::noMore($on);
+                    self::settled($on, $settings);
+                }
+            }) ? 1 : 0;
+        }
         foreach ($mine()->where('ghl_agente', true)->with('lead')->limit(200)->get() as $on) {
             if ($running && $on->refusal() === null && self::agentMayTalk($on, $settings)) {
                 continue;
@@ -405,17 +543,24 @@ final class Ghl
         }
         $ghl = new GhlClient();
         if ($on->ghl_contact_id === null) {
-            $answer = $ghl->call('POST', '/contacts/upsert', array_filter(['locationId' => config('ghl.location_id'), 'name' => $on->person(), 'phone' => $on->phone(), 'email' => $on->email(), 'source' => self::SOURCE], filled(...)));
+            // Whoever is already there keeps their name and where they came from; an e-mail of somebody else's stays theirs.
+            $known = fn (string $by, ?string $value): ?string => $value === null ? null : ($ghl->get('/contacts/search/duplicate?'.http_build_query(['locationId' => config('ghl.location_id'), $by => $value]))['contact']['id'] ?? null);
+            $same = $known('number', $on->phone());
+            $answer = $same !== null ? ['contact' => ['id' => $same]] : $ghl->call('POST', '/contacts/upsert', array_filter(['locationId' => config('ghl.location_id'), 'name' => $on->person(), 'phone' => $on->phone(), 'email' => $known('email', $on->email()) === null ? $on->email() : null, 'source' => self::SOURCE], filled(...)));
             $on->forceFill(['ghl_contact_id' => (string) ($answer['contact']['id'] ?? throw new CaptureException('ghl_sin_respuesta'))])->save();
         }
-        // Before its agent may talk: it asks nothing of what is already known.
-        $sheet = $ghl->fieldsPayload('contact', ['captacion_ficha' => $on->sheet()]);
+        // Before its agent may talk: it asks nothing of what is already known and does not repeat what we have written.
+        $brief = self::brief($on);
+        $sheet = $ghl->fieldsPayload('contact', ['captacion_ficha' => $brief]);
         if ($sheet !== []) {
             $ghl->call('PUT', '/contacts/'.rawurlencode($on->ghl_contact_id), ['customFields' => $sheet]);
         }
         $tag = (string) $settings->get('ghl_etiqueta');
         $agent = $tag.'-agente';
         $talks = $on->refusal() === null && self::agentMayTalk($on, $settings);
+        // Only once GoHighLevel says it back: with it missing or cut the agent stays quiet and it is tried again.
+        $blind = $talks && ! $on->ghl_agente && Str::squish((string) $ghl->value($ghl->contact($on->ghl_contact_id), 'contact', 'captacion_ficha')) !== Str::squish($brief);
+        $talks = $talks && ! $blind;
         if ($talks) {
             $on->forceFill(['ghl_agente' => true])->save();
         }
@@ -429,7 +574,7 @@ final class Ghl
             'pipelineId' => $settings->get('ghl_pipeline'), ...self::place($on, $settings), 'name' => 'Captación · '.$on->town().' · '.$on->reference(),
             'assignedTo' => Closer::query()->where('team_id', $on->team_id)->where('user_id', $on->responsable_id)->value('ghl_user_id'),
             'customFields' => $ghl->fieldsPayload('opportunity', ['captacion_referencia' => $on->reference(), 'captacion_perfil' => $on->perfil, 'captacion_servicio' => $on->servicio?->nombre, 'captacion_fase' => __('captacion.estados.'.$on->estado, locale: 'es'), 'captacion_motivo' => in_array($on->estado, Funnel::ASIDE, true) ? Event::why($on->motivo) : '',
-                'captacion_encargo' => $on->encargo_estado === null ? '' : __('captacion.encargo.estados.'.$on->encargo_estado, locale: 'es'), 'captacion_preparar_encargo' => in_array($on->estado, Mandates::FROM, true) ? Notices::url($on, 'encargo') : '', 'captacion_permiso' => $on->permiso_origen, 'captacion_campana' => $on->campaign?->nombre, 'captacion_inmueble' => $on->lead_id === null ? null : 'INM-'.$on->lead_id, 'municipio' => $on->town()]),
+                'captacion_encargo' => $on->encargo_estado === null ? '' : __('captacion.encargo.estados.'.$on->encargo_estado, locale: 'es'), 'captacion_preparar_encargo' => in_array($on->estado, Mandates::FROM, true) ? Notices::url($on, 'encargo') : '', 'captacion_propuesta' => Proposals::status($on, 'es') ?? '', 'captacion_cita' => self::unread($on, $ghl) ? null : Agenda::label($on) ?? '', 'captacion_permiso' => $on->permiso_origen, 'captacion_campana' => $on->campaign?->nombre, 'captacion_inmueble' => $on->lead_id === null ? null : 'INM-'.$on->lead_id, 'municipio' => $on->town(), ...self::found($on)]),
         ], filled(...));
         if ($on->ghl_opportunity_id !== null) {
             try {
@@ -445,8 +590,56 @@ final class Ghl
             $answer = $ghl->call('POST', '/opportunities/', $body + ['locationId' => config('ghl.location_id'), 'contactId' => $on->ghl_contact_id, 'source' => 'Liberu · Captación']);
             $on->forceFill(['ghl_opportunity_id' => (string) ($answer['opportunity']['id'] ?? throw new CaptureException('ghl_sin_respuesta'))])->save();
         }
-        $on->forceFill(['ghl_huella' => self::mark($on, $settings), 'ghl_fase' => $on->estado])->save();
+        $on->forceFill(['ghl_huella' => $blind ? null : self::mark($on, $settings), 'ghl_fase' => $on->estado])->save();
         Event::log($on->team_id, 'ghl', 'ghl_sincronizada', $on, null, $on->estado);
+        if ($blind) {
+            throw new CaptureException('ghl_sin_ficha');
+        }
+    }
+
+    /**
+     * What its agent has found out, on the card of that home: on the contact it is emptied so that it can write again.
+     *
+     * @return array<string, string>
+     */
+    private static function found(Opportunity $on): array
+    {
+        $interest = $on->analisis['interes'] ?? null;
+
+        return ['captacion_resumen' => (string) $on->ghl_resumen, 'captacion_interes' => $interest === null ? '' : __('captacion.intereses.'.$interest, locale: 'es'),
+            'captacion_volver' => $on->seguir_en?->copy()->timezone(Clock::TZ)->toDateString() ?? ''];
+    }
+
+    /** A result nobody has read yet is on its card: the appointment it is of stays written there until then. */
+    private static function unread(Opportunity $on, GhlClient $ghl): bool
+    {
+        if ($on->ghl_opportunity_id === null) {
+            return false;
+        }
+        try {
+            return $ghl->value($ghl->opportunity($on->ghl_opportunity_id), 'opportunity', self::SAID[0]) !== null;
+        } catch (GhlError $e) {
+            return $e->response->status() === 404 ? false : throw $e;
+        }
+    }
+
+    /**
+     * What its agent has to know of each home of that contact: what the advert says and, word for word, what the owner has
+     * read from us. GoHighLevel may keep our messages as an internal comment, which its agent does not read.
+     */
+    private static function brief(Opportunity $on): string
+    {
+        $homes = $on->ghl_contact_id === null ? collect() : self::live($on)->sortBy('id')->values();
+        $homes = $homes->isEmpty() ? collect([$on]) : $homes;
+
+        return $homes->map(function (Opportunity $one) use ($homes): string {
+            $all = $one->messages()->where('direccion', 'out')->where('canal', 'whatsapp')->whereIn('etapa', self::WROTE)->whereIn('estado', Message::SENT)->orderBy('enviado_en')->orderBy('id')->get()->filter(fn (Message $message): bool => filled($message->cuerpo))->values();
+            $some = $all->take(1)->concat($all->slice(1)->take(-3));   // the first and the latest
+
+            return implode("\n", array_filter([$homes->count() > 1 ? $one->reference() : null, $one->sheet(),
+                $one->seguir_en === null ? null : __('captacion.ficha.quedamos', ['fecha' => $one->seguir_en->copy()->timezone(Clock::TZ)->format('d/m/Y')]),
+                ...$some->map(fn (Message $message): string => __('captacion.ficha.enviado', ['fecha' => $message->enviado_en?->copy()->timezone(Clock::TZ)->format('d/m/Y H:i'), 'texto' => $message->cuerpo]))->all()]));
+        })->implode("\n\n");
     }
 
     /** The agent talks from the first message until the appointment is held, and stops when a person takes over. */
@@ -474,7 +667,7 @@ final class Ghl
 
     private static function mark(Opportunity $on, Settings $settings): string
     {
-        return hash('sha256', implode('|', [$on->estado, $on->motivo, $on->encargo_estado, $on->responsable_id, $on->servicio_id, $on->campaign_id, $on->permiso_origen, $on->sheet(), $settings->get('ghl_pipeline'), json_encode($settings->get('ghl_etapas')), $settings->get('ghl_etiqueta'), self::agentMayTalk($on, $settings) ? 1 : 0]));
+        return hash('sha256', implode('|', [$on->estado, $on->motivo, $on->encargo_estado, $on->responsable_id, $on->servicio_id, $on->campaign_id, $on->permiso_origen, self::brief($on), json_encode(self::found($on)), Agenda::label($on), Proposals::status($on, 'es'), $settings->get('ghl_pipeline'), json_encode($settings->get('ghl_etapas')), $settings->get('ghl_etiqueta'), self::agentMayTalk($on, $settings) ? 1 : 0]));
     }
 
     /** Whoever does not want to be contacted: no WhatsApp from there either. */
@@ -583,7 +776,8 @@ final class Ghl
     /**
      * What its workflows tell: an appointment, that the owner wants a person, is interested, is not, wants no more
      * messages, or that somebody has changed the opportunity. The contact has to be one of ours, and everything is read
-     * again from GoHighLevel, not from the notice.
+     * again from GoHighLevel, not from the notice. Which home it is about is known by its id: with several and without it,
+     * none is touched. Wanting no more messages is about all of them.
      *
      * @param  array{evento: string, contact_id: string, cita_id: ?string, oportunidad_id: ?string}  $data
      */
@@ -595,15 +789,30 @@ final class Ghl
 
             return $on !== null && self::on($settings) && self::attempt($on, fn () => self::reconcile($on, new GhlClient(), $settings)) ? 'procesado' : 'ignorado';
         }
+        $exact = $data['evento'] !== 'baja' && filled($data['oportunidad_id'] ?? null);
         $on = Opportunity::query()->where('team_id', GhlWhatsApp::teamId())->where('ghl_contact_id', $data['contact_id'])->whereNotIn('estado', $data['evento'] === 'baja' ? ['baja'] : ['captado', 'baja'])
-            ->orderByRaw("estado = 'captado'")->latest('ultima_interaccion')->latest('id')->first();
+            ->when($exact, fn ($q) => $q->where('ghl_opportunity_id', $data['oportunidad_id']))->orderByRaw("estado = 'captado'")->latest('ultima_interaccion')->latest('id')->first();
         if ($on === null || (! self::on($settings = Settings::forTeam($on->team_id)) && $data['evento'] !== 'baja')) {   // an opt-out counts always
             return 'ignorado';
         }
         if ($data['evento'] === 'lectura') {   // something has changed there: read at once, without waiting for the round
             return in_array($on->estado, self::HEARD, true) && self::attempt($on, fn () => self::read($on, $settings)) ? 'procesado' : 'ignorado';
         }
-        $data['evento'] === 'cita' ? self::appointments($on, $settings) : self::heard($on, $data['evento']);
+        if ($data['evento'] === 'cita') {
+            self::appointments($on, $settings);   // each one by its own id
+
+            return 'procesado';
+        }
+        if (! $exact && $data['evento'] !== 'baja') {
+            $live = self::live($on);
+            if ($live->count() > 1) {
+                self::unclear($on, $live, Event::why(['humano' => 'pide_persona', 'cualificado' => 'cualificado_en_ghl', 'respuesta' => 'ha_respondido'][$data['evento']] ?? $data['evento']));
+
+                return 'ambiguo';
+            }
+            $on = $live->first() ?? $on;
+        }
+        self::heard($on, $data['evento']);
 
         return 'procesado';
     }
@@ -636,7 +845,7 @@ final class Ghl
         if ($on->analisis['humano'] ?? false) {
             return;
         }
-        $on->forceFill(['analisis' => [...($on->analisis ?? []), 'humano' => true]])->save();
+        $on->remember(['humano' => true]);
         Event::log($on->team_id, 'ghl', 'pide_persona', $on);
         Notices::closer($on, 'persona:'.$on->getKey().':'.now()->toDateString(), __('captacion.avisos.pide_persona'), $on->ghl_resumen);
     }
@@ -673,22 +882,38 @@ final class Ghl
 
             return;
         }
+        if ($known !== null && $known->estado !== 'confirmada') {
+            if ($start->isPast() || $known->empieza_en->equalTo($start)) {
+                if ($known->resultado !== null) {
+                    rescue(fn () => self::closeAppointment($known, $known->estado));   // it did not hear what came of it
+                }
+
+                return;
+            }
+            // Given another time once it was over: it is another one, and what was said of the first stays with the first.
+            $known->forceFill(['ghl_event_id' => null])->save();
+            $known = null;
+        }
         if ($known === null && ($state !== 'confirmada' || $start->isPast())) {
             return;
         }
         $kind = $closer->calendario_video === $event['calendarId'] ? 'videollamada' : 'llamada';
         $times = ['empieza_en' => $start, 'termina_en' => isset($event['endTime']) ? $moment((string) $event['endTime']) : $start->copy()->addMinutes(Agenda::minutes($settings, $kind))];
         if ($known !== null) {
-            if ($known->estado === 'confirmada' && ! $known->empieza_en->equalTo($start)) {
-                $known->forceFill($times)->save();
-                Event::log($on->team_id, 'cita', 'reprogramada', $on, null, 'confirmada');
-                Agenda::moved($known, $settings);
+            if (! $known->empieza_en->equalTo($start)) {
+                DB::transaction(function () use ($known, $times, $on, $settings): void {
+                    $known->forceFill($times)->save();
+                    Event::log($on->team_id, 'cita', 'reprogramada', $on, null, 'confirmada');
+                    Agenda::moved($known, $settings);
+                });
             }
 
             return;
         }
-        // The same owner may have several homes with us: which one it is about is not guessed.
-        $live = Opportunity::query()->where('team_id', $on->team_id)->where('ghl_contact_id', $on->ghl_contact_id)->whereIn('estado', self::HEARD)->get();
+        // The same owner may have several homes with us: which one it is about is not guessed. Its reference in the title says it.
+        $live = self::live($on);
+        $named = $live->count() > 1 ? Opportunity::spokenOf($live, (string) ($event['title'] ?? '')) : null;
+        $live = $named === null ? $live : collect([$named]);
         if ($live->count() > 1) {
             Notices::closer($on, 'cita_ambigua:'.$id, __('captacion.avisos.cita_ambigua'), $start->copy()->timezone(Clock::TZ)->format('d/m/Y H:i').' · '.$live->map->reference()->implode(', '), $closer->user);
 
@@ -696,12 +921,15 @@ final class Ghl
         }
         $on = $live->first() ?? $on;
         $link = (string) filter_var($event['address'] ?? null, FILTER_VALIDATE_URL);
-        $made = Appointment::query()->firstOrCreate(['ghl_event_id' => $id], [...$times, 'team_id' => $on->team_id, 'opportunity_id' => $on->getKey(), 'user_id' => $closer->user_id, 'modalidad' => $kind, 'enlace' => str_starts_with($link, 'https://') ? $link : ($kind === 'videollamada' ? $closer->enlace_video : null)]);
-        if ($made->wasRecentlyCreated) {
-            foreach ($on->appointments()->where('estado', 'confirmada')->whereKeyNot($made->getKey())->get() as $old) {
-                rescue(fn () => Agenda::close($old, 'reprogramada', 'reprogramada'));
-            }
-            Agenda::booked($made, $settings, told: true);
+        // First the one it replaces: if we fail in between, the new one is still there to be read again.
+        foreach ($on->appointments()->where('estado', 'confirmada')->where(fn ($q) => $q->whereNull('ghl_event_id')->orWhere('ghl_event_id', '!=', $id))->get() as $old) {
+            rescue(fn () => Agenda::close($old, 'reprogramada', 'reprogramada'));
         }
+        DB::transaction(function () use ($id, $times, $on, $closer, $kind, $link, $settings): void {
+            $made = Appointment::query()->firstOrCreate(['ghl_event_id' => $id], [...$times, 'team_id' => $on->team_id, 'opportunity_id' => $on->getKey(), 'user_id' => $closer->user_id, 'modalidad' => $kind, 'enlace' => str_starts_with($link, 'https://') ? $link : ($kind === 'videollamada' ? $closer->enlace_video : null)]);
+            if ($made->wasRecentlyCreated) {
+                Agenda::booked($made, $settings, told: true);
+            }
+        });
     }
 }

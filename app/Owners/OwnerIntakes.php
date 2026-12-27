@@ -75,7 +75,7 @@ final class OwnerIntakes
     public const FIELDS = ['person_type', 'tax_id_type', 'tax_id', 'first_name', 'last_name', 'second_last_name', 'phone', 'email',
         'fiscal_address', 'fiscal_postal_code', 'fiscal_city', 'fiscal_city_ine', 'fiscal_province', 'fiscal_country',
         'property_type', 'property_address', 'property_postal_code', 'property_city', 'property_city_ine', 'cadastral_reference',
-        'rent_mode', 'rent_fixed', 'rent_min', 'rent_max', 'expenses_included', 'iban', 'iban_holder', 'notes', 'privacy', 'co_owners', 'early_start',
+        'rent_mode', 'rent_fixed', 'rent_min', 'rent_max', 'expenses_included', 'iban', 'iban_holder', 'notes', 'privacy', 'co_owners',
         ...self::COMPANY_FIELDS, ...self::REPRESENTATIVE_INPUTS];
 
     /** representative_first_name … representative2_phone. */
@@ -261,14 +261,13 @@ final class OwnerIntakes
             // Where the future tenant pays the owner: asked once; with one already on file, blank keeps it.
             'iban' => $sale ? ['exclude'] : [self::hasIban($intake) ? 'nullable' : 'required', 'string', 'max:42', $check([SpanishIds::class, 'isValidIban'], 'propietarios.validation.iban')],
             'iban_holder' => $sale ? ['exclude'] : ['nullable', 'string', 'max:200'],   // blank: the owner
-            // A sale mandate agreed at a distance: every owner signs it, and a private one asks for it to start at once.
-            ...! $capture || $company ? ['co_owners' => ['exclude'], 'early_start' => ['exclude']] : [
+            // A sale mandate agreed at a distance: every owner signs it.
+            ...! $capture || $company ? ['co_owners' => ['exclude']] : [
                 'co_owners' => ['array', 'max:3'],
                 'co_owners.*.name' => ['required', 'string', 'max:200'],
                 'co_owners.*.tax_id' => ['required', 'string', 'max:20', $check(fn ($v): bool => SpanishIds::isValidId(SpanishIds::taxIdType((string) $v) ?? 'passport', $v), 'propietarios.formulario.documento_invalido')],
                 'co_owners.*.email' => ['required', 'string', 'max:255', $check([SpanishIds::class, 'isValidEmail'], 'propietarios.validation.email')],
                 'co_owners.*.phone' => ['required', 'string', 'max:30', $check([SpanishIds::class, 'isValidPhone'], 'propietarios.validation.phone')],
-                'early_start' => ['accepted'],
             ],
             'privacy' => ['accepted'],
         ];
@@ -335,7 +334,9 @@ final class OwnerIntakes
 
         return collect(self::FIELDS)->mapWithKeys(fn (string $f): array => [$f => str_starts_with($f, 'representative')
             ? $representative($f)
-            : (in_array($f, self::COMPANY_FIELDS, true) ? '«'.__('propietarios.fields.'.$f).'»' : '«'.__('propietarios.formulario.campo.'.$f).'»')])->all();
+            : (in_array($f, self::COMPANY_FIELDS, true) ? '«'.__('propietarios.fields.'.$f).'»' : '«'.__('propietarios.formulario.campo.'.$f).'»')])
+            ->merge(collect(['name' => 'captacion.formulario.nombre', 'tax_id' => 'captacion.formulario.documento', 'email' => 'propietarios.formulario.campo.email', 'phone' => 'propietarios.formulario.campo.phone'])
+                ->mapWithKeys(fn (string $label, string $f): array => ['co_owners.*.'.$f => '«'.__($label).'»']))->all();
     }
 
     /** @param array<string, mixed> $data */
@@ -417,10 +418,6 @@ final class OwnerIntakes
         // Consent: separate from the data, recorded as such (date, text version, where and how). A new acceptance is
         // added below the earlier ones, never in their place.
         $consent = self::consentRecord($intake, $ip, $userAgent, $code, $locale);
-        $early = (bool) ($data['early_start'] ?? false);
-        if ($early) {   // what they were told of the 14 days and what they asked for, word by word
-            $consent['early_start'] = ['notice' => trans('captacion.formulario.desistimiento', [], $locale), 'checkbox' => trans('captacion.formulario.empezar_ya', [], $locale)];
-        }
         $profile->forceFill([
             'privacy_consent_at' => now(), 'privacy_consent_version' => OwnerProfile::CONSENT_VERSION, 'consent_source' => 'formulario',
             'consent_evidence' => implode("\n\n", array_filter([trim((string) $profile->consent_evidence), self::consentSummary($consent)])),
@@ -452,11 +449,10 @@ final class OwnerIntakes
             // Evidence of what was sent, but never the IBAN in clear (it only lives encrypted in the file).
             'answers' => ($intake->isSale() ? [] : ['iban' => SpanishIds::maskIban($data['iban'] ?? null)]) + array_diff_key($data, ['privacy' => 1, 'iban' => 1]),
             'changed_fields' => array_values(array_unique($changed)),
-            ...($early ? ['withdrawal_informed_at' => now(), 'early_start_requested' => true] : []),
             'privacy_accepted_at' => now(), 'privacy_version' => OwnerProfile::CONSENT_VERSION, 'locale' => $locale, 'consent' => $consent,
         ])->save();
 
-        OwnerProfile::log($party, 'owner_form_completed', ['fields' => $intake->changed_fields, 'property' => $property->reference(), ...($early ? ['early_start' => true] : [])]);
+        OwnerProfile::log($party, 'owner_form_completed', ['fields' => $intake->changed_fields, 'property' => $property->reference()]);
     }
 
     /**

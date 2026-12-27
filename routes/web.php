@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CaptureProposalController;
 use App\Http\Controllers\CasafariDailyController;
 use App\Http\Middleware\RequireStaffLogin;
 use App\Models\User;
@@ -41,6 +42,12 @@ Route::get('/particulares/{daily}.pdf', [CasafariDailyController::class, 'link']
     ->middleware('throttle:60,1')
     ->withoutMiddleware(RequireStaffLogin::class)
     ->name('casafari.informe');
+// The proposal an owner has been sent, by the signed link of its WhatsApp.
+Route::get('/propuesta/{opportunity}/{clave}.pdf', CaptureProposalController::class)
+    ->whereNumber('opportunity')
+    ->middleware('throttle:60,1')
+    ->withoutMiddleware(RequireStaffLogin::class)
+    ->name('captacion.propuesta');
 Route::view('/terms-and-conditions', 'terms-and-conditions')->name('terms');
 Route::view('/privacy', 'privacy-policy')->name('privacy');
 

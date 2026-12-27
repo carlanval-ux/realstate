@@ -6,6 +6,7 @@ namespace App\Capture;
 
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /** Opening hours, always on the clock people here look at: the same hour before and after the time change. */
 final class Clock
@@ -102,6 +103,49 @@ final class Clock
         }
 
         return $here->setTimezone((string) config('app.timezone'));
+    }
+
+    /**
+     * The day an owner asks to be written to again, in their own words: «escríbeme el 20 de enero», «hablamos en febrero»,
+     * «contáctame dentro de dos semanas». Only when both things are in the same sentence. Null when it is not clear, too near
+     * for what is really an appointment, or more than half a year away.
+     */
+    public static function asked(string $text, CarbonInterface $now): ?Carbon
+    {
+        $today = Carbon::instance($now)->setTimezone(self::TZ)->startOfDay();
+        $months = ['enero' => 1, 'febrero' => 2, 'marzo' => 3, 'abril' => 4, 'mayo' => 5, 'junio' => 6, 'julio' => 7, 'agosto' => 8, 'septiembre' => 9, 'setiembre' => 9, 'octubre' => 10, 'noviembre' => 11, 'diciembre' => 12];
+        $names = implode('|', array_keys($months));
+        $many = ['un' => 1, 'una' => 1, 'dos' => 2, 'un par de' => 2, 'tres' => 3, 'cuatro' => 4, 'seis' => 6];
+        $date = fn (int $day, int $month, ?int $year = null): ?Carbon => ! checkdate($month, $day, $year ?? $today->year) ? null
+            : tap(Carbon::create($year ?? $today->year, $month, $day, 0, 0, 0, self::TZ), fn (Carbon $at) => $year === null && $at->lt($today) ? $at->addYear() : null);
+        $write = '/\b((escrib(e|es|is|as|ais|id|ir)|contact(a|ad|ar|as|ais|es|eis)|retom(amos|ar|emos)|volv(amos|ed|emos|er)|vuelve)(me|nos|lo)?)\b/';
+        $talk = '/\b((habl(a|ad|amos|ar|emos)|llam(a|ad|ar|as|ais|es|eis)|avis(a|ad|as|ame|o))(me|nos|lo)?)\b/';
+        foreach (preg_split('/[.,;!?\n]+|\bpero\b/', Str::lower(Str::ascii($text))) as $part) {
+            $writes = preg_match($write, $part) === 1;
+            if (! $writes && preg_match($talk, $part) !== 1) {
+                continue;
+            }
+            $day = match (true) {
+                preg_match('/\b(\d{1,2}) de ('.$names.')\b/', $part, $m) === 1 => $date((int) $m[1], $months[$m[2]]),
+                preg_match('#\b(\d{1,2})[/-](\d{1,2})(?:[/-](20\d{2}))?\b#', $part, $m) === 1 => (int) $m[2] < 1 || (int) $m[2] > 12 ? null : $date((int) $m[1], (int) $m[2], isset($m[3]) ? (int) $m[3] : null),
+                preg_match('/\b(principios|primeros|mediados|finales) de ('.$names.')\b/', $part, $m) === 1 => $date(['mediados' => 15, 'finales' => 25][$m[1]] ?? 1, $months[$m[2]]),
+                preg_match('/\b(?:en|para|hasta|a partir de) ('.$names.')\b/', $part, $m) === 1 => $months[$m[1]] === $today->month ? null : $date(1, $months[$m[1]]),
+                preg_match('/\b(?:dentro de|en|de aqui a) (\d{1,2}|'.implode('|', array_keys($many)).') (dia|semana|mes)(?:e?s)?\b/', $part, $m) === 1 => (fn (int $n): Carbon => match ($m[2]) {
+                    'dia' => $today->copy()->addDays($n), 'semana' => $today->copy()->addWeeks($n), default => $today->copy()->addMonthsNoOverflow($n),
+                })($many[$m[1]] ?? (int) $m[1]),
+                preg_match('/\b(la semana que viene|la proxima semana)\b/', $part) === 1 => $today->copy()->addWeek()->startOfWeek(),
+                preg_match('/\b(el mes que viene|el proximo mes)\b/', $part) === 1 => $today->copy()->addMonthNoOverflow()->startOfMonth(),
+                preg_match('/\b(despues de|pasad[oa]s?) (los |las )?(reyes|fiestas|navidad|navidades)\b/', $part) === 1 => $date(7, 1),
+                default => null,
+            };
+            // «Llámame el jueves 14» is an appointment: whoever carries the conversation gives it.
+            $near = $writes && preg_match('/\ba las? \d/', $part) !== 1 ? 1 : 14;
+            if ($day !== null && $today->diffInDays($day) >= $near && $day->lte($today->copy()->addMonths(6))) {
+                return $day;
+            }
+        }
+
+        return null;
     }
 
     public static function holiday(CarbonInterface $day): bool
