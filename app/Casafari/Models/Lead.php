@@ -86,7 +86,7 @@ final class Lead extends Model
     /** The portal as people know it: CASAFARI says «Fotocasa for Sale» or «Milanuncios FSBO». */
     public static function portalName(?string $portal): ?string
     {
-        return $portal === null ? null : preg_replace('/\s+(for\s+(sale|rent)|FSBO)$/i', '', $portal);
+        return $portal === null ? null : preg_replace(['/\s+(for\s+(sale|rent)|FSBO)$/i', '/^Pisos$/i'], ['', 'Pisos.com'], $portal);
     }
 
     /** «Ver en Idealista» */
