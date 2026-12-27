@@ -30,6 +30,9 @@ aquí. Son datos de cada empresa y se cargan desde un archivo privado (**Configu
 | `Inbound` | Respuestas, bajas, entregas y estado del número. Las bajas cuentan aunque el módulo esté apagado |
 | `Agenda` | Huecos y citas, con los horarios de Liberu o con los calendarios de GoHighLevel |
 | `Autopilot` | Hace avanzar o cierra cada oportunidad sin que nadie la mueva |
+| `Proposals` | Prepara el PDF de la propuesta, lo envía y arranca sus seguimientos solo si ha salido |
+| `Mandates` | Encargo de venta: datos, firma, varios titulares y copia firmada |
+| `Notices` | Avisos a quien lleva la oportunidad: panel, WhatsApp y correo, una vez por motivo |
 | `Ghl` | El mismo embudo en GoHighLevel, en los dos sentidos. Opcional |
 | `Metrics` | Cifras contadas a partir del registro de actividad |
 | `PrivateSetup` | Importa el archivo privado, siempre como borrador |
@@ -41,7 +44,8 @@ Las pantallas están en `app/Filament/Capture`. Comparten con las de CASAFARI el
 ## 3. Estados
 
 Detectado → Clasificado → Elegible → Pendiente de permiso → Autorizado → Contactado → Conversación → Cualificado → Cita
-concertada → Negociación → Inmueble captado. Aparte: Cita cancelada, Perdido, Descartado y Baja.
+concertada → Cita pendiente de resultado → Propuesta y seguimiento → Encargo de venta → Inmueble captado. Aparte: Cita cancelada, Perdido,
+Descartado y Baja. A Inmueble captado solo se llega con la firma.
 
 Los anuncios se vuelven a clasificar cuando cambian, cuando cambian las reglas y una vez al día, porque envejecen. Después
 del primer contacto ya no. Un anuncio cuenta como «lleva tiempo en venta» desde los 30 días. Lo que se cerró por plazo sin haber
@@ -53,8 +57,7 @@ nunca). Lo que estuvo apagado o parado no cuenta para el plazo. Quien escribe de
 
 * Quien escribe primero al número de captación está pidiendo información: el permiso se apunta solo, con la fecha. A quien pidió
   que no llamaran agencias se lo apunta una persona.
-* Una cita pasada que nadie ha confirmado hace avanzar el embudo, pero no cuenta como asistencia. Se avisa a quien la lleva, y puede
-  corregirse en la ficha.
+* Una cita pasada espera su resultado: no cuenta como hecha hasta que alguien lo apunta. Se le pide a quien la lleva 1, 24 y 72 horas después.
 * Tras una cita anulada o fallida se ofrece otra, una vez, con el texto `reagendar` aprobado.
 * `ia_respuestas` (apagado) lee las respuestas con la IA del panel, sin números, y solo acepta tres palabras. Si no, decide una persona.
 
@@ -91,8 +94,10 @@ Si WhatsApp oculta el número de quien pide la baja, el envío se suspende hasta
 Usa una sesión propia, `captacion-<empresa>`, en el mismo servicio que ya tenemos. Se suspende sola con tres rechazos seguidos,
 al desconectarse o si se vincula el número de otra línea.
 
-**Por comprobar antes del piloto:** el conector de WhatsApp con GoHighLevel recibe los avisos de todas las sesiones. Hay que ver
-qué hace con una que no conoce.
+En GoHighLevel la línea tiene su propio canal. El conector solo deja salir una respuesta si coinciden el canal, la etiqueta «wa: +34…» del
+contacto y el número por el que ya habla. Si no, la bloquea y lo dice: nunca usa otro número.
+
+Los colaboradores y los socios no pasan a GoHighLevel, así que el agente no les contesta. Para probar hace falta un móvil que no sea suyo.
 
 ## 7. GoHighLevel
 
@@ -106,9 +111,9 @@ Encendido, llegan solo quienes tienen permiso, con referencia, municipio, perfil
 | Solo Liberu | Se lleva a GoHighLevel al momento, y si falla, en la vuelta de cinco minutos |
 | Solo GoHighLevel | Se aplica aquí si una persona podría hacerlo (`Funnel::BY_HAND`); si no, se devuelve a su fase |
 | Los dos | Vale Liberu |
-| Baja, descartado o permiso retirado | Allí queda en Perdido |
+| Baja, descartado o perdido | Cada uno tiene su fase allí, con su motivo |
 
-* Cada estado necesita su fase. Sin las nueve no se enciende. Al elegir el embudo se emparejan por el nombre.
+* Cada estado necesita su fase. Sin las trece no se enciende. Al elegir el embudo se emparejan por el nombre.
 * No necesita flujos de trabajo: cada cinco minutos lee el embudo y, de quien está hablando, su contacto y sus citas. El agente
   apunta el resultado en el campo de contacto `captacion_resultado` (`interesado`, `sin_interes`, `no_elegible`, `persona`, `baja`) y el interés en `captacion_interes` (`alto`, `medio`, `bajo`,
   `sin_interes`, `no_elegible`). «No elegible» descarta la oportunidad.
@@ -129,8 +134,11 @@ Encendido, llegan solo quienes tienen permiso, con referencia, municipio, perfil
 * Los textos del agente se descargan en **Agente de IA** y se pegan allí. No llevan los servicios ni sus condiciones: son para la llamada.
 * Dar citas desde Liberu en sus calendarios (`agenda_ghl`) necesita que la clave tenga permiso de calendarios. Leer las que da el
   agente no lo necesita.
-* Todos los números de una cuenta comparten el mismo proveedor de WhatsApp. **El agente se separa por etiqueta, no por número.**
+* **El agente se separa por canal y por etiqueta.** Escucha solo el canal de captación y solo a contactos con la etiqueta `…-agente`.
   No se puede encender hasta anotar la prueba.
+* **Agendas rotativas.** Varias personas comparten los mismos dos calendarios y GoHighLevel reparte. `Agenda::booked()` deja la oportunidad a quien
+  recibe la cita, y `Agenda::hand()` la cambia si allí se la dan a otra persona. Un encargo en marcha no cambia de manos. Los huecos se piden
+  para la persona concreta (`userId`).
 
 **Quién manda en cada estado**
 
@@ -141,8 +149,8 @@ Encendido, llegan solo quienes tienen permiso, con referencia, municipio, perfil
 | Conversación | Liberu, al recibir la respuesta en el número de captación |
 | Cualificado, sin interés, no elegible | El agente en GoHighLevel, o la lectura con IA de Liberu si el agente está apagado. Nunca los dos |
 | Cita concertada, cambiada o cancelada | El calendario de GoHighLevel, o la agenda de Liberu si `agenda_ghl` está apagado |
-| Negociación | Liberu, cuando pasa la cita; una persona puede moverlo |
-| Captado | Liberu, con el encargo firmado; una persona puede moverlo |
+| Propuesta y seguimiento, encargo de venta | El resultado de la llamada, apuntado en Liberu o en GoHighLevel |
+| Captado | Liberu, solo con el encargo firmado |
 | Perdido, descartado, baja | Cualquiera de los dos, al momento |
 
 **Quién envía cada cosa.** Primer mensaje, seguimiento único, confirmación de las citas dadas en el panel, recordatorios y volver a dar cita:
