@@ -79,6 +79,7 @@ return [
         'supresion_pedida' => 'Verilerinin silinmesini istedi', 'pide_resolver' => 'Yetkiyi sona erdirmek istiyor', 'varios_inmuebles' => 'Birden fazla mülkü var ve hangisi olduğu belli değil: hiçbiri değiştirilmedi', 'propuesta_enviada' => 'Teklif sahibe gönderildi',
         'otra_propuesta' => 'Başka bir teklif hazırlandı', 'falta_texto_propuesta' => 'Teklifle birlikte gönderilen metin henüz onaylanmadı', 'cita_ya_respondida' => 'Bu randevunun sonucu zaten yazılmış', 'cita_sin_identificar' => 'Bu sonucun hangi randevuya ait olduğu belli değil',
         'ghl_sin_ficha' => 'GoHighLevel, asistanın bilmesi gerekenleri kaydetmedi: kaydedene kadar konuşmaz', 'propuesta_simulada' => 'Teklif simüle edildi: gönderilmedi', 'propuesta_sin_enviar' => 'Teklif gönderilmedi',
+        'inmueble_aclarado' => 'Hangi mülkten bahsettiği artık biliniyor',
     ],
     'campos' => [
         'interes' => 'İlgi',
@@ -109,6 +110,7 @@ return [
         'oportunidad' => 'Fırsat', 'tambien' => 'Ayrıca:', 'origen' => 'Nereden geliyor', 'origenes' => ['casafari' => 'CASAFARI ilanı', 'manual' => 'Elle eklendi', 'entrante' => 'Bize yazdı'], 'demandas' => 'Onu arayan alıcılar', 'permiso' => 'Yazma izni', 'se_puede' => 'Yazılabilir', 'anuncio' => 'Mal sahibi ve gayrimenkul', 'sin_datos' => 'Mal sahibinin verileri artık saklanmıyor.',
         'precio' => 'Fiyat', 'antes' => 'önceki', 'medidas' => 'Alan', 'dormitorios' => ':n yatak odası|:n yatak odası', 'visto' => 'Yayınlanma', 'fuente' => 'İlan', 'ver_anuncio' => 'İlanı gör', 'conversacion' => 'Görüşme', 'sin_mensajes' => 'Henüz mesaj yok.',
         'enviado' => 'Ona kelimesi kelimesine şunu yazdık (:fecha): “:texto”',
+        'quedamos' => 'Kendisine :fecha tarihinde yazmak üzere anlaştık. O gün CLARTO kendiliğinden yazar.',
     ],
     'permiso' => [
         'ayuda' => 'Telefonun ilanda görünmesi izin değildir. Mal sahibi bilgi istediğinde veya WhatsApp’tan yazmamızı kabul ettiğinde kaydedin.', 'origen' => 'Nasıl verdi', 'prueba' => 'Ne dedi ve ne zaman', 'prueba_ayuda' => 'Örneğin: «12/01 tarihli 11:20 görüşmesinde bilgiyi WhatsApp’tan göndermemizi istedi».',
@@ -121,6 +123,7 @@ return [
         'resultado' => 'Sonucu kaydet', 'encargo' => 'Satış yetkisi hazırla', 'reintentar_encargo' => 'Yetkiyi yeniden gönder',
         'propuesta_enviada' => 'Teklif gönderildi', 'propuesta_enviada_ayuda' => 'Teklif sahibin eline geçince işaretleyin. Takipler o andan itibaren gider ve yanıt verirse durur.', 'baja_supresion' => 'Verilerinin silinmesini de istiyor', 'baja_supresion_ayuda' => 'Yazılmamasının yanında ekibe haber verilir: bir ay içinde yazılı yanıt verilmelidir.',
         'propuesta' => 'Teklif gönder', 'propuesta_ayuda' => 'Üzerinde anlaştıklarınızı seç. Belge kendiliğinden hazırlanıp WhatsApp ve e-posta ile gönderilir; takipler gönderildikten sonra başlar.', 'propuesta_hecha' => 'Teklif yolda',
+        'aclarar' => 'Bu mülkle ilgili', 'aclarar_si' => 'Evet, bu mülk', 'aclarado' => 'Mesajlar bu mülke taşındı',
     ],
     'citas' => [
         'hueco' => 'Boş saat', 'hueco_ayuda' => 'Madrid saati, önümüzdeki 7 gün.', 'sin_huecos' => 'Boş saat kalmadı', 'enlace' => 'Görüntülü görüşme bağlantısı', 'entrar' => 'Görüntülü görüşmeye katıl', 'se_mueve' => 'Zaten bir randevusu var: yenisiyle değiştirilir.', 'reservada' => 'Randevu verildi', 'ninguna' => 'Randevu yok.',

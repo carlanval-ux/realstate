@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Lang;
 
 /**
@@ -88,6 +89,22 @@ final class Opportunity extends Model
     public function reference(): string
     {
         return sprintf('CAP-%06d', $this->getKey());
+    }
+
+    /**
+     * Of several homes of the same owner, the one named by its reference in that text; else the one that was made clear in
+     * the last day. Null when it is not known.
+     *
+     * @param  Collection<int, self>  $live
+     */
+    public static function spokenOf(Collection $live, string $text): ?self
+    {
+        $named = $live->filter(fn (self $one): bool => preg_match('/\b'.$one->reference().'\b/i', $text) === 1);
+        if ($named->isNotEmpty()) {
+            return $named->count() === 1 ? $named->first() : null;
+        }
+
+        return $live->first(fn (self $one): bool => isset($one->analisis['habla_de']) && Carbon::parse($one->analisis['habla_de'])->gt(now()->subDay()));
     }
 
     public function phone(): ?string

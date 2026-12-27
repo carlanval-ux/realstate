@@ -11,6 +11,7 @@ use App\Capture\CaptureException;
 use App\Capture\Clock;
 use App\Capture\Closers;
 use App\Capture\Funnel;
+use App\Capture\Inbound;
 use App\Capture\Ingest;
 use App\Capture\Mandates;
 use App\Capture\Models\Appointment;
@@ -85,6 +86,15 @@ trait OnOpportunity
             ->visible(fn (): bool => $this->on()->permiso_en !== null)
             ->schema([TextInput::make('motivo')->label(__('captacion.campos.motivo'))->required()->minLength(3)->maxLength(280)])
             ->action(fn (array $data) => self::attempt(fn () => Funnel::withdraw($this->on(), (string) $data['motivo']), __('captacion.permiso.retirado')));
+    }
+
+    /** What somebody with several homes has written without saying of which: a person says it is about this one. */
+    public function aclararAction(): Action
+    {
+        return Action::make('aclarar')->label(__('captacion.acciones.aclarar'))->modalSubmitActionLabel(__('captacion.acciones.aclarar_si'))->icon('heroicon-m-home')->color('warning')->requiresConfirmation()
+            ->visible(fn (): bool => ! in_array($this->on()->estado, ['baja', 'descartado'], true) && Inbound::unclear($this->on())->isNotEmpty())
+            ->modalDescription(fn (): string => Inbound::unclear($this->on())->pluck('cuerpo')->filter()->map(fn (string $said): string => '«'.Str::limit($said, 200).'»')->implode(' · '))
+            ->action(fn () => self::attempt(fn () => Inbound::belongs($this->on()), __('captacion.acciones.aclarado')));
     }
 
     public function bajaAction(): Action

@@ -79,6 +79,7 @@ return [
         'supresion_pedida' => 'Ha pedido que borremos sus datos', 'pide_resolver' => 'Pide cancelar el encargo', 'varios_inmuebles' => 'Tiene varios inmuebles y no dice de cuál habla: no se ha cambiado ninguno', 'propuesta_enviada' => 'Propuesta enviada al propietario',
         'otra_propuesta' => 'Se ha preparado otra propuesta', 'falta_texto_propuesta' => 'Falta aprobar el texto con el que se envía la propuesta', 'cita_ya_respondida' => 'Esa cita ya tiene su resultado apuntado', 'cita_sin_identificar' => 'No se sabe de qué cita es ese resultado',
         'ghl_sin_ficha' => 'GoHighLevel no ha guardado lo que el agente tiene que saber: no habla hasta que esté', 'propuesta_simulada' => 'Propuesta simulada: no ha salido', 'propuesta_sin_enviar' => 'La propuesta no ha salido',
+        'inmueble_aclarado' => 'Ya se sabe de qué inmueble hablaba',
     ],
     'campos' => [
         'interes' => 'Interés',
@@ -109,6 +110,7 @@ return [
         'oportunidad' => 'Oportunidad', 'tambien' => 'También:', 'origen' => 'De dónde viene', 'origenes' => ['casafari' => 'Anuncio de CASAFARI', 'manual' => 'Añadido a mano', 'entrante' => 'Nos ha escrito'], 'demandas' => 'Compradores que lo buscan', 'permiso' => 'Permiso para escribirle', 'se_puede' => 'Se le puede escribir', 'anuncio' => 'Propietario e inmueble', 'sin_datos' => 'Los datos del propietario ya no se conservan.',
         'precio' => 'Precio', 'antes' => 'antes', 'medidas' => 'Superficie', 'dormitorios' => ':n dormitorio|:n dormitorios', 'visto' => 'Publicado', 'fuente' => 'Anuncio', 'ver_anuncio' => 'Ver anuncio', 'conversacion' => 'Conversación', 'sin_mensajes' => 'Aún no hay mensajes.',
         'enviado' => 'Ya le hemos escrito esto, palabra por palabra (:fecha): «:texto»',
+        'quedamos' => 'Quedamos en escribirle el :fecha. Ese día le escribe CLARTO sin que nadie tenga que hacer nada.',
     ],
     'permiso' => [
         'ayuda' => 'Que el teléfono salga en el anuncio no es un permiso. Apúntalo cuando el propietario haya pedido información o haya aceptado que le escribamos por WhatsApp.', 'origen' => 'Cómo lo ha dado', 'prueba' => 'Qué dijo y cuándo', 'prueba_ayuda' => 'Por ejemplo: «En la llamada del 12/01 a las 11:20 pidió que le mandáramos la información por WhatsApp».',
@@ -121,6 +123,7 @@ return [
         'resultado' => 'Apuntar el resultado', 'encargo' => 'Preparar encargo de venta', 'reintentar_encargo' => 'Volver a enviar el encargo',
         'propuesta_enviada' => 'Propuesta enviada', 'propuesta_enviada_ayuda' => 'Márcalo cuando el propietario ya la tenga. Desde ese momento salen los seguimientos, y se paran si contesta.', 'baja_supresion' => 'También pide que borremos sus datos', 'baja_supresion_ayuda' => 'Además de no escribirle, avisa al equipo: hay que contestarle por escrito en el plazo de un mes.',
         'propuesta' => 'Enviar propuesta', 'propuesta_ayuda' => 'Elige lo que habéis acordado. El documento se prepara y se envía solo por WhatsApp y por correo, y los seguimientos empiezan cuando haya salido.', 'propuesta_hecha' => 'Propuesta en camino',
+        'aclarar' => 'Es de este inmueble', 'aclarar_si' => 'Sí, es de este', 'aclarado' => 'Mensajes pasados a este inmueble',
     ],
     'citas' => [
         'hueco' => 'Hueco libre', 'hueco_ayuda' => 'Hora de Madrid, los próximos 7 días.', 'sin_huecos' => 'No quedan huecos libres', 'enlace' => 'Enlace de la videollamada', 'entrar' => 'Entrar en la videollamada', 'se_mueve' => 'Ya tiene una cita: se cambia por la nueva.', 'reservada' => 'Cita dada', 'ninguna' => 'No hay citas.',

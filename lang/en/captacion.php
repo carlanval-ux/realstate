@@ -79,6 +79,7 @@ return [
         'supresion_pedida' => 'Asked for their data to be deleted', 'pide_resolver' => 'Asks to end the mandate', 'varios_inmuebles' => 'They have several properties and it is not said which: none has been changed', 'propuesta_enviada' => 'Proposal sent to the owner',
         'otra_propuesta' => 'Another proposal has been prepared', 'falta_texto_propuesta' => 'The text that goes with the proposal has not been approved yet', 'cita_ya_respondida' => 'That appointment already has its result', 'cita_sin_identificar' => 'It is not clear which appointment that result is for',
         'ghl_sin_ficha' => 'GoHighLevel has not kept what the agent needs to know: it stays quiet until it does', 'propuesta_simulada' => 'Simulated proposal: it has not gone out', 'propuesta_sin_enviar' => 'The proposal has not gone out',
+        'inmueble_aclarado' => 'It is now known which home they meant',
     ],
     'campos' => [
         'interes' => 'Interest',
@@ -109,6 +110,7 @@ return [
         'oportunidad' => 'Opportunity', 'tambien' => 'Also:', 'origen' => 'Where it comes from', 'origenes' => ['casafari' => 'CASAFARI advert', 'manual' => 'Added by hand', 'entrante' => 'Wrote to us'], 'demandas' => 'Buyers looking for it', 'permiso' => 'Permission to write', 'se_puede' => 'Can be written to', 'anuncio' => 'Owner and property', 'sin_datos' => 'The owner’s data is no longer kept.',
         'precio' => 'Price', 'antes' => 'was', 'medidas' => 'Floor area', 'dormitorios' => ':n bedroom|:n bedrooms', 'visto' => 'Published', 'fuente' => 'Advert', 'ver_anuncio' => 'View advert', 'conversacion' => 'Conversation', 'sin_mensajes' => 'No messages yet.',
         'enviado' => 'We have already written this, word for word (:fecha): “:texto”',
+        'quedamos' => 'We agreed to write to them on :fecha. CLARTO writes to them that day without anybody having to do anything.',
     ],
     'permiso' => [
         'ayuda' => 'A phone number shown in the advert is not permission. Record it when the owner has asked for information or has agreed to be written to on WhatsApp.', 'origen' => 'How it was given', 'prueba' => 'What they said and when', 'prueba_ayuda' => 'For example: “On the call of 12/01 at 11:20 they asked us to send the information by WhatsApp”.',
@@ -121,6 +123,7 @@ return [
         'resultado' => 'Record the result', 'encargo' => 'Prepare sale mandate', 'reintentar_encargo' => 'Send the mandate again',
         'propuesta_enviada' => 'Proposal sent', 'propuesta_enviada_ayuda' => 'Mark it once the owner has it. From then on the follow-ups go out, and they stop if they reply.', 'baja_supresion' => 'They also ask for their data to be deleted', 'baja_supresion_ayuda' => 'Besides not writing to them, the team is told: they have to be answered in writing within a month.',
         'propuesta' => 'Send proposal', 'propuesta_ayuda' => 'Choose what you have agreed. The document is prepared and sent by itself by WhatsApp and e-mail, and the follow-ups start once it has gone out.', 'propuesta_hecha' => 'Proposal on its way',
+        'aclarar' => 'It is about this home', 'aclarar_si' => 'Yes, this one', 'aclarado' => 'Messages moved to this home',
     ],
     'citas' => [
         'hueco' => 'Free slot', 'hueco_ayuda' => 'Madrid time, next 7 days.', 'sin_huecos' => 'No free slots left', 'enlace' => 'Video call link', 'entrar' => 'Join the video call', 'se_mueve' => 'There is already an appointment: it is replaced by the new one.', 'reservada' => 'Appointment booked', 'ninguna' => 'No appointments.',

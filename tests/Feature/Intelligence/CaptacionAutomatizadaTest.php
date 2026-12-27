@@ -542,7 +542,7 @@ function fakeGhl(): stdClass
     // Its fields: what comes empty is emptied, the rest stays as it was.
     $fields = fn (array $before, array $now): array => collect(array_column($now, 'fieldValue', 'id') + array_column($before, 'value', 'id'))->filter(filled(...))->map(fn (string $value, string $id): array => ['id' => $id, 'value' => $value])->values()->all();
     $known = collect(['contact' => ['campoResultado' => 'resultado', 'campoFicha' => 'ficha', 'campoResumen' => 'resumen', 'campoInteres' => 'interes', 'campoVolver' => 'volver'],
-        'opportunity' => ['opMotivo' => 'motivo', 'opLlamada' => 'resultado_llamada', 'opFecha' => 'fecha_seguimiento', 'opObjecion' => 'objecion', 'opMotivacion' => 'motivacion', 'opEncargo' => 'encargo', 'opPreparar' => 'preparar_encargo', 'opServicio' => 'servicio', 'opCita' => 'cita', 'opPropuesta' => 'propuesta', 'opModalidad' => 'propuesta_servicio', 'opComision' => 'propuesta_comision', 'opMeses' => 'propuesta_meses', 'opPrecio' => 'propuesta_precio']])
+        'opportunity' => ['opMotivo' => 'motivo', 'opLlamada' => 'resultado_llamada', 'opFecha' => 'fecha_seguimiento', 'opObjecion' => 'objecion', 'opMotivacion' => 'motivacion', 'opEncargo' => 'encargo', 'opPreparar' => 'preparar_encargo', 'opServicio' => 'servicio', 'opCita' => 'cita', 'opPropuesta' => 'propuesta', 'opModalidad' => 'propuesta_servicio', 'opComision' => 'propuesta_comision', 'opMeses' => 'propuesta_meses', 'opPrecio' => 'propuesta_precio', 'opResumen' => 'resumen', 'opInteres' => 'interes', 'opVolver' => 'volver']])
         ->flatMap(fn (array $some, string $model): array => array_map(fn (string $id, string $key): array => ['id' => $id, 'fieldKey' => $model.'.captacion_'.$key], array_keys($some), $some))->values()->all();
     fakeCapture(['https://services.leadconnectorhq.com/*' => function (Request $r) use ($ghl, $fields, $known) {
         $path = (string) parse_url($r->url(), PHP_URL_PATH);
@@ -1172,6 +1172,76 @@ it('never puts down to one home what an owner with several has said of who knows
     // Wanting no more messages is about the person.
     expect($tell('baja'))->toBe('procesado')->and($states())->toBe(['baja', 'baja']);
 });
+
+it('knows which home an answer is about by what it answers to, by its reference or because its agent has asked', function () {
+    $ghl = fakeGhl();
+    ($this->real)(CAPTURE_GHL);
+    ($this->closer)($this->sales, ['calendario_llamada' => 'calendarioFicticio']);
+    $on = ($this->allowed)(['telefono' => '600000060']);
+    $twin = ($this->allowed)(['telefono' => '600000060']);
+    foreach ([$on, $twin] as $i => $one) {
+        Closers::assign($one);
+        Funnel::move($one, 'contactado', 'Primer mensaje');
+        $one->messages()->create(['team_id' => $this->team->id, 'direccion' => 'out', 'etapa' => 'inicial', 'cuerpo' => 'Texto', 'estado' => 'enviado', 'clave' => 'ini-'.$i, 'provider_id' => 'true_34600000060@c.us_ABCDEF'.$i, 'enviado_en' => now()]);
+    }
+    Engine::tick();
+    $answers = fn (string $body, string $id, array $more = []): string => WhatsApp::handleEvent(['event' => 'message', 'session' => 'captacion-'.$this->team->id, 'payload' => ['id' => $id, 'from' => '34600000060@c.us', 'body' => $body, 'fromMe' => false, ...$more]], 'evento-'.$id);
+    $states = fn (): array => [$on->refresh()->estado, $twin->refresh()->estado];
+    $said = fn (Opportunity $one): array => $one->messages()->where('direccion', 'in')->orderBy('id')->get()->pluck('cuerpo')->all();
+
+    // Of neither for sure: none is moved, and whoever carries it is told once.
+    $answers('Sí, cuéntame', 'v-1');
+    $answers('¿Seguís ahí?', 'v-2');
+    expect($states())->toBe(['contactado', 'contactado'])->and($this->sales->notifications()->where('data->title', __('captacion.avisos.varios_inmuebles'))->count())->toBe(1);
+
+    // Its agent has asked them and writes the reference: the summary, the messages and the appointment are of that one.
+    $ghl->contact['customFields'] = [['id' => 'campoResumen', 'value' => "Inmueble: {$on->reference()}\nMotivación: se muda"], ['id' => 'campoInteres', 'value' => 'alto']];
+    $ghl->events = [['id' => 'cita-9', 'calendarId' => 'calendarioFicticio', 'appoinmentStatus' => 'confirmed', 'startTime' => '2027-01-14 12:00:00']];
+    Ghl::told(['evento' => 'lectura', 'contact_id' => 'contactoFicticio', 'cita_id' => null, 'oportunidad_id' => null]);
+    expect($states())->toBe(['cita', 'contactado'])->and($said($on))->toBe(['Sí, cuéntame', '¿Seguís ahí?'])->and($said($twin))->toBe([])
+        ->and(Appointment::query()->sole()->opportunity_id)->toBe($on->id)->and($on->ghl_resumen)->toContain('se muda')->and($twin->ghl_resumen)->toBeNull();
+
+    // An answer to a message of ours, or with its reference, needs nobody.
+    $answers('Este también', 'v-3', ['replyTo' => ['id' => 'ABCDEF1']]);
+    expect($states())->toBe(['cita', 'conversacion'])->and($said($twin))->toBe(['Este también']);
+    $answers('Lo del '.$on->reference().' lo vemos en la llamada', 'v-4');
+    expect($said($on))->toHaveCount(3);
+
+    // A day later it is not taken for granted any more; a person says it from the panel.
+    Carbon::setTestNow(now()->addDays(2));
+    $answers('Una cosa más', 'v-5');
+    expect(Message::query()->where('motivo', 'varios_inmuebles')->count())->toBe(1);
+    $this->actingAs($this->sales);
+    Livewire::test(OpportunityPage::class, ['oportunidad' => $twin->id])->assertActionVisible('aclarar')->callAction('aclarar')->assertHasNoActionErrors()->assertActionHidden('aclarar');
+    expect($said($twin))->toBe(['Este también', 'Una cosa más']);
+});
+
+it('keeps on the card what its agent has found out, and the day the owner asks for even if the agent does not write it', function () {
+    $ghl = fakeGhl();
+    ($this->real)(CAPTURE_GHL);
+    Text::draft(['team_id' => $this->team->id, 'etapa' => 'retomar', 'cuerpo' => 'Quedamos en volver a hablar.'])->approve();
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    Engine::tick();
+    ($this->writes)('Ahora no puedo. Escríbeme mejor el 20 de enero, por favor');
+    $card = fn (): array => array_column($ghl->opportunities[$on->refresh()->ghl_opportunity_id]['customFields'], 'value', 'id');
+    Engine::tick();
+    expect($on->refresh()->seguir_en->timezone('Europe/Madrid')->format('Y-m-d H:i'))->toBe('2027-01-20 10:00')->and($on->messages()->where('etapa', 'retomar')->where('estado', 'pendiente')->count())->toBe(1)
+        ->and(array_column($ghl->contact['customFields'], 'value', 'id')['campoFicha'])->toContain('20/01/2027');
+    $ghl->contact['customFields'][] = ['id' => 'campoResumen', 'value' => 'Motivación: se muda'];
+    $ghl->contact['customFields'][] = ['id' => 'campoInteres', 'value' => 'medio'];
+    Engine::tick();
+    expect(array_column($ghl->contact['customFields'], 'id'))->toBe(['campoFicha'])->and($card())->toMatchArray(['opResumen' => 'Motivación: se muda', 'opInteres' => __('captacion.intereses.medio'), 'opVolver' => '2027-01-20']);
+});
+
+it('understands the day an owner asks for, and nothing else', function (string $said, ?string $day) {
+    expect(Clock::asked($said, Carbon::parse('2027-01-12 11:00', 'Europe/Madrid'))?->toDateString())->toBe($day);
+})->with([
+    ['Escríbeme el 20 de enero', '2027-01-20'], ['mejor me escribís en febrero', '2027-02-01'], ['Contáctame dentro de dos semanas', '2027-01-26'], ['Hablamos a mediados de marzo', '2027-03-15'],
+    ['escribidme el 3/2', '2027-02-03'], ['Ahora no, vuelve a escribirme la semana que viene', '2027-01-18'], ['Llámame en un mes', '2027-02-12'],
+    ['Llámame el 14 de enero', null], ['Escríbeme el 25 de enero a las 10', null], ['Me mudo en marzo. Escríbeme cuando quieras', null], ['Me escribisteis el 10 de enero', null],
+    ['Quiero vender antes de marzo', null], ['Escríbeme el 31 de febrero', null], ['Hablamos en diciembre', null], ['Sí, cuéntame', null],
+]);
 
 it('follows up a proposal only once it is said to have been sent, with what the owner said on the call', function (string $where) {
     $ghl = fakeGhl();

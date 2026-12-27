@@ -186,7 +186,7 @@ final class Ghl
         $gone = $on->estado === 'baja';
         // Of whoever wants no more from us only its number stays.
         $fields = ['captacion_motivo' => Event::why($on->motivo), 'captacion_fase' => __('captacion.estados.'.$on->estado, locale: 'es'), 'captacion_encargo' => '', 'captacion_preparar_encargo' => '', 'captacion_cita' => '', ...array_fill_keys(self::SAID, ''),
-            ...($gone ? array_fill_keys(['captacion_propuesta', 'captacion_perfil', 'captacion_servicio', 'captacion_permiso', 'captacion_campana', 'captacion_inmueble', 'municipio'], '') : [])];
+            ...($gone ? array_fill_keys(['captacion_resumen', 'captacion_interes', 'captacion_volver', 'captacion_propuesta', 'captacion_perfil', 'captacion_servicio', 'captacion_permiso', 'captacion_campana', 'captacion_inmueble', 'municipio'], '') : [])];
         try {
             $ghl->call('PUT', '/opportunities/'.rawurlencode((string) $on->ghl_opportunity_id), array_filter(['pipelineId' => $settings->get('ghl_pipeline'), ...self::place($on, $settings),
                 'name' => $gone ? 'Captación · '.$on->reference() : null, 'customFields' => $ghl->fieldsPayload('opportunity', $fields)], filled(...)));
@@ -405,9 +405,15 @@ final class Ghl
             return;
         }
         $written = collect(self::WRITTEN)->mapWithKeys(fn (string $key): array => [$key => $ghl->value($contact, 'contact', $key)])->filter()->all();
-        // The contact is one and may have several homes: only wanting no more messages is about all of them.
+        // The contact is one and may have several homes: only wanting no more messages is about all of them. Its agent asks
+        // which one it is and writes its reference; else none is touched.
         $live = self::live($on);
-        $unclear = $written !== [] && $live->count() > 1 && ($written['captacion_resultado'] ?? null) !== 'baja';
+        $named = $written !== [] && $live->count() > 1 ? Opportunity::spokenOf($live, implode("\n", $written)) : null;
+        if ($named !== null) {
+            $on = $named;
+            Inbound::belongs($on);
+        }
+        $unclear = $named === null && $written !== [] && $live->count() > 1 && ($written['captacion_resultado'] ?? null) !== 'baja';
         if ($unclear) {
             self::unclear($on, $live, implode("\n", $written));
         }
@@ -568,7 +574,7 @@ final class Ghl
             'pipelineId' => $settings->get('ghl_pipeline'), ...self::place($on, $settings), 'name' => 'Captación · '.$on->town().' · '.$on->reference(),
             'assignedTo' => Closer::query()->where('team_id', $on->team_id)->where('user_id', $on->responsable_id)->value('ghl_user_id'),
             'customFields' => $ghl->fieldsPayload('opportunity', ['captacion_referencia' => $on->reference(), 'captacion_perfil' => $on->perfil, 'captacion_servicio' => $on->servicio?->nombre, 'captacion_fase' => __('captacion.estados.'.$on->estado, locale: 'es'), 'captacion_motivo' => in_array($on->estado, Funnel::ASIDE, true) ? Event::why($on->motivo) : '',
-                'captacion_encargo' => $on->encargo_estado === null ? '' : __('captacion.encargo.estados.'.$on->encargo_estado, locale: 'es'), 'captacion_preparar_encargo' => in_array($on->estado, Mandates::FROM, true) ? Notices::url($on, 'encargo') : '', 'captacion_propuesta' => Proposals::status($on, 'es') ?? '', 'captacion_cita' => self::unread($on, $ghl) ? null : Agenda::label($on) ?? '', 'captacion_permiso' => $on->permiso_origen, 'captacion_campana' => $on->campaign?->nombre, 'captacion_inmueble' => $on->lead_id === null ? null : 'INM-'.$on->lead_id, 'municipio' => $on->town()]),
+                'captacion_encargo' => $on->encargo_estado === null ? '' : __('captacion.encargo.estados.'.$on->encargo_estado, locale: 'es'), 'captacion_preparar_encargo' => in_array($on->estado, Mandates::FROM, true) ? Notices::url($on, 'encargo') : '', 'captacion_propuesta' => Proposals::status($on, 'es') ?? '', 'captacion_cita' => self::unread($on, $ghl) ? null : Agenda::label($on) ?? '', 'captacion_permiso' => $on->permiso_origen, 'captacion_campana' => $on->campaign?->nombre, 'captacion_inmueble' => $on->lead_id === null ? null : 'INM-'.$on->lead_id, 'municipio' => $on->town(), ...self::found($on)]),
         ], filled(...));
         if ($on->ghl_opportunity_id !== null) {
             try {
@@ -589,6 +595,19 @@ final class Ghl
         if ($blind) {
             throw new CaptureException('ghl_sin_ficha');
         }
+    }
+
+    /**
+     * What its agent has found out, on the card of that home: on the contact it is emptied so that it can write again.
+     *
+     * @return array<string, string>
+     */
+    private static function found(Opportunity $on): array
+    {
+        $interest = $on->analisis['interes'] ?? null;
+
+        return ['captacion_resumen' => (string) $on->ghl_resumen, 'captacion_interes' => $interest === null ? '' : __('captacion.intereses.'.$interest, locale: 'es'),
+            'captacion_volver' => $on->seguir_en?->copy()->timezone(Clock::TZ)->toDateString() ?? ''];
     }
 
     /** A result nobody has read yet is on its card: the appointment it is of stays written there until then. */
@@ -618,6 +637,7 @@ final class Ghl
             $some = $all->take(1)->concat($all->slice(1)->take(-3));   // the first and the latest
 
             return implode("\n", array_filter([$homes->count() > 1 ? $one->reference() : null, $one->sheet(),
+                $one->seguir_en === null ? null : __('captacion.ficha.quedamos', ['fecha' => $one->seguir_en->copy()->timezone(Clock::TZ)->format('d/m/Y')]),
                 ...$some->map(fn (Message $message): string => __('captacion.ficha.enviado', ['fecha' => $message->enviado_en?->copy()->timezone(Clock::TZ)->format('d/m/Y H:i'), 'texto' => $message->cuerpo]))->all()]));
         })->implode("\n\n");
     }
@@ -647,7 +667,7 @@ final class Ghl
 
     private static function mark(Opportunity $on, Settings $settings): string
     {
-        return hash('sha256', implode('|', [$on->estado, $on->motivo, $on->encargo_estado, $on->responsable_id, $on->servicio_id, $on->campaign_id, $on->permiso_origen, self::brief($on), Agenda::label($on), Proposals::status($on, 'es'), $settings->get('ghl_pipeline'), json_encode($settings->get('ghl_etapas')), $settings->get('ghl_etiqueta'), self::agentMayTalk($on, $settings) ? 1 : 0]));
+        return hash('sha256', implode('|', [$on->estado, $on->motivo, $on->encargo_estado, $on->responsable_id, $on->servicio_id, $on->campaign_id, $on->permiso_origen, self::brief($on), json_encode(self::found($on)), Agenda::label($on), Proposals::status($on, 'es'), $settings->get('ghl_pipeline'), json_encode($settings->get('ghl_etapas')), $settings->get('ghl_etiqueta'), self::agentMayTalk($on, $settings) ? 1 : 0]));
     }
 
     /** Whoever does not want to be contacted: no WhatsApp from there either. */
@@ -892,8 +912,8 @@ final class Ghl
         }
         // The same owner may have several homes with us: which one it is about is not guessed. Its reference in the title says it.
         $live = self::live($on);
-        $named = $live->filter(fn (Opportunity $one): bool => str_contains((string) ($event['title'] ?? ''), $one->reference()));
-        $live = $named->isEmpty() ? $live : $named;
+        $named = $live->count() > 1 ? Opportunity::spokenOf($live, (string) ($event['title'] ?? '')) : null;
+        $live = $named === null ? $live : collect([$named]);
         if ($live->count() > 1) {
             Notices::closer($on, 'cita_ambigua:'.$id, __('captacion.avisos.cita_ambigua'), $start->copy()->timezone(Clock::TZ)->format('d/m/Y H:i').' · '.$live->map->reference()->implode(', '), $closer->user);
 
