@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Livewire\AuthorizeResourceActions;
 use App\Tables\PropertiesTable;
 use Filament\Schemas\Components\Tabs;
 use Filament\Tables\Table;
@@ -10,15 +11,20 @@ use Illuminate\Support\ServiceProvider;
 use Liberu\RealEstate\Application\Http\Middleware\ConfigureFilamentNavigationGroups;
 use Liberu\RealEstate\PortalsReportingFilament\Resources\PortalReportResource;
 use Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\ListProperties;
+use Livewire\Livewire;
 
 /**
- * Admin panel presentation that the published modules do not provide. It lives
- * here because composer install overwrites any edit made inside modules/.
+ * Admin panel presentation and action permissions that the published modules do
+ * not provide. It lives here because composer install overwrites any edit made
+ * inside modules/.
  */
 class AdminPanelServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // Livewire reads its hooks when it boots, before this provider does.
+        Livewire::componentHook(AuthorizeResourceActions::class);
+
         $this->app->bind(Table::class, fn (Application $app, array $parameters): Table => $parameters['livewire'] instanceof ListProperties
             ? new PropertiesTable($parameters['livewire'])
             : new Table($parameters['livewire']));
