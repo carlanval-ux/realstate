@@ -238,7 +238,9 @@ final class Campaigns
 
         return [
             'nombre' => filled($on->person()) ? (string) str((string) $on->person())->trim()->before(' ') : null,
-            'municipio' => $on->town(), 'inmueble' => $lead?->titulo, 'portal' => Lead::portalName($lead?->portal), 'enlace_anuncio' => $lead?->url,
+            // The INE's «Sagunt/Sagunto» and CASAFARI's «Área de Puig», as somebody would say them.
+            'municipio' => (string) str((string) $on->town())->afterLast('/')->replaceStart('Área de ', ''),
+            'inmueble' => $lead?->titulo, 'portal' => Lead::portalName($lead?->portal), 'enlace_anuncio' => $lead?->url,
             'tipo_inmueble' => $home, 'el_inmueble' => __('captacion.inmuebles_articulo.'.(in_array($home, (array) __('captacion.inmuebles_femeninos'), true) ? 'ella' : 'el'), ['inmueble' => $home]),
             'dias_publicado' => $days === null ? null : trans_choice('captacion.dias', $days, ['n' => $days]), 'fecha_publicacion' => $lead?->visto_en?->format('d/m/Y'),
             'perfil' => $on->perfil === null ? null : __('captacion.perfiles.'.$on->perfil),

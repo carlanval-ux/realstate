@@ -263,6 +263,15 @@ it('starts by itself from what the morning search brings, and writes one by one,
     }
 });
 
+it('names the town once, as somebody would say it', function (string $known, string $said) {
+    fakeCapture();
+    $on = ($this->allowed)();
+    $on->lead->forceFill(['ciudad' => $known])->save();
+    $text = (new Text())->forceFill(['cuerpo' => 'en venta[[ en {municipio}]]']);
+
+    expect(Campaigns::compose(null, $on->refresh(), 'seguimiento', text: $text)['cuerpo'])->toBe('en venta en '.$said);
+})->with([['Sagunt/Sagunto', 'Sagunto'], ['Castelló de la Plana/Castellón de la Plana', 'Castellón de la Plana'], ['Área de Puig', 'Puig'], ['València', 'València']]);
+
 it('writes first under the criterion of the legal team, without anybody recording a permission nor passing it off as one', function () {
     $next = function (int $minutes = 20): void {
         Carbon::setTestNow(now()->addMinutes($minutes));
