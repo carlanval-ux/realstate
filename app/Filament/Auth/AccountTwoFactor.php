@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Auth;
 
 use Filament\Auth\MultiFactor\App\AppAuthentication;
+use Filament\Forms\Components\OneTimeCodeInput;
+use Filament\Forms\Components\TextInput;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
@@ -53,6 +55,28 @@ final class AccountTwoFactor extends AppAuthentication
 
             return false;
         });
+    }
+
+    /**
+     * Each step replaces the focused control, so the new field takes the focus, and
+     * so does a rejected one. The server decides which of both codes is required:
+     * the browser would block a recovery code because the other field is empty.
+     */
+    public function getChallengeFormComponents(Authenticatable $user): array
+    {
+        $components = parent::getChallengeFormComponents($user);
+
+        foreach ($components as $component) {
+            if ($component instanceof OneTimeCodeInput || $component instanceof TextInput) {
+                $component->extraInputAttributes([
+                    'required' => false,
+                    'x-init' => '$nextTick(() => $el.focus())',
+                    'x-on:form-validation-error.window' => '$nextTick(() => $el.ariaInvalid && $el.focus())',
+                ]);
+            }
+        }
+
+        return $components;
     }
 
     /** The setup stays in the account pages. */
