@@ -50,7 +50,7 @@ Priorities: **P0** blocks the product, **P1** blocks some users or breaks AA on 
 - With the middleware added (diagnostic), the list shows nine properties and the property page returns 200.
 - `RealEstatePropertyWebRoutesTest` does not catch it: `actingAs` sets the user without going through the session.
 
-**UX-02. Visitors cannot see any property.** Independently of UX-01, `PropertyList` and `PropertyDetail` read the team from the signed-in user. A visitor gets an empty list, also after searching, and a 403. A missing property (`/properties/999999`) also answers 403. Whether visitors should see published properties is a product decision; today there is no public catalogue.
+**UX-02. Visitors cannot see any property.** Independently of UX-01, `PropertyList` and `PropertyDetail` read the team from the signed-in user. A visitor gets an empty list, also after searching, and a 403. A missing property (`/properties/999999`) also answers 403. **Decided:** the application is an internal tool, so these pages stay closed to visitors. With `APP_STAFF_ONLY=true` every page asks for a session and guests go to the login page.
 
 **UX-03. Listing and property pages have no stylesheet.** `resources/views/layouts/app.blade.php` loads only `resources/js/app.js`, whose CSS is Leaflet's. The Tailwind classes in the views have no effect: Times New Roman, default blue links, everything against the left edge. `/news`, `/properties/search`, `/properties/{id}/book` and `/properties/{id}/valuation` load the same way. `/calculators` loads no stylesheet at all. **Fixed** in the public pages change: the layout loads the application stylesheet, and `/calculators` uses that layout.
 
@@ -134,7 +134,7 @@ Text fields do have a clear 2 px ring. **Fixed** in the admin panel change: thes
 ## Suggested order
 
 1. UX-01 and UX-03, with a test that signs in through a real session.
-2. Decide what visitors may see (UX-02), then design the home, listing and property page around it (UX-04, UX-06, UX-16).
+2. Design the home, listing and property page for signed-in staff (UX-04, UX-06, UX-16); UX-02 is decided.
 3. UX-05 and UX-09: small changes with a wide effect.
 4. Contact form (UX-07, UX-08).
 5. Panel: columns and links in the list, focus, and the form at large text (UX-10 to UX-13).
