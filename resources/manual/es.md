@@ -1006,7 +1006,7 @@ Tú solo haces tres cosas:
 2. **Apuntar el resultado**, en GoHighLevel o aquí.
 3. **Elegir las condiciones** del encargo: modalidad, honorarios y duración.
 
-Lo demás va solo. La campaña escribe en su horario y nunca antes de las 10:00, de uno en uno, con unos 10 o 15 minutos entre uno y
+Lo demás va solo. La campaña escribe en su horario y nunca antes de las 10:00, de uno en uno, con entre 5 y 10 minutos entre uno y
 otro. Si el propietario contesta, le atiende el agente de IA y le da la cita. Si está apagado, contestas tú.
 
 Con **Más** puedes **Escribir**, **Dar cita**, asignar o guardar una nota. Si es el propietario quien escribe primero al número de

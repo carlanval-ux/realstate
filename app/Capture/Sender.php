@@ -33,8 +33,8 @@ final class Sender
     /** Seconds between two messages of the same round, from and to. */
     private const PAUSE = [20, 40];
 
-    /** Minutes a campaign waits after one of its messages, from and to (owner, 28/12/2026: one by one, never in bulk). */
-    private const REST = [8, 14];
+    /** Rounds of five minutes a campaign waits after one of its messages, from and to (owner, 28/12/2026: one by one, 5 to 10 minutes apart). */
+    private const REST = [1, 2];
 
     /** Reasons to wait instead of giving up. */
     private const WAIT = ['modulo_apagado', 'parada', 'comunicacion_apagada', 'fuera_de_horario', 'limite_diario', 'linea_no_disponible', 'pie_incompleto', 'sin_copia_firmada'];
@@ -85,13 +85,13 @@ final class Sender
         return $sent;
     }
 
-    /** Whether the last message a campaign sent is too recent for another: some minutes, not always the same. */
+    /** Whether the last message a campaign sent is too recent for another, not always the same. A minute less, because it went out some seconds after its round began. */
     private static function resting(int $teamId): bool
     {
         $last = Message::query()->where('team_id', $teamId)->where('direccion', 'out')->whereIn('etapa', self::COLD)->whereIn('estado', Message::SENT)->latest('enviado_en')->first(['id', 'enviado_en']);
         [$least, $most] = self::REST;
 
-        return $last !== null && $last->enviado_en->copy()->addMinutes($least + $last->getKey() * 5 % ($most - $least + 1))->isFuture();
+        return $last !== null && $last->enviado_en->copy()->addMinutes(5 * ($least + $last->getKey() % ($most - $least + 1)) - 1)->isFuture();
     }
 
     /** Whoever has just written for the first time, or booked, does not wait for the next round. If it cannot go now, that round tries again. */

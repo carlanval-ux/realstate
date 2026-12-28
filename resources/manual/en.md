@@ -652,7 +652,7 @@ You only do three things:
 2. **Record the result**, in GoHighLevel or here.
 3. **Choose the terms** of the mandate: service, fees and length.
 
-The rest goes by itself. The campaign writes within its hours and never before 10:00, one by one, some 10 or 15 minutes apart. If the
+The rest goes by itself. The campaign writes within its hours and never before 10:00, one by one, 5 to 10 minutes apart. If the
 owner answers, the AI agent deals with them and books the appointment. If it is off, you answer.
 
 Under **More** you can use **Write** and **Book appointment**, assign it or keep a note. If the owner is the one who writes first to the
