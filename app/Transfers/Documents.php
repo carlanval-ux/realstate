@@ -13,9 +13,11 @@ use App\Signing\Signing;
 use App\Signing\SigningFailed;
 use App\Transfers\Fees\Calculator;
 use App\Transfers\Models\DocumentRequest;
+use App\Transfers\Models\Finding;
 use App\Transfers\Models\Payer;
 use App\Transfers\Models\Person;
 use App\Transfers\Models\Quote;
+use App\Transfers\Models\Review;
 use App\Transfers\Models\Transfer;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -24,8 +26,9 @@ use ZipArchive;
 
 /**
  * The papers of an issued quote, one set for each payer: quote, engagement letter, annexes and change of terms. And those
- * of one person of a transfer (PERSONAL): confidentiality, the documents they have to bring and the handover. The
- * templates are the company's own Word documents («Formularios», key traspaso-…); this only says what goes in each one.
+ * of one person of a transfer (PERSONAL): confidentiality, the documents they have to bring and the handover. And those
+ * of an independent review (REVIEW), for whoever contracts it. The templates are the company's own Word documents
+ * («Formularios», key traspaso-…); this only says what goes in each one.
  *
  * What one party gets never says what the other one contracts on their own, who they are (but for the names in the
  * sharing annex), nor anything internal: adjustments, discounts, approvals, notes, or other brackets and prices of the
@@ -35,13 +38,19 @@ final class Documents
 {
     public const PREFIX = 'traspaso-';
 
-    public const TYPES = ['presupuesto', 'encargo-vendedor', 'encargo-comprador', 'anexo-reparto', 'anexo-revision', 'modificacion', ...self::PERSONAL];
+    public const TYPES = ['presupuesto', 'encargo-vendedor', 'encargo-comprador', 'anexo-reparto', 'anexo-revision', 'modificacion', ...self::PERSONAL, ...self::REVIEW];
 
     /** Those of a person of a transfer. The ones that are signed have blanks to fill in by hand, so they are signed on paper. */
     public const PERSONAL = ['confidencialidad', 'solicitud-documentacion', 'acta-entrega'];
 
+    /** Those of an independent review: what is missing, and all it has found. App\Transfers\Reviews hands them over. */
+    public const REVIEW = ['nota-carencias', 'informe-revision'];
+
     /** Those nobody signs. */
-    public const UNSIGNED = ['presupuesto', 'solicitud-documentacion'];
+    public const UNSIGNED = ['presupuesto', 'solicitud-documentacion', ...self::REVIEW];
+
+    /** What fields() says of a review that has to do with its price, which its own papers do not. */
+    private const REVIEW_PRICE = ['revision_suplementos', 'revision_hitos', 'revision_base', 'revision_iva', 'revision_total'];
 
     /** As many as App\Transfers\Fees\Calculator takes. */
     private const MAX_PAYERS = 10;
@@ -85,12 +94,12 @@ final class Documents
     }
 
     /**
-     * @param  ?User  $by  who asks for it: only the paper of the documents somebody has to bring depends on it (forPerson)
+     * @param  ?User  $by  who asks for it: only the papers that list documents depend on it (forPerson, forReview)
      * @return array{nombre: string, pdf: string, borrador: bool}
      *
      * @throws TransferException
      */
-    public static function make(string $tipo, Payer|Person $of, ?User $by = null): array
+    public static function make(string $tipo, Payer|Person|Review $of, ?User $by = null): array
     {
         try {
             $made = self::docx($tipo, $of, $by);
@@ -110,7 +119,7 @@ final class Documents
      *
      * @throws TransferException
      */
-    public static function docx(string $tipo, Payer|Person $of, ?User $by = null): array
+    public static function docx(string $tipo, Payer|Person|Review $of, ?User $by = null): array
     {
         $values = self::values($tipo, $of, $by);
         [$template, $filled] = self::fill($tipo, $values);
@@ -150,10 +159,13 @@ final class Documents
      *
      * @return array<string, ?string>
      */
-    private static function values(string $tipo, Payer|Person $of, ?User $by = null): array
+    private static function values(string $tipo, Payer|Person|Review $of, ?User $by = null): array
     {
         if ($of instanceof Person) {
             return self::forPerson($tipo, $of, $by);
+        }
+        if ($of instanceof Review) {
+            return self::forReview($tipo, $of, $by);
         }
         $quote = $of->quote;
         if ($quote === null || ! in_array($tipo, self::available($quote, $of), true)) {
@@ -290,6 +302,75 @@ final class Documents
         return [...Requests::limit($transfer->requests()->getQuery(), $by, $transfer->team_id)->where('parte', $person->rol)
             ->where(fn ($query) => $query->whereNull('person_id')->orWhere('person_id', $person->getKey()))->orderBy('id')->get()
             ->filter(fn (DocumentRequest $request): bool => in_array($request->state(), DocumentRequest::MISSING, true))->pluck('nombre')->all(), ...array_merge(...array_values($reserved))];
+    }
+
+    /**
+     * As fields(), for a paper of an independent review: for whoever contracts it, without its price nor who the other
+     * party is. The scope is that of the quote. The evidence of a finding, who sees to it and its document stay inside.
+     *
+     * @param  ?User  $by  who asks for it: the note names the documents that are missing, and some are reserved
+     * @return array<string, ?string>
+     *
+     * @throws TransferException
+     */
+    public static function forReview(string $tipo, Review $review, ?User $by = null): array
+    {
+        if (! in_array($tipo, self::REVIEW, true)) {
+            throw new TransferException('documento_no_disponible');
+        }
+        $payer = Reviews::client($review) ?? throw new TransferException('traspasos_revision.motivos.contrato_cambiado');
+        $note = $tipo === 'nota-carencias';
+        $missing = [];
+        if ($note) {
+            Reviews::ensureReadable($tipo, $review->transfer, $by);
+            $missing = self::lacking($review->transfer, $review->para);
+        }
+        $findings = $review->findings()->where('estado', '!=', 'descartado')->orderBy('id')->get();
+        if ($note && $missing === [] && $findings->isEmpty()) {
+            throw new TransferException('traspasos_revision.motivos.nota_vacia');
+        }
+        $values = array_filter(self::fields($payer->quote, $payer), fn (string $key): bool => preg_match('/^(referencia$|aviso_borrador$|cliente_|negocio_|clarto_|revision|area_)/', $key) === 1
+            && ! in_array($key, self::REVIEW_PRICE, true), ARRAY_FILTER_USE_KEY);
+        $values = [
+            // A line to be filled in by hand has no place here: nobody writes on it.
+            ...array_map(fn (?string $value): ?string => trim((string) $value, '_') === '' ? null : $value, $values),
+            'fecha' => now('Europe/Madrid')->format('d/m/Y'),
+            'informe_version' => Reviews::version($review, $tipo),
+            'documentos_pendientes' => self::bullets($missing),
+            'impacto_total' => $findings->whereNotNull('impacto_cents')->isEmpty() ? null : self::euros((int) $findings->sum('impacto_cents')),
+            'conclusiones' => $note ? null : $review->conclusiones,
+        ];
+        foreach (Finding::RISKS as $risk) {
+            $values['hallazgos_'.$risk] = self::bullets($findings->where('riesgo', $risk)->map(self::finding(...))->all());
+        }
+
+        return array_map(self::clean(...), $values);
+    }
+
+    /** A finding as whoever contracts the review reads it. */
+    private static function finding(Finding $finding): string
+    {
+        return implode(self::BREAK, array_filter([
+            self::list('areas')[$finding->categoria].': '.$finding->descripcion,
+            $finding->impacto_cents === null ? null : self::es('hallazgo.impacto', ['importe' => self::euros($finding->impacto_cents)]),
+            filled($finding->recomendacion) ? self::es('hallazgo.recomendacion', ['texto' => $finding->recomendacion]) : null,
+            $finding->estado === 'resuelto' ? self::es('hallazgo.resuelto') : null,
+        ]));
+    }
+
+    /**
+     * The documents still missing from either side, for the one that contracts the review. Of the other one, what somebody
+     * wrote by hand may say who they are: only what it is about.
+     *
+     * @return list<string>
+     */
+    private static function lacking(Transfer $transfer, string $side): array
+    {
+        return $transfer->requests()->where('parte', '!=', 'interno')->orderBy('id')->get()
+            ->filter(fn (DocumentRequest $request): bool => in_array($request->state(), DocumentRequest::MISSING, true))
+            ->map(fn (DocumentRequest $request): string => $request->clave !== null || $request->parte === $side ? $request->nombre
+                : self::es('hallazgo.otro_documento', ['categoria' => trans('traspasos_documentacion.lista.'.$request->categoria.'.nombre', [], 'es')]))
+            ->unique()->values()->all();
     }
 
     /**

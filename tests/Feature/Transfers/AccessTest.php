@@ -70,7 +70,7 @@ it('gives the permissions of the file without giving back those somebody has tak
     DB::table('role_has_permissions')->where('permission_id', $rates)->delete();
     $migration = require database_path('migrations/2027_02_25_000002_seed_clarto_transfer_file_permissions.php');
     $migration->down();
-    expect(($this->held)($manager))->toBe([TransferAccess::CALCULATE, TransferAccess::ADJUST, TransferAccess::DISCOUNT]);
+    expect(($this->held)($manager))->toBe([TransferAccess::CALCULATE, TransferAccess::ADJUST, TransferAccess::DISCOUNT, TransferAccess::DILIGENCE, TransferAccess::BILLING]);
 
     $migration->up();
     $migration->up();

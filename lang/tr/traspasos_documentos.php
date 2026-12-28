@@ -13,6 +13,8 @@ return [
         'confidencialidad' => 'Gizlilik sözleşmesi',
         'solicitud-documentacion' => 'Belge talebi',
         'acta-entrega' => 'Teslim tutanağı',
+        'nota-carencias' => 'Eksiklik notu',
+        'informe-revision' => 'Bağımsız inceleme raporu',
     ],
     'firma' => 'imza işareti',
     'aviso_borrador' => 'TASLAK · PROFESYONEL İNCELEME BEKLİYOR',
@@ -45,6 +47,12 @@ return [
         'porcentaje' => 'Hizmet ücretinin :porcentaje oranı',
         'importe' => 'Hizmet ücretinin :importe tutarı',
         'fijo' => 'Kararlaştırılan tutar',
+    ],
+    'hallazgo' => [
+        'impacto' => 'Tahmini etki: :importe',
+        'recomendacion' => 'Öneri: :texto',
+        'resuelto' => 'Çözüldü',
+        'otro_documento' => 'Başka bir belge (:categoria)',
     ],
     'datos' => [
         'cliente_nombre' => 'müşterinin adı',
