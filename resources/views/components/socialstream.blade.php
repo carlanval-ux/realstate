@@ -1,5 +1,5 @@
 <div class="cs-social">
-    @if(! empty(\JoelButcher\Socialstream\Socialstream::providers()) || config('services.telegram.bot_username'))
+    @if(! config('app.staff_only') && (! empty(\JoelButcher\Socialstream\Socialstream::providers()) || config('services.telegram.bot_username')))
         <div class="cs-social__divider">
             <span>{{ config('socialstream.prompt', 'Or Login Via') }}</span>
         </div>
