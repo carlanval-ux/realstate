@@ -68,13 +68,13 @@ Priorities: **P0** blocks the product, **P1** blocks some users or breaks AA on 
 
 **UX-08. Contact errors are not connected to their fields.** After an empty submission the three messages appear as plain text in the body colour. No field gets `aria-invalid` or `aria-describedby`, and focus is lost (WCAG 1.3.1, 3.3.1). The page also nests two `main` elements. Correction: the first version of this report said nothing was announced, but the messages already had `role="alert"`. **Fixed** in the public pages change: errors are linked to their fields, focus moves to the first invalid field, and there is one `main`.
 
-**UX-09. Raw translation keys in the panel.** `filament.media_document.fields.photo`, `filament.property.fields.property_type` and `filament.property.actions.withdraw` appear in the list. The second is also a required label in the form, and its error reads "The filament.property.fields.property_type field is required." One navigation group stays in Russian ("Недвижимость") with the interface in English.
+**UX-09. Raw translation keys in the panel.** `filament.media_document.fields.photo`, `filament.property.fields.property_type` and `filament.property.actions.withdraw` appear in the list. The second is also a required label in the form, and its error reads "The filament.property.fields.property_type field is required." One navigation group stays in Russian ("Недвижимость") with the interface in English. **Fixed** in the admin panel change, together with one more unresolved key, `filament.news_article.fields.created_at`. The four languages that have panel texts (English, Russian, Tajik and Uzbek) resolve every key the modules ask for; German, Spanish, French, Italian and Portuguese still show the panel texts in English.
 
-**UX-10. The admin table is far wider than any screen.** It has 23 columns and is 3,869 px wide in a 1,056 px container at 1440 px (358 px at 390 px). On a phone only the selection box and an empty photo column fit. No column stays fixed when scrolling. Seven columns were empty for all nine seeded rows. The scroll stays inside the table, so the page itself does not overflow.
+**UX-10. The admin table is far wider than any screen.** It has 23 columns and is 3,869 px wide in a 1,056 px container at 1440 px (358 px at 390 px). On a phone only the selection box and an empty photo column fit. No column stays fixed when scrolling. Seven columns were empty for all nine seeded rows. The scroll stays inside the table, so the page itself does not overflow. **Fixed** in the admin panel change: 8 of the 22 data columns show by default, the title comes first and the other 14 are in the column manager. The table is 1,056 px wide at 1440 px. Below 640 px each property is a card with labelled values, 294 px wide at 320 px. At 1440 px with 200 % text it still scrolls inside its container (2,065 px, before 7,748 px).
 
 ![Admin property list, 1440 px](images/admin-properties-1440.png)
 
-**UX-11. Keyboard users cross 308 stops in the admin list.** Cells are separate links: 32 stops per row, 65 of them empty links with no accessible name (WCAG 2.4.4, 4.1.2).
+**UX-11. Keyboard users cross 308 stops in the admin list.** Cells are separate links: 32 stops per row, 65 of them empty links with no accessible name (WCAG 2.4.4, 4.1.2). **Fixed** in the admin panel change: four stops per row (selection, title, "Edit" and a menu with the other actions) and no empty links. Measured again with one method, the page goes from 378 to 116 stops, and the table rows from 288 to 36.
 
 **UX-12. Focus is hard to see in the panel.** Contrast of the focus change against its surroundings; the target is 3:1 (WCAG 1.4.11):
 
@@ -84,9 +84,9 @@ Priorities: **P0** blocks the product, **P1** blocks some users or breaks AA on 
 | Form tabs | 1.04 (background only) | 1.14 |
 | Primary button ring | 1.45 | 3.50 |
 
-Text fields do have a clear 2 px ring.
+Text fields do have a clear 2 px ring. **Fixed** in the admin panel change: these elements get a 2 px neutral outline, at least 18:1 in light and 15:1 in dark.
 
-**UX-13. The admin form breaks on phones at 200 % text.** At 320 px, fields shrink to about 65 px and the placeholder "Select an option" stacks one letter per line; the page grows from 1,254 to 5,218 px. At 390 px it reaches 3,682 px. The untranslated label is also cut off (WCAG 1.4.4).
+**UX-13. The admin form breaks on phones at 200 % text.** At 320 px, fields shrink to about 65 px and the placeholder "Select an option" stacks one letter per line; the page grows from 1,254 to 5,218 px. At 390 px it reaches 3,682 px. The untranslated label is also cut off (WCAG 1.4.4). **Fixed** in the admin panel change: fields measure 243 px at 320 px and 296 px at 390 px, both with 200 % text, and the page is 2,885 and 2,744 px high. Outside this finding, at 320 px and 200 % text the account button leaves the top bar and the "select all" box of the list needs a sideways scroll.
 
 [Admin form at 390 px and 200 % text](images/admin-create-390-text-200.png)
 
@@ -102,7 +102,7 @@ Text fields do have a clear 2 px ring.
 
 **UX-17. Dark mode is partial.** Listing and property page stay light. On contact, the skip link measures 3.24 against its background (needs 4.5). **Contact fixed**; the listing and property page still stay light.
 
-**UX-18. The last form tab is cut off at 1440 px.** "Regional Features" ends at 1,481 px, with no visual hint that the tab bar scrolls. The form spreads about 50 fields over eight tabs.
+**UX-18. The last form tab is cut off at 1440 px.** "Regional Features" ends at 1,481 px, with no visual hint that the tab bar scrolls. The form spreads about 50 fields over eight tabs. **Fixed** in the admin panel change: tabs that do not fit move to a menu at the end of the bar, or to a single menu on phones.
 
 ### P3
 
