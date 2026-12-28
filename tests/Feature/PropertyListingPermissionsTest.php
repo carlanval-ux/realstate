@@ -16,8 +16,6 @@ use Liberu\RealEstate\PropertiesLivewire\Components\PropertyList;
 use Liberu\RealEstate\Viewings\Models\Viewing;
 use Liberu\RealEstate\ViewingsLivewire\Components\ViewingBooking;
 use Livewire\Livewire;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 
 /** Creates a member of the team; the permissions are granted in $grantTeam. */
 function listingMember(Team $team, array $permissions = [], ?Team $grantTeam = null): User
@@ -26,15 +24,7 @@ function listingMember(Team $team, array $permissions = [], ?Team $grantTeam = n
     $user->forceFill(['current_team_id' => $team->getKey()])->save();
     $team->users()->syncWithoutDetaching([$user->getKey()]);
 
-    setPermissionsTeamId(($grantTeam ?? $team)->getKey());
-    $role = Role::create(['name' => 'listing-role-'.$user->getKey(), 'guard_name' => 'web', 'team_id' => ($grantTeam ?? $team)->getKey()]);
-    foreach ($permissions as $permission) {
-        $role->givePermissionTo(Permission::findOrCreate($permission, 'web'));
-    }
-    $user->assignRole($role);
-    setPermissionsTeamId(null); // Public requests start without a permission team.
-
-    return $user->fresh();
+    return grantTeamPermissions($user, $permissions, ($grantTeam ?? $team)->getKey());
 }
 
 function listingProperty(Team $team, PropertyStatus $status = PropertyStatus::Draft): Property

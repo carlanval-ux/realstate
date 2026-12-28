@@ -138,7 +138,7 @@
         </div>
     </div>
 
-    @php($canUpdate = $properties->isNotEmpty() && Gate::allows('update-listed-property', $properties->first()))
+    @php($canUpdate = $properties->isNotEmpty() && Gate::allows('team-policy', ['update', $properties->first()]))
     <ul aria-live="polite" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         @forelse ($properties as $property)
             <li wire:key="property-{{ $property->getKey() }}" class="flex flex-col gap-2 rounded-lg border border-gray-200 p-4">

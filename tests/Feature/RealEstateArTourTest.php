@@ -18,7 +18,7 @@ it('exposes public AR configuration only when enabled with a model', function ()
 });
 
 it('keeps AR mutations team scoped and requires a model', function (): void {
-    $user = User::factory()->create(['current_team_id' => 31]);
+    $user = grantTeamPermissions(User::factory()->create(['current_team_id' => 31]), ['Update:Property'], 31);
     $property = Property::query()->create(['team_id' => 31, 'created_by' => $user->getKey(), 'address' => '2 Model Way', 'property_type' => 'house', 'status' => 'available']);
     $this->actingAs($user, 'sanctum')->postJson('/api/v1/real-estate/properties/'.$property->getKey().'/ar-tour/enable')->assertUnprocessable()->assertJsonValidationErrors(['ar_tour_enabled']);
 

@@ -49,7 +49,7 @@ it('clamps external walkability scores and preserves descriptions', function ():
 
 it('refreshes and persists walkability scores through the team-scoped API', function (): void {
     config(['services.walkscore.api_key' => null]);
-    $user = User::factory()->create(['current_team_id' => 10]);
+    $user = grantTeamPermissions(User::factory()->create(['current_team_id' => 10]), ['Update:Property'], 10);
     $property = app(CreateProperty::class)->handle(10, $user->getKey(), [
         'address' => '123 Main Street',
         'latitude' => 51.5074,
@@ -66,7 +66,7 @@ it('refreshes and persists walkability scores through the team-scoped API', func
 });
 
 it('rejects walkability refresh without coordinates', function (): void {
-    $user = User::factory()->create(['current_team_id' => 10]);
+    $user = grantTeamPermissions(User::factory()->create(['current_team_id' => 10]), ['Update:Property'], 10);
     $property = app(CreateProperty::class)->handle(10, $user->getKey(), ['address' => 'No Coordinates']);
 
     $this->actingAs($user, 'sanctum')
