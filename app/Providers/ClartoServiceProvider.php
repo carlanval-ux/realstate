@@ -88,11 +88,11 @@ final class ClartoServiceProvider extends ServiceProvider
             ? $addPrefactura($this->app->make(\Filament\PanelRegistry::class))
             : $this->app->resolving(\Filament\PanelRegistry::class, $addPrefactura);
 
-        // Login recognisable by password managers (App\Filament\Pages\Auth\ClartoLogin) on the staff panels.
+        // CLARTO's login (App\Filament\Pages\Auth\ClartoLogin: password managers, two-factor authentication) on the staff panels.
         $passwordManagerLogin = function (\Filament\PanelRegistry $registry): void {
             foreach ($registry->all() as $panel) {
                 if (in_array($panel->getId(), ['admin', 'app'], true) && $panel->hasLogin()) {
-                    $panel->login(\App\Filament\Pages\Auth\ClartoLogin::class);
+                    $panel->login(\App\Filament\Pages\Auth\ClartoLogin::class)->multiFactorAuthentication(\App\Auth\AccountTwoFactor::make());
                 }
             }
         };
