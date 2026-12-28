@@ -56,8 +56,8 @@ use Livewire\Component;
 use Livewire\Livewire;
 
 /**
- * Applies the module policies to the public pages and the API, whose module
- * code only checks the team. The panels keep their own checks.
+ * Applies the module policies to the public pages and the API from the host,
+ * because modules/ is overwritten by Composer. The panels keep their own checks.
  */
 class PropertyAuthorizationServiceProvider extends ServiceProvider
 {
