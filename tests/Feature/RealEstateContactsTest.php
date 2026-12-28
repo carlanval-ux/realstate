@@ -49,7 +49,7 @@ it('rejects invalid public enquiry data', function (): void {
 });
 
 it('provides team-scoped contact CRUD through the API', function (): void {
-    $user = User::factory()->create(['current_team_id' => 21]);
+    $user = grantTeamPermissions(User::factory()->create(['current_team_id' => 21]), ['Create:Party', 'Update:Party', 'Delete:Party'], 21);
     $create = $this->actingAs($user, 'sanctum')->postJson('/api/v1/real-estate/contacts', ['first_name' => 'Jordan', 'last_name' => 'Buyer', 'emails' => ['jordan@example.com']]);
     $create->assertCreated()->assertJsonPath('data.first_name', 'Jordan');
     $id = $create->json('data.id');

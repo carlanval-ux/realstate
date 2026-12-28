@@ -20,9 +20,7 @@ function grantTeamPermissions(User $user, array $permissions, int $teamId): User
 {
     setPermissionsTeamId($teamId);
     $role = Role::create(['name' => 'test-role-'.$user->getKey(), 'guard_name' => 'web', 'team_id' => $teamId]);
-    foreach ($permissions as $permission) {
-        $role->givePermissionTo(Permission::findOrCreate($permission, 'web'));
-    }
+    $role->givePermissionTo(array_map(fn (string $permission) => Permission::findOrCreate($permission, 'web'), $permissions));
     $user->assignRole($role);
     setPermissionsTeamId(null);
 
