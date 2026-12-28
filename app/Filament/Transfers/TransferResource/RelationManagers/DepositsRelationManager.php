@@ -16,6 +16,7 @@ use App\Transfers\TransferAccess;
 use App\Transfers\TransferException;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
@@ -60,7 +61,7 @@ final class DepositsRelationManager extends RelationManager
                     ->state(fn (Deposit $record): string => implode(' → ', array_unique(array_filter([$record->quote?->referencia, $record->closing?->referencia]))))->wrap(),
             ])
             ->headerActions([$this->collect(), $this->settle()])
-            ->recordActions([$this->complete(), $this->annul()])
+            ->recordActions([ActionGroup::make([$this->complete(), $this->annul()])])
             ->emptyStateIcon('heroicon-o-banknotes')
             ->emptyStateHeading(__('traspasos_arras.vacio.titulo'))
             ->emptyStateDescription(__('traspasos_arras.vacio.ayuda'));

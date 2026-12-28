@@ -42,7 +42,8 @@
     .tra-scroll { overflow-x: auto; }
     .tra-tabla { width: 100%; border-collapse: collapse; overflow-wrap: normal; }
     .tra-tabla :is(th, td) { text-align: start; padding: .45rem .75rem .45rem 0; border-bottom: 1px solid rgba(128,128,128,.25); vertical-align: top; }
-    .tra-tabla thead th { font-weight: 600; min-width: 8rem; }
+    .tra-tabla thead th { font-weight: 600; }
+    .tra-tabla thead th:not(.n, :has(~ .n)) { min-width: 8rem; }
     .tra-tabla tbody th { font-weight: 500; }
     .tra-tabla .n { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .tra-lista { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
