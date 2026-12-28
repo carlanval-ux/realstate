@@ -13,9 +13,12 @@ return [
         'confidencialidad' => 'Confidentiality agreement',
         'solicitud-documentacion' => 'Request for documents',
         'acta-entrega' => 'Handover record',
+        'nota-carencias' => 'Note of missing items',
+        'informe-revision' => 'Independent review report',
     ],
     'firma' => 'signature mark',
     'aviso_borrador' => 'DRAFT · PENDING PROFESSIONAL REVIEW',
+    'aviso_previa' => 'PREVIEW · NOT HANDED OVER',
     'partes' => ['vendedor' => 'Seller', 'comprador' => 'Buyer'],
     'modalidades' => [
         'A' => 'Full marketing and brokerage',
@@ -45,6 +48,13 @@ return [
         'porcentaje' => ':porcentaje of the service fee',
         'importe' => ':importe of the service fee',
         'fijo' => 'Agreed amount',
+    ],
+    'hallazgo' => [
+        'ninguno' => 'No risk has been found in what was reviewed.',
+        'impacto' => 'Estimated impact: :importe',
+        'recomendacion' => 'Recommendation: :texto',
+        'resuelto' => 'Already resolved',
+        'otro_documento' => 'Another document (:categoria)',
     ],
     'datos' => [
         'cliente_nombre' => 'client name',

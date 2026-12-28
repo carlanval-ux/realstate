@@ -842,7 +842,7 @@ campaign, first message and person, to see what works best. Test contacts do not
 <!-- módulo: traspasos -->
 
 Here you handle the transfer of a business from start to finish: its file, who takes part, which documents are missing, the price, our fees,
-the signatures and the deposit. It is in **Sales and lettings → Business transfers**, with three screens at the top:
+the signatures, the deposit, the billing and the independent review. It is in **Sales and lettings → Business transfers**, with three screens at the top:
 
 * **Quotes**: the fee calculator and the quotes.
 * **Transfers in progress**: the file of each business.
@@ -861,7 +861,7 @@ If you read «It cannot be calculated yet», there is no fee schedule in force. 
 4. In the **Quotes** tab, click **Calculate fees**, save and click **Generate quote**.
 5. Collect the signatures. Once everything is signed, the quote becomes **Accepted**.
 6. Note the **Recommended price** when you have the valuation, and recalculate the fees if the file offers it.
-7. If a deposit is collected, a manager records it in **Deposits**.
+7. If a deposit is collected, a manager records it in **Deposits**. Any other payment goes in **Billing**.
 8. At closing, note the **Final price**, recalculate if needed and set the status to **Closed**.
 
 Do you only want to give an idea of the fees? You do not need a file: use the calculator. You can create the file later.
@@ -901,6 +901,9 @@ afterwards.
 
 Without this check the quote is not generated. If there is a conflict, the two services cannot be offered together. If you later change the
 service, who orders the review or the people, you will have to check it again.
+
+The same goes if they are in **two quotes** of the same transfer: you are asked when you generate the second one or, if both were already accepted, when you open
+the review.
 
 ### Who pays the fees of the transfer
 
@@ -1217,6 +1220,8 @@ new version of the fees does not extend it.
 **The fixed fee** is the part of the fees that does not depend on the price. It comes from the accepted quote: you do not enter it. If more was
 collected than the fixed fee with its VAT, the rest is given back. If less, it is left to be collected. It is not charged twice or added to the full fees.
 
+It counts all that has been collected for the service, also what is written down in the **Billing** tab, less what has already been given back.
+
 Before recording you see what was collected, what is kept and what is given back or missing. Check it: it cannot be changed afterwards. The tax
 advisers confirm the VAT on what is kept.
 
@@ -1226,6 +1231,69 @@ advisers confirm the VAT on what is kept.
 it had. Then record what is right.
 
 **If the fees change after collecting**, the tab shows you the difference. What was collected is not touched.
+
+### Billing of the transfer: what is invoiced and what is missing
+
+Managers and administration see the **Billing** tab. It gathers what was agreed, invoiced and collected, deposits included. **It is a record: it does
+not charge, pay or invoice anything.**
+
+At the top, for the service and for the independent review, and by who pays:
+
+| What | What it means |
+|---|---|
+| **Agreed** | The fees of the accepted quote, or the fixed fee if that is what is owed |
+| **Marked to be billed** | The milestones already reached |
+| **Invoiced** | What already has an invoice in the service notes |
+| **Collected** | What has come in, less what was given back |
+| **Still to collect** | What is already owed and has not come in |
+| **To give back** | What was collected in excess |
+
+**When a milestone of the quote is reached:**
+
+1. Click **Mark to be billed** and enter the day. The amount is worked out for you.
+2. Administration clicks **Prepare service note**. It is created as a draft, for the person in the transfer who pays.
+3. Check it and send it from the service notes, like any other. The invoice number will show here.
+
+**When money comes in or goes out**, click **Write down a payment** or **Write down a refund**. Not the deposit: it is already counted from its own tab.
+
+**If there are two engagements in the same file**, each one has its own account, with the reference of its quote. The money of one does not pay the other: check
+which one you are writing it in.
+
+**If the operation falls through and everything is given back**, check whether any milestones are still marked. They count as owed until you annul them, and the
+screen warns you.
+
+**If the fees change**, the next milestone takes in the difference. If all of them were already marked, an **Adjustment for a change in the fees** appears. If
+it is in the client's favour it has no service note: the tax advisers deal with it. If too much was collected, for example a deposit larger than the final fees,
+you see it in **To give back** until you write down the refund.
+
+**The independent review is owed for the work done**, even if the transfer does not go ahead.
+
+**Made a mistake?** **Annul charge** or **Annul entry**, with the reason. If its service note is a draft, delete the note first. If it has already been sent to
+be invoiced, it is not annulled here: talk to the tax advisers.
+
+### Independent review: findings and report
+
+Managers and administration see the **Review** tab. Whoever handles the transfer does not see the findings. You need an accepted quote that includes the
+review.
+
+1. Click **Open review** and choose who does it and the deadline. Its scope comes from the quote.
+2. Click **Add finding** for each thing you find: the area, what it is, the risk (**Critical**, **High**, **Moderate**, **Low** or **Not verified**), what it
+   could cost and what you recommend.
+3. Click **Hand over note of missing items**. It has the documents that are missing and what was found so far.
+4. When you finish, click **Write conclusions** and then **Hand over report**.
+
+Handing over keeps the PDF as it is; **it is not sent to anybody**. Download it and get it to whoever contracted the review, and only to that side. You can
+check it first with **Preview**, which says that it is one: do not hand it over.
+
+**Do not write the name or details of the other side** in a finding or in the conclusions: they appear in the document. The fields that do not appear say so.
+
+**If a finding was not one**, click **Dismiss** and say why. It is not deleted, but it stops counting and does not appear in the documents. If it has been sorted
+out, set it to **Resolved**: it appears in the documents but does not add to the total impact.
+
+**If somebody else now contracts the review**, the open one cannot go on: call it off and open another. If you had already handed over the report, it is kept and
+you open another one for the new client.
+
+**To correct a report already handed over**, click **Reopen review**, change what is needed and hand over another version. The former one is kept.
 
 ### Business transfers: what each role sees and does
 
@@ -1241,6 +1309,9 @@ it had. Then record what is right.
 | Send to be signed, cancel and file what is signed on paper | No | Yes | Yes |
 | Download the signed documents | Their own | Yes | Yes |
 | Record deposits | View only | Yes | Yes |
+| Billing: mark milestones and write down payments or refunds | No | Yes | Yes |
+| Prepare the service note of a milestone | No | No | Yes |
+| Independent review: findings and reports | No | Yes | Yes |
 | See the fee schedules and the formula | No | Yes | Yes |
 | Change and approve fee schedules, activate templates | No | No | Yes |
 
@@ -1265,7 +1336,8 @@ used is the one with the latest date that has already come; if two share it, the
 right. Quotes already generated do not change.
 
 **Activating the templates.** They are in **Documents → Forms**, with a key that starts with `traspaso-`. **They are only activated after the
-professional review**, one by one, including those for confidentiality, the request for documents and the handover record.
+professional review**, one by one, including those for confidentiality, the request for documents, the handover record,
+the note of missing items and the review report.
 
 1. Have a professional review them. Until then, the documents carry the draft notice and can be neither sent to be signed nor filed as signed.
 2. Open each one, set **Status** to **Active** and save.

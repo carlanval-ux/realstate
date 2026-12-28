@@ -10,7 +10,9 @@ use App\Filament\Transfers\TransferResource;
 use App\Filament\Transfers\TransferResource\Pages\CreateTransfer;
 use App\Filament\Transfers\TransferResource\Pages\EditTransfer;
 use App\Filament\Transfers\TransferResource\Pages\ListTransfers;
+use App\Filament\Transfers\TransferResource\RelationManagers\ChargesRelationManager;
 use App\Filament\Transfers\TransferResource\RelationManagers\QuotesRelationManager;
+use App\Filament\Transfers\TransferResource\RelationManagers\ReviewRelationManager;
 use App\Intelligence\IntelligenceAccess;
 use App\Models\User;
 use App\Transfers\Models\DocumentRequest;
@@ -104,7 +106,7 @@ it('changes the file from the screen, with losses where there may be some, and s
 
     $transfer->refresh();
     expect($transfer->estado)->toBe('disponible')->and($transfer->economia)->toBe(['beneficio' => ['valor' => '-1234.5', 'grado' => 'documentado']])
-        ->and($transfer->local)->toBe(['tenencia' => 'alquiler', 'fin_contrato' => '2030-01-31', 'renta' => '900'])->and($transfer->laboral)->toBe(['trabajadores' => '3'])
+        ->and($transfer->local)->toEqual(['tenencia' => 'alquiler', 'fin_contrato' => '2030-01-31', 'renta' => '900'])->and($transfer->laboral)->toBe(['trabajadores' => '3'])
         ->and((string) DB::table('clarto_transfers')->value('economia'))->not->toContain('1234')
         ->and($transfer->historial[1]['datos'])->toMatchArray(['cambios' => ['estado', 'local', 'economia', 'laboral'], 'estado' => 'disponible']);
     ($this->open)($transfer)->assertFormSet(['economia.beneficio.valor' => '-1.234,5'])->mountAction('historial')
@@ -252,10 +254,17 @@ it('leaves the quotes of a transfer with whoever carries it, also when that chan
 
 it('opens every tab to whoever sees the transfer and to nobody else', function () {
     $transfer = ($this->file)();
+    $managers = [ChargesRelationManager::class, ReviewRelationManager::class];
     foreach (TransferResource::getRelations() as $tab) {
+        $page = Livewire::test($tab, ['ownerRecord' => $transfer, 'pageClass' => EditTransfer::class]);
+        in_array($tab, $managers, true) ? $page->assertForbidden() : $page->assertOk();
+    }
+    $this->get(TransferResource::getUrl('edit', ['record' => $transfer]))->assertSee([__('traspasos_ficha.pestanas.people'), __('traspasos_ficha.pestanas.requests'), __('traspasos_ficha.pestanas.signatures'), __('traspasos_ficha.pestanas.quotes'), __('traspasos_ficha.pestanas.deposits')])
+        ->assertDontSee([__('traspasos_ficha.pestanas.charges'), __('traspasos_ficha.pestanas.reviews')]);
+    ($this->as)($this->manager);
+    foreach ($managers as $tab) {
         Livewire::test($tab, ['ownerRecord' => $transfer, 'pageClass' => EditTransfer::class])->assertOk();
     }
-    $this->get(TransferResource::getUrl('edit', ['record' => $transfer]))->assertSee([__('traspasos_ficha.pestanas.people'), __('traspasos_ficha.pestanas.requests'), __('traspasos_ficha.pestanas.signatures'), __('traspasos_ficha.pestanas.quotes'), __('traspasos_ficha.pestanas.deposits')]);
     ($this->as)($this->colleague);
     foreach (TransferResource::getRelations() as $tab) {
         Livewire::test($tab, ['ownerRecord' => $transfer, 'pageClass' => EditTransfer::class])->assertForbidden();

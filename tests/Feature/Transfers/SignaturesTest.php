@@ -131,7 +131,7 @@ it('sends every kind of paper a payer signs, to them and to the company', functi
     $shared = SharedQuote::make(($this->quote)());
     $shared->payers->each(fn (Payer $payer) => $payer->update(['cliente' => ($this->client)($payer->cliente['nombre'])]));
     $cases = ['encargo-vendedor' => $plain, 'encargo-comprador' => $buyer, 'anexo-revision' => $review, 'modificacion' => $change, 'anexo-reparto' => $shared];
-    expect(array_keys($cases))->toEqualCanonicalizing(array_values(array_diff(Documents::TYPES, Documents::PERSONAL, ['presupuesto'])));
+    expect(array_keys($cases))->toEqualCanonicalizing(array_values(array_diff(Documents::TYPES, Documents::PERSONAL, Documents::UNSIGNED)));
 
     foreach ($cases as $tipo => $quote) {
         $signature = Signatures::send($tipo, $quote->payers->first(), $this->manager);

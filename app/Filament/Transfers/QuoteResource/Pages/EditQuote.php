@@ -109,11 +109,8 @@ final class EditQuote extends EditRecord
                 ->visible(fn (): bool => $this->quote()->editable() && QuoteForm::lacksPermission($this->quote()->resultado) && ! in_array($this->approval(), ['pendiente', 'aprobada'], true)),
             $this->step('conflicto', 'heroicon-m-scale', fn (array $data): Quote => Quotes::checkConflict($this->quote(), self::person(), (bool) $data['sin_conflicto'], (string) $data['nota']))
                 ->modalDescription(__('traspasos.ayudas.conflicto'))
-                ->schema([
-                    ToggleButtons::make('sin_conflicto')->label(__('traspasos.campos.sin_conflicto'))->boolean(__('traspasos.campos.si_sin_conflicto'), __('traspasos.campos.no_sin_conflicto'))->inline()->required(),
-                    Textarea::make('nota')->label(__('traspasos.campos.conflicto_nota'))->rows(3)->maxLength(1000)->required(),
-                ])
-                ->visible(fn (): bool => $this->quote()->editable() && $this->has('servicio') && $this->has('revision')),
+                ->schema(QuoteForm::conflict())
+                ->visible(fn (): bool => $this->quote()->editable() && Quotes::bothServices($this->quote())),
             TransferResource::repriceAction(fn (): ?Transfer => $this->quote()->transfer, fn () => $this->keep())->visible(fn (): bool => TransferResource::repriced($this->quote())),
             ActionGroup::make([
                 QuoteResource::duplicateAction(fn () => $this->keep()),

@@ -18,6 +18,9 @@
                 <div class="tra-suma"><dt>{{ __('traspasos_arras.cuentas.pendiente') }}</dt><dd>{{ Figures::euros($cuentas['pendiente']) }}</dd></div>
             @endif
         </dl>
+        @if ($hitos)
+            <p class="tra-aviso tra-aviso--ojo">{{ __('traspasos_arras.avisos.hitos_marcados') }}</p>
+        @endif
         <p class="tra-soft">{{ __('traspasos_arras.ayudas.estado', ['estado' => __('traspasos_ficha.estados.'.$estado)]) }}</p>
     @endif
 </div>

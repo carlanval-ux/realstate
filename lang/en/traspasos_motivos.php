@@ -58,6 +58,7 @@ return [
     'ficha_sin_nombre' => 'Write the name of the business.',
     'ficha_dato_no_valido' => '“:valor” is not valid. Figures are written as 12.345,67.',
     'ficha_ha_cambiado' => 'Somebody has changed this file while you had it open. Reload the page to see how it is now.',
+    'ocupado' => 'Something else was being saved at that very moment, or it was pressed twice. See whether it is already done and, if not, try again.',
     'inmueble_no_valido' => 'That property is not one of your company’s.',
     'responsable_no_valido' => 'Choose somebody from your team.',
     'ya_vinculado' => 'This quote already belongs to a transfer.',
@@ -70,7 +71,7 @@ return [
     'sin_aprobacion_necesaria' => 'This quote does not need approval.',
     'aprobacion_ya_pedida' => 'The approval has already been requested or granted.',
     'aprobacion_no_pendiente' => 'There is no approval waiting for an answer.',
-    'falta_conflicto' => 'It has both the transfer and an independent review: check first that there is no conflict of interest.',
+    'falta_conflicto' => 'We handle the transfer and also the independent review: check first that there is no conflict of interest.',
     'hay_conflicto' => 'There is a conflict of interest: the transfer cannot be offered together with the independent review.',
 
     'no_paga' => 'This payer has nothing to pay.',

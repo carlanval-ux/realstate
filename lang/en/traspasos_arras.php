@@ -5,6 +5,7 @@ declare(strict_types=1);
 /* «Traspasos»: las arras, la exclusiva y el importe fijo (App\Transfers\Deposits). */
 return [
     'avisos' => [
+        'hitos_marcados' => 'In “Billing” there are milestones already marked for this engagement. If they are not owed, annul them there afterwards.',
         'solo_registro' => 'This is only a record of what has happened: nothing is charged, paid or invoiced here.',
         'iva' => 'The tax adviser confirms the VAT on whatever is kept.',
         'revision' => 'The independent review is charged separately: it is not part of these amounts.',
@@ -112,7 +113,8 @@ return [
         'cerrado' => 'The transfer is closed, so the full fees are owed and not the fixed one. If it was not closed with us, change its state in the file first.',
         'fuera_de_plazo' => 'That only counts during the exclusivity, from :desde to :hasta. That day is outside it, so the fixed fee is not owed and nothing is recorded.',
         'importe_no_valido' => 'Write an amount above zero, such as 1.234,56.',
-        'importe_mayor' => 'You cannot write down more than the fees of the service, with their VAT, of the accepted quote.',
+        'importe_mayor' => 'You cannot write down more than the fees of the service, with their VAT, of the accepted quote, less what is already in “Billing”: :importe at most.',
+        'devolucion_posterior' => 'Part of that money is already written down as given back in “Billing”. Annul the refund first.',
         'fecha_no_valida' => 'That date is not valid.',
         'fecha_futura' => 'That day has not come yet.',
         'antes_del_presupuesto' => 'The quote did not exist yet that day.',

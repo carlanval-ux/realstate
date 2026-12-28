@@ -8,6 +8,7 @@ use App\Filament\Transfers\InTransfers;
 use App\Filament\Transfers\TransferForm;
 use App\Filament\Transfers\TransferResource;
 use App\Transfers\Models\Transfer;
+use App\Transfers\TransferAccess;
 use App\Transfers\Transfers;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\EditRecord;
@@ -72,9 +73,21 @@ final class EditTransfer extends EditRecord
         return [
             TransferResource::repriceAction(fn (): Transfer => $this->transfer(), fn () => $this->save(shouldRedirect: false, shouldSendSavedNotification: false)),
             Action::make('historial')->label(__('traspasos.acciones.historial'))->icon('heroicon-m-clock')->color('gray')->modalSubmitAction(false)->modalCancelActionLabel(__('traspasos.acciones.cerrar'))
-                ->modalContent(fn (): View => view('traspasos::historial', ['lineas' => $this->transfer()->historial,
-                    'textos' => ['traspasos_ficha', 'traspasos_participantes', 'traspasos_documentacion', 'traspasos_firma', 'traspasos_arras']])),
+                ->modalContent(fn (): View => view('traspasos::historial', ['lineas' => $this->history(),
+                    'textos' => ['traspasos_ficha', 'traspasos_participantes', 'traspasos_documentacion', 'traspasos_firma', 'traspasos_arras', 'traspasos_cobros', 'traspasos_revision']])),
         ];
+    }
+
+    /**
+     * What has been done to it. Of what is billed and collected, whoever may not see it reads that it happened and nothing else.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function history(): array
+    {
+        $all = self::may(TransferAccess::BILLING);
+
+        return array_map(fn (array $line): array => $all || ! str_starts_with($line['que'], 'cobro_') ? $line : [...$line, 'datos' => []], $this->transfer()->historial ?? []);
     }
 
     private function transfer(): Transfer

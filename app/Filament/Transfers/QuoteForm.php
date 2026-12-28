@@ -101,6 +101,15 @@ final class QuoteForm
         ];
     }
 
+    /** @return list<Component> what is asked to say that there is no conflict of interest */
+    public static function conflict(): array
+    {
+        return [
+            ToggleButtons::make('sin_conflicto')->label(__('traspasos.campos.sin_conflicto'))->boolean(__('traspasos.campos.si_sin_conflicto'), __('traspasos.campos.no_sin_conflicto'))->inline()->required(),
+            Textarea::make('nota')->label(__('traspasos.campos.conflicto_nota'))->rows(3)->maxLength(1000)->required(),
+        ];
+    }
+
     public static function reason(): Textarea
     {
         return Textarea::make('motivo')->label(__('traspasos.campos.motivo'))->helperText(__('traspasos.ayudas.motivo'))->rows(2)->maxLength(1000)->required();

@@ -835,8 +835,8 @@ mesaja ve kişiye göre karşılaştırır. Deneme kişileri sayılmaz.
 ## İşletme devirleri
 <!-- módulo: traspasos -->
 
-Burada bir işletmenin devrini baştan sona yürütürsünüz: dosyası, kimlerin katıldığı, hangi belgelerin eksik olduğu, fiyat, ücretimiz, imzalar ve
-kapora. Yeri: **Satış ve kiralama → İşletme devirleri**. Üstte üç ekran vardır:
+Burada bir işletmenin devrini baştan sona yürütürsünüz: dosyası, kimlerin katıldığı, hangi belgelerin eksik olduğu, fiyat, ücretimiz, imzalar,
+kapora, tahsilat ve bağımsız inceleme. Yeri: **Satış ve kiralama → İşletme devirleri**. Üstte üç ekran vardır:
 
 * **Teklifler**: ücret hesaplayıcı ve teklifler.
 * **Devir işlemleri**: her işletmenin dosyası.
@@ -855,7 +855,7 @@ koşullarını alır.
 4. **Teklifler** sekmesinde **Ücreti hesapla** düğmesine basın, kaydedin ve **Teklif oluştur** düğmesine basın.
 5. İmzaları toplayın. Her şey imzalanınca teklif **Kabul edildi** olur.
 6. Değerleme hazır olunca **Önerilen fiyat** alanını doldurun; dosya önerirse ücreti yeniden hesaplayın.
-7. Kapora alınırsa bir sorumlu bunu **Kaporalar** sekmesine kaydeder.
+7. Kapora alınırsa bir sorumlu bunu **Kaporalar** sekmesine kaydeder. Diğer tahsilatlar **Tahsilat** sekmesine yazılır.
 8. Kapanışta **Kesin fiyat** alanını doldurun, gerekirse yeniden hesaplayın ve durumu **Tamamlandı** yapın.
 
 Yalnızca yaklaşık bir ücret mi söylemek istiyorsunuz? Dosya gerekmez: hesaplayıcıyı kullanın. Dosyayı sonra oluşturabilirsiniz.
@@ -893,6 +893,8 @@ Hiçbir müşterinin bilgisine ihtiyacınız yoktur. **Simülasyonu kaydet** dü
 
 Bu kontrol olmadan teklif oluşturulmaz. Çatışma varsa iki hizmet birlikte sunulamaz. Sonra hizmeti, incelemeyi isteyeni veya kişileri
 değiştirirseniz yeniden kontrol etmeniz gerekir.
+
+Aynı devrin **iki ayrı teklifinde** olduklarında da öyledir: ikincisini oluştururken ya da ikisi de zaten kabul edilmişse incelemeyi açarken sorulur.
 
 ### Devir ücretini kim öder
 
@@ -1198,6 +1200,8 @@ hizmet sözleşmesinin imzalandığı günden, kayıtlı imza yoksa teklifin kab
 **Sabit ücret**, ücretin fiyata bağlı olmayan kısmıdır. Kabul edilmiş tekliften gelir: siz yazmazsınız. Alınan tutar KDV dahil sabit ücretten fazlaysa
 kalanı iade edilir. Azsa kalanı tahsil edilmeyi bekler. İki kez alınmaz ve tam ücrete eklenmez.
 
+Hizmet için alınan her şey hesaba katılır: **Tahsilat** sekmesine yazılanlar da, iade edilmiş olanlar düşülerek.
+
 Kaydetmeden önce alınanı, alıkonulanı ve iade edilecek veya eksik olanı görürsünüz. Kontrol edin: sonra değiştirilemez. Alıkonulan tutarın KDV'sini mali
 müşavirlik doğrular.
 
@@ -1207,6 +1211,65 @@ müşavirlik doğrular.
 Sonra doğrusunu kaydedin.
 
 **Ücret tahsilattan sonra değişirse** sekme farkı gösterir. Alınan tutara dokunulmaz.
+
+### Devrin tahsilatı: ne faturalanır, ne eksik
+
+**Tahsilat** sekmesini sorumlular ve yönetim görür. Anlaşılanı, faturalananı ve kaporalar dahil tahsil edileni bir araya getirir. **Yalnızca kayıttır:
+hiçbir şey tahsil etmez, ödemez ve faturalamaz.**
+
+Üstte, hizmet ve bağımsız inceleme için, kimin ödediğine göre:
+
+| Ne | Anlamı |
+|---|---|
+| **Anlaşılan** | Kabul edilmiş teklifin ücreti veya borçlanılan sabit ücret |
+| **Faturalanacak olarak işaretlenen** | Ulaşılmış aşamalar |
+| **Faturalanan** | Hizmet irsaliyelerinde faturası olan |
+| **Tahsil edilen** | Gelen para, iade edilen düşülerek |
+| **Tahsil edilecek kalan** | Artık borç olan ve gelmemiş olan |
+| **İade edilecek** | Fazla tahsil edilen |
+
+**Teklifin bir aşamasına ulaşılınca:**
+
+1. **Faturalanacak olarak işaretle** düğmesine basın ve günü yazın. Tutar kendiliğinden çıkar.
+2. Yönetim **İrsaliye hazırla** düğmesine basar. Ödeyen katılımcı adına taslak olarak oluşur.
+3. Kontrol edin ve diğerleri gibi **Hizmet irsaliyeleri** ekranından gönderin. Fatura numarası burada görünür.
+
+**Para girince veya çıkınca** **Tahsilatı not al** veya **İadeyi not al** düğmesine basın. Kaporayı yazmayın: kendi sekmesinden zaten sayılır.
+
+**Aynı dosyada iki sözleşme varsa** her birinin, teklif numarasıyla, kendi hesabı vardır. Birinin parası diğerini ödemez: hangisine yazdığınıza bakın.
+
+**İşlem bozulur ve her şey iade edilirse** işaretli aşama kalıp kalmadığına bakın. İptal edene kadar borç sayılırlar; ekran sizi uyarır.
+
+**Ücret değişirse** farkı sonraki aşama alır. Hepsi işaretlenmişse **Ücret değişikliği düzeltmesi** çıkar. Müşterinin lehineyse irsaliyesi olmaz: mali
+müşavirlik çözer. Fazla tahsil edilmişse, örneğin kapora son ücretten yüksekse, iadeyi yazana kadar **İade edilecek** satırında görürsünüz.
+
+**Bağımsız inceleme yapılan iş için borçlanılır**, devir gerçekleşmese bile.
+
+**Yanlış mı yaptınız?** Nedeniyle birlikte **Kalemi iptal et** veya **Notu iptal et**. İrsaliyesi taslaksa önce irsaliyeyi silin. Faturalanmaya
+gönderildiyse burada iptal edilmez: mali müşavirlikle konuşun.
+
+### Bağımsız inceleme: bulgular ve rapor
+
+**İnceleme** sekmesini sorumlular ve yönetim görür. Devri yürüten kişi bulguları görmez. İncelemeyi içeren, kabul edilmiş bir teklif gerekir.
+
+1. **İnceleme aç** düğmesine basın, kimin yapacağını ve son günü seçin. Kapsam tekliften gelir.
+2. Bulduğunuz her şey için **Bulgu ekle** düğmesine basın: alan, ne olduğu, risk (**Kritik**, **Yüksek**, **Orta**, **Düşük** veya **Doğrulanmadı**), neye
+   mal olabileceği ve öneriniz.
+3. **Eksiklik notunu teslim et** düğmesine basın. Eksik belgeleri ve o ana kadar bulunanları içerir.
+4. Bitirince **Sonuçları yaz**, sonra **Raporu teslim et** düğmesine basın.
+
+Teslim etmek PDF'yi olduğu gibi saklar; **kimseye gönderilmez**. İndirin ve incelemeyi isteyene, yalnızca o tarafa ulaştırın. Önce **Ön izleme** ile
+bakabilirsiniz; üzerinde ön izleme olduğu yazar, onu teslim etmeyin.
+
+Bulgulara ve sonuçlara **diğer tarafın adını veya bilgilerini yazmayın**: belgede çıkarlar. Çıkmayan alanların altında bu yazar.
+
+**Bir bulgu yanlışsa** **Ele** düğmesine basın ve nedenini yazın. Silinmez, ama artık sayılmaz ve belgelerde çıkmaz. Çözüldüyse **Çözüldü** yapın: belgelerde çıkar
+ama toplam etkiye eklenmez.
+
+**İncelemeyi artık başka biri istiyorsa** açık olanla devam edilemez: iptal edip yenisini açın. Raporu zaten teslim ettiyseniz saklanır ve yeni müşteri için
+başka bir inceleme açarsınız.
+
+**Teslim edilmiş raporu düzeltmek için** **İncelemeyi yeniden aç** düğmesine basın, gerekeni değiştirin ve yeni sürümü teslim edin. Önceki saklanır.
 
 ### İşletme devirleri: her rol ne görür ve ne yapar
 
@@ -1222,6 +1285,9 @@ Sonra doğrusunu kaydedin.
 | İmzaya gönderme, iptal etme ve kâğıtta imzalananı ekleme | Hayır | Evet | Evet |
 | İmzalı belgeleri indirme | Kendininkiler | Evet | Evet |
 | Kapora kaydı | Yalnızca görür | Evet | Evet |
+| Tahsilat: aşama işaretleme, tahsilat ve iade yazma | Hayır | Evet | Evet |
+| Bir aşamanın irsaliyesini hazırlama | Hayır | Hayır | Evet |
+| Bağımsız inceleme: bulgular ve raporlar | Hayır | Evet | Evet |
 | Tarifeleri ve formülü görme | Hayır | Evet | Evet |
 | Tarifeleri değiştirme ve onaylama, şablonları etkinleştirme | Hayır | Hayır | Evet |
 
@@ -1245,7 +1311,8 @@ Uyarılarda A, tam pazarlama ve satış; B, alıcısı belli devrin yönetimi; C
 yeni tarihli sürüm kullanılır; iki sürümün tarihi aynıysa son sürüm geçerlidir. Bir hata da böyle düzeltilir. Oluşturulmuş teklifler değişmez.
 
 **Şablonları etkinleştirme.** **Belgeler → Formlar** ekranındadırlar ve anahtarları `traspaso-` ile başlar. **Yalnızca profesyonel incelemeden sonra**
-tek tek etkinleştirilirler; gizlilik sözleşmesi, belge talebi ve teslim tutanağı da buna dahildir.
+tek tek etkinleştirilirler; gizlilik sözleşmesi, belge talebi, teslim tutanağı, eksiklik notu ve inceleme raporu da
+buna dahildir.
 
 1. Bir uzmana inceletin. O zamana kadar belgeler taslak uyarısıyla çıkar; imzaya gönderilemez ve imzalı olarak eklenemez.
 2. Her birini açın, **Durum** alanını **Etkin** yapın ve kaydedin.

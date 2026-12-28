@@ -3,6 +3,7 @@
 @use('App\Filament\Transfers\TransferResource')
 @use('App\Transfers\Documents')
 @use('App\Transfers\Signatures')
+@use('App\Transfers\Quotes')
 @use('App\Transfers\TransferAccess')
 {{-- How a quote stands: its state, what it is waiting for and, once issued, the papers and the answer of each one who pays. --}}
 @php
@@ -10,7 +11,7 @@
     $ofrecido = in_array($quote->estado, ['emitido', 'aceptado'], true);
     $aprobacion = $quote->aprobacion['estado'] ?? null;
     $conflicto = $quote->conflicto['sin_conflicto'] ?? null;
-    $dos = ($quote->resultado['servicio'] ?? null) !== null && ($quote->resultado['revision'] ?? null) !== null;
+    $dos = $quote->editable() && Quotes::bothServices($quote);
     $enlace = fn ($otro) => $otro !== null && QuoteResource::canView($otro) ? QuoteResource::getUrl('edit', ['record' => $otro]) : null;
     $relacionados = array_filter([
         ['texto' => 'sustituye_a', 'quote' => $quote->replaces],

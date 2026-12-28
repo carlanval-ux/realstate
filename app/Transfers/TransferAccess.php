@@ -45,12 +45,18 @@ final class TransferAccess
     /** Sends papers to be signed. */
     public const SIGN = 'traspasos.firmar';
 
-    public const PERMISSIONS = [self::CALCULATE, self::RATES, self::EDIT_RATES, self::ADJUST, self::DISCOUNT, self::FINANCE, self::REVIEW, self::SIGN];
+    /** The independent review: what it finds and its reports. Whoever carries the transfer does not see it. */
+    public const DILIGENCE = 'traspasos.revisiones';
+
+    /** What is to be billed and what has been collected. */
+    public const BILLING = 'traspasos.facturacion';
+
+    public const PERMISSIONS = [self::CALCULATE, self::RATES, self::EDIT_RATES, self::ADJUST, self::DISCOUNT, self::FINANCE, self::REVIEW, self::SIGN, self::DILIGENCE, self::BILLING];
 
     /** @var array<string, list<string>> «analista» has none on purpose */
     public const ROLE_PERMISSIONS = [
         IntelligenceAccess::SALES => [self::CALCULATE],
-        IntelligenceAccess::MANAGER => [self::CALCULATE, self::RATES, self::ADJUST, self::DISCOUNT, self::FINANCE, self::REVIEW, self::SIGN],
+        IntelligenceAccess::MANAGER => [self::CALCULATE, self::RATES, self::ADJUST, self::DISCOUNT, self::FINANCE, self::REVIEW, self::SIGN, self::DILIGENCE, self::BILLING],
         'admin' => self::PERMISSIONS,
     ];
 

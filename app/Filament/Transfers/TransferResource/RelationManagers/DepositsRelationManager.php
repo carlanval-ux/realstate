@@ -73,7 +73,7 @@ final class DepositsRelationManager extends RelationManager
             ->visible(fn (): bool => $this->adjusts() && ($now = $this->now())['quote'] !== null && $now['vivo'] === null && ! $now['fijo'])
             ->schema([
                 TextInput::make('importe')->label(__('traspasos_arras.campos.importe'))->helperText(__('traspasos_arras.ayudas.importe'))->inputMode('decimal')->suffix('€')->maxLength(20)->autocomplete(false)->required()
-                    ->default(fn (): ?string => ($quote = $this->now()['quote']) === null ? null : Figures::shown(Money::fromCents(Deposits::due($quote))->toString()))
+                    ->default(fn (): ?string => ($left = Deposits::left($this->now())) === 0 ? null : Figures::shown(Money::fromCents($left)->toString()))
                     ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
                         TariffRules::isAmount(Figures::amount($value)) || $fail(__('traspasos_arras.motivos.importe_no_valido'));
                     }),
@@ -171,7 +171,8 @@ final class DepositsRelationManager extends RelationManager
             return null;
         }
         try {
-            return view('traspasos::arras', ['aviso' => null, 'cuentas' => Deposits::preview($this->transfer(), $outcome, substr(is_string($date) ? $date : '', 0, 10)), 'estado' => Deposits::OUTCOMES[$outcome]]);
+            return view('traspasos::arras', ['aviso' => null, 'cuentas' => Deposits::preview($this->transfer(), $outcome, substr(is_string($date) ? $date : '', 0, 10)), 'estado' => Deposits::OUTCOMES[$outcome],
+                'hitos' => $outcome === 'republicado' && $this->transfer()->charges()->whereNull('anulado_at')->where('concepto', 'servicio')->whereIn('quote_id', $this->now()['encargo']->pluck('id'))->exists()]);
         } catch (TransferException $e) {
             return view('traspasos::arras', ['aviso' => $e->getMessage()]);
         }

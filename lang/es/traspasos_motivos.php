@@ -58,6 +58,7 @@ return [
     'ficha_sin_nombre' => 'Escribe el nombre del negocio.',
     'ficha_dato_no_valido' => '«:valor» no es válido. Las cifras se escriben como 12.345,67.',
     'ficha_ha_cambiado' => 'Alguien ha cambiado esta ficha mientras la tenías abierta. Recarga la página para ver cómo está ahora.',
+    'ocupado' => 'Se estaba guardando otra cosa en ese mismo momento, o se ha pulsado dos veces. Mira si ya está hecho y, si no, vuelve a probar.',
     'inmueble_no_valido' => 'Ese inmueble no está entre los de tu empresa.',
     'responsable_no_valido' => 'Elige a alguien de tu equipo.',
     'ya_vinculado' => 'Este presupuesto ya es de un traspaso.',
@@ -70,7 +71,7 @@ return [
     'sin_aprobacion_necesaria' => 'Este presupuesto no necesita aprobación.',
     'aprobacion_ya_pedida' => 'La aprobación ya está pedida o concedida.',
     'aprobacion_no_pendiente' => 'No hay ninguna aprobación pendiente de respuesta.',
-    'falta_conflicto' => 'Lleva traspaso y revisión independiente: comprueba antes que no hay conflicto de intereses.',
+    'falta_conflicto' => 'Llevamos el traspaso y también la revisión independiente: comprueba antes que no hay conflicto de intereses.',
     'hay_conflicto' => 'Hay un conflicto de intereses: no se puede ofrecer el traspaso junto con la revisión independiente.',
 
     'no_paga' => 'Este pagador no tiene nada que pagar.',

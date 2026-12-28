@@ -31,7 +31,7 @@
     .tra-fila { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .15rem 1rem; }
     .tra-fila > strong { font-variant-numeric: tabular-nums; }
     .tra-botones { display: flex; flex-wrap: wrap; gap: .4rem; }
-    .tra-btn { display: inline-flex; align-items: center; min-height: 2.25rem; padding: .2rem .75rem; border: 1px solid rgba(128,128,128,.45); border-radius: .5rem; background: transparent; font: inherit; font-weight: 500; text-align: start; cursor: pointer; }
+    .tra-btn { display: inline-flex; justify-self: start; align-items: center; min-height: 2.25rem; padding: .2rem .75rem; border: 1px solid rgba(128,128,128,.45); border-radius: .5rem; background: transparent; font: inherit; font-weight: 500; text-align: start; cursor: pointer; }
     .tra-btn:hover { background: rgba(128,128,128,.12); }
     .tra-btn[disabled] { opacity: .6; cursor: wait; }
     .tra-btn--si { border-color: var(--success-600); }

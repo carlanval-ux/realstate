@@ -15,6 +15,8 @@ return [
         'signatures' => 'İmzalar',
         'quotes' => 'Teklifler',
         'deposits' => 'Kaporalar',
+        'charges' => 'Tahsilat',
+        'reviews' => 'İnceleme',
     ],
     'bloques' => [
         'negocio' => 'İşletme',

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// What goes inside the documents (partes, modalidades, areas, partidas, locales, formula, reparto, aviso_borrador) is
+// What goes inside the documents (partes, modalidades, areas, partidas, locales, formula, reparto, hallazgo, aviso_borrador) is
 // always taken from this Spanish file; the other languages only use the names and
 // messages of the screen. Why a document cannot be made: traspasos_motivos.
 return [
@@ -16,9 +16,12 @@ return [
         'confidencialidad' => 'Acuerdo de confidencialidad',
         'solicitud-documentacion' => 'Solicitud de documentación',
         'acta-entrega' => 'Acta de entrega',
+        'nota-carencias' => 'Nota de carencias',
+        'informe-revision' => 'Informe de revisión independiente',
     ],
     'firma' => 'marca de la firma',
     'aviso_borrador' => 'BORRADOR · PENDIENTE DE REVISIÓN PROFESIONAL',
+    'aviso_previa' => 'VISTA PREVIA · NO ENTREGADA',
     'partes' => ['vendedor' => 'Vendedor', 'comprador' => 'Comprador'],
     'modalidades' => [
         'A' => 'Comercialización e intermediación integral',
@@ -48,6 +51,13 @@ return [
         'porcentaje' => ':porcentaje de los honorarios del servicio',
         'importe' => ':importe de los honorarios del servicio',
         'fijo' => 'Importe pactado',
+    ],
+    'hallazgo' => [
+        'ninguno' => 'No se ha encontrado ningún riesgo en lo revisado.',
+        'impacto' => 'Impacto estimado: :importe',
+        'recomendacion' => 'Recomendación: :texto',
+        'resuelto' => 'Ya está resuelto',
+        'otro_documento' => 'Otro documento (:categoria)',
     ],
     'datos' => [
         'cliente_nombre' => 'nombre del cliente',

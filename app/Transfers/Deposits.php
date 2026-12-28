@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  * and the permission by itself with the row of the transfer locked, so two at once go one after the other, and leaves a
  * line in its history. One engagement is the accepted quote and those it comes from: a new one starts with a new quote.
  *
- * @phpstan-type Situation array{quote: ?Quote, vivo: ?Deposit, encargo: Collection<int, Quote>, desde: ?string, hasta: ?string, fijo: bool, marca: string}
+ * @phpstan-type Situation array{quote: ?Quote, vivo: ?Deposit, encargo: Collection<int, Quote>, movido: int, desde: ?string, hasta: ?string, fijo: bool, marca: string}
  * @phpstan-type Sums array{cobrado: ?int, fijo: ?int, fijo_iva: ?int, iva: string, retenido: int, devolucion: int, pendiente: int}
  */
 final class Deposits
@@ -39,9 +39,9 @@ final class Deposits
     public const AFTER_DEPOSIT = ['republicado', 'retirado'];
 
     /**
-     * Where a transfer stands: the accepted quote that counts, the deposit whose operation is still open, from when and
-     * until when it is exclusive, whether that engagement already ended with its fixed fee, and «marca», which changes
-     * when what an amount was worked out with does.
+     * Where a transfer stands: the accepted quote that counts, the deposit whose operation is still open, what has come in
+     * apart from it (moved()), from when and until when it is exclusive, whether that engagement already ended with its
+     * fixed fee, and «marca», which changes when what an amount was worked out with does.
      *
      * @param  bool  $lock  to write afterwards: what others have just saved counts
      * @return Situation
@@ -49,27 +49,67 @@ final class Deposits
     public static function situation(Transfer $transfer, bool $lock = false): array
     {
         $live = $transfer->deposits()->whereNull('anulado_at')->whereNull('desenlace')->when($lock, fn ($query) => $query->lockForUpdate())->first();
-        $quote = $transfer->quotes()->where('estado', 'aceptado')->where('entrada->modalidad', 'A')->latest('aceptado_at')->latest('id')->when($lock, fn ($query) => $query->lockForUpdate())->first();
+        $accepted = $transfer->quotes()->where('estado', 'aceptado')->where('entrada->modalidad', 'A')->latest('aceptado_at')->latest('id')->when($lock, fn ($query) => $query->lockForUpdate())->get();
+        $quote = $accepted->first();
         $engagement = self::engagement($quote);
-        // A deposit goes by its own engagement, even if another quote has been accepted since.
+        // A deposit goes by the last version of its own engagement, even if another quote has been accepted since.
         if ($live?->quote !== null && ! $engagement->contains('id', $live->quote_id)) {
-            $quote = $live->quote;
+            $quote = $accepted->first(fn (Quote $one): bool => self::engagement($one)->contains('id', $live->quote_id)) ?? $live->quote;
             $engagement = self::engagement($quote);
         }
         $from = self::signedOn($engagement);
+        $moved = self::moved($transfer, $engagement->pluck('id')->all(), $lock);
 
         return [
-            'quote' => $quote, 'vivo' => $live, 'encargo' => $engagement,
+            'quote' => $quote, 'vivo' => $live, 'encargo' => $engagement, 'movido' => $moved,
             'desde' => $from?->toDateString(), 'hasta' => $from?->addMonthsNoOverflow(self::MONTHS)->toDateString(),
             'fijo' => $transfer->deposits()->whereNull('anulado_at')->whereNotNull('fijo_cents')->whereIn('cierre_quote_id', $engagement->pluck('id'))->when($lock, fn ($query) => $query->lockForUpdate())->first() !== null,
-            'marca' => $quote?->getKey().':'.$live?->getKey(),
+            'marca' => $quote?->getKey().':'.$live?->getKey().':'.$moved,
         ];
+    }
+
+    /**
+     * What has come in for the service of an engagement apart from its deposits, less what was given back
+     * (App\Transfers\Charges), that no operation that ended has settled yet: each one froze what it kept, gave back and left
+     * owing out of all there was. The money of another engagement has nothing to do with it.
+     *
+     * @param  list<int>  $quotes  those of the engagement
+     */
+    public static function moved(Transfer $transfer, array $quotes, bool $lock = false): int
+    {
+        $rows = fn ($query) => $query->whereIn('quote_id', $quotes)->whereNull('anulado_at')->when($lock, fn ($query) => $query->lockForUpdate())->get();
+
+        return (int) $rows($transfer->payments()->where('concepto', 'servicio'))->sum('cents')
+            - (int) $rows($transfer->deposits()->whereNotNull('desenlace'))->sum(fn (Deposit $one): int => (int) $one->fixed() - $one->pendiente_cents + $one->devolucion_cents - (int) $one->cobrado_cents);
+    }
+
+    /**
+     * The first version of a quote, which stands for its engagement. A quote only replaces older ones, so this ends.
+     *
+     * @param  Collection<int, Quote>  $quotes  those of the transfer, by their number
+     */
+    public static function root(Collection $quotes, ?int $id): int
+    {
+        for ($id = (int) $id; $quotes->get($id)?->replaces_id !== null; $id = (int) $quotes->get($id)->replaces_id) {
+        }
+
+        return $id;
     }
 
     /** The most a deposit may be: the fees of the service with their VAT. The independent review is charged apart, for the work done, whatever becomes of the deal. */
     public static function due(Quote $quote): int
     {
         return (int) $quote->payers->sum(fn (Payer $payer): int => $payer->serviceTotal());
+    }
+
+    /**
+     * What may still come in as a deposit: what was collected in «Cobros» for that engagement is not asked for again.
+     *
+     * @param  Situation  $now
+     */
+    public static function left(array $now): int
+    {
+        return $now['quote'] === null ? 0 : max(0, self::due($now['quote']) - max(0, $now['movido']));
     }
 
     /**
@@ -108,8 +148,9 @@ final class Deposits
             if ($cents <= 0) {
                 throw self::no('importe_no_valido');
             }
-            if ($cents > self::due($quote)) {
-                throw self::no('importe_mayor');
+            $most = self::left($now);
+            if ($cents > $most) {
+                throw self::no('importe_mayor', ['importe' => Documents::euros($most)]);
             }
             $date = self::day($date);
             if ($date < $now['encargo']->last()->emitido_at?->timezone('Europe/Madrid')->toDateString()) {
@@ -173,6 +214,12 @@ final class Deposits
             }
             $reason = self::reason($reason);
             $row->fill(['anulado_at' => now(), 'anulado_motivo' => $reason])->save();
+            $quotes = $transfer->quotes()->get()->keyBy('id');
+            $engagement = $quotes->filter(fn (Quote $one): bool => self::root($quotes, $one->getKey()) === self::root($quotes, $row->quote_id));
+            // Part of it was given back in «Cobros»: without it, that money would have come from nowhere.
+            if ($row->cobrado_cents !== null && self::moved($transfer, $engagement->modelKeys(), true) < 0) {
+                throw self::no('devolucion_posterior');
+            }
             $last = $transfer->deposits()->whereNull('anulado_at')->where('id', '>', $row->getKey())->lockForUpdate()->first() === null;
             if ($last && $row->estado_antes !== null && $transfer->estado === self::OUTCOMES[$row->desenlace]) {
                 Transfers::save((int) $transfer->team_id, $by, ['estado' => $row->estado_antes], $transfer);
@@ -213,7 +260,8 @@ final class Deposits
         } elseif ($date < $now['desde'] || $date > $now['hasta']) {
             throw self::no('fuera_de_plazo', ['desde' => self::shown($now['desde']), 'hasta' => self::shown($now['hasta'])]);
         }
-        $collected = $live?->cobrado_cents;
+        // All that is here of the service, not only the deposit: what was given back before is not given back twice.
+        $collected = $live === null && $now['movido'] <= 0 ? null : max(0, (int) $live?->cobrado_cents + $now['movido']);
         $rate = (string) $quote->resultado['iva_porcentaje'];
         if ($outcome === 'republicado') {
             return ['cobrado' => $collected, 'fijo' => null, 'fijo_iva' => null, 'iva' => $rate, 'retenido' => 0, 'devolucion' => $collected, 'pendiente' => 0];

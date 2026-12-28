@@ -5,6 +5,7 @@ declare(strict_types=1);
 /* «Traspasos»: las arras, la exclusiva y el importe fijo (App\Transfers\Deposits). */
 return [
     'avisos' => [
+        'hitos_marcados' => '“Tahsilat” sekmesinde bu sözleşme için işaretlenmiş aşamalar var. Borç değilse sonra oradan iptal et.',
         'solo_registro' => 'Burada yalnızca olanlar kaydedilir: hiçbir şey tahsil edilmez, ödenmez ya da faturalanmaz.',
         'iva' => 'Alıkonulan tutarın KDV’sini mali müşavir teyit eder.',
         'revision' => 'Bağımsız inceleme ayrıca tahsil edilir: bu tutarlara dahil değildir.',
@@ -112,7 +113,8 @@ return [
         'cerrado' => 'Devir tamamlanmış; bu durumda sabit ücret değil, tam ücret borçlanılır. Bizimle tamamlanmadıysa önce dosyadaki durumunu değiştir.',
         'fuera_de_plazo' => 'Bu yalnızca :desde – :hasta arasındaki münhasırlık süresinde geçerlidir. O gün sürenin dışında kaldığı için sabit ücret borçlanılmaz ve kaydedilmez.',
         'importe_no_valido' => 'Sıfırdan büyük bir tutar yaz; örneğin 1.234,56.',
-        'importe_mayor' => 'Kabul edilen teklifteki, KDV dahil hizmet ücretinden fazlası yazılamaz.',
+        'importe_mayor' => 'Kabul edilen teklifteki KDV dahil hizmet ücretinden, “Tahsilat” sekmesinde zaten yazılı olanlar düşüldükten sonra kalandan fazlası yazılamaz: en çok :importe.',
+        'devolucion_posterior' => 'Bu paranın bir kısmı “Tahsilat” sekmesinde iade edilmiş görünüyor. Önce iadeyi iptal et.',
         'fecha_no_valida' => 'Bu tarih geçerli değil.',
         'fecha_futura' => 'O gün henüz gelmedi.',
         'antes_del_presupuesto' => 'O gün teklif henüz yoktu.',

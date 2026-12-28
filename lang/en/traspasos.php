@@ -285,7 +285,7 @@ return [
         'aprobacion_aprobada' => 'Approved by a manager: you can now generate the quote.',
         'aprobacion_rechazada' => 'A manager has not approved it. Change it and request it again.',
         'falta_aprobacion' => 'It has discounts or prices set by hand: request approval before generating the quote.',
-        'conflicto_falta' => 'It has a transfer and an independent review: check for a conflict of interest before generating the quote.',
+        'conflicto_falta' => 'We handle the transfer and also the independent review: check for a conflict of interest before generating the quote.',
         'conflicto_no' => 'Checked: there is no conflict of interest.',
         'conflicto_si' => 'There is a conflict of interest: both services cannot be offered together.',
         'pagadores' => 'Documents and acceptance of each payer',

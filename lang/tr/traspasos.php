@@ -285,7 +285,7 @@ return [
         'aprobacion_aprobada' => 'Bir yönetici onayladı: artık teklifi oluşturabilirsin.',
         'aprobacion_rechazada' => 'Bir yönetici onaylamadı. Değiştir ve yeniden onay iste.',
         'falta_aprobacion' => 'Elle girilmiş indirim veya fiyat var: teklifi oluşturmadan önce onay iste.',
-        'conflicto_falta' => 'Hem devir hem bağımsız inceleme var: teklifi oluşturmadan önce çıkar çatışmasını kontrol et.',
+        'conflicto_falta' => 'Hem devri hem bağımsız incelemeyi biz yürütüyoruz: teklifi oluşturmadan önce çıkar çatışmasını kontrol et.',
         'conflicto_no' => 'Kontrol edildi: çıkar çatışması yok.',
         'conflicto_si' => 'Çıkar çatışması var: iki hizmet birlikte sunulamaz.',
         'pagadores' => 'Her ödeyenin belgeleri ve kabulü',
