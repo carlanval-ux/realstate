@@ -42,6 +42,20 @@
         </section>
     </div>
     @include('casafari::periodo')
+    <section class="cap-box">
+        <h3>{{ __('captacion.control.titulo') }}</h3>
+        <div class="cap-scroll" tabindex="0" role="region" aria-label="{{ __('captacion.control.titulo') }}">
+            <table class="cap-table">
+                <thead><tr><th scope="col">{{ __('captacion.control.busqueda') }}</th>@foreach (array_slice(array_keys($control[0]), 1) as $column)<th scope="col" class="n">{{ __('captacion.control.columnas.'.$column) }}</th>@endforeach</tr></thead>
+                <tbody>
+                    @foreach ($control as $row)
+                        <tr><th scope="row">@if ($loop->last)<strong>{{ $row['nombre'] }}</strong>@else{{ $row['nombre'] }}@endif</th>@foreach (array_slice($row, 1) as $column => $value)<td class="n">{{ $column === 'coste' ? \App\Capture\Metrics::euros($value) : $value }}</td>@endforeach</tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        <details class="cap-more"><summary>{{ __('captacion.estadisticas.como') }}</summary><p class="cap-soft">{{ __('captacion.control.ayuda') }}</p></details>
+    </section>
     <div class="cap-two">
         @foreach ($charts as $chart)
             @include('casafari::grafica', $chart)

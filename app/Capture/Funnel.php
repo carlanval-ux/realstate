@@ -7,6 +7,7 @@ namespace App\Capture;
 use App\Acquisition\GhlWhatsApp;
 use App\Capture\Models\Event;
 use App\Capture\Models\Opportunity;
+use App\Capture\Models\Settings;
 use App\Casafari\PrivateSellers;
 use App\Models\Communication;
 use App\Models\User;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * The way from advert to mandate. Every change goes through move(), which refuses what makes no sense, writes down why
  * and does what follows from it. Being eligible and being allowed to be written to are two things: nobody is «autorizado»
- * except through grant(), with where the permission comes from. And nobody is «captado» except by signing (mandateSigned).
+ * except through grant(), with what allows it. And nobody is «captado» except by signing (mandateSigned).
  */
 final class Funnel
 {
@@ -55,8 +56,21 @@ final class Funnel
         'baja' => [],
     ];
 
-    /** What the list of private sellers says of the same owner, so that nobody calls them twice. */
-    private const LEAD_STATE = ['contactado' => 'contactado', 'conversacion' => 'contactado', 'cita' => 'cita', 'captado' => 'captado', 'perdido' => 'descartado'];
+    /**
+     * What the list of private sellers is told of the same owner. The calls to that list are another way of working and go on
+     * by themselves: only an appointment, a mandate or the owner saying no counts for both.
+     *
+     * @return ?array{estado: string, motivo: ?string}
+     */
+    private static function forTheList(Opportunity $on, string $to, string $why): ?array
+    {
+        return match (true) {
+            in_array($to, ['cita', 'captado'], true) => ['estado' => $to, 'motivo' => null],
+            $to === 'perdido' && $why === 'sin_interes' => ['estado' => 'descartado', 'motivo' => 'no_quiere'],
+            $to === 'conversacion' && $on->lead?->estado === 'descartado' => ['estado' => 'contactado', 'motivo' => null],   // they write again
+            default => null,
+        };
+    }
 
     /** @return list<string> */
     public static function options(Opportunity $on): array
@@ -106,9 +120,9 @@ final class Funnel
             if (in_array($to, ['captado', 'cita_pendiente', 'negociacion', 'encargo', ...self::ASIDE], true)) {
                 self::cancelMessages($on, 'fin_de_secuencia');
             }
-            if ($on->lead !== null && isset(self::LEAD_STATE[$to]) && $on->lead->estado !== self::LEAD_STATE[$to]) {
-                $on->lead->forceFill(['estado' => self::LEAD_STATE[$to], 'motivo' => $to === 'perdido' ? 'otro' : null,
-                    'contactado_en' => $on->lead->contactado_en ?? now(), 'contactado_por' => $on->lead->contactado_por ?? auth()->id()])->save();
+            $told = self::forTheList($on, $to, $why);
+            if ($on->lead !== null && $told !== null && $on->lead->estado !== $told['estado']) {
+                $on->lead->forceFill([...$told, 'contactado_en' => $on->lead->contactado_en ?? now(), 'contactado_por' => $on->lead->contactado_por ?? auth()->id()])->save();
             }
 
             return true;
@@ -130,7 +144,29 @@ final class Funnel
     }
 
     /**
-     * The owner said they may be written to on WhatsApp about this. It keeps where that comes from, and who says so.
+     * Writes first to whoever meets the criteria, as the company's lawyers have validated: nobody has to ask anybody for
+     * anything. It is kept as that criterion, never as a permission the owner gave. Whoever had one taken away stays out.
+     */
+    public static function underCriterion(Settings $settings): int
+    {
+        $criterion = (string) $settings->get('criterio_contacto');
+        $waiting = blank($criterion) ? [] : Opportunity::query()->where('team_id', $settings->team_id)->where('estado', 'pendiente_permiso')->where('origen', 'casafari')
+            ->whereNull('permiso_en')->whereDoesntHave('events', fn ($q) => $q->where('tipo', 'permiso'))->with('lead')->lazyById(200);
+        $n = 0;
+        foreach ($waiting as $on) {
+            try {
+                self::grant($on, Opportunity::CRITERION, $criterion);
+                $n++;
+            } catch (CaptureException) {
+                // An opt-out, an advert that is gone, somebody who wants no agencies: it stays where it is.
+            }
+        }
+
+        return $n;
+    }
+
+    /**
+     * They may be written to on WhatsApp about this. It keeps what allows it, and who says so.
      *
      * @param  bool  $reversed  whoever asked agencies to stay away has asked for information afterwards
      *
@@ -138,13 +174,13 @@ final class Funnel
      */
     public static function grant(Opportunity $on, string $source, string $proof, ?string $until = null, bool $reversed = false): void
     {
-        if (! in_array($source, Opportunity::CONSENTS, true) || mb_strlen(trim($proof)) < 10) {
+        if (! in_array($source, [...Opportunity::CONSENTS, Opportunity::CRITERION], true) || mb_strlen(trim($proof)) < 10) {
             throw new CaptureException('falta_prueba');
         }
         if ($on->perfil === Profiles::OPPOSED && ! ($reversed && in_array($source, ['solicitud', 'escrito'], true))) {
             throw new CaptureException('oposicion_agencias');
         }
-        $on->forceFill(['permiso_origen' => $source, 'permiso_prueba' => trim($proof), 'permiso_en' => now(), 'permiso_por' => auth()->id(), 'permiso_caduca' => $until]);
+        $on->forceFill(['permiso_origen' => $source, 'permiso_prueba' => trim($proof), 'permiso_en' => now(), 'permiso_por' => $source === Opportunity::CRITERION ? null : auth()->id(), 'permiso_caduca' => $until]);
         if (($refusal = $on->refusal()) !== null) {
             throw new CaptureException($refusal);
         }

@@ -34,7 +34,7 @@ final class Territory
     public const CORRIDOR = ['46C01' => [1, 2, 3, 4, 5], '46250' => [1, 2, 3, 4, 5], '46C06' => [1, 3, 5], '46C07' => [1, 3, 5], '46C08' => [1, 3, 5]];
 
     /** @var array<string, int> inhabitants (INE, 1 January 2026) of what is estimated before it is measured */
-    private const PEOPLE = ['46C01' => 105931, '46250' => 850520, '46C06' => 250051, '46C07' => 388722, '46C08' => 196623, '46' => 2804756];
+    private const PEOPLE = ['46C01' => 105931, '46250' => 850520, '46C06' => 250051, '46C07' => 388722, '46C08' => 196623, '46' => 2804756, '12' => 641108];
 
     /** New adverts a day per million people: what Camp de Morvedre brought (20 in 8 days) and Spain's average (71,956 in 30). */
     private const RATES = [23.6, 48.7];

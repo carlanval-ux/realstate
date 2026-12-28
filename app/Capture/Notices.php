@@ -9,6 +9,7 @@ use App\Capture\Models\Opportunity;
 use App\Capture\Models\Settings;
 use App\Communications\Communications;
 use App\Filament\Capture\OpportunityPage;
+use App\Intelligence\IntelligenceAccess;
 use App\Models\User;
 use App\Owners\Responsible;
 use Filament\Actions\Action;
@@ -22,10 +23,10 @@ use Liberu\Foundation\Organizations\Models\Team;
  */
 final class Notices
 {
-    /** @return Collection<int, User> the people of the company who hold the permission */
+    /** @return Collection<int, User> the people of the company who hold the permission, also with the module off: opt-outs do not wait for it */
     public static function people(int $teamId, string $permission): Collection
     {
-        return Team::query()->find($teamId)?->allUsers()->filter(fn (User $user): bool => CaptureAccess::allows($user, $teamId, $permission))->values() ?? collect();
+        return Team::query()->find($teamId)?->allUsers()->filter(fn (User $user): bool => IntelligenceAccess::allows($user, $teamId, $permission))->values() ?? collect();
     }
 
     public static function toOperators(int $teamId, string $title, string $body): void

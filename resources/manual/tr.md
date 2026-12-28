@@ -635,16 +635,24 @@ sınırları ayarla** bölümünde ne zaman uyaracağına ve ne zaman sorgulamay
 Evini kendisi satan her mülk sahibini ilandan imzalı yetki sözleşmesine kadar takip eder. CASAFARI'nin zaten getirdiği ilanlardan
 başlar: arama yapmaz ve **ek maliyet getirmez**. Yeri: **Değerleme ve pazar › Otomatik kazanım**.
 
-**En önemlisi.** İlanda telefon numarası olması, WhatsApp'tan reklam göndermek için izin değildir. Ekipten biri iznini
-kaydetmeden panel kimseye yazmaz. Emlak ofislerinin aramamasını isteyenlere yazılmaz.
+**En önemlisi.** Önce panel yazar. Ölçütleri karşılayan bir bireysel satıcının ilanı geldiğinde, kimse aramadan ve kimse bir şey
+kaydetmeden ilk WhatsApp mesajını gönderir. Buna olanak veren, **Ayarlar › İlk mesaj** bölümünde yazılı olan hukuk ekibinin
+ölçütüdür; kayıtta da böyle görünür, mal sahibinin izni olarak değil. Bu alan boşsa yalnızca izin verenlere yazılır. Emlak
+ofislerine, listeden çıkanlara ve ofis istemeyenlere hiçbir zaman yazılmaz.
+
+**CASAFARI arama listesinden ayrıdır.** İkisi de aynı ilanları kullanır ve biri diğerini beklemez. Yalnızca listeden çıkanları,
+yinelenen ilanları, randevuları, yetkileri ve hayır diyen, zaten satmış olan ya da emlak ofisi çıkan sahipleri paylaşırlar.
 
 ### Günlük kullanım
 
-1. **Huni** ekranında sorumlu olduğunuz mülk sahipleri vardır. Birini açın ve arayın.
-2. WhatsApp'tan bilgi isterse **İzin kaydet** düğmesine basın: nasıl verdi, ne dedi ve ne zaman.
-3. Kampanya kendi saatlerinde yazar. Yanıt gelirse yapay zekâ temsilcisi ilgilenir; kapalıysa siz yanıtlarsınız.
-4. Randevu olunca, anlattıklarının özetiyle birlikte size haber gelir. Kararlaştırılan saatte arayın.
-5. Bitince **Sonucu kaydet** düğmesine basın. Seçiminize göre gerisini panel yapar.
+Siz yalnızca üç şey yaparsınız:
+
+1. **Telefon veya görüntülü görüşme.** Randevu, mal sahibinin anlattıklarının özetiyle birlikte size bildirilir.
+2. **Sonucu kaydetmek**, GoHighLevel'de veya burada.
+3. Yetkinin **koşullarını seçmek**: hizmet, ücret ve süre.
+
+Gerisi kendiliğinden yürür. Kampanya kendi saatlerinde, saat 10:00'dan önce olmamak üzere, tek tek ve 10–15 dakika arayla yazar.
+Mal sahibi yanıt verirse yapay zekâ temsilcisi ilgilenir ve randevuyu verir. Kapalıysa siz yanıtlarsınız.
 
 **Daha fazla** altında **Yaz** ve **Randevu ver** vardır; ayrıca atama yapabilir veya not alabilirsiniz. Kazanım numarasına ilk yazan mal
 sahibiyse izin kendiliğinden kaydedilir.
@@ -668,6 +676,10 @@ sahibiyse izin kendiliğinden kaydedilir.
 
 **Huni** ekranında her aşama için bir kart, toplam beş kart vardır: yalnızca o aşamadakileri görmek için karta basın, hepsini görmek için
 yeniden basın. **Özet** ekranında her kart altında kendi listesini açar.
+
+**Özet** içindeki **Bölgeye göre günlük kontrol**, her arama için kaç ilan geldiğini, kaçının yeni mal sahibi, tekrar, emlakçı veya telefonsuz
+olduğunu, kaçının izin beklediğini ve kaçında mesaj, yanıt, randevu veya yetki olduğunu maliyetiyle gösterir. Üstünden **Bugün** veya başka bir
+dönem seçin.
 
 **Durumu değiştir** düzeltmek içindir ve her zaman nedenini sorar. **Kaybedildi** durumundaki biri yeniden yazarsa **Görüşme** durumuna döner.
 Bir mülk elle **Portföye alındı** yapılamaz: imzalı yetki gerekir.
@@ -730,7 +742,7 @@ Belli değilse **hiçbirini değiştirmez**, otomatik gönderimleri durdurur ve 
 ### Listeden çıkma ve verilerin silinmesi
 
 **İletişime geçilmesini istemiyor**, verilerini ve ilanlarını siler; hiçbir arama onu geri getirmez. Geri alınamaz. BAJA veya «no me contactéis» diye
-yanıt verirse kendiliğinden yapılır, **modül kapalıyken bile**.
+yanıt verirse kendiliğinden yapılır, **modül kapalıyken bile**, ve WhatsApp ile hemen onaylanır.
 
 * **Verilerinin silinmesini istiyor.** Listeden çıkarmanın yanında ekibe haber verilir: bir ay içinde yazılı yanıt verilmelidir.
 * **İmzalı bir yetkiyi iptal etmek istiyor.** Hiçbir şey kendiliğinden iptal olmaz. Sorumlusuna, araması için haber verilir.
@@ -805,7 +817,7 @@ takvimin kimliğiyle kaydedin; Google hesabını bağlamasını isteyin.
 
 ### İstatistikler
 
-Üstten dönemi seçin: **7 gün**, **Bir ay**, **Üç ay**, **Bir yıl** veya **Tarih seç**. Bir karta basın, grafik nasıl gittiğini gösterir;
+Üstten dönemi seçin: **Bugün**, **7 gün**, **Bir ay**, **Üç ay**, **Bir yıl** veya **Tarih seç**. Bir karta basın, grafik nasıl gittiğini gösterir;
 kesikli çizgi önceki dönemdir. **Sayıları gör** aynı bilgiyi tablo olarak açar. Altında teslim, yanıt, nitelendirme, randevu, katılım ve imzalanan
 yetki oranları ile gerçekleşen her randevunun maliyeti yer alır. Tablolar neyin daha iyi işlediğini görmek için profile, bölgeye, kampanyaya, ilk
 mesaja ve kişiye göre karşılaştırır. Deneme kişileri sayılmaz.

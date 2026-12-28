@@ -44,6 +44,9 @@ final class Lead extends Model
     /** Why it was discarded. */
     public const REASONS = ['zona', 'no_quiere', 'vendido', 'agencia', 'precio', 'no_encaja', 'otro'];
 
+    /** Of those, the ones that count everywhere: the owner said no, there is nothing to sell or it is not theirs. The rest only tidy up the list of calls. */
+    private const FINAL = ['no_quiere', 'vendido', 'agencia'];
+
     /** What its type and title say, for whoever looks for investments: rules anyone can read, no guessing. */
     public const SIGNALS = ['traspaso', 'local', 'suelo', 'inversion'];
 
@@ -73,6 +76,12 @@ final class Lead extends Model
         ]));
 
         return $found === [] ? null : ','.implode(',', $found).',';
+    }
+
+    /** Nobody else has to write to them either. */
+    public function closed(): bool
+    {
+        return $this->estado === 'captado' || ($this->estado === 'descartado' && in_array($this->motivo, self::FINAL, true));
     }
 
     /** The town, else the place it was searched in when that is one. A comarca or a province does not say where it is. */

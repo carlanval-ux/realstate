@@ -98,7 +98,7 @@ return [
     ],
 
     'periodo' => [
-        'titulo' => 'Period', 'elegir' => ['semana' => '7 days', 'mes' => 'One month', 'trimestre' => 'Three months', 'ano' => 'One year', 'fechas' => 'Choose dates'], 'desde' => 'From', 'hasta' => 'To',
+        'titulo' => 'Period', 'elegir' => ['hoy' => 'Today', 'semana' => '7 days', 'mes' => 'One month', 'trimestre' => 'Three months', 'ano' => 'One year', 'fechas' => 'Choose dates'], 'desde' => 'From', 'hasta' => 'To',
         'rango' => 'From :desde to :hasta', 'por' => ['dia' => 'by day', 'semana' => 'by week', 'mes' => 'by month'], 'actual' => 'This period', 'anterior' => 'Previous period',
         'mas' => ':n more than before', 'menos' => ':n fewer than before', 'igual' => 'Same as before', 'tabla' => 'See the numbers', 'vacio' => 'Nothing in this period',
     ],

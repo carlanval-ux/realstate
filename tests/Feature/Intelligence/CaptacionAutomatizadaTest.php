@@ -1,5 +1,6 @@
 <?php
 
+use App\Acquisition\GhlWhatsApp;
 use App\Capture\Agenda;
 use App\Capture\Campaigns;
 use App\Capture\CaptureAccess;
@@ -26,6 +27,7 @@ use App\Capture\Models\Text;
 use App\Capture\Notices;
 use App\Capture\PrivateSetup;
 use App\Capture\Proposals;
+use App\Capture\Sender;
 use App\Capture\Sequences;
 use App\Casafari\Models\Area;
 use App\Casafari\Models\Call;
@@ -72,6 +74,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Parties\Models\Party;
 use Livewire\Livewire;
@@ -125,6 +128,7 @@ beforeEach(function () {
     app()->setLocale('es');
     Carbon::setTestNow(Carbon::parse('2027-01-12 11:00', 'Europe/Madrid')->utc());   // a Tuesday, within hours
     Http::preventStrayRequests();
+    Sleep::fake();
     config(['services.casafari.key' => 'cf_sk_ficticia_1234', 'whatsapp.url' => 'https://waha.prueba', 'modules.enabled' => ['clarto-captacion-automatizada']]);
     $this->team = Team::factory()->create(['user_id' => User::factory()->create()->id]);
     IntelligenceAccess::ensureTeamRoles($this->team->id, newCompany: true);
@@ -216,6 +220,145 @@ it('classifies what CASAFARI already brought, once, without asking it for anythi
     Http::assertNothingSent();
 });
 
+it('starts by itself from what the morning search brings, and writes one by one, from ten, only to whoever allowed it', function () {
+    $advert = fn (int $n, array $a = []): array => ['id' => 'anuncio_'.$n, 'url' => 'https://portal.example/diario/'.$n, 'portal' => 'Portal ficticio', 'first_seen' => '2027-01-11', 'operation' => 'sale', 'property_type' => 'apartment',
+        'area' => 80 + 20 * $n, 'bedrooms' => 3, 'price' => 100000 + 50000 * $n, 'title' => 'Piso ficticio '.$n, 'contact' => ['name' => 'Persona Ficticia', 'phone' => '60000010'.$n], ...$a];
+    fakeCapture([
+        '*/private-sellers/search' => Http::response(['listings' => [$advert(1), $advert(2), $advert(3, ['contact' => ['name' => 'Inmobiliaria Ficticia', 'phone' => '600000103']]), $advert(4, ['contact' => ['name' => 'Persona Ficticia']]),
+            $advert(1, ['id' => 'anuncio_5', 'url' => 'https://otro.example/5'])], 'next' => null], 200, ['Casafari-Units-Charged' => '10', 'Casafari-Units-Remaining' => '700']),
+        '*/v1/account' => Http::response(['plan' => ['id' => 'free', 'label' => 'Free'], 'can_call' => true]),
+    ]);
+    $at = function (string $time): void {
+        Carbon::setTestNow(Carbon::parse($time, 'Europe/Madrid')->utc());
+        Engine::tick();
+    };
+    Carbon::setTestNow(Carbon::parse('2027-01-12 07:30', 'Europe/Madrid')->utc());
+    ($this->real)();
+    ($this->closer)($this->sales);
+    $this->zone->forceFill(['ine' => '46220', 'diaria' => true])->save();
+    PrivateSellers::runDaily();
+    $at('2027-01-12 07:35');
+
+    $states = fn (): array => Opportunity::query()->orderBy('id')->get()->map(fn (Opportunity $on): string => $on->estado.':'.$on->motivo)->all();
+    expect($states())->toBe(['pendiente_permiso:asignada', 'pendiente_permiso:asignada', 'descartado:agencia', 'clasificado:sin_telefono'])
+        ->and(Opportunity::query()->where('estado', 'pendiente_permiso')->pluck('responsable_id')->unique()->all())->toBe([$this->sales->id])
+        ->and(Message::query()->count())->toBe(0);
+    $at('2027-01-12 10:00');
+    expect(captureSent())->toBe([])->and(Message::query()->count())->toBe(0);   // without permission nothing is even prepared
+
+    // Both allow it early: nobody presses «send», and nothing leaves before ten.
+    Carbon::setTestNow(Carbon::parse('2027-01-13 08:00', 'Europe/Madrid')->utc());
+    Opportunity::query()->where('estado', 'pendiente_permiso')->get()->each(fn (Opportunity $on) => Funnel::grant($on, 'llamada', 'Lo pidió por teléfono el 13/01'));
+    foreach (['08:05' => 0, '09:55' => 0, '10:00' => 1, '10:05' => 1, '10:15' => 2, '10:30' => 2] as $time => $sent) {
+        $at('2027-01-13 '.$time);
+        expect(captureSent())->toHaveCount($sent, $time);
+    }
+    expect(Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), '/private-sellers/search')))->toHaveCount(1)   // the same search, paid for once
+        ->and(Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), '/api/sendText'))->map(fn (array $pair): string => $pair[0]['session'])->unique()->values()->all())->toBe(['captacion-'.$this->team->id]);
+
+    $row = ['obtenidos' => 5, 'particulares' => 3, 'duplicados' => 1, 'agencias' => 1, 'sin_telefono' => 1, 'pendientes' => 0, 'mensajes' => 2, 'respuestas' => 0, 'citas' => 0, 'captados' => 0, 'coste' => 0.4];
+    expect((new Metrics($this->team->id, now()->subWeek(), now()->addMinute()))->control())->toEqual([['nombre' => 'Sagunto', ...$row], ['nombre' => 'Total', ...$row]]);
+    foreach (['hoy', 'semana'] as $period) {
+        Livewire::withQueryParams(['periodo' => $period])->test(SummaryPage::class)->assertOk()->assertSee('Control diario por zona')->assertSee('Agencias excluidas')->assertSee($period === 'hoy' ? '0,00 €' : '0,40 €');
+    }
+});
+
+it('writes first under the criterion of the legal team, without anybody recording a permission nor passing it off as one', function () {
+    $next = function (int $minutes = 20): void {
+        Carbon::setTestNow(now()->addMinutes($minutes));
+        Engine::tick();
+    };
+    fakeCapture();
+    ($this->real)();
+    ($this->closer)($this->sales);
+    $first = ($this->lead)(['asignado_id' => $this->sales->id]);   // also on the day's list of calls
+    $second = ($this->lead)();
+    $opposed = ($this->lead)(['titulo' => 'Piso ficticio, abstenerse agencias']);
+    $agency = ($this->lead)(['nombre' => 'Inmobiliaria Ficticia']);
+    $out = ($this->lead)();
+    Funnel::block($this->team->id, '+34600000005');
+    Engine::tick();
+    expect(captureSent())->toBe([])->and(($this->of)($first)->estado)->toBe('pendiente_permiso');
+
+    ($this->settings)(['criterio_contacto' => 'Criterio ficticio del servicio jurídico, 12/01/2027']);
+    $next();
+    $next();
+    $next();
+    $on = ($this->of)($first);
+    expect(captureSent())->toHaveCount(2)->and($on->only(['estado', 'permiso_origen', 'permiso_prueba', 'permiso_por']))->toBe(['estado' => 'contactado', 'permiso_origen' => 'juridico', 'permiso_prueba' => 'Criterio ficticio del servicio jurídico, 12/01/2027', 'permiso_por' => null])
+        ->and(Opportunity::CONSENTS)->not->toContain('juridico')
+        ->and(($this->of)($second)->estado)->toBe('contactado')->and(($this->of)($opposed)->only(['estado', 'permiso_en']))->toBe(['estado' => 'clasificado', 'permiso_en' => null])
+        ->and(($this->of)($agency)->estado)->toBe('descartado')->and(Opportunity::query()->where('lead_id', $out->id)->whereNotNull('permiso_en')->exists())->toBeFalse()
+        ->and($first->refresh()->only(['estado', 'asignado_id', 'contactado_en']))->toBe(['estado' => 'nuevo', 'asignado_id' => $this->sales->id, 'contactado_en' => null]);
+    Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id])->assertSee('no un permiso del propietario')->assertActionVisible('permiso');
+
+    // Taken away from one by hand it does not come back by itself, and without the criterion nobody else is written to.
+    Carbon::setTestNow(Carbon::parse('2027-01-13 08:00', 'Europe/Madrid')->utc());
+    $third = ($this->lead)();
+    $fourth = ($this->lead)();
+    Engine::tick();
+    Funnel::withdraw(($this->of)($third), 'Mejor no');
+    ($this->settings)(['criterio_contacto' => null]);
+    $next(180);
+    expect(captureSent())->toHaveCount(2)->and(($this->of)($third)->only(['estado', 'permiso_en']))->toBe(['estado' => 'pendiente_permiso', 'permiso_en' => null])
+        ->and(($this->of)($fourth)->refusal())->toBe('criterio_retirado');
+    ($this->settings)(['criterio_contacto' => 'Criterio ficticio, otra vez']);
+    $next();
+    $next();
+    expect(captureSent())->toHaveCount(3)->and(($this->of)($third)->permiso_en)->toBeNull();
+});
+
+it('goes on by itself whatever the calls of the other list say, except when it is about the owner', function () {
+    fakeCapture();
+    ($this->real)(['criterio_contacto' => 'Criterio ficticio del servicio jurídico']);
+    ($this->closer)($this->sales);
+    foreach (['descartado:precio' => 'contactado', 'no_contesta:' => 'contactado', 'contactado:' => 'contactado', 'descartado:no_quiere' => 'descartado', 'descartado:vendido' => 'descartado', 'captado:' => 'descartado'] as $noted => $state) {
+        [$status, $why] = explode(':', $noted);
+        $lead = ($this->lead)(['estado' => $status, 'motivo' => $why ?: null]);
+        Carbon::setTestNow(now()->addMinutes(20));
+        Engine::tick();
+        expect(($this->of)($lead)->estado)->toBe($state, $noted)->and($lead->refresh()->estado)->toBe($status, $noted);
+    }
+
+    // What the owner says does reach the list: no, and later that they want to talk after all.
+    $on = Opportunity::query()->where('estado', 'contactado')->orderBy('id')->firstOrFail();
+    Funnel::move($on, 'perdido', 'sin_respuesta');
+    expect($on->lead->refresh()->motivo)->toBe('precio');
+    Funnel::move($on, 'conversacion', 'ha_respondido');
+    Funnel::move($on, 'perdido', 'sin_interes');
+    expect($on->lead->refresh()->only(['estado', 'motivo']))->toBe(['estado' => 'descartado', 'motivo' => 'no_quiere'])->and($on->refresh()->refusal())->toBe('descartado_equipo');
+    Funnel::move($on, 'conversacion', 'ha_respondido');
+    expect($on->refresh()->load('lead')->refusal())->toBeNull();
+});
+
+it('leaves to a person only the result of an appointment, the terms and whoever asks for one', function () {
+    ($this->settings)(['ia_ghl' => true]);
+    $this->actingAs($this->sales);
+    $on = Funnel::add($this->team->id, ['nombre' => 'Persona Ficticia', 'telefono' => '600000091'], $this->admin);
+    $on->forceFill(['responsable_id' => $this->sales->id])->save();
+    foreach (['pendiente_permiso' => 0, 'autorizado' => 0, 'conversacion' => 0, 'cualificado' => 0, 'cita_cancelada' => 0, 'cita_pendiente' => 1] as $state => $n) {
+        $on->forceFill(['estado' => $state])->save();
+        expect(CaptureTask::query()->count())->toBe($n, $state);
+    }
+    $on->forceFill(['estado' => 'conversacion'])->remember(['humano' => true]);
+    expect(CaptureTask::query()->count())->toBe(1);
+    $on->remember(['humano' => null]);
+    ($this->settings)(['ia_ghl' => false]);   // without its agent, answering is theirs
+    expect(CaptureTask::query()->count())->toBe(1);
+});
+
+it('leaves a pause between two messages of the same round', function () {
+    fakeCapture();
+    ($this->real)();
+    foreach ([1, 2] as $n) {
+        $on = ($this->allowed)();
+        Message::query()->create(['team_id' => $this->team->id, 'opportunity_id' => $on->id, 'etapa' => 'manual', 'clave' => 'prueba:'.$n, 'cuerpo' => 'Texto '.$n, 'enviar_en' => now()]);
+    }
+    Sender::run(Settings::forTeam($this->team->id));
+    expect(captureSent())->toHaveCount(2);
+    Sleep::assertSleptTimes(1);
+});
+
 it('goes on with the others when one advert is damaged', function () {
     $bad = ($this->lead)();
     $good = ($this->lead)();
@@ -288,7 +431,7 @@ it('writes to whoever allowed it, once, with the approved version, follows up on
     Engine::tick();
 
     expect(captureSent())->toBe(["Hola, Persona: texto de prueba sobre Piso ficticio 1.\n\nDatos: https://ejemplo.es/privacidad. Responde BAJA y no te escribimos más."])
-        ->and($on->refresh()->estado)->toBe('contactado')->and($on->lead->estado)->toBe('contactado');
+        ->and($on->refresh()->estado)->toBe('contactado')->and($on->lead->estado)->toBe('nuevo');   // the list of calls goes on by itself
     $followUp = Message::query()->where('etapa', 'seguimiento')->sole();
     expect($followUp->enviar_en->timezone('Europe/Madrid')->format('Y-m-d H:i'))->toBe('2027-01-15 11:00');
 
@@ -324,6 +467,8 @@ it('holds a message back out of hours, on a holiday, over the limit, stopped, pa
     expect(captureSent())->toBe([])->and(Message::query()->first()->only(['estado', 'motivo']))->toBe(['estado' => 'pendiente', 'motivo' => 'linea_no_disponible']);
 
     Line::query()->update(['suspendida_en' => null]);
+    Engine::tick();
+    Carbon::setTestNow(now()->addMinutes(15));   // one by one: the second is not even looked at until the campaign has rested
     Engine::tick();
     expect(captureSent())->toHaveCount(1)->and(Message::query()->where('opportunity_id', $second->id)->sole()->only(['estado', 'motivo']))->toBe(['estado' => 'pendiente', 'motivo' => 'limite_diario']);
 
@@ -375,7 +520,9 @@ it('stops at once when the owner says so, everywhere and for good', function (st
     expect(captureReason(fn () => Funnel::grant($test(), 'escrito', 'Lo pidió por escrito')))->toBe('baja');
     ($this->writes)('Hola', id: 'in-2');
     Engine::tick();
-    expect(captureSent())->toHaveCount(1)->and(Event::query()->where('motivo', 'escribe_tras_baja')->count())->toBe(1);
+    // The first message and, once only, that it is done.
+    expect(captureSent())->toHaveCount(2)->and(captureSent()[1])->toBe(GhlWhatsApp::OPT_OUT_REPLY)->and(Event::query()->where('motivo', 'baja_confirmada')->count())->toBe(1)
+        ->and(Event::query()->where('motivo', 'escribe_tras_baja')->count())->toBe(1);
 })->with(['BAJA', 'No me contactéis más, por favor']);
 
 it('an answer ends what was going to be sent by itself, and a person carries on', function () {
@@ -437,6 +584,20 @@ it('never writes a first message twice, whatever the campaign, nor when it is no
     expect(captureSent())->toHaveCount(1)->and($doubt->messages()->count())->toBe(1);
 });
 
+it('confirms an opt-out at any hour with the module off, and tells a person when it cannot', function () {
+    fakeCapture();
+    ($this->real)();
+    config(['modules.enabled' => []]);
+    Carbon::setTestNow(Carbon::parse('2027-01-17 03:00', 'Europe/Madrid')->utc());   // Sunday, by night, from somebody we had nothing of
+    ($this->writes)('BAJA', '34600000081');
+    expect(captureSent())->toBe([GhlWhatsApp::OPT_OUT_REPLY]);
+
+    Line::query()->update(['suspendida_en' => now()]);
+    ($this->writes)('BAJA', '34600000082', 'in-2');
+    expect(captureSent())->toHaveCount(1)->and(DB::table('clarto_whatsapp_optouts')->count())->toBe(2)
+        ->and($this->admin->notifications()->where('data->title', Event::why('baja_sin_confirmar'))->count())->toBe(1);
+});
+
 it('takes up again what never went out, and not what the owner or the team ended', function () {
     fakeCapture();
     ($this->real)();
@@ -495,8 +656,10 @@ it('suspends its number when WhatsApp refuses or disconnects it and never uses a
     foreach (range(1, 4) as $i) {
         ($this->allowed)();
     }
-    Engine::tick();
-    Engine::tick();
+    foreach (range(1, 4) as $round) {
+        Engine::tick();
+        expect(Message::query()->where('estado', 'error')->count())->toBe(min($round, 3));   // nor one right after another that failed
+    }
     $line = Line::forTeam($this->team->id);
     expect($line->suspendida_motivo)->toBe('fallos_seguidos')->and($line->ready())->toBeFalse()
         ->and(Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), '/sendText') && $r['session'] !== $line->session))->toBeEmpty()
@@ -533,9 +696,9 @@ it('gives appointments in free hours, one at a time, with their reminders', func
     expect($appointment->refresh()->estado)->toBe('reprogramada')->and(Appointment::query()->where('estado', 'confirmada')->count())->toBe(1);
     Agenda::close(Appointment::query()->where('estado', 'confirmada')->sole(), 'cancelada', 'No puede');
     expect($on->refresh()->estado)->toBe('cita_cancelada')->and(Message::query()->where('etapa', 'recordatorio')->where('estado', 'pendiente')->count())->toBe(0);
-    // Monday first thing: the day before is a Sunday, so that one goes on Saturday evening; the other, that same morning.
+    // Monday first thing: the day before is a Sunday, and nobody is written to before ten, so both would go on Saturday evening: one does.
     Agenda::book($other, $this->sales->id, 'llamada', Carbon::parse('2027-01-18 10:00', 'Europe/Madrid'));
-    expect($other->messages()->where('etapa', 'recordatorio')->orderBy('enviar_en')->get()->map(fn (Message $m): string => $m->enviar_en->timezone('Europe/Madrid')->format('d H:i'))->all())->toBe(['16 20:15', '18 09:00']);
+    expect($other->messages()->where('etapa', 'recordatorio')->orderBy('enviar_en')->get()->map(fn (Message $m): string => $m->enviar_en->timezone('Europe/Madrid')->format('d H:i'))->all())->toBe(['16 20:15']);
     $closer->update(['ausente_hasta' => '2027-01-31']);
     expect(Agenda::slots($closer->refresh(), 'llamada'))->toBe([]);
 });
@@ -752,6 +915,7 @@ it('keeps both funnels in the same place, whichever side it is moved from', func
 
     // Won there is not signed: it goes back and somebody is told.
     $other = ($this->allowed)();
+    Carbon::setTestNow(now()->addMinutes(15));
     Engine::tick();
     $ghl->opportunities[$other->refresh()->ghl_opportunity_id]['status'] = 'won';
     Engine::tick();

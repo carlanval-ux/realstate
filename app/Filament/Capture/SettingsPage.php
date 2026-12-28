@@ -48,7 +48,7 @@ final class SettingsPage extends Page implements HasTable
 
     private const NEEDS = [CaptureAccess::CONFIGURE];
 
-    private const KEYS = [...Settings::SWITCHES, 'historico_dias', 'privacidad_url', 'pie_inicial', 'web', 'coste_otros', 'llamada_min', 'video_min', 'recordatorios', 'avisos_comercial', 'avisos_resultado', 'plazos', 'dudas_dias', 'secuencias', 'firma_dias', 'ia_respuestas', 'ia_max_mes'];
+    private const KEYS = [...Settings::SWITCHES, 'historico_dias', 'criterio_contacto', 'privacidad_url', 'pie_inicial', 'web', 'coste_otros', 'llamada_min', 'video_min', 'recordatorios', 'avisos_comercial', 'avisos_resultado', 'plazos', 'dudas_dias', 'secuencias', 'firma_dias', 'ia_respuestas', 'ia_max_mes'];
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-adjustments-horizontal';
 
@@ -95,6 +95,7 @@ final class SettingsPage extends Page implements HasTable
                 TextInput::make('privacidad_url')->label($t('privacidad_url'))->url()->startsWith(['https://'])->maxLength(300),
                 TextInput::make('web')->label($t('web'))->url()->startsWith(['https://'])->maxLength(300)->required(),
                 Textarea::make('pie_inicial')->label($t('pie_inicial'))->helperText($t('pie_inicial_ayuda'))->rows(3)->maxLength(600),
+                Textarea::make('criterio_contacto')->label($t('criterio_contacto'))->helperText($t('criterio_contacto_ayuda'))->rows(3)->minLength(10)->maxLength(1000),
             ]),
             Section::make($t('citas'))->compact()->columns(['default' => 1, 'sm' => 2])->schema([
                 TextInput::make('llamada_min')->label($t('llamada_min'))->integer()->minValue(5)->maxValue(120)->suffix('min')->required(),

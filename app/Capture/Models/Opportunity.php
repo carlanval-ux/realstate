@@ -52,6 +52,9 @@ final class Opportunity extends Model
     /** Where a valid permission can come from. An advert with a phone in it is not one (LSSI, article 21). */
     public const CONSENTS = ['solicitud', 'llamada', 'escrito', 'presencial', 'cliente'];
 
+    /** Not something the owner said: the company's lawyers have validated writing first to whoever meets the criteria. */
+    public const CRITERION = 'juridico';
+
     protected $table = 'clarto_captacion_opportunities';
 
     protected $guarded = ['id'];
@@ -161,11 +164,13 @@ final class Opportunity extends Model
             $this->phone() === null => 'sin_telefono',
             GhlWhatsApp::optedOut($this->team_id, $this->phone()), PrivateSellers::objected($this->team_id, $this->phone()) => 'baja',
             $this->permiso_en === null => 'sin_permiso',
+            // Taken out of the settings, it stops counting for whoever has not answered yet.
+            $this->permiso_origen === self::CRITERION && in_array($this->estado, ['pendiente_permiso', 'autorizado', 'contactado'], true) && blank(Settings::forTeam($this->team_id)->get('criterio_contacto')) => 'criterio_retirado',
             $this->permiso_caduca !== null && $this->permiso_caduca->toDateString() < NurturePlan::today()->toDateString() => 'permiso_caducado',
             // Once we are talking, the advert is no longer what matters.
             $this->lead?->retirado_en !== null && ! in_array($this->estado, ['cita', 'cita_pendiente', 'negociacion', 'encargo', 'captado'], true) => 'retirado',
-            // What a colleague noted on CASAFARI's list after calling them.
-            $this->estado !== 'captado' && in_array($this->lead?->estado, ['descartado', 'captado'], true) => $this->lead->estado.'_equipo',
+            // What a colleague noted on CASAFARI's list after calling them, when it is about the owner and not about that list.
+            $this->estado !== 'captado' && $this->lead?->closed() => $this->lead->estado.'_equipo',
             default => null,
         };
     }
