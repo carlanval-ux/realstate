@@ -95,6 +95,7 @@ return [
         'otro_presupuesto' => 'Hay más de un presupuesto aceptado. Los honorarios del servicio son los de :cuenta; los de :lista no se cuentan.',
         'encargo_anterior' => 'Hay cargos de un encargo o servicio que ya no está en vigor. Siguen contando por lo que se marcó: si no se deben, anúlalos.',
         'fijo_anulado' => 'Hay un importe fijo marcado que sale de un registro de arras anulado. Si no se debe, anula el cargo.',
+        'republicado_con_hitos' => 'La operación se cayó y se devuelve todo, pero siguen contando hitos que ya estaban marcados. Anúlalos si no se deben. Si alguno ya se ha facturado, habla con la asesoría.',
     ],
     'vacio' => [
         'titulo' => 'No hay nada marcado para facturar',

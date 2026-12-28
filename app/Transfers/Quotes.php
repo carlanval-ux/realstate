@@ -240,13 +240,40 @@ final class Quotes
     {
         return DB::transaction(function () use ($quote, $by, $sinConflicto, $nota): Quote {
             self::lockEditable($quote, $by);
-            $nota = self::reason($nota, 'falta_nota');
-            $quote->conflicto = ['sin_conflicto' => $sinConflicto, 'nota' => $nota, 'user_id' => $by->getKey(), 'nombre' => $by->name, 'at' => now()->toIso8601String()];
-            $quote->log('conflicto', $by, ['sin_conflicto' => $sinConflicto, 'nota' => $nota]);
-            $quote->save();
 
-            return $quote;
+            return self::noteConflict($quote, $by, $sinConflicto, $nota);
         });
+    }
+
+    /** The same with the quote already locked by whoever calls, in any state: App\Transfers\Reviews asks for it when a review is opened. */
+    public static function noteConflict(Quote $quote, User $by, bool $sinConflicto, string $nota): Quote
+    {
+        $nota = self::reason($nota, 'falta_nota');
+        $quote->conflicto = ['sin_conflicto' => $sinConflicto, 'nota' => $nota, 'user_id' => $by->getKey(), 'nombre' => $by->name, 'at' => now()->toIso8601String()];
+        $quote->log('conflicto', $by, ['sin_conflicto' => $sinConflicto, 'nota' => $nota]);
+        $quote->save();
+
+        return $quote;
+    }
+
+    /** Whether we would be reviewing a business whose transfer we work on: both in this quote, or the other one in another quote on offer for the same transfer. */
+    public static function bothServices(Quote $quote): bool
+    {
+        $has = fn (Quote $one, string $what): bool => ($one->resultado[$what] ?? null) !== null;
+        [$service, $review] = [$has($quote, 'servicio'), $has($quote, 'revision')];
+        if ($quote->transfer_id === null || $service === $review) {
+            return $service && $review;
+        }
+
+        // A review already checked does not have to be checked again because of the service.
+        return Quote::query()->where('transfer_id', $quote->transfer_id)->whereKeyNot($quote->getKey())->whereIn('estado', ['emitido', 'aceptado'])->get()
+            ->contains(fn (Quote $one): bool => $review ? $has($one, 'servicio') : $has($one, 'revision') && ($one->conflicto['sin_conflicto'] ?? null) !== true);
+    }
+
+    /** Nobody has said yet, or not that there is none, about that conflict of interest. */
+    public static function lacksConflictCheck(Quote $quote): bool
+    {
+        return ($quote->conflicto['sin_conflicto'] ?? null) !== true && self::bothServices($quote);
     }
 
     /** From here on its price does not change. */
@@ -267,7 +294,7 @@ final class Quotes
             if (! self::authorizes($quote, $by) && ($quote->aprobacion['estado'] ?? null) !== 'aprobada') {
                 throw new TransferException('falta_aprobacion');
             }
-            if ($quote->resultado['servicio'] !== null && $quote->resultado['revision'] !== null && ($quote->conflicto['sin_conflicto'] ?? null) !== true) {
+            if (self::lacksConflictCheck($quote)) {
                 throw new TransferException(isset($quote->conflicto['sin_conflicto']) ? 'hay_conflicto' : 'falta_conflicto');
             }
             self::publish($quote, $by);

@@ -42,7 +42,7 @@ final class Reviews
 
     /**
      * The accepted quotes with a review that nobody has opened yet, the latest first. Of the versions of a quote, only one
-     * has a review that has not been called off.
+     * has a review that has not been called off, leaving out one already handed over whose client is no longer the same.
      *
      * @param  bool  $lock  to write afterwards: what others have just saved counts
      * @return Collection<int, Quote>
@@ -51,16 +51,18 @@ final class Reviews
     {
         self::ensureAllowed($transfer, $by);
         $locked = fn ($query) => $query->lockForUpdate();
-        $taken = $transfer->reviews()->where('estado', '!=', 'cancelada')->when($lock, $locked)->pluck('quote_id')->all();
+        $taken = $transfer->reviews()->where('estado', '!=', 'cancelada')->when($lock, $locked)->get()
+            ->reject(fn (Review $review): bool => $review->estado === 'informe_entregado' && self::quote($review) === null)->pluck('quote_id')->all();
 
         return $transfer->quotes()->where('estado', 'aceptado')->with('payers')->latest('id')->when($lock, $locked)->get()
             ->filter(fn (Quote $quote): bool => self::payer($quote) !== null && array_intersect(self::chain($quote), $taken) === [])->values();
     }
 
     /**
-     * Starts the review of an accepted quote. Its scope stays in the quote.
+     * Starts the review of an accepted quote. Its scope stays in the quote. If we also work on the transfer and nobody has
+     * said yet that there is no conflict of interest, it has to be said here.
      *
-     * @param  array{quote_id?: mixed, encargado_id?: mixed, plazo_el?: mixed}  $datos
+     * @param  array{quote_id?: mixed, encargado_id?: mixed, plazo_el?: mixed, sin_conflicto?: mixed, nota?: mixed}  $datos
      *
      * @throws TransferException
      */
@@ -69,6 +71,12 @@ final class Reviews
         return DB::transaction(function () use ($transfer, $by, $datos): Review {
             self::lock($transfer, $by);
             $quote = self::openable($transfer, $by, lock: true)->find(self::id($datos['quote_id'] ?? null)) ?? throw self::no('no_se_puede_abrir');
+            if (Quotes::lacksConflictCheck($quote)) {
+                if (! filter_var($datos['sin_conflicto'] ?? null, FILTER_VALIDATE_BOOL)) {
+                    throw new TransferException(isset($datos['sin_conflicto']) ? 'hay_conflicto' : 'falta_conflicto');
+                }
+                Quotes::noteConflict($quote, $by, true, is_string($datos['nota'] ?? null) ? $datos['nota'] : '');
+            }
             $review = $transfer->reviews()->create([
                 'quote_id' => $quote->getKey(), 'para' => self::payer($quote)->rol, 'estado' => 'en_curso', 'user_id' => $by->getKey(),
                 'encargado_id' => self::member($transfer, $datos['encargado_id'] ?? null), 'plazo_el' => self::day($datos['plazo_el'] ?? null),
@@ -147,7 +155,7 @@ final class Reviews
     public static function preview(Review $review, User $by, string $tipo): array
     {
         [, $row] = DB::transaction(fn (): array => self::row($review, $by));
-        $made = Documents::make($tipo, $row, $by);
+        $made = Documents::make($tipo, $row, $by, preview: true);
 
         return [...$made, 'nombre' => 'vista-previa-'.$made['nombre']];
     }
@@ -224,10 +232,11 @@ final class Reviews
     }
 
     /** It will not be finished. Another one can be opened from the same quote. */
-    public static function cancel(Review $review, User $by, string $reason): Review
+    public static function cancel(Review $review, User $by, string $reason, ?string $mark = null): Review
     {
-        return DB::transaction(function () use ($review, $by, $reason): Review {
+        return DB::transaction(function () use ($review, $by, $reason, $mark): Review {
             [$transfer, $row] = self::row($review, $by);
+            self::ensureSame($mark, fn (): string => self::mark($row, lock: true));
             $row->fill(['estado' => 'cancelada', 'motivo' => self::reason($reason)])->save();
             self::log($transfer, $by, 'revision_cancelada');
 
@@ -236,10 +245,11 @@ final class Reviews
     }
 
     /** With the report handed over, to hand over another version of it. The former one is kept. */
-    public static function reopen(Review $review, User $by, string $reason): Review
+    public static function reopen(Review $review, User $by, string $reason, ?string $mark = null): Review
     {
-        return DB::transaction(function () use ($review, $by, $reason): Review {
+        return DB::transaction(function () use ($review, $by, $reason, $mark): Review {
             [$transfer, $row] = self::row($review, $by, ['informe_entregado']);
+            self::ensureSame($mark, fn (): string => self::mark($row, lock: true));
             $noted = $row->reports()->where('tipo', 'nota-carencias')->exists();
             $row->fill(['estado' => $noted ? 'nota_entregada' : 'en_curso', 'motivo' => self::reason($reason)])->save();
             self::log($transfer, $by, 'revision_reabierta');
@@ -249,7 +259,7 @@ final class Reviews
     }
 
     /**
-     * How many findings there are of each risk and what they may cost, leaving out those dismissed.
+     * How many findings there are of each risk, leaving out those dismissed, and what those not settled yet may cost.
      *
      * @return array{riesgos: array<string, int>, impacto: ?int} the impact in cents, null when nobody has estimated any
      *
@@ -258,22 +268,36 @@ final class Reviews
     public static function summary(Review $review, User $by): array
     {
         self::ensureAllowed($review->transfer, $by);
-        $findings = $review->findings()->where('estado', '!=', 'descartado')->get(['riesgo', 'impacto_cents']);
+        $findings = $review->findings()->where('estado', '!=', 'descartado')->get(['riesgo', 'impacto_cents', 'estado']);
         $counts = $findings->countBy('riesgo');
 
         return [
             'riesgos' => array_combine(Finding::RISKS, array_map(fn (string $risk): int => $counts->get($risk, 0), Finding::RISKS)),
-            'impacto' => $findings->whereNotNull('impacto_cents')->isEmpty() ? null : (int) $findings->sum('impacto_cents'),
+            'impacto' => self::impact($findings),
         ];
     }
 
-    /** The accepted quote its scope is read from: the version in force of the one it was opened with. Null when that one no longer has the review for the same party. */
+    /**
+     * What those that are neither dismissed nor settled may cost, in cents; null when nobody has estimated any.
+     *
+     * @param  Collection<int, Finding>  $findings
+     */
+    public static function impact(Collection $findings): ?int
+    {
+        $open = $findings->whereNotIn('estado', ['descartado', 'resuelto'])->whereNotNull('impacto_cents');
+
+        return $open->isEmpty() ? null : (int) $open->sum('impacto_cents');
+    }
+
+    /** The accepted quote its scope is read from: the version in force of the one it was opened with. Null when that one no longer has the review for the same client. */
     public static function quote(Review $review): ?Quote
     {
         $quote = Quote::query()->where('transfer_id', $review->transfer_id)->where('estado', 'aceptado')->with('payers')->latest('id')->get()
             ->first(fn (Quote $quote): bool => in_array($review->quote_id, self::chain($quote), true));
 
-        return $quote !== null && self::payer($quote)?->rol === $review->para ? $quote : null;
+        $payer = $quote === null ? null : self::payer($quote);
+
+        return $payer !== null && $payer->rol === $review->para && self::isSame($payer, self::openedFor($review)) ? $quote : null;
     }
 
     /** Whoever contracts it, as in quote(). */
@@ -282,6 +306,12 @@ final class Reviews
         $quote = self::quote($review);
 
         return $quote === null ? null : self::payer($quote)->setRelation('quote', $quote);
+    }
+
+    /** Whoever contracted it when it was opened. */
+    public static function openedFor(Review $review): ?Payer
+    {
+        return $review->quote === null ? null : self::payer($review->quote);
     }
 
     /** The version of that paper that would be handed over next. */
@@ -296,10 +326,13 @@ final class Reviews
         return self::digest([$of->newQuery()->whereKey($of->getKey())], $lock);
     }
 
-    /** Changes whenever the review, one of its findings or what has been handed over does: what its papers are made of. */
+    /** Changes whenever what its papers are made of does: the review, its findings, what has been handed over, the documents of the transfer and its accepted quotes with who pays them. */
     public static function seal(Review $review, bool $lock = false): string
     {
-        return self::digest([$review->newQuery()->whereKey($review->getKey()), $review->findings()->getQuery(), $review->reports()->getQuery()], $lock);
+        $accepted = Quote::query()->where('transfer_id', $review->transfer_id)->where('estado', 'aceptado');
+
+        return self::digest([$review->newQuery()->whereKey($review->getKey()), $review->findings()->getQuery(), $review->reports()->getQuery(),
+            DocumentRequest::query()->where('transfer_id', $review->transfer_id), $accepted, Payer::query()->whereIn('quote_id', (clone $accepted)->select('id'))], $lock);
     }
 
     /**
@@ -321,7 +354,7 @@ final class Reviews
         return array_values(array_diff(Finding::STATES, ['descartado']));
     }
 
-    /** @param  list<Builder<covariant Review|Finding|Report>>  $queries */
+    /** @param  list<Builder<covariant Review|Finding|Report|DocumentRequest|Quote|Payer>>  $queries */
     private static function digest(array $queries, bool $lock): string
     {
         return sha1(implode('|', array_map(fn (Builder $query): string => $query->orderBy('id')->when($lock, fn ($query) => $query->lockForUpdate())->toBase()->get()->toJson(), $queries)));
@@ -341,6 +374,25 @@ final class Reviews
         $key = $quote->resultado['revision']['contrata'] ?? null;
 
         return $key === null ? null : $quote->payers->firstWhere('clave', $key);
+    }
+
+    /** Whether they are the same client: by the contact or, when one of them has none, by the tax number or the name. What is not known does not tell them apart. */
+    private static function isSame(Payer $one, ?Payer $other): bool
+    {
+        if ($other === null) {
+            return true;
+        }
+        if ($one->party_id !== null && $other->party_id !== null) {
+            return (int) $one->party_id === (int) $other->party_id;
+        }
+        foreach (['nif', 'nombre'] as $key) {
+            [$a, $b] = array_map(fn (Payer $payer): string => Str::slug((string) ($payer->cliente[$key] ?? ''), ''), [$one, $other]);
+            if ($a !== '' && $b !== '') {
+                return $a === $b;
+            }
+        }
+
+        return true;
     }
 
     /** @return list<int> that quote and those it comes from. A quote only replaces older ones, so this ends. */

@@ -11,6 +11,8 @@ use Closure;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Support\Exceptions\Halt;
+use Illuminate\Database\ConcurrencyErrorDetector;
+use PDOException;
 
 /** What the screens of «Traspasos» share: whose company, who is asking and how a refusal is told. */
 trait InTransfers
@@ -53,7 +55,11 @@ trait InTransfers
     {
         try {
             return $work();
-        } catch (TransferException $e) {
+        } catch (TransferException|PDOException $e) {
+            // Two at once: the database lets only one of them write, and the other finds it locked.
+            if ($e instanceof PDOException) {
+                $e = (new ConcurrencyErrorDetector())->causedByConcurrencyError($e) ? new TransferException('ocupado', previous: $e) : throw $e;
+            }
             Notification::make()->danger()->title($e->getMessage())->persistent()->send();
 
             throw (new Halt())->rollBackDatabaseTransaction();

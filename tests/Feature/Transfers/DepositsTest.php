@@ -295,8 +295,12 @@ it('says the same in Spanish, English and Turkish, and its table comes and goes'
         expect(array_keys(__('traspasos_arras.'.$group)))->toBe(array_keys(Deposits::OUTCOMES));
     }
     $migration = require database_path('migrations/2027_02_25_000003_create_clarto_transfer_deposits_table.php');
+    // What is billed points at it, so it goes first and comes back last.
+    $later = require database_path('migrations/2027_02_26_000001_create_clarto_transfer_review_and_charge_tables.php');
+    $later->down();
     $migration->down();
-    expect(Schema::hasTable('clarto_transfer_deposits'))->toBeFalse();
+    expect(Schema::hasTable('clarto_transfer_deposits'))->toBeFalse()->and(Schema::hasTable('clarto_transfer_charges'))->toBeFalse();
     $migration->up();
-    expect(Schema::hasTable('clarto_transfer_deposits'))->toBeTrue();
+    $later->up();
+    expect(Schema::hasTable('clarto_transfer_deposits'))->toBeTrue()->and(Schema::hasTable('clarto_transfer_charges'))->toBeTrue();
 });

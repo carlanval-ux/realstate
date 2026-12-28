@@ -95,6 +95,7 @@ return [
         'otro_presupuesto' => 'There is more than one accepted quote. The fees of the service are those of :cuenta; those of :lista are not counted.',
         'encargo_anterior' => 'There are charges of an engagement or service that is no longer in force. They still count for what was marked: if they are not owed, annul them.',
         'fijo_anulado' => 'There is a fixed fee marked that comes from an annulled deposit record. If it is not owed, annul the charge.',
+        'republicado_con_hitos' => 'The operation fell through and all of it goes back, but milestones that were already marked still count. Annul them if they are not owed. If any has been invoiced, talk to the accountants.',
     ],
     'vacio' => [
         'titulo' => 'Nothing marked to be billed',

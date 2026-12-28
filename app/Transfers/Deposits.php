@@ -58,7 +58,7 @@ final class Deposits
             $engagement = self::engagement($quote);
         }
         $from = self::signedOn($engagement);
-        $moved = self::moved($transfer, $lock);
+        $moved = self::moved($transfer, $engagement->pluck('id')->all(), $lock);
 
         return [
             'quote' => $quote, 'vivo' => $live, 'encargo' => $engagement, 'movido' => $moved,
@@ -69,21 +69,47 @@ final class Deposits
     }
 
     /**
-     * What has come in for the service apart from the deposits, less what was given back (App\Transfers\Charges), that no
-     * operation that ended has settled yet: each one froze what it kept, gave back and left owing out of all there was.
+     * What has come in for the service of an engagement apart from its deposits, less what was given back
+     * (App\Transfers\Charges), that no operation that ended has settled yet: each one froze what it kept, gave back and left
+     * owing out of all there was. The money of another engagement has nothing to do with it.
+     *
+     * @param  list<int>  $quotes  those of the engagement
      */
-    public static function moved(Transfer $transfer, bool $lock = false): int
+    public static function moved(Transfer $transfer, array $quotes, bool $lock = false): int
     {
-        $rows = fn ($query) => $query->whereNull('anulado_at')->when($lock, fn ($query) => $query->lockForUpdate())->get();
+        $rows = fn ($query) => $query->whereIn('quote_id', $quotes)->whereNull('anulado_at')->when($lock, fn ($query) => $query->lockForUpdate())->get();
 
         return (int) $rows($transfer->payments()->where('concepto', 'servicio'))->sum('cents')
             - (int) $rows($transfer->deposits()->whereNotNull('desenlace'))->sum(fn (Deposit $one): int => (int) $one->fixed() - $one->pendiente_cents + $one->devolucion_cents - (int) $one->cobrado_cents);
+    }
+
+    /**
+     * The first version of a quote, which stands for its engagement. A quote only replaces older ones, so this ends.
+     *
+     * @param  Collection<int, Quote>  $quotes  those of the transfer, by their number
+     */
+    public static function root(Collection $quotes, ?int $id): int
+    {
+        for ($id = (int) $id; $quotes->get($id)?->replaces_id !== null; $id = (int) $quotes->get($id)->replaces_id) {
+        }
+
+        return $id;
     }
 
     /** The most a deposit may be: the fees of the service with their VAT. The independent review is charged apart, for the work done, whatever becomes of the deal. */
     public static function due(Quote $quote): int
     {
         return (int) $quote->payers->sum(fn (Payer $payer): int => $payer->serviceTotal());
+    }
+
+    /**
+     * What may still come in as a deposit: what was collected in «Cobros» for that engagement is not asked for again.
+     *
+     * @param  Situation  $now
+     */
+    public static function left(array $now): int
+    {
+        return $now['quote'] === null ? 0 : max(0, self::due($now['quote']) - max(0, $now['movido']));
     }
 
     /**
@@ -122,8 +148,9 @@ final class Deposits
             if ($cents <= 0) {
                 throw self::no('importe_no_valido');
             }
-            if ($cents + max(0, $now['movido']) > self::due($quote)) {
-                throw self::no('importe_mayor');
+            $most = self::left($now);
+            if ($cents > $most) {
+                throw self::no('importe_mayor', ['importe' => str_replace('.', ',', Money::fromCents($most)->toString()).' €']);
             }
             $date = self::day($date);
             if ($date < $now['encargo']->last()->emitido_at?->timezone('Europe/Madrid')->toDateString()) {
@@ -187,6 +214,12 @@ final class Deposits
             }
             $reason = self::reason($reason);
             $row->fill(['anulado_at' => now(), 'anulado_motivo' => $reason])->save();
+            $quotes = $transfer->quotes()->get()->keyBy('id');
+            $engagement = $quotes->filter(fn (Quote $one): bool => self::root($quotes, $one->getKey()) === self::root($quotes, $row->quote_id));
+            // Part of it was given back in «Cobros»: without it, that money would have come from nowhere.
+            if ($row->cobrado_cents !== null && self::moved($transfer, $engagement->modelKeys(), true) < 0) {
+                throw self::no('devolucion_posterior');
+            }
             $last = $transfer->deposits()->whereNull('anulado_at')->where('id', '>', $row->getKey())->lockForUpdate()->first() === null;
             if ($last && $row->estado_antes !== null && $transfer->estado === self::OUTCOMES[$row->desenlace]) {
                 Transfers::save((int) $transfer->team_id, $by, ['estado' => $row->estado_antes], $transfer);

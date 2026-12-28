@@ -5,6 +5,7 @@ declare(strict_types=1);
 /* «Traspasos»: las arras, la exclusiva y el importe fijo (App\Transfers\Deposits). */
 return [
     'avisos' => [
+        'hitos_marcados' => 'En «Cobros» hay hitos ya marcados de este encargo. Si no se deben, anúlalos allí después.',
         'solo_registro' => 'Aquí solo se registra lo que ha pasado: no se cobra, no se paga y no se factura nada.',
         'iva' => 'El IVA de lo que se retiene lo confirma la asesoría.',
         'revision' => 'La revisión independiente se cobra aparte: no entra en estos importes.',
@@ -112,7 +113,8 @@ return [
         'cerrado' => 'El traspaso está cerrado, y entonces se deben los honorarios completos y no el importe fijo. Si no se cerró con nosotros, cambia antes su estado en la ficha.',
         'fuera_de_plazo' => 'Eso solo cuenta durante la exclusiva, del :desde al :hasta. Ese día queda fuera, así que no se debe el importe fijo y no se registra.',
         'importe_no_valido' => 'Escribe un importe mayor que cero, como 1.234,56.',
-        'importe_mayor' => 'No se puede apuntar más que los honorarios del servicio, con su IVA, del presupuesto aceptado.',
+        'importe_mayor' => 'No se puede apuntar más que los honorarios del servicio, con su IVA, del presupuesto aceptado, menos lo que ya consta en «Cobros»: como mucho, :importe.',
+        'devolucion_posterior' => 'Parte de ese dinero ya consta como devuelta en «Cobros». Anula antes la devolución.',
         'fecha_no_valida' => 'Esa fecha no es válida.',
         'fecha_futura' => 'Ese día todavía no ha llegado.',
         'antes_del_presupuesto' => 'Ese día todavía no existía el presupuesto.',

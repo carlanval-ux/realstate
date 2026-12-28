@@ -33,7 +33,7 @@ final class Review extends Model
 
     protected function casts(): array
     {
-        return ['transfer_id' => 'integer', 'quote_id' => 'integer', 'encargado_id' => 'integer', 'plazo_el' => 'date', 'conclusiones' => 'encrypted'];
+        return ['transfer_id' => 'integer', 'quote_id' => 'integer', 'encargado_id' => 'integer', 'plazo_el' => 'date', 'conclusiones' => 'encrypted', 'motivo' => 'encrypted'];
     }
 
     /** @return BelongsTo<Transfer, $this> */

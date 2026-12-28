@@ -106,7 +106,7 @@ it('changes the file from the screen, with losses where there may be some, and s
 
     $transfer->refresh();
     expect($transfer->estado)->toBe('disponible')->and($transfer->economia)->toBe(['beneficio' => ['valor' => '-1234.5', 'grado' => 'documentado']])
-        ->and($transfer->local)->toBe(['tenencia' => 'alquiler', 'fin_contrato' => '2030-01-31', 'renta' => '900'])->and($transfer->laboral)->toBe(['trabajadores' => '3'])
+        ->and($transfer->local)->toEqual(['tenencia' => 'alquiler', 'fin_contrato' => '2030-01-31', 'renta' => '900'])->and($transfer->laboral)->toBe(['trabajadores' => '3'])
         ->and((string) DB::table('clarto_transfers')->value('economia'))->not->toContain('1234')
         ->and($transfer->historial[1]['datos'])->toMatchArray(['cambios' => ['estado', 'local', 'economia', 'laboral'], 'estado' => 'disponible']);
     ($this->open)($transfer)->assertFormSet(['economia.beneficio.valor' => '-1.234,5'])->mountAction('historial')

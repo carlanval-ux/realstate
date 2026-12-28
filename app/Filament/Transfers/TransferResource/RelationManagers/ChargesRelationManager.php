@@ -31,6 +31,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /** What is to be billed for a transfer, its albaranes and what has come in: a record of it (App\Transfers\Charges). */
 final class ChargesRelationManager extends RelationManager
@@ -51,7 +52,7 @@ final class ChargesRelationManager extends RelationManager
     {
         return $schema->components([
             Html::make(fn (): View => view('traspasos::cobros', [
-                'cuentas' => Charges::summary($this->transfer()), 'apuntes' => $this->transfer()->payments()->latest('fecha')->latest('id')->get(), 'albaranes' => $this->notes(),
+                'cuentas' => Charges::summary($this->transfer()), 'apuntes' => $this->transfer()->payments()->with('quote')->latest('fecha')->latest('id')->get(), 'albaranes' => $this->notes(),
             ])),
             EmbeddedTable::make(),
         ]);
@@ -60,13 +61,13 @@ final class ChargesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->with(['albaran', 'quote']))
+            ->modifyQueryUsing(fn ($query) => $query->with(['albaran.lines', 'quote']))
             ->heading(__('traspasos_cobros.lista.titulo'))
             ->defaultSort('id', 'desc')
             ->stackedOnMobile()
             ->columns([
                 TextColumn::make('hito')->label(__('traspasos_cobros.lista.hito'))->wrap()
-                    ->state(fn (Charge $record): string => $record->concepto === 'fijo' ? __('traspasos_cobros.conceptos.fijo') : $record->hito)
+                    ->state(fn (Charge $record): string => $record->concepto === 'fijo' ? __('traspasos_cobros.conceptos.fijo') : Str::ucfirst($record->hito))
                     ->description(fn (Charge $record): string => implode(' · ', array_filter([$record->concepto === 'fijo' ? null : __('traspasos_cobros.conceptos.'.$record->concepto), $record->quote?->referencia, $record->anulado_motivo]))),
                 TextColumn::make('rol')->label(__('traspasos_cobros.lista.pagador'))->formatStateUsing(fn (string $state): string => __('traspasos_participantes.roles.'.$state)),
                 TextColumn::make('importe')->label(__('traspasos_cobros.lista.importe'))->state(fn (Charge $record): string => Figures::euros($record->base_cents + $record->iva_cents))->alignEnd()
@@ -100,7 +101,7 @@ final class ChargesRelationManager extends RelationManager
             });
     }
 
-    /** From the summary, with «cuenta»: «servicio|vendedor». */
+    /** From the summary, with «cuenta»: one of «lineas». */
     public function cobrarAction(): Action
     {
         return $this->move('cobrar', 'heroicon-m-arrow-down-tray', 'pendiente', Charges::collect(...));
@@ -142,8 +143,7 @@ final class ChargesRelationManager extends RelationManager
                 return ['importe' => $cents > 0 ? Figures::shown(Money::fromCents($cents)->toString()) : null, 'fecha' => now('Europe/Madrid')->toDateString(), 'marca' => $summary['marca']];
             })
             ->action(function (array $arguments, array $data) use ($name, $write): void {
-                [$concept, $role] = [...explode('|', self::said($arguments, 'cuenta'), 2), ''];
-                self::orSay(fn (): Payment => $write($this->transfer(), self::person(), $concept, $role, (string) Figures::amount($data['importe']), (string) $data['fecha'], $data['nota'] ?? null, (string) $data['marca']));
+                self::orSay(fn (): Payment => $write($this->transfer(), self::person(), self::said($arguments, 'cuenta'), (string) Figures::amount($data['importe']), (string) $data['fecha'], $data['nota'] ?? null, (string) $data['marca']));
                 self::done($name, self::TEXTS);
             });
     }
@@ -198,10 +198,15 @@ final class ChargesRelationManager extends RelationManager
     {
         $note = $charge->albaran;
 
-        return $note === null ? null : implode(' · ', array_filter([
+        if ($note === null) {
+            return null;
+        }
+        $totals = array_map(fn (float $amount): int => (int) round($amount * 100), $note->totals());
+
+        return implode(' · ', array_filter([
             $note->statusLabel(),
             blank($note->invoice_number) ? null : __('traspasos_cobros.albaranes.factura', ['numero' => $note->invoice_number]),
-            Money::euros((string) $note->total)->cents === $charge->base_cents ? null : __('traspasos_cobros.albaranes.distinto'),
+            [$totals['base'], $totals['vat']] === [$charge->base_cents, $charge->iva_cents] ? null : __('traspasos_cobros.albaranes.distinto'),
         ]));
     }
 

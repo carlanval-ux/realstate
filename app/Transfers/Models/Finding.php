@@ -39,7 +39,7 @@ final class Finding extends Model
 
     protected function casts(): array
     {
-        return ['review_id' => 'integer', 'request_id' => 'integer', 'descripcion' => 'encrypted', 'evidencia' => 'encrypted', 'recomendacion' => 'encrypted', 'impacto_cents' => 'integer', 'responsable_id' => 'integer', 'limite_el' => 'date'];
+        return ['review_id' => 'integer', 'request_id' => 'integer', 'descripcion' => 'encrypted', 'evidencia' => 'encrypted', 'recomendacion' => 'encrypted', 'motivo' => 'encrypted', 'impacto_cents' => 'integer', 'responsable_id' => 'integer', 'limite_el' => 'date'];
     }
 
     /** @return BelongsTo<Review, $this> */

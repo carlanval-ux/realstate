@@ -1,6 +1,6 @@
 # Traspasos de negocios
 
-Módulo `clarto-traspasos` (clave `traspasos`). Lleva la ficha del traspaso de un negocio (participantes, documentación, precios y arras), calcula los
+Módulo `clarto-traspasos` (clave `traspasos`). Lleva la ficha del traspaso de un negocio (participantes, documentación, precios, arras, cobros y revisión independiente), calcula los
 honorarios, genera el presupuesto y las hojas de encargo y los manda a firmar. El uso diario está en el manual del panel.
 
 Este repositorio es público: la tarifa y las plantillas de Word **no están aquí ni deben estarlo**, tampoco en pruebas, ejemplos o
@@ -12,8 +12,8 @@ privado**). Las pruebas usan una tarifa inventada (`tests/Support/TransferTariff
 * **No calcula sin tarifa.** Hasta que haya una versión aprobada, «Módulos» lo muestra como «Pendiente de configurar».
 * **No envía nada por su cuenta.** Un documento sale a firmar, y su enlace llega al cliente, solo cuando alguien pulsa el botón. Usa el proveedor de
   firma del panel (`docs/clarto/formularios-firma.md`) y las comunicaciones de siempre. Los avisos internos llegan solo a la campana.
-* **No mueve dinero ni factura.** Las arras son un registro.
-* **No tiene todavía** hallazgos, riesgos ni facturación: son de la fase 2.
+* **No mueve dinero ni factura.** Las arras y los cobros son un registro. Lo más que hace es un albarán en borrador; enviarlo a facturar es cosa de
+  «Albaranes».
 
 ## 2. Piezas
 
@@ -30,6 +30,8 @@ privado**). Las pruebas usan una tarifa inventada (`tests/Support/TransferTariff
 | `app/Transfers/Signatures` | Enviar a firmar, archivar lo firmado en papel, anular, mandar el enlace y descargar |
 | `app/Transfers/SignatureFollowUp` | Lo que pasa cuando cambia una solicitud de firma: historial, campana y aceptación |
 | `app/Transfers/Deposits` | Arras, exclusiva e importe fijo |
+| `app/Transfers/Charges` | Lo que toca facturar, lo facturado y lo cobrado, y el borrador del albarán |
+| `app/Transfers/Reviews` | Revisión independiente: hallazgos, conclusiones y documentos entregados |
 | `app/Transfers/PrivateSetup` | Lee el archivo privado y lo deja todo en borrador |
 | `app/Transfers/TransferAccess` | Permisos y qué ve cada persona |
 | `app/Filament/Transfers` | Las pantallas, en `TransfersCluster`: `QuoteResource` (Presupuestos), `TransferResource` (Operaciones) y `TariffResource` (Tarifas) |
@@ -50,11 +52,16 @@ Todo cambio pasa por estas clases, no por el modelo: bloquean la fila, comprueba
 | `clarto_transfer_requests` | Cada documento pedido. `clave` es la de la lista habitual y evita duplicados |
 | `clarto_transfer_signatures` | Une una solicitud de firma con su presupuesto y pagador, o con su traspaso y participante |
 | `clarto_transfer_deposits` | Arras y desenlace, en céntimos. No se borra: se anula (`anulado_at`) |
+| `clarto_transfer_charges` | Hitos marcados para facturar e importe fijo, con su `albaran_id`. En negativo, abonos. Se anulan, no se borran |
+| `clarto_transfer_payments` | Cobros y devoluciones aparte de las arras, con IVA. Se anulan, no se borran |
+| `clarto_transfer_reviews` | Una revisión de un presupuesto. Las conclusiones van cifradas |
+| `clarto_transfer_findings` | Hallazgos. Descripción, evidencia y recomendación van cifradas |
+| `clarto_transfer_reports` | Cada nota o informe entregado, con su versión, su archivo privado y su `sha256` |
 
 `clarto_documents` tiene además `transfer_id` y `transfer_request_id`. Van sin clave foránea a propósito: en SQLite añadirla reconstruye la tabla.
 
 **Textos:** `lang/*/traspasos.php`, `traspasos_motivos.php`, `traspasos_documentos.php` y, del P1, `traspasos_ficha.php`, `traspasos_participantes.php`,
-`traspasos_documentacion.php`, `traspasos_firma.php` y `traspasos_arras.php`.
+`traspasos_documentacion.php`, `traspasos_firma.php` y `traspasos_arras.php`; del P2, `traspasos_cobros.php` y `traspasos_revision.php`.
 
 ## 3. Cálculo
 
@@ -92,7 +99,8 @@ El precio en negociación nunca propone nada.
 * **Al generarlo se congelan** `entrada`, `resultado`, `tariff_id`, `total_cents` y `negocio` (`Quote::FROZEN`). El modelo rechaza cualquier
   cambio posterior. Solo se completan los datos de contacto de los pagadores.
 * **Para generarlo** hacen falta la tarifa en vigor sin cambios desde que se guardó, el nombre del negocio y de cada pagador, la aprobación si
-  hay ajustes a mano o una revisión sin precio fijado, y la comprobación de conflicto si el servicio va con la revisión.
+  hay ajustes a mano o una revisión sin precio fijado, y la comprobación de conflicto si llevamos el servicio y la revisión,
+  aunque vayan en dos presupuestos del mismo traspaso (`Quotes::lacksConflictCheck()`).
 * **Un cambio es otro presupuesto** (`replaces_id`). Si el anterior estaba solo generado, se sustituye al generar el nuevo. Si estaba aceptado,
   cuando todos aceptan el nuevo, que se calcula con la tarifa del primero.
 * **Lo que ha cambiado no se pisa.** Cada cambio añade una línea al historial. La pantalla recuerda cuántas había (`Quote::changes()`) y, si ya hay
@@ -124,10 +132,14 @@ Se comprueban en el servidor en cada petición y se editan en Roles.
 | `traspasos.financiera` | Información económica y laboral de la ficha y documentación reservada | No | Sí | Sí |
 | `traspasos.documentos` | Revisar, validar y quitar documentos | No | Sí | Sí |
 | `traspasos.firmar` | Enviar a firmar, anular y archivar lo firmado en papel | No | Sí | Sí |
+| `traspasos.facturacion` | Pestaña «Cobros»: marcar hitos y apuntar cobros y devoluciones | No | Sí | Sí |
+| `traspasos.revisiones` | Pestaña «Revisión»: hallazgos, conclusiones e informes | No | Sí | Sí |
 | `traspasos.tarifas_editar` | Crear, cargar y aprobar tarifas | No | No | Sí |
 
 «Analista» no tiene ninguno. Las plantillas se activan en Formularios, que es solo de administradores. Con el módulo apagado no entra nadie; los
 datos se conservan.
+
+Preparar un albarán pide además poder abrir «Albaranes» (`AdminScreenFence`), que hoy es solo de administración.
 
 **Documentación reservada** (contabilidad, impuestos, titularidad y personal). Quien no tiene `traspasos.financiera` puede entregarla, pero no
 ver ni la petición ni el archivo, y el historial solo dice que hubo un cambio. Los archivos del traspaso no se listan en las fichas de contacto
@@ -144,6 +156,7 @@ Son plantillas de Word de «Formularios», con el prefijo `traspaso-`:
 | `anexo-reparto` | Pagador; solo presupuestos antiguos repartidos | Sí, por enlace o en papel |
 | `confidencialidad`, `acta-entrega` | Participante | Solo en papel |
 | `solicitud-documentacion` | Participante | No |
+| `nota-carencias`, `informe-revision` | Quien contrata la revisión | No |
 
 La exclusiva va dentro de la hoja de encargo del vendedor: no hay plantilla aparte. Esa hoja se niega (`encargo_repartido`) si el vendedor no paga
 todo el servicio.
@@ -178,8 +191,34 @@ todo el servicio.
   exclusiva.
 * Al registrar el desenlace, los importes quedan congelados con el presupuesto del que salen (`cierre_quote_id`). Un error se anula entero y se
   registra de nuevo.
+* Se liquida con todo lo cobrado por el servicio **de ese encargo**: sus arras y lo apuntado en «Cobros» que ninguna operación anterior haya liquidado ya
+  (`Deposits::moved()`).
 
-## 10. Carga del archivo privado
+## 10. Cobros
+
+* **Una cuenta** es lo que debe una parte por el servicio, o por la revisión, de un encargo (un presupuesto aceptado y los que sustituye). Cada
+  apunte guarda su `quote_id`: el dinero de un encargo no paga otro.
+* **Cada cargo** es el porcentaje acumulado de los hitos alcanzados sobre los honorarios de ahora, menos lo ya marcado. Así la suma es exacta y el
+  siguiente hito recoge cualquier cambio de honorarios. Con todos marcados sale un «Ajuste», que puede ser negativo: es un abono y no lleva albarán.
+* El IVA de cada cargo es el de la línea de su albarán. Los céntimos de redondeo frente al presupuesto ni se reclaman ni se devuelven.
+* Con importe fijo, este sustituye a los honorarios del servicio. La revisión es otra cuenta y se debe por el trabajo hecho.
+* Lo facturado se lee del albarán (`Albaran::INVOICED`). Un cargo con albarán no se anula: si es borrador, se borra antes; si ya se envió, lo rectifica
+  la asesoría.
+* El historial de la ficha también lo lee el comercial: de la revisión no guarda importes ni motivos, y los de los demás cobros solo los enseña con
+  `traspasos.facturacion`.
+* Producción usa SQLite. Si dos personas guardan a la vez, solo entra una; la otra recibe el aviso `ocupado` (`InTransfers::orSay()`).
+
+## 11. Revisión independiente
+
+* Se abre desde un presupuesto aceptado con revisión, una viva por cadena de versiones. El alcance se lee siempre de la versión en vigor.
+  Si cambia quien la contrata, no sigue: se abre otra.
+* Estados: `en_curso`, `nota_entregada`, `informe_entregado` y `cancelada`. Entregar el informe exige conclusiones y la cierra; reabrirla permite
+  otra versión.
+* Entregar guarda el PDF en el disco privado y no avisa a nadie. La descarga comprueba el `sha256`. Hace falta la plantilla activa.
+* Los documentos son de una sola parte. No llevan evidencia, responsable ni fecha límite, y un documento pedido a la otra parte sale sin su nombre.
+* Si hay documentación reservada, la nota pide además `traspasos.financiera`, porque nombra lo que falta.
+
+## 12. Carga del archivo privado
 
 Desde la pantalla de Tarifas o en el servidor:
 
@@ -191,19 +230,20 @@ El archivo es un JSON con la tarifa y las plantillas en Word. Entra todo o nada,
 mismo no añade nada; lo que haya cambiado entra como versión nueva. Después hay que **aprobar la tarifa** en Tarifas y, tras la revisión
 profesional, **activar las plantillas** en Documentación → Formularios.
 
-## 11. Puesta en marcha del P1
+## 13. Puesta en marcha
 
-1. Ejecutar las migraciones. Las `2027_02_25_*` crean las tablas y dan los tres permisos nuevos a Responsable y Administración; los que ya hubiera
-   no se tocan.
+1. Ejecutar las migraciones. Las `2027_02_25_*` (P1) y `2027_02_26_*` (P2) crean las tablas y dan los permisos nuevos a Responsable y
+   Administración; los que ya hubiera no se tocan.
 2. Repasar en Roles que cada perfil tiene lo de la tabla del apartado 6.
-3. Cargar el archivo privado actualizado: trae las plantillas nuevas y las cambiadas, como borrador.
+3. Cargar el archivo privado actualizado: trae las plantillas nuevas y las cambiadas, como borrador. Uno con los
+   documentos de la revisión solo entra con el P2 publicado.
 4. Pasar **todas** las plantillas `traspaso-*` por la revisión profesional y activarlas. Hasta entonces no se puede enviar ni archivar nada firmado.
 5. Comprobar la firma en Proveedores de servicios: si está en modo de prueba, los envíos son simulados.
 6. Comprobar `config('clarto.empresa')`: de ahí salen el representante y el correo de quien firma por la empresa.
 7. Comprobar que el módulo de documentos está encendido. Sin él se ve la lista, pero no se puede subir nada.
 8. Los presupuestos anteriores siguen valiendo. Se unen a una ficha con «Crear ficha del traspaso» o «Vincular uno que ya existe».
 
-## 12. Decisiones pendientes
+## 14. Decisiones pendientes
 
 * **Cambio de tramo (jurídico).** Si el precio recomendado o el definitivo cae en otro tramo, falta decidir qué cuenta se aplica: la contratada o la del
   tramo nuevo. Hasta entonces la pantalla enseña las dos y no deja recalcular. El sitio que cambiar es el estado `tramo` de `Repricing`.
@@ -212,10 +252,10 @@ profesional, **activar las plantillas** en Documentación → Formularios.
   consumidor, hay que anunciarlo con impuestos incluidos.
 * **Tope del importe fijo (propiedad).** Que no pase de los honorarios acordados es un criterio del programa: falta confirmarlo.
 
-## 13. Pruebas
+## 15. Pruebas
 
 `tests/Unit/Transfers` cubre el cálculo, el reparto antiguo y las reglas de la tarifa. `tests/Feature/Transfers` cubre los presupuestos, la ficha, los
-participantes, la documentación, la firma, las arras, los documentos, los permisos, las pantallas y la carga privada.
+participantes, la documentación, la firma, las arras, los cobros, la revisión, los documentos, los permisos, las pantallas y la carga privada.
 
 ```bash
 vendor/bin/pest tests/Unit/Transfers tests/Feature/Transfers

@@ -21,6 +21,7 @@ return [
     ],
     'firma' => 'marca de la firma',
     'aviso_borrador' => 'BORRADOR · PENDIENTE DE REVISIÓN PROFESIONAL',
+    'aviso_previa' => 'VISTA PREVIA · NO ENTREGADA',
     'partes' => ['vendedor' => 'Vendedor', 'comprador' => 'Comprador'],
     'modalidades' => [
         'A' => 'Comercialización e intermediación integral',
@@ -52,6 +53,7 @@ return [
         'fijo' => 'Importe pactado',
     ],
     'hallazgo' => [
+        'ninguno' => 'No se ha encontrado ningún riesgo en lo revisado.',
         'impacto' => 'Impacto estimado: :importe',
         'recomendacion' => 'Recomendación: :texto',
         'resuelto' => 'Ya está resuelto',

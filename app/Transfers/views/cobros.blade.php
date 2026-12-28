@@ -4,6 +4,8 @@
 @php
     $cuenta = fn (string $concepto, string $rol): string => __('traspasos_cobros.conceptos.'.$concepto).' · '.__('traspasos_participantes.roles.'.$rol);
     $varias = count($cuentas['lineas']) > 1;
+    // With two engagements of the same thing for the same payer, which one it is.
+    $titulo = fn (array $linea): string => $cuenta($linea['concepto'], $linea['rol']).(collect($cuentas['lineas'])->where('concepto', $linea['concepto'])->where('rol', $linea['rol'])->count() > 1 ? ' · '.$linea['referencia'] : '');
 @endphp
 <div class="tra">
     @include('traspasos::estilos')
@@ -21,8 +23,8 @@
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .75rem">
         @foreach ([...$cuentas['lineas'], ...($varias ? ['total' => $cuentas['total']] : [])] as $clave => $linea)
-            <section class="tra-box tra" aria-labelledby="cobros-{{ $loop->index }}" wire:key="cobros-{{ $clave }}">
-                <h3 id="cobros-{{ $loop->index }}">{{ $clave === 'total' ? __('traspasos_cobros.resumen.total') : $cuenta($linea['concepto'], $linea['rol']) }}</h3>
+            <section class="tra-box tra" style="align-content: start" aria-labelledby="cobros-{{ $loop->index }}" wire:key="cobros-{{ $clave }}">
+                <h3 id="cobros-{{ $loop->index }}">{{ $clave === 'total' ? __('traspasos_cobros.resumen.total') : $titulo($linea) }}</h3>
                 <dl class="tra-lineas">
                     @foreach (Charges::SUMS as $suma)
                         <div @class(['tra-suma' => in_array($suma, ['pendiente', 'devolver'], true)])>
@@ -40,10 +42,10 @@
                     @endif
                     <div class="tra-botones">
                         @if ($linea['cobrable'] > 0 && $linea['en_arras'] !== 'pendiente_cobrado_el')
-                            <button type="button" class="tra-btn" aria-label="{{ __('traspasos_cobros.acciones.cobrar') }}: {{ $cuenta($linea['concepto'], $linea['rol']) }}" wire:click="mountAction('cobrar', { cuenta: '{{ $clave }}' })">{{ __('traspasos_cobros.acciones.cobrar') }}</button>
+                            <button type="button" class="tra-btn" aria-label="{{ __('traspasos_cobros.acciones.cobrar') }}: {{ $titulo($linea) }}" wire:click="mountAction('cobrar', { cuenta: '{{ $clave }}' })">{{ __('traspasos_cobros.acciones.cobrar') }}</button>
                         @endif
                         @if ($linea['devolvible'] > 0 && $linea['en_arras'] !== 'devuelto_el')
-                            <button type="button" class="tra-btn" aria-label="{{ __('traspasos_cobros.acciones.devolver') }}: {{ $cuenta($linea['concepto'], $linea['rol']) }}" wire:click="mountAction('devolver', { cuenta: '{{ $clave }}' })">{{ __('traspasos_cobros.acciones.devolver') }}</button>
+                            <button type="button" class="tra-btn" aria-label="{{ __('traspasos_cobros.acciones.devolver') }}: {{ $titulo($linea) }}" wire:click="mountAction('devolver', { cuenta: '{{ $clave }}' })">{{ __('traspasos_cobros.acciones.devolver') }}</button>
                         @endif
                     </div>
                 @endif
@@ -61,7 +63,7 @@
                 @foreach ($cuentas['pasos'] as $paso)
                     <li wire:key="paso-{{ $paso['marca'] }}">
                         <div class="tra-fila">
-                            <span>{{ $paso['concepto'] === 'fijo' && $paso['orden'] === 1 ? __('traspasos_cobros.conceptos.fijo') : $paso['hito'] }}</span>
+                            <span>{{ $paso['concepto'] === 'fijo' && $paso['orden'] === 1 ? __('traspasos_cobros.conceptos.fijo') : Str::ucfirst($paso['hito']) }}</span>
                             <strong>{{ Figures::euros($paso['base'] + $paso['iva']) }}</strong>
                         </div>
                         <div class="tra-soft">{{ $cuenta($paso['concepto'] === 'fijo' ? 'servicio' : $paso['concepto'], $paso['rol']) }} · {{ $paso['referencia'] }}</div>
@@ -92,7 +94,7 @@
                             </span>
                             <strong>{{ Figures::euros($apunte->cents) }}</strong>
                         </div>
-                        <div class="tra-soft">{{ implode(' · ', array_filter([$apunte->fecha->format('d/m/Y'), $apunte->nota, $apunte->anulado_motivo])) }}</div>
+                        <div class="tra-soft">{{ implode(' · ', array_filter([$apunte->fecha->format('d/m/Y'), $apunte->quote?->referencia, $apunte->nota, $apunte->anulado_motivo])) }}</div>
                         @if ($apunte->anulado_at === null)
                             <div class="tra-botones">
                                 <button type="button" class="tra-btn" aria-label="{{ __('traspasos_cobros.acciones.anularApunte') }}: {{ $apunte->fecha->format('d/m/Y') }}, {{ Figures::euros($apunte->cents) }}" wire:click="mountAction('anularApunte', { apunte: {{ $apunte->id }} })">{{ __('traspasos_cobros.acciones.anularApunte') }}</button>

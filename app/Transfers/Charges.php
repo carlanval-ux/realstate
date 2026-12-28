@@ -20,6 +20,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Liberu\RealEstate\Parties\Models\Party;
@@ -32,15 +33,16 @@ use Liberu\RealEstate\Parties\Models\Party;
  *
  * An account is what one side owes for the service, or for the review, of one engagement: an accepted quote and those it
  * comes from. Each charge is what the milestones reached so far come to less what is already marked in that account, so
- * the next one makes up for a change in the fees and all of them add up to what was agreed.
+ * the next one makes up for a change in the fees and all of them add up to what was agreed. What comes in and is given back
+ * belongs to one account as well: that of one engagement never pays for another.
  *
  * The VAT of each charge is that of its albarán, so all of them together may be a cent or two away from that of the quote.
  * That difference is neither owed nor given back.
  *
- * @phpstan-type Line array{concepto: string, rol: string, acordado: int, marcado: int, facturado: int, cobrado: int, arras: int, pendiente: int, devolver: int, cobrable: int, devolvible: int, en_arras: ?string}
+ * @phpstan-type Line array{concepto: string, rol: string, quote_id: int, referencia: ?string, acordado: int, marcado: int, facturado: int, cobrado: int, arras: int, pendiente: int, devolver: int, cobrable: int, devolvible: int, en_arras: ?string}
  * @phpstan-type Step array{marca: string, concepto: string, rol: string, quote_id: int, deposit_id: ?int, orden: int, hito: string, base: int, iva: int, desde: string, referencia: string}
- * @phpstan-type Account array{concepto: string, raiz: int, quote: Quote, deposit: ?Deposit, desde: string, roles: array<string, array{base: int, total: int}>}
- * @phpstan-type Summary array{lineas: array<string, Line>, total: array<string, int>, pasos: list<Step>, avisos: list<string>, ultimos: list<int>, desde: ?string, marca: string}
+ * @phpstan-type Account array{concepto: string, raiz: int, quote: Quote, deposit: ?Deposit, desde: string, aparte: bool, roles: array<string, array{base: int, total: int}>}
+ * @phpstan-type Summary array{lineas: array<string, Line>, total: array<string, int>, pasos: list<Step>, avisos: list<string>, ultimos: list<int>, apuntes: array<int, string>, desde: ?string, marca: string}
  */
 final class Charges
 {
@@ -48,13 +50,13 @@ final class Charges
     public const SUMS = ['acordado', 'marcado', 'facturado', 'cobrado', 'pendiente', 'devolver'];
 
     /**
-     * How the money of a transfer stands, for that person or whoever is using the panel, by concept and payer
-     * («servicio|vendedor») and in all:
+     * How the money of a transfer stands, for that person or whoever is using the panel, by account («servicio|vendedor|12»:
+     * concept, payer and first quote of the engagement) and in all:
      * «acordado», the fees of the quotes that count, or the fixed one once it is owed; «marcado», what is marked to be
      * billed; «facturado», what of it has an invoice; «cobrado», with the deposits and less what was given back;
      * «pendiente», what is already owed and has not come in; «devolver», what has come in and is not ours. And «pasos»,
      * what may be marked now; «cobrable» and «devolvible», the most that may be written down; «ultimos», the charges that may
-     * be annulled; «marca», which changes when any of it does.
+     * be annulled; «apuntes», the account of each payment; «marca», which changes when any of it does.
      *
      * @return Summary
      *
@@ -165,20 +167,21 @@ final class Charges
     /**
      * Money that has already come in, apart from the deposits.
      *
+     * @param  string  $account  the key of one of «lineas»
      * @param  string  $amount  in euros with a point, VAT included
      * @param  string  $mark  the «marca» of the summary on screen
      *
      * @throws TransferException
      */
-    public static function collect(Transfer $transfer, User $by, string $concept, string $role, string $amount, string $date, ?string $note, string $mark): Payment
+    public static function collect(Transfer $transfer, User $by, string $account, string $amount, string $date, ?string $note, string $mark): Payment
     {
-        return self::move($transfer, $by, $concept, $role, $amount, $date, $note, $mark, 1);
+        return self::move($transfer, $by, $account, $amount, $date, $note, $mark, 1);
     }
 
     /** Money that has already been given back: never more than what came in. */
-    public static function refund(Transfer $transfer, User $by, string $concept, string $role, string $amount, string $date, ?string $note, string $mark): Payment
+    public static function refund(Transfer $transfer, User $by, string $account, string $amount, string $date, ?string $note, string $mark): Payment
     {
-        return self::move($transfer, $by, $concept, $role, $amount, $date, $note, $mark, -1);
+        return self::move($transfer, $by, $account, $amount, $date, $note, $mark, -1);
     }
 
     /** It should not have been written. It stays in the list and counts for nothing. */
@@ -186,7 +189,8 @@ final class Charges
     {
         return DB::transaction(function () use ($payment, $by, $reason): Payment {
             [$transfer, $row] = self::row($payment, $by);
-            if ($row->cents > 0 && $row->cents > self::books($transfer, true)['lineas'][$row->concepto.'|'.$row->rol]['devolvible']) {
+            $books = self::books($transfer, true);
+            if ($row->cents > 0 && $row->cents > $books['lineas'][$books['apuntes'][$row->getKey()]]['devolvible']) {
                 throw self::no('devolucion_posterior');
             }
             $row->fill(['anulado_at' => now(), 'anulado_motivo' => self::reason($reason)])->save();
@@ -196,14 +200,14 @@ final class Charges
         });
     }
 
-    private static function move(Transfer $transfer, User $by, string $concept, string $role, string $amount, string $date, ?string $note, string $mark, int $sign): Payment
+    private static function move(Transfer $transfer, User $by, string $account, string $amount, string $date, ?string $note, string $mark, int $sign): Payment
     {
-        return DB::transaction(function () use ($transfer, $by, $concept, $role, $amount, $date, $note, $mark, $sign): Payment {
+        return DB::transaction(function () use ($transfer, $by, $account, $amount, $date, $note, $mark, $sign): Payment {
             $books = self::open($transfer, $by);
             if ($mark !== $books['marca']) {
                 throw self::no('ha_cambiado');
             }
-            $line = $books['lineas'][$concept.'|'.$role] ?? throw self::no('sin_cuenta');
+            $line = $books['lineas'][$account] ?? throw self::no('sin_cuenta');
             if ($line['en_arras'] === ($sign > 0 ? 'pendiente_cobrado_el' : 'devuelto_el')) {
                 throw self::no('en_arras');
             }
@@ -215,8 +219,8 @@ final class Charges
             if ($cents > $most) {
                 throw self::no($sign > 0 ? 'cobro_mayor' : 'devolucion_mayor', ['importe' => str_replace('.', ',', Money::fromCents($most)->toString()).' €']);
             }
-            $payment = Payment::query()->create(['transfer_id' => $transfer->getKey(), 'concepto' => $concept, 'rol' => $role, 'cents' => $sign * $cents, 'fecha' => self::day($date, $books['desde']),
-                'nota' => Calculator::text($note, 1000), 'user_id' => $by->getKey()]);
+            $payment = Payment::query()->create(['transfer_id' => $transfer->getKey(), ...Arr::only($line, ['quote_id', 'concepto', 'rol']), 'cents' => $sign * $cents,
+                'fecha' => self::day($date, $books['desde']), 'nota' => Calculator::text($note, 1000), 'user_id' => $by->getKey()]);
             self::log($transfer, $by, $sign > 0 ? 'cobro_cobrado' : 'cobro_devuelto', $payment, $cents, $payment->nota);
 
             return $payment;
@@ -241,13 +245,8 @@ final class Charges
         /** @var Collection<int, Deposit> $deposits */
         $deposits = $rows($transfer->deposits()->whereNull('anulado_at'));
 
-        // The first version of a quote, which stands for its engagement. A quote only replaces older ones, so this ends.
-        $root = function (?int $id) use ($quotes): int {
-            for ($id = (int) $id; $quotes->get($id)?->replaces_id !== null; $id = (int) $quotes->get($id)->replaces_id) {
-            }
-
-            return $id;
-        };
+        $root = fn (?int $id): int => Deposits::root($quotes, $id);
+        $of = fn (Deposit $deposit): int => $root($deposit->cierre_quote_id ?? $deposit->quote_id);
         $accepted = $quotes->where('estado', 'aceptado')->sortByDesc(fn (Quote $quote): array => [$quote->aceptado_at?->getTimestamp(), $quote->getKey()]);
         // As in App\Transfers\Deposits, the service is that of the open deposit or, without one, the last accepted. Each
         // review, on the other hand, is work of its own.
@@ -267,45 +266,54 @@ final class Charges
         if ($current !== null && ! in_array($root($current->getKey()), $ended, true)) {
             $accounts[] = self::account('servicio', $root($current->getKey()), $current, $quotes->get($root($current->getKey()))?->emitido_at);
         }
+        // Of the others, only what there already is: what was marked is still owed, and what came in stays there.
+        $used = [...$charges->filter(fn (Charge $charge): bool => self::side($charge) === 'servicio')->pluck('quote_id'), ...$payments->where('concepto', 'servicio')->pluck('quote_id'), ...$deposits->pluck('quote_id')];
+        $used = array_map($root, $used);
+        foreach ($others->filter(fn (Quote $quote): bool => in_array($root($quote->getKey()), $used, true)) as $quote) {
+            $accounts[] = ['aparte' => true] + self::account('servicio', $root($quote->getKey()), $quote, null);
+        }
         foreach ($accepted->filter(fn (Quote $quote): bool => $quote->resultado['revision'] !== null) as $quote) {
             $accounts[] = self::account('revision', $root($quote->getKey()), $quote, $quotes->get($root($quote->getKey()))?->emitido_at);
         }
 
         $lines = [];
-        $add = function (string $concept, string $role, array $sums) use (&$lines): void {
-            $lines[$concept.'|'.$role] ??= ['acordado' => 0, 'marcado' => 0, 'facturado' => 0, 'arras' => 0, 'debido' => 0, 'techo' => 0, 'neto' => 0, 'vuelve' => 0, 'en_arras' => null];
-            foreach ($sums as $key => $value) {
-                $lines[$concept.'|'.$role][$key] = $key === 'en_arras' ? $value : $lines[$concept.'|'.$role][$key] + $value;
+        $add = function (string $concept, string $role, int $root, array $sums, ?Quote $quote = null) use (&$lines, $quotes): void {
+            $key = $concept.'|'.$role.'|'.$root;
+            $quote ??= $quotes->get($root);
+            $lines[$key] ??= ['concepto' => $concept, 'rol' => $role, 'raiz' => $root, 'quote_id' => $quote?->getKey(), 'referencia' => $quote?->referencia,
+                'acordado' => 0, 'marcado' => 0, 'facturado' => 0, 'arras' => 0, 'debido' => 0, 'techo' => 0, 'neto' => 0, 'vuelve' => 0, 'en_arras' => null];
+            foreach ($sums as $sum => $value) {
+                $lines[$key][$sum] = $sum === 'en_arras' ? $value : $lines[$key][$sum] + $value;
             }
         };
         $total = fn (Collection $marks): int => (int) $marks->sum('base_cents') + (int) $marks->sum('iva_cents');
-        $steps = $seen = [];
+        $steps = $seen = $counted = [];
         foreach ($accounts as $account) {
             $marks = $charges->filter(fn (Charge $charge): bool => self::side($charge) === $account['concepto'] && $root($charge->quote_id) === $account['raiz']);
             $seen = [...$seen, ...$marks->modelKeys()];
+            $counted = [...$counted, ...($account['aparte'] ? [] : $marks->modelKeys())];
             // Also who paid in a former version and no longer does: what was marked for them is given back.
             foreach (array_unique([...array_keys($account['roles']), ...$marks->pluck('rol')->all()]) as $role) {
                 $mine = $marks->where('rol', $role);
                 ['base' => $base, 'total' => $agreed] = $account['roles'][$role] ?? ['base' => 0, 'total' => 0];
                 $marked = $total($mine);
-                $add($account['concepto'], $role, [
+                $add($account['concepto'], $role, $account['raiz'], $account['aparte'] ? ['acordado' => $marked, 'marcado' => $marked, 'debido' => $marked, 'techo' => max($marked, $agreed)] : [
                     'acordado' => $agreed, 'marcado' => $marked, 'debido' => $account['deposit'] === null ? min($marked, $agreed) : $agreed,
                     // With all of it marked, what the albaranes add up to may be asked for, even if it is a cent more.
                     'techo' => (int) $mine->sum('base_cents') === $base ? max($marked, $agreed) : $agreed,
-                ]);
-                $step = self::step($account, $role, $base, $mine);
+                ], $account['quote']);
+                $step = $account['aparte'] ? null : self::step($account, $role, $base, $mine);
                 if ($step !== null) {
                     $steps[] = $step;
                 }
             }
         }
-        // Of an engagement that no longer counts, what was marked is still owed and nothing else is.
-        $former = $charges->reject(fn (Charge $charge): bool => in_array($charge->getKey(), $seen, true));
-        foreach ($former as $charge) {
-            $add(self::side($charge), $charge->rol, array_fill_keys(['acordado', 'marcado', 'debido', 'techo'], $charge->base_cents + $charge->iva_cents));
+        // Of a quote that is no longer accepted in any version, too.
+        foreach ($charges->except($seen) as $charge) {
+            $add(self::side($charge), $charge->rol, $root($charge->quote_id), array_fill_keys(['acordado', 'marcado', 'debido', 'techo'], $charge->base_cents + $charge->iva_cents));
         }
         foreach ($charges->filter(fn (Charge $charge): bool => $charge->albaran?->status === Albaran::INVOICED) as $charge) {
-            $add(self::side($charge), $charge->rol, ['facturado' => $charge->base_cents + $charge->iva_cents]);
+            $add(self::side($charge), $charge->rol, $root($charge->quote_id), ['facturado' => $charge->base_cents + $charge->iva_cents]);
         }
 
         $shared = false;
@@ -318,34 +326,35 @@ final class Charges
             $weights = $roles === [] ? ['vendedor' => 1] : array_map(fn (array $role): int => $role['total'], $roles);
             [$keeps, $backs] = [self::shares($kept, $weights), self::shares($back, $weights)];
             foreach (array_keys($weights) as $role) {
-                $add('servicio', $role, ['neto' => $keeps[$role], 'vuelve' => $backs[$role], 'arras' => $keeps[$role] + $backs[$role], ...($deposit->awaits() === null ? [] : ['en_arras' => $deposit->awaits()])]);
+                $add('servicio', $role, $of($deposit), ['neto' => $keeps[$role], 'vuelve' => $backs[$role], 'arras' => $keeps[$role] + $backs[$role], ...($deposit->awaits() === null ? [] : ['en_arras' => $deposit->awaits()])]);
             }
         }
+        $entries = [];
         foreach ($payments as $payment) {
-            $add($payment->concepto, $payment->rol, ['neto' => $payment->cents]);
+            $add($payment->concepto, $payment->rol, $root($payment->quote_id), ['neto' => $payment->cents]);
+            $entries[$payment->getKey()] = $payment->concepto.'|'.$payment->rol.'|'.$root($payment->quote_id);
         }
 
-        $ready = [];
-        foreach (['servicio', 'revision'] as $concept) {
-            foreach (Calculator::ROLES as $role) {
-                $sums = $lines[$concept.'|'.$role] ?? null;
-                if ($sums === null) {
-                    continue;
-                }
-                // What was given back from here comes off what the deposits still say is to be given back.
-                $already = max(0, min(-$sums['neto'], $sums['vuelve']));
-                [$net, $back] = [$sums['neto'] + $already, $sums['vuelve'] - $already];
-                $ready[$concept.'|'.$role] = [
-                    'concepto' => $concept, 'rol' => $role, 'acordado' => $sums['acordado'], 'marcado' => $sums['marcado'], 'facturado' => $sums['facturado'], 'cobrado' => $net + $back, 'arras' => $sums['arras'],
-                    'pendiente' => max(0, $sums['debido'] - $net), 'devolver' => $back + max(0, $net - $sums['techo']),
-                    'cobrable' => max(0, $sums['techo'] - $net), 'devolvible' => max(0, $net), 'en_arras' => $sums['en_arras'],
-                ];
-            }
-        }
+        $order = fn (array $line): array => [$line['concepto'] === 'revision', array_search($line['rol'], Calculator::ROLES, true), $line['raiz']];
+        uasort($lines, fn (array $one, array $other): int => $order($one) <=> $order($other));
+        $ready = array_map(function (array $sums): array {
+            // What was given back from here comes off what the deposits still say is to be given back.
+            $already = max(0, min(-$sums['neto'], $sums['vuelve']));
+            [$net, $back] = [$sums['neto'] + $already, $sums['vuelve'] - $already];
+
+            return [
+                ...Arr::only($sums, ['concepto', 'rol', 'quote_id', 'referencia', 'acordado', 'marcado', 'facturado']), 'cobrado' => $net + $back, 'arras' => $sums['arras'],
+                'pendiente' => max(0, $sums['debido'] - $net), 'devolver' => $back + max(0, $net - $sums['techo']),
+                'cobrable' => max(0, $sums['techo'] - $net), 'devolvible' => max(0, $net), 'en_arras' => $sums['en_arras'],
+            ];
+        }, $lines);
 
         $say = fn (string $key, array $replace = []): string => (string) __('traspasos_cobros.avisos.'.$key, $replace);
         // Written down, or annulled, after the operation ended with its amounts.
-        $moved = $deposits->contains(fn (Deposit $deposit): bool => $deposit->awaits() !== null) && Deposits::moved($transfer, $lock) !== 0;
+        $moved = $deposits->contains(fn (Deposit $deposit): bool => $deposit->awaits() !== null && Deposits::moved($transfer, $quotes->filter(fn (Quote $quote): bool => $root($quote->getKey()) === $of($deposit))->modelKeys(), $lock) !== 0);
+        // All of it goes back, but what had been marked by then is still there to be collected.
+        $undone = $deposits->groupBy($of)->contains(fn (Collection $all, int $one): bool => $all->last()->desenlace === 'republicado' && $charges->contains(fn (Charge $charge): bool => $charge->concepto === 'servicio'
+            && $root($charge->quote_id) === $one && $charge->alcanzado_el <= $all->last()->caida_el));
 
         return [
             'lineas' => $ready,
@@ -355,11 +364,14 @@ final class Charges
                 array_any($ready, fn (array $line): bool => $line['cobrado'] < 0) ? $say('descuadre') : null,
                 $moved ? $say('arras_y_apuntes') : null,
                 $others->isEmpty() ? null : $say('otro_presupuesto', ['lista' => $others->pluck('referencia')->implode(', '), 'cuenta' => $current->referencia]),
-                $former->isEmpty() ? null : $say('encargo_anterior'),
-                $charges->contains(fn (Charge $charge): bool => $charge->concepto === 'fijo' && ! $deposits->has((int) $charge->deposit_id)) ? $say('fijo_anulado') : null,
+                $charges->except($counted)->isEmpty() ? null : $say('encargo_anterior'),
+                $undone ? $say('republicado_con_hitos') : null,
+                // Written down again, that fee is owed all the same.
+                $charges->contains(fn (Charge $charge): bool => $charge->concepto === 'fijo' && ! in_array($root($charge->quote_id), $ended, true)) ? $say('fijo_anulado') : null,
                 $shared ? $say('arras_repartidas') : null,
             ])),
             'ultimos' => $charges->groupBy(fn (Charge $charge): string => implode('|', [self::side($charge), $root($charge->quote_id), $charge->rol]))->map(fn ($marks): int => $marks->last()->getKey())->values()->all(),
+            'apuntes' => $entries,
             'desde' => $quotes->whereNotNull('emitido_at')->min('emitido_at')?->copy()->timezone('Europe/Madrid')->toDateString(),
             'marca' => sha1((string) json_encode([$ready, $charges->modelKeys(), $payments->modelKeys()])),
         ];
@@ -386,7 +398,7 @@ final class Charges
             $roles = [isset($roles['vendedor']) ? 'vendedor' : array_key_first($roles) ?? 'vendedor' => ['base' => $deposit->fijo_cents, 'total' => $deposit->fixed()]];
         }
 
-        return ['concepto' => $concept, 'raiz' => $root, 'quote' => $quote, 'deposit' => $deposit, 'desde' => (string) $from?->copy()->timezone('Europe/Madrid')->toDateString(), 'roles' => $roles];
+        return ['concepto' => $concept, 'raiz' => $root, 'quote' => $quote, 'deposit' => $deposit, 'desde' => (string) $from?->copy()->timezone('Europe/Madrid')->toDateString(), 'aparte' => false, 'roles' => $roles];
     }
 
     /**

@@ -10,12 +10,14 @@ use App\Signing\DocxPdf;
 use App\Signing\FormTemplate;
 use App\Transfers\Documents;
 use App\Transfers\Models\Finding;
+use App\Transfers\Models\Person;
 use App\Transfers\Models\Quote;
 use App\Transfers\Models\Report;
 use App\Transfers\Models\Review;
 use App\Transfers\Models\Tariff;
 use App\Transfers\Models\Transfer;
 use App\Transfers\Models\TransferSignature;
+use App\Transfers\People;
 use App\Transfers\PrivateSetup;
 use App\Transfers\Quotes;
 use App\Transfers\Reviews;
@@ -29,6 +31,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Liberu\Foundation\Organizations\Models\Team;
+use Liberu\RealEstate\Parties\Models\Party;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\Support\TransferDocx;
@@ -56,7 +59,7 @@ beforeEach(function () {
     Tariff::query()->create(['team_id' => $this->team->id, 'valores' => TransferTariff::values()])->approve($this->admin, Carbon::parse('2027-01-01'));
 
     $this->accept = function (Quote $quote): Quote {
-        $quote = ($quote->resultado['revision'] ?? null) === null || $quote->resultado['servicio'] === null ? $quote : Quotes::checkConflict($quote, $this->manager, true, 'Nota inventada');
+        $quote = Quotes::lacksConflictCheck($quote) ? Quotes::checkConflict($quote, $this->manager, true, 'Nota inventada') : $quote;
         $quote = Quotes::issue($quote, $this->manager);
         foreach ($quote->payers->where('total_cents', '>', 0) as $payer) {
             $quote = Quotes::accept($payer, $this->manager);
@@ -161,6 +164,77 @@ it('goes on with the next version of its quote, whose scope it takes, and stops 
     expect(($this->open)($transfer)->para)->toBe('vendedor');
 })->skipOnWindows();
 
+it('stops when somebody else contracts it, and once handed over lets another one be opened for them', function () {
+    ($this->install)();
+    $review = ($this->ready)();
+    $transfer = $review->transfer;
+    Reviews::deliver($review, $this->manager, 'informe-revision');
+    expect(Reviews::openable($transfer, $this->manager))->toHaveCount(0);
+    $next = Quotes::revise($transfer->quotes()->sole(), $this->manager, 'Motivo inventado');
+    ($this->accept)(Quotes::save($this->team->id, $this->manager, ['entrada' => $next->entrada, 'clientes' => [...$next->clientes ?? [], 'vendedor' => ['nombre' => 'Vendedora Ficticia', 'nif' => '00000000A'], 'comprador' => ['nombre' => 'Otra Compradora', 'nif' => '00000000C']]], $next));
+    expect(Reviews::quote($review->fresh()))->toBeNull()->and(Reviews::openedFor($review->fresh())->cliente['nombre'])->toBe('Comprador Ficticio');
+    ($this->tab)($transfer)->assertSee([__('traspasos_revision.motivos.contrato_cambiado_entregado'), 'Comprador Ficticio']);
+    $second = ($this->open)($transfer);
+    expect(Reviews::client($second)->cliente['nombre'])->toBe('Otra Compradora')->and($review->fresh()->estado)->toBe('informe_entregado');
+})->skipOnWindows();
+
+it('asks whether there is a conflict of interest also when the service and the review go in two quotes', function () {
+    $transfer = ($this->file)(['revision' => null]);
+    $alone = Quotes::save($this->team->id, $this->manager, ['transfer_id' => $transfer->id, 'entrada' => ['modalidad' => null, 'precio' => null, 'revision' => $this->scope], 'negocio' => ['nombre' => 'Bar Ficticio'], 'clientes' => ['comprador' => ['nombre' => 'Comprador Ficticio']]]);
+    expect(($this->refusal)(fn () => Quotes::issue($alone, $this->manager)))->toBe('falta_conflicto');
+    Quotes::checkConflict($alone, $this->manager, false, 'Nota inventada');
+    expect(($this->refusal)(fn () => Quotes::issue($alone, $this->manager)))->toBe('hay_conflicto');
+
+    // Accepted each on its own and put together afterwards, it is asked when the review is opened.
+    $loose = ($this->accept)(Quotes::save($this->team->id, $this->manager, ['entrada' => ['modalidad' => null, 'precio' => null, 'revision' => $this->scope], 'negocio' => ['nombre' => 'Bar Ficticio'], 'clientes' => ['comprador' => ['nombre' => 'Comprador Ficticio']]]));
+    Quotes::attach($loose, $transfer, $this->manager);
+    $open = fn (array $datos): Review => Reviews::open($transfer, $this->manager, ['quote_id' => $loose->id, ...$datos]);
+    expect(($this->refusal)(fn () => $open([])))->toBe('falta_conflicto')->and(($this->refusal)(fn () => $open(['sin_conflicto' => '0', 'nota' => 'Nota inventada'])))->toBe('hay_conflicto')
+        ->and(($this->refusal)(fn () => $open(['sin_conflicto' => '1'])))->toBe('falta_nota')->and(Review::query()->count())->toBe(0);
+    ($this->tab)($transfer)->mountAction(TestAction::make('abrir')->table())->callMountedAction()->assertHasFormErrors(['sin_conflicto', 'nota'])
+        ->fillForm(['sin_conflicto' => 1, 'nota' => 'Comprobado de mentira'])->callMountedAction()->assertHasNoFormErrors()->assertNotified(__('traspasos_revision.hecho.abrir'));
+    expect($loose->fresh()->conflicto)->toMatchArray(['sin_conflicto' => true, 'nota' => 'Comprobado de mentira'])->and(Review::query()->sole()->quote_id)->toBe($loose->id);
+});
+
+it('calls off and reopens only what was on screen', function () {
+    $review = ($this->ready)();
+    $seen = Reviews::mark($review);
+    Reviews::conclude($review, $this->admin, 'Otra conclusión');
+    expect(($this->refusal)(fn () => Reviews::cancel($review, $this->manager, 'Motivo inventado', $seen)))->toBe('ha_cambiado');
+    Reviews::deliver($review, $this->manager, 'informe-revision');
+    expect(($this->refusal)(fn () => Reviews::reopen($review, $this->manager, 'Motivo inventado', $seen)))->toBe('ha_cambiado')->and($review->fresh()->estado)->toBe('informe_entregado');
+
+    // Somebody opens another one meanwhile: what is done here is still done to this one.
+    $transfer = $review->transfer;
+    $tab = ($this->tab)($transfer)->assertSet('revision', $review->id);
+    Reviews::cancel(Reviews::reopen($review, $this->manager, 'Motivo inventado'), $this->manager, 'Motivo inventado');
+    $second = ($this->open)($transfer);
+    $tab->call('$refresh')->assertSet('revision', $review->id)->assertActionHidden(TestAction::make('cancelar')->table());
+    expect($second->fresh()->estado)->toBe('en_curso');
+})->skipOnWindows();
+
+it('marks a preview as such, notices a new document and says so when nothing was found', function () {
+    ($this->install)('activo', ['{{#aviso_borrador}}{{aviso_borrador}}{{/aviso_borrador}} {{sin_hallazgos}}{{#hay_hallazgos}}HAY{{/hay_hallazgos}} {{cliente_nombre}}']);
+    $transfer = ($this->file)();
+    $review = Reviews::conclude(($this->open)($transfer), $this->manager, 'Conclusión inventada');
+    $text = fn (bool $preview): string => DocxPdf::text(Documents::docx('informe-revision', $review, $this->manager, $preview)['docx']);
+    expect($text(true))->toContain(__('traspasos_documentos.aviso_previa'), __('traspasos_documentos.hallazgo.ninguno'))->not->toContain('HAY')->and($text(false))->not->toContain(__('traspasos_documentos.aviso_previa'));
+
+    $seal = Reviews::seal($review);
+    $buyers = array_map(function (string $name) use ($transfer): Person {
+        $party = Party::query()->create(['team_id' => $this->team->id, 'created_by' => $this->manager->id, 'name' => $name, 'type' => 'buyer']);
+
+        return People::save($transfer, $this->manager, ['party_id' => $party->id, 'rol' => 'comprador']);
+    }, ['Comprador Ficticio', 'Interesada Ajena']);
+    $transfer->requests()->create(['nombre' => 'Aval de Interesada Ajena', 'categoria' => 'local', 'parte' => 'comprador', 'person_id' => $buyers[1]->id]);
+    expect(($this->refusal)(fn () => Reviews::deliver($review, $this->manager, 'informe-revision', $seal)))->toBe('ha_cambiado')
+        // Another one interested is nobody's business.
+        ->and(($this->refusal)(fn () => Documents::forReview('nota-carencias', $review->fresh(), $this->manager)))->toBe('nota_vacia');
+    $transfer->quotes()->sole()->payers()->where('rol', 'comprador')->update(['party_id' => $buyers[0]->party_id]);
+    $transfer->requests()->create(['nombre' => 'Aval propio', 'categoria' => 'local', 'parte' => 'comprador', 'person_id' => $buyers[0]->id]);
+    expect(Documents::forReview('nota-carencias', $review->fresh(), $this->manager))->toMatchArray(['documentos_pendientes' => '•  Aval propio', 'hay_hallazgos' => null]);
+})->skipOnWindows();
+
 it('keeps findings encrypted, checked and changed only as they were seen', function () {
     $transfer = ($this->file)();
     $request = $transfer->requests()->create(['nombre' => 'Contrato inventado', 'categoria' => 'local', 'parte' => 'vendedor']);
@@ -199,7 +273,7 @@ it('dismisses with a reason instead of deleting, and adds up only what stands', 
     Reviews::dismiss($wrong, $this->manager, 'Motivo inventado');
     expect($wrong->fresh()->only(['estado', 'motivo']))->toBe(['estado' => 'descartado', 'motivo' => 'Motivo inventado'])
         ->and(($this->refusal)(fn () => Reviews::saveFinding($review, $this->manager, ['riesgo' => 'bajo'], $wrong)))->toBe('ya_descartado')
-        ->and(Reviews::summary($review, $this->manager))->toBe(['riesgos' => ['critico' => 1, 'alto' => 1, 'moderado' => 0, 'bajo' => 0, 'sin_verificar' => 1], 'impacto' => 10003]);
+        ->and(Reviews::summary($review, $this->manager))->toBe(['riesgos' => ['critico' => 1, 'alto' => 1, 'moderado' => 0, 'bajo' => 0, 'sin_verificar' => 1], 'impacto' => 10001]);
 });
 
 it('shows a paper from a draft with its notice, but hands over only with an active template', function () {

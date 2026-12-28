@@ -95,14 +95,15 @@ final class Documents
 
     /**
      * @param  ?User  $by  who asks for it: only the papers that list documents depend on it (forPerson, forReview)
+     * @param  bool  $preview  it says so where the notice of a draft goes, so that nobody takes it for the one handed over
      * @return array{nombre: string, pdf: string, borrador: bool}
      *
      * @throws TransferException
      */
-    public static function make(string $tipo, Payer|Person|Review $of, ?User $by = null): array
+    public static function make(string $tipo, Payer|Person|Review $of, ?User $by = null, bool $preview = false): array
     {
         try {
-            $made = self::docx($tipo, $of, $by);
+            $made = self::docx($tipo, $of, $by, $preview);
             $pdf = DocxPdf::toPdf($made['docx']);
         } catch (SigningFailed $e) {
             throw new TransferException('sin_pdf', ['motivo' => $e->getMessage()]);
@@ -119,9 +120,9 @@ final class Documents
      *
      * @throws TransferException
      */
-    public static function docx(string $tipo, Payer|Person|Review $of, ?User $by = null): array
+    public static function docx(string $tipo, Payer|Person|Review $of, ?User $by = null, bool $preview = false): array
     {
-        $values = self::values($tipo, $of, $by);
+        $values = [...self::values($tipo, $of, $by), ...($preview ? ['aviso_borrador' => self::es('aviso_previa')] : [])];
         [$template, $filled] = self::fill($tipo, $values);
         $docx = self::unmarked($filled);
         // Cut in two by Word when the template was edited, it would be read in the paper.
@@ -190,7 +191,7 @@ final class Documents
         [$template, $source] = self::template($tipo);
         $draft = $template->status !== 'activo';
         $notice = self::es('aviso_borrador');
-        $values['aviso_borrador'] = $draft ? $notice : null;
+        $values['aviso_borrador'] = $draft ? $notice : ($values['aviso_borrador'] ?? null);
 
         if (($missing = self::missing($tipo, $template, $values)) !== []) {
             throw new TransferException('faltan_campos', ['campos' => implode(', ', $missing)]);
@@ -323,7 +324,7 @@ final class Documents
         $missing = [];
         if ($note) {
             Reviews::ensureReadable($tipo, $review->transfer, $by);
-            $missing = self::lacking($review->transfer, $review->para);
+            $missing = self::lacking($review->transfer, $payer);
         }
         $findings = $review->findings()->where('estado', '!=', 'descartado')->orderBy('id')->get();
         if ($note && $missing === [] && $findings->isEmpty()) {
@@ -337,8 +338,11 @@ final class Documents
             'fecha' => now('Europe/Madrid')->format('d/m/Y'),
             'informe_version' => Reviews::version($review, $tipo),
             'documentos_pendientes' => self::bullets($missing),
-            'impacto_total' => $findings->whereNotNull('impacto_cents')->isEmpty() ? null : self::euros((int) $findings->sum('impacto_cents')),
+            'impacto_total' => ($impact = Reviews::impact($findings)) === null ? null : self::euros($impact),
             'conclusiones' => $note ? null : $review->conclusiones,
+            // A template can only ask whether something is there.
+            'hay_hallazgos' => $findings->isEmpty() ? null : self::YES,
+            'sin_hallazgos' => $findings->isEmpty() ? self::es('hallazgo.ninguno') : null,
         ];
         foreach (Finding::RISKS as $risk) {
             $values['hallazgos_'.$risk] = self::bullets($findings->where('riesgo', $risk)->map(self::finding(...))->all());
@@ -360,15 +364,22 @@ final class Documents
 
     /**
      * The documents still missing from either side, for the one that contracts the review. Of the other one, what somebody
-     * wrote by hand may say who they are: only what it is about.
+     * wrote by hand may say who they are: only what it is about. What is asked of somebody else on the same side, another
+     * one interested, has nothing to do with this review.
      *
      * @return list<string>
      */
-    private static function lacking(Transfer $transfer, string $side): array
+    private static function lacking(Transfer $transfer, Payer $client): array
     {
+        $side = $transfer->people->where('rol', $client->rol);
+        // Without a contact in the quote, the only one there is.
+        $own = $client->party_id === null ? ($side->count() === 1 ? $side : $side->take(0)) : $side->where('party_id', $client->party_id);
+        $others = $side->diff($own)->modelKeys();
+
         return $transfer->requests()->where('parte', '!=', 'interno')->orderBy('id')->get()
+            ->reject(fn (DocumentRequest $request): bool => in_array($request->person_id, $others, true))
             ->filter(fn (DocumentRequest $request): bool => in_array($request->state(), DocumentRequest::MISSING, true))
-            ->map(fn (DocumentRequest $request): string => $request->clave !== null || $request->parte === $side ? $request->nombre
+            ->map(fn (DocumentRequest $request): string => $request->clave !== null || $request->parte === $client->rol ? $request->nombre
                 : self::es('hallazgo.otro_documento', ['categoria' => trans('traspasos_documentacion.lista.'.$request->categoria.'.nombre', [], 'es')]))
             ->unique()->values()->all();
     }

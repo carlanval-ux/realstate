@@ -17,23 +17,23 @@
             <span>{{ $texto('cual') }}</span>
             <select wire:model.live="revision" style="max-width: 100%; border: 1px solid rgba(128,128,128,.45); border-radius: .5rem; padding: .4rem .6rem; background: transparent; font: inherit">
                 @foreach ($revisiones as $una)
-                    <option value="{{ $una->id }}" @selected($una->is($revision))>{{ $texto('opcion', ['parte' => mb_strtolower(__('traspasos_documentos.partes.'.$una->para)), 'estado' => __('traspasos_revision.estados.'.$una->estado), 'fecha' => $una->created_at->timezone('Europe/Madrid')->format('d/m/Y')]) }}</option>
+                    <option value="{{ $una->id }}" @selected($una->is($revision))>{{ $texto('opcion', ['parte' => mb_strtolower(__('traspasos_documentos.partes.'.$una->para)), 'estado' => __('traspasos_revision.estados.'.$una->estado), 'fecha' => $una->created_at->timezone('Europe/Madrid')->format('d/m/Y'), 'referencia' => $una->quote?->referencia]) }}</option>
                 @endforeach
             </select>
         </label>
     @endif
 
-    @if ($aviso)
-        <p class="tra-aviso tra-aviso--ojo" role="status">{{ __('traspasos_revision.motivos.contrato_cambiado') }}</p>
+    @if ($aviso !== null)
+        <p class="tra-aviso tra-aviso--ojo" role="status">{{ __('traspasos_revision.motivos.'.$aviso) }}</p>
     @endif
 
     <div class="tra-box tra">
         <dl class="tra-pagadores">
             <div class="tra-fila"><dt>{{ $texto('estado') }}</dt><dd><strong>{{ __('traspasos_revision.estados.'.$revision->estado) }}</strong></dd></div>
             @if (filled($revision->motivo))
-                <div class="tra-fila"><dt>{{ $texto('motivo') }}</dt><dd>{{ $revision->motivo }}</dd></div>
+                <div class="tra-fila"><dt>{{ $texto($revision->estado === 'cancelada' ? 'motivo' : 'motivo_reapertura') }}</dt><dd>{{ $revision->motivo }}</dd></div>
             @endif
-            <div class="tra-fila"><dt>{{ $texto('para') }}</dt><dd>{{ __('traspasos_documentos.partes.'.$revision->para) }}@if ($presupuesto) · {{ $presupuesto->referencia }}@endif</dd></div>
+            <div class="tra-fila"><dt>{{ $texto('para') }}</dt><dd>{{ __('traspasos_documentos.partes.'.$revision->para) }}@if (filled($cliente)) · {{ $cliente }}@endif @if ($presupuesto) · {{ $presupuesto->referencia }}@endif</dd></div>
             <div class="tra-fila"><dt>{{ $texto('encargado') }}</dt><dd>{{ $revision->encargado->name ?? '—' }}</dd></div>
             <div class="tra-fila">
                 <dt>{{ $texto('plazo') }}</dt>

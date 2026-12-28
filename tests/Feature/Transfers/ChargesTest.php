@@ -54,7 +54,7 @@ beforeEach(function () {
     $this->tariff->approve($this->admin, Carbon::parse('2027-01-01'));
 
     $this->accept = function (Quote $quote, bool $shared = false): Quote {
-        $quote = $quote->resultado['servicio'] === null || $quote->resultado['revision'] === null ? $quote : Quotes::checkConflict($quote, $this->manager, true, 'Nota inventada');
+        $quote = Quotes::lacksConflictCheck($quote) ? Quotes::checkConflict($quote, $this->manager, true, 'Nota inventada') : $quote;
         $quote = Quotes::issue($quote, $this->manager);
         $quote = $shared ? SharedQuote::make($quote) : $quote;
         foreach ($quote->payers->where('total_cents', '>', 0) as $payer) {
@@ -81,14 +81,18 @@ beforeEach(function () {
         return ($this->accept)(Quotes::save($this->team->id, $this->manager, ['entrada' => [...$version->entrada, 'precio' => $price]], $version));
     };
     $this->summary = fn (Transfer $transfer): array => Charges::summary($transfer, $this->manager);
-    /** What an account adds up to, in the order of Charges::SUMS. */
-    $this->sums = fn (Transfer $transfer, string $account = 'servicio|vendedor'): array => array_values(Arr::only(($this->summary)($transfer)['lineas'][$account], Charges::SUMS));
+    /** The accounts of that concept and payer, one for each engagement, the oldest first. */
+    $this->lines = fn (Transfer $transfer, string $account = 'servicio|vendedor'): array => array_filter(($this->summary)($transfer)['lineas'], fn (string $key): bool => str_starts_with($key, $account.'|'), ARRAY_FILTER_USE_KEY);
+    /** What they add up to, in the order of Charges::SUMS. */
+    $this->sums = fn (Transfer $transfer, string $account = 'servicio|vendedor'): array => array_map(fn (string $sum): int => array_sum(array_column(($this->lines)($transfer, $account), $sum)), Charges::SUMS);
+    /** The latest of them. */
+    $this->account = fn (Transfer $transfer, string $account = 'servicio|vendedor'): string => array_key_last(($this->lines)($transfer, $account)) ?? $account.'|0';
     $this->steps = fn (Transfer $transfer): array => array_map(fn (array $step): array => [$step['concepto'], $step['rol'], $step['orden'], $step['base'], $step['iva']], ($this->summary)($transfer)['pasos']);
     /** Marks the first thing there is to mark of that. */
     $this->reach = fn (Transfer $transfer, string $concept = 'servicio', string $role = 'vendedor', string $date = '2027-03-10'): Charge => Charges::reach($transfer, $this->manager,
         array_find(($this->summary)($transfer)['pasos'], fn (array $step): bool => [$step['concepto'], $step['rol']] === [$concept, $role])['marca'], $date);
-    $this->collect = fn (Transfer $transfer, string $amount, string $concept = 'servicio', string $role = 'vendedor'): Payment => Charges::collect($transfer, $this->manager, $concept, $role, $amount, '2027-03-10', null, ($this->summary)($transfer)['marca']);
-    $this->refund = fn (Transfer $transfer, string $amount, string $concept = 'servicio', string $role = 'vendedor'): Payment => Charges::refund($transfer, $this->manager, $concept, $role, $amount, '2027-03-10', null, ($this->summary)($transfer)['marca']);
+    $this->collect = fn (Transfer $transfer, string $amount, string $concept = 'servicio', string $role = 'vendedor'): Payment => Charges::collect($transfer, $this->manager, ($this->account)($transfer, $concept.'|'.$role), $amount, '2027-03-10', null, ($this->summary)($transfer)['marca']);
+    $this->refund = fn (Transfer $transfer, string $amount, string $concept = 'servicio', string $role = 'vendedor'): Payment => Charges::refund($transfer, $this->manager, ($this->account)($transfer, $concept.'|'.$role), $amount, '2027-03-10', null, ($this->summary)($transfer)['marca']);
     $this->party = fn (string $name, ?Team $team = null): Party => Party::query()->create(['team_id' => ($team ?? $this->team)->id, 'created_by' => $this->manager->id, 'name' => $name, 'type' => 'vendor', 'email' => 'ficticia@example.test']);
     $this->takesPart = function (Transfer $transfer, string $role = 'vendedor', string $name = 'Vendedora Ficticia'): Party {
         $party = ($this->party)($name);
@@ -203,7 +207,7 @@ it('makes up in the next milestone for fees that change, and at the end in one m
     ($this->reprice)($transfer, '50000');
     // What was on screen is no longer so.
     expect(($this->refusal)(fn () => Charges::reach($transfer, $this->manager, $mark, '2027-03-10')))->toBe('ha_cambiado')
-        ->and(($this->refusal)(fn () => Charges::collect($transfer, $this->manager, 'servicio', 'vendedor', '10', '2027-03-10', null, $payment)))->toBe('ha_cambiado')
+        ->and(($this->refusal)(fn () => Charges::collect($transfer, $this->manager, ($this->account)($transfer), '10', '2027-03-10', null, $payment)))->toBe('ha_cambiado')
         ->and(($this->steps)($transfer))->toBe([['servicio', 'vendedor', 2, 372000, 78120]]);
     ($this->reach)($transfer);
     expect(($this->sums)($transfer))->toBe([520300, 520300, 0, 70180, 450120, 0])->and(($this->steps)($transfer))->toBe([]);
@@ -241,9 +245,9 @@ it('says what to give back of a deposit when the final fees are lower, until it 
     expect(($this->sums)($transfer))->toBe([308550, 0, 0, 350900, 0, 42350])->and(($this->summary)($transfer)['total'])->toBe(array_combine(Charges::SUMS, [308550, 0, 0, 350900, 0, 42350]));
 
     $mark = ($this->summary)($transfer)['marca'];
-    $refund = Charges::refund($transfer, $this->manager, 'servicio', 'vendedor', '423.50', '2027-03-10', 'Nota inventada', $mark);
+    $refund = Charges::refund($transfer, $this->manager, ($this->account)($transfer), '423.50', '2027-03-10', 'Nota inventada', $mark);
     expect($refund->only(['cents', 'nota']))->toBe(['cents' => -42350, 'nota' => 'Nota inventada'])->and(($this->sums)($transfer))->toBe([308550, 0, 0, 308550, 0, 0])
-        ->and(($this->refusal)(fn () => Charges::refund($transfer, $this->manager, 'servicio', 'vendedor', '423.50', '2027-03-10', null, $mark)))->toBe('ha_cambiado')
+        ->and(($this->refusal)(fn () => Charges::refund($transfer, $this->manager, ($this->account)($transfer), '423.50', '2027-03-10', null, $mark)))->toBe('ha_cambiado')
         ->and(($this->refusal)(fn () => ($this->refund)($transfer, '3085.51')))->toBe('devolucion_mayor')->and(Payment::query()->count())->toBe(1);
     Charges::annulPayment($refund, $this->manager, 'Motivo inventado');
     expect(($this->sums)($transfer)[5])->toBe(42350)->and(($this->refusal)(fn () => Charges::annulPayment($refund, $this->manager, 'Otra vez')))->toBe('ya_anulado');
@@ -260,6 +264,79 @@ it('says what to give back of a deposit when the final fees are lower, until it 
     Deposits::settle($transfer, $this->manager, 'republicado', '2027-03-10', 'Motivo inventado');
     Charges::annulPayment(Payment::query()->whereNull('anulado_at')->firstOrFail(), $this->manager, 'Motivo inventado');
     expect(($this->warned)($transfer, 'arras_y_apuntes'))->toBeTrue();
+});
+
+it('never settles an engagement with the money of another one', function () {
+    // B of the buyer, marked and collected, and then A with its deposit: only the deposit goes back.
+    $transfer = ($this->file)(['modalidad' => 'B', 'reparto' => ['tipo' => 'comprador']]);
+    ($this->reach)($transfer, role: 'comprador');
+    ($this->reach)($transfer, role: 'comprador');
+    ($this->collect)($transfer, '941.10', role: 'comprador');
+    ($this->quote)($transfer);
+    $deposit = Deposits::collect($transfer, $this->manager, '1000', '2027-03-10');
+    expect(Deposits::preview($transfer, 'republicado', '2027-03-10'))->toMatchArray(['cobrado' => 100000, 'devolucion' => 100000]);
+    Deposits::complete(Deposits::settle($transfer, $this->manager, 'republicado', '2027-03-10', 'Motivo inventado'), $this->manager, '2027-03-10');
+    expect(($this->sums)($transfer))->toBe([350900, 0, 0, 0, 0, 0])->and(($this->sums)($transfer, 'servicio|comprador'))->toBe([94110, 94110, 0, 94110, 0, 0]);
+    // All of its fees fit in the deposit.
+    Deposits::collect($transfer, $this->manager, '3509', '2027-03-10');
+
+    // A and then B: what the buyer pays for B does not pay the fixed fee of the seller.
+    $other = ($this->file)();
+    ($this->quote)($other, ['modalidad' => 'B', 'reparto' => ['tipo' => 'comprador']]);
+    ($this->collect)($other, '941.10', role: 'comprador');
+    expect(Deposits::settle($other, $this->manager, 'venta_propia', '2027-03-10', 'Motivo inventado')->pendiente_cents)->toBe(266200)->and(($this->sums)($other)[4])->toBe(266200);
+
+    // Two of A: the milestone earned with the first one stays, and each one asks for its own.
+    $third = ($this->file)();
+    ($this->reach)($third);
+    ($this->collect)($third, '701.80');
+    ($this->quote)($third);
+    Deposits::collect($third, $this->manager, '1000', '2027-03-10');
+    expect(Deposits::settle($third, $this->manager, 'republicado', '2027-03-10', 'Motivo inventado')->devolucion_cents)->toBe(100000)
+        ->and(array_map(fn (array $line): array => [$line['pendiente'], $line['devolver']], array_values(($this->lines)($third))))->toBe([[0, 0], [0, 100000]]);
+    ($this->tab)($third)->assertSee($third->quotes()->orderBy('id')->pluck('referencia')->all());
+});
+
+it('does not let what one engagement owes or gave back too much eat the deposit of the next one', function () {
+    $transfer = ($this->file)();
+    Deposits::collect($transfer, $this->manager, '3509', '2027-03-10');
+    Deposits::complete(Deposits::settle($transfer, $this->manager, 'retirado', '2027-03-10', 'Motivo inventado'), $this->manager, '2027-03-10');
+    ($this->refund)($transfer, '500');
+    Transfers::save($this->team->id, $this->manager, ['estado' => 'negociacion'], $transfer);
+    ($this->quote)($transfer);
+    Deposits::collect($transfer, $this->manager, '1000', '2027-03-10');
+    expect(Deposits::preview($transfer, 'republicado', '2027-03-10')['devolucion'])->toBe(100000)->and(($this->sums)($transfer)[4])->toBe(50000);
+
+    // The fixed fee nobody has paid is still owed in full.
+    $other = ($this->file)();
+    Deposits::settle($other, $this->manager, 'incumplimiento', '2027-03-10', 'Motivo inventado');
+    Transfers::save($this->team->id, $this->manager, ['estado' => 'negociacion'], $other);
+    ($this->quote)($other);
+    Deposits::collect($other, $this->manager, '1000', '2027-03-10');
+    expect(($this->sums)($other)[4])->toBe(266200);
+
+    // A deposit part of which was given back is not annulled before that.
+    $third = ($this->file)();
+    $deposit = Deposits::collect($third, $this->manager, '3509', '2027-03-10');
+    $refund = ($this->refund)($third, '3000');
+    expect(($this->refusal)(fn () => Deposits::annul($deposit, $this->manager, 'Motivo inventado')))->toBe('devolucion_posterior')->and($deposit->fresh()->anulado_at)->toBeNull();
+    Charges::annulPayment($refund, $this->manager, 'Motivo inventado');
+    Deposits::annul($deposit, $this->manager, 'Motivo inventado');
+    expect(($this->sums)($third))->toBe([350900, 0, 0, 0, 0, 0]);
+});
+
+it('tells of the milestones still marked when all of it goes back', function () {
+    $transfer = ($this->file)();
+    $charge = ($this->reach)($transfer);
+    ($this->collect)($transfer, '701.80');
+    // What is left is what is proposed.
+    expect(Deposits::left(Deposits::situation($transfer)))->toBe(280720);
+    Deposits::collect($transfer, $this->manager, '2807.20', '2027-03-10');
+    expect(($this->warned)($transfer, 'republicado_con_hitos'))->toBeFalse();
+    Deposits::complete(Deposits::settle($transfer, $this->manager, 'republicado', '2027-03-10', 'Motivo inventado'), $this->manager, '2027-03-10');
+    expect(($this->warned)($transfer, 'republicado_con_hitos'))->toBeTrue();
+    Charges::annul($charge, $this->manager, 'Motivo inventado');
+    expect(($this->summary)($transfer)['avisos'])->toBe([])->and(($this->sums)($transfer))->toBe([350900, 0, 0, 0, 0, 0]);
 });
 
 it('settles an operation that ends with all that has come in, and not only its deposit', function () {
@@ -301,6 +378,10 @@ it('owes only the fixed fee once a deposit ends with it, less what was already m
     // Annulled, the milestones are back; what was marked still counts, and it says so, until it is annulled as well.
     Deposits::annul($deposit, $this->manager, 'Motivo inventado');
     expect(($this->warned)($transfer, 'fijo_anulado'))->toBeTrue()->and(($this->sums)($transfer))->toBe([350900, 266200, 0, 0, 266200, 0])->and(($this->steps)($transfer))->toBe([['servicio', 'vendedor', 2, 70000, 14700]]);
+    // Written down again just the same, nothing is left to look at.
+    $again = Deposits::settle($transfer, $this->manager, 'incumplimiento', '2027-03-10', 'Motivo inventado');
+    expect(($this->warned)($transfer, 'fijo_anulado'))->toBeFalse()->and(($this->steps)($transfer))->toBe([]);
+    Deposits::annul($again, $this->manager, 'Motivo inventado');
     Charges::annul($fixed, $this->manager, 'Motivo inventado');
     expect(($this->summary)($transfer)['avisos'])->toBe([])->and(($this->sums)($transfer))->toBe([350900, 70180, 0, 0, 70180, 0])->and($first->fresh()->anulado_at)->toBeNull();
 });
@@ -352,7 +433,7 @@ it('keeps two engagements apart: one service, and each review for itself', funct
     $transfer = ($this->file)();
     $charge = ($this->reach)($transfer);
     $review = ($this->quote)($transfer, ['modalidad' => null, 'precio' => null, 'revision' => ['nivel' => 'focalizada', 'contrata' => 'comprador']]);
-    expect(array_keys(($this->summary)($transfer)['lineas']))->toBe(['servicio|vendedor', 'revision|comprador'])->and(($this->sums)($transfer))->toBe([350900, 70180, 0, 0, 70180, 0])
+    expect(array_keys(($this->summary)($transfer)['lineas']))->toBe(['servicio|vendedor|'.$charge->quote_id, 'revision|comprador|'.$review->id])->and(($this->sums)($transfer))->toBe([350900, 70180, 0, 0, 70180, 0])
         ->and(($this->summary)($transfer)['total']['acordado'])->toBe(350900 + 134431)->and(($this->reach)($transfer, 'revision', 'comprador')->quote_id)->toBe($review->id);
 
     // Another service: the last one counts, and of the former only what was marked.
@@ -403,13 +484,13 @@ it('collects no more than what was agreed nor gives back more than what came in'
         expect(($this->refusal)(fn () => ($this->collect)($transfer, $amount)))->toBe($amount === '3509.01' ? 'cobro_mayor' : 'importe_no_valido');
     }
     $mark = ($this->summary)($transfer)['marca'];
-    expect(($this->refusal)(fn () => Charges::collect($transfer, $this->manager, 'revision', 'vendedor', '1', '2027-03-10', null, $mark)))->toBe('sin_cuenta')
-        ->and(($this->refusal)(fn () => Charges::collect($transfer, $this->manager, 'servicio', 'vendedor', '1', '2027-03-11', null, $mark)))->toBe('fecha_futura')
-        ->and(($this->refusal)(fn () => Charges::collect($transfer, $this->manager, 'servicio', 'vendedor', '1', '2027-03-09', null, $mark)))->toBe('fecha_anterior')
+    expect(($this->refusal)(fn () => Charges::collect($transfer, $this->manager, 'revision|vendedor|0', '1', '2027-03-10', null, $mark)))->toBe('sin_cuenta')
+        ->and(($this->refusal)(fn () => Charges::collect($transfer, $this->manager, ($this->account)($transfer), '1', '2027-03-11', null, $mark)))->toBe('fecha_futura')
+        ->and(($this->refusal)(fn () => Charges::collect($transfer, $this->manager, ($this->account)($transfer), '1', '2027-03-09', null, $mark)))->toBe('fecha_anterior')
         ->and(($this->refusal)(fn () => ($this->refund)($transfer, '0.01')))->toBe('devolucion_mayor');
 
-    $payment = Charges::collect($transfer, $this->manager, 'servicio', 'vendedor', '1000', '2027-03-10', null, $mark);
-    expect(($this->refusal)(fn () => Charges::collect($transfer, $this->manager, 'servicio', 'vendedor', '1000', '2027-03-10', null, $mark)))->toBe('ha_cambiado')->and(Payment::query()->count())->toBe(1);
+    $payment = Charges::collect($transfer, $this->manager, ($this->account)($transfer), '1000', '2027-03-10', null, $mark);
+    expect(($this->refusal)(fn () => Charges::collect($transfer, $this->manager, ($this->account)($transfer), '1000', '2027-03-10', null, $mark)))->toBe('ha_cambiado')->and(Payment::query()->count())->toBe(1);
     $refund = ($this->refund)($transfer, '0.01');
     expect(($this->refusal)(fn () => Charges::annulPayment($payment, $this->manager, 'Motivo inventado')))->toBe('devolucion_posterior')->and(($this->refusal)(fn () => Charges::annulPayment($payment, $this->manager, '')))->not->toBeNull();
     Charges::annulPayment($refund, $this->manager, 'Motivo inventado');
@@ -464,6 +545,9 @@ it('does not annul what has already been sent or invoiced, and reads the invoice
     $note->lines()->sole()->update(['unit_price' => '1.00']);
     ($this->as)($this->admin);
     ($this->tab)($transfer)->assertSee(__('traspasos_cobros.albaranes.distinto'))->assertSeeHtml('/albaranes/'.$note->id);
+    // The same base with another VAT is not the same amount either.
+    $note->lines()->sole()->update(['unit_price' => '580.00', 'vat_pct' => 0]);
+    ($this->tab)($transfer)->assertSee(__('traspasos_cobros.albaranes.distinto'));
 });
 
 it('is seen and written only with its permission, in its company', function () {
@@ -473,7 +557,7 @@ it('is seen and written only with its permission, in its company', function () {
     ['marca' => $mark, 'pasos' => [['marca' => $step]]] = ($this->summary)($transfer);
     foreach ([$this->sales, ($this->member)(IntelligenceAccess::ANALYST), ($this->member)('admin', $this->other)] as $user) {
         foreach ([fn () => Charges::summary($transfer, $user), fn () => Charges::reach($transfer, $user, $step, '2027-03-10'), fn () => Charges::annul($charge, $user, 'Motivo'), fn () => Charges::prepare($charge, $user),
-            fn () => Charges::collect($transfer, $user, 'servicio', 'vendedor', '1', '2027-03-10', null, $mark), fn () => Charges::refund($transfer, $user, 'servicio', 'vendedor', '1', '2027-03-10', null, $mark),
+            fn () => Charges::collect($transfer, $user, ($this->account)($transfer), '1', '2027-03-10', null, $mark), fn () => Charges::refund($transfer, $user, ($this->account)($transfer), '1', '2027-03-10', null, $mark),
             fn () => Charges::annulPayment($payment, $user, 'Motivo')] as $do) {
             expect(($this->refusal)($do))->toBe('sin_permiso');
         }
@@ -505,11 +589,11 @@ it('does all of it from the tab, with the amounts in sight', function () {
         ->assertActionHidden(TestAction::make('preparar')->table($charge));
     expect($charge->fresh()->albaran->status)->toBe(Albaran::DRAFT);
 
-    $tab = ($this->tab)($transfer)->mountAction('cobrar', ['cuenta' => 'servicio|vendedor'])->assertSchemaStateSet(['importe' => '701,80', 'fecha' => '2027-03-10'])
+    $tab = ($this->tab)($transfer)->mountAction('cobrar', ['cuenta' => ($this->account)($transfer)])->assertSchemaStateSet(['importe' => '701,80', 'fecha' => '2027-03-10'])
         ->fillForm(['importe' => 'mil'])->callMountedAction()->assertHasFormErrors(['importe'])->fillForm(['importe' => '1.701,80', 'nota' => 'Nota inventada'])->callMountedAction()->assertHasNoFormErrors()->assertNotified(__('traspasos_cobros.hecho.cobrar'));
     $payment = Payment::query()->sole();
     expect($payment->only(['concepto', 'rol', 'cents', 'nota']))->toBe(['concepto' => 'servicio', 'rol' => 'vendedor', 'cents' => 170180, 'nota' => 'Nota inventada']);
-    $tab->assertSee(['Nota inventada', Figures::euros(170180)])->callAction('devolver', ['importe' => '1.000'], ['cuenta' => 'servicio|vendedor'])->assertHasNoFormErrors();
+    $tab->assertSee(['Nota inventada', Figures::euros(170180)])->callAction('devolver', ['importe' => '1.000'], ['cuenta' => ($this->account)($transfer)])->assertHasNoFormErrors();
     $refund = Payment::query()->latest('id')->first();
     expect($refund->cents)->toBe(-100000);
     $tab->callAction('anularApunte', ['motivo' => 'Motivo inventado'], ['apunte' => $refund->id])->assertHasNoFormErrors()->assertNotified(__('traspasos_cobros.hecho.anularApunte'))->assertSee('Motivo inventado');
@@ -522,6 +606,20 @@ it('does all of it from the tab, with the amounts in sight', function () {
     $this->get("/admin/{$this->team->id}/traspasos/operaciones/{$transfer->id}")->assertOk()->assertSee(__('traspasos_ficha.pestanas.charges'));
     ($this->as)($this->sales);
     $this->get("/admin/{$this->team->id}/traspasos/operaciones/{$transfer->id}")->assertOk()->assertDontSee(__('traspasos_ficha.pestanas.charges'));
+});
+
+it('says it when two press at the same time, and tells amounts in the history only to who may see them', function () {
+    $transfer = ($this->file)();
+    ($this->collect)($transfer, '701.80');
+    $busy = true;
+    Payment::creating(fn () => $busy ? throw new PDOException('SQLSTATE[HY000]: General error: 5 database is locked') : null);
+    ($this->tab)($transfer)->callAction('cobrar', ['importe' => '1'], ['cuenta' => ($this->account)($transfer)])->assertNotified(__('traspasos_motivos.ocupado'));
+    expect(Payment::query()->count())->toBe(1);
+
+    $history = fn (): Testable => Livewire::test(EditTransfer::class, ['record' => $transfer->getRouteKey()])->mountAction('historial')->assertMountedActionModalSee(__('traspasos_cobros.historial.cobro_cobrado'));
+    $history()->assertMountedActionModalSee(Figures::euros(70180));
+    ($this->as)($this->sales);
+    $history()->assertMountedActionModalDontSee(Figures::euros(70180));
 });
 
 it('says the same in Spanish, English and Turkish, and has words for all it writes in the history', function () {

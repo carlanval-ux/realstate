@@ -18,6 +18,7 @@ use App\Transfers\Models\Finding;
 use App\Transfers\Models\Quote;
 use App\Transfers\Models\Report;
 use App\Transfers\Models\Review;
+use App\Transfers\Quotes;
 use App\Transfers\Requests;
 use App\Transfers\Reviews;
 use App\Transfers\TransferAccess;
@@ -34,9 +35,12 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Html;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Support\Exceptions\Halt;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -55,7 +59,7 @@ final class ReviewRelationManager extends RelationManager
 
     protected static string $relationship = 'reviews';
 
-    /** The one on screen when there is more than one. It is always looked for among those of the transfer. */
+    /** The one on screen: it stays the same until another is chosen or opened, so that nothing is done to one nobody was looking at. It is always looked for among those of the transfer. */
     public ?int $revision = null;
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
@@ -103,19 +107,19 @@ final class ReviewRelationManager extends RelationManager
                     $this->conclude(), $this->preview(), ...array_map($this->deliver(...), Documents::REVIEW),
                     $this->step('cancelar', 'heroicon-m-x-circle')->color('danger')->modalDescription(self::text('ayudas.cancelar'))
                         ->visible(fn (): bool => $this->isOpen())
-                        ->schema([QuoteForm::reason()->helperText(null)])
+                        ->schema([QuoteForm::reason()->helperText(null), $this->mark()])
                         ->action(function (array $data): void {
-                            self::orSay(fn (): Review => Reviews::cancel($this->current(), self::person(), (string) $data['motivo']));
+                            self::orSay(fn (): Review => Reviews::cancel($this->current(), self::person(), (string) $data['motivo'], (string) $data['marca']));
                             self::done('cancelar', self::TEXTS);
                         }),
                     $this->step('reabrir', 'heroicon-m-arrow-uturn-left')->modalDescription(self::text('ayudas.reabrir'))
                         ->visible(fn (): bool => $this->review()?->estado === 'informe_entregado')
-                        ->schema([QuoteForm::reason()->helperText(null)])
+                        ->schema([QuoteForm::reason()->helperText(null), $this->mark()])
                         ->action(function (array $data): void {
-                            self::orSay(fn (): Review => Reviews::reopen($this->current(), self::person(), (string) $data['motivo']));
+                            self::orSay(fn (): Review => Reviews::reopen($this->current(), self::person(), (string) $data['motivo'], (string) $data['marca']));
                             self::done('reabrir', self::TEXTS);
                         }),
-                ])->label(self::text('acciones.mas'))->icon('heroicon-m-ellipsis-vertical')->color('gray')->button(),
+                ])->label(self::text('acciones.mas'))->dropdownWidth(Width::ExtraSmall)->icon('heroicon-m-ellipsis-vertical')->color('gray')->button(),
             ])
             ->recordActions([
                 $this->step('editar', 'heroicon-m-pencil-square')->modalWidth('3xl')->modalSubmitActionLabel(self::text('acciones.guardar'))
@@ -162,6 +166,7 @@ final class ReviewRelationManager extends RelationManager
                     ->afterStateUpdated(fn (mixed $state, Set $set): mixed => $set('plazo_el', self::due($this->openable()->find($state)))),
                 Select::make('encargado_id')->label(self::text('campos.encargado_id'))->helperText(self::text('ayudas.encargado_id'))->options(fn (): array => Responsible::options(self::team()))->searchable(),
                 DatePicker::make('plazo_el')->label(self::text('campos.plazo_el'))->helperText(self::text('ayudas.plazo_el'))->format('Y-m-d')->default(fn (): ?string => self::due($this->openable()->first())),
+                Group::make(QuoteForm::conflict())->visible(fn (Get $get): bool => ($quote = $this->openable()->find($get('quote_id'))) !== null && Quotes::lacksConflictCheck($quote)),
             ])
             ->action(function (array $data): void {
                 $this->revision = self::orSay(fn (): Review => Reviews::open($this->transfer(), self::person(), $data))->getKey();
@@ -175,7 +180,7 @@ final class ReviewRelationManager extends RelationManager
             ->visible(fn (): bool => $this->isOpen())
             ->schema([
                 Textarea::make('conclusiones')->label(self::text('campos.conclusiones'))->helperText(self::text('ayudas.conclusiones'))->rows(10)->maxLength(8000)->default(fn (): ?string => $this->review()?->conclusiones),
-                Hidden::make('marca')->default(fn (): string => Reviews::mark($this->current())),
+                $this->mark(),
             ])
             ->action(function (array $data): void {
                 self::orSay(fn (): Review => Reviews::conclude($this->current(), self::person(), $data['conclusiones'] ?? null, (string) $data['marca']));
@@ -201,6 +206,12 @@ final class ReviewRelationManager extends RelationManager
                 self::orSay(fn (): Report => Reviews::deliver($this->current(), self::person(), $tipo, (string) $data['marca']));
                 self::done('entregar', self::TEXTS);
             });
+    }
+
+    /** The review as it was when the form was opened. */
+    private function mark(): Hidden
+    {
+        return Hidden::make('marca')->default(fn (): string => Reviews::mark($this->current()));
     }
 
     private function step(string $name, string $icon): Action
@@ -269,7 +280,8 @@ final class ReviewRelationManager extends RelationManager
         $quote = Reviews::quote($review);
 
         return view('traspasos::revision', [
-            'revision' => $review, 'revisiones' => $this->reviews(), 'presupuesto' => $quote ?? $review->quote, 'aviso' => $quote === null && self::isLive($review),
+            'revision' => $review, 'revisiones' => $this->reviews(), 'presupuesto' => $quote ?? $review->quote, 'cliente' => (Reviews::client($review) ?? Reviews::openedFor($review))?->cliente['nombre'] ?? null,
+            'aviso' => $quote !== null || $review->estado === 'cancelada' ? null : ($review->estado === 'informe_entregado' ? 'contrato_cambiado_entregado' : 'contrato_cambiado'),
             'resumen' => Reviews::summary($review, self::person()), 'entregas' => $review->reports()->orderByDesc('id')->get(),
         ]);
     }
@@ -277,7 +289,7 @@ final class ReviewRelationManager extends RelationManager
     /** @return Collection<int, Review> the latest first */
     private function reviews(): Collection
     {
-        return $this->transfer()->reviews()->with('encargado')->orderByDesc('id')->get();
+        return $this->transfer()->reviews()->with(['encargado', 'quote.payers'])->orderByDesc('id')->get();
     }
 
     /** The one chosen or, without one, the latest that has not been called off. */
@@ -285,7 +297,10 @@ final class ReviewRelationManager extends RelationManager
     {
         $all = $this->reviews();
 
-        return $all->firstWhere('id', $this->revision) ?? $all->firstWhere('estado', '!=', 'cancelada') ?? $all->first();
+        $review = $all->firstWhere('id', $this->revision) ?? $all->firstWhere('estado', '!=', 'cancelada') ?? $all->first();
+        $this->revision = $review?->getKey();
+
+        return $review;
     }
 
     private function current(): Review
@@ -317,7 +332,7 @@ final class ReviewRelationManager extends RelationManager
     /** Why there is nothing in the list. */
     private function empty(): string
     {
-        return $this->review() !== null ? 'sin_hallazgos' : ($this->openable()->isEmpty() ? 'sin_presupuesto' : 'sin_abrir');
+        return $this->review() !== null ? ($this->isOpen() ? 'sin_hallazgos' : 'cerrada') : ($this->openable()->isEmpty() ? 'sin_presupuesto' : 'sin_abrir');
     }
 
     /** The last day by the quote, when it says how many: it is typed by hand there. */

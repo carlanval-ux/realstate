@@ -58,6 +58,7 @@ return [
     'ficha_sin_nombre' => 'İşletmenin adını yaz.',
     'ficha_dato_no_valido' => '“:valor” geçerli değil. Rakamlar 12.345,67 şeklinde yazılır.',
     'ficha_ha_cambiado' => 'Sen açık tutarken biri bu dosyayı değiştirdi. Güncel hâlini görmek için sayfayı yenile.',
+    'ocupado' => 'Tam o anda başka bir şey kaydediliyordu ya da iki kez basıldı. Yapılmış mı diye bak, yapılmadıysa yeniden dene.',
     'inmueble_no_valido' => 'Bu gayrimenkul şirketinin gayrimenkulleri arasında değil.',
     'responsable_no_valido' => 'Ekibinden birini seç.',
     'ya_vinculado' => 'Bu teklif zaten bir devre ait.',
@@ -70,7 +71,7 @@ return [
     'sin_aprobacion_necesaria' => 'Bu teklif için onay gerekmiyor.',
     'aprobacion_ya_pedida' => 'Onay zaten istendi ya da verildi.',
     'aprobacion_no_pendiente' => 'Yanıt bekleyen bir onay yok.',
-    'falta_conflicto' => 'Hem devir hem bağımsız inceleme var: önce çıkar çatışması olmadığını kontrol et.',
+    'falta_conflicto' => 'Hem devri hem bağımsız incelemeyi biz yürütüyoruz: önce çıkar çatışması olmadığını kontrol et.',
     'hay_conflicto' => 'Çıkar çatışması var: devir, bağımsız incelemeyle birlikte sunulamaz.',
 
     'no_paga' => 'Bu ödeyenin ödeyeceği bir şey yok.',

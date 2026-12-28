@@ -1195,7 +1195,7 @@ primer mensaje y persona, para ver qué funciona mejor. Los contactos de prueba 
 <!-- módulo: traspasos -->
 
 Aquí llevas el traspaso de un negocio de principio a fin: su ficha, quién participa, qué documentos faltan, el precio, nuestros honorarios,
-las firmas y las arras. Está en **Operaciones comerciales → Traspasos**, con tres pantallas arriba:
+las firmas, las arras, los cobros y la revisión independiente. Está en **Operaciones comerciales → Traspasos**, con tres pantallas arriba:
 
 * **Presupuestos**: la calculadora de honorarios y los presupuestos.
 * **Operaciones**: la ficha de cada negocio.
@@ -1214,7 +1214,7 @@ Si lees «Todavía no se puede calcular», no hay ninguna tarifa en vigor. Avisa
 4. En la pestaña **Presupuestos**, pulsa **Calcular honorarios**, guarda y pulsa **Generar presupuesto**.
 5. Recoge las firmas. Con todo firmado, el presupuesto queda **Aceptado**.
 6. Apunta el **Precio recomendado** cuando tengas la valoración y recalcula los honorarios si la ficha te lo propone.
-7. Si se cobran arras, un responsable las registra en **Arras**.
+7. Si se cobran arras, un responsable las registra en **Arras**. Los demás cobros van en **Cobros**.
 8. Al cerrar, apunta el **Precio definitivo**, recalcula si hace falta y pon el estado en **Cerrado**.
 
 ¿Solo quieres dar una idea de honorarios? No hace falta ficha: usa la calculadora. Podrás crear la ficha después.
@@ -1255,6 +1255,8 @@ puede cambiar.
 
 Sin esta comprobación no se genera el presupuesto. Si hay conflicto, los dos servicios no se pueden ofrecer juntos. Si después cambias el
 servicio, quién contrata la revisión o las personas, tendrás que comprobarlo otra vez.
+
+Pasa lo mismo si van en **dos presupuestos** del mismo traspaso: te lo pide al generar el segundo o, si ya estaban aceptados, al abrir la revisión.
 
 ### Quién paga los honorarios del traspaso
 
@@ -1568,6 +1570,8 @@ nueva de los honorarios no la alarga.
 **El importe fijo** es la parte de los honorarios que no depende del precio. Sale del presupuesto aceptado: no lo escribes tú. Si lo cobrado es más
 que el importe fijo con su IVA, se devuelve el resto. Si es menos, queda pendiente de cobro. No se cobra dos veces ni se suma a los honorarios completos.
 
+Cuenta todo lo cobrado por el servicio, también lo apuntado en la pestaña **Cobros**, menos lo que ya se haya devuelto.
+
 Antes de registrar verás lo cobrado, lo que se retiene y lo que se devuelve o falta. Compruébalo: después no se cambia. El IVA de lo que se retiene lo
 confirma la asesoría.
 
@@ -1577,6 +1581,68 @@ confirma la asesoría.
 tenía. Después apunta lo correcto.
 
 **Si los honorarios cambian después de cobrar**, la pestaña te enseña la diferencia. Lo cobrado no se toca.
+
+### Cobros del traspaso: qué se factura y qué falta
+
+La pestaña **Cobros** la ven responsables y administración. Reúne lo acordado, lo facturado y lo cobrado, arras incluidas. **Es un registro: no
+cobra, no paga y no factura nada.**
+
+Arriba, para el servicio y para la revisión independiente, y según quién paga:
+
+| Qué | Qué significa |
+|---|---|
+| **Acordado** | Los honorarios del presupuesto aceptado, o el importe fijo si es lo que se debe |
+| **Marcado para facturar** | Los hitos que ya se han alcanzado |
+| **Facturado** | Lo que ya tiene factura en **Albaranes** |
+| **Cobrado** | Lo que ha entrado, menos lo devuelto |
+| **Pendiente de cobro** | Lo que ya se debe y no ha entrado |
+| **A devolver** | Lo cobrado de más |
+
+**Cuando se alcance un hito** del presupuesto:
+
+1. Pulsa **Marcar para facturar** y pon qué día fue. El importe sale solo.
+2. Administración pulsa **Preparar albarán**. Se crea en borrador, a nombre del participante que paga.
+3. Revísalo y envíalo desde **Albaranes**, como cualquier otro. El número de factura aparecerá aquí.
+
+**Cuando entre o salga dinero**, pulsa **Apuntar cobro** o **Apuntar devolución**. Las arras no: ya se cuentan desde su pestaña.
+
+**Si hay dos encargos en la misma ficha**, cada uno lleva su cuenta, con la referencia de su presupuesto. El dinero de uno no paga el otro: mira en cuál
+apuntas.
+
+**Si la operación se cae y se devuelve todo**, revisa si quedan hitos marcados. Siguen contando como deuda hasta que los anules, y la pantalla te avisa.
+
+**Si los honorarios cambian**, el siguiente hito recoge la diferencia. Si ya estaban todos marcados, sale un **Ajuste por cambio de honorarios**. Si es a
+favor del cliente, no lleva albarán: lo resuelve la asesoría. Si se había cobrado de más, por ejemplo unas arras mayores que los honorarios finales, lo
+verás en **A devolver** hasta que apuntes la devolución.
+
+**La revisión independiente se debe por el trabajo hecho**, aunque el traspaso no salga.
+
+**¿Te has equivocado?** **Anular cargo** o **Anular apunte**, con el motivo. Un cargo con el albarán en borrador pide borrar antes el albarán. Si ya se ha
+enviado a facturar, no se anula aquí: habla con la asesoría.
+
+### Revisión independiente: hallazgos e informe
+
+La pestaña **Revisión** la ven responsables y administración. Quien lleva el traspaso no ve los hallazgos. Hace falta un presupuesto aceptado que incluya la
+revisión.
+
+1. Pulsa **Abrir revisión**, elige quién la lleva y la fecha límite. Lo que se revisa sale del presupuesto.
+2. Pulsa **Añadir hallazgo** por cada cosa que encuentres: el área, qué pasa, el riesgo (**Crítico**, **Alto**, **Moderado**, **Bajo** o **Sin
+   verificar**), lo que podría costar y qué recomiendas.
+3. Pulsa **Entregar nota de carencias**. Lleva los documentos que faltan y lo encontrado hasta ese momento.
+4. Al terminar, pulsa **Escribir conclusiones** y después **Entregar informe**.
+
+«Entregar» guarda el PDF tal como está; **no se envía a nadie**. Descárgalo y házselo llegar a quien contrató la revisión, y solo a esa parte. Antes puedes
+mirar cómo queda con **Vista previa**, que lleva escrito que lo es: no la entregues.
+
+**No escribas el nombre ni los datos de la otra parte** en un hallazgo ni en las conclusiones: salen en el documento. Los campos que no salen lo dicen debajo.
+
+**Si un hallazgo no lo era**, pulsa **Descartar** y di por qué. No se borra, pero deja de contar y no sale en los documentos. Si ya está solucionado, ponlo como **Resuelto**: sale en los
+documentos, pero no suma en el impacto total.
+
+**Si la revisión pasa a contratarla otra persona**, no se puede seguir con la abierta: cancélala y abre otra. Si ya habías entregado el informe, se conserva y
+abres otra para el cliente nuevo.
+
+**Para corregir un informe entregado**, pulsa **Reabrir revisión**, cambia lo que haga falta y entrega otra versión. La anterior se conserva.
 
 ### Traspasos: qué ve y hace cada perfil
 
@@ -1592,6 +1658,9 @@ tenía. Después apunta lo correcto.
 | Enviar a firmar, anular envíos y archivar lo firmado en papel | No | Sí | Sí |
 | Descargar los documentos firmados | Los suyos | Sí | Sí |
 | Registrar arras | Solo verlas | Sí | Sí |
+| Cobros: marcar hitos y apuntar cobros o devoluciones | No | Sí | Sí |
+| Preparar el albarán de un hito | No | No | Sí |
+| Revisión independiente: hallazgos e informes | No | Sí | Sí |
 | Ver las tarifas y la fórmula | No | Sí | Sí |
 | Cambiar y aprobar tarifas, activar plantillas | No | No | Sí |
 
@@ -1616,7 +1685,7 @@ fecha más reciente que ya haya llegado; si dos tienen la misma, la última vers
 generados no cambian.
 
 **Activar las plantillas.** Están en **Documentación → Formularios**, con una clave que empieza por `traspaso-`. **Se activan solo después de la
-revisión profesional**, una por una, también las de confidencialidad, solicitud de documentación y acta de entrega.
+revisión profesional**, una por una, también las de confidencialidad, solicitud de documentación, acta de entrega, nota de carencias e informe de revisión.
 
 1. Pide que las revise un profesional. Hasta entonces, los documentos salen con el aviso de borrador y no se pueden enviar a firmar ni
    archivar como firmados.

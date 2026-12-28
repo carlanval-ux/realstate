@@ -75,6 +75,8 @@ return new class() extends Migration
         Schema::create('clarto_transfer_payments', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('transfer_id')->constrained('clarto_transfers')->cascadeOnDelete();
+            // Which engagement it is for.
+            $table->foreignId('quote_id')->nullable()->constrained('clarto_transfer_quotes')->nullOnDelete();
             $table->string('concepto', 20);
             $table->string('rol', 20);
             // VAT included; negative when it was given back.

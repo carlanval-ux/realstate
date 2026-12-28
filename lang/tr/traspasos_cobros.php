@@ -95,6 +95,7 @@ return [
         'otro_presupuesto' => 'Birden fazla kabul edilmiş teklif var. Hizmet ücreti :cuenta teklifinden alınır; :lista hesaba katılmaz.',
         'encargo_anterior' => 'Artık yürürlükte olmayan bir sözleşmenin ya da hizmetin kalemleri var. İşaretlenen tutarla sayılmaya devam ederler: borç değilse iptal et.',
         'fijo_anulado' => 'İptal edilmiş bir kapora kaydından gelen, işaretlenmiş bir sabit ücret var. Borç değilse kalemi iptal et.',
+        'republicado_con_hitos' => 'İşlem bozuldu ve tamamı iade ediliyor, ama önceden işaretlenen aşamalar hâlâ sayılıyor. Borç değilse iptal et. Faturası kesilen varsa mali müşavirle konuş.',
     ],
     'vacio' => [
         'titulo' => 'Faturalanacak olarak işaretlenen bir şey yok',

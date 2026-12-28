@@ -285,7 +285,7 @@ return [
         'aprobacion_aprobada' => 'Aprobado por un responsable: ya puedes generar el presupuesto.',
         'aprobacion_rechazada' => 'Un responsable no lo ha aprobado. Cámbialo y vuelve a solicitarla.',
         'falta_aprobacion' => 'Lleva descuentos o precios puestos a mano: solicita la aprobación antes de generar el presupuesto.',
-        'conflicto_falta' => 'Lleva traspaso y revisión independiente: comprueba si hay conflicto de intereses antes de generar el presupuesto.',
+        'conflicto_falta' => 'Llevamos el traspaso y también la revisión independiente: comprueba si hay conflicto de intereses antes de generar el presupuesto.',
         'conflicto_no' => 'Comprobado: no hay conflicto de intereses.',
         'conflicto_si' => 'Hay conflicto de intereses: no se pueden ofrecer los dos servicios juntos.',
         'pagadores' => 'Documentos y aceptación de cada pagador',

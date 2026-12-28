@@ -18,6 +18,7 @@ return [
     ],
     'firma' => 'signature mark',
     'aviso_borrador' => 'DRAFT · PENDING PROFESSIONAL REVIEW',
+    'aviso_previa' => 'PREVIEW · NOT HANDED OVER',
     'partes' => ['vendedor' => 'Seller', 'comprador' => 'Buyer'],
     'modalidades' => [
         'A' => 'Full marketing and brokerage',
@@ -49,6 +50,7 @@ return [
         'fijo' => 'Agreed amount',
     ],
     'hallazgo' => [
+        'ninguno' => 'No risk has been found in what was reviewed.',
         'impacto' => 'Estimated impact: :importe',
         'recomendacion' => 'Recommendation: :texto',
         'resuelto' => 'Already resolved',
