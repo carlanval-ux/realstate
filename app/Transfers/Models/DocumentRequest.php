@@ -36,6 +36,9 @@ final class DocumentRequest extends Model
     /** What is kept. «caducado» is not: state() works it out. */
     public const STATES = ['pendiente', 'solicitado', 'recibido', 'en_revision', 'validado', 'incompleto', 'no_aplicable'];
 
+    /** Those of state() in which it still has to come. */
+    public const MISSING = ['pendiente', 'solicitado', 'incompleto', 'caducado'];
+
     protected $table = 'clarto_transfer_requests';
 
     protected $guarded = ['id'];
@@ -51,6 +54,12 @@ final class DocumentRequest extends Model
     public function state(): string
     {
         return $this->estado !== 'no_aplicable' && $this->caduca_el !== null && now('Europe/Madrid')->toDateString() > $this->caduca_el->toDateString() ? 'caducado' : $this->estado;
+    }
+
+    /** What it is called on screen: the text of the list, or what was written by hand. */
+    public function label(): string
+    {
+        return $this->clave === null ? $this->nombre : __('traspasos_documentacion.lista.'.$this->categoria.'.documentos.'.$this->clave);
     }
 
     /** @return BelongsTo<Transfer, $this> */

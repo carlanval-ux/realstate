@@ -96,10 +96,7 @@ final class RecordFiles extends Component implements HasActions, HasSchemas, Has
                     ->schema([
                         Select::make('category')->label(__('documentos.fields.category'))->options(fn (): array => $this->categoryOptions())->required()->native(false),
                         TextInput::make('title')->label(__('documentos.fields.title'))->maxLength(200)->helperText(__('documentos.title_help')),
-                        FileUpload::make('file')->label(__('documentos.fields.file'))->required()
-                            ->disk(RecordDocument::DISK)->directory('documentos/'.$record->team_id)->visibility('private')
-                            ->acceptedFileTypes(RecordDocument::MIMES)->maxSize(RecordDocument::MAX_KB)
-                            ->storeFileNamesIn('original_name')->helperText(__('documentos.file_help')),
+                        self::upload('file', $record->team_id)->storeFileNamesIn('original_name'),
                     ])
                     ->action(fn (array $data) => $this->store($data)),
             ])
@@ -110,35 +107,35 @@ final class RecordFiles extends Component implements HasActions, HasSchemas, Has
             ]);
     }
 
+    /** The field that takes files for a record: private disk, types and size admitted, and never a path sent by the browser. */
+    public static function upload(string $name, int|string $teamId): FileUpload
+    {
+        return FileUpload::make($name)->label(__('documentos.fields.file'))->required()
+            ->disk(RecordDocument::DISK)->directory(RecordDocument::folder($teamId))->visibility('private')
+            ->acceptedFileTypes(RecordDocument::MIMES)->maxSize(RecordDocument::MAX_KB)
+            ->helperText(__('documentos.file_help'))->preventFilePathTampering();
+    }
+
     /** @param array{category: string, title?: ?string, file: string, original_name?: ?string} $data */
     public function store(array $data): ?RecordDocument
     {
         $record = $this->record();
-        $disk = Storage::disk(RecordDocument::DISK);
         $path = (string) $data['file'];
-        $mime = (string) $disk->mimeType($path);
-        $size = (int) $disk->size($path);
+        $document = ! array_key_exists($data['category'] ?? '', $this->categoryOptions()) ? null : RecordDocument::keep($path, $data['original_name'] ?? null, [
+            'team_id' => $record->team_id,
+            $this->owner.'_id' => $record->getKey(),
+            'category' => $data['category'],
+            ...(filled($data['title'] ?? null) ? ['title' => $data['title']] : []),
+            'created_by' => auth()->id(),
+        ]);
 
-        if (! array_key_exists($data['category'] ?? '', $this->categoryOptions()) || ! in_array($mime, RecordDocument::MIMES, true) || $size > RecordDocument::MAX_KB * 1024) {
-            $disk->delete($path);
+        if ($document === null) {
+            Storage::disk(RecordDocument::DISK)->delete($path);
             Notification::make()->danger()->title(__('documentos.refused'))->send();
 
             return null;
         }
 
-        $document = RecordDocument::query()->create([
-            'team_id' => $record->team_id,
-            $this->owner.'_id' => $record->getKey(),
-            'category' => $data['category'],
-            'title' => filled($data['title'] ?? null) ? $data['title'] : pathinfo((string) ($data['original_name'] ?? basename($path)), PATHINFO_FILENAME),
-            'disk' => RecordDocument::DISK,
-            'path' => $path,
-            'original_name' => $data['original_name'] ?? null,
-            'mime' => $mime,
-            'size' => $size,
-            'sha256' => hash('sha256', (string) $disk->get($path)),
-            'created_by' => auth()->id(),
-        ]);
         Notification::make()->success()->title(__('documentos.uploaded'))->send();
 
         return $document;
