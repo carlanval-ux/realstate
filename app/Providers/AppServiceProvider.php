@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Actions\AuthenticateOAuthCallback;
 use App\Actions\GenerateRedirectForProvider;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -50,6 +51,7 @@ class AppServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(base_path('modules/identity-socialstream/routes/web.php'));
 
         Socialstream::generatesProvidersRedirectsUsing(GenerateRedirectForProvider::class);
+        Socialstream::authenticatesOAuthCallbackUsing(AuthenticateOAuthCallback::class);
         $this->app->extend(OAuthLoginResponse::class, fn ($default) => new SpaAwareOAuthResponse($default));
         $this->app->extend(OAuthRegisterResponse::class, fn ($default) => new SpaAwareOAuthResponse($default));
 

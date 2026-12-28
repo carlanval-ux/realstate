@@ -45,6 +45,11 @@ final class StaffOnlyPaths
 
         abort_if($request->is(...self::CLOSED_API), 404);
 
+        // In this mode a token request only issues the token: sessions start on the login page.
+        if ($request->isMethod('POST') && $request->is('api/v1/auth/token')) {
+            config(['sanctum.stateful' => []]);
+        }
+
         if ($request->is(...self::ALLOWED)) {
             return $next($request);
         }
