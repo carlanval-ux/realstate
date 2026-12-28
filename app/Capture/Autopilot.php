@@ -131,6 +131,7 @@ final class Autopilot
     private static function closeForgotten(Settings $settings): int
     {
         $closed = 0;
+        $reminders = array_keys(array_merge(...array_values(Settings::DEFAULTS['secuencias'])));
         foreach ([...Settings::DEFAULTS['plazos'], ...(array) $settings->get('plazos')] as $state => $days) {
             $early = in_array($state, Funnel::EARLY, true);
             $on = $early ? 'analisis' : 'comunicacion';
@@ -142,7 +143,10 @@ final class Autopilot
                 continue;
             }
             $forgotten = Opportunity::query()->where('team_id', $settings->team_id)->where('estado', $state)->where('estado_en', '<', $before)
-                ->where(fn ($q) => $q->whereNull('ultima_interaccion')->orWhere('ultima_interaccion', '<', $before))
+                ->where(fn ($q) => $q->whereNull('ultima_interaccion')->orWhere('ultima_interaccion', '<', $before)
+                    // Our own reminders do not give more time: it still counts from the day they were started, or from what was said since.
+                    ->orWhere(fn ($q) => $q->whereHas('messages', fn ($q) => $q->whereIn('etapa', $reminders)->whereColumn('enviado_en', '>=', 'clarto_captacion_opportunities.ultima_interaccion'))
+                        ->whereDoesntHave('messages', fn ($q) => $q->where('direccion', '!=', 'int')->where('created_at', '>=', $before))))
                 ->whereNull('seguir_en')->whereNotIn('id', Opportunity::query()->ourTurn()->select('id'))
                 // Whoever asked for a person is waiting for us, not the other way round.
                 ->where(fn ($q) => $q->whereNull('analisis->humano')->orWhere('analisis->humano', false)->orWhere('ultima_interaccion', '<', $doubts))
