@@ -147,6 +147,7 @@ return [
             'insurance_premium' => 'Страховая премия',
             'insurance_expiry_date' => 'Дата окончания страховки',
             'deal_type' => 'Тип сделки',
+            'property_type' => 'Тип недвижимости',
             'label' => 'Название',
             'key_reference' => 'Номер ключа',
             'quantity' => 'Количество',
@@ -185,6 +186,7 @@ return [
         'actions' => [
             'under_offer' => 'Под предложением',
             'sold' => 'Отметить проданным',
+            'withdraw' => 'Снять с публикации',
             'favorite' => 'Избранное',
             'similar' => 'Похожие объекты',
             'similar_found' => ':count похожих объектов найдено',
@@ -349,6 +351,7 @@ return [
         'fields' => [
             'property_id' => 'Объект (ID)',
             'kind' => 'Тип',
+            'photo' => 'Фото',
             'path' => 'Путь к файлу',
             'path_help' => 'Полный URL или путь на диске хранилища по умолчанию.',
             'title' => 'Заголовок',
@@ -703,6 +706,7 @@ return [
             'featured_image' => 'Обложка',
             'published_at' => 'Дата публикации',
             'is_featured' => 'Рекомендуемая',
+            'created_at' => 'Создано',
         ],
     ],
 

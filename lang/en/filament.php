@@ -147,6 +147,7 @@ return [
             'insurance_premium' => 'Insurance premium',
             'insurance_expiry_date' => 'Insurance expiry date',
             'deal_type' => 'Deal type',
+            'property_type' => 'Property type',
             'label' => 'Label',
             'key_reference' => 'Key reference',
             'quantity' => 'Quantity',
@@ -185,6 +186,7 @@ return [
         'actions' => [
             'under_offer' => 'Mark under offer',
             'sold' => 'Mark sold',
+            'withdraw' => 'Withdraw',
             'favorite' => 'Toggle favorite',
             'similar' => 'Similar properties',
             'similar_found' => ':count similar properties found',
@@ -349,6 +351,7 @@ return [
         'fields' => [
             'property_id' => 'Property (ID)',
             'kind' => 'Kind',
+            'photo' => 'Photo',
             'path' => 'File path',
             'path_help' => 'A full URL, or a path on the default storage disk.',
             'title' => 'Title',
@@ -703,6 +706,7 @@ return [
             'featured_image' => 'Featured image',
             'published_at' => 'Published at',
             'is_featured' => 'Featured',
+            'created_at' => 'Created at',
         ],
     ],
 
