@@ -177,6 +177,12 @@ final class Transfer extends Model
         return $this->hasMany(Payment::class);
     }
 
+    /** @return HasMany<Lead, $this> */
+    public function leads(): HasMany
+    {
+        return $this->hasMany(Lead::class);
+    }
+
     /** @return HasMany<RecordDocument, $this> */
     public function documents(): HasMany
     {

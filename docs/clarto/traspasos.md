@@ -1,6 +1,6 @@
 # Traspasos de negocios
 
-Módulo `clarto-traspasos` (clave `traspasos`). Lleva la ficha del traspaso de un negocio (participantes, documentación, precios, arras, cobros y revisión independiente), calcula los
+Módulo `clarto-traspasos` (clave `traspasos`). Lleva la ficha del traspaso de un negocio (participantes, documentación, precios, arras, cobros, revisión independiente y otros servicios), calcula los
 honorarios, genera el presupuesto y las hojas de encargo y los manda a firmar. El uso diario está en el manual del panel.
 
 Este repositorio es público: la tarifa y las plantillas de Word **no están aquí ni deben estarlo**, tampoco en pruebas, ejemplos o
@@ -14,6 +14,7 @@ privado**). Las pruebas usan una tarifa inventada (`tests/Support/TransferTariff
   firma del panel (`docs/clarto/formularios-firma.md`) y las comunicaciones de siempre. Los avisos internos llegan solo a la campana.
 * **No mueve dinero ni factura.** Las arras y los cobros son un registro. Lo más que hace es un albarán en borrador; enviarlo a facturar es cosa de
   «Albaranes».
+* **No deriva a nadie.** «Otros servicios» es una lista con el permiso de cada persona. No avisa a otro departamento ni manda datos fuera, tampoco a GoHighLevel.
 
 ## 2. Piezas
 
@@ -32,6 +33,8 @@ privado**). Las pruebas usan una tarifa inventada (`tests/Support/TransferTariff
 | `app/Transfers/Deposits` | Arras, exclusiva e importe fijo |
 | `app/Transfers/Charges` | Lo que toca facturar, lo facturado y lo cobrado, y el borrador del albarán |
 | `app/Transfers/Reviews` | Revisión independiente: hallazgos, conclusiones y documentos entregados |
+| `app/Transfers/Leads` | Otros servicios de CLARTO para los participantes y su permiso para pasar sus datos |
+| `app/Transfers/Indicators` | Cómo van los traspasos: se calcula al abrirlo y no guarda nada |
 | `app/Transfers/PrivateSetup` | Lee el archivo privado y lo deja todo en borrador |
 | `app/Transfers/TransferAccess` | Permisos y qué ve cada persona |
 | `app/Filament/Transfers` | Las pantallas, en `TransfersCluster`: `QuoteResource` (Presupuestos), `TransferResource` (Operaciones) y `TariffResource` (Tarifas) |
@@ -57,11 +60,12 @@ Todo cambio pasa por estas clases, no por el modelo: bloquean la fila, comprueba
 | `clarto_transfer_reviews` | Una revisión de un presupuesto. Las conclusiones van cifradas |
 | `clarto_transfer_findings` | Hallazgos. Descripción, evidencia y recomendación van cifradas |
 | `clarto_transfer_reports` | Cada nota o informe entregado, con su versión, su archivo privado y su `sha256` |
+| `clarto_transfer_leads` | Un servicio para un contacto que participa, cómo va y cómo y cuándo dio su permiso. No se borran |
 
 `clarto_documents` tiene además `transfer_id` y `transfer_request_id`. Van sin clave foránea a propósito: en SQLite añadirla reconstruye la tabla.
 
 **Textos:** `lang/*/traspasos.php`, `traspasos_motivos.php`, `traspasos_documentos.php` y, del P1, `traspasos_ficha.php`, `traspasos_participantes.php`,
-`traspasos_documentacion.php`, `traspasos_firma.php` y `traspasos_arras.php`; del P2, `traspasos_cobros.php` y `traspasos_revision.php`.
+`traspasos_documentacion.php`, `traspasos_firma.php` y `traspasos_arras.php`; del P2, `traspasos_cobros.php` y `traspasos_revision.php`; del P3, `traspasos_servicios.php` y `traspasos_indicadores.php`.
 
 ## 3. Cálculo
 
@@ -125,7 +129,7 @@ Se comprueban en el servidor en cada petición y se editan en Roles.
 
 | Permiso | Para qué | Comercial | Responsable | Administración |
 |---|---|---|---|---|
-| `traspasos.calcular` | Fichas, participantes, documentación no reservada y presupuestos propios | Sí | Sí | Sí |
+| `traspasos.calcular` | Fichas, participantes, documentación no reservada, otros servicios, presupuestos e indicadores propios | Sí | Sí | Sí |
 | `traspasos.tarifas_ver` | Ver las tarifas y la fórmula de un presupuesto | No | Sí | Sí |
 | `traspasos.ajustar` | Ver todo lo de la empresa, cambiar quién lleva un traspaso, registrar arras y subir precios o ponerlos a mano | No | Sí | Sí |
 | `traspasos.descuentos` | Hacer descuentos y aprobarlos | No | Sí | Sí |
@@ -218,7 +222,26 @@ todo el servicio.
 * Los documentos son de una sola parte. No llevan evidencia, responsable ni fecha límite, y un documento pedido a la otra parte sale sin su nombre.
 * Si hay documentación reservada, la nota pide además `traspasos.financiera`, porque nombra lo que falta.
 
-## 12. Carga del archivo privado
+## 12. Otros servicios e indicadores
+
+**Otros servicios** (`Leads`). Solo para quien participa, uno vivo por contacto y servicio.
+
+* `derivada` y `ganada` exigen permiso: cómo lo dio y qué día. No sirve `Party::consent_at`, que es para mensajes comerciales y no para ceder datos.
+* El permiso solo se quita con `Leads::withdraw()`: lo derivado vuelve a `interesado` y el historial conserva cuándo se dio y se retiró. Una pantalla
+  antigua no puede devolverlo (`Lead::mark()`).
+* Si la persona deja de participar o se borra su contacto, sus servicios se quedan y se pueden cerrar, pero no derivar.
+* Enviarlo a otro sistema es una decisión pendiente (apartado 15).
+
+**Indicadores** (`Indicators`). Cada uno ve lo de `TransferAccess::limit()`; el desglose por comercial pide `traspasos.ajustar` y los honorarios,
+`traspasos.facturacion`.
+
+* Las versiones de un presupuesto cuentan como una, en el periodo del primer `emitido_at`. La fecha de cierre es la última línea del historial que puso
+  `cerrado`.
+* Los honorarios suman las mismas cuentas que «Cobros» (`Charges::totals()`): no hay otro cálculo. Con 200 traspasos, unas 500 consultas y 0,3 s. Con miles
+  habría que guardar las sumas.
+* Medido con 200 traspasos: la lista va por páginas y ninguna consulta suya ni de las pestañas pasó de 2 ms. Por eso no se han añadido índices.
+
+## 13. Carga del archivo privado
 
 Desde la pantalla de Tarifas o en el servidor:
 
@@ -230,10 +253,10 @@ El archivo es un JSON con la tarifa y las plantillas en Word. Entra todo o nada,
 mismo no añade nada; lo que haya cambiado entra como versión nueva. Después hay que **aprobar la tarifa** en Tarifas y, tras la revisión
 profesional, **activar las plantillas** en Documentación → Formularios.
 
-## 13. Puesta en marcha
+## 14. Puesta en marcha
 
 1. Ejecutar las migraciones. Las `2027_02_25_*` (P1) y `2027_02_26_*` (P2) crean las tablas y dan los permisos nuevos a Responsable y
-   Administración; los que ya hubiera no se tocan.
+   Administración; los que ya hubiera no se tocan. La `2027_02_27_*` (P3) solo crea una tabla.
 2. Repasar en Roles que cada perfil tiene lo de la tabla del apartado 6.
 3. Cargar el archivo privado actualizado: trae las plantillas nuevas y las cambiadas, como borrador. Uno con los
    documentos de la revisión solo entra con el P2 publicado.
@@ -243,7 +266,7 @@ profesional, **activar las plantillas** en Documentación → Formularios.
 7. Comprobar que el módulo de documentos está encendido. Sin él se ve la lista, pero no se puede subir nada.
 8. Los presupuestos anteriores siguen valiendo. Se unen a una ficha con «Crear ficha del traspaso» o «Vincular uno que ya existe».
 
-## 14. Decisiones pendientes
+## 15. Decisiones pendientes
 
 * **Cambio de tramo (jurídico).** Si el precio recomendado o el definitivo cae en otro tramo, falta decidir qué cuenta se aplica: la contratada o la del
   tramo nuevo. Hasta entonces la pantalla enseña las dos y no deja recalcular. El sitio que cambiar es el estado `tramo` de `Repricing`.
@@ -251,11 +274,12 @@ profesional, **activar las plantillas** en Documentación → Formularios.
 * **Precio de venta ante un consumidor (jurídico).** Hoy se enseña con el IVA de los honorarios aparte. Falta saber si, cuando el comprador es
   consumidor, hay que anunciarlo con impuestos incluidos.
 * **Tope del importe fijo (propiedad).** Que no pase de los honorarios acordados es un criterio del programa: falta confirmarlo.
+* **Otros servicios en GoHighLevel (propiedad).** Hoy solo quedan apuntados en el panel. Falta decidir si se crea una oportunidad allí al derivarlos.
 
-## 15. Pruebas
+## 16. Pruebas
 
 `tests/Unit/Transfers` cubre el cálculo, el reparto antiguo y las reglas de la tarifa. `tests/Feature/Transfers` cubre los presupuestos, la ficha, los
-participantes, la documentación, la firma, las arras, los cobros, la revisión, los documentos, los permisos, las pantallas y la carga privada.
+participantes, la documentación, la firma, las arras, los cobros, la revisión, otros servicios, los indicadores, los documentos, los permisos, las pantallas y la carga privada.
 
 ```bash
 vendor/bin/pest tests/Unit/Transfers tests/Feature/Transfers

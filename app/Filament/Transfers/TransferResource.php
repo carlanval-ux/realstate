@@ -9,6 +9,7 @@ use App\Filament\Transfers\TransferResource\Pages\EditTransfer;
 use App\Filament\Transfers\TransferResource\Pages\ListTransfers;
 use App\Filament\Transfers\TransferResource\RelationManagers\ChargesRelationManager;
 use App\Filament\Transfers\TransferResource\RelationManagers\DepositsRelationManager;
+use App\Filament\Transfers\TransferResource\RelationManagers\LeadsRelationManager;
 use App\Filament\Transfers\TransferResource\RelationManagers\PeopleRelationManager;
 use App\Filament\Transfers\TransferResource\RelationManagers\QuotesRelationManager;
 use App\Filament\Transfers\TransferResource\RelationManagers\RequestsRelationManager;
@@ -185,7 +186,7 @@ final class TransferResource extends Resource
     public static function getRelations(): array
     {
         return [PeopleRelationManager::class, RequestsRelationManager::class, SignaturesRelationManager::class, QuotesRelationManager::class, DepositsRelationManager::class,
-            ChargesRelationManager::class, ReviewRelationManager::class];
+            ChargesRelationManager::class, ReviewRelationManager::class, LeadsRelationManager::class];
     }
 
     public static function getPages(): array

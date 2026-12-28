@@ -957,9 +957,12 @@ kişileriniz arasında bulunan müşterileriyle açılır.
 | **İmzalar** | İmzaya gönderilenler, imzalananlar ve kâğıtta imzalanan belgeler |
 | **Teklifler** | Bu devrin teklifleri |
 | **Kaporalar** | Alınan kapora, münhasırlık ve sabit ücret |
+| **Tahsilat** | Neyin faturalanacağı ve neyin tahsil edildiği. Sorumlular ve yönetim görür |
+| **İnceleme** | Bulgular ve raporlar. Sorumlular ve yönetim görür |
+| **Diğer hizmetler** | Devirdeki birinin başka neye ihtiyacı olduğu: muhasebe, sigorta, tadilat… |
 
-**Durum.** Siz değiştirirsiniz: **Hazırlanıyor**, **Devredilebilir**, **Pazarlıkta**, **Tamamlandı** veya **Vazgeçildi**. Devredilebilir işletmeleri
-görmek için **Devir işlemleri** listesini **Devredilebilir** ile filtreleyin. Yalnızca **Kaporalar** sekmesinde bir işlemin nasıl bittiğini kaydetmek
+**Durum.** Siz değiştirirsiniz: **Hazırlanıyor**, **Devredilebilir**, **Pazarlıkta**, **Tamamlandı** veya **Vazgeçildi**. **Devir işlemleri**
+listesinin üstünde yalnızca **Devredilebilir** olanları veya süren devirlerden alıcısı ya da ilgileneni olanları (**Alıcısı olanlar**) görebilirsiniz. Yalnızca **Kaporalar** sekmesinde bir işlemin nasıl bittiğini kaydetmek
 durumu sizin yerinize değiştirir.
 
 **Sorumlu** alanı. Dosyayı, sorumlu rolündekiler dışında, burada yazan kişi görür. Yalnızca sorumlu rolü veya yönetim değiştirebilir; devrin teklifleri
@@ -1271,6 +1274,38 @@ başka bir inceleme açarsınız.
 
 **Teslim edilmiş raporu düzeltmek için** **İncelemeyi yeniden aç** düğmesine basın, gerekeni değiştirin ve yeni sürümü teslim edin. Önceki saklanır.
 
+### Devre katılanlar için diğer hizmetler
+
+İşletme satan veya alan kişinin çoğu zaman başka ihtiyaçları da olur: muhasebe, şirket kuruluşu, sigorta, elektrik, tadilat… Unutulmaması için bunları
+**Diğer hizmetler** sekmesine yazın.
+
+1. **Hizmet ekle** düğmesine basın; kimin için ve hangi hizmet olduğunu seçin. Yalnızca **Katılımcılar** bölümünde olanlar çıkar.
+2. İlerledikçe **Durumu** alanını güncelleyin: **Önerilecek**, **İlgileniyor**, **Yönlendirildi**, **Hizmeti aldı** veya **Devam etmiyor**.
+3. Yönlendirmeden veya hizmeti aldı olarak işaretlemeden önce bilgilerini o hizmeti yürüten kişiye verip veremeyeceğimizi sorun. İzni nasıl ve hangi gün verdiğini yazın. **Bu izin olmadan
+   yapılamaz.**
+
+**Kimseye bildirim gitmez, hiçbir şey gönderilmez.** Yönlendirdiğinizde hizmeti yürüten kişiyle siz konuşun.
+
+**Fikrini değiştirirse** **İzni geri çek** düğmesine basın. Yönlendirilmişse **İlgileniyor** durumuna döner. Bilgilerini almış olan kişiye haber verin. İzni
+verdiği ve geri çektiği gün **Geçmiş** bölümünde kalır.
+
+Hizmetler silinmez: sonuç çıkmazsa **Devam etmiyor** seçin ve nedenini yazın. Sonra yeniden ekleyebilirsiniz.
+
+### Göstergeler: devirler nasıl gidiyor
+
+**Devir işlemleri** ekranında **Göstergeler** düğmesine basın ve dönemi seçin: bu ay, bu çeyrek, bu yıl veya başından beri.
+
+| Ne görürsünüz | Kim |
+|---|---|
+| Her durumda kaç devir olduğu | Satış, kendininkileri; sorumlu ve yönetim, hepsini |
+| Oluşturulan, kabul edilen, yanıt bekleyen ve reddedilen teklifler ile kabul oranı | Aynı |
+| Tamamlanan devirler ve dosya açıldığından beri ortalama ne kadar sürdükleri | Aynı |
+| Danışmana göre aynı bilgiler | Sorumlu ve yönetim |
+| Anlaşılan, faturalanan, tahsil edilen ve bekleyen ücretler | Sorumlu ve yönetim |
+
+**Bir teklifin sürümleri tek teklif sayılır**, ilkinin oluşturulduğu dönemde. **Ücretler bugünküdür**, KDV dâhil: başka dönem seçince değişmez. Tire (—)
+sıfır değil, veri olmadığı anlamına gelir.
+
 ### İşletme devirleri: her rol ne görür ve ne yapar
 
 | Ne | Satış | Sorumlu | Yönetim |
@@ -1288,6 +1323,8 @@ başka bir inceleme açarsınız.
 | Tahsilat: aşama işaretleme, tahsilat ve iade yazma | Hayır | Evet | Evet |
 | Bir aşamanın irsaliyesini hazırlama | Hayır | Hayır | Evet |
 | Bağımsız inceleme: bulgular ve raporlar | Hayır | Evet | Evet |
+| Diğer hizmetler | Kendininkilerde | Evet | Evet |
+| Göstergeler | Kendininkiler, tutarsız | Hepsi | Hepsi |
 | Tarifeleri ve formülü görme | Hayır | Evet | Evet |
 | Tarifeleri değiştirme ve onaylama, şablonları etkinleştirme | Hayır | Hayır | Evet |
 

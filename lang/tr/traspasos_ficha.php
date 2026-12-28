@@ -17,6 +17,7 @@ return [
         'deposits' => 'Kaporalar',
         'charges' => 'Tahsilat',
         'reviews' => 'İnceleme',
+        'leads' => 'Diğer hizmetler',
     ],
     'bloques' => [
         'negocio' => 'İşletme',
@@ -107,7 +108,7 @@ return [
         'contingencias' => 'Tespit edilen riskler',
     ],
     'ayudas' => [
-        'lista' => 'Yürüttüğün işletme devirleri. Devredilebilir olanları görmek için duruma göre filtrele.',
+        'lista' => 'Yürüttüğün işletme devirleri. Yukarıda yalnızca devredilebilir olanları veya alıcısı olanları görebilirsin.',
         'nuevo' => 'İşletmenin adı yeterli. Gerisini sonra tamamlayabilirsin.',
         'precios' => 'Burada bir fiyat kaydetmek hiçbir teklifi değiştirmez. Ücretin değişmesi gerekiyorsa yukarıda söyleriz.',
         'notas' => 'Dosyayı açabilen herkes görür. Mali bilgileri veya çalışan bilgilerini buraya yazma: onların kendi bölümleri var.',
@@ -165,6 +166,9 @@ return [
     ],
     'lista' => [
         'precio' => 'Fiyat',
+        'todos' => 'Tümü',
+        'disponibles' => 'Devredilebilir',
+        'interesados' => 'Alıcısı olanlar',
     ],
     'vacio' => [
         'operaciones' => 'Hiç devir yok',

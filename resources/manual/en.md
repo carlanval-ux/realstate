@@ -968,9 +968,12 @@ and those of its clients who are in your contacts.
 | **Signatures** | What was sent to be signed, what is signed and the papers signed by hand |
 | **Quotes** | Those of this transfer |
 | **Deposits** | The deposit collected, the exclusivity and the fixed fee |
+| **Billing** | What is to be invoiced and what has been collected. Managers and administration see it |
+| **Review** | The findings and the reports. Managers and administration see it |
+| **Other services** | What else somebody in the transfer needs: accounting, insurance, a renovation… |
 
-**Status.** You change it yourself: **Being prepared**, **Available**, **Under negotiation**, **Closed** or **Dropped**. To see the businesses on
-offer, filter the list of **Transfers in progress** by **Available**. Only recording how a deal ended, in **Deposits**, changes it for you.
+**Status.** You change it yourself: **Being prepared**, **Available**, **Under negotiation**, **Closed** or **Dropped**. At the top of the list of
+**Transfers in progress** you can see only those **Available** or those still in progress that already have buyers or people interested (**With buyers**). Only recording how a deal ended, in **Deposits**, changes it for you.
 
 **Handled by.** That person sees the file, as well as the managers. Only a manager or administration can change it, and its quotes go with it.
 
@@ -1295,6 +1298,38 @@ you open another one for the new client.
 
 **To correct a report already handed over**, click **Reopen review**, change what is needed and hand over another version. The former one is kept.
 
+### Other services for whoever takes part in a transfer
+
+Whoever sells or buys a business usually needs something else: accounting, setting up a company, insurance, electricity, a renovation… Note it in the
+**Other services** tab, so that it is not lost.
+
+1. Click **Add service** and choose for whom and which one. Only those already in **People** are shown.
+2. Say **How it stands** as it moves on: **To be offered**, **Interested**, **Passed on**, **Taken on** or **Not going ahead**.
+3. Before passing it on or marking it as taken on, ask them whether we may give their details to whoever handles that service. Note how they gave permission and on which day. **Without that
+   permission it cannot be done.**
+
+**Nobody is notified and nothing is sent.** When you pass it on, talk to whoever handles the service.
+
+**If they change their mind**, click **Withdraw permission**. If it had been passed on, it goes back to **Interested**. Tell whoever already had their details.
+**History** keeps the day they gave it and the day they withdrew it.
+
+Services are not deleted: if it comes to nothing, set it to **Not going ahead** and say why. You can add it again later.
+
+### Figures: how the transfers are going
+
+In **Transfers in progress**, click **Figures** and choose the period: this month, this quarter, this year or since the beginning.
+
+| What you see | Who |
+|---|---|
+| How many transfers there are in each status | Sales, their own; managers and administration, all |
+| Quotes issued, accepted, with no answer yet and rejected, and the acceptance rate | The same |
+| Transfers closed and how long they took on average, since the file was created | The same |
+| The same by agent | Managers and administration |
+| Fees agreed, invoiced, collected and outstanding | Managers and administration |
+
+**The versions of a quote count as one**, in the period when the first was issued. **The fees are as of today**, with VAT: they do not change when you choose
+another period. A dash (—) means there is no data, not that it is zero.
+
 ### Business transfers: what each role sees and does
 
 | What | Sales | Manager | Administration |
@@ -1312,6 +1347,8 @@ you open another one for the new client.
 | Billing: mark milestones and write down payments or refunds | No | Yes | Yes |
 | Prepare the service note of a milestone | No | No | Yes |
 | Independent review: findings and reports | No | Yes | Yes |
+| Other services | In their own | Yes | Yes |
+| Figures | Their own, without amounts | All | All |
 | See the fee schedules and the formula | No | Yes | Yes |
 | Change and approve fee schedules, activate templates | No | No | Yes |
 
