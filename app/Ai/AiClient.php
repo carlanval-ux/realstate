@@ -83,7 +83,7 @@ final class AiClient implements TextCompleter
             }
 
             return $this->request($model, $system, $user, $temperature, $timeout, usage: $usage);
-        } catch (AiQuotaExceeded|AiEmptyAnswer $quota) {
+        } catch (AiQuotaExceeded|AiEmptyAnswer|AiModelNotFound $quota) {
             // 1st alternative: OpenCode (its API models; free ones only work inside the OpenCode client).
             if ($this->openCodeConfigured()) {
                 try {
@@ -100,8 +100,8 @@ final class AiClient implements TextCompleter
                 try {
                     return $this->request($fallback, $system, $user, $temperature, $timeout, usage: $usage);
                 } catch (AiQuotaExceeded $paid) {
-                    // A one-off empty answer stays one: the paid model without credits must not pause the whole import.
-                    throw $quota instanceof AiEmptyAnswer ? $quota : $paid;
+                    // An empty answer or a missing model stays one: the paid model without credits must not pause the whole import.
+                    throw $quota instanceof AiQuotaExceeded ? $paid : $quota;
                 }
             }
             throw $quota;
@@ -259,6 +259,8 @@ final class AiClient implements TextCompleter
             throw new AiQuotaExceeded(__('The AI quota is used up (:what, HTTP :s). What was already generated is saved; try again later or choose another model.', ['what' => $what, 's' => $status]));
         }
 
-        throw new AiUnavailable(__('The AI provider rejected the request (:what, HTTP :s): :m', ['what' => $what, 's' => $status, 'm' => mb_strimwidth($message, 0, 200, '…')]));
+        $rejected = __('The AI provider rejected the request (:what, HTTP :s): :m', ['what' => $what, 's' => $status, 'm' => mb_strimwidth($message, 0, 200, '…')]);
+
+        throw $status === 404 ? new AiModelNotFound($rejected) : new AiUnavailable($rejected);
     }
 }
