@@ -7,3 +7,38 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+/* Module views style their controls lightly or not at all; :where() lets their utilities win. */
+@layer components {
+    .public-page :where(input:not([type='checkbox'], [type='radio']), select, textarea, button) {
+        min-height: 2.75rem;
+    }
+
+    .public-page :where(input:is([type='checkbox'], [type='radio'])) {
+        width: 1.5rem;
+        height: 1.5rem;
+    }
+
+    .public-page :where(button) {
+        border: 1px solid;
+        border-radius: 0.25rem;
+        padding: 0.5rem 1rem;
+        cursor: pointer;
+    }
+
+    .public-page :where(button:disabled) {
+        cursor: default;
+        opacity: 0.6;
+    }
+}
+
+/* text-gray-400 in the module views is below 4.5:1 on white. */
+.public-page {
+    --color-gray-400: var(--color-gray-500, #6a7282);
+    overflow-wrap: break-word;
+}
+
+/* Unlayered on purpose: border-gray-300 in the module views is below 3:1. */
+.public-page :is(input, select, textarea) {
+    border-color: var(--color-gray-500, #6a7282);
+}
