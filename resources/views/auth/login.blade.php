@@ -47,6 +47,8 @@
             </div>
         </form>
 
-        <x-socialstream />
+        @unless (config('app.staff_only'))
+            <x-socialstream />
+        @endunless
     </x-authentication-card>
 </x-guest-layout>
