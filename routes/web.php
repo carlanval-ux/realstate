@@ -58,3 +58,6 @@ Route::get('/dashboard', function () {
 
     return redirect()->route('filament.app.pages.dashboard');
 })->middleware(['auth:sanctum', config('jetstream.auth_session')])->name('dashboard');
+
+// Session probe for a reverse proxy; App\Http\Middleware\RequireStaffLogin answers it in staff-only mode.
+Route::get('/_auth/check', fn () => abort(404))->name('staff.auth-check');
