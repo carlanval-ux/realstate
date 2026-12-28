@@ -651,7 +651,7 @@ Siz yalnızca üç şey yaparsınız:
 2. **Sonucu kaydetmek**, GoHighLevel'de veya burada.
 3. Yetkinin **koşullarını seçmek**: hizmet, ücret ve süre.
 
-Gerisi kendiliğinden yürür. Kampanya kendi saatlerinde, saat 10:00'dan önce olmamak üzere, tek tek ve 10–15 dakika arayla yazar.
+Gerisi kendiliğinden yürür. Kampanya kendi saatlerinde, saat 10:00'dan önce olmamak üzere, tek tek ve 5–10 dakika arayla yazar.
 Mal sahibi yanıt verirse yapay zekâ temsilcisi ilgilenir ve randevuyu verir. Kapalıysa siz yanıtlarsınız.
 
 **Daha fazla** altında **Yaz** ve **Randevu ver** vardır; ayrıca atama yapabilir veya not alabilirsiniz. Kazanım numarasına ilk yazan mal

@@ -249,7 +249,7 @@ it('starts by itself from what the morning search brings, and writes one by one,
     // Both allow it early: nobody presses «send», and nothing leaves before ten.
     Carbon::setTestNow(Carbon::parse('2027-01-13 08:00', 'Europe/Madrid')->utc());
     Opportunity::query()->where('estado', 'pendiente_permiso')->get()->each(fn (Opportunity $on) => Funnel::grant($on, 'llamada', 'Lo pidió por teléfono el 13/01'));
-    foreach (['08:05' => 0, '09:55' => 0, '10:00' => 1, '10:05' => 1, '10:15' => 2, '10:30' => 2] as $time => $sent) {
+    foreach (['08:05' => 0, '09:55' => 0, '10:00' => 1, '10:03' => 1, '10:10' => 2, '10:30' => 2] as $time => $sent) {
         $at('2027-01-13 '.$time);
         expect(captureSent())->toHaveCount($sent, $time);
     }
@@ -262,6 +262,15 @@ it('starts by itself from what the morning search brings, and writes one by one,
         Livewire::withQueryParams(['periodo' => $period])->test(SummaryPage::class)->assertOk()->assertSee('Control diario por zona')->assertSee('Agencias excluidas')->assertSee($period === 'hoy' ? '0,00 €' : '0,40 €');
     }
 });
+
+it('names the town once, as somebody would say it', function (string $known, string $said) {
+    fakeCapture();
+    $on = ($this->allowed)();
+    $on->lead->forceFill(['ciudad' => $known])->save();
+    $text = (new Text())->forceFill(['cuerpo' => 'en venta[[ en {municipio}]]']);
+
+    expect(Campaigns::compose(null, $on->refresh(), 'seguimiento', text: $text)['cuerpo'])->toBe('en venta en '.$said);
+})->with([['Sagunt/Sagunto', 'Sagunto'], ['Castelló de la Plana/Castellón de la Plana', 'Castellón de la Plana'], ['Área de Puig', 'Puig'], ['València', 'València']]);
 
 it('writes first under the criterion of the legal team, without anybody recording a permission nor passing it off as one', function () {
     $next = function (int $minutes = 20): void {

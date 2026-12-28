@@ -79,8 +79,8 @@ El motivo queda en el registro.
 * Los recordatorios de cita tienen su propio horario, de lunes a sábado de 10:00 a 20:30: si tocan fuera, se adelantan al último hueco
   permitido. Las confirmaciones y los recordatorios salen antes que los demás mensajes. La confirmación de una
   cita recién acordada y lo que escribe una persona salen en el momento, y ninguno de los tres cuenta para el límite diario.
-* **De uno en uno.** Una campaña manda un solo mensaje y descansa entre 8 y 14 minutos (`Sender::REST`); como el motor pasa cada cinco, salen cada
-  10 o 15. Los demás mensajes van con 20 a 40 segundos entre uno y otro, cuatro por vuelta como mucho.
+* **De uno en uno.** Una campaña manda un solo mensaje y descansa una o dos vueltas del motor (`Sender::REST`), que pasa cada
+  cinco minutos: salen cada 5 o 10. Los demás mensajes van con 20 a 40 segundos entre uno y otro, cuatro por vuelta como mucho.
 * Se marca como «enviando» antes de salir. Si el servidor se corta en ese momento, queda como error y **no se repite**.
 * Los simulados no cuentan como enviados: al pasar a real, la secuencia empieza de cero.
 * Al aprobar otra versión de un texto, la usan también los mensajes que aún no han salido. Cada mensaje guarda su versión.
