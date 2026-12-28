@@ -1507,11 +1507,31 @@ it('follows up a proposal only once it is said to have been sent, with what the 
     Engine::tick();
     expect(captureSent())->toContain('Texto de honorarios para mudarte antes de verano.')->not->toContain('Texto general.');
 
-    // Now it is the owner's turn: with no word from them it closes.
-    Carbon::setTestNow(Carbon::parse('2027-03-25 13:00', 'Europe/Madrid')->utc());
-    Engine::tick();
-    expect($on->refresh()->only(['estado', 'motivo']))->toBe(['estado' => 'perdido', 'motivo' => 'plazo_vencido']);
+    // Now it is the owner's turn: with no word from them it closes fourteen working days after the proposal (24 February), not after our last reminder.
+    foreach (['2027-03-16 12:00' => 'negociacion', '2027-03-16 13:00' => 'perdido'] as $at => $state) {
+        Carbon::setTestNow(Carbon::parse($at, 'Europe/Madrid')->utc());
+        Engine::tick();
+        expect($on->refresh()->estado)->toBe($state);
+    }
+    expect($on->motivo)->toBe('plazo_vencido');
 })->with(['liberu', 'ghl']);
+
+it('counts the time to close from the last thing the owner said, even with a reminder of ours after it', function (bool $answers, string $state) {
+    fakeCapture();
+    ($this->real)();
+    $on = ($this->allowed)();
+    $start = now();
+    $row = ['team_id' => $this->team->id, 'enviar_en' => $start];
+    $last = $on->messages()->create([...$row, 'etapa' => 'datos_3', 'clave' => 'datos-3', 'estado' => 'enviado', 'enviado_en' => $start->copy()->addDays(7)]);
+    $on->forceFill(['estado' => 'encargo', 'estado_en' => $start, 'encargo_estado' => 'pendiente_datos', 'encargo_en' => $start, 'ultima_interaccion' => $last->enviado_en])->save();
+    if ($answers) {
+        Carbon::setTestNow($start->copy()->addDays(6));
+        $on->messages()->create([...$row, 'direccion' => 'in', 'etapa' => 'respuesta', 'clave' => 'in-6', 'estado' => 'recibido', 'enviado_en' => now()]);
+    }
+    Carbon::setTestNow($start->copy()->addDays(21));
+    Engine::tick();
+    expect($on->refresh()->estado)->toBe($state);
+})->with(['calla' => [false, 'perdido'], 'contesta' => [true, 'encargo']]);
 
 it('lets its agent talk only once GoHighLevel has, word for word, what the owner has read from us', function () {
     $ghl = fakeGhl();

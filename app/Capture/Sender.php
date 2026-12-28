@@ -261,7 +261,7 @@ final class Sender
         }
         $line->forceFill(['fallos' => 0])->save();
         $message->forceFill(['estado' => 'enviado', 'enviado_en' => now(), 'provider_id' => WhatsApp::messageId($answer)])->save();
-        $on->forceFill(['ultima_interaccion' => now()])->save();
+        $on->forceFill(['ultima_interaccion' => $message->enviado_en])->save();   // the same moment: Autopilot tells by it whether the last word was ours
         Event::log($message->team_id, 'envio', 'enviado', $on, null, $message->etapa);
         if ($message->etapa === 'inicial') {
             if ($on->estado === 'autorizado') {
