@@ -864,7 +864,7 @@ it('takes to GoHighLevel only whoever allowed it, in its own pipeline, and nothi
     $tell(['evento' => 'baja', 'contact_id' => 'contactoFicticio'])->assertOk();
     expect($on->refresh()->only(['estado', 'ghl_baja_pendiente']))->toBe(['estado' => 'baja', 'ghl_baja_pendiente' => false]);
     $put = collect($ghl->calls)->where(0, 'PUT')->where(1, '/contacts/contactoFicticio')->pluck(2)->last();
-    expect($on->refresh()->ghl_baja_pendiente)->toBeFalse()->and($ghl->contact['customFields'])->toBe([])->and($put)->toMatchArray(['firstName' => 'Baja', 'lastName' => $on->reference(), 'email' => null])->and(collect($ghl->calls)->contains(fn (array $c): bool => isset($c[2]['dndSettings'])))->toBeTrue()
+    expect($on->refresh()->ghl_baja_pendiente)->toBeFalse()->and($ghl->contact['customFields'])->toBe([])->and($put)->toMatchArray(['firstName' => 'Baja', 'lastName' => $on->reference(), 'email' => null])->and(collect($ghl->calls)->contains(fn (array $c): bool => ($c[2]['dnd'] ?? false) === true && isset($c[2]['dndSettings'])))->toBeTrue()
         ->and($ghl->opportunities['oportunidad-1'])->toMatchArray(['pipelineStageId' => 'f-baja', 'status' => 'lost', 'name' => 'Captación · '.$on->reference()]);
 });
 
@@ -1582,7 +1582,8 @@ it('confirms by WhatsApp what its agent books, and again when the link of the vi
     ($this->real)([...CAPTURE_GHL, 'agenda_ghl' => true]);
     $calendars = ['calendario_llamada' => 'calendarioFicticio', 'calendario_video' => 'videoFicticio'];
     ($this->closer)($this->sales, $calendars);
-    Text::draft(['team_id' => $this->team->id, 'etapa' => 'cita', 'cuerpo' => 'Confirmada a las {hora_cita}.[[ Entra en {enlace_videollamada}]]'])->approve();
+    Text::draft(['team_id' => $this->team->id, 'etapa' => 'cita', 'cuerpo' => 'Confirmada a las {hora_cita}.[[ Entra en {enlace_videollamada}]][[ Te llamaremos desde el {telefono_llamada}]]'])->approve();
+    Settings::forTeam($this->team->id)->put(['telefono_llamada' => '900 000 000']);
     $on = ($this->allowed)();
     Closers::assign($on);
     Engine::tick();
@@ -1603,6 +1604,11 @@ it('confirms by WhatsApp what its agent books, and again when the link of the vi
     Engine::tick();
     Engine::tick();
     expect(array_slice($confirmed(), 2))->toBe(['Confirmada a las 17:00. Entra en https://meet.google.com/abc-defg-hij']);
+
+    // Of a phone call they are told the number instead, so that they know who it is.
+    $ghl->events[] = ['id' => 'cita-2', 'calendarId' => 'calendarioFicticio', 'appoinmentStatus' => 'confirmed', 'startTime' => '2027-01-13 12:00:00', 'address' => ''];
+    Engine::tick();
+    expect(last($confirmed()))->toBe('Confirmada a las 12:00. Te llamaremos desde el 900 000 000');
 });
 
 it('leaves the WhatsApp and the e-mail to the team for working hours', function (string $now, string $goes) {
@@ -1799,7 +1805,7 @@ it('tells GoHighLevel at once who has asked on WhatsApp for no more messages, st
     $how === 'parada' ? Settings::forTeam($this->team->id)->stop('Prueba') : config(['modules.enabled' => []]);
     ($this->writes)('BAJA');
     expect($on->refresh()->only(['estado', 'telefono', 'ghl_baja_pendiente']))->toBe(['estado' => 'baja', 'telefono' => null, 'ghl_baja_pendiente' => false])
-        ->and(collect($ghl->calls)->contains(fn (array $c): bool => isset($c[2]['dndSettings'])))->toBeTrue()->and(DB::table('clarto_whatsapp_optouts')->count())->toBe(1);
+        ->and(collect($ghl->calls)->contains(fn (array $c): bool => ($c[2]['dnd'] ?? false) === true && isset($c[2]['dndSettings'])))->toBeTrue()->and(DB::table('clarto_whatsapp_optouts')->count())->toBe(1);
 })->with(['parada', 'apagado']);
 
 it('hears there who wants no more messages even with the module off', function () {
@@ -1932,7 +1938,7 @@ it('moves its card in the same go after a result or what the agent writes, and l
     Funnel::move($on, 'conversacion', 'Prueba');
     $agent('baja');
     expect($on->refresh()->only(['estado', 'ghl_baja_pendiente']))->toBe(['estado' => 'baja', 'ghl_baja_pendiente' => false])->and($place())->toBe('f-baja')
-        ->and(collect($ghl->calls)->contains(fn (array $c): bool => isset($c[2]['dndSettings'])))->toBeTrue();
+        ->and(collect($ghl->calls)->contains(fn (array $c): bool => ($c[2]['dnd'] ?? false) === true && isset($c[2]['dndSettings'])))->toBeTrue();
 });
 
 it('drops what the agent finds is not for us, and tells somebody when GoHighLevel keeps failing', function () {

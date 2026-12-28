@@ -675,11 +675,11 @@ final class Ghl
         return hash('sha256', implode('|', [$on->estado, $on->motivo, $on->encargo_estado, $on->responsable_id, $on->servicio_id, $on->campaign_id, $on->permiso_origen, self::brief($on), json_encode(self::found($on)), Agenda::label($on), Proposals::status($on, 'es'), $settings->get('ghl_pipeline'), json_encode($settings->get('ghl_etapas')), $settings->get('ghl_etiqueta'), self::agentMayTalk($on, $settings) ? 1 : 0]));
     }
 
-    /** Whoever does not want to be contacted: no WhatsApp from there either. */
+    /** Whoever does not want to be contacted: nothing from there either. «WhatsApp» alone is not enough: our two numbers are other channels there. */
     private static function forget(Opportunity $on, Settings $settings): void
     {
         $ghl = new GhlClient();
-        $ghl->call('PUT', '/contacts/'.rawurlencode((string) $on->ghl_contact_id), ['dndSettings' => ['WhatsApp' => ['status' => 'active', 'message' => 'Baja en captación', 'code' => '']]]);
+        $ghl->call('PUT', '/contacts/'.rawurlencode((string) $on->ghl_contact_id), ['dnd' => true, 'dndSettings' => ['WhatsApp' => ['status' => 'active', 'message' => 'Baja en captación', 'code' => '']]]);
         $ghl->addTags((string) $on->ghl_contact_id, ['baja-whatsapp']);
         $ghl->removeTags((string) $on->ghl_contact_id, [$settings->get('ghl_etiqueta').'-agente']);
         foreach ($on->appointments()->where('motivo', 'baja')->whereNotNull('ghl_event_id')->where('empieza_en', '>', now())->get() as $appointment) {

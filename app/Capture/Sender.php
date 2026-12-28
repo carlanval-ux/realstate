@@ -394,7 +394,7 @@ final class Sender
 
         return $appointment === null ? [] : [
             'fecha_cita' => $at->locale($message->campaign->idioma ?? 'es')->isoFormat('dddd, LL'), 'hora_cita' => $at->format('H:i'),
-            'modalidad' => mb_strtolower(__('captacion.modalidades.'.$appointment->modalidad)), 'enlace_videollamada' => $appointment->enlace, 'comercial' => $appointment->user?->name,
+            'modalidad' => mb_strtolower(__('captacion.modalidades.'.$appointment->modalidad)), 'enlace_videollamada' => $appointment->enlace, 'telefono_llamada' => $appointment->modalidad === 'llamada' ? Settings::forTeam($message->team_id)->get('telefono_llamada') : null, 'comercial' => $appointment->user?->name,
         ];
     }
 }
