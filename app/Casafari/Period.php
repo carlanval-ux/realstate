@@ -14,7 +14,7 @@ use Throwable;
  */
 final class Period
 {
-    public const PRESETS = ['semana', 'mes', 'trimestre', 'ano'];
+    public const PRESETS = ['hoy', 'semana', 'mes', 'trimestre', 'ano'];
 
     public const CUSTOM = 'fechas';
 
@@ -39,6 +39,7 @@ final class Period
         $start = $today->startOfDay();
 
         return match ($preset) {
+            'hoy' => self::make('hoy', $start, $today),
             'semana' => self::make('semana', $start->subDays(6), $today),
             'trimestre' => self::make('trimestre', $start->subMonthsNoOverflow(3), $today),
             'ano' => self::make('ano', $start->startOfMonth()->subMonths(11), $today),

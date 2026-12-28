@@ -13,6 +13,8 @@ use App\Capture\Models\Settings;
 use App\Capture\Models\Text;
 use App\Casafari\Models\Area;
 use App\Casafari\Models\Call;
+use App\Casafari\Models\Lead;
+use App\Casafari\Models\Zone;
 use App\Casafari\Period;
 use App\Casafari\Spending;
 use App\Models\User;
@@ -25,6 +27,9 @@ use Illuminate\Support\Collection;
  */
 final class Metrics
 {
+    /** Left out as an agency, or held back until a person says it is not one. */
+    private const AGENCIES = ['agencia', 'posible_agencia', 'varios_anuncios'];
+
     /** @var Collection<int, object>|null bare rows, only when something has to be told apart by them */
     private ?Collection $all = null;
 
@@ -39,6 +44,7 @@ final class Metrics
         }
         $ids = fn ($query, string $at = 'created_at'): array => $mine($query)->whereBetween($at, [$from, $to])->groupBy('opportunity_id')->toBase()->selectRaw("opportunity_id, min({$at}) as primera")->pluck('primera', 'opportunity_id')->all();
         $this->reached['entregado'] = $ids(Message::query()->where('direccion', 'out')->whereIn('estado', ['entregado', 'leido']), 'enviado_en');
+        $this->reached['primer_mensaje'] = $ids(Message::query()->where('direccion', 'out')->where('etapa', 'inicial')->whereIn('estado', Message::SENT), 'enviado_en');
         $this->reached['respuesta'] = $ids(Message::query()->where('direccion', 'in'));
         $this->reached['cita_concertada'] = $ids(Appointment::query()->where('estado', '!=', 'reprogramada'));
         $this->reached['cita_fallida'] = $ids(Appointment::query()->where('estado', 'no_presentado'), 'empieza_en');
@@ -52,7 +58,8 @@ final class Metrics
     /** @return Collection<int, object> */
     private function all(): Collection
     {
-        return $this->all ??= Opportunity::query()->where('team_id', $this->teamId)->where('prueba', false)->toBase()->get(['id', 'ine', 'perfil', 'campaign_id', 'responsable_id', 'motivo', 'honorarios'])->keyBy('id');
+        return $this->all ??= Opportunity::query()->where('team_id', $this->teamId)->where('prueba', false)->select(['id', 'ine', 'perfil', 'campaign_id', 'responsable_id', 'estado', 'motivo', 'honorarios'])
+            ->addSelect(['zone_id' => Lead::query()->select('zone_id')->whereColumn('clarto_casafari_leads.id', (new Opportunity())->getTable().'.lead_id')])->toBase()->get()->keyBy('id');
     }
 
     public function count(string $state): int
@@ -99,7 +106,7 @@ final class Metrics
     /** Detected in that time and not ruled out as an agency, somebody else's or not for sale. */
     public function valid(): int
     {
-        return collect(array_keys($this->reached['detectado'] ?? []))->reject(fn (int $id): bool => in_array($this->all()[$id]->motivo, ['agencia', 'posible_agencia', 'varios_anuncios', 'no_es_venta', 'duplicado'], true))->count();
+        return collect(array_keys($this->reached['detectado'] ?? []))->reject(fn (int $id): bool => in_array($this->all()[$id]->motivo, [...self::AGENCIES, 'no_es_venta', 'duplicado'], true))->count();
     }
 
     /** What the existing searches took, and whatever else the company says it spends a month. @return array{casafari: float, otros: float, total: float} */
@@ -109,6 +116,41 @@ final class Metrics
         $others = (float) Settings::forTeam($this->teamId)->get('coste_otros') * max(1, $this->from->diffInDays($this->to)) / 30.4;
 
         return ['casafari' => round($casafari, 2), 'otros' => round($others, 2), 'total' => round($casafari + $others, 2)];
+    }
+
+    /**
+     * What each of CASAFARI's searches came to in that time: what it brought, what was left out and how far the rest got.
+     * Only those waiting for permission are as of now. Whoever came without a search (they wrote to us) goes apart, and
+     * the sum of all goes last.
+     *
+     * @return list<array{nombre: string, obtenidos: int, particulares: int, duplicados: int, agencias: int, sin_telefono: int, pendientes: int, mensajes: int, respuestas: int, citas: int, captados: int, coste: float}>
+     */
+    public function control(): array
+    {
+        $calls = Call::query()->where('team_id', $this->teamId)->whereNotNull('zone_id')->whereBetween('created_at', [$this->from, $this->to])->groupBy('zone_id')->toBase()
+            ->selectRaw('zone_id, sum(coalesce(nuevos, 0)) as nuevos, sum(coalesce(repetidos, 0)) as repetidos, sum(tokens) as tokens')->get()->keyBy('zone_id');
+        $silent = Lead::query()->where('team_id', $this->teamId)->where('operacion', 'sale')->whereNull('duplicado_de')->whereNull('telefono')->whereBetween('created_at', [$this->from, $this->to])
+            ->groupBy('zone_id')->toBase()->selectRaw('zone_id, count(*) as n')->pluck('n', 'zone_id');
+        $row = function (string $name, int $zone) use ($calls, $silent): array {
+            $here = $this->all()->filter(fn (object $on): bool => (int) $on->zone_id === $zone);
+            $got = fn (string $state): Collection => $here->only(array_keys($this->reached[$state] ?? []));
+            [$agencies, $private] = $got('detectado')->reject(fn (object $on): bool => in_array($on->motivo, ['no_es_venta', 'duplicado'], true))->partition(fn (object $on): bool => in_array($on->motivo, self::AGENCIES, true));
+
+            return ['nombre' => $name, 'obtenidos' => (int) ($calls[$zone]->nuevos ?? 0) + (int) ($calls[$zone]->repetidos ?? 0), 'particulares' => $private->count(), 'duplicados' => (int) ($calls[$zone]->repetidos ?? 0),
+                'agencias' => $agencies->count(), 'sin_telefono' => (int) ($silent[$zone] ?? 0), 'pendientes' => $here->whereIn('estado', ['elegible', 'pendiente_permiso'])->count(), 'mensajes' => $got('primer_mensaje')->count(),
+                'respuestas' => $got('respuesta')->count(), 'citas' => $got('cita_concertada')->count(), 'captados' => $got('captado')->count(), 'coste' => round((int) ($calls[$zone]->tokens ?? 0) * Spending::EUROS_PER_TOKEN, 2)];
+        };
+        $rows = Zone::query()->where('team_id', $this->teamId)->orderBy('nombre')->get()->toBase()->map(fn (Zone $zone): array => $row($zone->nombre, (int) $zone->getKey()))->all();
+        $others = $row(__('captacion.control.sin_busqueda'), 0);
+        if (array_sum(array_slice($others, 1)) > 0) {
+            $rows[] = $others;
+        }
+        $total = ['nombre' => __('captacion.control.total')];
+        foreach (array_keys(array_slice($others, 1)) as $column) {
+            $total[$column] = array_sum(array_column($rows, $column));
+        }
+
+        return [...$rows, $total];
     }
 
     /** What each one of that step has cost; null when there is none. */

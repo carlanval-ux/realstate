@@ -7,6 +7,7 @@ namespace App\Filament\Capture;
 use App\Capture\CaptureAccess;
 use App\Capture\Models\Event;
 use App\Capture\Models\Opportunity;
+use App\Capture\Models\Settings;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Support\Enums\FontWeight;
@@ -15,7 +16,10 @@ use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 use Illuminate\Database\Eloquent\Builder;
 
-/** «Resumen» (dashboard): what waits for that person: a permission to get, somebody who answered or an appointment that fell through. */
+/**
+ * «Resumen» (dashboard): what only that person can do: say what came of an appointment and with what terms it goes on, and
+ * answer whoever asks for a person. The rest goes by itself; without GoHighLevel's agent, answering is theirs too.
+ */
 final class CaptureTask extends TableWidget
 {
     protected int|string|array $columnSpan = 'full';
@@ -28,8 +32,12 @@ final class CaptureTask extends TableWidget
     /** @return Builder<Opportunity> */
     public static function query(): Builder
     {
-        return Opportunity::query()->where('team_id', Filament::getTenant()?->getKey())->where('responsable_id', auth()->id())
-            ->where(fn (Builder $q) => $q->whereIn('estado', ['pendiente_permiso', 'conversacion', 'cualificado', 'cita_pendiente', 'cita_cancelada'])
+        $team = Filament::getTenant()?->getKey();
+        $agent = $team !== null && Settings::forTeam($team)->get('ia_ghl');
+
+        return Opportunity::query()->where('team_id', $team)->where('responsable_id', auth()->id())
+            ->where(fn (Builder $q) => $q->where('estado', 'cita_pendiente')
+                ->orWhere(fn (Builder $q) => $q->whereIn('estado', ['conversacion', 'cualificado'])->when($agent, fn (Builder $q) => $q->where('analisis->humano', true)))
                 ->orWhere(fn (Builder $q) => $q->ourTurn()));
     }
 

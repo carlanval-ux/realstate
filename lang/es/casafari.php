@@ -98,7 +98,7 @@ return [
     ],
 
     'periodo' => [
-        'titulo' => 'Periodo', 'elegir' => ['semana' => '7 días', 'mes' => 'Un mes', 'trimestre' => 'Tres meses', 'ano' => 'Un año', 'fechas' => 'Elegir fechas'], 'desde' => 'Desde', 'hasta' => 'Hasta',
+        'titulo' => 'Periodo', 'elegir' => ['hoy' => 'Hoy', 'semana' => '7 días', 'mes' => 'Un mes', 'trimestre' => 'Tres meses', 'ano' => 'Un año', 'fechas' => 'Elegir fechas'], 'desde' => 'Desde', 'hasta' => 'Hasta',
         'rango' => 'Del :desde al :hasta', 'por' => ['dia' => 'por días', 'semana' => 'por semanas', 'mes' => 'por meses'], 'actual' => 'Este periodo', 'anterior' => 'Periodo anterior',
         'mas' => ':n más que antes', 'menos' => ':n menos que antes', 'igual' => 'Igual que antes', 'tabla' => 'Ver los números', 'vacio' => 'Nada en este periodo',
     ],

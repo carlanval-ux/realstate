@@ -101,7 +101,7 @@ final class SummaryPage extends Page
         return [
             'details' => $details, 'cards' => $details ? $cards : array_values(array_filter($cards, fn (array $card): bool => ! in_array($card['clave'], ['incidencias', 'actividad'], true))),
             'panel' => $panel, 'title' => $t($names[$panel] ?? $panel), 'rows' => $details ? self::rows($panel, $team, $today, $month) : collect(), 'link' => $details ? self::link($panel) : null,
-            'period' => $period, 'charts' => array_map(fn (string $measure, string $state): array => ['titulo' => __('captacion.estadisticas.'.$measure), 'valores' => $now->series($state, $period), 'antes' => $old->series($state, $before), 'alto' => '180px'], ['detectados', 'citas'], ['detectado', 'cita_concertada']),
+            'control' => $now->control(), 'period' => $period, 'charts' => array_map(fn (string $measure, string $state): array => ['titulo' => __('captacion.estadisticas.'.$measure), 'valores' => $now->series($state, $period), 'antes' => $old->series($state, $before), 'alto' => '180px'], ['detectados', 'citas'], ['detectado', 'cita_concertada']),
             'parts' => [
                 [$t('partes.analisis'), $settings->get('analisis') ? 'si' : 'no', $t($settings->get('analisis') ? 'encendido' : 'apagado')],
                 [$t('partes.comunicacion'), $settings->get('comunicacion') ? 'si' : 'no', $settings->get('comunicacion') ? $t($settings->get('simulacion') ? 'simulando' : 'encendido') : $t('apagado')],

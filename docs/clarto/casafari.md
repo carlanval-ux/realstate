@@ -33,12 +33,15 @@ del panel; las demás consultas, en [inteligencia-inmobiliaria.md](inteligencia-
 | L'Horta Sud | 3681498 | 12 |
 | València | 311522 | 1, con sus pedanías |
 | Camp de Túria | 3681492 | 16 |
+| Provincia de Castellón | 10937 | 135 |
+| Castelló de la Plana | 307055 | 1 |
 
 * CASAFARI conserva la división comarcal antigua: Paterna, Torrent, Mislata, Manises, Alaquàs, Aldaia, Picanya, Quart de Poblet
   y Xirivella están en **L'Horta Oest**. Sin ella, el corredor queda incompleto.
 * Sagunto y Puerto de Sagunto son dos ciudades para CASAFARI; la comarca trae las dos.
-* No tiene comarcas en Castellón. Almenara, Xilxes, La Llosa y Moncofa irían como cuatro ciudades. Sus identificadores están
-  **sin comprobar**; el panel los pide, gratis, la primera vez que se buscan.
+* No tiene comarcas en Castellón. Almenara, Xilxes, La Llosa y Moncofa irían como cuatro ciudades. El 28/12/2026 se
+  comprobó que tampoco existe «Castellón Sur». Una sola búsqueda de la provincia (641.108 habitantes) cubre todo por 10 a 17 € al mes, lunes, miércoles
+  y viernes; ir ciudad a ciudad cuesta desde 5 € cada una. El reparto entre Castellón y Castellón Sur lo hacen las zonas comerciales.
 * Nueve municipios de L'Horta Nord no salen con nombre propio en su lista, sino en un grupo «Áreas»: Albalat dels Sorells, Albuixech,
   Alfara del Patriarca, Almàssera, Bonrepòs i Mirambell, Emperador, Foios, Massalfassar y Vinalesa. Que estén incluidos es una deducción.
 
@@ -96,7 +99,8 @@ La primera mañana lee tres días atrás y cuesta 8,00 € como mucho. Tras la p
 ## 5. Zonas preparadas y apagadas
 
 * **Camp de Túria**: Bétera, L'Eliana, La Pobla de Vallbona, San Antonio de Benagéber y Riba-roja de Túria.
-* **Plana Baixa sur**: Almenara, Xilxes, La Llosa y Moncofa.
+* **Plana Baixa sur**: Almenara, Xilxes, La Llosa y Moncofa. En CLARTO se sustituyó el 28/12/2026 por Castellón Sur (la Plana Baixa, 20 municipios) y
+  Castellón (los otros 115), en uso.
 
 Para usarlas: marca la zona **En uso** y, aparte, programa su búsqueda. Camp de Túria es una sola búsqueda (la comarca); Plana Baixa sur
 son cuatro. El panel enseña el coste antes.

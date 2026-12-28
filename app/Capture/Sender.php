@@ -17,6 +17,7 @@ use App\WhatsApp\Waha;
 use App\WhatsApp\WhatsApp;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Throwable;
 
 /**
@@ -26,8 +27,14 @@ use Throwable;
  */
 final class Sender
 {
-    /** Messages each time (every five minutes): people read them one by one, and so are they sent. */
-    private const BATCH = 3;
+    /** Messages each time (every five minutes), one after another with a pause; of those a campaign starts by itself, only one. */
+    private const BATCH = 4;
+
+    /** Seconds between two messages of the same round, from and to. */
+    private const PAUSE = [20, 40];
+
+    /** Minutes a campaign waits after one of its messages, from and to (owner, 28/12/2026: one by one, never in bulk). */
+    private const REST = [8, 14];
 
     /** Reasons to wait instead of giving up. */
     private const WAIT = ['modulo_apagado', 'parada', 'comunicacion_apagada', 'fuera_de_horario', 'limite_diario', 'linea_no_disponible', 'pie_incompleto', 'sin_copia_firmada'];
@@ -54,20 +61,37 @@ final class Sender
     public static function run(Settings $settings, ?Waha $waha = null): int
     {
         self::closeUnconfirmed($settings->team_id);
-        $sent = $cold = 0;
-        $due = Message::query()->where('team_id', $settings->team_id)->where('estado', 'pendiente')->where('enviar_en', '<=', now())->orderByRaw("case when etapa in ('inicial', 'seguimiento') then 1 else 0 end")->orderBy('enviar_en')->orderBy('id')->limit(60)->get(['id', 'etapa']);
+        $sent = 0;
+        $resting = self::resting($settings->team_id);
+        $pause = false;
+        $due = Message::query()->where('team_id', $settings->team_id)->where('estado', 'pendiente')->where('enviar_en', '<=', now())->orderByRaw("case when etapa in ('inicial', 'seguimiento') then 1 else 0 end")->orderBy('enviar_en')->orderBy('id')->limit(60)->get(['id', 'etapa', 'canal']);
         foreach ($due as $next) {
             $isCold = in_array($next->etapa, self::COLD, true);
-            if ($sent >= 4 * self::BATCH || ($isCold && $cold >= self::BATCH)) {
+            if ($sent >= self::BATCH || ($isCold && $resting)) {
                 break;
             }
-            $gone = self::one(Message::query()->findOrFail($next->id), $waha) ? 1 : 0;
+            if ($pause) {
+                Sleep::for(random_int(...self::PAUSE))->seconds();
+            }
+            $message = Message::query()->findOrFail($next->id);
+            $gone = self::one($message, $waha) ? 1 : 0;
             $sent += $gone;
-            $cold += $isCold ? $gone : 0;
+            // One that failed may have arrived all the same: no other follows it either.
+            $resting = $resting || ($isCold && ! in_array($message->estado, ['pendiente', 'cancelado'], true));
+            $pause = $gone === 1 && $next->canal !== 'email' && ! $settings->get('simulacion');
         }
         Proposals::settle($settings);
 
         return $sent;
+    }
+
+    /** Whether the last message a campaign sent is too recent for another: some minutes, not always the same. */
+    private static function resting(int $teamId): bool
+    {
+        $last = Message::query()->where('team_id', $teamId)->where('direccion', 'out')->whereIn('etapa', self::COLD)->whereIn('estado', Message::SENT)->latest('enviado_en')->first(['id', 'enviado_en']);
+        [$least, $most] = self::REST;
+
+        return $last !== null && $last->enviado_en->copy()->addMinutes($least + $last->getKey() * 5 % ($most - $least + 1))->isFuture();
     }
 
     /** Whoever has just written for the first time, or booked, does not wait for the next round. If it cannot go now, that round tries again. */

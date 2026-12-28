@@ -112,9 +112,9 @@
                 @if ($on->permiso_en !== null)
                     <dl class="cap-dl">
                         <div><dt>{{ __('captacion.permiso.origen') }}</dt><dd>{{ __('captacion.motivos.permiso_'.$on->permiso_origen) }}</dd></div>
-                        <div><dt>{{ __('captacion.permiso.apuntado') }}</dt><dd>{{ $on->permisoPor?->name ?? '—' }} · {{ $day($on->permiso_en) }}</dd></div>
+                        <div><dt>{{ __('captacion.permiso.apuntado') }}</dt><dd>{{ $on->permisoPor?->name ?? __('captacion.campos.automatico') }} · {{ $day($on->permiso_en) }}</dd></div>
                         <div><dt>{{ __('captacion.permiso.caduca') }}</dt><dd>{{ $on->permiso_caduca?->format('d/m/Y') ?? __('captacion.permiso.sin_caducidad') }}</dd></div>
-                        <div><dt>{{ __('captacion.permiso.prueba') }}</dt><dd>{{ $on->permiso_prueba }}</dd></div>
+                        <div><dt>{{ $on->permiso_origen === $on::CRITERION ? __('captacion.configuracion.criterio_contacto') : __('captacion.permiso.prueba') }}</dt><dd>{{ $on->permiso_prueba }}</dd></div>
                     </dl>
                 @else
                     <p class="cap-soft">{{ __('captacion.permiso.ayuda') }}</p>

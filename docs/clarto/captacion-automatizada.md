@@ -10,9 +10,15 @@ aquí. Son datos de cada empresa y se cargan desde un archivo privado (**Configu
 
 * **No consulta CASAFARI.** Lee la tabla de particulares que llenan las búsquedas programadas. Su coste añadido es cero, y hay una
   prueba que falla si alguna vez sale una petición.
-* **No escribe a nadie sin permiso.** Cumplir los criterios (*elegible*) y poder recibir mensajes (*autorizado*) son cosas
-  distintas. A *autorizado* solo se llega con `Funnel::grant()`, que guarda de dónde sale el permiso, quién lo apunta y hasta
-  cuándo vale. Un teléfono en un anuncio no es un permiso (LSSI, artículo 21).
+* **No escribe a nadie sin algo que lo autorice.** Cumplir los criterios (*elegible*) y poder recibir mensajes (*autorizado*) son
+  cosas distintas. A *autorizado* solo se llega con `Funnel::grant()`, que guarda qué lo autoriza: un permiso del propietario o el
+  criterio que ha validado el servicio jurídico de la empresa (`criterio_contacto`, texto privado de cada equipo). Con ese texto
+  escrito, `Funnel::underCriterion()` autoriza solo a los particulares elegibles y la campaña les escribe primero. Consta como
+  `juridico`, nunca como consentimiento del propietario. Vaciarlo detiene los mensajes de quien aún no ha contestado.
+* **No depende de la lista de llamadas de CASAFARI.** Son dos circuitos sobre los mismos anuncios. Comparten bajas y duplicados;
+  además, pasan a la lista la cita, el encargo y el «no me interesa», y de ella cuentan `captado`, «no quiere», «vendido» y
+  «agencia» (`Lead::closed()`). Lo demás que se apunta en una no cambia la otra.
+* **No da tareas.** Lo ordinario para una persona es la llamada, su resultado y las condiciones del encargo.
 * **No usa otro número.** Si el de captación falla, se suspende y espera a que una persona lo revise.
 * **No inventa.** CASAFARI da el título del anuncio, pero no la descripción: la oposición a agencias se busca en el título. Si a un
   mensaje le falta un dato, no sale.
@@ -34,7 +40,7 @@ aquí. Son datos de cada empresa y se cargan desde un archivo privado (**Configu
 | `Mandates` | Encargo de venta: datos, firma, varios titulares y copia firmada |
 | `Notices` | Avisos a quien lleva la oportunidad: panel, WhatsApp y correo, una vez por motivo |
 | `Ghl` | El mismo embudo en GoHighLevel, en los dos sentidos. Opcional |
-| `Metrics` | Cifras contadas a partir del registro de actividad |
+| `Metrics` | Cifras contadas a partir del registro de actividad. `control()` es la tabla «Control diario por zona» |
 | `PrivateSetup` | Importa el archivo privado, siempre como borrador |
 
 Las pantallas están en `app/Filament/Capture`. Comparten con las de CASAFARI el periodo (`App\Casafari\Period` y `PicksPeriod`), las tarjetas
@@ -63,16 +69,18 @@ nunca). Lo que estuvo apagado o parado no cuenta para el plazo. Quien escribe de
 
 ## 4. Qué frena un mensaje
 
-Módulo apagado, parada general, comunicación apagada, baja, sin permiso o caducado, anuncio retirado, campaña parada, mismo
-propietario en otra secuencia, descartado o captado por el equipo en CASAFARI, aviso legal incompleto, fuera de horario o festivo, límite diario, número no disponible, dato que falta, texto sin aprobar o, en «tenemos un comprador», que la búsqueda ya
+Módulo apagado, parada general, comunicación apagada, baja, sin autorización, caducada o con el criterio retirado, anuncio retirado,
+campaña parada, mismo propietario en otra secuencia, captado o cerrado por el equipo en CASAFARI (`Lead::closed()`), aviso legal incompleto, fuera de horario o festivo, límite diario, número no disponible, dato que falta, texto sin aprobar o, en «tenemos un comprador», que la búsqueda ya
 no siga activa.
 El motivo queda en el registro.
 
 * Cada mensaje tiene una clave única: no se crea dos veces. Y nadie recibe dos primeros mensajes, aunque cambie la campaña.
 * Lo que se canceló sin salir se retoma si desaparece la causa, salvo baja, respuesta o fin de la secuencia.
-* Los recordatorios de cita tienen su propio horario, de lunes a sábado de 9:00 a 20:30: si tocan fuera, se adelantan al último hueco
+* Los recordatorios de cita tienen su propio horario, de lunes a sábado de 10:00 a 20:30: si tocan fuera, se adelantan al último hueco
   permitido. Las confirmaciones y los recordatorios salen antes que los demás mensajes. La confirmación de una
   cita recién acordada y lo que escribe una persona salen en el momento, y ninguno de los tres cuenta para el límite diario.
+* **De uno en uno.** Una campaña manda un solo mensaje y descansa entre 8 y 14 minutos (`Sender::REST`); como el motor pasa cada cinco, salen cada
+  10 o 15. Los demás mensajes van con 20 a 40 segundos entre uno y otro, cuatro por vuelta como mucho.
 * Se marca como «enviando» antes de salir. Si el servidor se corta en ese momento, queda como error y **no se repite**.
 * Los simulados no cuentan como enviados: al pasar a real, la secuencia empieza de cero.
 * Al aprobar otra versión de un texto, la usan también los mensajes que aún no han salido. Cada mensaje guarda su versión.
@@ -86,6 +94,9 @@ El motivo queda en el registro.
 3. Se borran sus anuncios de CASAFARI y queda solo una huella, para que ninguna búsqueda los traiga de vuelta.
 4. Se borran su nombre, su teléfono y las conversaciones. Se conservan las cifras.
 5. Si estaba en GoHighLevel, se le marca «no molestar» y se le quita la etiqueta del agente, aunque aquí esté todo apagado o parado.
+
+Si la pide por WhatsApp, recibe al momento un único mensaje que se lo confirma, a cualquier hora y aunque el módulo esté apagado. Si ese mensaje no
+puede salir, la baja queda hecha igual y se avisa al equipo para que le conteste.
 
 Si WhatsApp oculta el número de quien pide la baja, el envío se suspende hasta que una persona lo mire en el teléfono.
 
@@ -102,7 +113,7 @@ Los colaboradores y los socios no pasan a GoHighLevel, así que el agente no les
 ## 7. GoHighLevel
 
 Apagado no recibe ninguna llamada, salvo para comunicar una baja, cerrar lo que ya no sigue o retirar el agente a quien ya estaba allí.
-Encendido, llegan solo quienes tienen permiso, con referencia, municipio, perfil, servicio, fase y responsable; nunca el anuncio.
+Encendido, llegan solo quienes están autorizados, con referencia, municipio, perfil, servicio, fase y responsable; nunca el anuncio.
 
 **Un solo embudo en dos sitios.** `ghl_fase` guarda el último estado en el que los dos estuvieron de acuerdo.
 

@@ -122,8 +122,9 @@ final class Inbound
             if ($erase) {
                 Funnel::erasureAsked($line->team_id, $hash, $signed);
             }
-            if ($out) {
+            if ($out && ! GhlWhatsApp::optedOut($line->team_id, $phone)) {
                 Funnel::block($line->team_id, $phone);   // if they want no more messages either, they stop as well
+                self::confirmOptOut($line, $phone, $signed);
             }
 
             return true;
@@ -139,6 +140,7 @@ final class Inbound
         }
         if ($on === null && $out) {
             Funnel::block($line->team_id, $phone);
+            self::confirmOptOut($line, $phone, null);
 
             return true;
         }
@@ -147,6 +149,7 @@ final class Inbound
         self::keep($line, $on, $id, $body, $known || $out ? null : self::UNCLEAR);
         if ($out) {
             Funnel::move($on, 'baja', $erase ? 'supresion_pedida' : 'baja_por_whatsapp');
+            self::confirmOptOut($line, $phone, $on);
 
             return true;
         }
@@ -176,6 +179,21 @@ final class Inbound
         $alone ? Notices::closer($on, 'respuesta:'.$on->getKey().':'.now(Clock::TZ)->toDateString(), __('captacion.avisos.respuesta')) : Notices::about($on, __('captacion.avisos.respuesta'));
 
         return true;
+    }
+
+    /** One answer, whatever the hour and even with the module off: it is done. It is the last thing they get; when it cannot go, a person is told. */
+    private static function confirmOptOut(Line $line, string $phone, ?Opportunity $on): void
+    {
+        [$team, $id] = [$line->team_id, $on?->getKey()];
+        dispatch(function () use ($team, $id, $phone): void {
+            $line = Line::forTeam($team);
+            $sent = $line->ready() && rescue(fn (): bool => (new Waha())->sendText($line->session, $phone, GhlWhatsApp::OPT_OUT_REPLY) !== null, false);
+            $on = $id === null ? null : Opportunity::query()->find($id);
+            Event::log($team, $sent ? 'envio' : 'error', $sent ? 'baja_confirmada' : 'baja_sin_confirmar', $on);
+            if (! $sent) {
+                Notices::toOperators($team, Event::why('baja_sin_confirmar'), implode(' · ', array_filter([$on?->reference(), '…'.substr($phone, -3)])));
+            }
+        })->afterCommit();
     }
 
     /** Somebody answers: whatever was going to be sent by itself is not sent any more. */

@@ -68,7 +68,7 @@ trait OnOpportunity
     public function permisoAction(): Action
     {
         return Action::make('permiso')->label(__('captacion.acciones.permiso'))->modalSubmitActionLabel(__('captacion.guardar'))->icon('heroicon-m-check-badge')->color('success')
-            ->visible(fn (): bool => $this->on()->permiso_en === null && ! in_array($this->on()->estado, ['baja', 'descartado', 'captado'], true))
+            ->visible(fn (): bool => in_array($this->on()->permiso_origen, [null, Opportunity::CRITERION], true) && ! in_array($this->on()->estado, ['baja', 'descartado', 'captado'], true))
             ->modalDescription(__('captacion.permiso.ayuda'))
             ->schema([
                 Select::make('origen')->label(__('captacion.permiso.origen'))->required()->options(collect(Opportunity::CONSENTS)->mapWithKeys(fn (string $c): array => [$c => __('captacion.motivos.permiso_'.$c)])->all()),

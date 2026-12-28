@@ -29,6 +29,7 @@ final class Engine
             self::step($settings, fn () => Ghl::pull($settings));
             self::step($settings, fn () => Ghl::listen($settings));
             if ($settings->get('comunicacion')) {
+                self::step($settings, fn () => Funnel::underCriterion($settings));
                 self::step($settings, fn () => Campaigns::plan($settings));
                 self::step($settings, fn () => Sender::run($settings));
                 self::step($settings, fn () => Sender::closeSilent($settings));

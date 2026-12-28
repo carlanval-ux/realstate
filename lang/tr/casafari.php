@@ -98,7 +98,7 @@ return [
     ],
 
     'periodo' => [
-        'titulo' => 'Dönem', 'elegir' => ['semana' => '7 gün', 'mes' => 'Bir ay', 'trimestre' => 'Üç ay', 'ano' => 'Bir yıl', 'fechas' => 'Tarih seç'], 'desde' => 'Başlangıç', 'hasta' => 'Bitiş',
+        'titulo' => 'Dönem', 'elegir' => ['hoy' => 'Bugün', 'semana' => '7 gün', 'mes' => 'Bir ay', 'trimestre' => 'Üç ay', 'ano' => 'Bir yıl', 'fechas' => 'Tarih seç'], 'desde' => 'Başlangıç', 'hasta' => 'Bitiş',
         'rango' => ':desde – :hasta', 'por' => ['dia' => 'günlere göre', 'semana' => 'haftalara göre', 'mes' => 'aylara göre'], 'actual' => 'Bu dönem', 'anterior' => 'Önceki dönem',
         'mas' => 'Öncekinden :n fazla', 'menos' => 'Öncekinden :n az', 'igual' => 'Öncekiyle aynı', 'tabla' => 'Sayıları gör', 'vacio' => 'Bu dönemde bir şey yok',
     ],

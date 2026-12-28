@@ -636,16 +636,24 @@ warnings and limit** you decide when it warns you and when it stops querying.
 Follows each owner who sells on their own, from the advert to the signed mandate. It starts from the adverts CASAFARI already brings:
 it makes no searches and **adds no cost**. It is in **Valuations and market data › Automated capture**.
 
-**Most important.** A phone number in an advert is not permission to send advertising by WhatsApp. The panel writes to nobody
-until someone on the team records their permission. Whoever asks agencies not to call is not written to.
+**Most important.** The panel writes first. When a private seller's advert that meets the criteria comes in, it sends the first
+WhatsApp message without anybody having called or recorded anything. What allows it is the legal team's criterion written in
+**Settings › First message**, and their file says so: it is not a permission from the owner. If that field is empty, only those who
+gave permission are written to. Agencies, whoever opted out and whoever wants no agencies are never written to.
+
+**It is separate from CASAFARI's call list.** Both use the same adverts and neither waits for the other. They only share opt-outs,
+repeated adverts, appointments, mandates and owners who say no, have already sold or turn out to be an agency.
 
 ### Day to day
 
-1. **Funnel** holds the owners you carry. Open one and call.
-2. If they ask for information by WhatsApp, press **Record permission**: how they gave it, what they said and when.
-3. The campaign writes to them within its hours. If they answer, the AI agent deals with them, or you do if it is off.
-4. When there is an appointment, you are told, with a summary of what they have said. Call at the agreed time.
-5. When you finish, press **Record the result**. The panel does the rest according to what you choose.
+You only do three things:
+
+1. **The call or video call.** You are told about the appointment, with a summary of what the owner has said.
+2. **Record the result**, in GoHighLevel or here.
+3. **Choose the terms** of the mandate: service, fees and length.
+
+The rest goes by itself. The campaign writes within its hours and never before 10:00, one by one, some 10 or 15 minutes apart. If the
+owner answers, the AI agent deals with them and books the appointment. If it is off, you answer.
 
 Under **More** you can use **Write** and **Book appointment**, assign it or keep a note. If the owner is the one who writes first to the
 capture number, the permission is recorded by itself.
@@ -669,6 +677,10 @@ capture number, the permission is recorded by itself.
 
 The **Funnel** has five cards, one per stage: press one to see only its owners, and again to see them all. In **Summary**, each card opens its
 list below.
+
+**Daily control by area**, in **Summary**, says for each search how many adverts it brought, how many are new private owners, duplicates, agencies
+or without a phone, how many await permission and how many have a message, a reply, an appointment or a mandate, with the cost. Choose
+**Today** or another period above it.
 
 **Change status** is there to put something right and always asks for the reason. Whoever is **Lost** and writes again goes back to
 **Conversation**. A home does not become **Mandate won** by hand: the signed mandate is needed.
@@ -733,7 +745,7 @@ agent. If it is not clear, **it changes none of them**, stops the automatic mess
 ### Opting out and deleting data
 
 **Does not want to be contacted** deletes their data and their adverts, and no search brings them back. It cannot be undone. If they answer BAJA or
-“no me contactéis”, it is done automatically, **even with the module off**.
+“no me contactéis”, it is done automatically, **even with the module off**, and it is confirmed to them on WhatsApp at once.
 
 * **They ask for their data to be deleted.** Besides opting them out, the team is told: they have to be answered in writing within a month.
 * **They ask to cancel a signed mandate.** Nothing is cancelled by itself. Whoever carries it is told to call them.
@@ -811,7 +823,7 @@ From then on:
 
 ### Statistics
 
-Choose the time at the top: **7 days**, **One month**, **Three months**, **One year** or **Choose dates**. Press a card and the chart shows how
+Choose the time at the top: **Today**, **7 days**, **One month**, **Three months**, **One year** or **Choose dates**. Press a card and the chart shows how
 it has gone; the dashed line is the period before. **See the numbers** opens the same information as a table. Below are the delivery, reply,
 qualification, appointment, attendance and signed mandate rates, and what each held appointment costs. The tables compare by profile, area,
 campaign, first message and person, to see what works best. Test contacts do not count.

@@ -962,7 +962,7 @@ Cómo repartimos **nosotros** el territorio. Cambiarlas es gratis y no modifica 
 ![Zonas comerciales con sus municipios y su cobertura](/manual/es/captacion-zonas.png)
 
 En **Nueva zona** o **Editar** eliges sus municipios y su responsable, que recibe los avisos y se queda con los anuncios
-nuevos que nadie lleve. Quita **En uso** para dejarla preparada: así están Camp de Túria y Plana Baixa sur. En
+nuevos que nadie lleve. Quita **En uso** para dejarla preparada: así está Camp de Túria. En
 **CASAFARI: particulares › Más filtros** puedes filtrar por zona, comarca, código postal, tipo de inmueble u oportunidad.
 
 **Alertas**
@@ -990,19 +990,27 @@ que elijas; **Todos los gastos**, con quién lanzó cada uno; **Precios y plan**
 Acompaña a cada propietario que vende por su cuenta, desde el anuncio hasta el encargo firmado. Parte de los anuncios que ya trae
 CASAFARI: no hace búsquedas y **no añade gasto**. Está en **Valoraciones e inteligencia › Captación automatizada**.
 
-**Lo más importante.** Que un teléfono salga en un anuncio no es permiso para mandar publicidad por WhatsApp. El panel no
-escribe a nadie hasta que alguien del equipo apunta su permiso. A quien pide que no llamen agencias no se le escribe.
+**Lo más importante.** El panel escribe primero. Cuando entra un anuncio de un particular que cumple los criterios, le manda el
+primer WhatsApp sin que nadie le haya llamado ni haya apuntado nada. Lo permite el criterio del servicio jurídico escrito en
+**Configuración › Primer mensaje**, y así consta en su ficha: no como un permiso del propietario. Si ese campo está vacío, solo se
+escribe a quien dio permiso. Nunca se escribe a agencias, a quien pidió la baja ni a quien no quiere que le llamen agencias.
+
+**Va aparte de la lista de llamadas de CASAFARI.** Las dos usan los mismos anuncios y ninguna espera a la otra. Solo comparten las
+bajas, los repetidos, las citas, los encargos y los propietarios que dicen que no, que ya han vendido o que resultan ser una agencia.
 
 ### El día a día
 
-1. En **Embudo** están los propietarios que llevas. Abre una ficha y llama.
-2. Si te pide información por WhatsApp, pulsa **Apuntar permiso**: cómo lo ha dado, qué dijo y cuándo.
-3. La campaña le escribe en su horario. Si contesta, le atiende el agente de IA, o tú si está apagado.
-4. Cuando hay cita, te llega un aviso con el resumen de lo que ha contado. Llama a la hora acordada.
-5. Al terminar, pulsa **Apuntar el resultado**. Según lo que elijas, el panel hace el resto.
+Tú solo haces tres cosas:
+
+1. **La llamada o videollamada.** Te llega un aviso con la cita y el resumen de lo que ha contado el propietario.
+2. **Apuntar el resultado**, en GoHighLevel o aquí.
+3. **Elegir las condiciones** del encargo: modalidad, honorarios y duración.
+
+Lo demás va solo. La campaña escribe en su horario y nunca antes de las 10:00, de uno en uno, con unos 10 o 15 minutos entre uno y
+otro. Si el propietario contesta, le atiende el agente de IA y le da la cita. Si está apagado, contestas tú.
 
 Con **Más** puedes **Escribir**, **Dar cita**, asignar o guardar una nota. Si es el propietario quien escribe primero al número de
-captación, el permiso se apunta solo.
+captación, el permiso se apunta solo. Si a alguien se lo ha dado de palabra, puedes anotarlo con **Apuntar permiso**, pero no hace falta.
 
 ### El embudo avanza solo
 
@@ -1023,6 +1031,10 @@ captación, el permiso se apunta solo.
 
 El **Embudo** tiene cinco tarjetas, una por fase: pulsa una para ver solo sus propietarios, y otra vez para verlos todos. En **Resumen**, cada
 tarjeta abre debajo su lista.
+
+**Control diario por zona**, en **Resumen**, dice de cada búsqueda cuántos anuncios ha traído, cuántos son particulares nuevos, duplicados,
+agencias o sin teléfono, cuántos esperan autorización y en cuántos hay mensaje, respuesta, cita o encargo, con su coste. Elige arriba **Hoy** u
+otro periodo.
 
 **Cambiar estado** sirve para corregir y siempre pide el motivo. Quien está **Perdido** y vuelve a escribir, vuelve a **Conversación**.
 Un inmueble no pasa a **Inmueble captado** a mano: hace falta el encargo firmado.
@@ -1087,7 +1099,7 @@ agente. Si no está claro, **no cambia ninguno**, para los envíos automáticos 
 ### Bajas y borrado de datos
 
 **No quiere que le contactemos** borra sus datos y sus anuncios, y ninguna búsqueda lo trae de vuelta. No se puede deshacer. Si responde BAJA o
-«no me contactéis», se hace solo, **también con el módulo apagado**.
+«no me contactéis», se hace solo, **también con el módulo apagado**, y se le confirma por WhatsApp al momento.
 
 * **Pide que borremos sus datos.** Además de la baja, se avisa al equipo: hay que contestarle por escrito en un mes.
 * **Pide cancelar un encargo firmado.** No se cancela nada solo. Se avisa a quien lo lleva para que le llame.
@@ -1110,7 +1122,7 @@ Captación tiene **su propio número de WhatsApp**, distinto del número general
 
 ### El agente de IA
 
-Contesta solo a los contactos de captación con permiso. Se presenta como asistente virtual, resuelve dudas generales, pregunta por el inmueble
+Contesta solo a los contactos de captación autorizados. Se presenta como asistente virtual, resuelve dudas generales, pregunta por el inmueble
 y da la cita. No negocia ni cierra nada.
 
 * Deja en la ficha el **Resumen para la cita**, con la motivación, las objeciones y el servicio que puede encajar, y el **Interés**: alto,
@@ -1164,7 +1176,7 @@ Desde entonces:
 
 ### Estadísticas
 
-Arriba eliges el periodo: **7 días**, **Un mes**, **Tres meses**, **Un año** o **Elegir fechas**. Pulsa una tarjeta y la gráfica enseña cómo ha
+Arriba eliges el periodo: **Hoy**, **7 días**, **Un mes**, **Tres meses**, **Un año** o **Elegir fechas**. Pulsa una tarjeta y la gráfica enseña cómo ha
 ido; la línea discontinua es el periodo anterior. **Ver los números** abre la misma información en una tabla. Debajo salen las tasas de entrega,
 respuesta, cualificación, citas, asistencia y encargos firmados, y lo que cuesta cada cita realizada. Las tablas comparan por perfil, zona, campaña,
 primer mensaje y persona, para ver qué funciona mejor. Los contactos de prueba no cuentan.

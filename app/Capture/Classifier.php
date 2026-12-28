@@ -49,8 +49,7 @@ final class Classifier
         $gone = match (true) {
             $lead->operacion !== 'sale' => 'no_es_venta',
             $lead->retirado_en !== null => 'retirado',
-            $lead->estado === 'descartado' => $lead->motivo === 'agencia' ? 'agencia' : 'descartado_equipo',
-            $lead->estado === 'captado' => 'captado_equipo',
+            $lead->closed() => $lead->motivo === 'agencia' ? 'agencia' : $lead->estado.'_equipo',
             $lead->borrar_en !== null && $lead->borrar_en->isPast() => 'caducado',
             $lead->duplicado_de !== null => 'duplicado',
             $verdict === 'profesional', $verdict !== 'particular' && self::says($lead->nombre, (array) $this->settings->get('palabras_agencia')) => 'agencia',
