@@ -11,8 +11,10 @@ use App\Owners\SpanishIds;
 use App\Transfers\Fees\Calculator;
 use App\Transfers\Fees\TariffRules;
 use App\Transfers\Models\Payer;
+use App\Transfers\Models\Person;
 use App\Transfers\Models\Quote;
 use App\Transfers\Models\Tariff;
+use App\Transfers\Models\Transfer;
 use App\Transfers\Quotes;
 use App\Transfers\TransferAccess;
 use App\Transfers\TransferException;
@@ -36,6 +38,7 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -92,7 +95,7 @@ final class QuoteForm
     {
         return [
             Hidden::make('modalidad'), Hidden::make('con_revision'), Hidden::make('revision.contrata'),
-            ...self::payment(),
+            ...self::payment(again: true),
             ...self::clientBlocks(),
             self::reason(),
         ];
@@ -111,26 +114,40 @@ final class QuoteForm
      */
     public static function client(bool $details = false): array
     {
-        $taxId = fn (string $name): TextInput => TextInput::make($name)->label(__('traspasos.campos.'.$name))->maxLength(20)->live(onBlur: true)
-            ->helperText(fn (?string $state): ?string => filled($state) && SpanishIds::taxIdType($state) === null ? __('traspasos.ayudas.nif_dudoso') : null);
-
         return [
             ...($details ? [] : [
-                Select::make('party_id')->label(__('traspasos.campos.party_id'))->helperText(__('traspasos.ayudas.party_id'))->placeholder(__('traspasos.ayudas.sin_contacto'))->searchable()->live()->columnSpanFull()
-                    ->getSearchResultsUsing(fn (string $search): array => Party::query()->where('team_id', self::team())
-                        ->where(fn ($query) => $query->where('name', 'like', '%'.$search.'%')->orWhere('email', 'like', '%'.$search.'%'))->orderBy('name')->limit(30)->pluck('name', 'id')->all())
-                    ->getOptionLabelUsing(fn (mixed $value): ?string => Party::query()->where('team_id', self::team())->find($value)?->name)
-                    ->afterStateUpdated(self::fromContact(...)),
+                self::contact()->placeholder(__('traspasos.ayudas.sin_contacto'))->live()->columnSpanFull()->afterStateUpdated(self::fromContact(...)),
                 TextInput::make('nombre')->label(__('traspasos.campos.nombre'))->maxLength(200),
             ]),
-            $taxId('nif'),
+            self::taxId('nif'),
             TextInput::make('email')->label(__('traspasos.campos.email'))->email()->maxLength(200),
             TextInput::make('telefono')->label(__('traspasos.campos.telefono'))->tel()->maxLength(40),
             ...self::address(),
             TextInput::make('representante')->label(__('traspasos.campos.representante'))->helperText(__('traspasos.ayudas.representante'))->maxLength(200),
-            $taxId('representante_nif'),
+            self::taxId('representante_nif'),
             TextInput::make('facultades')->label(__('traspasos.campos.facultades'))->helperText(__('traspasos.ayudas.facultades'))->maxLength(300)->columnSpanFull(),
         ];
+    }
+
+    /** Somebody of the CRM of this company, looked for by name or email: the list never travels whole. */
+    public static function contact(string $name = 'party_id'): Select
+    {
+        return Select::make($name)->label(__('traspasos.campos.party_id'))->helperText(__('traspasos.ayudas.party_id'))->searchable()
+            ->getSearchResultsUsing(fn (string $search): array => Party::query()->where('team_id', self::team())
+                ->where(fn ($query) => $query->where('name', 'like', '%'.$search.'%')->orWhere('email', 'like', '%'.$search.'%'))->orderBy('name')->limit(30)->pluck('name', 'id')->all())
+            ->getOptionLabelUsing(fn (mixed $value): ?string => self::party($value)?->name);
+    }
+
+    /** The contact with that number, if it is of this company. */
+    public static function party(mixed $id): ?Party
+    {
+        return filled($id) ? Party::query()->where('team_id', self::team())->whereKey($id)->first() : null;
+    }
+
+    public static function taxId(string $name): TextInput
+    {
+        return TextInput::make($name)->label(__('traspasos.campos.'.$name))->maxLength(20)->live(onBlur: true)
+            ->helperText(fn (?string $state): ?string => filled($state) && SpanishIds::taxIdType($state) === null ? __('traspasos.ayudas.nif_dudoso') : null);
     }
 
     /**
@@ -152,11 +169,12 @@ final class QuoteForm
     {
         $modality = ($data['modalidad'] ?? null) === self::ONLY_REVIEW ? null : ($data['modalidad'] ?? null);
         $review = self::reviewed($data) ? (array) ($data['revision'] ?? []) : null;
-        $type = $modality === null ? 'vendedor' : ($data['reparto_tipo'] ?? null);   // the review is paid by whoever orders it
+        $type = $modality === null ? 'vendedor' : ($data['reparto_tipo'] ?? 'vendedor');   // not asked in A; the review is paid by whoever orders it
 
         return [
             'modalidad' => $modality,
             'precio' => $modality === null ? null : Figures::amount($data['precio'] ?? null),
+            'origen_precio' => $modality === null ? null : $data['origen_precio'] ?? null,
             'exclusiones' => $modality === null ? [] : array_map(fn (array $row): array => ['concepto' => $row['concepto'] ?? null, 'importe' => Figures::amount($row['importe'] ?? null)], self::rows($data['exclusiones'] ?? null)),
             'suplementos' => $modality === null ? [] : array_values((array) ($data['suplementos'] ?? [])),
             'ajustes' => array_map(fn (array $row): array => [
@@ -209,7 +227,7 @@ final class QuoteForm
     {
         $asked = $quote->entrada;
         $review = $asked['revision'] ?? null;
-        $split = $asked['reparto'] ?? [];
+        $split = $quote->shared() && ! self::sharing($quote) ? ['tipo' => 'vendedor'] : $asked['reparto'] ?? [];
         $payers = $quote->payers->keyBy('clave');
         $rows = array_map(fn (array $row): array => [
             'clave' => $row['clave'], 'rol' => $row['rol'], 'cliente' => self::fromPayer($payers->get($row['clave'])),
@@ -220,6 +238,7 @@ final class QuoteForm
             'titulo' => $quote->titulo,
             'modalidad' => $asked['modalidad'] ?? self::ONLY_REVIEW,
             'precio' => Figures::shown($asked['precio'] ?? null),
+            'origen_precio' => $asked['origen_precio'] ?? Calculator::ORIGINS[0],
             'con_revision' => $review !== null && ($asked['modalidad'] ?? null) !== null,
             'reparto_tipo' => $split['tipo'] ?? 'vendedor',
             'pagadores_en' => in_array($split['tipo'] ?? null, self::CUSTOM, true) ? $split['tipo'] : null,
@@ -235,8 +254,49 @@ final class QuoteForm
             'factores' => $asked['complejidad']['factores'] ?? [],
             'notas' => $asked['complejidad']['notas'] ?? null,
             'negocio' => [...array_fill_keys(self::BUSINESS, null), ...($quote->negocio ?? []), 'municipio_ine' => null],
-            'clientes' => array_map(fn (string $side): array => self::fromPayer($payers->get($side)), array_combine(Calculator::ROLES, Calculator::ROLES)),
+            'clientes' => array_map(fn (string $side): array => self::fromPayer($payers->get($side) ?? $quote->payers->firstWhere('rol', $side)), array_combine(Calculator::ROLES, Calculator::ROLES)),
         ];
+    }
+
+    /**
+     * What the file of a transfer already knows, to start a quote from it.
+     *
+     * @return array{precio: ?string, origen_precio: string, negocio: array<string, ?string>, clientes: array<string, array<string, mixed>>}
+     */
+    public static function fromTransfer(Transfer $transfer): array
+    {
+        $basis = $transfer->basis();
+        $people = $transfer->people()->with('party')->get()->filter(fn (Person $person): bool => $person->party !== null);
+
+        return [
+            'precio' => Figures::shown($basis['precio'] ?? null),
+            'origen_precio' => $basis['origen'] ?? Calculator::ORIGINS[0],
+            'negocio' => [
+                ...array_fill_keys(self::BUSINESS, null), ...$transfer->only(['nombre', 'actividad', 'direccion', 'municipio', 'municipio_ine', 'provincia']), 'titular' => $transfer->razon_social,
+                'local' => ($transfer->local['tenencia'] ?? null) === 'propiedad' ? 'propiedad' : null,   // rented, it may be taken over or a new lease
+            ],
+            // ponytail: the first of each side; with several, the others are added as payers by hand.
+            'clientes' => array_map(function (string $side) use ($people): array {
+                $person = $people->firstWhere('rol', $side);
+                $agent = $person === null ? null : $people->first(fn (Person $one): bool => $one->rol === 'representante' && (int) $one->representa_id === (int) $person->getKey());
+                $signs = $agent === null ? null : self::details($agent->party);
+
+                return [...($person === null ? self::fromPayer(null) : self::details($person->party)), 'representante' => $signs['nombre'] ?? null, 'representante_nif' => $signs['nif'] ?? null];
+            }, array_combine(Calculator::ROLES, Calculator::ROLES)),
+        ];
+    }
+
+    /**
+     * A contact as the client of a paper. What it does not have comes empty.
+     *
+     * @return array<string, mixed>
+     */
+    private static function details(Party $party): array
+    {
+        $known = Albaran::clientDataFor($party);
+
+        return [...self::fromPayer(null), 'party_id' => $party->getKey(), 'nombre' => $known['client_name'], 'nif' => $known['client_tax_id'], 'email' => $known['client_email'],
+            'telefono' => $known['client_phone'], 'direccion' => $known['client_address']];
     }
 
     /**
@@ -352,7 +412,8 @@ final class QuoteForm
     /** @return array<string, mixed> */
     private static function situation(Quote $quote): array
     {
-        return ['quote' => $quote, 'nombres' => self::payerNames($quote), 'falta_aprobacion' => $quote->editable() && self::lacksPermission($quote->resultado)];
+        return ['quote' => $quote, 'nombres' => self::payerNames($quote), 'falta_aprobacion' => $quote->editable() && self::lacksPermission($quote->resultado),
+            'propuesta' => TransferResource::repriced($quote) ? TransferResource::proposal($quote->transfer) : null];
     }
 
     private static function price(): Section
@@ -361,20 +422,38 @@ final class QuoteForm
             ToggleButtons::make('modalidad')->label(__('traspasos.campos.modalidad'))->options(self::texts('modalidades', ['A', 'B', self::ONLY_REVIEW]))->inline()->default('A')->required()->live()
                 ->helperText(fn (?string $state): ?string => $state === null ? null : __('traspasos.modalidades_ayuda.'.$state))
                 // A supplement of another service would leave it without a price.
-                ->afterStateUpdated(fn (?string $state, Get $get, Set $set, ?Quote $record): mixed => $set('suplementos', array_values(array_intersect((array) $get('suplementos'), array_keys(self::supplements((string) $state, $record)))))),
+                ->afterStateUpdated(function (?string $state, Get $get, Set $set, ?Quote $record): void {
+                    $set('suplementos', array_values(array_intersect((array) $get('suplementos'), array_keys(self::supplements((string) $state, $record)))));
+                    if ($state !== 'B' && ! self::sharing($record)) {
+                        $set('reparto_tipo', 'vendedor');
+                    }
+                }),
             self::amount('precio')->label(__('traspasos.campos.precio'))->placeholder(__('traspasos.ayudas.precio_ejemplo'))->required()->autofocus(fn (string $operation): bool => $operation === 'create')
                 ->visible(fn (Get $get): bool => $get('modalidad') !== self::ONLY_REVIEW),
+            Select::make('origen_precio')->label(__('traspasos.campos.origen_precio'))->helperText(fn (Get $get): ?string => $get('modalidad') === 'A' ? __('traspasos.ayudas.origen_precio') : null)->options(self::texts('origenes', Calculator::ORIGINS))
+                ->default(Calculator::ORIGINS[0])->selectablePlaceholder(false)->required()->visible(fn (Get $get): bool => $get('modalidad') !== self::ONLY_REVIEW),
         ]);
     }
 
-    /** @return list<Component> */
-    private static function payment(): array
+    /** Whether how its fees are shared may be chosen or, once issued, seen: only when it was before (App\Transfers\Quotes). */
+    public static function sharing(?Quote $quote): bool
     {
+        return $quote?->editable() === false ? $quote->shared() : Quotes::mayShare($quote);
+    }
+
+    /** @return list<Component> */
+    private static function payment(bool $again = false): array
+    {
+        $shared = fn (?Quote $record): bool => $again || self::sharing($record);
         $custom = fn (Get $get): bool => in_array($get('reparto_tipo'), self::CUSTOM, true);
 
         return [
             Hidden::make('pagadores_en')->dehydrated(false),
-            ToggleButtons::make('reparto_tipo')->label(__('traspasos.campos.reparto_tipo'))->helperText(__('traspasos.ayudas.reparto'))->options(self::texts('repartos', Calculator::SPLITS))->inline()->default('vendedor')->required()->live()
+            Text::make(__('traspasos.ayudas.paga_vendedor'))->visible(fn (Get $get, ?Quote $record): bool => $get('modalidad') === 'A' && ! $shared($record)),
+            ToggleButtons::make('reparto_tipo')->label(__('traspasos.campos.reparto_tipo'))->inline()->default('vendedor')->required()->live()
+                ->helperText(fn (?Quote $record): ?string => $shared($record) ? __('traspasos.ayudas.reparto') : null)
+                ->options(fn (?Quote $record): array => self::texts('repartos', $shared($record) ? Calculator::SPLITS : Calculator::ROLES))
+                ->visible(fn (Get $get, ?Quote $record): bool => $get('modalidad') === 'B' || $shared($record))
                 ->afterStateUpdated(self::changeSplit(...)),
             Repeater::make('pagadores')->label(__('traspasos.campos.pagadores'))->visible($custom)->minItems(1)->maxItems(Calculator::MAX_PAYERS)->defaultItems(0)->reorderable(false)->columns(['default' => 1, 'sm' => 2])
                 ->addActionLabel(__('traspasos.acciones.otro_pagador'))
@@ -486,7 +565,7 @@ final class QuoteForm
      *
      * @return list<Field>
      */
-    private static function address(bool $province = false): array
+    public static function address(bool $province = false): array
     {
         return [
             MunicipalityField::places(TextInput::make('direccion')->label(__('traspasos.campos.direccion'))->maxLength(300), ['ine' => 'municipio_ine']),
@@ -514,16 +593,9 @@ final class QuoteForm
     /** Everything from the contact, also what it does not have: the tax number of the previous one would end in a contract. */
     private static function fromContact(mixed $state, Set $set): void
     {
-        $party = filled($state) ? Party::query()->where('team_id', self::team())->find($state) : null;
-        if ($party === null) {
-            return;
-        }
-        $known = Albaran::clientDataFor($party);
-        foreach (['nombre' => 'client_name', 'nif' => 'client_tax_id', 'email' => 'client_email', 'telefono' => 'client_phone', 'direccion' => 'client_address'] as $field => $key) {
-            $set($field, $known[$key]);
-        }
-        foreach (['municipio', 'municipio_ine', 'representante', 'representante_nif', 'facultades'] as $field) {
-            $set($field, null);
+        $party = self::party($state);
+        foreach ($party === null ? [] : Arr::except(self::details($party), 'party_id') as $field => $value) {
+            $set($field, $value);
         }
     }
 
@@ -670,10 +742,11 @@ final class QuoteForm
     private static function sides(array $data): array
     {
         $rows = self::listed($data);
+        $type = $data['reparto_tipo'] ?? 'vendedor';
         $sides = match (true) {
             $rows !== [], ($data['modalidad'] ?? null) === self::ONLY_REVIEW => [],
-            ($data['reparto_tipo'] ?? null) === 'mitades' => Calculator::ROLES,
-            default => array_values(array_intersect(Calculator::ROLES, [$data['reparto_tipo'] ?? null])),
+            $type === 'mitades' => Calculator::ROLES,
+            default => array_values(array_intersect(Calculator::ROLES, [$type])),
         };
         $orders = self::reviewed($data) ? ($data['revision']['contrata'] ?? null) : null;
         if (in_array($orders, Calculator::ROLES, true) && ! in_array($orders, [...$sides, ...array_column($rows, 'rol')], true)) {

@@ -35,6 +35,45 @@ it('charges A by its bracket, each upper limit within its own', function (string
     ['100000', 5, 740000],
 ]);
 
+it('adds the fees before VAT to the price of the transfer to say what it is sold for, and never calculates on it', function () {
+    // At the very top of its bracket: what it is sold for is over the limit, and the bracket is still that of the transfer.
+    $result = transferFees(['modalidad' => 'A', 'precio' => '90000', 'revision' => ['nivel' => 'focalizada', 'contrata' => 'comprador']]);
+    expect($result['servicio']['tramo'])->toBe(4)->and($result['servicio']['base'])->toBe(710000)->and(Calculator::salePrice($result))->toBe(9710000);
+
+    expect(Calculator::salePrice(transferFees(['modalidad' => 'A', 'precio' => '1000.05'])))->toBe(110006)
+        // What does not count for the fees is still part of the price.
+        ->and(Calculator::salePrice(transferFees(['modalidad' => 'A', 'precio' => '51000', 'exclusiones' => [['concepto' => 'fianza', 'importe' => '1000']]])))->toBe(5530000)
+        ->and(Calculator::salePrice(transferFees(['modalidad' => 'B', 'precio' => '50000'])))->toBeNull()
+        ->and(Calculator::salePrice(transferFees(['modalidad' => null, 'revision' => ['nivel' => 'focalizada', 'contrata' => 'comprador']])))->toBeNull();
+});
+
+it('says the part of the fees that does not depend on the price', function (array $entrada, ?int $fixed) {
+    expect(Calculator::fixedPart(transferFees(['modalidad' => 'A', ...$entrada])))->toBe($fixed);
+})->with([
+    'fixed alone' => [['precio' => '800'], 10000],
+    'fixed and the excess' => [['precio' => '50000'], 220000],
+    'a percentage with its minimum' => [['precio' => '3000'], 25000],
+    'the last bracket' => [['precio' => '100000', 'origen_precio' => 'definitivo'], 710000],
+    'with a supplement' => [['precio' => '50000', 'suplementos' => ['urgencia']], 220000],
+    'with a discount' => [['precio' => '50000', 'ajustes' => [['sobre' => 'servicio', 'signo' => 'descuento', 'tipo' => 'porcentaje', 'valor' => '10', 'concepto' => 'Motivo inventado']]], 220000],
+    'with a price set by hand' => [['precio' => '50000', 'ajustes' => [['sobre' => 'servicio', 'signo' => 'suma', 'tipo' => 'importe', 'valor' => '500', 'concepto' => 'Motivo inventado']]], 220000],
+    // 4,300 less 2,500: what is agreed is under the 2,200 of the bracket.
+    'agreed for less than the fixed part' => [['precio' => '50000', 'ajustes' => [['sobre' => 'servicio', 'signo' => 'descuento', 'tipo' => 'importe', 'valor' => '2500', 'concepto' => 'Motivo inventado']]], 180000],
+    'B, which has no formula' => [['modalidad' => 'B', 'precio' => '50000'], null],
+    'the review alone' => [['modalidad' => null, 'revision' => ['nivel' => 'focalizada', 'contrata' => 'comprador']], null],
+]);
+
+it('says no fixed part when the bracket has neither one nor a minimum', function () {
+    $values = TransferTariff::values();
+    $values['A']['tramos'][2]['minimo'] = null;
+    expect(Calculator::fixedPart(Calculator::calculate($values, ['modalidad' => 'A', 'precio' => '3000'])))->toBeNull();
+});
+
+it('knows whose price it is, the one of the client unless it is said, and nothing else', function () {
+    expect(Calculator::clean([])['origen_precio'])->toBe('inicial')->and(Calculator::clean(['origen_precio' => 'definitivo'])['origen_precio'])->toBe('definitivo')
+        ->and(transferRefusal(['modalidad' => 'A', 'precio' => '1000', 'origen_precio' => 'otro']))->toBe('origen_no_valido');
+});
+
 it('starts B from the price of its bracket', function (string $price, int $bracket, int $fee) {
     $service = transferFees(['modalidad' => 'B', 'precio' => $price])['servicio'];
 
@@ -174,7 +213,7 @@ it('keeps what it knows, drops the rest and cleans the same thing twice alike', 
         'reparto' => ['tipo' => 'mitades', 'pagadores' => [['clave' => 'p1', 'rol' => 'vendedor', 'valor' => '100']]],
     ]);
 
-    expect(array_keys($clean))->toBe(['modalidad', 'precio', 'exclusiones', 'suplementos', 'ajustes', 'revision', 'iva', 'complejidad', 'reparto'])
+    expect(array_keys($clean))->toBe(['modalidad', 'precio', 'origen_precio', 'exclusiones', 'suplementos', 'ajustes', 'revision', 'iva', 'complejidad', 'reparto'])
         ->and($clean['iva'])->toBe('21')
         ->and($clean['exclusiones'])->toBe([['concepto' => 'fianza', 'importe' => '0']])
         ->and($clean['suplementos'])->toBe(['urgencia'])

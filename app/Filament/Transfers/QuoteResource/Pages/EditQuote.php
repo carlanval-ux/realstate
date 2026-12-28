@@ -8,12 +8,15 @@ use App\Capture\Notices;
 use App\Filament\Transfers\InTransfers;
 use App\Filament\Transfers\QuoteForm;
 use App\Filament\Transfers\QuoteResource;
+use App\Filament\Transfers\TransferResource;
 use App\Models\User;
 use App\Transfers\Documents;
 use App\Transfers\Models\Payer;
 use App\Transfers\Models\Quote;
+use App\Transfers\Models\Transfer;
 use App\Transfers\Quotes;
 use App\Transfers\TransferAccess;
+use App\Transfers\Transfers;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -108,6 +111,7 @@ final class EditQuote extends EditRecord
                     Textarea::make('nota')->label(__('traspasos.campos.conflicto_nota'))->rows(3)->maxLength(1000)->required(),
                 ])
                 ->visible(fn (): bool => $this->quote()->editable() && $this->has('servicio') && $this->has('revision')),
+            TransferResource::repriceAction(fn (): ?Transfer => $this->quote()->transfer, fn () => $this->keep())->visible(fn (): bool => TransferResource::repriced($this->quote())),
             ActionGroup::make([
                 QuoteResource::duplicateAction(fn () => $this->keep()),
                 $this->step('revisar', 'heroicon-m-pencil-square', fn (array $data): Quote => Quotes::revise($this->quote(), self::person(), (string) $data['motivo']))
@@ -118,11 +122,19 @@ final class EditQuote extends EditRecord
                     ->mountUsing(function (?Schema $schema): void {
                         $schema?->fill($this->sharing());
                     })
-                    ->visible(fn (): bool => $this->offered() && ! $this->quote()->expired() && $this->has('servicio')),
+                    ->visible(fn (): bool => $this->offered() && ! $this->quote()->expired() && $this->has('servicio') && $this->quote()->shared()),
                 $this->step('rechazar', 'heroicon-m-x-circle', fn (array $data): Quote => Quotes::reject($this->quote(), self::person(), (string) $data['motivo']))->color('danger')
                     ->schema([QuoteForm::reason()])->visible(fn (): bool => $this->quote()->estado === 'emitido'),
+                Action::make('ficha')->label(__('traspasos_ficha.acciones.crear_ficha'))->icon('heroicon-m-building-storefront')->color('gray')
+                    ->action(function (): void {
+                        $this->keep();
+                        $transfer = self::orSay(fn (): Transfer => Transfers::fromQuote($this->quote(), self::person()));
+                        self::done('crear_ficha', 'traspasos_ficha');
+                        $this->redirect(TransferResource::getUrl('edit', ['record' => $transfer]));
+                    })
+                    ->visible(fn (): bool => $this->quote()->transfer_id === null),
                 Action::make('historial')->label(__('traspasos.acciones.historial'))->icon('heroicon-m-clock')->color('gray')->modalSubmitAction(false)->modalCancelActionLabel(__('traspasos.acciones.cerrar'))
-                    ->modalContent(fn (): View => view('traspasos::historial', ['quote' => $this->quote()])),
+                    ->modalContent(fn (): View => view('traspasos::historial', ['lineas' => $this->quote()->historial, 'textos' => ['traspasos', 'traspasos_firma']])),
             ])->label(__('traspasos.acciones.mas'))->icon('heroicon-m-ellipsis-vertical')->color('gray')->button(),
         ];
     }
@@ -220,7 +232,7 @@ final class EditQuote extends EditRecord
         }
         $data = $this->form->getState();
         // Nothing new, nothing to write in its history.
-        if ($this->quote()->resultado === null || QuoteForm::toSave($data) != QuoteForm::toSave(QuoteForm::fromQuote($this->quote()))) {
+        if ($this->quote()->resultado === null || ($this->quote()->shared() && ! QuoteForm::sharing($this->quote())) || QuoteForm::toSave($data) != QuoteForm::toSave(QuoteForm::fromQuote($this->quote()))) {
             $this->handleRecordUpdate($this->quote(), $data);
         }
     }

@@ -16,6 +16,7 @@
     @php
         $partes = array_filter(['servicio' => $resultado['servicio'], 'revision' => $resultado['revision']]);
         $formula = $resultado['servicio']['formula'] ?? null;
+        $venta = App\Transfers\Fees\Calculator::salePrice($resultado);
     @endphp
     <dl class="tra-lineas">
         @if ($resultado['precio'] > 0)
@@ -37,6 +38,10 @@
         <div><dt>{{ __('traspasos.resumen.iva', ['tipo' => $resultado['iva_porcentaje']]) }}</dt><dd>{{ Figures::euros($resultado['iva']) }}</dd></div>
     </dl>
     <p class="tra-total"><span>{{ __('traspasos.resumen.total') }}</span> <strong>{{ Figures::euros($resultado['total']) }}</strong></p>
+
+    @if ($venta !== null)
+        <p class="tra-fila"><span>{{ __('traspasos.resumen.venta') }} <span class="tra-soft">{{ __('traspasos.resumen.venta_iva') }}</span></span> <strong>{{ Figures::euros($venta) }}</strong></p>
+    @endif
 
     @if ($formula !== null)
         <p class="tra-soft">

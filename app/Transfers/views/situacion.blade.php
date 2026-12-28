@@ -1,5 +1,6 @@
 @use('App\Filament\Transfers\Figures')
 @use('App\Filament\Transfers\QuoteResource')
+@use('App\Filament\Transfers\TransferResource')
 @use('App\Transfers\Documents')
 {{-- How a quote stands: its state, what it is waiting for and, once issued, the papers and the answer of each one who pays. --}}
 @php
@@ -25,6 +26,19 @@
         @endif
     </p>
 
+    @if ($quote->transfer !== null)
+        <p class="tra-soft">
+            {{ __('traspasos_ficha.de_traspaso') }}
+            @if (TransferResource::canView($quote->transfer))
+                <a href="{{ TransferResource::getUrl('edit', ['record' => $quote->transfer]) }}">{{ $quote->transfer->referencia }} · {{ $quote->transfer->nombre }}</a>
+            @else
+                {{ $quote->transfer->referencia }}
+            @endif
+        </p>
+    @endif
+    @if ($propuesta !== null)
+        @include('traspasos::recalculo')
+    @endif
     @if (filled($quote->motivo_cambio))
         <p class="tra-soft">{{ __('traspasos.situacion.motivo', ['motivo' => $quote->motivo_cambio]) }}</p>
     @endif

@@ -32,7 +32,7 @@ return [
     'formula' => [
         'fijo' => 'fixed amount of :fijo',
         'exceso' => ':porcentaje of the excess over :limite',
-        'total' => ':porcentaje of the final price of the business',
+        'total' => ':porcentaje of the final transfer price',
         'suma' => ':fijo plus :porcentaje',
         'minimo' => ', with a minimum of :minimo',
     ],

@@ -7,9 +7,12 @@ namespace App\Providers;
 use App\Console\Commands\ImportTransferSetup;
 use App\Filament\Transfers\QuoteResource;
 use App\Filament\Transfers\TariffResource;
+use App\Filament\Transfers\TransferResource;
 use App\Filament\Transfers\TransfersCluster;
 use App\Modules\ClartoModules;
+use App\Signing\SignatureRequest;
 use App\Transfers\Models\Tariff;
+use App\Transfers\SignatureFollowUp;
 use App\Transfers\TransferAccess;
 use Filament\PanelRegistry;
 use Illuminate\Console\Application as Artisan;
@@ -20,13 +23,13 @@ use Livewire\Finder\Finder;
 use Livewire\Livewire;
 
 /**
- * «Traspasos», module clarto-traspasos: internal fee calculator, quotes and engagement letters for the transfer of
- * businesses. It needs no outside account, so it comes on; without an approved fee schedule it quotes nothing.
+ * «Traspasos», module clarto-traspasos: the file of each business for transfer, internal fee calculator, quotes and
+ * engagement letters. It needs no outside account, so it comes on; without an approved fee schedule it quotes nothing.
  */
 final class ClartoTransfersServiceProvider extends ServiceProvider
 {
     /** @var list<class-string> */
-    public const RESOURCES = [QuoteResource::class, TariffResource::class];
+    public const RESOURCES = [QuoteResource::class, TransferResource::class, TariffResource::class];
 
     public function register(): void
     {
@@ -46,6 +49,7 @@ final class ClartoTransfersServiceProvider extends ServiceProvider
                 foreach ($resource::getPages() as $page) {
                     $components[] = $page->getPage();
                 }
+                array_push($components, ...$resource::getRelations());
             }
             foreach ($components as $class) {
                 [, $name] = app(Finder::class)->parseNamespaceAndName($class);
@@ -60,6 +64,8 @@ final class ClartoTransfersServiceProvider extends ServiceProvider
     public function boot(): void
     {
         View::addNamespace('traspasos', app_path('Transfers/views'));
+
+        SignatureRequest::updated([SignatureFollowUp::class, 'changed']);
 
         // A company created later: after «Inteligencia inmobiliaria» has made its roles (its provider goes first).
         Team::created(fn (Team $team) => TransferAccess::grantToRoles($team->getKey()));

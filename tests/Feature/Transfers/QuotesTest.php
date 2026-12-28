@@ -10,13 +10,15 @@ use App\Transfers\Models\Tariff;
 use App\Transfers\Quotes;
 use App\Transfers\TransferAccess;
 use App\Transfers\TransferException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Parties\Models\Party;
+use Tests\Support\SharedQuote;
 use Tests\Support\TransferTariff;
 
-/* Invented figures and people. The usual quote: A at 10,000 → 1,100.00 + 21 % = 1,331.00, by halves. */
+/* Invented figures and people. The usual quote: A at 10,000 → 1,100.00 + 21 % = 1,331.00, all of it for the seller. */
 
 beforeEach(function () {
     app()->setLocale('es');
@@ -49,14 +51,20 @@ beforeEach(function () {
 
         return $next;
     };
-    $this->entry = fn (array $more = []): array => ['modalidad' => 'A', 'precio' => '10000', 'reparto' => ['tipo' => 'mitades'], ...$more];
+    $this->entry = fn (array $more = []): array => ['modalidad' => 'A', 'precio' => '10000', 'reparto' => ['tipo' => 'vendedor'], ...$more];
     /** With all it needs to be issued. */
     $this->full = fn (array $more = []): array => [
         'titulo' => 'Escenario', 'entrada' => ($this->entry)($more), 'negocio' => ['nombre' => 'Bar Ficticio'],
         'clientes' => ['vendedor' => ['nombre' => 'Vendedora Ficticia'], 'comprador' => ['nombre' => 'Comprador Ficticio']],
     ];
     $this->saved = fn (array $more = [], ?User $by = null): Quote => Quotes::save($this->team->id, $by ?? $this->sales, ($this->full)($more));
-    $this->issued = fn (array $more = []): Quote => Quotes::issue(($this->saved)($more), $this->sales);
+    /** Issued when the fees could still be shared, by halves unless it is said. */
+    $this->issued = function (array $more = []): Quote {
+        $quote = Quotes::issue(($this->saved)([...$more, 'reparto' => ['tipo' => 'vendedor']]), $this->sales);
+        $split = $more['reparto'] ?? ['tipo' => 'mitades'];
+
+        return $split['tipo'] === 'vendedor' ? $quote : SharedQuote::make($quote, $split);
+    };
     $this->accepted = function (array $more = []): Quote {
         $quote = ($this->issued)($more);
         foreach ($quote->payers->where('total_cents', '>', 0) as $payer) {
@@ -80,8 +88,7 @@ it('saves a simulation without any client', function () {
         ->toBe(['estado' => 'simulacion', 'user_id' => $this->sales->id, 'tariff_id' => $this->tariff->id, 'total_cents' => 133100, 'titulo' => null, 'negocio' => null])
         ->and($quote->referencia)->toBe('TR-2027-00001')
         ->and($quote->payers->map->only(['clave', 'rol', 'servicio_cents', 'base_cents', 'iva_cents', 'total_cents', 'cliente'])->all())->toBe([
-            ['clave' => 'vendedor', 'rol' => 'vendedor', 'servicio_cents' => 55000, 'base_cents' => 55000, 'iva_cents' => 11550, 'total_cents' => 66550, 'cliente' => null],
-            ['clave' => 'comprador', 'rol' => 'comprador', 'servicio_cents' => 55000, 'base_cents' => 55000, 'iva_cents' => 11550, 'total_cents' => 66550, 'cliente' => null],
+            ['clave' => 'vendedor', 'rol' => 'vendedor', 'servicio_cents' => 110000, 'base_cents' => 110000, 'iva_cents' => 23100, 'total_cents' => 133100, 'cliente' => null],
         ])
         ->and(array_column($quote->historial, 'que'))->toBe(['creado']);
 });
@@ -95,7 +102,7 @@ it('calculates on the server and ignores any amount the browser sends', function
 
     expect([$quote->total_cents, $quote->estado, $quote->user_id, $quote->resultado['total']])->toBe([133100, 'simulacion', $this->sales->id, 133100])
         ->and($quote->entrada)->not->toHaveKeys(['total'])
-        ->and($quote->payers->pluck('total_cents', 'clave')->all())->toBe(['vendedor' => 66550, 'comprador' => 66550])
+        ->and($quote->payers->pluck('total_cents', 'clave')->all())->toBe(['vendedor' => 133100])
         ->and($quote->payers->first()->cliente)->not->toHaveKey('total_cents');
 });
 
@@ -110,7 +117,7 @@ it('previews what would be saved, writes nothing and asks who is there', functio
 });
 
 it('changes a simulation, its payers with it, and keeps what it is not told about', function () {
-    $quote = ($this->saved)();
+    $quote = Quotes::revise(($this->issued)(), $this->sales, 'Motivo inventado');
     $party = Party::query()->create(['team_id' => $this->team->id, 'created_by' => $this->sales->id, 'type' => 'vendor', 'name' => 'Contacto Ficticio']);
     $quote = Quotes::save($this->team->id, $this->sales, [
         'entrada' => ($this->entry)(['reparto' => ['tipo' => 'porcentajes', 'pagadores' => [['clave' => 'vendedor', 'rol' => 'vendedor', 'valor' => '60'], ['clave' => 'p2', 'rol' => 'comprador', 'valor' => '40']]]]),
@@ -121,8 +128,8 @@ it('changes a simulation, its payers with it, and keeps what it is not told abou
         ->and($quote->payers[0]->cliente['nombre'])->toBe('Vendedora Ficticia')
         ->and($quote->payers[1]->party_id)->toBe($party->id)
         ->and($quote->titulo)->toBe('Escenario')->and($quote->negocio['nombre'])->toBe('Bar Ficticio')
-        ->and(Payer::query()->count())->toBe(2)
-        ->and(array_column($quote->historial, 'que'))->toBe(['creado', 'guardado']);
+        ->and($quote->payers()->count())->toBe(2)
+        ->and(array_column($quote->historial, 'que'))->toBe(['revisado', 'guardado']);
 });
 
 it('refuses badly formed data and contacts of another company', function () {
@@ -141,7 +148,8 @@ it('refuses badly formed data and contacts of another company', function () {
 });
 
 it('asks for the names only when it is issued, and then freezes it', function () {
-    $quote = Quotes::save($this->team->id, $this->sales, ['entrada' => ($this->entry)()]);
+    $quote = Quotes::save($this->team->id, $this->sales, ['entrada' => ($this->entry)(['reparto' => ['tipo' => 'mitades']]), 'negocio' => ['nombre' => null], 'clientes' => ['vendedor' => ['nombre' => null], 'comprador' => ['nombre' => null]]],
+        Quotes::revise(($this->issued)(), $this->sales, 'Motivo inventado'));
     try {
         Quotes::issue($quote, $this->sales);
         $this->fail('It was issued without names.');
@@ -158,7 +166,7 @@ it('asks for the names only when it is issued, and then freezes it', function ()
 
 it('does not ask the name of who pays nothing, nor issues what is free', function () {
     $split = fn (string $value): array => ['reparto' => ['tipo' => 'porcentajes', 'pagadores' => [['clave' => 'vendedor', 'rol' => 'vendedor', 'valor' => '100'], ['clave' => 'p2', 'rol' => 'comprador', 'valor' => $value]]]];
-    $quote = ($this->issued)($split('0'));
+    $quote = Quotes::issue(Quotes::save($this->team->id, $this->sales, ($this->full)($split('0')), Quotes::revise(($this->issued)(), $this->sales, 'Motivo inventado')), $this->sales);
     expect($quote->estado)->toBe('emitido')
         ->and(($this->refusal)(fn () => Quotes::accept(($this->payer)($quote, 'p2'), $this->sales)))->toBe('no_paga')
         ->and(Quotes::accept(($this->payer)($quote, 'vendedor'), $this->sales)->estado)->toBe('aceptado');
@@ -284,7 +292,7 @@ it('revises an accepted quote with its own fees, and replaces it only when the n
         ->and($new->payers->pluck('cliente.nombre')->all())->toBe(['Vendedora Ficticia', 'Comprador Ficticio']);
 
     // 11 % of 8,000 = 880.00 + VAT, still at the fees of that day.
-    $new = Quotes::issue(Quotes::save($this->team->id, $this->sales, ($this->full)(['precio' => '8000']), $new), $this->sales);
+    $new = Quotes::issue(Quotes::save($this->team->id, $this->sales, ($this->full)(['precio' => '8000', 'reparto' => ['tipo' => 'mitades']]), $new), $this->sales);
     Quotes::accept(($this->payer)($new, 'vendedor'), $this->sales);
     expect($new->total_cents)->toBe(106480)->and($old->fresh()->estado)->toBe('aceptado');
     Quotes::accept(($this->payer)($new, 'comprador'), $this->sales);
@@ -314,7 +322,8 @@ it('never leaves two accepted quotes for the same operation', function () {
 });
 
 it('shares an accepted price in another way without moving it, once the buyer turns up', function () {
-    $old = ($this->accepted)(['reparto' => ['tipo' => 'vendedor']]);
+    // As it was when the fees could be shared: all for the seller, with a place for a buyer nobody knew yet.
+    $old = ($this->accepted)(['reparto' => ['tipo' => 'porcentajes', 'pagadores' => [['clave' => 'vendedor', 'rol' => 'vendedor', 'valor' => '100'], ['clave' => 'p2', 'rol' => 'comprador', 'valor' => '0']]]]);
     ($this->raise)();
     $buyer = ['comprador' => ['nombre' => 'Comprador Ficticio']];
     expect(($this->refusal)(fn () => Quotes::resplit($old, $this->sales, ['tipo' => 'mitades'], [], 'Hay comprador')))->toBe('faltan_datos')
@@ -339,7 +348,7 @@ it('shares an accepted price in another way without moving it, once the buyer tu
 it('does not let a new split pass the review on to somebody else', function () {
     $quote = ($this->saved)([...$this->review, 'reparto' => ['tipo' => 'vendedor']]);
     Quotes::checkConflict($quote, $this->sales, true, 'Comprobado');
-    Quotes::issue($quote, $this->sales);
+    $quote = SharedQuote::make(Quotes::issue($quote, $this->sales), ['tipo' => 'porcentajes', 'pagadores' => [['clave' => 'vendedor', 'rol' => 'vendedor', 'valor' => '100'], ['clave' => 'comprador', 'rol' => 'comprador', 'valor' => '0']]]);
     $halves = ['tipo' => 'mitades'];
 
     expect(($this->refusal)(fn () => Quotes::resplit($quote, $this->sales, $halves, ['comprador' => ['nombre' => 'Otra Ficticia']], 'Cambio')))->toBe('revision_cambia')
@@ -347,7 +356,7 @@ it('does not let a new split pass the review on to somebody else', function () {
         ->and($quote->fresh()->estado)->toBe('sustituido');
 });
 
-it('duplicates a scenario at today’s fees, and leaves without a price what no longer adds up', function () {
+it('duplicates a scenario at today’s fees and for the seller alone, and leaves without a price what no longer adds up', function () {
     $halves = ($this->issued)();
     $amounts = ($this->issued)(['reparto' => ['tipo' => 'importes', 'pagadores' => [['clave' => 'vendedor', 'rol' => 'vendedor', 'valor' => '700'], ['clave' => 'comprador', 'rol' => 'comprador', 'valor' => '400']]]]);
     ($this->raise)();
@@ -355,13 +364,56 @@ it('duplicates a scenario at today’s fees, and leaves without a price what no 
     $copy = Quotes::duplicate($halves, $this->manager);
     expect($copy->only(['estado', 'titulo', 'total_cents', 'replaces_id', 'user_id']))
         ->toBe(['estado' => 'simulacion', 'titulo' => 'Copia de Escenario', 'total_cents' => 157300, 'replaces_id' => null, 'user_id' => $this->manager->id])
-        ->and($copy->payers->pluck('cliente.nombre')->all())->toBe(['Vendedora Ficticia', 'Comprador Ficticio']);
+        ->and($copy->entrada['reparto']['tipo'])->toBe('vendedor')->and($copy->payers->pluck('cliente.nombre', 'clave')->all())->toBe(['vendedor' => 'Vendedora Ficticia'])
+        ->and(Quotes::duplicate($amounts, $this->sales)->payers->pluck('total_cents', 'clave')->all())->toBe(['vendedor' => 157300]);
 
-    $broken = Quotes::duplicate($amounts, $this->sales);
+    $broken = Quotes::revise($amounts, $this->sales, 'Motivo inventado');
     expect($broken->only(['resultado', 'total_cents', 'tariff_id']))->toBe(['resultado' => null, 'total_cents' => 0, 'tariff_id' => null])
         ->and($broken->payers->pluck('cliente.nombre')->all())->toBe(['Vendedora Ficticia', 'Comprador Ficticio'])
         ->and(($this->refusal)(fn () => Quotes::issue($broken, $this->sales)))->toBe('sin_calcular')
         ->and(Quotes::save($this->team->id, $this->sales, ($this->full)(), $broken)->total_cents)->toBe(157300);
+});
+
+it('charges the seller all of A whatever is sent, and all of B to one side', function () {
+    $payers = fn (array $more): array => ($this->saved)($more)->payers->pluck('base_cents', 'clave')->all();
+    $shares = ['tipo' => 'porcentajes', 'pagadores' => [['clave' => 'p1', 'rol' => 'vendedor', 'valor' => '40'], ['clave' => 'p2', 'rol' => 'comprador', 'valor' => '60']]];
+    foreach ([['tipo' => 'comprador'], ['tipo' => 'mitades'], $shares] as $split) {
+        expect($payers(['reparto' => $split]))->toBe(['vendedor' => 110000]);
+    }
+    // Whoever orders the review still pays it, also when it was said by the key of a payer that is no longer there.
+    expect($payers(['reparto' => $shares, 'revision' => ['nivel' => 'focalizada', 'contrata' => 'p2']]))->toBe(['vendedor' => 110000, 'comprador' => 111100])
+        ->and($payers(['modalidad' => 'B', 'reparto' => ['tipo' => 'comprador']]))->toBe(['comprador' => 31001])
+        ->and($payers(['modalidad' => 'B', 'reparto' => ['tipo' => 'mitades']]))->toBe(['vendedor' => 31001])
+        ->and($payers(['modalidad' => 'B', 'reparto' => null]))->toBe(['vendedor' => 31001]);
+
+    // Nor can it be shared afterwards.
+    $issued = ($this->accepted)(['reparto' => ['tipo' => 'vendedor']]);
+    expect(($this->refusal)(fn () => Quotes::resplit($issued, $this->sales, ['tipo' => 'mitades'], ['comprador' => ['nombre' => 'Comprador Ficticio']], 'Cambio')))->toBe('no_se_reparte');
+    // A simulation of B for the buyer goes back to the seller when it becomes one of A.
+    $quote = ($this->saved)(['modalidad' => 'B', 'reparto' => ['tipo' => 'comprador']]);
+    expect(Quotes::save($this->team->id, $this->sales, ($this->full)(['reparto' => ['tipo' => 'comprador']]), $quote)->payers->pluck('clave')->all())->toBe(['vendedor']);
+});
+
+it('keeps the shares of a quote that had them in its versions, to the cent', function () {
+    $thirds = ['tipo' => 'porcentajes', 'pagadores' => [
+        ['clave' => 'p1', 'rol' => 'vendedor', 'valor' => '33.3333'], ['clave' => 'p2', 'rol' => 'vendedor', 'valor' => '33.3333'], ['clave' => 'p3', 'rol' => 'comprador', 'valor' => '33.3334']]];
+    $old = SharedQuote::make(($this->issued)(['reparto' => ['tipo' => 'vendedor'], 'precio' => '10000.01']), $thirds, ['p1' => 'Una Ficticia', 'p2' => 'Dos Ficticio', 'p3' => 'Tres Ficticia']);
+    $cents = fn (Quote $quote): array => $quote->payers->map->only(['clave', 'rol', 'servicio_cents', 'base_cents', 'iva_cents', 'total_cents'])->all();
+
+    $new = Quotes::revise($old, $this->sales, 'Motivo inventado');
+    expect($cents($new))->toBe($cents($old))->and($new->payers->sum('total_cents'))->toBe($old->total_cents)->and($new->entrada['reparto'])->toEqual($old->entrada['reparto'])
+        ->and($new->payers->pluck('cliente.nombre')->all())->toBe(['Una Ficticia', 'Dos Ficticio', 'Tres Ficticia']);
+    // Saved without a word about it, and in the version of the version, as well.
+    $new = Quotes::issue(Quotes::save($this->team->id, $this->sales, ['entrada' => Arr::except($new->entrada, 'reparto')], $new), $this->sales);
+    expect($cents($new))->toBe($cents($old))->and($cents(Quotes::revise($new, $this->sales, 'Otra vez')))->toBe($cents($old));
+});
+
+it('does not issue a simulation that was left shared until it is saved again', function () {
+    $quote = SharedQuote::make(($this->saved)());
+    expect(($this->refusal)(fn () => Quotes::issue($quote, $this->sales)))->toBe('reparto_antiguo')->and($quote->fresh()->estado)->toBe('simulacion');
+
+    $quote = Quotes::save($this->team->id, $this->sales, ['entrada' => $quote->entrada], $quote);
+    expect($quote->payers->pluck('total_cents', 'clave')->all())->toBe(['vendedor' => 133100])->and(Quotes::issue($quote, $this->sales)->estado)->toBe('emitido');
 });
 
 it('can be turned down, with the reason', function () {

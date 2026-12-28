@@ -35,7 +35,7 @@ return [
     'formula' => [
         'fijo' => 'importe fijo de :fijo',
         'exceso' => 'el :porcentaje del exceso sobre :limite',
-        'total' => 'el :porcentaje del precio final del negocio',
+        'total' => 'el :porcentaje del precio final de traspaso',
         'suma' => ':fijo más :porcentaje',
         'minimo' => ', con un mínimo de :minimo',
     ],

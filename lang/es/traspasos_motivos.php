@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /* «Traspasos»: por qué algo no se puede hacer (App\Transfers\TransferException) y qué le falta a una tarifa. */
 return [
-    'sin_permiso' => 'No tienes permiso para esto, o el presupuesto no es tuyo.',
+    'sin_permiso' => 'No tienes permiso para esto, o no lo llevas tú.',
     'datos_no_validos' => 'Hay datos que no se entienden. Recarga la página y vuelve a probar.',
     'texto_largo' => 'Un texto es demasiado largo: como mucho, :max caracteres.',
     'fecha_no_valida' => 'La fecha límite no es una fecha válida.',
@@ -40,6 +40,9 @@ return [
     'reparto_no_suma_100' => 'El reparto tiene que sumar 100 % y suma :suma %.',
     'reparto_no_suma_base' => 'El reparto tiene que sumar :base € (sin IVA) y suma :suma €.',
     'sin_reparto' => 'La revisión independiente la paga entera quien la contrata: no hay nada que repartir.',
+    'no_se_reparte' => 'Los honorarios los paga entero una sola parte: ya no se reparten.',
+    'reparto_antiguo' => 'Esta simulación repartía los honorarios, y ahora no se reparten. Guárdala de nuevo, revisa quién paga y genérala.',
+    'encargo_repartido' => 'La hoja de encargo del vendedor dice que él paga todos los honorarios, y en este presupuesto no es así. Prepara antes una versión en la que lo pague todo el vendedor.',
     'revision_cambia' => 'Con una revisión independiente, este reparto cambia quién la paga o trae a alguien nuevo. Usa «Revisar» y vuelve a comprobar el conflicto de intereses.',
 
     'ha_cambiado' => 'Alguien ha cambiado este presupuesto mientras lo tenías abierto. Recarga la página para ver cómo está ahora.',
@@ -52,6 +55,15 @@ return [
     'faltan_datos' => 'Antes de generar el presupuesto falta: :lista.',
     'falta_motivo' => 'Escribe el motivo.',
     'falta_nota' => 'Escribe qué has comprobado.',
+    'ficha_sin_nombre' => 'Escribe el nombre del negocio.',
+    'ficha_dato_no_valido' => '«:valor» no es válido. Las cifras se escriben como 12.345,67.',
+    'ficha_ha_cambiado' => 'Alguien ha cambiado esta ficha mientras la tenías abierta. Recarga la página para ver cómo está ahora.',
+    'inmueble_no_valido' => 'Ese inmueble no está entre los de tu empresa.',
+    'responsable_no_valido' => 'Elige a alguien de tu equipo.',
+    'ya_vinculado' => 'Este presupuesto ya es de un traspaso.',
+    'origen_no_valido' => 'Indica si el precio es el inicial, el recomendado o el definitivo.',
+    'recalculo_no_posible' => 'Ahora no se puede recalcular este presupuesto. Recarga la página para ver por qué.',
+    'recalculo_importes' => 'El reparto está hecho por importes, que ya no sumarían los honorarios nuevos. Usa «Revisar» en el presupuesto y reparte de nuevo.',
 
     'falta_aprobacion' => 'Lleva descuentos o precios puestos a mano que tiene que aprobar un responsable. Solicita la aprobación.',
     'sin_aprobacion_necesaria' => 'Este presupuesto no necesita aprobación.',

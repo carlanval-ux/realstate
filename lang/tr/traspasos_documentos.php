@@ -32,7 +32,7 @@ return [
     'formula' => [
         'fijo' => ':fijo sabit tutar',
         'exceso' => ':limite üzerindeki kısmın :porcentaje oranı',
-        'total' => 'işletmenin nihai fiyatının :porcentaje oranı',
+        'total' => 'nihai devir fiyatının :porcentaje oranı',
         'suma' => ':fijo artı :porcentaje',
         'minimo' => ', en az :minimo',
     ],

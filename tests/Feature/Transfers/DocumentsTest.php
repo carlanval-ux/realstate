@@ -7,11 +7,13 @@ use App\Signing\DocxPdf;
 use App\Signing\FormTemplate;
 use App\Transfers\Documents;
 use App\Transfers\Fees\Calculator;
+use App\Transfers\Models\DocumentRequest;
 use App\Transfers\Models\Payer;
 use App\Transfers\Models\Quote;
 use App\Transfers\PrivateSetup;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Liberu\Foundation\Organizations\Models\Team;
 use Tests\Support\TransferDocx;
@@ -54,6 +56,8 @@ beforeEach(function () {
     $this->installEverything = function (Quote $quote): void {
         ($this->install)(array_map(fn (string $key): string => $key.'={{'.$key.'}}¶', array_keys(Documents::fields($quote, $quote->payers->first()))));
     };
+    /** What can be made of it: the letter of a seller who does not pay it all is refused. */
+    $this->papers = fn (Quote $quote, Payer $payer): array => array_values(array_diff(Documents::available($quote, $payer), $payer->servicio_cents === $quote->resultado['servicio']['base'] ? [] : ['encargo-vendedor']));
     $this->text = fn (string $tipo, Payer $payer): string => DocxPdf::text(Documents::docx($tipo, $payer)['docx']);
 });
 
@@ -87,7 +91,7 @@ it('never tells one party what the other contracts nor who they are', function (
 
     foreach (['vendedor' => [$ofBuyer, 'Berta'], 'comprador' => [$ofSeller, 'Alfredo']] as $clave => [$secrets, $name]) {
         $payer = ($this->payer)($quote, $clave);
-        foreach (Documents::available($quote, $payer) as $tipo) {
+        foreach (($this->papers)($quote, $payer) as $tipo) {
             $text = ($this->text)($tipo, $payer);
             foreach ($secrets as $secret) {
                 expect($text)->not->toContain($secret);
@@ -135,13 +139,13 @@ it('writes only the formula contracted, only for A and only in the engagement le
     };
     expect($formula(['modalidad' => 'A', 'precio' => '800']))->toBe('importe fijo de 100,00 €')
         ->and($formula(['modalidad' => 'A']))->toBe('100,00 € más el 10 % del exceso sobre 1.000,00 €')
-        ->and($formula(['modalidad' => 'A', 'precio' => '3000']))->toBe('el 11 % del precio final del negocio, con un mínimo de 250,00 €')
+        ->and($formula(['modalidad' => 'A', 'precio' => '3000']))->toBe('el 11 % del precio final de traspaso, con un mínimo de 250,00 €')
         ->and($formula(['modalidad' => 'B']))->toBeNull();
 
     $quote = ($this->shared)();
     ($this->installEverything)($quote);
-    foreach ($quote->payers as $payer) {
-        foreach (Documents::available($quote, $payer) as $tipo) {
+    foreach ([...$quote->payers, ...($this->quote)(['modalidad' => 'A'])->payers] as $payer) {
+        foreach (($this->papers)($payer->quote, $payer) as $tipo) {
             $text = ($this->text)($tipo, $payer);
             expect(str_contains($text, 'del exceso sobre'))->toBe(str_starts_with($tipo, 'encargo-'));
             // Other brackets and prices of the schedule.
@@ -152,12 +156,65 @@ it('writes only the formula contracted, only for A and only in the engagement le
     }
 });
 
+it('says whose price it is, and only the final one closes the fees', function (string $origin, bool $estimate) {
+    $quote = ($this->quote)(['modalidad' => 'A', 'origen_precio' => $origin]);
+    $fields = Documents::fields($quote, $quote->payers->sole());
+    foreach (Calculator::ORIGINS as $one) {
+        expect($fields['precio_'.$one])->toBe($one === $origin ? '1.400,00 €' : null);
+    }
+    expect($fields['precio_traspaso'])->toBe('1.400,00 €')->and($fields['honorarios_estimados'])->toBe($estimate ? 'Sí' : null)
+        ->and($fields['honorarios_cerrados'])->toBe($estimate ? null : 'Sí')->and($fields['formula'])->toBe($estimate ? '100,00 € más el 10 % del exceso sobre 1.000,00 €' : null);
+})->with(['inicial' => ['inicial', true], 'recomendado' => ['recomendado', true], 'definitivo' => ['definitivo', false]]);
+
+it('takes a quote made before the origin of its price was kept as one on the initial price', function () {
+    $quote = ($this->quote)(['modalidad' => 'A']);
+    DB::table('clarto_transfer_quotes')->where('id', $quote->id)->update(['entrada' => json_encode(Arr::except($quote->entrada, 'origen_precio'))]);
+    $quote = $quote->fresh();
+    expect(Documents::fields($quote, $quote->payers->sole()))->toMatchArray(['precio_inicial' => '1.400,00 €', 'honorarios_estimados' => 'Sí']);
+});
+
+it('lists the documents of the business with a box each, in Spanish whatever the screen', function () {
+    app()->setLocale('en');
+    $quote = ($this->quote)(['modalidad' => 'A']);
+    $fields = Documents::fields($quote, $quote->payers->sole());
+    $list = trans('traspasos_documentacion.lista', [], 'es');
+    expect(array_keys($list))->toBe(['contabilidad', 'impuestos', 'bienes', 'local', 'licencias', 'titularidad', 'personal'])
+        ->and($fields['documentos_valoracion_local'])->toBe("□  Contrato de alquiler, anexos y últimos recibos\u{2028}□  Fianza, garantías y comunicaciones con el arrendador");
+    $keys = array_merge(...array_map(fn (array $group): array => array_keys($group['documentos']), array_values($list)));
+    expect($keys)->toHaveCount(22)->and(array_unique($keys))->toHaveCount(22)->and(array_diff(DocumentRequest::RESERVED, array_keys($list)))->toBe([]);
+    foreach (['en', 'tr'] as $locale) {
+        expect(array_keys(Arr::dot(trans('traspasos_documentacion', [], $locale))))->toBe(array_keys(Arr::dot(trans('traspasos_documentacion', [], 'es'))));
+    }
+});
+
+it('makes the letter of the seller only when the seller pays it all', function () {
+    ($this->install)(['{{aviso_borrador}} {{cliente_nombre}}']);
+    $refusal = fn (Quote $quote): ?string => TransferTariff::refusal(fn () => Documents::docx('encargo-vendedor', ($this->payer)($quote, 'vendedor')));
+
+    expect($refusal(($this->shared)()))->toBe('encargo_repartido')
+        ->and($refusal(($this->quote)(['modalidad' => 'B', 'reparto' => ['tipo' => 'comprador'], 'revision' => ['nivel' => 'focalizada', 'contrata' => 'vendedor']])))->toBe('documento_no_disponible')
+        ->and($refusal(($this->quote)(['modalidad' => 'A', 'revision' => ['nivel' => 'focalizada', 'contrata' => 'comprador']])))->toBeNull()
+        ->and($refusal(($this->quote)(['modalidad' => 'B'])))->toBeNull();
+});
+
+it('says the fixed part of the fees of A, also when the price is closed', function (array $entrada, ?string $fixed) {
+    $quote = ($this->quote)(['modalidad' => 'A', ...$entrada]);
+    expect(Documents::fields($quote, $quote->payers->first())['importe_fijo'])->toBe($fixed);
+})->with([
+    'fixed and a share of the excess' => [[], '100,00 €'],
+    'with its minimum' => [['precio' => '3000'], '250,00 €'],
+    'on the final price' => [['origen_precio' => 'definitivo'], '100,00 €'],
+    'at a closed price' => [['suplementos' => ['urgencia']], '100,00 €'],
+    'without a formula' => [['modalidad' => 'B'], null],
+    'the review alone' => [['modalidad' => null, 'precio' => null, 'revision' => ['nivel' => 'focalizada', 'contrata' => 'comprador']], null],
+]);
+
 it('keeps adjustments, discounts, notes and reasons out of the documents', function () {
     $before = ($this->quote)(['modalidad' => 'A']);
     $quote = ($this->quote)([
         'modalidad' => 'A', 'suplementos' => ['urgencia'],
         'ajustes' => [['sobre' => 'servicio', 'signo' => 'descuento', 'tipo' => 'importe', 'valor' => '63.33', 'concepto' => 'Rebaja reservada']],
-        'complejidad' => ['factores' => ['deudas'], 'notas' => 'Nota reservada'],
+        'complejidad' => ['factores' => ['contingencias'], 'notas' => 'Nota reservada'],
     ], ['replaces_id' => $before->id, 'motivo_cambio' => 'Motivo reservado', 'titulo' => 'Escenario reservado', 'aprobacion' => ['estado' => 'aprobada', 'nota' => 'Permiso reservado'], 'conflicto' => ['nota' => 'Conflicto reservado']]);
     ($this->installEverything)($quote);
     $payer = $quote->payers->sole();
@@ -166,7 +223,7 @@ it('keeps adjustments, discounts, notes and reasons out of the documents', funct
     foreach (Documents::available($quote, $payer) as $tipo) {
         $text = ($this->text)($tipo, $payer);
         expect($text)->toContain('servicio_honorarios=110,00 €¶')->toContain('honorarios_cerrados=Sí¶')->toContain('suplementos=Urgencia¶')->toContain('formula=¶');
-        foreach (['reservad', '63,33', '33,33', '140,00', '173,33', 'deudas'] as $secret) {
+        foreach (['reservad', '63,33', '33,33', '140,00', '173,33', 'contingencias'] as $secret) {
             expect($text)->not->toContain($secret);
         }
     }

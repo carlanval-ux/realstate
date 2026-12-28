@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Liberu\Foundation\Organizations\Models\Team;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Tests\Support\SharedQuote;
 use Tests\Support\TransferTariff;
 
 require_once __DIR__.'/../Intelligence/StudyHelpers.php';
@@ -53,12 +54,24 @@ beforeEach(function () {
     ($this->as)($this->sales);
 });
 
-it('gives the total with three fields and no client, and shares it without changing it', function () {
+it('gives the total with two fields and no client, and says who pays', function () {
     $page = Livewire::test(CreateQuote::class)->assertSee(__('traspasos.resumen.escribe_precio'))
-        ->set('data.modalidad', 'A')->set('data.precio', '80.000')->set('data.reparto_tipo', 'vendedor')
+        ->set('data.modalidad', 'A')->set('data.precio', '80.000')
         ->assertSee('7.744,00')->assertDontSee(__('traspasos.resumen.escribe_precio'))
-        ->set('data.reparto_tipo', 'mitades')->assertSee('7.744,00')->assertSee('3.872,00');
+        ->assertSee(__('traspasos.ayudas.paga_vendedor'))->assertFormFieldIsHidden('reparto_tipo');
+    // In B, one side or the other; never shared.
+    $page->set('data.modalidad', 'B')->assertDontSee(__('traspasos.ayudas.paga_vendedor'))->assertFormFieldIsVisible('reparto_tipo')
+        ->assertSee(__('traspasos.repartos.comprador'))->assertDontSee(__('traspasos.repartos.mitades'))->set('data.reparto_tipo', 'comprador');
+    $page->set('data.modalidad', 'A')->assertFormSet(['reparto_tipo' => 'vendedor']);
     expect(Quote::query()->count())->toBe(0);
+
+    $page->set('data.modalidad', 'B')->fillForm(['reparto_tipo' => 'comprador', 'clientes' => ['comprador' => ['nombre' => 'Compradora Ficticia']]])->call('create')->assertHasNoFormErrors();
+    expect(Quote::query()->sole()->payers->sole()->only(['clave', 'servicio_cents', 'cliente.nombre']))->toMatchArray(['clave' => 'comprador', 'servicio_cents' => 77777]);
+});
+
+it('shares the version of a quote that was already shared, without changing its total', function () {
+    $quote = Quotes::revise(SharedQuote::make(Quotes::issue(($this->saved)(), $this->sales)), $this->sales, 'Motivo inventado');
+    $page = ($this->open)($quote)->assertFormSet(['reparto_tipo' => 'mitades'])->assertSee('7.744,00')->assertSee('3.872,00');
 
     // One by one: it starts by halves and says what is missing, with the total always there.
     $page->set('data.reparto_tipo', 'porcentajes')->assertSee(__('traspasos.reparto.cuadra'));
@@ -88,14 +101,14 @@ it('says what is wrong in the summary instead of failing', function () {
 
 it('saves, issues and accepts from the screen', function () {
     Livewire::test(CreateQuote::class)
-        ->fillForm(['modalidad' => 'A', 'precio' => '10.000', 'reparto_tipo' => 'mitades', 'negocio' => ['nombre' => 'Bar Ficticio'], 'clientes' => ['vendedor' => ['nombre' => 'Persona Ficticia'], 'comprador' => ['nombre' => 'Compradora Ficticia']]])
+        ->fillForm(['modalidad' => 'A', 'precio' => '10.000', 'negocio' => ['nombre' => 'Bar Ficticio'], 'clientes' => ['vendedor' => ['nombre' => 'Persona Ficticia']]])
         ->call('create')->assertHasNoFormErrors()->assertRedirect();
     $quote = Quote::query()->sole();
     expect($quote->total_cents)->toBe(133100)->and($quote->user_id)->toBe($this->sales->id)
-        ->and($quote->payers->map(fn ($payer): array => [$payer->clave, $payer->cliente['nombre'], $payer->total_cents])->all())->toBe([['vendedor', 'Persona Ficticia', 66550], ['comprador', 'Compradora Ficticia', 66550]]);
+        ->and($quote->payers->map(fn ($payer): array => [$payer->clave, $payer->cliente['nombre'], $payer->total_cents])->all())->toBe([['vendedor', 'Persona Ficticia', 133100]]);
 
     // What is on the screen when it is issued is what is issued, also when it was not saved before.
-    ($this->open)($quote)->assertFormSet(['precio' => '10.000', 'reparto_tipo' => 'mitades'])->fillForm(['precio' => '80.000'])->callAction('emitir')->assertHasNoFormErrors()->assertRedirect();
+    ($this->open)($quote)->assertFormSet(['precio' => '10.000', 'reparto_tipo' => 'vendedor'])->fillForm(['precio' => '80.000'])->callAction('emitir')->assertHasNoFormErrors()->assertRedirect();
     $quote->refresh();
     expect($quote->estado)->toBe('emitido')->and($quote->total_cents)->toBe(774400);
 
@@ -103,7 +116,7 @@ it('saves, issues and accepts from the screen', function () {
     ($this->open)($quote)->assertSee('7.744,00')->assertActionHidden('emitir')->set('data.precio', '1.000')->call('save');
     expect($quote->fresh()->total_cents)->toBe(774400);
 
-    [$seller, $buyer] = $quote->payers->all();
+    [$seller, $buyer] = SharedQuote::make($quote)->payers->all();
     ($this->open)($quote)->callAction('aceptar', ['nota' => 'Por correo'], ['pagador' => $seller->id])->assertNotified();
     expect($quote->fresh()->estado)->toBe('emitido')->and($seller->fresh()->aceptacion_nota)->toBe('Por correo');
     ($this->open)($quote)->callAction('aceptar', [], ['pagador' => $buyer->id]);
@@ -124,6 +137,8 @@ it('completes the details of a client once issued without touching the price', f
 
 it('shares an issued quote again: another quote, the same price', function () {
     $quote = Quotes::issue(($this->saved)(), $this->sales);
+    ($this->open)($quote)->assertActionHidden('reparto');
+    $quote = SharedQuote::make($quote, ['tipo' => 'porcentajes', 'pagadores' => [['clave' => 'vendedor', 'rol' => 'vendedor', 'valor' => '100'], ['clave' => 'p2', 'rol' => 'comprador', 'valor' => '0']]], ['vendedor' => 'Persona Ficticia']);
     ($this->open)($quote)->callAction('reparto', ['reparto_tipo' => 'mitades', 'clientes' => ['comprador' => ['nombre' => 'Compradora Ficticia']], 'motivo' => 'Acuerdo entre las partes'])->assertHasNoFormErrors();
 
     $new = $quote->replacements()->sole();
@@ -149,7 +164,7 @@ it('asks for the approval of a discount and lets a manager give it', function ()
 });
 
 it('asks for the check of conflicts when the review goes with the transfer', function () {
-    $quote = ($this->saved)(entrada: ['modalidad' => 'B', 'reparto' => ['tipo' => 'mitades'], 'revision' => ['nivel' => 'focalizada', 'contrata' => 'comprador']]);
+    $quote = ($this->saved)(entrada: ['modalidad' => 'B', 'revision' => ['nivel' => 'focalizada', 'contrata' => 'comprador']]);
     ($this->open)($quote)->assertSee(__('traspasos.situacion.conflicto_falta'))->callAction('conflicto', ['sin_conflicto' => 1, 'nota' => 'Comprobado con las dos partes']);
     expect($quote->fresh()->conflicto['sin_conflicto'])->toBeTrue();
     ($this->open)($quote)->assertSee(__('traspasos.situacion.conflicto_no'))->callAction('emitir');
@@ -169,8 +184,7 @@ it('duplicates and compares two to four', function () {
 });
 
 it('never sends the fee schedule nor the formula to whoever may not see them', function () {
-    // By halves, so that no share is one of the figures of the schedule by chance.
-    $quote = ($this->saved)(entrada: ['reparto' => ['tipo' => 'mitades'], 'suplementos' => ['idioma']]);
+    $quote = ($this->saved)(entrada: ['suplementos' => ['idioma']]);
     $sent = fn (Testable $page): string => html_entity_decode($page->html());
     $pages = fn (): array => [$sent(($this->open)($quote)), $sent(Livewire::test(CreateQuote::class)->fillForm(['precio' => '80.000'])->call('$refresh')), $sent(Livewire::test(ListQuotes::class))];
 

@@ -10,6 +10,7 @@ use App\Signing\DocxPdf;
 use App\Signing\FormTemplate;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
+use App\Transfers\Fees\Calculator;
 use App\Transfers\Models\Payer;
 use App\Transfers\Models\Quote;
 use Illuminate\Support\Carbon;
@@ -87,6 +88,10 @@ final class Documents
         if ($quote === null || ! in_array($tipo, self::available($quote, $payer), true)) {
             throw new TransferException('documento_no_disponible');
         }
+        // That letter says that the seller pays it all.
+        if ($tipo === 'encargo-vendedor' && (int) $payer->servicio_cents !== (int) ($quote->resultado['servicio']['base'] ?? 0)) {
+            throw new TransferException('encargo_repartido');
+        }
         [$template, $source] = self::template($tipo);
         $draft = $template->status !== 'activo';
         $notice = self::es('aviso_borrador');
@@ -127,7 +132,9 @@ final class Documents
         $scope = $review === [] ? [] : (array) ($quote->entrada['revision'] ?? []);
         $seller = $payer->rol === 'vendedor';
         $shared = $service !== [] && $sharing->count() > 1;
-        $formula = self::formula($service);
+        $formula = $service === [] || $quote->closed() ? null : self::formula($service['formula']);
+        $origin = $quote->entrada['origen_precio'] ?? Calculator::ORIGINS[0];
+        $price = $service !== [] && ($result['precio'] ?? 0) > 0 ? self::euros((int) $result['precio']) : null;
         $milestones = fn (string $of): string => implode('; ', array_map(fn (array $m): string => self::percent((string) $m['porcentaje']).' '.$m['nombre'], (array) ($result['hitos'][$of] ?? [])));
         $services = $service === [] ? [] : (array) ($result['servicios'][$payer->rol] ?? []);
         $outOfService = $service === [] ? [] : (array) ($result['exclusiones']['servicio'] ?? []);
@@ -164,7 +171,7 @@ final class Documents
             'negocio_bienes' => $business['bienes'] ?? null,
             'negocio_condiciones' => $business['condiciones'] ?? null,
             'negocio_fecha_limite' => self::date($business['fecha_limite'] ?? null),
-            'precio_traspaso' => $service !== [] && ($result['precio'] ?? 0) > 0 ? self::euros((int) $result['precio']) : null,
+            'precio_traspaso' => $price,
             'partidas_excluidas' => $service !== [] ? self::excluded((array) ($quote->entrada['exclusiones'] ?? [])) : null,
             'base_calculo' => $service !== [] && ($result['excluido'] ?? 0) > 0 ? self::euros((int) $result['base_calculo']) : null,
 
@@ -178,6 +185,7 @@ final class Documents
             'servicio_honorarios' => $service === [] ? null : self::euros((int) $service['base']),
             'suplementos' => $names($service),
             'formula' => $formula,
+            'importe_fijo' => $service === [] || ($fixed = Calculator::fixedPart($result)) === null ? null : self::euros($fixed),
             'honorarios_estimados' => $formula === null ? null : self::YES,
             'honorarios_cerrados' => $service !== [] && $formula === null ? self::YES : null,
             'hitos_servicio' => $service === [] ? null : $milestones('servicio'),
@@ -223,6 +231,13 @@ final class Documents
         ];
         foreach (array_keys(self::list('areas')) as $area) {
             $values['area_'.$area] = isset($areas[$area]) ? self::YES : null;
+        }
+        // Whose price it is, each in its own field: a template says one thing or another with the one that is there.
+        foreach (Calculator::ORIGINS as $one) {
+            $values['precio_'.$one] = $origin === $one ? $price : null;
+        }
+        foreach ((array) trans('traspasos_documentacion.lista', [], 'es') as $category => $group) {
+            $values['documentos_valoracion_'.$category] = self::boxes($group['documentos']);
         }
         for ($i = 1; $i <= self::MAX_PAYERS; $i++) {
             $one = $shared ? $sharing->get($i - 1) : null;
@@ -319,17 +334,12 @@ final class Documents
     }
 
     /**
-     * Only the bracket contracted, and only while the price is exactly what it gives: with anything agreed on top, the
-     * fee is a closed one.
+     * Only the bracket contracted.
      *
-     * @param  array<string, mixed>  $service
+     * @param  array<string, mixed>  $formula
      */
-    private static function formula(array $service): ?string
+    private static function formula(array $formula): string
     {
-        $formula = $service['formula'] ?? null;
-        if (! is_array($formula) || (int) $service['bruto'] !== (int) $service['base']) {
-            return null;
-        }
         $fixed = $formula['fijo'] ?? null;
         $percent = filled($formula['porcentaje'] ?? null)
             ? self::es('formula.'.$formula['sobre'], ['porcentaje' => self::percent((string) $formula['porcentaje']), 'limite' => self::euros((int) ($formula['limite'] ?? 0))]) : null;
@@ -373,6 +383,12 @@ final class Documents
     private static function bullets(array $items): string
     {
         return implode(self::BREAK, array_map(fn (string $item): string => '•  '.$item, self::texts($items)));
+    }
+
+    /** @param array<mixed> $items */
+    private static function boxes(array $items): string
+    {
+        return implode(self::BREAK, array_map(fn (string $item): string => '□  '.$item, self::texts($items)));
     }
 
     /** @param array<mixed> $items */

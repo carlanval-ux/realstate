@@ -19,11 +19,14 @@ use Brick\Math\BigInteger;
  * @phpstan-type Split array{tipo: string, pagadores: list<array{clave: string, rol: string, valor: string}>}
  * @phpstan-type Adjustment array{sobre: string, signo: string, tipo: string, valor: string, concepto: string}
  * @phpstan-type Review array{nivel: string, precio: ?string, contrata: string, areas: list<string>, ejercicios: ?string, sociedades: ?string, centros: ?string, volumen: ?string, muestras: ?string, profesionales: ?string, plazo_dias: ?string, entregables: ?string, suplementos: list<string>}
- * @phpstan-type Request array{modalidad: ?string, precio: ?string, exclusiones: list<array{concepto: string, importe: string}>, suplementos: list<string>, ajustes: list<Adjustment>, revision: ?Review, iva: ?string, complejidad: array{factores: list<string>, notas: ?string}, reparto: Split}
+ * @phpstan-type Request array{modalidad: ?string, precio: ?string, origen_precio: string, exclusiones: list<array{concepto: string, importe: string}>, suplementos: list<string>, ajustes: list<Adjustment>, revision: ?Review, iva: ?string, complejidad: array{factores: list<string>, notas: ?string}, reparto: Split}
  */
 final class Calculator
 {
     public const ROLES = ['vendedor', 'comprador'];
+
+    /** Whose price it is: the one the client asks for, the one we recommend after valuing the business or the final one of the transfer. */
+    public const ORIGINS = ['inicial', 'recomendado', 'definitivo'];
 
     public const EXCLUSIONS = ['fianza', 'inmueble', 'existencias', 'otro'];
 
@@ -156,6 +159,48 @@ final class Calculator
     }
 
     /**
+     * What the business is sold for: the price of the transfer plus the fees of the service, before VAT and without the
+     * independent review. Only in A. It is never what the fees are calculated on.
+     *
+     * @param  array<string, mixed>  $resultado
+     */
+    public static function salePrice(array $resultado): ?int
+    {
+        return ($resultado['servicio']['modalidad'] ?? null) === 'A' ? $resultado['precio'] + $resultado['servicio']['base'] : null;
+    }
+
+    /**
+     * The part of the fees that does not depend on the price, in cents and before VAT: the fixed amount of the bracket
+     * contracted or, without one, its minimum. The same when the price is a closed one, and never more than the fees agreed.
+     * Null when the bracket has neither, and out of A.
+     *
+     * @param  array<string, mixed>  $resultado
+     */
+    public static function fixedPart(array $resultado): ?int
+    {
+        $service = $resultado['servicio'] ?? null;
+        $formula = $service['formula'] ?? [];
+        $fixed = ($formula['fijo'] ?? 0) ?: ($formula['minimo'] ?? 0);
+
+        return $fixed === 0 ? null : min($fixed, $service['base']);
+    }
+
+    /**
+     * What the formula of a bracket gives for a price, in cents, whichever bracket that price falls in.
+     *
+     * @param  array{fijo: ?int, porcentaje: ?string, sobre: ?string, limite: int, minimo: ?int}  $formula
+     */
+    public static function applied(array $formula, int $price): int
+    {
+        $fee = Money::fromCents($formula['fijo'] ?? 0);
+        if ($formula['porcentaje'] !== null) {
+            $fee = $fee->plus(Money::fromCents(max(0, $price - $formula['limite']))->times(Rate::percent($formula['porcentaje'])));
+        }
+
+        return max($fee->cents, $formula['minimo'] ?? 0);
+    }
+
+    /**
      * What was asked for with every key in its place and nothing else: what is not known is dropped and what is badly
      * written is refused. Cleaning it twice changes nothing.
      *
@@ -173,6 +218,7 @@ final class Calculator
         return [
             'modalidad' => blank($entrada['modalidad'] ?? null) ? null : self::choice($entrada['modalidad'], ['A', 'B'], 'modalidad_no_valida'),
             'precio' => self::amount($entrada['precio'] ?? null, 'precio'),
+            'origen_precio' => blank($entrada['origen_precio'] ?? null) ? self::ORIGINS[0] : self::choice($entrada['origen_precio'], self::ORIGINS, 'origen_no_valido'),
             'exclusiones' => array_map(fn (array $row): array => [
                 'concepto' => self::choice($row['concepto'] ?? null, self::EXCLUSIONS, 'exclusion_no_valida'),
                 'importe' => self::amount($row['importe'] ?? null, 'exclusion') ?? '0',
@@ -271,14 +317,9 @@ final class Calculator
         $minimum = isset($bracket['minimo']) ? Money::euros($bracket['minimo']) : null;
         $percent = isset($bracket['porcentaje']) ? (string) $bracket['porcentaje'] : null;
         $over = $percent === null ? null : $bracket['sobre'];
-        $limit = $over === 'exceso' ? $above : Money::zero();
+        $formula = ['fijo' => $fixed?->cents, 'porcentaje' => $percent, 'sobre' => $over, 'limite' => $over === 'exceso' ? $above->cents : 0, 'minimo' => $minimum?->cents];
 
-        $fee = $fixed ?? Money::zero();
-        if ($percent !== null) {
-            $fee = $fee->plus($price->minus($limit)->times(Rate::percent($percent)));
-        }
-
-        return [$number, Money::max($fee, $minimum ?? $fee), ['fijo' => $fixed?->cents, 'porcentaje' => $percent, 'sobre' => $over, 'limite' => $limit->cents, 'minimo' => $minimum?->cents]];
+        return [$number, Money::fromCents(self::applied($formula, $price->cents)), $formula];
     }
 
     /**

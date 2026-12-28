@@ -60,8 +60,9 @@ trait InTransfers
         }
     }
 
-    protected static function done(string $what): void
+    /** @param  string  $texts  the file of lang with its «hecho» */
+    protected static function done(string $what, string $texts = 'traspasos'): void
     {
-        Notification::make()->success()->title(__('traspasos.hecho.'.$what))->send();
+        Notification::make()->success()->title(__($texts.'.hecho.'.$what))->send();
     }
 }
