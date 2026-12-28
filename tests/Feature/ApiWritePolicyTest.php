@@ -28,6 +28,7 @@ use Liberu\RealEstate\PropertyManagement\Models\ManagementRecord;
 use Liberu\RealEstate\SalesProgression\Models\SalesProgression;
 use Liberu\RealEstate\Valuations\Models\Valuation;
 use Liberu\RealEstate\Viewings\Models\Viewing;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 /** Controller => [write method => permission]. PropertyApiPolicyTest exercises the property controllers. */
@@ -196,52 +197,56 @@ it('classifies every API write route', function (): void {
         ->and($protected)->toBe(apiWriteActions(API_WRITE_PERMISSIONS, API_WRITE_TEAM_RULE, API_WRITE_PROPERTIES));
 });
 
-it('applies the module policy in the active team', function (string $action, string $permission): void {
-    $route = apiWriteRoutes()[$action];
-    $method = $route->methods()[0];
+it('applies the module policy in the active team', function (string $controller): void {
+    $routes = apiWriteRoutes();
     [$team, $other] = Team::factory()->count(2)->create();
-    $uri = apiWriteUri($route, $team);
-    $bound = $uri !== '/'.$route->uri();
-    $state = apiWriteState();
+    $permissions = array_values(array_unique(array_merge(...array_values(array_map('array_values', API_WRITE_PERMISSIONS)))));
+    Permission::query()->insert(array_map(fn (string $name): array => ['name' => $name, 'guard_name' => 'web'], $permissions));
 
-    $this->json($method, $uri)->assertUnauthorized();
-
-    $otherPermissions = array_values(array_diff(array_unique(array_merge(...array_values(array_map('array_values', API_WRITE_PERMISSIONS)))), [$permission]));
-    foreach ([
-        apiWriteUser($team),
-        apiWriteUser($team, $otherPermissions),
-        apiWriteUser($team, [$permission], $other),
-    ] as $user) {
-        $this->actingAs($user, 'sanctum')->json($method, $uri)->assertForbidden();
-    }
-
-    if ($bound) {
-        // The module answers 422 when the template belongs to another team.
-        $this->actingAs(apiWriteUser($other, [$permission]), 'sanctum')->json($method, $uri)->assertStatus($action === 'DocumentWorkflowController@store' ? 422 : 404);
-    }
-
-    expect(apiWriteState())->toBe($state);
-
+    $member = apiWriteUser($team);
     $superAdmin = apiWriteUser($team);
     setPermissionsTeamId($team->getKey());
     $superAdmin->assignRole(Role::findOrCreate('super_admin', 'web'));
     setPermissionsTeamId(null);
 
-    // The body is empty, so past the policy the controller may answer 422. The offer update
-    // answers 500 to everyone: the module calls UpdateOffer without its actor argument.
-    $passed = $action === 'OfferController@update' ? [500] : [200, 201, 204, 422];
-    foreach ([apiWriteUser($team, [$permission]), $superAdmin] as $user) {
+    foreach (API_WRITE_PERMISSIONS[$controller] as $name => $permission) {
+        $action = "{$controller}@{$name}";
+        $route = $routes[$action];
+        // Undone after each action, so that every one starts from the same data.
         DB::beginTransaction();
-        expect($this->actingAs($user, 'sanctum')->json($method, $uri)->status())->toBeIn($passed);
+        $uri = apiWriteUri($route, $team);
+        $bound = $uri !== '/'.$route->uri();
+        $state = apiWriteState();
+        $status = function (?User $user) use ($route, $uri): int {
+            app('auth')->forgetGuards();
+
+            return ($user ? $this->actingAs($user, 'sanctum') : $this)->json($route->methods()[0], $uri)->status();
+        };
+
+        expect($status(null))->toBe(401, "{$action} as an anonymous client")
+            ->and($status($member))->toBe(403, "{$action} without permissions")
+            ->and($status(apiWriteUser($team, array_values(array_diff($permissions, [$permission])))))->toBe(403, "{$action} with the other permissions")
+            ->and($status(apiWriteUser($team, [$permission], $other)))->toBe(403, "{$action} with the permission in another team");
+
+        if ($bound) {
+            // The module answers 422 when the template belongs to another team.
+            expect($status(apiWriteUser($other, [$permission])))->toBe($action === 'DocumentWorkflowController@store' ? 422 : 404, "{$action} from another team");
+        }
+
+        expect(apiWriteState())->toBe($state, "{$action} changed data");
+
+        // The body is empty, so past the policy the controller may answer 422. The offer update
+        // answers 500 to everyone: the module calls UpdateOffer without its actor argument.
+        $passed = $action === 'OfferController@update' ? [500] : [200, 201, 204, 422];
+        foreach ([apiWriteUser($team, [$permission]), $superAdmin] as $user) {
+            DB::beginTransaction();
+            expect($status($user))->toBeIn($passed, "{$action} with permission");
+            DB::rollBack();
+        }
+
         DB::rollBack();
     }
-})->with(function (): iterable {
-    foreach (API_WRITE_PERMISSIONS as $controller => $methods) {
-        foreach ($methods as $method => $permission) {
-            yield "{$controller}@{$method}" => ["{$controller}@{$method}", $permission];
-        }
-    }
-});
+})->with(array_keys(API_WRITE_PERMISSIONS));
 
 it('asks for the create or the update permission depending on whether the status exists', function (): void {
     [$team, $other] = Team::factory()->count(2)->create();
