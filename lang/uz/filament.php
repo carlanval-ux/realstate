@@ -147,6 +147,7 @@ return [
             'insurance_premium' => 'Sug‘urta mukofoti',
             'insurance_expiry_date' => 'Sug‘urta amal qilish muddati tugash sanasi',
             'deal_type' => 'Bitim turi',
+            'property_type' => 'Mulk turi',
             'label' => 'Nomi',
             'key_reference' => 'Kalit raqami',
             'quantity' => 'Miqdori',
@@ -185,6 +186,7 @@ return [
         'actions' => [
             'under_offer' => 'Taklif ostida',
             'sold' => 'Sotilgan deb belgilash',
+            'withdraw' => 'Qaytarib olish',
             'favorite' => 'Sevimlilarga qo‘shish',
             'similar' => 'O‘xshash mulklar',
             'similar_found' => ':count o‘xshash mulk topildi',
@@ -349,6 +351,7 @@ return [
         'fields' => [
             'property_id' => 'Obyekt (ID)',
             'kind' => 'Turi',
+            'photo' => 'Foto',
             'path' => 'Fayl yo‘li',
             'path_help' => 'To‘liq URL yoki standart saqlash diskidagi yo‘l.',
             'title' => 'Sarlavha',
@@ -703,6 +706,7 @@ return [
             'featured_image' => 'Asosiy rasm',
             'published_at' => 'Nashr sanasi',
             'is_featured' => 'Tavsiya etilgan',
+            'created_at' => 'Yaratilgan sana',
         ],
     ],
 
