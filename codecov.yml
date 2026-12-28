@@ -1,0 +1,4 @@
+codecov:
+  notify:
+    # tests and coverage-expanded each upload one report.
+    after_n_builds: 2
