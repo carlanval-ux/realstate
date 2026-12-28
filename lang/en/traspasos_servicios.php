@@ -40,7 +40,7 @@ return [
     ],
     'sin_consentimiento' => 'No permission',
     'ayudas' => [
-        'consentimiento' => 'Needed to pass it on. Note how they told you that we may give their details to whoever handles that service.',
+        'consentimiento' => 'Needed to pass it on or mark it as taken on. Note how they told you that we may give their details to whoever handles that service.',
         'nota' => 'Seen by everybody who can open the file. Do not write financial data or anything about the other party.',
         'retirar' => 'Use it if they no longer want us to pass on their details. If it had been passed on, it goes back to “Interested”: tell whoever already has them.',
     ],
@@ -66,8 +66,9 @@ return [
     ],
     'motivos' => [
         'participante' => 'Choose somebody who takes part in this transfer.',
+        'no_participa' => 'They no longer take part in this transfer. To pass it on, first add them in “People”.',
         'repetida' => '“:cual” is already in the list. Change that one.',
-        'sin_consentimiento' => 'To pass it on you need their permission: note how and on which day they gave it.',
+        'sin_consentimiento' => 'To pass it on or mark it as taken on you need their permission: note how and on which day they gave it.',
         'consentimiento_incompleto' => 'Note how they gave permission and on which day, which cannot be later than today.',
         'retirar_aparte' => 'To remove a permission, use “Withdraw permission”.',
         'sin_motivo' => 'Explain why it is not going ahead.',

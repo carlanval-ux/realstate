@@ -40,7 +40,7 @@ return [
     ],
     'sin_consentimiento' => 'Sin permiso',
     'ayudas' => [
-        'consentimiento' => 'Hace falta para derivarla. Apunta cómo te dijo que podemos pasar sus datos a quien lleva ese servicio.',
+        'consentimiento' => 'Hace falta para derivarla o darla por contratada. Apunta cómo te dijo que podemos pasar sus datos a quien lleva ese servicio.',
         'nota' => 'La ve todo el que puede abrir la ficha. No escribas datos económicos ni de la otra parte.',
         'retirar' => 'Úsalo si ya no quiere que pasemos sus datos. Si estaba derivada, vuelve a «Le interesa»: avisa tú a quien ya los tenga.',
     ],
@@ -66,8 +66,9 @@ return [
     ],
     'motivos' => [
         'participante' => 'Elige a alguien que participe en este traspaso.',
+        'no_participa' => 'Ya no participa en este traspaso. Para derivarla, añade antes a la persona en «Participantes».',
         'repetida' => '«:cual» ya está en la lista. Cambia la que hay.',
-        'sin_consentimiento' => 'Para derivarla hace falta su permiso: apunta cómo y qué día lo dio.',
+        'sin_consentimiento' => 'Para derivarla o darla por contratada hace falta su permiso: apunta cómo y qué día lo dio.',
         'consentimiento_incompleto' => 'Apunta cómo dio su permiso y qué día, que no puede ser posterior a hoy.',
         'retirar_aparte' => 'Para quitar un permiso, usa «Retirar permiso».',
         'sin_motivo' => 'Explica por qué no sigue.',

@@ -973,7 +973,7 @@ and those of its clients who are in your contacts.
 | **Other services** | What else somebody in the transfer needs: accounting, insurance, a renovation… |
 
 **Status.** You change it yourself: **Being prepared**, **Available**, **Under negotiation**, **Closed** or **Dropped**. At the top of the list of
-**Transfers in progress** you can see only those **Available** or those that already have buyers or people interested (**With buyers**). Only recording how a deal ended, in **Deposits**, changes it for you.
+**Transfers in progress** you can see only those **Available** or those still in progress that already have buyers or people interested (**With buyers**). Only recording how a deal ended, in **Deposits**, changes it for you.
 
 **Handled by.** That person sees the file, as well as the managers. Only a manager or administration can change it, and its quotes go with it.
 
@@ -1305,8 +1305,8 @@ Whoever sells or buys a business usually needs something else: accounting, setti
 
 1. Click **Add service** and choose for whom and which one. Only those already in **People** are shown.
 2. Say **How it stands** as it moves on: **To be offered**, **Interested**, **Passed on**, **Taken on** or **Not going ahead**.
-3. Before passing it on, ask them whether we may give their details to whoever handles that service. Note how they gave permission and on which day. **Without that
-   permission it cannot be passed on.**
+3. Before passing it on or marking it as taken on, ask them whether we may give their details to whoever handles that service. Note how they gave permission and on which day. **Without that
+   permission it cannot be done.**
 
 **Nobody is notified and nothing is sent.** When you pass it on, talk to whoever handles the service.
 

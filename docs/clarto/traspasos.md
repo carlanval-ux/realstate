@@ -229,6 +229,7 @@ todo el servicio.
 * `derivada` y `ganada` exigen permiso: cómo lo dio y qué día. No sirve `Party::consent_at`, que es para mensajes comerciales y no para ceder datos.
 * El permiso solo se quita con `Leads::withdraw()`: lo derivado vuelve a `interesado` y el historial conserva cuándo se dio y se retiró. Una pantalla
   antigua no puede devolverlo (`Lead::mark()`).
+* Si la persona deja de participar o se borra su contacto, sus servicios se quedan y se pueden cerrar, pero no derivar.
 * Enviarlo a otro sistema es una decisión pendiente (apartado 15).
 
 **Indicadores** (`Indicators`). Cada uno ve lo de `TransferAccess::limit()`; el desglose por comercial pide `traspasos.ajustar` y los honorarios,
@@ -254,8 +255,8 @@ profesional, **activar las plantillas** en Documentación → Formularios.
 
 ## 14. Puesta en marcha
 
-1. Ejecutar las migraciones. Las `2027_02_25_*` (P1), `2027_02_26_*` (P2) y `2027_02_27_*` (P3) crean las tablas y dan los permisos nuevos a Responsable y
-   Administración; los que ya hubiera no se tocan.
+1. Ejecutar las migraciones. Las `2027_02_25_*` (P1) y `2027_02_26_*` (P2) crean las tablas y dan los permisos nuevos a Responsable y
+   Administración; los que ya hubiera no se tocan. La `2027_02_27_*` (P3) solo crea una tabla.
 2. Repasar en Roles que cada perfil tiene lo de la tabla del apartado 6.
 3. Cargar el archivo privado actualizado: trae las plantillas nuevas y las cambiadas, como borrador. Uno con los
    documentos de la revisión solo entra con el P2 publicado.

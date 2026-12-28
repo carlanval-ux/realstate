@@ -962,7 +962,7 @@ kişileriniz arasında bulunan müşterileriyle açılır.
 | **Diğer hizmetler** | Devirdeki birinin başka neye ihtiyacı olduğu: muhasebe, sigorta, tadilat… |
 
 **Durum.** Siz değiştirirsiniz: **Hazırlanıyor**, **Devredilebilir**, **Pazarlıkta**, **Tamamlandı** veya **Vazgeçildi**. **Devir işlemleri**
-listesinin üstünde yalnızca **Devredilebilir** olanları veya alıcısı ya da ilgileneni olanları (**Alıcısı olanlar**) görebilirsiniz. Yalnızca **Kaporalar** sekmesinde bir işlemin nasıl bittiğini kaydetmek
+listesinin üstünde yalnızca **Devredilebilir** olanları veya süren devirlerden alıcısı ya da ilgileneni olanları (**Alıcısı olanlar**) görebilirsiniz. Yalnızca **Kaporalar** sekmesinde bir işlemin nasıl bittiğini kaydetmek
 durumu sizin yerinize değiştirir.
 
 **Sorumlu** alanı. Dosyayı, sorumlu rolündekiler dışında, burada yazan kişi görür. Yalnızca sorumlu rolü veya yönetim değiştirebilir; devrin teklifleri
@@ -1281,8 +1281,8 @@ başka bir inceleme açarsınız.
 
 1. **Hizmet ekle** düğmesine basın; kimin için ve hangi hizmet olduğunu seçin. Yalnızca **Katılımcılar** bölümünde olanlar çıkar.
 2. İlerledikçe **Durumu** alanını güncelleyin: **Önerilecek**, **İlgileniyor**, **Yönlendirildi**, **Hizmeti aldı** veya **Devam etmiyor**.
-3. Yönlendirmeden önce bilgilerini o hizmeti yürüten kişiye verip veremeyeceğimizi sorun. İzni nasıl ve hangi gün verdiğini yazın. **Bu izin olmadan
-   yönlendirilemez.**
+3. Yönlendirmeden veya hizmeti aldı olarak işaretlemeden önce bilgilerini o hizmeti yürüten kişiye verip veremeyeceğimizi sorun. İzni nasıl ve hangi gün verdiğini yazın. **Bu izin olmadan
+   yapılamaz.**
 
 **Kimseye bildirim gitmez, hiçbir şey gönderilmez.** Yönlendirdiğinizde hizmeti yürüten kişiyle siz konuşun.
 

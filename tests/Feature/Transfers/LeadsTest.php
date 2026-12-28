@@ -85,6 +85,8 @@ it('passes nobody on without having agreed to it, and asks how and when', functi
 
     $lead = ($this->add)(['estado' => 'derivada', ...$this->agreed]);
     expect(($this->refusal)(fn () => Leads::save($this->transfer, $this->sales, ['consentimiento' => null, 'consentimiento_el' => null], $lead)))->toBe('retirar_aparte');
+    // The screen does not send the day once the way is emptied.
+    expect(($this->refusal)(fn () => Leads::save($this->transfer, $this->sales, ['consentimiento' => null], $lead)))->toBe('retirar_aparte');
     // What they have already taken on stays when they no longer agree, and can still be written on.
     Leads::save($this->transfer, $this->sales, ['estado' => 'ganada'], $lead);
     expect(Leads::withdraw($this->transfer, $this->sales, $lead)->estado)->toBe('ganada')
@@ -139,6 +141,16 @@ it('is only for those who take part, and for whoever carries the transfer', func
     ($this->tab)($empty)->assertActionHidden(TestAction::make('anadir')->table())->assertSee(__('traspasos_servicios.vacio_sin_participantes'));
     $this->ana->delete();
     ($this->tab)()->assertSee(__('traspasos_participantes.contacto_borrado'));
+});
+
+it('does not pass on somebody who no longer takes part, but lets it be closed', function () {
+    $lead = ($this->add)($this->agreed);
+    expect(collect($this->transfer->fresh()->historial)->pluck('datos.lead_id')->slice(-2)->values()->all())->toBe([$lead->id, $lead->id]);
+    $this->ana->delete();
+    expect(($this->refusal)(fn () => Leads::save($this->transfer, $this->sales, ['estado' => 'derivada'], $lead)))->toBe('no_participa')
+        ->and(Leads::save($this->transfer, $this->sales, ['nota' => 'Inventada'], $lead)->nota)->toBe('Inventada')
+        ->and(Leads::save($this->transfer, $this->sales, ['estado' => 'perdida', 'motivo' => 'Ya no participa'], $lead)->estado)->toBe('perdida')
+        ->and(Leads::withdraw($this->transfer, $this->sales, $lead)->consentimiento)->toBeNull();
 });
 
 it('says the same in Spanish, English and Turkish, and has words for everything', function () {

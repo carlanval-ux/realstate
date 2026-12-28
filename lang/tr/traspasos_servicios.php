@@ -40,7 +40,7 @@ return [
     ],
     'sin_consentimiento' => 'İzin yok',
     'ayudas' => [
-        'consentimiento' => 'Yönlendirmek için gerekli. Bilgilerini o hizmeti yürüten kişiye verebileceğimizi sana nasıl söylediğini yaz.',
+        'consentimiento' => 'Yönlendirmek veya hizmeti aldı olarak işaretlemek için gerekli. Bilgilerini o hizmeti yürüten kişiye verebileceğimizi sana nasıl söylediğini yaz.',
         'nota' => 'Dosyayı açabilen herkes görür. Mali bilgileri veya karşı tarafla ilgili bir şey yazma.',
         'retirar' => 'Artık bilgilerini paylaşmamızı istemiyorsa kullan. Yönlendirilmişse «İlgileniyor» durumuna döner: bilgileri alan kişiye sen haber ver.',
     ],
@@ -66,8 +66,9 @@ return [
     ],
     'motivos' => [
         'participante' => 'Bu devre katılan birini seç.',
+        'no_participa' => 'Artık bu devre katılmıyor. Yönlendirmek için önce kişiyi «Katılımcılar» sekmesine ekle.',
         'repetida' => '«:cual» zaten listede. Var olanı değiştir.',
-        'sin_consentimiento' => 'Yönlendirmek için izni gerekir: nasıl ve hangi gün verdiğini yaz.',
+        'sin_consentimiento' => 'Yönlendirmek veya hizmeti aldı olarak işaretlemek için izni gerekir: nasıl ve hangi gün verdiğini yaz.',
         'consentimiento_incompleto' => 'İzni nasıl ve hangi gün verdiğini yaz; tarih bugünden sonra olamaz.',
         'retirar_aparte' => 'Bir izni kaldırmak için «İzni geri çek» düğmesini kullan.',
         'sin_motivo' => 'Neden devam etmediğini açıkla.',

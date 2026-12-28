@@ -40,17 +40,21 @@ final class Leads
             if ($lead->consentimiento === null && $lead->isDirty('estado') && in_array($lead->estado, Lead::AGREED, true)) {
                 throw self::no('sin_consentimiento');
             }
-            if ($lead->estado !== 'perdida' && $transfer->leads()->whereKeyNot($lead->getKey() ?? 0)->where('party_id', $lead->party_id)->where('servicio', $lead->servicio)->where('estado', '!=', 'perdida')->exists()) {
+            if ($lead->estado === 'derivada' && $lead->isDirty('estado') && ! self::takesPart($transfer, $lead->party_id)) {
+                throw self::no('no_participa');
+            }
+            if ($lead->estado !== 'perdida' && $transfer->leads()->whereKeyNot($lead->getKey() ?? 0)->where('party_id', $lead->party_id)->where('servicio', $lead->servicio)->where('estado', '!=', 'perdida')->lockForUpdate()->exists()) {
                 throw self::no('repetida', ['cual' => $lead->label()]);
             }
 
             if ($lead->isDirty()) {
                 $agreed = $lead->consentimiento !== null && $lead->isDirty(['consentimiento', 'consentimiento_el']);
-                self::log($transfer, $by, $lead->exists ? 'servicio_cambiado' : 'servicio_anadido', $lead, __('traspasos_servicios.estados.'.$lead->estado));
+                $what = $lead->exists ? 'servicio_cambiado' : 'servicio_anadido';
+                $lead->save();
+                self::log($transfer, $by, $what, $lead, __('traspasos_servicios.estados.'.$lead->estado));
                 if ($agreed) {
                     self::log($transfer, $by, 'servicio_consentimiento', $lead, __('traspasos_servicios.formas.'.$lead->consentimiento).', '.$lead->consentimiento_el?->format('d/m/Y'));
                 }
-                $lead->save();
             }
 
             return $lead;
@@ -78,12 +82,17 @@ final class Leads
     private static function blank(Transfer $transfer, User $by, array $datos): Lead
     {
         $party = filter_var($datos['party_id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
-        if ($transfer->people()->where('party_id', $party)->whereHas('party')->doesntExist()) {
+        if (! self::takesPart($transfer, $party)) {
             throw self::no('participante');
         }
 
         return new Lead(['transfer_id' => $transfer->getKey(), 'party_id' => $party, 'user_id' => $by->getKey(),
             'servicio' => Transfers::value(Lead::SERVICES, $datos['servicio'] ?? null) ?? throw new TransferException('datos_no_validos')]);
+    }
+
+    private static function takesPart(Transfer $transfer, int $party): bool
+    {
+        return $transfer->people()->where('party_id', $party)->whereHas('party')->exists();
     }
 
     private static function row(Transfer $transfer, Lead $lead, ?string $mark): Lead
@@ -98,11 +107,11 @@ final class Leads
     {
         $way = Transfers::value(Lead::WAYS, $way);
         $date = $date instanceof \DateTimeInterface ? $date->format('Y-m-d') : Transfers::value('fecha', $date);
-        if (($way === null) !== ($date === null) || ($date !== null && $date > now('Europe/Madrid')->toDateString())) {
-            throw self::no('consentimiento_incompleto');
-        }
         if ($way === null && $lead->consentimiento !== null) {
             throw self::no('retirar_aparte');
+        }
+        if (($way === null) !== ($date === null) || ($date !== null && $date > now('Europe/Madrid')->toDateString())) {
+            throw self::no('consentimiento_incompleto');
         }
         $lead->forceFill(['consentimiento' => $way, 'consentimiento_el' => $date]);
     }

@@ -1326,7 +1326,7 @@ y sus clientes que estén entre tus contactos.
 | **Otros servicios** | Qué más necesita alguien del traspaso: gestoría, seguros, una reforma… |
 
 **Estado.** Lo cambias tú: **En preparación**, **Disponible**, **En negociación**, **Cerrado** o **Descartado**. En la lista de
-**Operaciones**, arriba, puedes ver solo los **Disponibles** o los que ya tienen compradores o interesados (**Con compradores**). Solo registrar cómo ha terminado una operación, en **Arras**, lo cambia por ti.
+**Operaciones**, arriba, puedes ver solo los **Disponibles** o los que siguen en marcha y ya tienen compradores o interesados (**Con compradores**). Solo registrar cómo ha terminado una operación, en **Arras**, lo cambia por ti.
 
 **Lo lleva.** Es quien ve la ficha, además de los responsables. Solo un responsable o administración puede cambiarlo, y sus presupuestos pasan con ella.
 
@@ -1654,8 +1654,8 @@ Quien vende o compra un negocio suele necesitar algo más: gestoría, constituir
 
 1. Pulsa **Añadir servicio** y elige para quién y cuál. Solo salen quienes ya están en **Participantes**.
 2. Ve diciendo **Cómo va**: **Para proponer**, **Le interesa**, **Derivada**, **Contratada** o **No sigue**.
-3. Antes de derivarla, pregúntale si podemos pasar sus datos a quien lleva ese servicio. Apunta cómo te dio el permiso y qué día. **Sin ese permiso no se puede
-   derivar.**
+3. Antes de derivarla o darla por contratada, pregúntale si podemos pasar sus datos a quien lleva ese servicio. Apunta cómo te dio el permiso y qué día. **Sin ese permiso no se puede
+   hacer.**
 
 **No se avisa a nadie ni se envía nada.** Al derivarla, habla tú con quien lleva el servicio.
 
