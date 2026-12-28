@@ -14,8 +14,12 @@ use Liberu\RealEstate\Lettings\Models\Letting;
 use Liberu\RealEstate\Listings\Models\Listing;
 use Liberu\RealEstate\Marketing\Models\MarketingCampaign;
 use Liberu\RealEstate\Matching\Models\MatchProfile;
+use Liberu\RealEstate\MediaAndDocuments\Models\DocumentEnvelope;
+use Liberu\RealEstate\MediaAndDocuments\Models\DocumentTemplate;
+use Liberu\RealEstate\MediaAndDocuments\Models\HomeReport;
 use Liberu\RealEstate\MediaAndDocuments\Models\MediaDocument;
 use Liberu\RealEstate\Offers\Models\Offer;
+use Liberu\RealEstate\Parties\Models\Contact;
 use Liberu\RealEstate\Parties\Models\Party;
 use Liberu\RealEstate\Parties\Models\PartyRelationship;
 use Liberu\RealEstate\PortalsReporting\Models\PortalReport;
@@ -36,9 +40,12 @@ const API_WRITE_PERMISSIONS = [
     'ListingController' => ['store' => 'Create:Listing', 'update' => 'Update:Listing', 'updateSection' => 'Update:Listing', 'transition' => 'Update:Listing', 'destroy' => 'Delete:Listing'],
     'MarketingCampaignController' => ['store' => 'Create:MarketingCampaign', 'update' => 'Update:MarketingCampaign', 'updateSection' => 'Update:MarketingCampaign', 'transition' => 'Update:MarketingCampaign', 'destroy' => 'Delete:MarketingCampaign'],
     'MatchProfileController' => ['store' => 'Create:MatchProfile', 'update' => 'Update:MatchProfile', 'updateSection' => 'Update:MatchProfile', 'destroy' => 'Delete:MatchProfile'],
+    'HomeReportController' => ['store' => 'Update:Property'],
+    'DocumentWorkflowController' => ['store' => 'Create:MediaDocument'],
     'MediaDocumentController' => ['store' => 'Create:MediaDocument', 'update' => 'Update:MediaDocument', 'rights' => 'Update:MediaDocument', 'reorder' => 'Update:MediaDocument', 'retention' => 'Update:MediaDocument', 'destroy' => 'Delete:MediaDocument'],
     'VirtualStagingController' => ['upload' => 'Create:MediaDocument', 'stage' => 'Update:MediaDocument'],
     'OfferController' => ['store' => 'Create:Offer', 'update' => 'Update:Offer', 'transition' => 'Update:Offer', 'proof' => 'Update:Offer', 'destroy' => 'Delete:Offer'],
+    'ContactController' => ['store' => 'Create:Party', 'update' => 'Update:Party', 'destroy' => 'Delete:Party'],
     'PartyController' => ['store' => 'Create:Party', 'update' => 'Update:Party', 'consent' => 'Update:Party', 'relationship' => 'Update:Party', 'destroyRelationship' => 'Update:Party', 'destroy' => 'Delete:Party'],
     'PortalReportController' => ['store' => 'Create:PortalReport', 'update' => 'Update:PortalReport', 'metric' => 'Update:PortalReport', 'transition' => 'Update:PortalReport', 'destroy' => 'Delete:PortalReport'],
     'SalesProgressionController' => ['store' => 'Create:SalesProgression', 'update' => 'Update:SalesProgression', 'updateSection' => 'Update:SalesProgression', 'transition' => 'Update:SalesProgression', 'destroy' => 'Delete:SalesProgression'],
@@ -94,9 +101,6 @@ const API_WRITE_PENDING = [
     'InspectionController' => ['store', 'update'],
     'MaintenanceRequestController' => ['store', 'update'],
     'WorkOrderController' => ['store', 'update', 'storeUpdate'],
-    'DocumentWorkflowController' => ['store'],
-    'HomeReportController' => ['store'],
-    'ContactController' => ['store', 'update', 'destroy'],
     'OnTheMarketSyncController' => ['store', 'update', 'destroy', 'sync'],
     'RightmoveSyncController' => ['store', 'update', 'destroy', 'sync'],
     'ZooplaSyncController' => ['store', 'update', 'destroy', 'sync'],
@@ -149,6 +153,9 @@ function apiWriteUri(ApiRoute $route, Team $team): string
             'matchProfile' => MatchProfile::query()->create([...$own, 'subject' => 'Example'])->getKey(),
             'mediaDocument' => MediaDocument::query()->create([...$own, 'kind' => 'photo', 'path' => 'example.jpg'])->getKey(),
             'offer' => Offer::query()->create([...$own, 'subject' => 'Example', 'amount' => 1000, 'status' => 'submitted'])->getKey(),
+            'contact' => Contact::query()->create(['team_id' => $own['team_id'], 'first_name' => 'Example'])->getKey(),
+            'property' => app(CreateProperty::class)->handle($own['team_id'], 1, ['address' => '1 High Street'])->getKey(),
+            'documentTemplate' => DocumentTemplate::query()->create(['team_id' => $own['team_id'], 'name' => 'Example', 'type' => 'offer', 'document_type' => 'offer', 'status' => 'published', 'content' => 'Example'])->getKey(),
             'party' => $partyId = $party()->getKey(),
             'relationship' => PartyRelationship::query()->create(['team_id' => $own['team_id'], 'party_id' => $partyId, 'related_party_id' => $party()->getKey(), 'relationship' => 'partner'])->getKey(),
             'portalReport' => PortalReport::query()->create([...$own, 'portal' => 'example', 'report_type' => 'summary', 'status' => 'draft'])->getKey(),
@@ -172,7 +179,7 @@ function apiWriteState(): string
 {
     return json_encode(array_map(fn (string $model) => $model::query()->get(), [
         Agency::class, Branch::class, Territory::class, StatusDefinition::class, Instruction::class, Letting::class, ManagementRecord::class,
-        Listing::class, MarketingCampaign::class, MatchProfile::class, MediaDocument::class, Offer::class, Party::class, PartyRelationship::class,
+        Listing::class, MarketingCampaign::class, MatchProfile::class, MediaDocument::class, HomeReport::class, DocumentEnvelope::class, Offer::class, Contact::class, Party::class, PartyRelationship::class,
         PortalReport::class, SalesProgression::class, Valuation::class, Viewing::class,
     ]));
 }
@@ -180,7 +187,7 @@ function apiWriteState(): string
 it('classifies every API write route', function (): void {
     $routes = apiWriteRoutes();
     $protected = array_keys(array_filter($routes, fn (ApiRoute $route): bool => collect($route->gatherMiddleware())
-        ->contains(fn ($middleware): bool => is_string($middleware) && str_starts_with($middleware, 'can:team-policy,'))));
+        ->contains(fn ($middleware): bool => is_string($middleware) && str_starts_with($middleware, 'can:'))));
     sort($protected);
     $actions = array_keys($routes);
     sort($actions);
@@ -209,7 +216,8 @@ it('applies the module policy in the active team', function (string $action, str
     }
 
     if ($bound) {
-        $this->actingAs(apiWriteUser($other, [$permission]), 'sanctum')->json($method, $uri)->assertNotFound();
+        // The module answers 422 when the template belongs to another team.
+        $this->actingAs(apiWriteUser($other, [$permission]), 'sanctum')->json($method, $uri)->assertStatus($action === 'DocumentWorkflowController@store' ? 422 : 404);
     }
 
     expect(apiWriteState())->toBe($state);
@@ -234,6 +242,30 @@ it('applies the module policy in the active team', function (string $action, str
         }
     }
 });
+
+it('asks for the create or the update permission depending on whether the status exists', function (): void {
+    [$team, $other] = Team::factory()->count(2)->create();
+    $creator = apiWriteUser($team, ['Create:StatusDefinition']);
+    $editor = apiWriteUser($team, ['Update:StatusDefinition']);
+    $define = fn (User $user, string $label) => $this->actingAs($user, 'sanctum')
+        ->postJson('/api/v1/real-estate/core/statuses', ['entity' => 'property', 'key' => 'reserved', 'label' => $label]);
+    StatusDefinition::query()->create(['team_id' => $other->getKey(), 'entity' => 'property', 'key' => 'reserved', 'label' => 'Other']);
+
+    $define($editor, 'New')->assertForbidden();
+    $define($creator, 'New')->assertSuccessful();
+    $define($creator, 'Changed')->assertForbidden();
+    $define($editor, 'Changed')->assertSuccessful();
+
+    expect(StatusDefinition::query()->orderBy('team_id')->pluck('label')->all())->toBe(['Changed', 'Other']);
+});
+
+it('answers 404 to an unknown status in a transition', function (string $controller): void {
+    $route = apiWriteRoutes()[$controller.'@transition'];
+    $team = Team::factory()->create();
+    $uri = preg_replace('#[^/]+$#', 'unknown', apiWriteUri($route, $team));
+
+    $this->actingAs(apiWriteUser($team, [API_WRITE_PERMISSIONS[$controller]['transition']]), 'sanctum')->postJson($uri)->assertNotFound();
+})->with(['MarketingCampaignController', 'PortalReportController', 'SalesProgressionController']);
 
 it('keeps letting and management records within the team', function (string $action): void {
     $route = apiWriteRoutes()[$action];

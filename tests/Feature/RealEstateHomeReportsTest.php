@@ -70,7 +70,7 @@ it('uploads and replaces a home-report PDF', function (): void {
 });
 
 it('serves team-scoped home reports through the API', function (): void {
-    $user = User::factory()->create(['current_team_id' => 10]);
+    $user = grantTeamPermissions(User::factory()->create(['current_team_id' => 10]), ['Update:Property'], 10);
     $property = app(CreateProperty::class)->handle(10, $user->getKey(), ['address' => '1 High Street']);
 
     $this->actingAs($user, 'sanctum')

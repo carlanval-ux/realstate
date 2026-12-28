@@ -27,11 +27,14 @@ use Liberu\RealEstate\MarketingApi\Http\Controllers\MarketingCampaignController;
 use Liberu\RealEstate\Matching\Models\MatchProfile;
 use Liberu\RealEstate\MatchingApi\Http\Controllers\MatchProfileController;
 use Liberu\RealEstate\MediaAndDocuments\Models\MediaDocument;
+use Liberu\RealEstate\MediaAndDocumentsApi\Http\Controllers\DocumentWorkflowController;
+use Liberu\RealEstate\MediaAndDocumentsApi\Http\Controllers\HomeReportController;
 use Liberu\RealEstate\MediaAndDocumentsApi\Http\Controllers\MediaDocumentController;
 use Liberu\RealEstate\MediaAndDocumentsApi\Http\Controllers\VirtualStagingController;
 use Liberu\RealEstate\Offers\Models\Offer;
 use Liberu\RealEstate\OffersApi\Http\Controllers\OfferController;
 use Liberu\RealEstate\Parties\Models\Party;
+use Liberu\RealEstate\PartiesApi\Http\Controllers\ContactController;
 use Liberu\RealEstate\PartiesApi\Http\Controllers\PartyController;
 use Liberu\RealEstate\PortalsReporting\Models\PortalReport;
 use Liberu\RealEstate\PortalsReportingApi\Http\Controllers\PortalReportController;
@@ -74,16 +77,19 @@ class PropertyAuthorizationServiceProvider extends ServiceProvider
         AgencyController::class => [Agency::class, 'agency'],
         BranchController::class => [Branch::class, 'branch'],
         TerritoryController::class => [Territory::class, 'territory'],
-        CoreConfigurationController::class => [StatusDefinition::class, '', ['status' => 'create', 'terminology' => null, 'audit' => null]],
         InstructionController::class => [Instruction::class, 'instruction'],
         LettingController::class => [Letting::class, 'letting', ['store' => null]],
         ManagementRecordController::class => [ManagementRecord::class, 'record', ['store' => null]],
         ListingController::class => [Listing::class, 'listing'],
         MarketingCampaignController::class => [MarketingCampaign::class, 'marketingCampaign'],
         MatchProfileController::class => [MatchProfile::class, 'matchProfile', ['calculateScore' => null, 'recommendProperties' => null]],
+        HomeReportController::class => [Property::class, 'property', ['store' => 'update']],
+        DocumentWorkflowController::class => [MediaDocument::class, '', ['sign' => null]],
         MediaDocumentController::class => [MediaDocument::class, 'mediaDocument', ['brochure' => null]],
         VirtualStagingController::class => [MediaDocument::class, 'mediaDocument', ['upload' => 'create']],
         OfferController::class => [Offer::class, 'offer'],
+        // Contacts use the party permissions.
+        ContactController::class => [Party::class, 'contact', ['update' => 'Update:Party', 'destroy' => 'Delete:Party']],
         PartyController::class => [Party::class, 'party'],
         PortalReportController::class => [PortalReport::class, 'portalReport'],
         SalesProgressionController::class => [SalesProgression::class, 'salesProgression'],
@@ -95,6 +101,7 @@ class PropertyAuthorizationServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::define('team-policy', $this->allowsInCurrentTeam(...));
+        Gate::define('define-status', $this->allowsDefiningStatus(...));
         Livewire::listen('call', $this->authorizePropertyAction(...));
 
         $this->app->booted($this->addPolicyMiddlewareToApiRoutes(...));
@@ -126,6 +133,16 @@ class PropertyAuthorizationServiceProvider extends ServiceProvider
         }
     }
 
+    /** The same request creates a status or updates the one with that entity and key. */
+    private function allowsDefiningStatus(User $user): Response|bool
+    {
+        $status = StatusDefinition::query()
+            ->where(['team_id' => $user->current_team_id, 'entity' => request()->input('entity'), 'key' => request()->input('key')])
+            ->first();
+
+        return $this->allowsInCurrentTeam($user, $status ? 'update' : 'create', $status ?? StatusDefinition::class);
+    }
+
     /** route:cache runs this callback too and stores the result. */
     private function addPolicyMiddlewareToApiRoutes(): void
     {
@@ -152,6 +169,8 @@ class PropertyAuthorizationServiceProvider extends ServiceProvider
                 $route->middleware("can:team-policy,'{$ability}',{$target}");
             }
         }
+
+        Route::getRoutes()->getByAction(CoreConfigurationController::class.'@status')?->middleware('can:define-status');
     }
 
     /**
