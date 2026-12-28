@@ -841,25 +841,39 @@ campaign, first message and person, to see what works best. Test contacts do not
 ## Business transfers
 <!-- módulo: traspasos -->
 
-Here you work out our fees for the transfer of a business, decide who pays them and prepare the quote and the engagement letters. No sums
-by hand and no separate documents. It is in **Sales and lettings → Business transfers**.
+Here you handle the transfer of a business from start to finish: its file, who takes part, which documents are missing, the price, our fees,
+the signatures and the deposit. It is in **Sales and lettings → Business transfers**, with three screens at the top:
+
+* **Quotes**: the fee calculator and the quotes.
+* **Transfers in progress**: the file of each business.
+* **Fee schedules**: only managers and administration see it.
 
 **The fee schedule is internal.** It is confidential: do not show it, send it or copy it into a message. Clients only receive the price
 and the terms of their own deal.
 
-**Electronic signature from here is not available yet.** Download the PDF, collect the signature yourself and then record the acceptance.
-Do not use the panel's sending for signature with these documents: it does not fill in the data of the transfer.
-
 If you read «It cannot be calculated yet», there is no fee schedule in force. Tell your administrators.
+
+### The course of a transfer, step by step
+
+1. Create the file in **Transfers in progress** and note the **Initial price from the client**.
+2. Add the people in **People**.
+3. Prepare the list in **Documents** and upload what arrives.
+4. In the **Quotes** tab, click **Calculate fees**, save and click **Generate quote**.
+5. Collect the signatures. Once everything is signed, the quote becomes **Accepted**.
+6. Note the **Recommended price** when you have the valuation, and recalculate the fees if the file offers it.
+7. If a deposit is collected, a manager records it in **Deposits**.
+8. At closing, note the **Final price**, recalculate if needed and set the status to **Closed**.
+
+Do you only want to give an idea of the fees? You do not need a file: use the calculator. You can create the file later.
 
 ### Estimating a transfer in 30 seconds
 
-1. Click **Calculate fees**.
+1. In **Quotes**, click **Calculate fees**.
 2. Choose the **Service**.
 3. Enter the **Price of the transfer** the Spanish way: a point for thousands and a comma for decimals.
-4. Say **Who pays our fees?**
+4. In **Which price is it?**, leave **Initial, from the client** if it is the one they ask for.
 
-The **Summary** shows at once the fees, the taxable base, the VAT, the total and what each side pays. On a phone it is at the bottom:
+The **Summary** shows at once the fees, the taxable base, the VAT, the total, the sale price and who pays. On a phone it is at the bottom:
 **See details** opens it.
 
 You do not need any client's details. Nothing is kept until you click **Save simulation**.
@@ -890,17 +904,17 @@ service, who orders the review or the people, you will have to check it again.
 
 ### Who pays the fees of the transfer
 
-There is one single price. **Sharing it never changes it**: it only says which part each one pays.
+One single side always pays. The fees are not shared.
 
-* **All by the seller**, **All by the buyer** or **Half each**: nothing else to write.
-* **By percentage** or **By amount**: you enter the share of each payer, up to ten. **Add payer** adds another one, and you say whether they
-  are a seller or a buyer. Amounts are before VAT.
+| Service | Who pays |
+|---|---|
+| **Full marketing and sale** | The seller, all of it. There is nothing to choose |
+| **Handling with a buyer already found** | Whoever orders it: **All by the seller** or **All by the buyer** |
+| **Independent review** | Whoever orders it |
 
-The screen says how much is missing or how much you are over. It has to read «The shares add up».
-
-**No buyer yet?** Leave it at **All by the seller**. When one turns up, use **Change who pays**.
-
-The independent review is not shared.
+**Old shared quotes.** Those whose fees were already shared stay as they were, and only they show **Change who pays**. If you duplicate one, the
+copy comes out with a single payer: check who it is. The seller engagement letter is only generated if the seller pays for the whole
+service. If not, click **Revise** and prepare a version in which they pay all of it.
 
 ### Supplements, adjustments and discounts
 
@@ -910,6 +924,9 @@ They are in **Supplements and adjustments**. All of it is optional.
 * **Items left out**: a deposit, property or stock paid for separately. They are taken off the price before calculating.
 * **Manual adjustments**: an increase or a discount, with its reason. The reason is internal and does not appear in the documents.
 * **VAT**: leave it at **The one in the fee schedule**, unless your administrators tell you otherwise.
+
+**Careful:** a supplement or an adjustment turns the fees into a **closed price**. Once the quote is generated, they no longer change with the
+price of the transfer.
 
 **Complexity** is a list so that nothing is forgotten before giving a price. It does not change the amount. Its **Internal notes** do not
 appear in any document.
@@ -933,6 +950,85 @@ another business or another person, you have to ask again. Whoever may authorise
 
 Simulations are not deleted. The ones you do not use are not in the way: filter the list by **Status**.
 
+### The file of a transfer
+
+**Creating it.** In **Transfers in progress**, click **New transfer**. The **Name of the business** is enough. You complete the rest later.
+
+**From a quote.** If you already had one, open it and click **More actions → Create the transfer file**. The file starts with its data, its price
+and those of its clients who are in your contacts.
+
+| Tab | What is there |
+|---|---|
+| **File** | The business, the prices, the premises and the notes |
+| **People** | Seller, buyer, those interested and whoever represents or advises them |
+| **Documents** | What has to be requested, what has arrived and what is validated |
+| **Signatures** | What was sent to be signed, what is signed and the papers signed by hand |
+| **Quotes** | Those of this transfer |
+| **Deposits** | The deposit collected, the exclusivity and the fixed fee |
+
+**Status.** You change it yourself: **Being prepared**, **Available**, **Under negotiation**, **Closed** or **Dropped**. To see the businesses on
+offer, filter the list of **Transfers in progress** by **Available**. Only recording how a deal ended, in **Deposits**, changes it for you.
+
+**Handled by.** That person sees the file, as well as the managers. Only a manager or administration can change it, and its quotes go with it.
+
+**Financial information** and **Staff information.** Only managers and administration see them. Each figure says whether it is **Declared**,
+**Documented** or **Verified**. Do not write any of this in **Internal notes**: everybody who opens the file reads them.
+
+**Quotes of the transfer.** **Calculate fees** opens the calculator with the price, the business and the clients already filled in.
+**Link an existing one** brings one that did not belong to any transfer yet, with all its versions.
+
+If you read that somebody has changed the file while you had it open, reload the page. Files are not deleted: leave them as **Dropped**.
+**History** says who did each thing and when.
+
+### People in a transfer
+
+1. In **People**, click **Add participant**.
+2. Look for the person by name or email. If they are not there, click **Create contact**; if you do not see that button, ask your administrators.
+3. Choose **Takes part as**: **Seller**, **Buyer**, **Interested in buying**, **Representative**, **Owner of the premises**, **Adviser** or
+   **Other professional**.
+4. If they act for another participant, say so in **Represents**.
+
+**Whoever signs for somebody else** has to take part as **Representative** with **Represents** filled in. That is how they appear in the documents.
+
+**Their details are those of the contact.** Phone, email, tax number and address are corrected in their contact record, not here.
+
+**Remove** takes them out of the transfer, but they stay in your contacts. If they represented somebody, or somebody represented them, you are
+told first. You cannot remove a person who already has a document in their name in **Signatures**.
+
+### Documents of a transfer
+
+**Preparing and requesting:**
+
+1. Click **Prepare list**. It adds in one go the documents usually requested from the seller. Clicking it again duplicates nothing.
+2. Is one missing? **Add document**: what it is, its category and who provides it.
+3. Ask the client for the documents. To give them the list in writing, download the **Request for documents** in the **Signatures** tab: it lists what is
+   missing.
+4. Note that you have asked with **Mark as requested**. It only keeps the date: **it sends nothing to the client**.
+
+**Uploading what arrives.** Click **Upload files** in its row. The document becomes **Received**. If it expires, fill in **Expires on**. If you
+upload something to one already validated, it has to be reviewed again.
+
+**Reviewing.** Managers and administration do it, from the menu of each row:
+
+| Button | When |
+|---|---|
+| **Start review** | Somebody takes it on: it becomes **Under review** |
+| **Validate** | It is right. Check until which day it is valid |
+| **Mark as incomplete** | Something is missing. Write what, and whoever handles the transfer will see it |
+| **Not applicable** | This business does not need it. **Needed again** undoes it |
+
+Once its date has passed, the document shows by itself as **Expired**. At the top you always see how many are missing in each category.
+
+**Restricted documents.** Only managers and administration see accounts, taxes, ownership and staff. If you do not have that permission but the
+client gives you the papers, click **Upload restricted documents**, choose which document it is and upload it. They are kept, but afterwards you
+cannot open them or see how they are going.
+
+**A file uploaded by mistake.** A manager removes it: menu of the row → **Remove a file**, choose which one, write the reason and
+**Delete permanently**. It cannot be recovered. If it was the only one, the document is missing again. Do not put personal data in the reason.
+
+These files are only here: they do not appear in the contact or in the property record. If you cannot upload anything, the documents module is
+switched off: tell your administrators.
+
 ### Generating the quote of a transfer
 
 Open **Business and clients**. The **Name of the business** and the name of each person who pays are required. **Contact** brings their
@@ -940,13 +1036,13 @@ details from your list, so you do not type them again.
 
 Fill in the rest of the business details as well: they cannot be changed afterwards.
 
-**Be careful with «What is transferred» and «Special conditions».** They appear in the engagement letters **of both sides**. Do not write
+**Be careful with «What is transferred» and «Special conditions».** They appear in the engagement letter, which the client reads. Do not write
 there anything one side should not know about the other. That is what the **Internal notes** are for.
 
 Click **Generate quote**. From then on:
 
-* **It is frozen**: the service, the price, the shares, the scope of the review, the business details and who pays. It does not change even
-  if the fee schedule does.
+* **It is frozen**: the service, the price, who pays, the scope of the review and the business details. It does not change even if the fee
+  schedule does.
 * **It can be completed**: each client's tax number, address, email, phone and representative, with **Complete details**.
 * **It has a last day**: you see it at the top, in «Valid until…».
 
@@ -959,63 +1055,196 @@ If the panel says the fee schedule has changed, click **Save simulation**, look 
 Once the quote is generated, each payer has their documents at the top, in **Documents and acceptance of each payer**. Click one to
 download it as a PDF.
 
-| Document | For whom |
-|---|---|
-| **Quote** | Everybody who pays something |
-| **Seller engagement letter** or **Buyer engagement letter** | Whoever pays fees of the transfer, according to their side |
-| **Fee sharing annex** | Those who pay for the transfer, if they are two or more |
-| **Independent review annex** | Only whoever orders it |
-| **Change of financial terms** | Whoever pays, if this quote changes an earlier one |
+| Document | For whom | Is it signed? |
+|---|---|---|
+| **Quote** | Whoever pays | No |
+| **Seller engagement letter** or **Buyer engagement letter** | Whoever pays for the service, according to their side | Yes |
+| **Independent review annex** | Only whoever orders it | Yes |
+| **Change of financial terms** | Whoever pays, if this quote changes an earlier one | Yes |
+| **Fee sharing annex** | Only in old shared quotes | Yes |
 
 **If it does not download**, the panel says what is missing. The quote only needs the name. The others also need the tax number and the
 address: click **Complete details**. If the template is missing, tell your administrators.
 
 **What each client does not see.** Neither the review the other side orders, nor their personal details, nor adjustments, discounts or
-notes. The fee sharing annex does show the name of each payer and what they pay. With **Full marketing and sale**, the engagement letter may
-explain how their fees are worked out from the final price; never the rest of the fee schedule.
+notes. With **Full marketing and sale**, the engagement letter may explain how their fees are worked out from the price of the transfer, and it
+states the fixed fee; never the rest of the fee schedule.
 
 **«BORRADOR · PENDIENTE DE REVISIÓN PROFESIONAL»** means «draft, pending professional review». The template is not active yet. Use the document
-to check it, but **do not give it to be signed**. When your administrators activate the template, download it again and the notice will be gone.
+to check it, but **do not give it to be signed**: the panel will not let you send it either. When your administrators activate the template,
+download it again and the notice will be gone.
 
-**Keep the PDF you hand over.** Each download is made again with the template of that day. And when a quote is rejected or replaced, its
-documents can no longer be downloaded.
+**Keep the PDF you hand over.** Each download is made again with the template of that day. When a quote is rejected or replaced, its
+documents can no longer be downloaded. Those already signed can: they are in the **Signatures** tab of the file.
 
 The documents are always in Spanish.
+
+### Sending the documents of the quote to be signed
+
+Managers and administration do it. Whoever handles the transfer sees how each signature is going and downloads what is signed.
+
+1. Open the generated quote. Under each payer are the documents they have to sign.
+2. Check with **Complete details** that they have an email, a mobile, a tax number and an address.
+3. Click **Send to be signed** on each document.
+4. Click **Send them the link** and choose WhatsApp or email. Until you do, the client does not receive your message.
+5. When they open it, the client gets a code by SMS and signs. Then CLARTO signs.
+
+| Status | What it means |
+|---|---|
+| **Not signed** | It has not been sent yet |
+| **Sent to be signed** | A signature is still missing |
+| **Signed** | Everybody has signed |
+| **Declined to sign** | The client has refused. The quote stays the same: talk to them |
+| **Expired unsigned** | The time to sign has passed |
+| **Send cancelled** | Somebody clicked **Cancel the send** and the link no longer works |
+
+**If they sign by hand**, click **Signed on paper**, upload the scan and enter the day it was signed. If it had been sent, the link stops working.
+
+**The acceptance is recorded by itself** when the client has signed **all** their documents, by hand or through the link, and the quote was still
+valid that day. Whoever handles the transfer gets a notice in the bell each time a document is signed, declined, expires or is cancelled.
+
+**If you replace or reject a quote, what was sent of it is cancelled by itself** and the link stops working. If one could not be cancelled, the
+quote itself tells you and lets you do it with **Cancel the send**.
+
+**What is signed** is downloaded right there or in the **Signatures** tab: **Signed document**, **Signature evidence** or **Copy signed on paper**.
+
+Do not use the panel's general sending for signature with these documents: it does not fill in the data of the transfer.
+
+### Confidentiality, request for documents and handover record
+
+They do not depend on a quote but on each participant. They are in the **Signatures** tab of the file.
+
+| Document | For whom | Is it signed? |
+|---|---|---|
+| **Confidentiality agreement** | Everybody except the seller. It does not say which business it is | On paper |
+| **Request for documents** | Seller and buyer | No |
+| **Handover record** | Seller and buyer | On paper |
+
+1. Click **Download to sign on paper** and choose the person and the document.
+2. Print it and fill in the blanks by hand.
+3. Collect the signature.
+4. A manager clicks **File one signed on paper**, uploads the scan and enters the day.
+
+If the tax number or the address is missing, complete it in the contact record. If you do not see the restricted documents, the request lists all
+the usual restricted ones, whether they have been handed in or not.
 
 ### Accepting, rejecting or changing a quote
 
 | What happens | What you do |
 |---|---|
-| A client says yes | **Record acceptance**, in their row. Write how they accepted |
+| A client signs all their documents | Nothing: the acceptance is recorded by itself |
+| A client says yes in another way | **Record acceptance**, in their row. Write how they accepted |
 | The client says no | **More actions** → **Mark as rejected**, with the reason |
-| The service, the price or a business detail changes | **More actions** → **Revise** |
-| Only who pays changes | **More actions** → **Change who pays** |
+| The price of the transfer changes | Note it in the file and see the next section |
+| The service or a business detail changes | **More actions** → **Revise** |
 | It has expired | **More actions** → **Revise** |
 
-**Accepting.** Each payer accepts separately. The quote becomes **Accepted** when everybody who pays has accepted. If somebody has not, the
-price does not go down and their part does not pass to the others.
+**Accepting.** The quote becomes **Accepted** when everybody who pays something has accepted. If one pays for the service and another for the
+review, both have to accept.
 
 **Revise** opens a new simulation with the same data. Change it and generate it:
 
 * If the earlier one was only generated, it becomes **Replaced** when you generate the new one.
 * If it was accepted, it still counts until everybody accepts the new one, which is calculated with the same fee schedule.
 
-**Change who pays** generates another quote straight away for the same total, and each payer has to accept it. If there is an independent
-review and the change brings in somebody new or changes who pays for it, use **Revise**.
-
-**Expired.** It can no longer be accepted or shared in another way. Its documents can still be downloaded, but do not hand them over. An
+**Expired.** It can no longer be accepted by hand or sent to be signed. Its documents can still be downloaded, but do not hand them over. An
 accepted quote does not expire. In the filter of the list, expired ones are under **Quote generated**.
 
 **History**, under **More actions**, says who did each thing and when.
 
+### From the initial to the final price: recalculating the fees
+
+The fees are worked out on the price of the transfer, and that price changes along the way:
+
+| Price in the file | Where it comes from | Fees |
+|---|---|---|
+| **Initial price from the client** | What they ask for | An estimate |
+| **Recommended price** | Our valuation | An estimate, adjusted to that price when the client accepts the new version |
+| **Price under negotiation (for information only)** | What is being discussed | It does not change them |
+| **Final price** | The one at closing | Closed |
+
+**Saving a price in the file does not change any quote.** To change the fees:
+
+1. Enter the recommended or the final price and save the file.
+2. If it differs from the one in the quote, the comparison appears at the top: **Now**, **Recalculated** and **Difference**, before VAT and with VAT.
+3. Click **Recalculate with the recommended price** or **Recalculate with the final price**, and confirm with **Recalculate**.
+4. The new version opens. Check it, click **Generate quote** and collect the signatures again.
+
+If the quote was still a simulation, no other one is made: the price is changed in it. If it was already accepted, it still counts until the
+client accepts the new version.
+
+**When you cannot recalculate from the file:**
+
+* **There is already a version with that price.** Open it and carry on with it.
+* **It is a closed price**: it has supplements or adjustments, or it is a **Handling with a buyer already found**. Those fees do not change with the
+  price. If the scope of the work changes, use **Revise**.
+* **The engagement already ended with the fixed fee.** If the deal is taken up again, make a new quote.
+* **The new price falls in a bracket of the fee schedule other than the one contracted.** You will see two figures: with the calculation contracted and with that of the new
+  bracket. The legal criterion on which one applies is still pending. Do not give either to the client or use **Revise** on your own: ask your
+  administrators first.
+
+**Sale price.** It is the price of the transfer plus our fees for the service, before VAT. That is why it says «VAT on the fees not included» beside
+it: tell the client so. It is shown in the **Summary** and at the top of the file, only with **Full marketing and sale**. It does not include the
+independent review and is never used to work out the fees.
+
+### Deposit, exclusivity and fixed fee
+
+The **Deposits** tab records what has already happened. **It does not charge, pay or invoice anything.** Managers and administration record it;
+whoever handles the transfer sees it.
+
+You need an accepted **Full marketing and sale** quote linked to the file.
+
+**When the deposit is collected:**
+
+1. Click **Record a deposit collected**.
+2. Check the amount. It shows the total fees of the service with VAT: you can enter less, never more. The independent review is charged separately.
+3. Enter the **Day it was collected** and click **Record**.
+
+**If the deal does not go ahead**, click **Record how it ended** and choose what happened:
+
+| What happened | What is done | The transfer becomes |
+|---|---|---|
+| **It falls through and goes back on offer** | Everything collected is given back | **Available** |
+| **It falls through and the seller does not want to offer it again** | The fixed fee is owed | **Dropped** |
+| **The seller has transferred it on their own** | The fixed fee is owed | **Closed** |
+| **The seller has broken the exclusivity** | The fixed fee is owed | **Dropped** |
+| **The seller ends the engagement early** | The fixed fee is owed | **Dropped** |
+
+The first two need a deposit collected. The other three can be recorded without one, but only if it happened during the exclusivity. At the top you
+see its last day: it counts from the day the engagement letter was signed or, if no signature is recorded, from the day the quote was accepted. A
+new version of the fees does not extend it.
+
+**The fixed fee** is the part of the fees that does not depend on the price. It comes from the accepted quote: you do not enter it. If more was
+collected than the fixed fee with its VAT, the rest is given back. If less, it is left to be collected. It is not charged twice or added to the full fees.
+
+Before recording you see what was collected, what is kept and what is given back or missing. Check it: it cannot be changed afterwards. The tax
+advisers confirm the VAT on what is kept.
+
+**When the money moves**, click **Mark as given back** or **Mark as collected** and enter the day.
+
+**Made a mistake?** **Annul record**, with the reason. All of it is annulled and stays in the list as **Annulled**; the transfer goes back to the status
+it had. Then record what is right.
+
+**If the fees change after collecting**, the tab shows you the difference. What was collected is not touched.
+
 ### Business transfers: what each role sees and does
 
-| Role | What they can do |
-|---|---|
-| Sales | Calculate, generate quotes, download documents and record acceptances. They only see their own, without fee schedules or formulas |
-| Manager | The same with those of the whole company. They read the fee schedules, make adjustments and discounts, and answer approvals |
-| Analyst | Does not enter Business transfers |
-| Administration | Everything: they also change and approve the fee schedules, load the private file and activate the templates |
+| What | Sales | Manager | Administration |
+|---|---|---|---|
+| Files, people and quotes | Their own | All | All |
+| Calculate, generate, recalculate and record acceptances | Yes | Yes | Yes |
+| Adjustments, discounts and answering approvals | They ask for them | Yes | Yes |
+| Change who handles a transfer | No | Yes | Yes |
+| Prepare the list, request and upload documents | Yes | Yes | Yes |
+| Review, validate and remove documents | No | Yes | Yes |
+| Financial, staff and restricted documents | Only upload documents | Yes | Yes |
+| Send to be signed, cancel and file what is signed on paper | No | Yes | Yes |
+| Download the signed documents | Their own | Yes | Yes |
+| Record deposits | View only | Yes | Yes |
+| See the fee schedules and the formula | No | Yes | Yes |
+| Change and approve fee schedules, activate templates | No | No | Yes |
+
+Analysts do not enter Business transfers. Administration can change these permissions in **Roles**.
 
 ### Fee schedules and templates of transfers (administrators)
 
@@ -1035,17 +1264,26 @@ In the notices, modality A is full marketing and sale; B, handling with a buyer 
 used is the one with the latest date that has already come; if two share it, the newest version. That is also how you put a mistake
 right. Quotes already generated do not change.
 
-**Activating the templates.** They are in **Documents → Forms**, with a key that starts with `traspaso-`.
+**Activating the templates.** They are in **Documents → Forms**, with a key that starts with `traspaso-`. **They are only activated after the
+professional review**, one by one, including those for confidentiality, the request for documents and the handover record.
 
-1. Have a professional review them. Until then, the documents carry the draft notice.
+1. Have a professional review them. Until then, the documents carry the draft notice and can be neither sent to be signed nor filed as signed.
 2. Open each one, set **Status** to **Active** and save.
 3. If several versions are active, the highest one is used. Set the old ones to **Withdrawn**.
 
 If you change the text in Word, do not touch what is between double braces or put bold in the middle of a field: the document would not come out.
+The signature marks are there too.
+
+**The electronic signature.** It uses the same connection as the rest of the panel. If sending says «Electronic signature is in test mode», nothing has
+really been sent: check it in **Settings → Service providers**.
+
+**Deposits are only a record.** Recording a collection, marking something as given back or collected and annulling do not move money or make
+invoices. Collecting, giving back and invoicing follow the usual route, and the tax advisers confirm the VAT on what is kept.
 
 **Keep the private file safe.** It holds all the fees. Do not upload it to any website or send it in a message.
 
-**If you switch the module off**, the screen disappears for everybody. The quotes are kept and come back when you switch it on.
+**If you switch the module off**, the screens disappear for everybody. The files, the quotes and the signatures are kept and come back when you
+switch it on.
 
 ## Client communications
 

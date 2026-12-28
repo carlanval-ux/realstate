@@ -12,6 +12,7 @@ use App\Signing\SignatureRequest;
 use App\Signing\SignatureSigner;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
+use App\Transfers\Documents as TransferDocuments;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use App\Filament\Pages\SendForSignature;
@@ -125,7 +126,8 @@ final class ViewSignatureRequest extends ViewRecord
                     $this->redirect(SignatureRequestResource::getUrl('view', ['record' => $request]));
                 }),
             Action::make('again')->label(__('Correct and send again'))->icon('heroicon-m-document-duplicate')->color('gray')
-                ->visible(fn (): bool => $request->status !== 'completada' && filled($request->provider_submission_id) && SendForSignature::canAccess())
+                // Those of «Traspasos» are sent again from their quote.
+                ->visible(fn (): bool => $request->status !== 'completada' && filled($request->provider_submission_id) && SendForSignature::canAccess() && ! str_starts_with((string) $request->template_key, TransferDocuments::PREFIX))
                 ->requiresConfirmation()->modalDescription(fn (): string => $request->isFinal()
                     ? __('A new send opens with the same data, to correct it; you must preview it before sending.')
                     : __('This send is cancelled now (its links stop working) and a new one opens with the same data, to correct it; you must preview it before sending.'))

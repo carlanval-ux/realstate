@@ -835,25 +835,39 @@ mesaja ve kişiye göre karşılaştırır. Deneme kişileri sayılmaz.
 ## İşletme devirleri
 <!-- módulo: traspasos -->
 
-Burada bir işletmenin devri için ücretimizi hesaplar, kimin ödeyeceğine karar verir, teklifi ve görevlendirme formlarını hazırlarsınız. Elle
-hesap yok, ayrı belge yok. Yeri: **Satış ve kiralama → İşletme devirleri**.
+Burada bir işletmenin devrini baştan sona yürütürsünüz: dosyası, kimlerin katıldığı, hangi belgelerin eksik olduğu, fiyat, ücretimiz, imzalar ve
+kapora. Yeri: **Satış ve kiralama → İşletme devirleri**. Üstte üç ekran vardır:
+
+* **Teklifler**: ücret hesaplayıcı ve teklifler.
+* **Devir işlemleri**: her işletmenin dosyası.
+* **Tarifeler**: yalnızca sorumlular ve yönetim görür.
 
 **Tarife dahilidir.** Gizli bilgidir: göstermeyin, göndermeyin, bir mesaja kopyalamayın. Müşteri yalnızca kendi işleminin fiyatını ve
 koşullarını alır.
 
-**Buradan elektronik imza henüz yok.** PDF'yi indirin, imzayı kendiniz alın ve sonra kabulü kaydedin. Bu belgeler için panelin imzaya gönderme
-ekranını kullanmayın: devrin bilgilerini doldurmaz.
-
 «Henüz hesaplanamıyor» yazısını görürseniz yürürlükte tarife yoktur. Yönetime haber verin.
+
+### Bir devrin yolu, adım adım
+
+1. **Devir işlemleri** ekranında dosyayı oluşturun ve **Müşterinin ilk fiyatı** alanını doldurun.
+2. Kişileri **Katılımcılar** sekmesine ekleyin.
+3. **Belgeler** sekmesinde listeyi hazırlayın ve gelenleri yükleyin.
+4. **Teklifler** sekmesinde **Ücreti hesapla** düğmesine basın, kaydedin ve **Teklif oluştur** düğmesine basın.
+5. İmzaları toplayın. Her şey imzalanınca teklif **Kabul edildi** olur.
+6. Değerleme hazır olunca **Önerilen fiyat** alanını doldurun; dosya önerirse ücreti yeniden hesaplayın.
+7. Kapora alınırsa bir sorumlu bunu **Kaporalar** sekmesine kaydeder.
+8. Kapanışta **Kesin fiyat** alanını doldurun, gerekirse yeniden hesaplayın ve durumu **Tamamlandı** yapın.
+
+Yalnızca yaklaşık bir ücret mi söylemek istiyorsunuz? Dosya gerekmez: hesaplayıcıyı kullanın. Dosyayı sonra oluşturabilirsiniz.
 
 ### 30 saniyede devir tahmini
 
-1. **Ücreti hesapla** düğmesine basın.
+1. **Teklifler** ekranında **Ücreti hesapla** düğmesine basın.
 2. **Hizmet** seçin.
 3. **Devir fiyatı** alanını İspanya'daki gibi yazın: binlikler için nokta, ondalıklar için virgül.
-4. **Ücretimizi kim ödüyor?** sorusunu yanıtlayın.
+4. **Bu hangi fiyat?** alanında, müşterinin istediği fiyatsa **İlk, müşterinin** seçili kalsın.
 
-**Özet** ücreti, KDV matrahını, KDV'yi, toplamı ve her tarafın ne ödediğini hemen gösterir. Telefonda alttadır: **Ayrıntıları gör** onu açar.
+**Özet** ücreti, KDV matrahını, KDV'yi, toplamı, satış fiyatını ve kimin ödediğini hemen gösterir. Telefonda alttadır: **Ayrıntıları gör** onu açar.
 
 Hiçbir müşterinin bilgisine ihtiyacınız yoktur. **Simülasyonu kaydet** düğmesine basana kadar hiçbir şey saklanmaz.
 
@@ -868,7 +882,7 @@ Hiçbir müşterinin bilgisine ihtiyacınız yoktur. **Simülasyonu kaydet** dü
 İlk ikisi birlikte seçilemez: birini seçin. Her ikisine de **Bağımsız inceleme ekle** ile inceleme ekleyebilirsiniz.
 
 **Bağımsız inceleme** ayrıca fiyatlandırılır. Tamamını isteyen öder ve sonucu yalnızca o alır. **İnceleme düzeyi** ile **Kim istiyor ve
-ödüyor?** alanlarını doldurun. Düzeyin belirlenmiş fiyatı yoksa siz yazarsınız ve bir yönetici onaylar.
+ödüyor?** alanlarını doldurun. Düzeyin belirlenmiş fiyatı yoksa siz yazarsınız ve bir sorumlu onaylar.
 
 **İncelemenin kapsamı** bölümünü (alanlar, mali yıllar, uzmanlar, süre) teklifi oluşturmadan önce tamamlayın. Sonra değiştirilemez.
 
@@ -882,17 +896,17 @@ değiştirirseniz yeniden kontrol etmeniz gerekir.
 
 ### Devir ücretini kim öder
 
-Tek bir fiyat vardır. **Paylaşım onu hiçbir zaman değiştirmez**: yalnızca kimin hangi kısmı ödediğini söyler.
+Her zaman tek bir taraf öder. Ücret paylaştırılmaz.
 
-* **Tamamı satıcı**, **Tamamı alıcı** veya **Yarı yarıya**: başka bir şey yazmanız gerekmez.
-* **Yüzdeyle** veya **Tutarla**: en fazla on kişi olmak üzere her ödeyenin payını yazarsınız. **Ödeyen ekle** ile birini daha ekler, satıcı mı alıcı
-  mı olduğunu belirtirsiniz. Tutarlar KDV hariçtir.
+| Hizmet | Kim öder |
+|---|---|
+| **Tam pazarlama ve satış** | Tamamını satıcı. Seçilecek bir şey yoktur |
+| **Alıcısı belli devrin yönetimi** | Hizmeti isteyen: **Tamamı satıcı** veya **Tamamı alıcı** |
+| **Bağımsız inceleme** | İncelemeyi isteyen |
 
-Ekran ne kadar eksik veya fazla olduğunu söyler. «Paylaşım tamam» yazmalıdır.
-
-**Henüz alıcı yok mu?** **Tamamı satıcı** olarak bırakın. Alıcı çıkınca **Paylaşımı değiştir** seçeneğini kullanın.
-
-Bağımsız inceleme paylaştırılmaz.
+**Paylaştırılmış eski teklifler.** Ücreti önceden paylaştırılmış olanlar olduğu gibi kalır ve **Paylaşımı değiştir** yalnızca onlarda görünür. Birini
+çoğaltırsanız kopya tek ödeyenle çıkar: kim olduğunu kontrol edin. Satıcı hizmet sözleşmesi ancak hizmetin tamamını satıcı ödüyorsa oluşturulur.
+Öyle değilse **Gözden geçir** seçeneğine basın ve tamamını satıcının ödediği bir sürüm hazırlayın.
 
 ### Ek ücretler, düzeltmeler ve indirimler
 
@@ -903,15 +917,17 @@ Bağımsız inceleme paylaştırılmaz.
 * **Elle düzeltmeler**: nedeniyle birlikte bir artış veya indirim. Nedeni dahilidir ve belgelerde görünmez.
 * **KDV**: yönetim başka bir şey söylemedikçe **Tarifedeki oran** olarak bırakın.
 
+**Dikkat:** bir ek ücret veya düzeltme, ücreti **sabit fiyat** yapar. Teklif oluşturulduktan sonra artık devir fiyatıyla birlikte değişmez.
+
 **Zorluk**, fiyat vermeden önce hiçbir şeyi unutmamak için bir listedir. Tutarı değiştirmez. **Dahili notlar** hiçbir belgede görünmez.
 
-**Onay isteme.** Elle düzeltmeleri ve belirlenmiş fiyatı olmayan incelemeleri bir yönetici onaylar:
+**Onay isteme.** Elle düzeltmeleri ve belirlenmiş fiyatı olmayan incelemeleri bir sorumlu onaylar:
 
 1. Kaydedin ve **Onay iste** düğmesine basın. Neden gerektiğini açıklayın.
-2. Yöneticilerinizin zil bildirimlerine haber gider. Ayrıca listede **Onay bekleyenler** filtresiyle bulabilirler.
-3. Bir yönetici teklifi açar ve **Onay isteğini yanıtla** düğmesine basar. Yanıt sizin zilinize gelir.
+2. Sorumlularınızın zil bildirimlerine haber gider. Ayrıca listede **Onay bekleyenler** filtresiyle bulabilirler.
+3. Bir sorumlu teklifi açar ve **Onay isteğini yanıtla** düğmesine basar. Yanıt sizin zilinize gelir.
 
-Onaydan sonra teklifi oluşturabilirsiniz. Daha sonra hizmeti, fiyatı, düzeltmeleri, paylaşımı veya zorluk bölümünü değiştirirseniz ya da başka
+Onaydan sonra teklifi oluşturabilirsiniz. Daha sonra hizmeti, fiyatı, düzeltmeleri, kimin ödediğini veya zorluk bölümünü değiştirirseniz ya da başka
 bir işletme veya kişi yazarsanız yeniden onay istemeniz gerekir. Bu değişikliklere yetkisi olan kişinin onay istemesi gerekmez.
 
 ### Teklifleri kaydetme, çoğaltma ve karşılaştırma
@@ -924,6 +940,84 @@ bir işletme veya kişi yazarsanız yeniden onay istemeniz gerekir. Bu değişik
 
 Simülasyonlar silinmez. Kullanmadıklarınız sizi engellemez: listeyi **Durum** ile filtreleyin.
 
+### Devir dosyası
+
+**Oluşturma.** **Devir işlemleri** ekranında **Yeni devir** düğmesine basın. **İşletmenin adı** yeterlidir. Gerisini sonra tamamlarsınız.
+
+**Bir tekliften.** Teklifiniz zaten varsa açın ve **Diğer işlemler → Devir dosyası oluştur** seçeneğine basın. Dosya, teklifin bilgileri, fiyatı ve
+kişileriniz arasında bulunan müşterileriyle açılır.
+
+| Sekme | Ne var |
+|---|---|
+| **Dosya** | İşletme, fiyatlar, işyeri ve notlar |
+| **Katılımcılar** | Satıcı, alıcı, ilgilenenler ve onları temsil eden veya onlara danışmanlık yapanlar |
+| **Belgeler** | Ne istenecek, ne geldi, ne onaylandı |
+| **İmzalar** | İmzaya gönderilenler, imzalananlar ve kâğıtta imzalanan belgeler |
+| **Teklifler** | Bu devrin teklifleri |
+| **Kaporalar** | Alınan kapora, münhasırlık ve sabit ücret |
+
+**Durum.** Siz değiştirirsiniz: **Hazırlanıyor**, **Devredilebilir**, **Pazarlıkta**, **Tamamlandı** veya **Vazgeçildi**. Devredilebilir işletmeleri
+görmek için **Devir işlemleri** listesini **Devredilebilir** ile filtreleyin. Yalnızca **Kaporalar** sekmesinde bir işlemin nasıl bittiğini kaydetmek
+durumu sizin yerinize değiştirir.
+
+**Sorumlu** alanı. Dosyayı, sorumlu rolündekiler dışında, burada yazan kişi görür. Yalnızca sorumlu rolü veya yönetim değiştirebilir; devrin teklifleri
+de yeni kişiye geçer.
+
+**Mali bilgiler** ve **Çalışan bilgileri.** Yalnızca sorumlular ve yönetim görür. Her rakamın **Beyan edildi**, **Belgelendi** veya **Doğrulandı** olduğu
+belirtilir. Bunların hiçbirini **Dahili notlar** alanına yazmayın: dosyayı açan herkes okur.
+
+**Devrin teklifleri.** **Ücreti hesapla**, hesaplayıcıyı fiyat, işletme ve müşteriler doldurulmuş olarak açar. **Mevcut birini bağla**, henüz hiçbir
+devre ait olmayan bir teklifi bütün sürümleriyle getirir.
+
+Dosya sizde açıkken birinin onu değiştirdiğini okursanız sayfayı yenileyin. Dosyalar silinmez: **Vazgeçildi** durumunda bırakın.
+**Geçmiş**, kimin neyi ne zaman yaptığını söyler.
+
+### Devrin katılımcıları
+
+1. **Katılımcılar** sekmesinde **Katılımcı ekle** düğmesine basın.
+2. Kişiyi adıyla veya e-postasıyla arayın. Yoksa **Kişi oluştur** düğmesine basın; bu düğmeyi görmüyorsanız yönetimden isteyin.
+3. **Katılım rolü** seçin: **Satıcı**, **Alıcı**, **Satın almakla ilgilenen**, **Temsilci**, **İş yerinin sahibi**, **Danışman** veya
+   **Diğer uzman**.
+4. Başka bir katılımcı adına hareket ediyorsa **Temsil ettiği kişi** alanında belirtin.
+
+**Başkası adına imzalayan kişi**, **Temsilci** olarak katılmalı ve **Temsil ettiği kişi** alanı dolu olmalıdır. Belgelerde böyle görünür.
+
+**Bilgileri kişi kaydındakilerdir.** Telefon, e-posta, vergi numarası ve adres burada değil, kişi kaydında düzeltilir.
+
+**Çıkar** onu devirden çıkarır ama kişileriniz arasında kalır. Birini temsil ediyorsa veya biri onu temsil ediyorsa önce uyarılırsınız. **İmzalar**
+sekmesinde adına bir belge olan kişi çıkarılamaz.
+
+### Devrin belgeleri
+
+**Hazırlama ve isteme:**
+
+1. **Listeyi hazırla** düğmesine basın. Satıcıdan genellikle istenen belgeleri tek seferde ekler. Yeniden basmak hiçbir şeyi çoğaltmaz.
+2. Eksik olan mı var? **Belge ekle**: ne olduğu, kategorisi ve kimin sağlayacağı.
+3. Belgeleri müşteriden isteyin. Listeyi yazılı vermek için **İmzalar** sekmesinden **Belge talebi** indirin: eksik olanları içerir.
+4. İstediğinizi **İstendi olarak işaretle** ile not edin. Yalnızca tarihi saklar: **müşteriye hiçbir şey göndermez**.
+
+**Gelenleri yükleme.** Satırındaki **Dosya yükle** düğmesine basın. Belge **Alındı** olur. Süresi varsa **Son geçerlilik tarihi** alanını doldurun.
+Onaylanmış bir belgeye dosya yüklerseniz yeniden incelenmesi gerekir.
+
+**İnceleme.** Sorumlular ve yönetim, her satırın menüsünden yapar:
+
+| Düğme | Ne zaman |
+|---|---|
+| **İncelemeye başla** | Biri belgeyi ele alır: **İnceleniyor** olur |
+| **Onayla** | Belge doğrudur. Hangi güne kadar geçerli olduğunu kontrol edin |
+| **Eksik olarak işaretle** | Bir şey eksiktir. Ne olduğunu yazın; devri yürüten kişi görür |
+| **Uygulanmaz** | Bu işletmede gerekmez. **Yeniden gerekli** bunu geri alır |
+
+Tarihi geçince belge kendiliğinden **Süresi doldu** olarak görünür. Üstte her kategoride kaç belgenin eksik olduğunu her zaman görürsünüz.
+
+**Kısıtlı belgeler.** Muhasebe, vergi, mülkiyet ve personel belgelerini yalnızca sorumlular ve yönetim görür. Bu izniniz yoksa ama müşteri belgeleri size
+veriyorsa **Kısıtlı belge yükle** düğmesine basın, hangi belge olduğunu seçin ve yükleyin. Saklanırlar, ama sonra onları açamaz ve durumlarını göremezsiniz.
+
+**Yanlışlıkla yüklenen dosya.** Bir sorumlu kaldırır: satırın menüsü → **Dosya kaldır**, hangisi olduğunu seçin, nedenini yazın ve
+**Kalıcı olarak sil** düğmesine basın. Geri alınamaz. Tek dosyaysa belge yeniden eksik sayılır. Nedene kişisel veri yazmayın.
+
+Bu dosyalar yalnızca buradadır: kişi veya taşınmaz kaydında görünmez. Hiçbir şey yükleyemiyorsanız belge modülü kapalıdır: yönetime haber verin.
+
 ### Devir teklifini oluşturma
 
 **İşletme ve müşteriler** bölümünü açın. **İşletmenin adı** ve ödeyen her kişinin adı zorunludur. **Kişi** alanı bilgileri listenizden getirir,
@@ -931,12 +1025,12 @@ yeniden yazmazsınız.
 
 İşletmenin diğer bilgilerini de doldurun: sonra değiştirilemez.
 
-**«Devredilenler» ve «Özel koşullar» alanlarına dikkat.** **Her iki tarafın** görevlendirme formlarında görünürler. Bir tarafın diğeri hakkında
+**«Devredilenler» ve «Özel koşullar» alanlarına dikkat.** Müşterinin okuduğu hizmet sözleşmesinde görünürler. Bir tarafın diğeri hakkında
 bilmemesi gereken hiçbir şeyi oraya yazmayın. Bunun için **Dahili notlar** vardır.
 
 **Teklif oluştur** düğmesine basın. O andan itibaren:
 
-* **Sabitlenenler**: hizmet, fiyat, paylaşım, incelemenin kapsamı, işletmenin bilgileri ve kimin ödediği. Tarife değişse bile değişmez.
+* **Sabitlenenler**: hizmet, fiyat, kimin ödediği, incelemenin kapsamı ve işletmenin bilgileri. Tarife değişse bile değişmez.
 * **Tamamlanabilenler**: her müşterinin vergi numarası, adresi, e-postası, telefonu ve temsilcisi, **Bilgileri tamamla** ile.
 * **Son günü vardır**: üstte «… tarihine kadar geçerli» yazısında görürsünüz.
 
@@ -948,63 +1042,190 @@ Panel tarifenin değiştiğini söylerse **Simülasyonu kaydet** düğmesine bas
 
 Teklif oluşturulunca her ödeyenin belgeleri üstte, **Her ödeyenin belgeleri ve kabulü** bölümünde yer alır. PDF olarak indirmek için birine basın.
 
-| Belge | Kimin için |
-|---|---|
-| **Teklif** | Bir şey ödeyen herkes |
-| **Satıcı hizmet sözleşmesi** veya **Alıcı hizmet sözleşmesi** (görevlendirme formu) | Tarafına göre, devir ücretini ödeyen |
-| **Ücret paylaşımı eki** | İki veya daha fazla kişiyse devir ücretini ödeyenler |
-| **Bağımsız inceleme eki** | Yalnızca incelemeyi isteyen |
-| **Mali koşullarda değişiklik** | Bu teklif öncekini değiştiriyorsa ödeyenler |
+| Belge | Kimin için | İmzalanır mı? |
+|---|---|---|
+| **Teklif** | Ödeyen | Hayır |
+| **Satıcı hizmet sözleşmesi** veya **Alıcı hizmet sözleşmesi** | Tarafına göre, hizmeti ödeyen | Evet |
+| **Bağımsız inceleme eki** | Yalnızca incelemeyi isteyen | Evet |
+| **Mali koşullarda değişiklik** | Bu teklif öncekini değiştiriyorsa ödeyen | Evet |
+| **Ücret paylaşımı eki** | Yalnızca paylaştırılmış eski tekliflerde | Evet |
 
 **İndirilmiyorsa** panel neyin eksik olduğunu söyler. Teklif yalnızca adı ister. Diğerleri vergi numarasını ve adresi de ister: **Bilgileri tamamla**
 düğmesine basın. Şablon eksikse yönetime haber verin.
 
-**Her müşterinin görmediği şeyler.** Diğer tarafın istediği inceleme, kişisel bilgileri, düzeltmeler, indirimler ve notlar. Ücret paylaşımı eki
-ise her ödeyenin adını ve ne ödediğini gösterir. **Tam pazarlama ve satış** hizmetinde görevlendirme formu, ücretin son fiyata göre nasıl
-hesaplandığını açıklayabilir; tarifenin geri kalanını asla göstermez.
+**Her müşterinin görmediği şeyler.** Diğer tarafın istediği inceleme, kişisel bilgileri, düzeltmeler, indirimler ve notlar. **Tam pazarlama ve satış**
+hizmetinde sözleşme, ücretin devir fiyatına göre nasıl hesaplandığını açıklayabilir ve sabit ücreti belirtir; tarifenin geri kalanını asla göstermez.
 
 **«BORRADOR · PENDIENTE DE REVISIÓN PROFESIONAL»**, «taslak, profesyonel inceleme bekliyor» demektir. Şablon henüz etkin değildir. Belgeyi gözden
-geçirmek için kullanın ama **imzaya vermeyin**. Yönetim şablonu etkinleştirince yeniden indirin; uyarı artık çıkmaz.
+geçirmek için kullanın ama **imzaya vermeyin**: panel de göndermenize izin vermez. Yönetim şablonu etkinleştirince yeniden indirin; uyarı artık çıkmaz.
 
 **Teslim ettiğiniz PDF'yi saklayın.** Her indirme, o günkü şablonla yeniden hazırlanır. Bir teklif reddedildiğinde veya yerine yenisi geçtiğinde
-belgeleri artık indirilemez.
+belgeleri artık indirilemez. İmzalanmış olanlar indirilebilir: dosyanın **İmzalar** sekmesindedirler.
 
 Belgeler her zaman İspanyolcadır.
+
+### Teklif belgelerini imzaya gönderme
+
+Sorumlular ve yönetim yapar. Devri yürüten kişi her imzanın durumunu görür ve imzalananları indirir.
+
+1. Oluşturulmuş teklifi açın. Her ödeyenin altında imzalaması gereken belgeler vardır.
+2. **Bilgileri tamamla** ile e-postasının, cep telefonunun, vergi numarasının ve adresinin dolu olduğunu kontrol edin.
+3. Her belgede **İmzaya gönder** düğmesine basın.
+4. **Bağlantıyı gönder** düğmesine basın ve WhatsApp veya e-posta seçin. Bunu yapana kadar müşteriye mesajınız gitmez.
+5. Müşteri bağlantıyı açınca SMS ile bir kod alır ve imzalar. Sonra CLARTO imzalar.
+
+| Durum | Ne demek |
+|---|---|
+| **İmzalanmadı** | Henüz gönderilmedi |
+| **İmzaya gönderildi** | Hâlâ eksik bir imza var |
+| **İmzalandı** | Herkes imzaladı |
+| **İmzalamak istemedi** | Müşteri reddetti. Teklif aynı kalır: onunla konuşun |
+| **İmzalanmadan süresi doldu** | İmza süresi geçti |
+| **Gönderim iptal edildi** | **Gönderimi iptal et** düğmesine basıldı ve bağlantı artık çalışmaz |
+
+**Elle imzalarsa** **Kâğıt üzerinde imzalandı** düğmesine basın, taranmış belgeyi yükleyin ve imzalandığı günü yazın. Gönderilmişse bağlantı artık çalışmaz.
+
+**Kabul kendiliğinden kaydedilir**: müşteri **bütün** belgelerini elle veya bağlantıyla imzaladığında ve teklif o gün hâlâ geçerliyse. Bir belge
+imzalandığında, reddedildiğinde, süresi dolduğunda veya iptal edildiğinde devri yürüten kişinin ziline haber gelir.
+
+**Bir teklifi değiştirir veya reddederseniz gönderimleri kendiliğinden iptal edilir** ve bağlantı çalışmaz olur. Biri iptal edilemezse teklif
+bunu size bildirir ve **Gönderimi iptal et** ile yapmanıza izin verir.
+
+**İmzalananlar** aynı yerden veya **İmzalar** sekmesinden indirilir: **İmzalı belge**, **İmza kanıtları** veya **Kâğıtta imzalı kopya**.
+
+Bu belgeler için panelin genel imzaya gönderme ekranını kullanmayın: devrin bilgilerini doldurmaz.
+
+### Gizlilik, belge talebi ve teslim tutanağı
+
+Bir teklife değil, her katılımcıya bağlıdırlar. Dosyanın **İmzalar** sekmesindedirler.
+
+| Belge | Kimin için | İmzalanır mı? |
+|---|---|---|
+| **Gizlilik sözleşmesi** | Satıcı dışında herkes. Hangi işletme olduğunu söylemez | Kâğıtta |
+| **Belge talebi** | Satıcı ve alıcı | Hayır |
+| **Teslim tutanağı** | Satıcı ve alıcı | Kâğıtta |
+
+1. **Kâğıtta imzalamak için indir** düğmesine basın, kişiyi ve belgeyi seçin.
+2. Yazdırın ve boşlukları elle doldurun.
+3. İmzayı alın.
+4. Bir sorumlu **Kâğıtta imzalananı ekle** düğmesine basar, taranmış belgeyi yükler ve günü yazar.
+
+Vergi numarası veya adres eksikse kişi kaydında tamamlayın. Kısıtlı belgeleri görmüyorsanız talep, teslim edilmiş olsun olmasın genellikle istenen bütün
+kısıtlı belgeleri içerir.
 
 ### Teklifi kabul etme, reddetme veya değiştirme
 
 | Ne olur | Ne yaparsınız |
 |---|---|
-| Bir müşteri evet der | Satırında **Kabulü kaydet**. Nasıl kabul ettiğini yazın |
+| Bir müşteri bütün belgelerini imzalar | Hiçbir şey: kabul kendiliğinden kaydedilir |
+| Bir müşteri başka bir yolla evet der | Satırında **Kabulü kaydet**. Nasıl kabul ettiğini yazın |
 | Müşteri hayır der | **Diğer işlemler** → **Reddedildi olarak işaretle**, nedeniyle |
-| Hizmet, fiyat veya işletmenin bir bilgisi değişir | **Diğer işlemler** → **Gözden geçir** |
-| Yalnızca kimin ödediği değişir | **Diğer işlemler** → **Paylaşımı değiştir** |
+| Devir fiyatı değişir | Dosyaya yazın ve sonraki bölüme bakın |
+| Hizmet veya işletmenin bir bilgisi değişir | **Diğer işlemler** → **Gözden geçir** |
 | Süresi dolmuştur | **Diğer işlemler** → **Gözden geçir** |
 
-**Kabul.** Her ödeyen ayrı ayrı kabul eder. Ödeyen herkes kabul edince teklif **Kabul edildi** olur. Birinin eksik olması fiyatı düşürmez ve onun payını
-diğerlerine geçirmez.
+**Kabul.** Bir şey ödeyen herkes kabul edince teklif **Kabul edildi** olur. Biri hizmeti, diğeri incelemeyi ödüyorsa ikisinin de kabul etmesi gerekir.
 
 **Gözden geçir** aynı verilerle yeni bir simülasyon açar. Değiştirin ve teklifi oluşturun:
 
 * Önceki yalnızca oluşturulmuşsa yenisini oluşturduğunuzda **Yerine yenisi geçti** durumuna gelir.
 * Kabul edilmişse, herkes yenisini kabul edene kadar geçerli kalır; yenisi aynı tarifeyle hesaplanır.
 
-**Paylaşımı değiştir**, aynı toplamla hemen başka bir teklif oluşturur ve her ödeyenin onu kabul etmesi gerekir. Bağımsız inceleme varsa ve
-değişiklik yeni birini getiriyor veya incelemeyi ödeyeni değiştiriyorsa **Gözden geçir** seçeneğini kullanın.
-
-**Süresi doldu.** Artık kabul edilemez ve paylaşımı değiştirilemez. Belgeleri hâlâ indirilebilir ama teslim etmeyin. Kabul edilmiş bir teklifin
+**Süresi doldu.** Artık elle kabul edilemez ve imzaya gönderilemez. Belgeleri hâlâ indirilebilir ama teslim etmeyin. Kabul edilmiş bir teklifin
 süresi dolmaz. Listenin filtresinde süresi dolanlar **Teklif oluşturuldu** altındadır.
 
 **Diğer işlemler** altındaki **Geçmiş**, kimin neyi ne zaman yaptığını söyler.
 
+### İlk fiyattan kesin fiyata: devir ücretini yeniden hesaplama
+
+Ücret devir fiyatı üzerinden hesaplanır ve bu fiyat yol boyunca değişir:
+
+| Dosyadaki fiyat | Nereden gelir | Ücret |
+|---|---|---|
+| **Müşterinin ilk fiyatı** | Müşterinin istediği | Tahmini |
+| **Önerilen fiyat** | Bizim değerlememiz | Tahmini; müşteri yeni sürümü kabul edince bu fiyata uyarlanır |
+| **Pazarlık edilen fiyat (yalnızca bilgi)** | Konuşulan fiyat | Ücreti değiştirmez |
+| **Kesin fiyat** | Kapanış fiyatı | Sabit |
+
+**Dosyaya bir fiyat kaydetmek hiçbir teklifi değiştirmez.** Ücretin değişmesi için:
+
+1. Önerilen veya kesin fiyatı yazın ve dosyayı kaydedin.
+2. Teklifteki fiyattan farklıysa üstte karşılaştırma çıkar: **Şu an**, **Yeniden hesaplanan** ve **Fark**, KDV hariç ve KDV dahil.
+3. **Önerilen fiyatla yeniden hesapla** veya **Kesin fiyatla yeniden hesapla** düğmesine basın ve **Yeniden hesapla** ile onaylayın.
+4. Yeni sürüm açılır. Kontrol edin, **Teklif oluştur** düğmesine basın ve imzaları yeniden alın.
+
+Teklif hâlâ simülasyonsa yenisi oluşturulmaz: fiyat onun içinde değişir. Kabul edilmişse, müşteri yeni sürümü kabul edene kadar geçerli kalır.
+
+**Dosyadan ne zaman yeniden hesaplanamaz:**
+
+* **Bu fiyatla bir sürüm zaten var.** Onu açın ve onunla devam edin.
+* **Sabit fiyattır**: ek ücret veya düzeltme içerir ya da **Alıcısı belli devrin yönetimi** hizmetidir. Bu ücret fiyatla birlikte değişmez. İşin
+  kapsamı değişirse **Gözden geçir** seçeneğini kullanın.
+* **Sözleşme zaten sabit ücretle sona erdi.** İşlem yeniden ele alınırsa yeni bir teklif hazırlayın.
+* **Yeni fiyat, tarifede sözleşmedekinden farklı bir dilime düşer.** İki rakam görürsünüz: sözleşmedeki hesaplamayla ve yeni dilimin hesaplamasıyla. Hangisinin
+  geçerli olduğuna dair hukuki görüş henüz yok. Müşteriye hiçbirini vermeyin ve kendi başınıza **Gözden geçir** kullanmayın: önce yönetime danışın.
+
+**Satış fiyatı.** Devir fiyatı ile hizmet ücretimizin KDV hariç toplamıdır. Bu yüzden yanında «Ücretin KDV'si hariç» yazar: müşteriye de böyle
+söyleyin. **Özet** bölümünde ve dosyanın üstünde, yalnızca **Tam pazarlama ve satış** hizmetinde görünür. Bağımsız incelemeyi içermez ve ücreti
+hesaplamak için asla kullanılmaz.
+
+### Kapora, münhasırlık ve sabit ücret
+
+**Kaporalar** sekmesine olup bitenler yazılır. **Hiçbir şey tahsil etmez, ödemez ve faturalamaz.** Sorumlular ve yönetim kaydeder; devri yürüten kişi
+görür.
+
+Dosyaya bağlı, kabul edilmiş bir **Tam pazarlama ve satış** teklifi gerekir.
+
+**Kapora alınınca:**
+
+1. **Alınan kaporayı kaydet** düğmesine basın.
+2. Tutarı kontrol edin. Hizmet ücretinin KDV dahil toplamı çıkar: daha az yazabilirsiniz, daha fazla yazamazsınız. Bağımsız inceleme ayrıca tahsil edilir.
+3. **Tahsilat günü** alanını doldurun ve **Kaydet** düğmesine basın.
+
+**İşlem gerçekleşmezse** **Nasıl bittiğini kaydet** düğmesine basın ve ne olduğunu seçin:
+
+| Ne oldu | Ne yapılır | Devrin yeni durumu |
+|---|---|---|
+| **İşlem bozuluyor ve işletme yeniden yayınlanıyor** | Alınan her şey iade edilir | **Devredilebilir** |
+| **İşlem bozuluyor ve satıcı yeniden yayınlamak istemiyor** | Sabit ücret borçlanılır | **Vazgeçildi** |
+| **Satıcı işletmeyi kendisi devretti** | Sabit ücret borçlanılır | **Tamamlandı** |
+| **Satıcı münhasırlığı ihlal etti** | Sabit ücret borçlanılır | **Vazgeçildi** |
+| **Satıcı sözleşmeyi erken bitiriyor** | Sabit ücret borçlanılır | **Vazgeçildi** |
+
+İlk ikisi için kapora alınmış olmalıdır. Diğer üçü kapora olmadan da kaydedilebilir, ama yalnızca münhasırlık sürerken olduysa. Son gününü üstte görürsünüz:
+hizmet sözleşmesinin imzalandığı günden, kayıtlı imza yoksa teklifin kabul edildiği günden başlar. Ücretin yeni bir sürümü onu uzatmaz.
+
+**Sabit ücret**, ücretin fiyata bağlı olmayan kısmıdır. Kabul edilmiş tekliften gelir: siz yazmazsınız. Alınan tutar KDV dahil sabit ücretten fazlaysa
+kalanı iade edilir. Azsa kalanı tahsil edilmeyi bekler. İki kez alınmaz ve tam ücrete eklenmez.
+
+Kaydetmeden önce alınanı, alıkonulanı ve iade edilecek veya eksik olanı görürsünüz. Kontrol edin: sonra değiştirilemez. Alıkonulan tutarın KDV'sini mali
+müşavirlik doğrular.
+
+**Para hareket edince** **İade edildi olarak işaretle** veya **Tahsil edildi olarak işaretle** düğmesine basın ve günü yazın.
+
+**Yanlış mı yaptınız?** Nedeniyle birlikte **Kaydı iptal et**. Tamamı iptal edilir ve listede **İptal edildi** olarak kalır; devir önceki durumuna döner.
+Sonra doğrusunu kaydedin.
+
+**Ücret tahsilattan sonra değişirse** sekme farkı gösterir. Alınan tutara dokunulmaz.
+
 ### İşletme devirleri: her rol ne görür ve ne yapar
 
-| Rol | Ne yapabilir |
-|---|---|
-| Satış | Hesaplar, teklif oluşturur, belgeleri indirir ve kabulleri kaydeder. Tarife ve formül olmadan yalnızca kendi tekliflerini görür |
-| Sorumlu | Aynısını bütün şirketin teklifleriyle yapar. Tarifeleri okur, düzeltme ve indirim yapar, onay isteklerini yanıtlar |
-| Analist | İşletme devirlerine girmez |
-| Yönetim | Her şey: ayrıca tarifeleri değiştirir ve onaylar, özel dosyayı yükler ve şablonları etkinleştirir |
+| Ne | Satış | Sorumlu | Yönetim |
+|---|---|---|---|
+| Dosyalar, katılımcılar ve teklifler | Kendininkiler | Hepsi | Hepsi |
+| Hesaplama, teklif oluşturma, yeniden hesaplama ve kabul kaydı | Evet | Evet | Evet |
+| Düzeltmeler, indirimler ve onay isteklerini yanıtlama | Onay ister | Evet | Evet |
+| Devri kimin yürüttüğünü değiştirme | Hayır | Evet | Evet |
+| Listeyi hazırlama, belge isteme ve yükleme | Evet | Evet | Evet |
+| Belgeleri inceleme, onaylama ve kaldırma | Hayır | Evet | Evet |
+| Mali bilgiler, çalışan bilgileri ve kısıtlı belgeler | Yalnızca belge yükler | Evet | Evet |
+| İmzaya gönderme, iptal etme ve kâğıtta imzalananı ekleme | Hayır | Evet | Evet |
+| İmzalı belgeleri indirme | Kendininkiler | Evet | Evet |
+| Kapora kaydı | Yalnızca görür | Evet | Evet |
+| Tarifeleri ve formülü görme | Hayır | Evet | Evet |
+| Tarifeleri değiştirme ve onaylama, şablonları etkinleştirme | Hayır | Hayır | Evet |
+
+Analist işletme devirlerine girmez. Yönetim bu izinleri **Roller** ekranında değiştirebilir.
 
 ### Devir tarifeleri ve şablonları (yöneticiler)
 
@@ -1023,17 +1244,25 @@ Uyarılarda A, tam pazarlama ve satış; B, alıcısı belli devrin yönetimi; C
 **Tarifeyi değiştirme.** Onaylanmış sürüm değiştirilmez ve silinmez. **Yeni sürüm** düğmesine basın, değiştirin ve onaylayın. Tarihi gelmiş olanlardan en
 yeni tarihli sürüm kullanılır; iki sürümün tarihi aynıysa son sürüm geçerlidir. Bir hata da böyle düzeltilir. Oluşturulmuş teklifler değişmez.
 
-**Şablonları etkinleştirme.** **Belgeler → Formlar** ekranındadırlar ve anahtarları `traspaso-` ile başlar.
+**Şablonları etkinleştirme.** **Belgeler → Formlar** ekranındadırlar ve anahtarları `traspaso-` ile başlar. **Yalnızca profesyonel incelemeden sonra**
+tek tek etkinleştirilirler; gizlilik sözleşmesi, belge talebi ve teslim tutanağı da buna dahildir.
 
-1. Bir uzmana inceletin. O zamana kadar belgeler taslak uyarısıyla çıkar.
+1. Bir uzmana inceletin. O zamana kadar belgeler taslak uyarısıyla çıkar; imzaya gönderilemez ve imzalı olarak eklenemez.
 2. Her birini açın, **Durum** alanını **Etkin** yapın ve kaydedin.
 3. Birden çok etkin sürüm varsa en yükseği kullanılır. Eskileri **Geri çekildi** yapın.
 
-Metni Word'de değiştirirseniz çift süslü parantez içindekilere dokunmayın ve bir alanın ortasını kalın yapmayın: belge oluşturulmaz.
+Metni Word'de değiştirirseniz çift süslü parantez içindekilere dokunmayın ve bir alanın ortasını kalın yapmayın: belge oluşturulmaz. İmza işaretleri de
+oradadır.
+
+**Elektronik imza.** Panelin geri kalanıyla aynı bağlantıyı kullanır. Gönderirken «Elektronik imza deneme modunda» çıkarsa gerçekte hiçbir şey gönderilmemiştir:
+**Yapılandırma → Hizmet sağlayıcılar** ekranından kontrol edin.
+
+**Kaporalar yalnızca bir kayıttır.** Tahsilat kaydetmek, bir şeyi iade veya tahsil edildi olarak işaretlemek ve iptal etmek para hareket ettirmez, fatura
+kesmez. Tahsilat, iade ve fatura her zamanki yoldan yapılır; alıkonulan tutarın KDV'sini mali müşavirlik doğrular.
 
 **Özel dosyayı iyi saklayın.** Bütün ücretler içindedir. Hiçbir siteye yüklemeyin, mesajla göndermeyin.
 
-**Modülü kapatırsanız** ekran herkes için kaybolur. Teklifler saklanır ve modülü açınca geri gelir.
+**Modülü kapatırsanız** ekranlar herkes için kaybolur. Dosyalar, teklifler ve imzalar saklanır ve modülü açınca geri gelir.
 
 ## Müşteri iletişimi
 

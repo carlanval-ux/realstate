@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /* «Traspasos»: why something cannot be done (App\Transfers\TransferException) and what a fee schedule is missing. */
 return [
-    'sin_permiso' => 'You do not have permission for this, or the quote is not yours.',
+    'sin_permiso' => 'You do not have permission for this, or you are not the one who handles it.',
     'datos_no_validos' => 'Some of the data cannot be understood. Reload the page and try again.',
     'texto_largo' => 'One of the texts is too long: :max characters at most.',
     'fecha_no_valida' => 'The deadline is not a valid date.',
@@ -40,6 +40,9 @@ return [
     'reparto_no_suma_100' => 'The split has to add up to 100% and it adds up to :suma%.',
     'reparto_no_suma_base' => 'The split has to add up to €:base (before VAT) and it adds up to €:suma.',
     'sin_reparto' => 'Whoever orders the independent review pays all of it: there is nothing to split.',
+    'no_se_reparte' => 'One side pays all the fees: they are no longer shared.',
+    'reparto_antiguo' => 'This simulation shared the fees, and they are no longer shared. Save it again, check who pays and issue it.',
+    'encargo_repartido' => 'The seller’s engagement letter says that the seller pays all the fees, and in this quote that is not so. First prepare a version in which the seller pays it all.',
     'revision_cambia' => 'With an independent review, this split changes who pays for it or brings in somebody new. Use “Revise” and check the conflict of interest again.',
 
     'ha_cambiado' => 'Somebody has changed this quote while you had it open. Reload the page to see how it is now.',
@@ -52,6 +55,16 @@ return [
     'faltan_datos' => 'Before issuing the quote, this is missing: :lista.',
     'falta_motivo' => 'Write the reason.',
     'falta_nota' => 'Write what you have checked.',
+    'ficha_sin_nombre' => 'Write the name of the business.',
+    'ficha_dato_no_valido' => '“:valor” is not valid. Figures are written as 12.345,67.',
+    'ficha_ha_cambiado' => 'Somebody has changed this file while you had it open. Reload the page to see how it is now.',
+    'inmueble_no_valido' => 'That property is not one of your company’s.',
+    'responsable_no_valido' => 'Choose somebody from your team.',
+    'ya_vinculado' => 'This quote already belongs to a transfer.',
+    'origen_no_valido' => 'Say whether the price is the initial, the recommended or the final one.',
+    'recalculo_no_posible' => 'This quote cannot be recalculated now. Reload the page to see why.',
+    'recalculo_liquidado' => 'The engagement of this quote already ended with the fixed fee, which is not added to the fees. If the deal is taken up again, make a new quote.',
+    'recalculo_importes' => 'The fees are shared by amounts, which would no longer add up to the new fees. Use “Revise” in the quote and share them again.',
 
     'falta_aprobacion' => 'It has discounts or prices set by hand that a manager has to approve. Request the approval.',
     'sin_aprobacion_necesaria' => 'This quote does not need approval.',

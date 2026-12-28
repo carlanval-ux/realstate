@@ -1194,26 +1194,40 @@ primer mensaje y persona, para ver qué funciona mejor. Los contactos de prueba 
 ## Traspasos de negocios
 <!-- módulo: traspasos -->
 
-Aquí calculas nuestros honorarios por el traspaso de un negocio, decides quién los paga y preparas el presupuesto y las hojas de
-encargo. Sin cuentas a mano ni documentos aparte. Está en **Operaciones comerciales → Traspasos**.
+Aquí llevas el traspaso de un negocio de principio a fin: su ficha, quién participa, qué documentos faltan, el precio, nuestros honorarios,
+las firmas y las arras. Está en **Operaciones comerciales → Traspasos**, con tres pantallas arriba:
+
+* **Presupuestos**: la calculadora de honorarios y los presupuestos.
+* **Operaciones**: la ficha de cada negocio.
+* **Tarifas**: solo la ven responsables y administración.
 
 **El tarifario es interno.** Es información confidencial: no la enseñes, no la envíes y no la copies en un mensaje. El cliente solo
 recibe el precio y las condiciones de su operación.
 
-**La firma electrónica desde aquí todavía no está.** Descarga el PDF, recoge la firma por tu cuenta y anota después la aceptación. No uses
-**Preparar documento para firma** con estos documentos: no rellena los datos del traspaso.
-
 Si lees «Todavía no se puede calcular», no hay ninguna tarifa en vigor. Avisa a administración.
+
+### El recorrido de un traspaso, paso a paso
+
+1. Crea la ficha en **Operaciones** y apunta el **Precio inicial del cliente**.
+2. Añade a las personas en **Participantes**.
+3. Prepara la lista en **Documentación** y ve subiendo lo que llegue.
+4. En la pestaña **Presupuestos**, pulsa **Calcular honorarios**, guarda y pulsa **Generar presupuesto**.
+5. Recoge las firmas. Con todo firmado, el presupuesto queda **Aceptado**.
+6. Apunta el **Precio recomendado** cuando tengas la valoración y recalcula los honorarios si la ficha te lo propone.
+7. Si se cobran arras, un responsable las registra en **Arras**.
+8. Al cerrar, apunta el **Precio definitivo**, recalcula si hace falta y pon el estado en **Cerrado**.
+
+¿Solo quieres dar una idea de honorarios? No hace falta ficha: usa la calculadora. Podrás crear la ficha después.
 
 ### Estimar un traspaso en 30 segundos
 
-1. Pulsa **Calcular honorarios**.
+1. En **Presupuestos**, pulsa **Calcular honorarios**.
 2. Elige el **Servicio**.
 3. Escribe el **Precio del traspaso**, con punto para los miles y coma para los decimales.
-4. Di **¿Quién paga nuestros honorarios?**
+4. En **¿Qué precio es?**, deja **Inicial, del cliente** si es el que pide él.
 
-El **Resumen** enseña al momento los honorarios, la base imponible, el IVA, el total y lo que paga cada parte. En el móvil está abajo:
-**Ver detalle** lo abre.
+El **Resumen** enseña al momento los honorarios, la base imponible, el IVA, el total, el precio de venta y quién paga. En el móvil está
+abajo: **Ver detalle** lo abre.
 
 No necesitas los datos de ningún cliente. Nada se guarda hasta que pulsas **Guardar simulación**.
 
@@ -1244,17 +1258,17 @@ servicio, quién contrata la revisión o las personas, tendrás que comprobarlo 
 
 ### Quién paga los honorarios del traspaso
 
-El precio es uno solo. **Repartirlo nunca lo cambia**: solo dice qué parte paga cada uno.
+Paga siempre una sola parte. Los honorarios no se reparten.
 
-* **Todo el vendedor**, **Todo el comprador** o **A medias**: no hay que escribir nada más.
-* **Por porcentajes** o **Por importes**: escribes la cuota de cada pagador, hasta diez. Con **Añadir pagador** pones otro y dices si es
-  vendedor o comprador. Los importes van sin IVA.
+| Servicio | Quién paga |
+|---|---|
+| **Comercialización integral** | El vendedor, todo. No hay nada que elegir |
+| **Gestión con comprador identificado** | Quien la encarga: **Todo el vendedor** o **Todo el comprador** |
+| **Revisión independiente** | Quien la contrata |
 
-La pantalla dice cuánto falta o cuánto te pasas. Tiene que leerse «El reparto cuadra».
-
-**¿Todavía no hay comprador?** Déjalo en **Todo el vendedor**. Cuando aparezca, usa **Cambiar reparto**.
-
-La revisión independiente no se reparte.
+**Presupuestos antiguos repartidos.** Los que ya tenían los honorarios repartidos siguen como estaban, y solo en ellos aparece **Cambiar
+reparto**. Si duplicas uno, la copia sale con un solo pagador: comprueba quién es. La hoja de encargo del vendedor solo se genera si él paga
+todo el servicio. Si no es así, pulsa **Revisar** y prepara una versión en la que lo pague todo.
 
 ### Suplementos, ajustes y descuentos
 
@@ -1265,6 +1279,9 @@ Están en **Suplementos y ajustes**. Todo es opcional.
 * **Ajustes a mano**: un aumento o un descuento, con su motivo. El motivo es interno y no sale en los documentos.
 * **IVA**: déjalo en **El de la tarifa**, salvo que administración te diga otra cosa.
 
+**Ojo:** un suplemento o un ajuste convierte los honorarios en **precio cerrado**. Una vez generado el presupuesto, ya no cambian con el precio
+del traspaso.
+
 **Complejidad** es una lista para no olvidar nada antes de dar un precio. No cambia el importe. Sus **Notas internas** no salen en ningún
 documento.
 
@@ -1274,7 +1291,7 @@ documento.
 2. A tus responsables les llega un aviso a la campana. También lo encuentran en la lista con el filtro **Pendientes de aprobación**.
 3. Un responsable lo abre y pulsa **Responder a la aprobación**. La respuesta te llega a la campana.
 
-Con la aprobación ya puedes generar el presupuesto. Si después cambias el servicio, el precio, los ajustes, el reparto o la complejidad, o pones
+Con la aprobación ya puedes generar el presupuesto. Si después cambias el servicio, el precio, los ajustes, quién paga o la complejidad, o pones
 otro negocio u otra persona, hay que pedirla otra vez. Quien puede autorizar esos cambios no necesita pedirla.
 
 ### Guardar, duplicar y comparar presupuestos
@@ -1287,6 +1304,84 @@ otro negocio u otra persona, hay que pedirla otra vez. Quien puede autorizar eso
 
 Las simulaciones no se borran. Las que no uses no molestan: filtra la lista por **Estado**.
 
+### La ficha de un traspaso
+
+**Crearla.** En **Operaciones**, pulsa **Nuevo traspaso**. Basta con el **Nombre del negocio**. Lo demás lo completas después.
+
+**Desde un presupuesto.** Si ya tenías uno, ábrelo y pulsa **Más acciones → Crear ficha del traspaso**. La ficha nace con sus datos, su precio
+y sus clientes que estén entre tus contactos.
+
+| Pestaña | Qué hay |
+|---|---|
+| **Ficha** | El negocio, los precios, el local y las notas |
+| **Participantes** | Vendedor, comprador, interesados y quien los represente o los asesore |
+| **Documentación** | Qué hay que pedir, qué ha llegado y qué está validado |
+| **Firmas** | Lo enviado a firmar, lo firmado y los documentos que se firman en papel |
+| **Presupuestos** | Los de este traspaso |
+| **Arras** | Las arras cobradas, la exclusiva y el importe fijo |
+
+**Estado.** Lo cambias tú: **En preparación**, **Disponible**, **En negociación**, **Cerrado** o **Descartado**. Para ver los negocios
+disponibles, filtra la lista de **Operaciones** por **Disponible**. Solo registrar cómo ha terminado una operación, en **Arras**, lo cambia por ti.
+
+**Lo lleva.** Es quien ve la ficha, además de los responsables. Solo un responsable o administración puede cambiarlo, y sus presupuestos pasan con ella.
+
+**Información económica** e **Información laboral.** Solo las ven responsables y administración. En cada cifra se dice si es un dato
+**Declarado**, **Documentado** o **Verificado**. No escribas nada de eso en **Notas internas**: las lee todo el que abre la ficha.
+
+**Presupuestos del traspaso.** **Calcular honorarios** abre la calculadora con el precio, el negocio y los clientes ya puestos.
+**Vincular uno que ya existe** trae uno que aún no era de ningún traspaso, con todas sus versiones.
+
+Si lees que alguien ha cambiado la ficha mientras la tenías abierta, recarga la página. Las fichas no se borran: déjalas en **Descartado**.
+**Historial** dice quién hizo cada cosa y cuándo.
+
+### Participantes de un traspaso
+
+1. En **Participantes**, pulsa **Añadir participante**.
+2. Busca a la persona por su nombre o su correo. Si no está, pulsa **Crear contacto**; si no te sale el botón, pídeselo a administración.
+3. Elige **Participa como**: **Vendedor**, **Comprador**, **Interesado en comprar**, **Representante**, **Propietario del local**, **Asesor** u
+   **Otro profesional**.
+4. Si actúa en nombre de otro participante, dilo en **Representa a**.
+
+**Quien firma por otro** tiene que participar como **Representante** y tener rellenado **Representa a**. Así sale en los documentos.
+
+**Sus datos son los del contacto.** El teléfono, el correo, el NIF y la dirección se corrigen en su ficha de contacto, no aquí.
+
+**Quitar** lo saca del traspaso, pero sigue entre tus contactos. Si representaba a alguien, o alguien le representaba, te avisa antes. No se
+puede quitar a quien ya tiene en **Firmas** un documento a su nombre.
+
+### Documentación de un traspaso
+
+**Preparar y pedir:**
+
+1. Pulsa **Preparar lista**. Añade de una vez los documentos que se suelen pedir al vendedor. Si la pulsas otra vez, no duplica nada.
+2. ¿Falta alguno? **Añadir documento**: qué es, su categoría y quién lo aporta.
+3. Pide los documentos al cliente. Si quieres dárselo por escrito, descarga la **Solicitud de documentación** en la pestaña **Firmas**: lleva lo que falta.
+4. Apunta que lo has pedido con **Marcar como pedido**. Solo guarda la fecha: **no envía nada al cliente**.
+
+**Subir lo que llega.** Pulsa **Subir archivos** en su fila. El documento pasa a **Recibido**. Si caduca, pon **Caduca el**. Si subes algo a uno
+ya validado, habrá que revisarlo otra vez.
+
+**Revisar.** Lo hacen responsables y administración, en el menú de cada fila:
+
+| Botón | Cuándo |
+|---|---|
+| **Empezar la revisión** | Alguien se pone con él: queda **En revisión** |
+| **Validar** | Está bien. Comprueba hasta qué día vale |
+| **Marcar incompleto** | Falta algo. Escribe qué, y quien lleva el traspaso lo verá |
+| **No aplicable** | En este negocio no hace falta. **Vuelve a hacer falta** lo deshace |
+
+Cuando pasa su fecha, el documento sale solo como **Caducado**. Arriba ves siempre cuántos faltan de cada categoría.
+
+**Documentación reservada.** Contabilidad, impuestos, titularidad y personal solo los ven responsables y administración. Si no tienes ese
+permiso pero el cliente te da los papeles a ti, pulsa **Subir documentación reservada**, elige qué documento es y súbelo. Quedan guardados, pero
+después no podrás abrirlos ni ver cómo van.
+
+**Un archivo subido por error.** Lo quita un responsable: menú de la fila → **Quitar un archivo**, elegir cuál, escribir el motivo y
+**Borrar del todo**. No se puede recuperar. Si era el único, el documento vuelve a estar pendiente. No pongas datos personales en el motivo.
+
+Estos archivos solo están aquí: no salen en la ficha del contacto ni en la del inmueble. Si no puedes subir nada, el módulo de documentos está
+apagado: avisa a administración.
+
 ### Generar el presupuesto de un traspaso
 
 Abre **Negocio y clientes**. Es obligatorio el **Nombre del negocio** y el nombre de cada persona que paga. Con **Contacto** traes sus datos
@@ -1294,12 +1389,12 @@ de tu lista y no los escribes otra vez.
 
 Rellena también el resto de los datos del negocio: después no se pueden cambiar.
 
-**Cuidado con «Qué se transmite» y «Condiciones especiales».** Salen en las hojas de encargo **de las dos partes**. No escribas ahí nada
+**Cuidado con «Qué se transmite» y «Condiciones especiales».** Salen en la hoja de encargo, que lee el cliente. No escribas ahí nada
 que una parte no deba saber de la otra. Para eso están las **Notas internas**.
 
 Pulsa **Generar presupuesto**. Desde ese momento:
 
-* **Queda congelado**: el servicio, el precio, el reparto, el alcance de la revisión, los datos del negocio y quién paga. No cambia
+* **Queda congelado**: el servicio, el precio, quién paga, el alcance de la revisión y los datos del negocio. No cambia
   aunque cambie la tarifa.
 * **Se puede completar**: el NIF, la dirección, el correo, el teléfono y el representante de cada cliente, con **Completar datos**.
 * **Tiene fecha límite**: la ves arriba, en «Vale hasta el…».
@@ -1313,63 +1408,194 @@ Si el panel dice que la tarifa ha cambiado, pulsa **Guardar simulación**, mira 
 Con el presupuesto generado, cada pagador tiene sus documentos arriba, en **Documentos y aceptación de cada pagador**. Pulsa uno para
 descargarlo en PDF.
 
-| Documento | Para quién |
-|---|---|
-| **Presupuesto** | Cada persona que paga algo |
-| **Hoja de encargo del vendedor** o **del comprador** | Quien paga honorarios del traspaso, según su parte |
-| **Anexo de distribución de honorarios** | Quienes pagan el traspaso, si son dos o más |
-| **Anexo de revisión independiente** | Solo quien la contrata |
-| **Modificación de condiciones económicas** | Quien paga, si este presupuesto cambia otro anterior |
+| Documento | Para quién | ¿Se firma? |
+|---|---|---|
+| **Presupuesto** | Quien paga | No |
+| **Hoja de encargo del vendedor** o **del comprador** | Quien paga el servicio, según su parte | Sí |
+| **Anexo de revisión independiente** | Solo quien la contrata | Sí |
+| **Modificación de condiciones económicas** | Quien paga, si este presupuesto cambia otro anterior | Sí |
+| **Anexo de distribución de honorarios** | Solo en presupuestos antiguos repartidos | Sí |
 
 **Si no se descarga**, el panel dice qué falta. El presupuesto solo pide el nombre. Los demás piden también el NIF y la dirección: pulsa
 **Completar datos**. Si falta la plantilla, avisa a administración.
 
 **Qué no ve cada cliente.** Ni la revisión que contrata la otra parte, ni sus datos personales, ni los ajustes, los descuentos o las notas.
-El anexo de distribución sí enseña el nombre de cada pagador y lo que paga. En **Comercialización integral**, la hoja de encargo puede
-explicar cómo se calculan sus honorarios con el precio final; nunca el resto del tarifario.
+En **Comercialización integral**, la hoja de encargo puede explicar cómo se calculan sus honorarios según el precio del traspaso, y dice el importe
+fijo; nunca el resto del tarifario.
 
-**«BORRADOR · PENDIENTE DE REVISIÓN PROFESIONAL».** La plantilla todavía no está activada. Úsalo para repasarlo, pero **no lo des a firmar**.
-Cuando administración la active, descárgalo otra vez y el aviso ya no saldrá.
+**«BORRADOR · PENDIENTE DE REVISIÓN PROFESIONAL».** La plantilla todavía no está activada. Úsalo para repasarlo, pero **no lo des a firmar**:
+el panel tampoco te dejará enviarlo. Cuando administración la active, descárgalo otra vez y el aviso ya no saldrá.
 
-**Guarda el PDF que entregas.** Cada descarga se hace de nuevo con la plantilla de ese día. Y cuando un presupuesto se rechaza o se
-sustituye, sus documentos ya no se pueden descargar.
+**Guarda el PDF que entregas.** Cada descarga se hace de nuevo con la plantilla de ese día. Cuando un presupuesto se rechaza o se
+sustituye, sus documentos ya no se pueden descargar. Los que ya estaban firmados sí: están en la pestaña **Firmas** de la ficha.
 
 Los documentos salen siempre en castellano.
+
+### Enviar a firmar los documentos del presupuesto
+
+Lo hacen responsables y administración. Quien lleva el traspaso ve cómo va cada firma y descarga lo firmado.
+
+1. Abre el presupuesto generado. Debajo de cada pagador están los documentos que tiene que firmar.
+2. Comprueba con **Completar datos** que tiene correo, móvil, NIF y dirección.
+3. Pulsa **Enviar a firmar** en cada documento.
+4. Pulsa **Enviarle el enlace** y elige WhatsApp o correo. Hasta que no lo haces, el cliente no recibe tu mensaje.
+5. Al abrirlo, el cliente recibe un código por SMS y firma. Después firma CLARTO.
+
+| Estado | Qué significa |
+|---|---|
+| **Sin firmar** | Todavía no se ha enviado |
+| **Enviado a firmar** | Falta alguna firma |
+| **Firmado** | Han firmado todos |
+| **No lo ha querido firmar** | El cliente lo ha rechazado. El presupuesto sigue igual: habla con él |
+| **Caducado sin firmar** | Se ha pasado el plazo |
+| **Envío anulado** | Se pulsó **Anular el envío** y el enlace ya no funciona |
+
+**Si firma a mano**, pulsa **Firmado en papel**, sube el escaneo y pon el día en que se firmó. Si estaba enviado, el enlace deja de funcionar.
+
+**La aceptación se registra sola** cuando el cliente ha firmado **todos** sus documentos, a mano o por el enlace, y el presupuesto seguía en
+plazo ese día. A quien lleva el traspaso le llega un aviso a la campana cada vez que un documento se firma, se rechaza, caduca o se anula.
+
+**Si sustituyes o rechazas un presupuesto, sus envíos se anulan solos** y el enlace deja de funcionar. Si alguno no se pudiera anular, el propio
+presupuesto te lo dice y te deja hacerlo con **Anular el envío**.
+
+**Lo firmado** se descarga ahí mismo o en la pestaña **Firmas**: **Documento firmado**, **Evidencias de la firma** o **Copia firmada en papel**.
+
+No uses **Preparar documento para firma** con estos documentos: no rellena los datos del traspaso.
+
+### Confidencialidad, solicitud de documentos y acta de entrega
+
+No dependen de un presupuesto, sino de cada participante. Están en la pestaña **Firmas** de la ficha.
+
+| Documento | Para quién | ¿Se firma? |
+|---|---|---|
+| **Acuerdo de confidencialidad** | Todos menos el vendedor. No dice de qué negocio se trata | En papel |
+| **Solicitud de documentación** | Vendedor y comprador | No |
+| **Acta de entrega** | Vendedor y comprador | En papel |
+
+1. Pulsa **Descargar para firmar en papel** y elige la persona y el documento.
+2. Imprímelo y completa a mano los huecos en blanco.
+3. Recoge la firma.
+4. Un responsable pulsa **Archivar firmado en papel**, sube el escaneo y pone el día.
+
+Si faltan el NIF o la dirección, complétalos en la ficha del contacto. Si no ves la documentación reservada, la solicitud lleva todos los
+documentos reservados habituales, se hayan entregado o no.
 
 ### Aceptar, rechazar o cambiar un presupuesto
 
 | Qué pasa | Qué haces |
 |---|---|
-| Un cliente dice que sí | **Registrar aceptación**, en su fila. Escribe cómo lo ha aceptado |
+| Un cliente firma todos sus documentos | Nada: la aceptación se registra sola |
+| Un cliente dice que sí de otra forma | **Registrar aceptación**, en su fila. Escribe cómo lo ha aceptado |
 | El cliente dice que no | **Más acciones** → **Marcar como rechazado**, con el motivo |
-| Cambia el servicio, el precio o un dato del negocio | **Más acciones** → **Revisar** |
-| Solo cambia quién paga | **Más acciones** → **Cambiar reparto** |
+| Cambia el precio del traspaso | Apúntalo en la ficha y mira la sección siguiente |
+| Cambia el servicio o un dato del negocio | **Más acciones** → **Revisar** |
 | Ha caducado | **Más acciones** → **Revisar** |
 
-**Aceptar.** Cada pagador acepta por separado. El presupuesto pasa a **Aceptado** cuando han aceptado todos los que pagan. Que falte alguno no
-baja el precio ni pasa su parte a los demás.
+**Aceptar.** El presupuesto pasa a **Aceptado** cuando han aceptado todos los que pagan algo. Si uno paga el servicio y otro la revisión, tienen
+que aceptar los dos.
 
 **Revisar** abre una simulación nueva con los mismos datos. Cámbiala y genérala:
 
 * Si el anterior estaba generado, queda **Sustituido** al generar el nuevo.
 * Si estaba aceptado, sigue valiendo hasta que todos acepten el nuevo, que se calcula con la misma tarifa que aquel.
 
-**Cambiar reparto** genera directamente otro presupuesto por el mismo total, y cada pagador tiene que aceptarlo. Si hay una revisión
-independiente y el cambio trae a alguien nuevo o cambia quién la paga, usa **Revisar**.
-
-**Caducado.** Ya no se puede aceptar ni cambiar su reparto. Sus documentos aún se descargan, pero no los entregues. Un presupuesto
+**Caducado.** Ya no se puede aceptar a mano ni enviar a firmar. Sus documentos aún se descargan, pero no los entregues. Un presupuesto
 aceptado no caduca. En el filtro de la lista, los caducados están en **Presupuesto generado**.
 
 **Historial**, en **Más acciones**, dice quién hizo cada cosa y cuándo.
 
+### Del precio inicial al definitivo: recalcular los honorarios
+
+Los honorarios se calculan sobre el precio del traspaso, y ese precio cambia por el camino:
+
+| Precio de la ficha | De dónde sale | Honorarios |
+|---|---|---|
+| **Precio inicial del cliente** | El que pide él | Estimación |
+| **Precio recomendado** | Nuestra valoración | Estimación, ajustada a ese precio cuando el cliente acepta la versión nueva |
+| **Precio en negociación (solo informativo)** | Lo que se está hablando | No los cambia |
+| **Precio definitivo** | El del cierre | Cerrados |
+
+**Guardar un precio en la ficha no cambia ningún presupuesto.** Para que cambien los honorarios:
+
+1. Escribe el precio recomendado o el definitivo y guarda la ficha.
+2. Si es distinto del que lleva el presupuesto, arriba sale la comparación: **Ahora**, **Recalculados** y **Diferencia**, sin IVA y con IVA.
+3. Pulsa **Recalcular con el precio recomendado** o **Recalcular con el precio definitivo**, y confirma con **Recalcular**.
+4. Se abre la versión nueva. Repásala, pulsa **Generar presupuesto** y recoge otra vez las firmas.
+
+Si el presupuesto aún era una simulación, no se crea otra: se cambia el precio en ella. Si ya estaba aceptado, sigue valiendo hasta que el
+cliente acepte la versión nueva.
+
+**Cuándo no se puede recalcular desde la ficha:**
+
+* **Ya hay una versión con ese precio.** Ábrela y sigue con ella.
+* **Es un precio cerrado**: lleva suplementos o ajustes, o es una **Gestión con comprador identificado**. Esos honorarios no cambian con el precio. Si
+  cambia el alcance del trabajo, usa **Revisar**.
+* **El encargo ya terminó con el importe fijo.** Si se retoma la operación, haz un presupuesto nuevo.
+* **El precio nuevo cae en un tramo de la tarifa distinto del contratado.** Verás dos cifras: con la forma de cálculo contratada y con la del tramo nuevo. Falta el
+  criterio jurídico sobre cuál corresponde. No le des ninguna al cliente ni uses **Revisar** por tu cuenta: consúltalo antes con administración.
+
+**Precio de venta.** Es el precio del traspaso más nuestros honorarios del servicio, sin IVA. Por eso pone al lado «IVA de los honorarios
+aparte»: díselo así al cliente. Sale en el **Resumen** y arriba en la ficha, solo en **Comercialización integral**. No incluye la revisión
+independiente y nunca se usa para calcular los honorarios.
+
+### Arras, exclusiva e importe fijo
+
+En la pestaña **Arras** se apunta lo que ya ha pasado. **No cobra, no paga y no factura nada.** Lo registran responsables y administración; quien
+lleva el traspaso lo ve.
+
+Hace falta un presupuesto de **Comercialización integral** aceptado y vinculado a la ficha.
+
+**Al cobrar las arras:**
+
+1. Pulsa **Registrar arras cobradas**.
+2. Revisa el importe. Sale el total de los honorarios del servicio con IVA: puedes poner menos, nunca más. La revisión independiente se cobra aparte.
+3. Pon el **Día del cobro** y pulsa **Registrar**.
+
+**Si la operación no sale**, pulsa **Registrar cómo ha terminado** y elige qué ha pasado:
+
+| Qué ha pasado | Qué se hace | El traspaso queda |
+|---|---|---|
+| **Se cae y se vuelve a publicar** | Se devuelve todo lo cobrado | **Disponible** |
+| **Se cae y el vendedor no quiere volver a publicar** | Se debe el importe fijo | **Descartado** |
+| **El vendedor lo ha traspasado por su cuenta** | Se debe el importe fijo | **Cerrado** |
+| **El vendedor ha incumplido la exclusiva** | Se debe el importe fijo | **Descartado** |
+| **El vendedor termina el encargo antes de tiempo** | Se debe el importe fijo | **Descartado** |
+
+Los dos primeros necesitan unas arras cobradas. Los otros tres se pueden registrar sin arras, pero solo si pasó durante la exclusiva. Arriba tienes
+hasta qué día dura: cuenta desde que se firmó la hoja de encargo o, si no hay firma registrada, desde que se aceptó el presupuesto. Una versión
+nueva de los honorarios no la alarga.
+
+**El importe fijo** es la parte de los honorarios que no depende del precio. Sale del presupuesto aceptado: no lo escribes tú. Si lo cobrado es más
+que el importe fijo con su IVA, se devuelve el resto. Si es menos, queda pendiente de cobro. No se cobra dos veces ni se suma a los honorarios completos.
+
+Antes de registrar verás lo cobrado, lo que se retiene y lo que se devuelve o falta. Compruébalo: después no se cambia. El IVA de lo que se retiene lo
+confirma la asesoría.
+
+**Cuando se mueva el dinero**, pulsa **Marcar como devuelto** o **Marcar como cobrado** y pon el día.
+
+**¿Te has equivocado?** **Anular registro**, con el motivo. Se anula entero y se queda en la lista como **Anulado**; el traspaso vuelve al estado que
+tenía. Después apunta lo correcto.
+
+**Si los honorarios cambian después de cobrar**, la pestaña te enseña la diferencia. Lo cobrado no se toca.
+
 ### Traspasos: qué ve y hace cada perfil
 
-| Rol | Qué puede hacer |
-|---|---|
-| Comercial | Calcular, generar presupuestos, descargar documentos y registrar aceptaciones. Solo ve los suyos, sin tarifas ni fórmulas |
-| Responsable | Lo mismo con los de toda la empresa. Consulta las tarifas, hace ajustes y descuentos, y responde a las aprobaciones |
-| Analista | No entra en Traspasos |
-| Administración | Todo: además, cambia y aprueba las tarifas, carga el archivo privado y activa las plantillas |
+| Qué | Comercial | Responsable | Administración |
+|---|---|---|---|
+| Fichas, participantes y presupuestos | Los suyos | Todos | Todos |
+| Calcular, generar, recalcular y registrar aceptaciones | Sí | Sí | Sí |
+| Ajustes, descuentos y responder a las aprobaciones | Los pide | Sí | Sí |
+| Cambiar quién lleva un traspaso | No | Sí | Sí |
+| Preparar la lista, pedir y subir documentos | Sí | Sí | Sí |
+| Revisar, validar y quitar documentos | No | Sí | Sí |
+| Información económica, laboral y documentación reservada | Solo subir documentos | Sí | Sí |
+| Enviar a firmar, anular envíos y archivar lo firmado en papel | No | Sí | Sí |
+| Descargar los documentos firmados | Los suyos | Sí | Sí |
+| Registrar arras | Solo verlas | Sí | Sí |
+| Ver las tarifas y la fórmula | No | Sí | Sí |
+| Cambiar y aprobar tarifas, activar plantillas | No | No | Sí |
+
+Analista no entra en Traspasos. Administración puede cambiar estos permisos en **Roles**.
 
 ### Tarifas y plantillas de traspasos (administradores)
 
@@ -1389,17 +1615,26 @@ En los avisos, la modalidad A es la comercialización integral; la B, la gestió
 fecha más reciente que ya haya llegado; si dos tienen la misma, la última versión. Así se corrige también un error. Los presupuestos ya
 generados no cambian.
 
-**Activar las plantillas.** Están en **Documentación → Formularios**, con una clave que empieza por `traspaso-`.
+**Activar las plantillas.** Están en **Documentación → Formularios**, con una clave que empieza por `traspaso-`. **Se activan solo después de la
+revisión profesional**, una por una, también las de confidencialidad, solicitud de documentación y acta de entrega.
 
-1. Pide que las revise un profesional. Hasta entonces, los documentos salen con el aviso de borrador.
+1. Pide que las revise un profesional. Hasta entonces, los documentos salen con el aviso de borrador y no se pueden enviar a firmar ni
+   archivar como firmados.
 2. Abre cada una, pon **Activo** en **Estado** y guarda.
 3. Si hay varias versiones activas, se usa la más alta. Pon **Retirado** en las antiguas.
 
-Si cambias el texto en Word, no toques lo que va entre llaves dobles ni pongas negrita a mitad de un campo: el documento no saldría.
+Si cambias el texto en Word, no toques lo que va entre llaves dobles ni pongas negrita a mitad de un campo: el documento no saldría. Ahí están
+también las marcas de la firma.
+
+**La firma electrónica.** Usa la misma conexión que el resto del panel. Si al enviar sale «La firma electrónica está en modo de prueba», no se ha
+enviado nada de verdad: revísala en **Configuración → Proveedores de servicios**.
+
+**Las arras solo son un registro.** Registrar un cobro, marcar algo como devuelto o como cobrado y anular no mueven dinero ni hacen facturas. El
+cobro, la devolución y la factura van por el circuito de siempre, y el IVA de lo retenido lo confirma la asesoría.
 
 **Guarda bien el archivo privado.** Lleva todas las tarifas. No lo subas a ninguna web ni lo mandes por mensaje.
 
-**Si apagas el módulo**, la pantalla desaparece para todos. Los presupuestos se conservan y vuelven al encenderlo.
+**Si apagas el módulo**, las pantallas desaparecen para todos. Las fichas, los presupuestos y las firmas se conservan y vuelven al encenderlo.
 
 ## Correo entrante
 <!-- módulo: correo -->

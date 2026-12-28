@@ -88,10 +88,12 @@ return [
     'sobre' => ['servicio' => 'Los honorarios del traspaso', 'revision' => 'La revisión independiente'],
     'signos' => ['descuento' => 'Descuento', 'suma' => 'Aumento'],
     'tipos' => ['importe' => 'Importe en euros', 'porcentaje' => 'Porcentaje'],
+    'origenes' => ['inicial' => 'Inicial, del cliente', 'recomendado' => 'Recomendado', 'definitivo' => 'Definitivo'],
 
     'campos' => [
         'modalidad' => 'Servicio',
         'precio' => 'Precio del traspaso',
+        'origen_precio' => '¿Qué precio es?',
         'reparto_tipo' => '¿Quién paga nuestros honorarios?',
         'pagadores' => 'Pagadores',
         'rol' => 'Parte',
@@ -155,9 +157,11 @@ return [
     ],
     'ayudas' => [
         'lista' => 'Calcula, guarda simulaciones y prepara presupuestos. Marca de dos a cuatro para compararlos.',
-        'calculadora' => 'Elige el servicio, escribe el precio y di quién paga. Lo demás es opcional hasta que generes el presupuesto.',
+        'calculadora' => 'Elige el servicio y escribe el precio. Lo demás es opcional hasta que generes el presupuesto.',
         'precio_ejemplo' => 'Por ejemplo, 12.345',
+        'origen_precio' => 'Con el inicial y el recomendado, los honorarios salen como estimación. Con el definitivo, o si hay un suplemento o un ajuste, como precio cerrado.',
         'reparto' => 'El reparto no cambia el total. Si todavía no hay comprador, déjalo en el vendedor: podrás cambiarlo después.',
+        'paga_vendedor' => 'Los honorarios los paga el vendedor, el 100 %.',
         'revision' => 'Se presupuesta aparte y la paga entera quien la contrata.',
         'revision_precio' => 'Este nivel no tiene precio fijado. Escríbelo tú: tendrá que aprobarlo un responsable.',
         'contrata' => 'Su resultado solo lo recibe quien la contrata.',
@@ -250,6 +254,8 @@ return [
         'base' => 'Base imponible',
         'iva' => 'IVA (:tipo %)',
         'total' => 'Total',
+        'venta' => 'Precio de venta',
+        'venta_iva' => 'IVA de los honorarios aparte',
         'quien_paga' => 'Quién paga',
         'base_iva' => 'Base :base · IVA :iva',
         'de_ello' => 'Traspaso :servicio · Revisión :revision',
@@ -323,6 +329,7 @@ return [
         'rechazado' => 'Rechazado',
         'sustituido' => 'Sustituido por otro',
         'datos_cliente' => 'Datos de un cliente completados',
+        'vinculado' => 'Vinculado a la ficha de un traspaso',
     ],
     'lista' => [
         'por_aprobar' => 'Pendientes de aprobación',

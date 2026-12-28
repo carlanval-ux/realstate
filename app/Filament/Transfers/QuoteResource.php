@@ -110,16 +110,7 @@ final class QuoteResource extends Resource
             ->stackedOnMobile()
             // Those listed are those they may open: asking again for each row would be a query a row.
             ->recordUrl(fn (Quote $record): string => self::getUrl('edit', ['record' => $record]))
-            ->columns([
-                TextColumn::make('referencia')->label(__('traspasos.lista.referencia'))->description(fn (Quote $record): ?string => $record->titulo ?? $record->negocio['nombre'] ?? null)->searchable(['referencia', 'titulo'])->sortable()->wrap(),
-                TextColumn::make('estado')->label(__('traspasos.lista.estado'))->badge()->state(fn (Quote $record): string => self::state($record))
-                    ->formatStateUsing(fn (string $state): string => __('traspasos.estados.'.$state))->color(fn (string $state): string => self::color($state)),
-                TextColumn::make('servicio')->label(__('traspasos.lista.servicio'))->state(fn (Quote $record): string => QuoteForm::services($record))->wrap(),
-                TextColumn::make('precio')->label(__('traspasos.lista.precio'))->state(fn (Quote $record): ?string => ($price = $record->resultado['precio'] ?? 0) > 0 ? Figures::euros($price) : null)->placeholder('—')->alignEnd(),
-                TextColumn::make('total_cents')->label(__('traspasos.lista.total'))->formatStateUsing(fn (int $state, Quote $record): string => $record->resultado === null ? '—' : Figures::euros($state))->weight('semibold')->alignEnd()->sortable(),
-                TextColumn::make('user.name')->label(__('traspasos.lista.responsable'))->placeholder('—')->visible(fn (): bool => self::may(TransferAccess::ADJUST)),
-                TextColumn::make('valido_hasta')->label(__('traspasos.lista.valido_hasta'))->date('d/m/Y')->placeholder('—')->sortable(),
-            ])
+            ->columns(self::columns())
             ->filters([
                 SelectFilter::make('estado')->label(__('traspasos.lista.estado'))->options(array_combine(Quote::STATES, array_map(fn (string $state): string => __('traspasos.estados.'.$state), Quote::STATES))),
                 Filter::make('por_aprobar')->label(__('traspasos.lista.por_aprobar'))->toggle()->query(fn (Builder $query): Builder => $query->where('estado', 'simulacion')->where('aprobacion->estado', 'pendiente')),
@@ -141,6 +132,21 @@ final class QuoteResource extends Resource
                 Action::make('primero')->label(__('traspasos.acciones.calcular'))->icon('heroicon-m-calculator')->visible(fn (): bool => self::hasTariff())->url(fn (): string => self::getUrl('create')),
                 Action::make('tarifas')->label(__('traspasos.acciones.ir_a_tarifas'))->visible(fn (): bool => ! self::hasTariff() && self::may(TransferAccess::RATES))->url(fn (): string => TariffResource::getUrl()),
             ]);
+    }
+
+    /** @return list<TextColumn> also those of the quotes of a transfer */
+    public static function columns(): array
+    {
+        return [
+            TextColumn::make('referencia')->label(__('traspasos.lista.referencia'))->description(fn (Quote $record): ?string => $record->titulo ?? $record->negocio['nombre'] ?? null)->searchable(['referencia', 'titulo'])->sortable()->wrap(),
+            TextColumn::make('estado')->label(__('traspasos.lista.estado'))->badge()->state(fn (Quote $record): string => self::state($record))
+                ->formatStateUsing(fn (string $state): string => __('traspasos.estados.'.$state))->color(fn (string $state): string => self::color($state)),
+            TextColumn::make('servicio')->label(__('traspasos.lista.servicio'))->state(fn (Quote $record): string => QuoteForm::services($record))->wrap(),
+            TextColumn::make('precio')->label(__('traspasos.lista.precio'))->state(fn (Quote $record): ?string => ($price = $record->resultado['precio'] ?? 0) > 0 ? Figures::euros($price) : null)->placeholder('—')->alignEnd(),
+            TextColumn::make('total_cents')->label(__('traspasos.lista.total'))->formatStateUsing(fn (int $state, Quote $record): string => $record->resultado === null ? '—' : Figures::euros($state))->weight('semibold')->alignEnd()->sortable(),
+            TextColumn::make('user.name')->label(__('traspasos.lista.responsable'))->placeholder('—')->visible(fn (): bool => self::may(TransferAccess::ADJUST)),
+            TextColumn::make('valido_hasta')->label(__('traspasos.lista.valido_hasta'))->date('d/m/Y')->placeholder('—')->sortable(),
+        ];
     }
 
     /**

@@ -13,7 +13,11 @@ return [
         'anexo-reparto' => 'Anexo de distribución de honorarios',
         'anexo-revision' => 'Anexo de revisión independiente',
         'modificacion' => 'Modificación de condiciones económicas',
+        'confidencialidad' => 'Acuerdo de confidencialidad',
+        'solicitud-documentacion' => 'Solicitud de documentación',
+        'acta-entrega' => 'Acta de entrega',
     ],
+    'firma' => 'marca de la firma',
     'aviso_borrador' => 'BORRADOR · PENDIENTE DE REVISIÓN PROFESIONAL',
     'partes' => ['vendedor' => 'Vendedor', 'comprador' => 'Comprador'],
     'modalidades' => [
@@ -35,7 +39,7 @@ return [
     'formula' => [
         'fijo' => 'importe fijo de :fijo',
         'exceso' => 'el :porcentaje del exceso sobre :limite',
-        'total' => 'el :porcentaje del precio final del negocio',
+        'total' => 'el :porcentaje del precio final de traspaso',
         'suma' => ':fijo más :porcentaje',
         'minimo' => ', con un mínimo de :minimo',
     ],

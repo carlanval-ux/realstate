@@ -88,10 +88,12 @@ return [
     'sobre' => ['servicio' => 'The transfer fees', 'revision' => 'The independent review'],
     'signos' => ['descuento' => 'Discount', 'suma' => 'Increase'],
     'tipos' => ['importe' => 'Amount in euros', 'porcentaje' => 'Percentage'],
+    'origenes' => ['inicial' => 'Initial, from the client', 'recomendado' => 'Recommended', 'definitivo' => 'Final'],
 
     'campos' => [
         'modalidad' => 'Service',
         'precio' => 'Price of the transfer',
+        'origen_precio' => 'Which price is it?',
         'reparto_tipo' => 'Who pays our fees?',
         'pagadores' => 'Payers',
         'rol' => 'Side',
@@ -155,9 +157,11 @@ return [
     ],
     'ayudas' => [
         'lista' => 'Calculate, save simulations and prepare quotes. Tick two to four of them to compare them.',
-        'calculadora' => 'Choose the service, enter the price and say who pays. The rest is optional until you generate the quote.',
+        'calculadora' => 'Choose the service and enter the price. The rest is optional until you generate the quote.',
         'precio_ejemplo' => 'For example, 12.345',
+        'origen_precio' => 'With the initial and the recommended one, the fees are given as an estimate. With the final one, or with a supplement or an adjustment, as a closed price.',
         'reparto' => 'Sharing does not change the total. If there is no buyer yet, leave it with the seller: you can change it later.',
+        'paga_vendedor' => 'The seller pays the fees, 100 %.',
         'revision' => 'It is quoted separately and paid in full by whoever orders it.',
         'revision_precio' => 'This level has no set price. Enter it yourself: a manager will have to approve it.',
         'contrata' => 'Only whoever orders it receives the result.',
@@ -250,6 +254,8 @@ return [
         'base' => 'Taxable base',
         'iva' => 'VAT (:tipo %)',
         'total' => 'Total',
+        'venta' => 'Sale price',
+        'venta_iva' => 'VAT on the fees not included',
         'quien_paga' => 'Who pays',
         'base_iva' => 'Base :base · VAT :iva',
         'de_ello' => 'Transfer :servicio · Review :revision',
@@ -323,6 +329,7 @@ return [
         'rechazado' => 'Rejected',
         'sustituido' => 'Replaced by another one',
         'datos_cliente' => 'Details of a client completed',
+        'vinculado' => 'Linked to the file of a transfer',
     ],
     'lista' => [
         'por_aprobar' => 'Waiting for approval',

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /* «Traspasos»: why something cannot be done (App\Transfers\TransferException) and what a fee schedule is missing. */
 return [
-    'sin_permiso' => 'Bunun için yetkin yok ya da teklif sana ait değil.',
+    'sin_permiso' => 'Bunun için yetkin yok ya da bunu sen yürütmüyorsun.',
     'datos_no_validos' => 'Anlaşılamayan veriler var. Sayfayı yenile ve tekrar dene.',
     'texto_largo' => 'Metinlerden biri çok uzun: en fazla :max karakter.',
     'fecha_no_valida' => 'Son tarih geçerli bir tarih değil.',
@@ -40,6 +40,9 @@ return [
     'reparto_no_suma_100' => 'Paylaşımın toplamı %100 olmalı, şu an %:suma.',
     'reparto_no_suma_base' => 'Paylaşımın toplamı :base € (KDV hariç) olmalı, şu an :suma €.',
     'sin_reparto' => 'Bağımsız incelemenin tamamını isteyen öder: paylaşılacak bir şey yok.',
+    'no_se_reparte' => 'Ücretin tamamını tek taraf öder: artık paylaşılmıyor.',
+    'reparto_antiguo' => 'Bu simülasyonda ücret paylaşılıyordu; artık paylaşılmıyor. Yeniden kaydet, kimin ödediğini kontrol et ve oluştur.',
+    'encargo_repartido' => 'Satıcının görevlendirme belgesi ücretin tamamını satıcının ödediğini söyler; bu teklifte öyle değil. Önce tamamını satıcının ödediği bir sürüm hazırla.',
     'revision_cambia' => 'Bağımsız inceleme varken bu paylaşım onu ödeyeni değiştiriyor ya da yeni birini getiriyor. «Gözden geçir»i kullan ve çıkar çatışmasını yeniden kontrol et.',
 
     'ha_cambiado' => 'Bu teklif sende açıkken biri onu değiştirdi. Güncel halini görmek için sayfayı yenile.',
@@ -52,6 +55,16 @@ return [
     'faltan_datos' => 'Teklifi oluşturmadan önce eksik olanlar: :lista.',
     'falta_motivo' => 'Nedenini yaz.',
     'falta_nota' => 'Neyi kontrol ettiğini yaz.',
+    'ficha_sin_nombre' => 'İşletmenin adını yaz.',
+    'ficha_dato_no_valido' => '“:valor” geçerli değil. Rakamlar 12.345,67 şeklinde yazılır.',
+    'ficha_ha_cambiado' => 'Sen açık tutarken biri bu dosyayı değiştirdi. Güncel hâlini görmek için sayfayı yenile.',
+    'inmueble_no_valido' => 'Bu gayrimenkul şirketinin gayrimenkulleri arasında değil.',
+    'responsable_no_valido' => 'Ekibinden birini seç.',
+    'ya_vinculado' => 'Bu teklif zaten bir devre ait.',
+    'origen_no_valido' => 'Fiyatın ilk, önerilen veya kesin fiyat olduğunu belirt.',
+    'recalculo_no_posible' => 'Bu teklif şu an yeniden hesaplanamaz. Nedenini görmek için sayfayı yenile.',
+    'recalculo_liquidado' => 'Bu teklifin sözleşmesi sabit ücretle sona erdi; bu tutar ücrete eklenmez. İşlem yeniden ele alınırsa yeni bir teklif hazırla.',
+    'recalculo_importes' => 'Ücret tutar olarak paylaşılmış; bu tutarlar artık yeni ücreti vermez. Teklifteki “Gözden geçir” seçeneğini kullan ve yeniden paylaştır.',
 
     'falta_aprobacion' => 'Bir sorumlunun onaylaması gereken indirimler ya da elle girilmiş fiyatlar var. Onay iste.',
     'sin_aprobacion_necesaria' => 'Bu teklif için onay gerekmiyor.',

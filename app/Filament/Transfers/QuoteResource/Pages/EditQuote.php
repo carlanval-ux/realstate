@@ -8,12 +8,18 @@ use App\Capture\Notices;
 use App\Filament\Transfers\InTransfers;
 use App\Filament\Transfers\QuoteForm;
 use App\Filament\Transfers\QuoteResource;
+use App\Filament\Transfers\TransferResource;
+use App\Filament\Transfers\TransferResource\RelationManagers\SignaturesRelationManager;
 use App\Models\User;
 use App\Transfers\Documents;
 use App\Transfers\Models\Payer;
 use App\Transfers\Models\Quote;
+use App\Transfers\Models\Transfer;
+use App\Transfers\Models\TransferSignature;
 use App\Transfers\Quotes;
+use App\Transfers\Signatures;
 use App\Transfers\TransferAccess;
+use App\Transfers\Transfers;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -108,6 +114,7 @@ final class EditQuote extends EditRecord
                     Textarea::make('nota')->label(__('traspasos.campos.conflicto_nota'))->rows(3)->maxLength(1000)->required(),
                 ])
                 ->visible(fn (): bool => $this->quote()->editable() && $this->has('servicio') && $this->has('revision')),
+            TransferResource::repriceAction(fn (): ?Transfer => $this->quote()->transfer, fn () => $this->keep())->visible(fn (): bool => TransferResource::repriced($this->quote())),
             ActionGroup::make([
                 QuoteResource::duplicateAction(fn () => $this->keep()),
                 $this->step('revisar', 'heroicon-m-pencil-square', fn (array $data): Quote => Quotes::revise($this->quote(), self::person(), (string) $data['motivo']))
@@ -118,11 +125,19 @@ final class EditQuote extends EditRecord
                     ->mountUsing(function (?Schema $schema): void {
                         $schema?->fill($this->sharing());
                     })
-                    ->visible(fn (): bool => $this->offered() && ! $this->quote()->expired() && $this->has('servicio')),
+                    ->visible(fn (): bool => $this->offered() && ! $this->quote()->expired() && $this->has('servicio') && $this->quote()->shared()),
                 $this->step('rechazar', 'heroicon-m-x-circle', fn (array $data): Quote => Quotes::reject($this->quote(), self::person(), (string) $data['motivo']))->color('danger')
                     ->schema([QuoteForm::reason()])->visible(fn (): bool => $this->quote()->estado === 'emitido'),
+                Action::make('ficha')->label(__('traspasos_ficha.acciones.crear_ficha'))->icon('heroicon-m-building-storefront')->color('gray')
+                    ->action(function (): void {
+                        $this->keep();
+                        $transfer = self::orSay(fn (): Transfer => Transfers::fromQuote($this->quote(), self::person()));
+                        self::done('crear_ficha', 'traspasos_ficha');
+                        $this->redirect(TransferResource::getUrl('edit', ['record' => $transfer]));
+                    })
+                    ->visible(fn (): bool => $this->quote()->transfer_id === null),
                 Action::make('historial')->label(__('traspasos.acciones.historial'))->icon('heroicon-m-clock')->color('gray')->modalSubmitAction(false)->modalCancelActionLabel(__('traspasos.acciones.cerrar'))
-                    ->modalContent(fn (): View => view('traspasos::historial', ['quote' => $this->quote()])),
+                    ->modalContent(fn (): View => view('traspasos::historial', ['lineas' => $this->quote()->historial, 'textos' => ['traspasos', 'traspasos_firma']])),
             ])->label(__('traspasos.acciones.mas'))->icon('heroicon-m-ellipsis-vertical')->color('gray')->button(),
         ];
     }
@@ -165,6 +180,80 @@ final class EditQuote extends EditRecord
         return response()->streamDownload(function () use ($made): void {
             echo $made['pdf'];
         }, $made['nombre'], ['Content-Type' => 'application/pdf']);
+    }
+
+    /** Sends a paper of one payer to be signed. What each button is of travels in its arguments and is looked for again. */
+    public function firmarAction(): Action
+    {
+        return $this->signing('firmar', 'heroicon-m-pencil', function (array $data, array $arguments): void {
+            $signature = Signatures::send((string) ($arguments['tipo'] ?? ''), $this->payer($arguments), self::person());
+            if ($signature->request->driver === 'simulado') {
+                Notification::make()->warning()->title(__('traspasos_firma.ayudas.simulado'))->send();
+            }
+        })->requiresConfirmation()->modalDescription(fn (array $arguments): string => __('traspasos_firma.ayudas.firmar', ['quien' => $this->name($arguments)]));
+    }
+
+    public function enlaceAction(): Action
+    {
+        return $this->signing('enlace', 'heroicon-m-paper-airplane', function (array $data, array $arguments): void {
+            if (! Signatures::deliver($this->signature($arguments), self::person(), (string) $data['canal'])) {
+                throw new Halt();
+            }
+        }, false)->modalDescription(__('traspasos_firma.ayudas.enlace'))
+            ->schema([ToggleButtons::make('canal')->label(__('traspasos_firma.campos.canal'))->options(['whatsapp' => 'WhatsApp', 'email' => __('traspasos_firma.campos.correo')])->default('whatsapp')->inline()->required()]);
+    }
+
+    public function anularFirmaAction(): Action
+    {
+        return $this->signing('anularFirma', 'heroicon-m-x-circle', fn (array $data, array $arguments) => Signatures::cancel($this->signature($arguments), self::person()))->color('danger')
+            ->requiresConfirmation()->modalDescription(__('traspasos_firma.ayudas.anularFirma'))
+            // Also in one that was replaced or rejected, should its link still be alive.
+            ->visible(fn (): bool => self::may(TransferAccess::SIGN));
+    }
+
+    public function papelAction(): Action
+    {
+        return $this->signing('papel', 'heroicon-m-arrow-up-tray', fn (array $data, array $arguments): TransferSignature => SignaturesRelationManager::file((string) ($arguments['tipo'] ?? ''), $this->payer($arguments), $data))
+            ->modalDescription(fn (array $arguments): string => __('traspasos_firma.ayudas.papel', ['quien' => $this->name($arguments)]))->schema(fn (): array => SignaturesRelationManager::scan($this->quote()->emitido_at));
+    }
+
+    /** What has been kept of a signature: the signed document, its evidence or its scan. */
+    public function firmado(int $firma, string $archivo): ?StreamedResponse
+    {
+        try {
+            return self::orSay(fn (): StreamedResponse => Signatures::download($this->signature(['firma' => $firma]), self::person(), $archivo));
+        } catch (Halt) {
+            return null;
+        }
+    }
+
+    /**
+     * Something done to a signature, by whoever may. App\Transfers\Signatures asks for the permission again.
+     *
+     * @param  Closure(array<string, mixed>, array<string, mixed>): mixed  $work
+     * @param  bool  $told  whether it is said here that it is done
+     */
+    private function signing(string $name, string $icon, Closure $work, bool $told = true): Action
+    {
+        return Action::make($name)->label(__('traspasos_firma.acciones.'.$name))->modalSubmitActionLabel(__('traspasos_firma.acciones.'.$name))->icon($icon)->color('gray')
+            ->visible(fn (): bool => $this->offered() && self::may(TransferAccess::SIGN))
+            ->action(function (array $data, array $arguments) use ($name, $work, $told): void {
+                self::orSay(fn (): mixed => $work($data, $arguments));
+                if ($told) {
+                    self::done($name, 'traspasos_firma');
+                }
+                $this->redirect(QuoteResource::getUrl('edit', ['record' => $this->quote()]));
+            });
+    }
+
+    /**
+     * Only one of this quote.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    private function signature(array $arguments): TransferSignature
+    {
+        return TransferSignature::query()->where('quote_id', $this->quote()->getKey())->findOrFail($arguments['firma'] ?? 0);
     }
 
     /**
@@ -220,7 +309,7 @@ final class EditQuote extends EditRecord
         }
         $data = $this->form->getState();
         // Nothing new, nothing to write in its history.
-        if ($this->quote()->resultado === null || QuoteForm::toSave($data) != QuoteForm::toSave(QuoteForm::fromQuote($this->quote()))) {
+        if ($this->quote()->resultado === null || ($this->quote()->shared() && ! QuoteForm::sharing($this->quote())) || QuoteForm::toSave($data) != QuoteForm::toSave(QuoteForm::fromQuote($this->quote()))) {
             $this->handleRecordUpdate($this->quote(), $data);
         }
     }

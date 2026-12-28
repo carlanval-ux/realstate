@@ -37,7 +37,7 @@ it('gives each role its set in a company created later, and nothing to anybody e
     expect(($this->held)(($this->person)($role)))->toBe($expected);
 })->with([
     'comercial' => ['staff', [TransferAccess::CALCULATE]],
-    'responsable' => [IntelligenceAccess::MANAGER, [TransferAccess::CALCULATE, TransferAccess::RATES, TransferAccess::ADJUST, TransferAccess::DISCOUNT]],
+    'responsable' => [IntelligenceAccess::MANAGER, [TransferAccess::CALCULATE, TransferAccess::RATES, TransferAccess::ADJUST, TransferAccess::DISCOUNT, TransferAccess::FINANCE, TransferAccess::REVIEW, TransferAccess::SIGN]],
     'admin' => ['admin', TransferAccess::PERMISSIONS],
     'analista' => [IntelligenceAccess::ANALYST, []],
     'sin rol' => [null, []],
@@ -60,8 +60,21 @@ it('gives the permissions to the roles that already exist, as many times as it r
     $migration->up();
     $migration->up();
 
-    expect(DB::table('permissions')->whereIn('name', TransferAccess::PERMISSIONS)->count())->toBe(5)
+    expect(DB::table('permissions')->whereIn('name', TransferAccess::PERMISSIONS)->count())->toBe(8)
         ->and(($this->held)(($this->person)('staff')))->toBe([TransferAccess::CALCULATE]);
+});
+
+it('gives the permissions of the file without giving back those somebody has taken away, and takes away only its own', function () {
+    $manager = ($this->person)(IntelligenceAccess::MANAGER);
+    $rates = DB::table('permissions')->where('name', TransferAccess::RATES)->value('id');
+    DB::table('role_has_permissions')->where('permission_id', $rates)->delete();
+    $migration = require database_path('migrations/2027_02_25_000002_seed_clarto_transfer_file_permissions.php');
+    $migration->down();
+    expect(($this->held)($manager))->toBe([TransferAccess::CALCULATE, TransferAccess::ADJUST, TransferAccess::DISCOUNT]);
+
+    $migration->up();
+    $migration->up();
+    expect(($this->held)($manager))->toBe([TransferAccess::CALCULATE, TransferAccess::ADJUST, TransferAccess::DISCOUNT, TransferAccess::FINANCE, TransferAccess::REVIEW, TransferAccess::SIGN]);
 });
 
 it('shows a commercial only the quotes they carry, and who adjusts them all of the company', function () {
@@ -85,6 +98,8 @@ it('opens the screens to whoever may use them, and the fee schedule only to whoe
     $base = "/admin/{$this->team->id}/traspasos";
 
     $this->get($base.'/presupuestos')->assertStatus($quotes ? 200 : 403);
+    $this->get($base.'/operaciones')->assertStatus($quotes ? 200 : 403);
+    $this->get($base.'/operaciones/nueva')->assertStatus($quotes ? 200 : 403);
     $this->get($base.'/tarifas')->assertStatus($rates ? 200 : 403);
 })->with([
     'comercial' => ['staff', true, false],

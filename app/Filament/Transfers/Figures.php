@@ -22,6 +22,14 @@ final class Figures
         return ($whole === '' ? '0' : $whole).(isset($parts[2]) ? '.'.$parts[2] : '');
     }
 
+    /** The same where there may be a loss: «-1.234,5». */
+    public static function signed(mixed $typed): ?string
+    {
+        $text = self::bare($typed);
+
+        return $text !== null && str_starts_with($text, '-') ? '-'.self::amount(substr($text, 1)) : self::amount($text);
+    }
+
     /** In a percentage the point is never of thousands. */
     public static function percent(mixed $typed): ?string
     {

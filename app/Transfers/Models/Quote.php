@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\DB;
  * @property ?array<string, mixed> $negocio
  * @property ?int $tariff_id
  * @property ?int $replaces_id
+ * @property ?int $transfer_id the file of the business, when it has one
  * @property ?string $motivo_cambio
  * @property int $total_cents
  * @property ?array<string, mixed> $conflicto
@@ -55,7 +56,7 @@ final class Quote extends Model
     protected function casts(): array
     {
         return ['entrada' => 'array', 'resultado' => 'array', 'negocio' => 'array', 'conflicto' => 'array', 'aprobacion' => 'array', 'historial' => 'array',
-            'total_cents' => 'integer', 'valido_hasta' => 'date', 'emitido_at' => 'datetime', 'aceptado_at' => 'datetime'];
+            'total_cents' => 'integer', 'transfer_id' => 'integer', 'valido_hasta' => 'date', 'emitido_at' => 'datetime', 'aceptado_at' => 'datetime'];
     }
 
     protected static function booted(): void
@@ -79,19 +80,20 @@ final class Quote extends Model
     }
 
     /**
-     * TR-2027-00001: correlative per company and year. The counter row stays locked until the commit, so two quotes made
-     * at once never share a number; unique (team_id, referencia) is the last guard.
+     * TR-2027-00001 for a quote, TN-2027-00001 for a transfer: correlative per company and year. The counter row stays locked
+     * until the commit, so two made at once never share a number; unique (team_id, referencia) is the last guard.
      */
-    public static function nextReference(int $teamId): string
+    public static function nextReference(int $teamId, string $series = 'TR'): string
     {
+        $column = $series === 'TN' ? 'last_transfer' : 'last';
         $year = (int) now('Europe/Madrid')->year;
 
-        return DB::transaction(function () use ($teamId, $year): string {
+        return DB::transaction(function () use ($teamId, $year, $series, $column): string {
             $counter = DB::table('clarto_transfer_counters')->where('team_id', $teamId)->where('year', $year);
-            DB::table('clarto_transfer_counters')->insertOrIgnore(['team_id' => $teamId, 'year' => $year, 'last' => 0]);
-            (clone $counter)->increment('last');
+            DB::table('clarto_transfer_counters')->insertOrIgnore(['team_id' => $teamId, 'year' => $year]);
+            (clone $counter)->increment($column);
 
-            return sprintf('TR-%d-%05d', $year, (int) (clone $counter)->value('last'));
+            return sprintf('%s-%d-%05d', $series, $year, (int) (clone $counter)->value($column));
         });
     }
 
@@ -104,6 +106,32 @@ final class Quote extends Model
     public function editable(): bool
     {
         return $this->estado === 'simulacion';
+    }
+
+    /** Its fees do not follow the price of the transfer: they come from no formula or something was agreed on top. */
+    public function fixed(): bool
+    {
+        $service = $this->resultado['servicio'] ?? null;
+
+        return ! is_array($service['formula'] ?? null) || ($service['suplementos'] ?? []) !== [] || ($service['ajustes'] ?? []) !== [];
+    }
+
+    /** Nothing in its fees is left to be known: they are fixed or that price is the final one. Otherwise its papers say they are an estimate. */
+    public function closed(): bool
+    {
+        return $this->fixed() || ($this->entrada['origen_precio'] ?? null) === 'definitivo';
+    }
+
+    /**
+     * Its service is shared out, or charged to somebody no new quote may charge it to: it comes from when that could be
+     * chosen. Now the seller pays all of A and one side, either of them, all of B (App\Transfers\Quotes::charged).
+     */
+    public function shared(): bool
+    {
+        $service = $this->entrada['modalidad'] ?? null;
+        $type = $this->entrada['reparto']['tipo'] ?? 'vendedor';
+
+        return $service !== null && $type !== 'vendedor' && ! ($service === 'B' && $type === 'comprador');
     }
 
     /** How many times it has changed: everything done to it leaves a line in its history. */
@@ -144,6 +172,12 @@ final class Quote extends Model
     public function replacements(): HasMany
     {
         return $this->hasMany(self::class, 'replaces_id');
+    }
+
+    /** @return BelongsTo<Transfer, $this> */
+    public function transfer(): BelongsTo
+    {
+        return $this->belongsTo(Transfer::class);
     }
 
     /** @return BelongsTo<User, $this> */

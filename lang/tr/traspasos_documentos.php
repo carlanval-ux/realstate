@@ -10,7 +10,11 @@ return [
         'anexo-reparto' => 'Ücret paylaşımı eki',
         'anexo-revision' => 'Bağımsız inceleme eki',
         'modificacion' => 'Mali koşullarda değişiklik',
+        'confidencialidad' => 'Gizlilik sözleşmesi',
+        'solicitud-documentacion' => 'Belge talebi',
+        'acta-entrega' => 'Teslim tutanağı',
     ],
+    'firma' => 'imza işareti',
     'aviso_borrador' => 'TASLAK · PROFESYONEL İNCELEME BEKLİYOR',
     'partes' => ['vendedor' => 'Satıcı', 'comprador' => 'Alıcı'],
     'modalidades' => [
@@ -32,7 +36,7 @@ return [
     'formula' => [
         'fijo' => ':fijo sabit tutar',
         'exceso' => ':limite üzerindeki kısmın :porcentaje oranı',
-        'total' => 'işletmenin nihai fiyatının :porcentaje oranı',
+        'total' => 'nihai devir fiyatının :porcentaje oranı',
         'suma' => ':fijo artı :porcentaje',
         'minimo' => ', en az :minimo',
     ],

@@ -5,14 +5,20 @@ declare(strict_types=1);
 namespace App\Documents;
 
 use App\Rentals\RentalAccess;
+use App\Transfers\Requests;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
  * A file kept on a client (party_id) or a property (property_id), on the private disk. Identity and solvency
  * categories reuse the Alquileres permissions (administrators always hold them). Served only by
- * DocumentDownloadController, to members of the file's team.
+ * DocumentDownloadController, to members of the file's team. One of a transfer has transfer_id and transfer_request_id
+ * instead, is listed only there, and App\Transfers\Requests says who opens it.
+ *
+ * @property ?int $transfer_id
+ * @property ?int $transfer_request_id
  */
 final class RecordDocument extends Model
 {
@@ -114,6 +120,9 @@ final class RecordDocument extends Model
         if (! self::inTeam($user, $this->team_id)) {
             return false;
         }
+        if ($this->transfer_id !== null || $this->transfer_request_id !== null) {
+            return Requests::opens($this, $user);
+        }
         if (function_exists('setPermissionsTeamId')) {
             setPermissionsTeamId($this->team_id);   // download route runs outside the panel's tenant middleware
         }
@@ -121,10 +130,42 @@ final class RecordDocument extends Model
         return ! in_array($this->category, self::hiddenCategoriesFor($user), true);
     }
 
-    /** @param Builder<self> $query */
+    /**
+     * For the lists of clients and properties: what is of a transfer is never in them.
+     *
+     * @param  Builder<self>  $query
+     */
     public function scopeVisibleTo(Builder $query, ?object $user): Builder
     {
-        return $query->whereNotIn('category', self::hiddenCategoriesFor($user));
+        return $query->whereNull('transfer_id')->whereNull('transfer_request_id')->whereNotIn('category', self::hiddenCategoriesFor($user));
+    }
+
+    /** Where the files of a company are left on DISK. */
+    public static function folder(int|string $teamId): string
+    {
+        return 'documentos/'.$teamId;
+    }
+
+    /**
+     * The row of a file that is already on DISK, or null when what it holds is not admitted (deleting it is up to the caller).
+     *
+     * @param  array<string, mixed>  $attributes  whose it is, its category and who brings it
+     */
+    public static function keep(string $path, ?string $originalName, array $attributes): ?self
+    {
+        $disk = Storage::disk(self::DISK);
+        $mime = (string) $disk->mimeType($path);
+        $size = (int) $disk->size($path);
+        if (! in_array($mime, self::MIMES, true) || $size > self::MAX_KB * 1024) {
+            return null;
+        }
+
+        return self::query()->create([
+            'title' => pathinfo($originalName ?? basename($path), PATHINFO_FILENAME),
+            'disk' => self::DISK, 'path' => $path, 'original_name' => $originalName, 'mime' => $mime, 'size' => $size,
+            'sha256' => hash('sha256', (string) $disk->get($path)),
+            ...$attributes,
+        ]);
     }
 
     public function categoryLabel(): string
@@ -139,7 +180,7 @@ final class RecordDocument extends Model
 
     protected static function booted(): void
     {
-        // The row is the only reference to the file: removing one removes the other.
-        self::deleted(fn (self $document) => Storage::disk($document->disk)->delete($document->path));
+        // The row is the only reference to the file: removing one removes the other, once it is certain that the row goes.
+        self::deleted(fn (self $document) => DB::afterCommit(fn () => Storage::disk($document->disk)->delete($document->path)));
     }
 }

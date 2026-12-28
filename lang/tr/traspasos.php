@@ -88,10 +88,12 @@ return [
     'sobre' => ['servicio' => 'Devir ücreti', 'revision' => 'Bağımsız inceleme'],
     'signos' => ['descuento' => 'İndirim', 'suma' => 'Artış'],
     'tipos' => ['importe' => 'Avro tutarı', 'porcentaje' => 'Yüzde'],
+    'origenes' => ['inicial' => 'İlk, müşterinin', 'recomendado' => 'Önerilen', 'definitivo' => 'Kesin'],
 
     'campos' => [
         'modalidad' => 'Hizmet',
         'precio' => 'Devir fiyatı',
+        'origen_precio' => 'Bu hangi fiyat?',
         'reparto_tipo' => 'Ücretimizi kim ödüyor?',
         'pagadores' => 'Ödeyenler',
         'rol' => 'Taraf',
@@ -155,9 +157,11 @@ return [
     ],
     'ayudas' => [
         'lista' => 'Hesapla, simülasyon kaydet ve teklif hazırla. Karşılaştırmak için iki ila dört tanesini işaretle.',
-        'calculadora' => 'Hizmeti seç, fiyatı yaz ve kimin ödeyeceğini belirt. Gerisi, teklifi oluşturana kadar isteğe bağlı.',
+        'calculadora' => 'Hizmeti seç ve fiyatı yaz. Gerisi, teklifi oluşturana kadar isteğe bağlı.',
         'precio_ejemplo' => 'Örneğin 12.345',
+        'origen_precio' => 'İlk ve önerilen fiyatla ücret tahmini olarak yazılır; kesin fiyatla veya bir ek ya da düzeltme varsa sabit fiyat olarak yazılır.',
         'reparto' => 'Paylaşım toplamı değiştirmez. Henüz alıcı yoksa satıcıda bırak: sonra değiştirebilirsin.',
+        'paga_vendedor' => 'Ücretin tamamını (%100) satıcı öder.',
         'revision' => 'Ayrıca fiyatlandırılır ve tamamını isteyen öder.',
         'revision_precio' => 'Bu düzeyin belirlenmiş fiyatı yok. Sen yaz: bir yöneticinin onaylaması gerekecek.',
         'contrata' => 'Sonucu yalnızca isteyen alır.',
@@ -250,6 +254,8 @@ return [
         'base' => 'KDV matrahı',
         'iva' => 'KDV (%:tipo)',
         'total' => 'Toplam',
+        'venta' => 'Satış fiyatı',
+        'venta_iva' => 'Ücretin KDV’si hariç',
         'quien_paga' => 'Kim ödüyor',
         'base_iva' => 'Matrah :base · KDV :iva',
         'de_ello' => 'Devir :servicio · İnceleme :revision',
@@ -323,6 +329,7 @@ return [
         'rechazado' => 'Reddedildi',
         'sustituido' => 'Yerine başkası geçti',
         'datos_cliente' => 'Bir müşterinin bilgileri tamamlandı',
+        'vinculado' => 'Bir devir dosyasına bağlandı',
     ],
     'lista' => [
         'por_aprobar' => 'Onay bekleyenler',

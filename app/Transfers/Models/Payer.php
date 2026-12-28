@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Transfers\Models;
 
+use App\Intelligence\Analytics\Finance\Money;
+use App\Intelligence\Analytics\Finance\Rate;
 use App\Transfers\TransferException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -54,6 +56,22 @@ final class Payer extends Model
             }
         });
         self::deleting(fn (self $payer) => $payer->ensureQuoteOpen());
+    }
+
+    /** The part of its VAT that is of the independent review, so that both parts add up to it to the cent. */
+    public function reviewVat(): int
+    {
+        return match (true) {
+            $this->revision_cents === 0 => 0,
+            $this->servicio_cents === 0 => $this->iva_cents,
+            default => min($this->iva_cents, Money::fromCents($this->revision_cents)->times(Rate::percent((string) $this->quote->resultado['iva_porcentaje']))->cents),
+        };
+    }
+
+    /** What it pays for the service, with its VAT and without the review. */
+    public function serviceTotal(): int
+    {
+        return $this->servicio_cents === 0 ? 0 : $this->servicio_cents + $this->iva_cents - $this->reviewVat();
     }
 
     /** Asked to the database: the quote in memory may be an old copy. */

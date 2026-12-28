@@ -10,7 +10,11 @@ return [
         'anexo-reparto' => 'Fee sharing annex',
         'anexo-revision' => 'Independent review annex',
         'modificacion' => 'Change of financial terms',
+        'confidencialidad' => 'Confidentiality agreement',
+        'solicitud-documentacion' => 'Request for documents',
+        'acta-entrega' => 'Handover record',
     ],
+    'firma' => 'signature mark',
     'aviso_borrador' => 'DRAFT · PENDING PROFESSIONAL REVIEW',
     'partes' => ['vendedor' => 'Seller', 'comprador' => 'Buyer'],
     'modalidades' => [
@@ -32,7 +36,7 @@ return [
     'formula' => [
         'fijo' => 'fixed amount of :fijo',
         'exceso' => ':porcentaje of the excess over :limite',
-        'total' => ':porcentaje of the final price of the business',
+        'total' => ':porcentaje of the final transfer price',
         'suma' => ':fijo plus :porcentaje',
         'minimo' => ', with a minimum of :minimo',
     ],
