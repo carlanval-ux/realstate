@@ -18,6 +18,7 @@ use App\Transfers\Models\Quote;
 use App\Transfers\Models\Transfer;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Arr;
@@ -70,6 +71,32 @@ final class Charges
         }
 
         return self::books($transfer);
+    }
+
+    /**
+     * SUMS of every transfer that person may see, as they are now.
+     *
+     * ponytail: it goes through the accounts of each one with money. With thousands of them, keep their sums.
+     *
+     * @return array<string, int>
+     *
+     * @throws TransferException
+     */
+    public static function totals(int $teamId, User $by): array
+    {
+        if (! TransferAccess::allows($by, $teamId, TransferAccess::BILLING)) {
+            throw new TransferException('sin_permiso');
+        }
+        $sums = array_fill_keys(self::SUMS, 0);
+        TransferAccess::limit(Transfer::query(), $by, $teamId)
+            ->where(fn (Builder $query): Builder => $query->whereHas('quotes', fn (Builder $quote): Builder => $quote->where('estado', 'aceptado'))->orWhereHas('charges')->orWhereHas('payments')->orWhereHas('deposits'))
+            ->each(function (Transfer $transfer) use (&$sums): void {
+                foreach (self::books($transfer)['total'] as $sum => $cents) {
+                    $sums[$sum] += $cents;
+                }
+            });
+
+        return $sums;
     }
 
     /** Makes albaranes, which is asked for apart: the same that opens their screens. */

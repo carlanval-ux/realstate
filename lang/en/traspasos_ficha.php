@@ -17,6 +17,7 @@ return [
         'deposits' => 'Deposits',
         'charges' => 'Billing',
         'reviews' => 'Review',
+        'leads' => 'Other services',
     ],
     'bloques' => [
         'negocio' => 'The business',
@@ -107,7 +108,7 @@ return [
         'contingencias' => 'Contingencies found',
     ],
     'ayudas' => [
-        'lista' => 'The businesses for transfer that you handle. Filter by status to see those available.',
+        'lista' => 'The businesses for transfer that you handle. Above you can see only those available or those that already have buyers.',
         'nuevo' => 'The name of the business is enough. You can fill in the rest later.',
         'precios' => 'Saving a price here changes no quote. If the fees have to change, we tell you above.',
         'notas' => 'Everybody who can open the file sees them. Do not write financial or staff details here: they have their own sections.',
@@ -165,6 +166,9 @@ return [
     ],
     'lista' => [
         'precio' => 'Price',
+        'todos' => 'All',
+        'disponibles' => 'Available',
+        'interesados' => 'With buyers',
     ],
     'vacio' => [
         'operaciones' => 'There are no transfers',

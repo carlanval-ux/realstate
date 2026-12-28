@@ -17,6 +17,7 @@ return [
         'deposits' => 'Arras',
         'charges' => 'Cobros',
         'reviews' => 'Revisión',
+        'leads' => 'Otros servicios',
     ],
     'bloques' => [
         'negocio' => 'El negocio',
@@ -107,7 +108,7 @@ return [
         'contingencias' => 'Contingencias detectadas',
     ],
     'ayudas' => [
-        'lista' => 'Los negocios en traspaso que llevas. Filtra por estado para ver los disponibles.',
+        'lista' => 'Los negocios en traspaso que llevas. Arriba puedes ver solo los disponibles o los que ya tienen compradores.',
         'nuevo' => 'Basta con el nombre del negocio. Lo demás puedes completarlo después.',
         'precios' => 'Guardar un precio aquí no cambia ningún presupuesto. Si los honorarios tienen que cambiar, te lo decimos arriba.',
         'notas' => 'Las ve todo el que puede abrir la ficha. No escribas aquí datos económicos ni laborales: para eso están sus apartados.',
@@ -165,6 +166,9 @@ return [
     ],
     'lista' => [
         'precio' => 'Precio',
+        'todos' => 'Todos',
+        'disponibles' => 'Disponibles',
+        'interesados' => 'Con compradores',
     ],
     'vacio' => [
         'operaciones' => 'No hay ningún traspaso',

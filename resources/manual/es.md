@@ -1321,9 +1321,12 @@ y sus clientes que estén entre tus contactos.
 | **Firmas** | Lo enviado a firmar, lo firmado y los documentos que se firman en papel |
 | **Presupuestos** | Los de este traspaso |
 | **Arras** | Las arras cobradas, la exclusiva y el importe fijo |
+| **Cobros** | Qué toca facturar y qué se ha cobrado. La ven responsables y administración |
+| **Revisión** | Los hallazgos y los informes. La ven responsables y administración |
+| **Otros servicios** | Qué más necesita alguien del traspaso: gestoría, seguros, una reforma… |
 
-**Estado.** Lo cambias tú: **En preparación**, **Disponible**, **En negociación**, **Cerrado** o **Descartado**. Para ver los negocios
-disponibles, filtra la lista de **Operaciones** por **Disponible**. Solo registrar cómo ha terminado una operación, en **Arras**, lo cambia por ti.
+**Estado.** Lo cambias tú: **En preparación**, **Disponible**, **En negociación**, **Cerrado** o **Descartado**. En la lista de
+**Operaciones**, arriba, puedes ver solo los **Disponibles** o los que ya tienen compradores o interesados (**Con compradores**). Solo registrar cómo ha terminado una operación, en **Arras**, lo cambia por ti.
 
 **Lo lleva.** Es quien ve la ficha, además de los responsables. Solo un responsable o administración puede cambiarlo, y sus presupuestos pasan con ella.
 
@@ -1644,6 +1647,38 @@ abres otra para el cliente nuevo.
 
 **Para corregir un informe entregado**, pulsa **Reabrir revisión**, cambia lo que haga falta y entrega otra versión. La anterior se conserva.
 
+### Otros servicios para quien participa en un traspaso
+
+Quien vende o compra un negocio suele necesitar algo más: gestoría, constituir una empresa, seguros, luz, una reforma… Apúntalo en la pestaña
+**Otros servicios**, para que no se pierda.
+
+1. Pulsa **Añadir servicio** y elige para quién y cuál. Solo salen quienes ya están en **Participantes**.
+2. Ve diciendo **Cómo va**: **Para proponer**, **Le interesa**, **Derivada**, **Contratada** o **No sigue**.
+3. Antes de derivarla, pregúntale si podemos pasar sus datos a quien lleva ese servicio. Apunta cómo te dio el permiso y qué día. **Sin ese permiso no se puede
+   derivar.**
+
+**No se avisa a nadie ni se envía nada.** Al derivarla, habla tú con quien lleva el servicio.
+
+**Si cambia de opinión**, pulsa **Retirar permiso**. Si estaba derivada, vuelve a **Le interesa**. Avisa a quien ya tuviera sus datos. En **Historial** queda
+qué día lo dio y qué día lo retiró.
+
+Los servicios no se borran: si no sale adelante, ponlo en **No sigue** y di por qué. Después puedes añadirlo otra vez.
+
+### Indicadores: cómo van los traspasos
+
+En **Operaciones**, pulsa **Indicadores** y elige el periodo: este mes, este trimestre, este año o desde el principio.
+
+| Qué ves | Quién |
+|---|---|
+| Cuántos traspasos hay en cada estado | Comercial, los suyos; responsable y administración, todos |
+| Presupuestos generados, aceptados, sin respuesta y rechazados, y el porcentaje de aceptación | Igual |
+| Traspasos cerrados y cuánto se tardó de media, desde que se creó la ficha | Igual |
+| Lo mismo por comercial | Responsable y administración |
+| Honorarios acordados, facturados, cobrados y pendientes | Responsable y administración |
+
+**Las versiones de un presupuesto cuentan como una sola**, en el periodo en que se generó la primera. **Los honorarios son los de hoy**, con IVA: no cambian al
+elegir otro periodo. Una raya (—) quiere decir que no hay datos, no que sea cero.
+
 ### Traspasos: qué ve y hace cada perfil
 
 | Qué | Comercial | Responsable | Administración |
@@ -1661,6 +1696,8 @@ abres otra para el cliente nuevo.
 | Cobros: marcar hitos y apuntar cobros o devoluciones | No | Sí | Sí |
 | Preparar el albarán de un hito | No | No | Sí |
 | Revisión independiente: hallazgos e informes | No | Sí | Sí |
+| Otros servicios | En los suyos | Sí | Sí |
+| Indicadores | Los suyos, sin importes | Todos | Todos |
 | Ver las tarifas y la fórmula | No | Sí | Sí |
 | Cambiar y aprobar tarifas, activar plantillas | No | No | Sí |
 
