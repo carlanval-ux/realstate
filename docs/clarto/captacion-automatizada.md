@@ -57,6 +57,10 @@ Los anuncios se vuelven a clasificar cuando cambian, cuando cambian las reglas y
 del primer contacto ya no. Un anuncio cuenta como «lleva tiempo en venta» desde los 30 días. Lo que se cerró por plazo sin haber
 encajado en ningún perfil vuelve si más adelante encaja.
 
+Lo que no tiene salida no se queda esperando: pasa solo a Perdido, con su motivo. Son los anuncios sin teléfono (vuelven si más
+adelante aparece uno), las agencias (si es un error, se devuelven a Clasificado desde la ficha), los números sin WhatsApp a los
+que nunca se llegó a escribir y los demás anuncios de un propietario al que ya se ha escrito. Nada de eso toca la lista de llamadas.
+
 Nadie tiene que mover el embudo. Avanza con lo que pasa: mensaje enviado, respuesta, interés, cita, cita pasada (a las
 `cita_cierre_h` horas), encargo firmado (`Funnel::mandateSigned()`) o plazo vencido (`plazos`, en días sin novedades; 0 no cierra
 nunca). Lo que estuvo apagado o parado no cuenta para el plazo. Quien escribe después de cerrarse vuelve a Conversación.
