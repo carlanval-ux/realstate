@@ -217,7 +217,7 @@ final class Charges
             }
             $most = $line[$sign > 0 ? 'cobrable' : 'devolvible'];
             if ($cents > $most) {
-                throw self::no($sign > 0 ? 'cobro_mayor' : 'devolucion_mayor', ['importe' => str_replace('.', ',', Money::fromCents($most)->toString()).' €']);
+                throw self::no($sign > 0 ? 'cobro_mayor' : 'devolucion_mayor', ['importe' => Documents::euros($most)]);
             }
             $payment = Payment::query()->create(['transfer_id' => $transfer->getKey(), ...Arr::only($line, ['quote_id', 'concepto', 'rol']), 'cents' => $sign * $cents,
                 'fecha' => self::day($date, $books['desde']), 'nota' => Calculator::text($note, 1000), 'user_id' => $by->getKey()]);

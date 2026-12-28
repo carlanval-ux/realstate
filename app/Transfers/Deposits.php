@@ -150,7 +150,7 @@ final class Deposits
             }
             $most = self::left($now);
             if ($cents > $most) {
-                throw self::no('importe_mayor', ['importe' => str_replace('.', ',', Money::fromCents($most)->toString()).' €']);
+                throw self::no('importe_mayor', ['importe' => Documents::euros($most)]);
             }
             $date = self::day($date);
             if ($date < $now['encargo']->last()->emitido_at?->timezone('Europe/Madrid')->toDateString()) {

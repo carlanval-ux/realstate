@@ -86,13 +86,13 @@ final class ReviewRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('riesgo')->label(self::text('campos.riesgo'))->badge()->formatStateUsing(fn (string $state): string => self::text('riesgos.'.$state))
                     ->color(fn (string $state): string => ['critico' => 'danger', 'alto' => 'warning', 'moderado' => 'info'][$state] ?? 'gray'),
-                TextColumn::make('descripcion')->label(self::text('campos.hallazgo'))->weight('semibold')->wrap()
+                TextColumn::make('descripcion')->label(self::text('campos.hallazgo'))->weight('semibold')->wrap()->lineClamp(4)->extraAttributes(['style' => 'min-width: min(100%, 18rem)'])
                     ->description(fn (Finding $record): string => implode(' · ', array_filter([__('traspasos.areas.'.$record->categoria), $record->recomendacion]))),
                 TextColumn::make('impacto_cents')->label(self::text('campos.impacto'))->formatStateUsing(fn (int $state): string => Figures::euros($state))->placeholder('—')->alignEnd(),
                 TextColumn::make('documento')->label(self::text('campos.request_id'))->placeholder('—')->wrap()
                     ->state(fn (Finding $record): ?string => $record->request === null ? null : (in_array($record->request->categoria, $known, true) ? $record->request->label() : self::text('documento_reservado'))),
-                TextColumn::make('responsable.name')->label(self::text('campos.responsable_id'))->placeholder('—')->wrap(),
-                TextColumn::make('limite_el')->label(self::text('campos.limite_el'))->date('d/m/Y')->placeholder('—'),
+                TextColumn::make('responsable.name')->label(self::text('campos.responsable_id'))->placeholder('—')->wrap()
+                    ->description(fn (Finding $record): ?string => $record->limite_el === null ? null : self::text('campos.limite_el').': '.$record->limite_el->format('d/m/Y')),
                 TextColumn::make('estado')->label(self::text('campos.estado'))->badge()->formatStateUsing(fn (string $state): string => self::text('situaciones.'.$state))
                     ->color(fn (string $state): string => ['abierto' => 'warning', 'en_tramite' => 'info', 'resuelto' => 'success'][$state] ?? 'gray')
                     ->description(fn (Finding $record): ?string => $record->motivo)->wrap(),
