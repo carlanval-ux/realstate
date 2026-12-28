@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Transfers;
+
+use App\Models\User;
+use App\Transfers\TransferAccess;
+use App\Transfers\TransferException;
+use Closure;
+use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
+use Filament\Support\Exceptions\Halt;
+
+/** What the screens of «Traspasos» share: whose company, who is asking and how a refusal is told. */
+trait InTransfers
+{
+    protected static function may(string ...$permissions): bool
+    {
+        return TransferAccess::allows(auth()->user(), Filament::getTenant()?->getKey(), ...$permissions);
+    }
+
+    protected static function team(): int
+    {
+        return (int) Filament::getTenant()?->getKey();
+    }
+
+    protected static function person(): User
+    {
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
+    }
+
+    /**
+     * Does it, or says why it cannot be done and stops there with everything as it was typed.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $work
+     * @return T
+     *
+     * @throws Halt
+     */
+    protected static function orSay(Closure $work): mixed
+    {
+        try {
+            return $work();
+        } catch (TransferException $e) {
+            Notification::make()->danger()->title($e->getMessage())->persistent()->send();
+
+            throw (new Halt())->rollBackDatabaseTransaction();
+        }
+    }
+
+    protected static function done(string $what): void
+    {
+        Notification::make()->success()->title(__('traspasos.hecho.'.$what))->send();
+    }
+}

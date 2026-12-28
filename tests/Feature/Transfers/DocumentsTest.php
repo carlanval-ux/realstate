@@ -1,0 +1,256 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\User;
+use App\Signing\DocxPdf;
+use App\Signing\FormTemplate;
+use App\Transfers\Documents;
+use App\Transfers\Fees\Calculator;
+use App\Transfers\Models\Payer;
+use App\Transfers\Models\Quote;
+use App\Transfers\PrivateSetup;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Liberu\Foundation\Organizations\Models\Team;
+use Tests\Support\TransferDocx;
+use Tests\Support\TransferTariff;
+
+// Every figure and every person here is invented.
+beforeEach(function () {
+    Carbon::setTestNow(Carbon::parse('2027-03-10 11:00', 'Europe/Madrid')->utc());
+    Storage::fake(config('firma.disk'));
+    $this->user = User::factory()->create();
+    $this->team = Team::factory()->create(['user_id' => $this->user->id]);
+    $this->people = [
+        'vendedor' => ['nombre' => 'Alfredo Ficticio', 'nif' => '00000000A', 'direccion' => 'Calle Alfa, 1', 'municipio' => 'Sagunto'],
+        'comprador' => ['nombre' => 'Berta Inventada', 'nif' => '00000000B', 'direccion' => 'Avenida Beta, 2', 'municipio' => 'Valencia'],
+    ];
+
+    /** An issued quote, as App\Transfers\Quotes leaves it. */
+    $this->quote = function (array $entrada, array $fields = [], string $estado = 'emitido'): Quote {
+        $entrada = ['precio' => '1400', ...$entrada];
+        $result = Calculator::calculate(TransferTariff::values(), $entrada);
+        $quote = Quote::query()->create(['team_id' => $this->team->id, 'user_id' => $this->user->id, 'entrada' => Calculator::clean($entrada), 'resultado' => $result, 'total_cents' => $result['total'],
+            'negocio' => ['nombre' => 'Bar Ficticio', 'actividad' => 'Hostelería', 'titular' => 'Titular Reservado', 'direccion' => 'Calle Gamma, 3', 'municipio' => 'Sagunto'], ...$fields]);
+        foreach ($result['pagadores'] as $i => $payer) {
+            $quote->payers()->create(['clave' => $payer['clave'], 'rol' => $payer['rol'], 'orden' => $i, 'porcentaje' => $payer['porcentaje'], 'servicio_cents' => $payer['servicio'], 'revision_cents' => $payer['revision'],
+                'base_cents' => $payer['base'], 'iva_cents' => $payer['iva'], 'total_cents' => $payer['total'], 'cliente' => $this->people[$payer['rol']]]);
+        }
+        if ($estado !== 'simulacion') {
+            $quote->update(['estado' => $estado, 'emitido_at' => now(), 'valido_hasta' => '2027-04-09']);
+        }
+
+        return $quote->fresh();
+    };
+    /** Halves of A, and the review for the buyer. */
+    $this->shared = fn (array $more = []): Quote => ($this->quote)(['modalidad' => 'A', 'reparto' => ['tipo' => 'mitades'], 'revision' => ['nivel' => 'focalizada', 'contrata' => 'comprador', 'areas' => ['fiscal'], 'plazo_dias' => '9'], ...$more]);
+    $this->payer = fn (Quote $quote, string $clave): Payer => $quote->payers->firstWhere('clave', $clave);
+    /** The same document for every type. */
+    $this->install = fn (array $texts): array => PrivateSetup::load($this->team->id, json_encode(['plantillas' => array_map(
+        fn (string $tipo): array => ['clave' => 'traspaso-'.$tipo, 'nombre' => $tipo, 'docx' => base64_encode(TransferDocx::make($texts))], Documents::TYPES)]), $this->user);
+    /** A template that prints every field there is: whatever leaks, leaks here. */
+    $this->installEverything = function (Quote $quote): void {
+        ($this->install)(array_map(fn (string $key): string => $key.'={{'.$key.'}}¶', array_keys(Documents::fields($quote, $quote->payers->first()))));
+    };
+    $this->text = fn (string $tipo, Payer $payer): string => DocxPdf::text(Documents::docx($tipo, $payer)['docx']);
+});
+
+afterEach(fn () => Carbon::setTestNow());
+
+it('offers each payer their own documents, and none before the quote is issued', function () {
+    $quote = ($this->shared)();
+    expect(Documents::available($quote, ($this->payer)($quote, 'vendedor')))->toBe(['presupuesto', 'encargo-vendedor', 'anexo-reparto'])
+        ->and(Documents::available($quote, ($this->payer)($quote, 'comprador')))->toBe(['presupuesto', 'encargo-comprador', 'anexo-reparto', 'anexo-revision']);
+
+    $alone = ($this->quote)(['modalidad' => 'B']);
+    expect(Documents::available($alone, $alone->payers->sole()))->toBe(['presupuesto', 'encargo-vendedor'])
+        ->and(Documents::available($quote, $alone->payers->sole()))->toBe([]);   // of another quote
+
+    $review = ($this->quote)(['modalidad' => null, 'precio' => null, 'revision' => ['nivel' => 'focalizada', 'contrata' => 'comprador']]);
+    expect(Documents::available($review, $review->payers->sole()))->toBe(['presupuesto', 'anexo-revision']);
+
+    $change = ($this->quote)(['modalidad' => 'B'], ['replaces_id' => $alone->id]);
+    expect(Documents::available($change, $change->payers->sole()))->toBe(['presupuesto', 'encargo-vendedor', 'modificacion']);
+
+    $draft = ($this->quote)(['modalidad' => 'B'], [], 'simulacion');
+    expect(Documents::available($draft, $draft->payers->sole()))->toBe([])
+        ->and(TransferTariff::refusal(fn () => Documents::docx('presupuesto', $draft->payers->sole())))->toBe('documento_no_disponible');
+});
+
+it('never tells one party what the other contracts nor who they are', function () {
+    $quote = ($this->shared)();
+    ($this->installEverything)($quote);
+    $ofBuyer = ['00000000B', 'Avenida Beta', '1.111,00', '1.344,31', '1.181,00', '1.429,01', 'focalizada', 'inventado C', 'inventada C', 'Servicio inventado A comprador', 'Fiscal'];
+    $ofSeller = ['00000000A', 'Calle Alfa', 'Titular Reservado', 'Servicio inventado A vendedor'];
+
+    foreach (['vendedor' => [$ofBuyer, 'Berta'], 'comprador' => [$ofSeller, 'Alfredo']] as $clave => [$secrets, $name]) {
+        $payer = ($this->payer)($quote, $clave);
+        foreach (Documents::available($quote, $payer) as $tipo) {
+            $text = ($this->text)($tipo, $payer);
+            foreach ($secrets as $secret) {
+                expect($text)->not->toContain($secret);
+            }
+            // The annex that shares the service out is the only one that names the other, with the share and nothing else.
+            expect(str_contains($text, $name))->toBe($tipo === 'anexo-reparto');
+        }
+    }
+
+    // And in that annex nobody sees the review, not even whoever orders it: both sides hold the same one.
+    $annex = ($this->text)('anexo-reparto', ($this->payer)($quote, 'comprador'));
+    foreach (['1.111,00', '1.344,31', '1.429,01', 'focalizada', 'inventado C', 'inventada C'] as $secret) {
+        expect($annex)->not->toContain($secret);
+    }
+    expect($annex)->toContain('reparto_1_nombre=Alfredo Ficticio¶')->toContain('reparto_2_cuota=50 %¶')->toContain('reparto_2_importe=70,00 €¶')->toContain('servicio_total=84,70 €¶');
+});
+
+it('says what each one pays, and the parts add up to it', function () {
+    $quote = ($this->shared)();
+    expect(Documents::fields($quote, ($this->payer)($quote, 'vendedor')))->toMatchArray([
+        'cliente_nombre' => 'Alfredo Ficticio', 'cliente_domicilio' => 'Calle Alfa, 1, Sagunto', 'cliente_parte' => 'Vendedor', 'negocio_titular' => 'Titular Reservado',
+        'servicio' => 'Comercialización e intermediación integral', 'servicio_honorarios' => '140,00 €', 'reparto_propio' => '50 % de los honorarios del servicio',
+        'base' => '70,00 €', 'iva_porcentaje' => '21 %', 'iva' => '14,70 €', 'total' => '84,70 €', 'revision' => null, 'revision_base' => null, 'area_fiscal' => null,
+        'hitos_servicio' => '20 % Hito inventado A1; 80 % Hito inventado A2', 'fecha' => '10/03/2027', 'valido_hasta' => '09/04/2027', 'anexos' => 'Anexo de distribución de honorarios',
+    ])->and(Documents::fields($quote, ($this->payer)($quote, 'comprador')))->toMatchArray([
+        'negocio_titular' => null, 'servicio_base' => '70,00 €', 'servicio_iva' => '14,70 €', 'servicio_total' => '84,70 €', 'revision' => 'Revisión focalizada', 'revision_base' => '1.111,00 €',
+        'revision_iva' => '233,31 €', 'revision_total' => '1.344,31 €', 'base' => '1.181,00 €', 'iva' => '248,01 €', 'total' => '1.429,01 €', 'area_fiscal' => 'Sí', 'area_laboral' => null,
+        'revision_plazo' => '9', 'revision_autonoma' => null, 'anexos' => 'Anexo de distribución de honorarios, Anexo de revisión independiente',
+    ]);
+
+    $amounts = ($this->quote)(['modalidad' => 'A', 'reparto' => ['tipo' => 'importes', 'pagadores' => [['clave' => 'p1', 'rol' => 'vendedor', 'valor' => '80'], ['clave' => 'p2', 'rol' => 'vendedor', 'valor' => '60']]]]);
+    expect(Documents::fields($amounts, ($this->payer)($amounts, 'p2')))->toMatchArray(['reparto_propio' => '60,00 € de los honorarios del servicio', 'reparto_1_cuota' => 'Importe pactado', 'reparto_2_importe' => '60,00 €', 'reparto_3_nombre' => null]);
+
+    $thirds = ($this->quote)(['modalidad' => 'A', 'reparto' => ['tipo' => 'porcentajes', 'pagadores' => [
+        ['clave' => 'p1', 'rol' => 'vendedor', 'valor' => '33.3333'], ['clave' => 'p2', 'rol' => 'vendedor', 'valor' => '33.3333'], ['clave' => 'p3', 'rol' => 'comprador', 'valor' => '33.3334']]]]);
+    expect(Documents::fields($thirds, ($this->payer)($thirds, 'p3'))['reparto_3_cuota'])->toBe('33,3334 %')
+        ->and(Documents::euros(123456789))->toBe('1.234.567,89 €')->and(Documents::euros(-5))->toBe('-0,05 €');
+});
+
+it('writes only the formula contracted, only for A and only in the engagement letter', function () {
+    $formula = function (array $entrada): ?string {
+        $quote = ($this->quote)($entrada);
+
+        return Documents::fields($quote, $quote->payers->sole())['formula'];
+    };
+    expect($formula(['modalidad' => 'A', 'precio' => '800']))->toBe('importe fijo de 100,00 €')
+        ->and($formula(['modalidad' => 'A']))->toBe('100,00 € más el 10 % del exceso sobre 1.000,00 €')
+        ->and($formula(['modalidad' => 'A', 'precio' => '3000']))->toBe('el 11 % del precio final del negocio, con un mínimo de 250,00 €')
+        ->and($formula(['modalidad' => 'B']))->toBeNull();
+
+    $quote = ($this->shared)();
+    ($this->installEverything)($quote);
+    foreach ($quote->payers as $payer) {
+        foreach (Documents::available($quote, $payer) as $tipo) {
+            $text = ($this->text)($tipo, $payer);
+            expect(str_contains($text, 'del exceso sobre'))->toBe(str_starts_with($tipo, 'encargo-'));
+            // Other brackets and prices of the schedule.
+            foreach (['11 %', '7 %', '3 %', '250,00', '2.200,00', '7.100,00', '120,00', '310,01', '777,77', '2.222,22'] as $other) {
+                expect($text)->not->toContain('='.$other)->not->toContain(' '.$other);
+            }
+        }
+    }
+});
+
+it('keeps adjustments, discounts, notes and reasons out of the documents', function () {
+    $before = ($this->quote)(['modalidad' => 'A']);
+    $quote = ($this->quote)([
+        'modalidad' => 'A', 'suplementos' => ['urgencia'],
+        'ajustes' => [['sobre' => 'servicio', 'signo' => 'descuento', 'tipo' => 'importe', 'valor' => '63.33', 'concepto' => 'Rebaja reservada']],
+        'complejidad' => ['factores' => ['deudas'], 'notas' => 'Nota reservada'],
+    ], ['replaces_id' => $before->id, 'motivo_cambio' => 'Motivo reservado', 'titulo' => 'Escenario reservado', 'aprobacion' => ['estado' => 'aprobada', 'nota' => 'Permiso reservado'], 'conflicto' => ['nota' => 'Conflicto reservado']]);
+    ($this->installEverything)($quote);
+    $payer = $quote->payers->sole();
+
+    expect(Documents::available($quote, $payer))->toContain('modificacion');
+    foreach (Documents::available($quote, $payer) as $tipo) {
+        $text = ($this->text)($tipo, $payer);
+        expect($text)->toContain('servicio_honorarios=110,00 €¶')->toContain('honorarios_cerrados=Sí¶')->toContain('suplementos=Urgencia¶')->toContain('formula=¶');
+        foreach (['reservad', '63,33', '33,33', '140,00', '173,33', 'deudas'] as $secret) {
+            expect($text)->not->toContain($secret);
+        }
+    }
+    expect(($this->text)('modificacion', $payer))->toContain('anterior_referencia='.$before->referencia.'¶');
+});
+
+it('asks for the tax ID and the address in what is signed, and for a name everywhere', function () {
+    $quote = ($this->quote)(['modalidad' => 'B']);
+    ($this->install)(['{{aviso_borrador}} {{referencia}} {{cliente_nombre}}']);
+    $payer = $quote->payers->sole();
+    $payer->update(['cliente' => ['nombre' => 'Alfredo Ficticio']]);
+
+    expect(TransferTariff::refusal(fn () => Documents::docx('presupuesto', $payer->fresh())))->toBeNull()
+        ->and(TransferTariff::refusal(fn () => Documents::docx('encargo-vendedor', $payer->fresh())))->toBe('faltan_campos');
+    $payer->update(['cliente' => ['nif' => '00000000A', 'direccion' => 'Calle Alfa, 1']]);
+    expect(TransferTariff::refusal(fn () => Documents::docx('presupuesto', $payer->fresh())))->toBe('faltan_campos');
+});
+
+it('uses the active template or, while there is none, the latest draft with its notice in sight', function () {
+    $quote = ($this->quote)(['modalidad' => 'B']);
+    $payer = $quote->payers->sole();
+    $version = fn (int $number) => FormTemplate::query()->where('key', 'traspaso-presupuesto')->where('version', $number);
+    expect(TransferTariff::refusal(fn () => Documents::docx('presupuesto', $payer)))->toBe('sin_plantilla');
+
+    ($this->install)(['Uno {{cliente_nombre}}']);
+    expect(TransferTariff::refusal(fn () => Documents::docx('presupuesto', $payer)))->toBe('plantilla_sin_aviso');
+
+    ($this->install)(['{{#aviso_borrador}}{{aviso_borrador}}{{/aviso_borrador}} Dos {{cliente_nombre}}']);
+    expect(Documents::docx('presupuesto', $payer))->toMatchArray(['borrador' => true, 'nombre' => $quote->referencia.'-presupuesto-alfredo-ficticio'])
+        ->and(($this->text)('presupuesto', $payer))->toBe('BORRADOR · PENDIENTE DE REVISIÓN PROFESIONAL Dos Alfredo Ficticio');
+
+    $version(1)->update(['status' => 'activo']);
+    expect(Documents::docx('presupuesto', $payer)['borrador'])->toBeFalse()->and(($this->text)('presupuesto', $payer))->toBe('Uno Alfredo Ficticio');
+
+    $version(1)->update(['status' => 'retirado']);
+    $version(2)->update(['status' => 'activo']);
+    expect(($this->text)('presupuesto', $payer))->toBe(' Dos Alfredo Ficticio');
+});
+
+it('refuses a template with a field nobody fills or one Word has cut in two', function (string $xml) {
+    $quote = ($this->quote)(['modalidad' => 'B']);
+    ($this->install)(['{{aviso_borrador}}', $xml]);
+    expect(TransferTariff::refusal(fn () => Documents::docx('presupuesto', $quote->payers->sole())))->toBe('plantilla_rota');
+})->with(['unknown' => 'Hola {{no_existe}}', 'cut in two' => 'Hola {{cliente_</w:t></w:r><w:r><w:t>nombre}}']);
+
+it('turns the lines of a value into lines of the document, safely', function () {
+    $filled = DocxPdf::fill(TransferDocx::make(['{{uno}}', '{{dos}}']), ['uno' => "A < B\u{2028}C", 'dos' => 'Sin cambios'], [], []);
+    expect(TransferDocx::read($filled))->toContain('A &lt; B</w:t><w:br/><w:t xml:space="preserve">C</w:t>')->toContain('>Sin cambios</w:t>');
+
+    $quote = ($this->quote)(['modalidad' => 'B'], ['negocio' => ['nombre' => 'Bar Ficticio', 'bienes' => "Barra\r\nMesas {{total}} & <sillas>\x07"]]);
+    $payer = $quote->payers->sole();
+    expect(Documents::fields($quote, $payer)['negocio_bienes'])->toBe("Barra\u{2028}Mesas {total} & <sillas>");
+    ($this->install)(['{{aviso_borrador}}', '{{negocio_bienes}}']);
+    $xml = TransferDocx::read(Documents::docx('presupuesto', $payer)['docx']);
+    expect($xml)->toContain('Barra</w:t><w:br/>')->toContain('{total} &amp; &lt;sillas&gt;')->and((new DOMDocument())->loadXML($xml))->toBeTrue();
+});
+
+it('hands over the PDF, or says why there is none', function () {
+    $quote = ($this->quote)(['modalidad' => 'B']);
+    ($this->install)(['{{aviso_borrador}} {{cliente_nombre}}']);
+    $payer = $quote->payers->sole();
+    config(['clarto.documentacion.soffice' => 'no-such-program']);
+    expect(TransferTariff::refusal(fn () => Documents::make('presupuesto', $payer)))->toBe('sin_pdf');
+
+    $program = (string) tempnam(sys_get_temp_dir(), 'soffice');
+    file_put_contents($program, "#!/bin/sh\nprintf '%%PDF-1.4 fake' > documento.pdf\n");
+    chmod($program, 0755);
+    config(['clarto.documentacion.soffice' => $program]);
+    expect(Documents::make('presupuesto', $payer))->toBe(['nombre' => $quote->referencia.'-presupuesto-alfredo-ficticio.pdf', 'pdf' => '%PDF-1.4 fake', 'borrador' => true]);
+    unlink($program);
+})->skipOnWindows();
+
+it('says the same things in Spanish, English and Turkish, and writes the documents in Spanish', function () {
+    $keys = fn (string $locale): array => array_keys(Arr::dot(require lang_path($locale.'/traspasos_documentos.php')));
+    expect($keys('en'))->toBe($keys('es'))->and($keys('tr'))->toBe($keys('es'))
+        ->and(array_keys(__('traspasos_documentos.tipos')))->toBe(Documents::TYPES)
+        ->and(array_keys(__('traspasos_documentos.areas')))->toBe(Calculator::AREAS)
+        ->and(array_keys(__('traspasos_documentos.partidas')))->toBe(Calculator::EXCLUSIONS);
+
+    foreach (['documento_no_disponible', 'sin_plantilla', 'plantilla_sin_aviso', 'plantilla_rota', 'faltan_campos', 'sin_pdf', 'archivo_invalido', 'word_invalido'] as $reason) {
+        expect(trans()->has('traspasos_motivos.'.$reason))->toBeTrue();
+    }
+
+    app()->setLocale('en');
+    $quote = ($this->quote)(['modalidad' => 'B']);
+    expect(Documents::fields($quote, $quote->payers->sole()))->toMatchArray(['servicio' => 'Gestión del traspaso con comprador identificado', 'cliente_parte' => 'Vendedor']);
+});

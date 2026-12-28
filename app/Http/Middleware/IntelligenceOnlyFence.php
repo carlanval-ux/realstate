@@ -13,14 +13,15 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Someone in /admin only through «analista» / «responsable» (no staff, admin or super_admin) stays in the module's
- * screens: «Inteligencia», the property files it values, the overview, the manual and their own profile. Many /admin
+ * screens: «Inteligencia», the property files it values, «Traspasos», the overview, the manual and their own profile. Many /admin
  * screens only ask for panel access (albaranes, site settings…), so entering the panel must not open them.
  * Persistent panel middleware: Livewire updates are checked against the page they come from.
  */
 final class IntelligenceOnlyFence
 {
     /** Paths under /admin/{company}/ the module's roles use. */
-    public const ALLOWED = ['inteligencia/*', 'proveedores', 'properties', 'properties/*', 'manual', 'manual/*', 'profile'];
+    public const ALLOWED = ['inteligencia/*', 'proveedores', 'properties', 'properties/*', 'manual', 'manual/*', 'profile',
+        'traspasos', 'traspasos/*'];   // «responsable»; «analista» holds none of its permissions, so its screens refuse them (TransferAccess)
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -51,7 +52,7 @@ final class IntelligenceOnlyFence
             return '';
         }
         $keep = ':not(:has(a[href$="/admin/'.e((string) Filament::getTenant()?->getKey()).'"])):not(:has(a[href*="/inteligencia/"])):not(:has(a[href$="/proveedores"]))'
-            .':not(:has(a[href$="/properties"])):not(:has(a[href*="/properties/"])):not(:has(a[href$="/manual"]))';
+            .':not(:has(a[href$="/properties"])):not(:has(a[href*="/properties/"])):not(:has(a[href$="/manual"])):not(:has(a[href*="/traspasos"]))';
 
         return "<style>\n.fi-sidebar-group{$keep}, .fi-sidebar-item{$keep} { display: none !important; }\n</style>";
     }

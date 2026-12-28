@@ -48,7 +48,8 @@ final class DocxPdf
             if ($zip->open($tmp) !== true) {
                 throw new SigningFailed(__('The Word document of the form cannot be read.'));
             }
-            $esc = fn (string $v): string => htmlspecialchars($v, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+            // U+2028 (line separator) in a value is a line break in the document.
+            $esc = fn (string $v): string => str_replace("\u{2028}", '</w:t><w:br/><w:t xml:space="preserve">', htmlspecialchars($v, ENT_XML1 | ENT_QUOTES, 'UTF-8'));
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $name = (string) $zip->getNameIndex($i);
                 if (! preg_match(self::PARTS, $name)) {

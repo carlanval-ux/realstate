@@ -8,4 +8,5 @@ return [
     App\Providers\ClartoModulesServiceProvider::class,
     App\Providers\ClartoIntelligenceServiceProvider::class,
     App\Providers\ClartoCaptureServiceProvider::class,
+    App\Providers\ClartoTransfersServiceProvider::class,
 ];

@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'tipos' => [
+        'presupuesto' => 'Teklif',
+        'encargo-vendedor' => 'Satıcı hizmet sözleşmesi',
+        'encargo-comprador' => 'Alıcı hizmet sözleşmesi',
+        'anexo-reparto' => 'Ücret paylaşımı eki',
+        'anexo-revision' => 'Bağımsız inceleme eki',
+        'modificacion' => 'Mali koşullarda değişiklik',
+    ],
+    'aviso_borrador' => 'TASLAK · PROFESYONEL İNCELEME BEKLİYOR',
+    'partes' => ['vendedor' => 'Satıcı', 'comprador' => 'Alıcı'],
+    'modalidades' => [
+        'A' => 'Kapsamlı pazarlama ve aracılık',
+        'B' => 'Alıcısı belli devir yönetimi',
+    ],
+    'areas' => [
+        'juridica' => 'Hukuk ve şirketler',
+        'financiera' => 'Finans ve muhasebe',
+        'fiscal' => 'Vergi',
+        'laboral' => 'İş hukuku',
+        'administrativa' => 'İdari',
+        'contractual' => 'Sözleşmeler',
+        'licencias' => 'Ruhsatlar',
+        'activos' => 'Varlıklar ve envanter',
+    ],
+    'partidas' => ['fianza' => 'Depozito', 'inmueble' => 'Taşınmaz', 'existencias' => 'Stok', 'otro' => 'Diğer kalemler'],
+    'locales' => ['cesion' => 'Kira devri', 'nuevo' => 'Yeni kira', 'propiedad' => 'Mülk sahibi olunan yer', 'otro' => 'Diğer'],
+    'formula' => [
+        'fijo' => ':fijo sabit tutar',
+        'exceso' => ':limite üzerindeki kısmın :porcentaje oranı',
+        'total' => 'işletmenin nihai fiyatının :porcentaje oranı',
+        'suma' => ':fijo artı :porcentaje',
+        'minimo' => ', en az :minimo',
+    ],
+    'reparto' => [
+        'todo' => 'Hizmet ücretinin 100 % oranı',
+        'porcentaje' => 'Hizmet ücretinin :porcentaje oranı',
+        'importe' => 'Hizmet ücretinin :importe tutarı',
+        'fijo' => 'Kararlaştırılan tutar',
+    ],
+    'datos' => [
+        'cliente_nombre' => 'müşterinin adı',
+        'cliente_nif' => 'müşterinin vergi numarası',
+        'cliente_domicilio' => 'müşterinin adresi',
+    ],
+    'carga' => [
+        'vacio' => 'tarife ya da şablon içermiyor.',
+        'grande' => 'çok büyük.',
+        'sin_archivo' => 'Dosya okunamıyor.',
+        'sin_equipo' => 'Böyle bir şirket yok.',
+        'sin_usuario' => 'Bu kullanıcı şirkette yok.',
+        'tarifa' => 'Tarife taslak olarak yüklendi (no. :id). Devirler → Tarifeler bölümünde incele ve onayla.',
+        'tarifa_igual' => 'Tarife değişmiyor: zaten yüklüydü ya da dosyada yok.',
+        'plantillas' => 'Yeni taslak şablonlar: :n.',
+    ],
+];
