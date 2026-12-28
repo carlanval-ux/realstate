@@ -1,4 +1,4 @@
-{{-- The eleven states in the five steps they make up: all of them fit, and choosing one shows it whole. --}}
+{{-- The states in the five steps they make up, and a sixth for who is out when looking for someone: all of them fit, and choosing one shows it whole. --}}
 @php
     use App\Capture\Funnel;
     use App\Capture\Models\Event;
@@ -26,6 +26,7 @@
                         <article class="cap-box" wire:key="op-{{ $on->id }}">
                             <div><a href="{{ OpportunityPage::getUrl(['oportunidad' => $on->id]) }}">{{ $on->reference() }}</a><span class="cap-tag @if ($on->revision) cap-tag--ojo @endif">{{ $on->revision ? __('captacion.embudo.por_revisar') : __('captacion.estados.'.$on->estado) }}</span></div>
                             <span>{{ str($on->lead?->titulo ?? $on->person() ?? '')->limit(48) }}</span>
+                            @if ($on->lead?->titulo !== null && $on->person() !== null)<small>{{ str($on->person())->limit(40) }}</small>@endif
                             <small>{{ implode(' · ', array_filter([$on->town(), $on->lead?->precio !== null ? number_format($on->lead->precio, 0, ',', '.').' €' : null, $on->perfil ? __('captacion.perfiles.'.$on->perfil) : null, $on->prueba ? __('captacion.embudo.de_prueba') : null])) }}</small>
                             @if ($on->estado === 'clasificado')<small>{{ Event::why($on->motivo) }}</small>@endif
                             <div>

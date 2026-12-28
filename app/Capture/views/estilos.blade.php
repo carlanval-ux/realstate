@@ -39,6 +39,8 @@
     .cap-two { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
     @container (min-width: 40rem) { .cap-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cap-two--wide { grid-template-columns: minmax(0, 1fr); } }
     @container (min-width: 54rem) { .cap-two--wide { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+    .cap-buscador { gap: .5rem; }
+    .cap-buscador > div:empty { display: none; }
     .cap-pila { display: grid; gap: 1rem; min-width: 0; }
     .cap-cabeza { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; margin-bottom: .5rem; }
     .cap-cabeza h3 { margin: 0; }

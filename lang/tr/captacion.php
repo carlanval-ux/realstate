@@ -105,9 +105,10 @@ return [
         'ayuda' => 'Yukarıda seçilen dönemde olanları sayar. «İzin bekleyen» şu anki sayıdır. Gelen ilanlar, ilk aramalardaki kiralıklar dahil CASAFARI’nin döndürdükleridir. Şüpheli ilanlar biri inceleyene kadar emlakçılar arasında sayılır. «Aramasız», bize yazanlar veya elle eklenenlerdir. Maliyet yalnızca aramaların maliyetidir.',
     ],
     'embudo' => [
-        'fases' => ['entrada' => 'Girişte', 'permiso' => 'İzin', 'conversacion' => 'Görüşme', 'cita' => 'Randevu', 'cierre' => 'Kapanış'],
+        'fases' => ['entrada' => 'Girişte', 'permiso' => 'İzin', 'conversacion' => 'Görüşme', 'cita' => 'Randevu', 'cierre' => 'Kapanış', 'fuera' => 'Pano dışında'],
         'tablero' => 'Pano', 'lista' => 'Liste', 'citas' => 'Randevular', 'anadir' => 'Kişi ekle', 'anadir_ayuda' => 'Bizden bilgi isteyen biri veya test için bizden biri. Yazma izni sonradan kaydedilir.', 'prueba' => 'Bize ait bir test kişisi', 'prueba_ayuda' => 'İstatistiklerde sayılmaz ve GoHighLevel’a gitmez.', 'de_prueba' => 'Test',
         'por_revisar' => 'İncelenecek', 'con_permiso' => 'İzinli', 'sin_responsable' => 'Sorumlusuz', 'mas' => 'Ve :n tane daha, listede.', 'vacio' => 'Henüz fırsat yok', 'vacio_ayuda' => 'Ayarlar’dan analiz açılınca, CASAFARI’nin zaten getirdiklerinden kendiliğinden görünür.',
+        'buscar' => 'Ad, telefon, e-posta, referans, gayrimenkul veya belediye ile ara', 'filtros' => 'Filtreler', 'quitar' => 'Aramayı ve filtreleri temizle', 'encontrados' => ':n sonuç|:n sonuç', 'nadie' => 'Eşleşen kimse yok', 'nadie_ayuda' => 'Daha az kelimeyle deneyin veya bir filtreyi kaldırın. Listeden çıkmak isteyenlerin verilerini artık saklamıyoruz: yalnızca referanslarıyla bulunurlar.', 'entrada' => 'Giriş',
     ],
     'ficha' => [
         'sin_nombre' => 'İsimsiz',

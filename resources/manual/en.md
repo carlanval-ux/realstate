@@ -678,6 +678,12 @@ capture number, the permission is recorded by itself.
 The **Funnel** has five cards, one per stage: press one to see only its owners, and again to see them all. In **Summary**, each card opens its
 list below.
 
+To **find an owner**, type what you know about them in the search box at the top: name, phone (with or without spaces, whole or in part), email,
+reference (the number is enough: “33” finds CAP-000033), advert title or municipality. It searches **Board**, **List** and **Appointments** at once. While you search, the **Off the board**
+column also appears, with those lost, discarded and opted out. Under **Filters** you can choose status, profile, person in charge, municipality,
+campaign, origin, price and date they came in. **Clear search and filters** puts everything back. We no longer keep the data of anyone who opted
+out: they can only be found by their reference.
+
 **Daily control by area**, in **Summary**, says for each search how many adverts it brought, how many are new private owners, duplicates, agencies
 or without a phone, how many await permission and how many have a message, a reply, an appointment or a mandate, with the cost. Choose
 **Today** or another period above it.

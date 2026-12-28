@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Str;
 
 /**
  * A home that could be won, on its way from the advert to the mandate. What the owner's advert says is read from CASAFARI's
@@ -108,6 +109,34 @@ final class Opportunity extends Model
         }
 
         return $live->first(fn (self $one): bool => isset($one->analisis['habla_de']) && Carbon::parse($one->analisis['habla_de'])->gt(now()->subDay()));
+    }
+
+    /**
+     * Those where every word is somewhere in the reference, the owner's name, phone or email, the home or the place. A
+     * phone may come with spaces or its country code, and half of it is enough. Accents do not count, and «33» or «cap33»
+     * find CAP-000033: so few digits are not looked for in phones and postcodes, where nearly everyone has them.
+     *
+     * ponytail: name, phone and email are encrypted, so each row is opened here; past some ten thousand of them, a column to search in.
+     *
+     * @param  Builder<self>  $among
+     * @return list<int>
+     */
+    public static function matching(Builder $among, string $text): array
+    {
+        $plain = fn (?string $value): string => Str::lower(Str::ascii((string) $value));
+        $text = trim($text);
+        if (preg_match('/^[\d\s().+-]+$/', $text) === 1) {
+            $text = (string) preg_replace(['/[\s().-]+/', '/^(?:\+|00)34|^34(?=\d{9}$)|\+/'], '', $text);
+        }
+        $words = array_map(fn (string $word): string => preg_match('/^cap-?(\d+)$/', $word, $m) === 1 ? 'cap-'.($m[1][0] === '0' ? $m[1] : str_pad($m[1], 6, '0', STR_PAD_LEFT)) : $word, preg_split('/\s+/', $plain($text), -1, PREG_SPLIT_NO_EMPTY) ?: []);
+        $has = function (self $on) use ($plain, $words): bool {
+            $few = $plain(implode("\n", [$on->reference(), $on->nombre, $on->lead?->nombre, $on->email(), $on->lead?->titulo, $on->town(), $on->lead?->lugar]));
+            $all = implode("\n", [$few, $on->phone(), $on->lead?->cp]);
+
+            return collect($words)->every(fn (string $word): bool => str_contains(preg_match('/^\d{1,3}$/', $word) === 1 ? $few : $all, $word));
+        };
+
+        return $words === [] ? [] : $among->with('lead.zone')->lazyById(500)->filter($has)->map(fn (self $on): int => $on->getKey())->values()->all();
     }
 
     public function phone(): ?string
