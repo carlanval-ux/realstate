@@ -12,6 +12,7 @@ use App\Transfers\Models\Person;
 use App\Transfers\Models\TransferSignature;
 use App\Transfers\Signatures;
 use App\Transfers\TransferAccess;
+use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
@@ -74,14 +75,19 @@ final class SignaturesRelationManager extends RelationManager
             ->emptyStateDescription(__('traspasos_firma.vacio_ayuda'));
     }
 
-    /** @return list<FileUpload|DatePicker> what is asked for to file a paper signed by hand */
-    public static function scan(): array
+    /**
+     * What is asked for to file a paper signed by hand.
+     *
+     * @param  ?CarbonInterface  $since  when it was made
+     * @return list<FileUpload|DatePicker>
+     */
+    public static function scan(?CarbonInterface $since = null): array
     {
         return [
             FileUpload::make('archivo')->label(__('traspasos_firma.campos.archivo'))->helperText(__('traspasos_firma.ayudas.archivo'))->required()
                 ->disk(fn (): string => config('firma.disk'))->directory(Signatures::SCANS)->visibility('private')
-                ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png'])->maxSize(20 * 1024)->storeFileNamesIn('nombre_original'),
-            DatePicker::make('firmado_el')->label(__('traspasos_firma.campos.firmado_el'))->required()->default(fn (): string => now('Europe/Madrid')->toDateString())->maxDate(fn (): string => now('Europe/Madrid')->toDateString()),
+                ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png'])->maxSize(20 * 1024)->storeFileNamesIn('nombre_original')->preventFilePathTampering(),
+            DatePicker::make('firmado_el')->label(__('traspasos_firma.campos.firmado_el'))->required()->default(fn (): string => now('Europe/Madrid')->toDateString())->minDate($since?->timezone('Europe/Madrid')->toDateString())->maxDate(fn (): string => now('Europe/Madrid')->toDateString()),
         ];
     }
 

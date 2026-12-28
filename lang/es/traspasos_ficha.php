@@ -146,7 +146,7 @@ return [
             'tramo_nuevo' => 'Con la del tramo del precio nuevo',
             'diferencia' => 'Diferencia',
         ],
-        'posible' => 'Nada cambia hasta que pulses «Recalcular». Se prepara una versión nueva, que hay que generar y que el cliente tiene que aceptar; mientras tanto vale la anterior.',
+        'posible' => 'Nada cambia hasta que pulses «Recalcular». Si el presupuesto ya se entregó, se prepara una versión nueva, que hay que generar y que el cliente tiene que aceptar; mientras tanto vale la anterior.',
         'hecho' => 'Ya hay una versión preparada con este precio. Ábrela para seguir con ella.',
         'cerrado' => 'Este presupuesto salió con un precio cerrado: sus honorarios no cambian con el precio del traspaso, solo si cambia el alcance. Para eso, usa «Revisar» en el presupuesto.',
         'tramo' => 'El precio nuevo cae en un tramo distinto del contratado. Falta el criterio jurídico sobre cuál de las dos cifras corresponde, así que no se puede recalcular desde aquí. Consúltalo antes de cambiar nada.',
@@ -155,7 +155,7 @@ return [
         'guardar' => 'Ficha guardada',
         'crear_ficha' => 'Ficha creada',
         'vincular' => 'Presupuesto vinculado',
-        'recalcular' => 'Versión nueva preparada: revísala y genérala',
+        'recalcular' => 'Presupuesto recalculado: revísalo y genéralo',
     ],
     'historial' => [
         'creado' => 'Ficha creada',

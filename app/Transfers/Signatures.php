@@ -83,6 +83,10 @@ final class Signatures
             return self::link($request, $tipo, $payer, $by);
         });
         self::note($signature, 'firma_enviada', $by);
+        // Replaced or rejected while it was being sent.
+        if (in_array($quote->refresh()->estado, ['sustituido', 'rechazado'], true)) {
+            self::withdraw($quote);
+        }
 
         return $signature;
     }
@@ -104,6 +108,10 @@ final class Signatures
             $owner = self::allowed($of, $by);
             if ($signedAt->copy()->timezone('Europe/Madrid')->toDateString() > now('Europe/Madrid')->toDateString()) {
                 throw new TransferException('traspasos_firma.motivos.fecha_futura');
+            }
+            // The exclusivity counts from that day, and what is filed is not changed.
+            if ($owner instanceof Quote && $signedAt->copy()->timezone('Europe/Madrid')->toDateString() < $owner->emitido_at?->timezone('Europe/Madrid')->toDateString()) {
+                throw new TransferException('traspasos_firma.motivos.fecha_anterior');
             }
 
             return self::once($tipo, $of, function () use ($tipo, $of, $by, $owner, $path, $name, $signedAt): TransferSignature {
@@ -144,6 +152,17 @@ final class Signatures
             Signing::make()->cancel($signature->request()->firstOrFail());
         } catch (SigningFailed $e) {
             throw new TransferException('traspasos_firma.motivos.no_hecho', ['motivo' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * A quote that no longer counts is not to be signed: what was sent of it stops working. The provider may fail, and that
+     * does not undo what was done to the quote: its page goes on offering to cancel it.
+     */
+    public static function withdraw(Quote $quote): void
+    {
+        foreach (self::ofQuote($quote)->filter(fn (TransferSignature $signature): bool => self::state($signature) === 'enviado') as $signature) {
+            rescue(fn (): SignatureRequest => Signing::make()->cancel($signature->request), report: true);
         }
     }
 

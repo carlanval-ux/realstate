@@ -14,6 +14,7 @@ use App\Filament\Transfers\TransferResource\RelationManagers\QuotesRelationManag
 use App\Intelligence\IntelligenceAccess;
 use App\Models\User;
 use App\Transfers\Models\DocumentRequest;
+use App\Transfers\Models\Payer;
 use App\Transfers\Models\Person;
 use App\Transfers\Models\Quote;
 use App\Transfers\Models\Tariff;
@@ -298,8 +299,52 @@ it('follows the price from the initial one to the final one with the same fees a
     $third = ($this->accept)(Repricing::apply($transfer, $this->sales));
     expect($third->only(['estado', 'total_cents', 'tariff_id']))->toBe(['estado' => 'aceptado', 'total_cents' => 605000, 'tariff_id' => $this->tariff->id])
         ->and($third->entrada['reparto']['tipo'])->toBe('mitades')->and($third->closed())->toBeTrue()->and($second->fresh()->estado)->toBe('sustituido');
-    ($this->price)($transfer, ['definitivo' => '61000']);
-    expect(Repricing::proposal($transfer, $this->sales)['estado'])->toBe('cerrado');
+    // It falls through and another buyer comes at another price: the final price is the one there is now.
+    ($this->price)($transfer, ['definitivo' => '50000']);
+    $fourth = ($this->accept)(Repricing::apply($transfer, $this->sales));
+    expect($fourth->total_cents)->toBe(520300)->and($fourth->closed())->toBeTrue()->and(Repricing::proposal($transfer->fresh(), $this->sales))->toBeNull();
+});
+
+it('replaces an offer made on a price that is no longer the one written', function () {
+    $transfer = ($this->file)(['precios' => ['solicitado' => '30000']]);
+    ($this->accept)(($this->quote)($transfer));
+    ($this->price)($transfer, ['recomendado' => '50000']);
+    $offer = Quotes::issue(Repricing::apply($transfer, $this->sales), $this->sales);
+    expect(Repricing::proposal($transfer->fresh(), $this->sales)['estado'])->toBe('hecho');
+
+    ($this->price)($transfer, ['recomendado' => '30000']);
+    $right = Repricing::apply($transfer, $this->sales);
+    expect($right->replaces_id)->toBe($offer->id)->and($right->total_cents)->toBe(350900);
+
+    // Made by hand on that amount, it still says it is the initial one: it does not count as done.
+    $transfer = ($this->file)(['precios' => ['solicitado' => '30000']]);
+    $quote = ($this->accept)(($this->quote)($transfer));
+    $byHand = Quotes::revise($quote, $this->sales, 'Motivo inventado');
+    Quotes::save($this->team->id, $this->sales, ['entrada' => [...$byHand->entrada, 'precio' => '50000']], $byHand);
+    ($this->price)($transfer, ['definitivo' => '50000']);
+    expect(Repricing::proposal($transfer, $this->sales)['estado'])->toBe('posible')
+        ->and(Repricing::apply($transfer, $this->sales)->entrada['origen_precio'])->toBe('definitivo');
+});
+
+it('compares to the cent with the papers when there is also a review', function () {
+    $transfer = ($this->file)(['precios' => ['solicitado' => '30050']]);
+    $quote = ($this->quote)($transfer, ['precio' => '30050', 'revision' => ['nivel' => 'multidisciplinar', 'contrata' => 'vendedor']], $this->manager);
+    ($this->price)($transfer, ['recomendado' => '30070']);
+    $proposal = Repricing::proposal($transfer, $this->manager);
+    expect($proposal['actual']['con_iva'])->toBe($quote->payers->sum(fn (Payer $payer): int => $payer->serviceTotal()));
+    $done = Repricing::apply($transfer, $this->manager);
+    expect($proposal['nuevo']['con_iva'])->toBe($done->payers->sum(fn (Payer $payer): int => $payer->serviceTotal()));
+});
+
+it('links every version of a quote, and what is made in a transfer is of whoever carries it', function () {
+    $quote = ($this->accept)(Quotes::save($this->team->id, $this->sales, ['entrada' => ['modalidad' => 'A', 'precio' => '30000'], 'negocio' => ['nombre' => 'Bar Ficticio'], 'clientes' => ['vendedor' => ['nombre' => 'Vendedora Ficticia']]]));
+    $version = Quotes::revise($quote, $this->sales, 'Motivo inventado');
+    $transfer = ($this->file)();
+    Quotes::attach($quote->fresh(), $transfer, $this->sales);
+    expect($quote->fresh()->transfer_id)->toBe($transfer->id)->and($version->fresh()->transfer_id)->toBe($transfer->id)
+        ->and(($this->accept)($version->fresh())->estado)->toBe('aceptado')
+        ->and(Repricing::current($transfer, $this->sales)->is($version))->toBeTrue()
+        ->and(Quotes::duplicate($version->fresh(), $this->manager)->user_id)->toBe($this->sales->id);
 });
 
 it('changes the price in a simulation, and replaces an offer nobody has accepted yet', function () {
@@ -345,6 +390,7 @@ it('leaves a closed price alone and says why', function (array $entrada) {
 })->with([
     'adjusted' => [['ajustes' => [['sobre' => 'servicio', 'signo' => 'descuento', 'tipo' => 'importe', 'valor' => '10', 'concepto' => 'Motivo inventado']]]],
     'with a supplement' => [['suplementos' => ['urgencia']]],
+    'both, that cancel each other out' => [['suplementos' => ['urgencia'], 'ajustes' => [['sobre' => 'servicio', 'signo' => 'descuento', 'tipo' => 'importe', 'valor' => '33.33', 'concepto' => 'Motivo inventado']]]],
     'without a formula' => [['modalidad' => 'B']],
 ]);
 

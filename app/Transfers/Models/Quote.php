@@ -108,15 +108,18 @@ final class Quote extends Model
         return $this->estado === 'simulacion';
     }
 
-    /**
-     * Its fees do not follow the price of the transfer: they come from no formula, something was agreed on top or that
-     * price is already the final one. Otherwise they are an estimate, and its papers say so.
-     */
-    public function closed(): bool
+    /** Its fees do not follow the price of the transfer: they come from no formula or something was agreed on top. */
+    public function fixed(): bool
     {
         $service = $this->resultado['servicio'] ?? null;
 
-        return ! is_array($service['formula'] ?? null) || (int) $service['bruto'] !== (int) $service['base'] || ($this->entrada['origen_precio'] ?? null) === 'definitivo';
+        return ! is_array($service['formula'] ?? null) || ($service['suplementos'] ?? []) !== [] || ($service['ajustes'] ?? []) !== [];
+    }
+
+    /** Nothing in its fees is left to be known: they are fixed or that price is the final one. Otherwise its papers say they are an estimate. */
+    public function closed(): bool
+    {
+        return $this->fixed() || ($this->entrada['origen_precio'] ?? null) === 'definitivo';
     }
 
     /**

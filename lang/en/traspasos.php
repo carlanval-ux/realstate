@@ -159,7 +159,7 @@ return [
         'lista' => 'Calculate, save simulations and prepare quotes. Tick two to four of them to compare them.',
         'calculadora' => 'Choose the service and enter the price. The rest is optional until you generate the quote.',
         'precio_ejemplo' => 'For example, 12.345',
-        'origen_precio' => 'With the initial and the recommended one, the fees are given as an estimate. With the final one, as a closed price.',
+        'origen_precio' => 'With the initial and the recommended one, the fees are given as an estimate. With the final one, or with a supplement or an adjustment, as a closed price.',
         'reparto' => 'Sharing does not change the total. If there is no buyer yet, leave it with the seller: you can change it later.',
         'paga_vendedor' => 'The seller pays the fees, 100 %.',
         'revision' => 'It is quoted separately and paid in full by whoever orders it.',

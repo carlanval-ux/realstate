@@ -146,7 +146,7 @@ return [
             'tramo_nuevo' => 'With that of the bracket of the new price',
             'diferencia' => 'Difference',
         ],
-        'posible' => 'Nothing changes until you press “Recalculate”. A new version is prepared, which has to be issued and accepted by the client; until then the previous one stands.',
+        'posible' => 'Nothing changes until you press “Recalculate”. If the quote was already given to the client, a new version is prepared, which has to be issued and accepted by the client; until then the previous one stands.',
         'hecho' => 'There is already a version with this price. Open it to go on with it.',
         'cerrado' => 'This quote was issued with a closed price: its fees do not change with the price of the transfer, only if the scope changes. For that, use “Revise” in the quote.',
         'tramo' => 'The new price falls in a different bracket from the one contracted. Legal advice is still needed on which of the two figures applies, so it cannot be recalculated from here. Ask before changing anything.',
@@ -155,7 +155,7 @@ return [
         'guardar' => 'File saved',
         'crear_ficha' => 'File created',
         'vincular' => 'Quote linked',
-        'recalcular' => 'New version ready: check it and issue it',
+        'recalcular' => 'Quote recalculated: check it and issue it',
     ],
     'historial' => [
         'creado' => 'File created',

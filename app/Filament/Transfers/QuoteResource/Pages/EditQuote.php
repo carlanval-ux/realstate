@@ -206,13 +206,15 @@ final class EditQuote extends EditRecord
     public function anularFirmaAction(): Action
     {
         return $this->signing('anularFirma', 'heroicon-m-x-circle', fn (array $data, array $arguments) => Signatures::cancel($this->signature($arguments), self::person()))->color('danger')
-            ->requiresConfirmation()->modalDescription(__('traspasos_firma.ayudas.anularFirma'));
+            ->requiresConfirmation()->modalDescription(__('traspasos_firma.ayudas.anularFirma'))
+            // Also in one that was replaced or rejected, should its link still be alive.
+            ->visible(fn (): bool => self::may(TransferAccess::SIGN));
     }
 
     public function papelAction(): Action
     {
         return $this->signing('papel', 'heroicon-m-arrow-up-tray', fn (array $data, array $arguments): TransferSignature => SignaturesRelationManager::file((string) ($arguments['tipo'] ?? ''), $this->payer($arguments), $data))
-            ->modalDescription(fn (array $arguments): string => __('traspasos_firma.ayudas.papel', ['quien' => $this->name($arguments)]))->schema(SignaturesRelationManager::scan());
+            ->modalDescription(fn (array $arguments): string => __('traspasos_firma.ayudas.papel', ['quien' => $this->name($arguments)]))->schema(fn (): array => SignaturesRelationManager::scan($this->quote()->emitido_at));
     }
 
     /** What has been kept of a signature: the signed document, its evidence or its scan. */

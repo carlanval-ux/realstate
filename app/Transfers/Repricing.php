@@ -8,6 +8,7 @@ use App\Intelligence\Analytics\Finance\Money;
 use App\Intelligence\Analytics\Finance\Rate;
 use App\Models\User;
 use App\Transfers\Fees\Calculator;
+use App\Transfers\Models\Payer;
 use App\Transfers\Models\Quote;
 use App\Transfers\Models\Transfer;
 use Illuminate\Support\Collection;
@@ -36,32 +37,39 @@ final class Repricing
      * falls in another bracket than the one contracted and which figure applies is for somebody to decide; «no», «aviso»
      * says why.
      *
+     * @param  bool  $lock  to write afterwards: what others have just saved counts
      * @return ?Proposal «quote» is the one it is done on or, once done, the version
      */
-    public static function proposal(Transfer $transfer, User $by): ?array
+    public static function proposal(Transfer $transfer, User $by, bool $lock = false): ?array
     {
-        $quotes = self::quotes($transfer, $by);
+        $quotes = self::quotes($transfer, $by, $lock);
         $current = self::pick($quotes);
         $basis = $transfer->basis();
-        // ponytail: the latest of the ones accepted; should a transfer ever have two at once, the other is changed by hand.
+        // ponytail: the last one accepted; should a transfer ever have two at once, the other is changed by hand.
         if ($current === null || $basis === null || $basis['origen'] === 'inicial') {
             return null;
         }
         $price = Money::euros($basis['precio'])->cents;
-        if ($price === (int) $current->resultado['precio'] || ($basis['origen'] === 'recomendado' && ($current->entrada['origen_precio'] ?? null) === 'definitivo')) {
+        $later = $quotes->filter(fn (Quote $one): bool => self::follows($one, $current));
+        // An offer that is waiting to be accepted is the one that is replaced; what is only being worked on is left alone.
+        $from = $later->firstWhere('estado', 'emitido') ?? $current;
+        if (($price === (int) $current->resultado['precio'] && $price === (int) $from->resultado['precio']) || ($basis['origen'] === 'recomendado' && self::basisOf($current) === 'definitivo')) {
             return null;
         }
-        $said = ['estado' => 'posible', 'quote' => $current, ...$basis, 'actual' => self::fees($current->resultado, $current->resultado['servicio']['base']), 'nuevo' => null, 'contratado' => null, 'aviso' => null];
+        $said = ['estado' => 'posible', 'quote' => $current, ...$basis, 'actual' => ['sin_iva' => $current->resultado['servicio']['base'], 'con_iva' => Deposits::due($current)], 'nuevo' => null, 'contratado' => null, 'aviso' => null];
+        $contracted = $current->aceptado_at !== null ? $current : Quotes::acceptedBefore($current);
+        if ($contracted !== null) {
+            $now = Deposits::situation($transfer);
+            if ($now['fijo'] && $now['encargo']->contains('id', $contracted->getKey())) {
+                return [...$said, 'estado' => 'no', 'aviso' => __('traspasos_motivos.recalculo_liquidado')];
+            }
+        }
 
-        $later = $quotes->filter(fn (Quote $one): bool => self::follows($one, $current));
-        $done = $later->first(fn (Quote $one): bool => (int) $one->resultado['precio'] === $price);
+        $done = $later->first(fn (Quote $one): bool => (int) $one->resultado['precio'] === $price && self::basisOf($one) === $basis['origen']);
         if ($done !== null) {
             return [...$said, 'estado' => 'hecho', 'quote' => $done];
         }
-        // An offer that is waiting to be accepted is the one that is replaced; what is only being worked on is left alone.
-        $from = $later->firstWhere('estado', 'emitido') ?? $current;
-        $contracted = $current->aceptado_at !== null ? $current : Quotes::acceptedBefore($current);
-        if (array_any(array_filter([$contracted, $from]), fn (Quote $one): bool => ! $one->editable() && $one->closed())) {
+        if (array_any(array_filter([$contracted, $from]), fn (Quote $one): bool => ! $one->editable() && $one->fixed())) {
             return [...$said, 'estado' => 'cerrado'];
         }
         $said['quote'] = $from;
@@ -73,10 +81,12 @@ final class Repricing
         } catch (TransferException $e) {
             return [...$said, 'estado' => 'no', 'aviso' => $e->getMessage()];
         }
-        $said['nuevo'] = self::fees($result, $result['servicio']['base']);
+        // The review stays as it is, but it shares the rounding of the VAT with whoever pays both.
+        $review = (int) $from->payers->filter(fn (Payer $payer): bool => $payer->servicio_cents > 0)->sum('revision_cents');
+        $said['nuevo'] = self::fees($result, $result['servicio']['base'], $review);
         $formula = $contracted?->resultado['servicio']['formula'] ?? null;
         if ($formula !== null && (int) $contracted->resultado['servicio']['tramo'] !== $result['servicio']['tramo']) {
-            return [...$said, 'estado' => 'tramo', 'contratado' => self::fees($result, Calculator::applied($formula, $result['base_calculo']))];
+            return [...$said, 'estado' => 'tramo', 'contratado' => self::fees($result, Calculator::applied($formula, $result['base_calculo']), $review)];
         }
 
         return ($from->entrada['reparto']['tipo'] ?? null) === 'importes' ? [...$said, 'estado' => 'no', 'aviso' => __('traspasos_motivos.recalculo_importes')] : $said;
@@ -92,7 +102,7 @@ final class Repricing
     {
         return DB::transaction(function () use ($transfer, $by): Quote {
             Transfers::lock($transfer, $by);
-            $proposal = self::proposal($transfer, $by);
+            $proposal = self::proposal($transfer, $by, true);
             if ($proposal === null || ! in_array($proposal['estado'], ['posible', 'hecho'], true)) {
                 throw new TransferException('recalculo_no_posible');
             }
@@ -109,20 +119,25 @@ final class Repricing
     }
 
     /** @return Collection<int, Quote> with a service calculated, the latest first */
-    private static function quotes(Transfer $transfer, User $by): Collection
+    private static function quotes(Transfer $transfer, User $by, bool $lock = false): Collection
     {
         if (! TransferAccess::allows($by, $transfer->team_id, TransferAccess::CALCULATE)) {
             return new Collection();
         }
 
-        return TransferAccess::limit(Quote::query(), $by, $transfer->team_id)->where('transfer_id', $transfer->getKey())->whereIn('estado', ['aceptado', 'emitido', 'simulacion'])->latest('id')->get()
+        return TransferAccess::limit(Quote::query(), $by, $transfer->team_id)->where('transfer_id', $transfer->getKey())->whereIn('estado', ['aceptado', 'emitido', 'simulacion'])->latest('id')->when($lock, fn ($query) => $query->lockForUpdate())->get()
             ->toBase()->filter(fn (Quote $quote): bool => ($quote->resultado['servicio'] ?? null) !== null);
     }
 
     /** @param  Collection<int, Quote>  $quotes */
     private static function pick(Collection $quotes): ?Quote
     {
-        return $quotes->firstWhere('estado', 'aceptado') ?? $quotes->firstWhere('estado', 'emitido') ?? $quotes->first();
+        return $quotes->where('estado', 'aceptado')->sortByDesc(fn (Quote $quote): array => [$quote->aceptado_at?->getTimestamp(), $quote->getKey()])->first() ?? $quotes->firstWhere('estado', 'emitido') ?? $quotes->first();
+    }
+
+    private static function basisOf(Quote $quote): string
+    {
+        return $quote->entrada['origen_precio'] ?? 'inicial';
     }
 
     /** Whether it comes, directly or through others, from that one. A quote only replaces older ones, so this ends. */
@@ -147,8 +162,10 @@ final class Repricing
      * @param  array<string, mixed>  $result  whose VAT it carries
      * @return Fees
      */
-    private static function fees(array $result, int $base): array
+    private static function fees(array $result, int $base, int $review): array
     {
-        return ['sin_iva' => $base, 'con_iva' => $base + Money::fromCents($base)->times(Rate::percent((string) $result['iva_porcentaje']))->cents];
+        $vat = fn (int $cents): int => Money::fromCents($cents)->times(Rate::percent((string) $result['iva_porcentaje']))->cents;
+
+        return ['sin_iva' => $base, 'con_iva' => $base + $vat($base + $review) - $vat($review)];
     }
 }

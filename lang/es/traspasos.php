@@ -159,7 +159,7 @@ return [
         'lista' => 'Calcula, guarda simulaciones y prepara presupuestos. Marca de dos a cuatro para compararlos.',
         'calculadora' => 'Elige el servicio y escribe el precio. Lo demás es opcional hasta que generes el presupuesto.',
         'precio_ejemplo' => 'Por ejemplo, 12.345',
-        'origen_precio' => 'Con el inicial y el recomendado, los honorarios salen como estimación. Con el definitivo, como precio cerrado.',
+        'origen_precio' => 'Con el inicial y el recomendado, los honorarios salen como estimación. Con el definitivo, o si hay un suplemento o un ajuste, como precio cerrado.',
         'reparto' => 'El reparto no cambia el total. Si todavía no hay comprador, déjalo en el vendedor: podrás cambiarlo después.',
         'paga_vendedor' => 'Los honorarios los paga el vendedor, el 100 %.',
         'revision' => 'Se presupuesta aparte y la paga entera quien la contrata.',

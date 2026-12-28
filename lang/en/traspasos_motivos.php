@@ -63,6 +63,7 @@ return [
     'ya_vinculado' => 'This quote already belongs to a transfer.',
     'origen_no_valido' => 'Say whether the price is the initial, the recommended or the final one.',
     'recalculo_no_posible' => 'This quote cannot be recalculated now. Reload the page to see why.',
+    'recalculo_liquidado' => 'The engagement of this quote already ended with the fixed fee, which is not added to the fees. If the deal is taken up again, make a new quote.',
     'recalculo_importes' => 'The fees are shared by amounts, which would no longer add up to the new fees. Use “Revise” in the quote and share them again.',
 
     'falta_aprobacion' => 'It has discounts or prices set by hand that a manager has to approve. Request the approval.',

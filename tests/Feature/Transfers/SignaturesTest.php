@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
+use App\Signing\SigningFailed;
 use App\Transfers\Documents;
 use App\Transfers\Models\Payer;
 use App\Transfers\Models\Person;
@@ -271,11 +272,13 @@ it('does not accept a quote that was replaced, rejected or out of date before it
         'rechazado' => Quotes::reject($quote, $this->sales, 'Ya no'),
         default => $this->travelTo(Carbon::parse('2027-04-10 09:00', 'Europe/Madrid')),
     };
+    // What no longer counts stops being signable by itself; should the provider have it signed all the same, nothing is accepted.
+    expect($signature->request->fresh()->status)->toBe($how === 'caducado' ? 'enviada' : 'anulada');
     ($this->ends)($signature);
     ($this->ends)($signature);
     $line = collect($quote->fresh()->historial)->where('que', 'firma_sin_aceptar')->sole();
     expect($quote->fresh()->estado)->toBe($how === 'caducado' ? 'emitido' : $how)->and(Payer::query()->whereNotNull('aceptado_at')->count())->toBe(0)
-        ->and($line['datos']['motivo'])->toBe(__('traspasos_motivos.'.$reason))->and(($this->bells)($this->sales))->toHaveCount(1);
+        ->and($line['datos']['motivo'])->toBe(__('traspasos_motivos.'.$reason))->and(($this->bells)($this->sales))->toHaveCount($how === 'caducado' ? 1 : 2);
 })->with([['sustituido', 'ya_sustituido'], ['rechazado', 'no_emitido'], ['caducado', 'caducado']])->skipOnWindows();
 
 it('accepts what was signed in time, though the news of it comes later', function () {
@@ -285,6 +288,24 @@ it('accepts what was signed in time, though the news of it comes later', functio
     $this->travelTo(Carbon::parse('2027-04-12 09:00', 'Europe/Madrid'));
     ($this->ends)($signature, at: Carbon::parse('2027-04-09 20:00', 'Europe/Madrid')->utc());
     expect($quote->fresh()->estado)->toBe('aceptado');
+})->skipOnWindows();
+
+it('goes on offering to cancel what the provider could not, and never cancels what has just been signed', function () {
+    ($this->install)();
+    $quote = ($this->quote)();
+    $signature = ($this->send)($quote);
+    // Until the last minute of that day in Madrid.
+    expect($signature->request->expires_at->timezone('Europe/Madrid')->format('Y-m-d H:i'))->toBe($quote->valido_hasta->toDateString().' 23:59');
+    Quotes::reject($quote, $this->sales, 'Ya no');
+    $signature->request->fresh()->forceFill(['status' => 'enviada'])->save();   // as if it had failed
+    ($this->as)($this->manager);
+    Livewire::test(EditQuote::class, ['record' => $quote->getRouteKey()])->assertSee(__('traspasos_firma.ayudas.sigue_viva', ['documento' => 'Hoja de encargo del vendedor']))
+        ->callAction('anularFirma', arguments: ['firma' => $signature->id]);
+    expect($signature->request->fresh()->status)->toBe('anulada');
+
+    $old = ($this->send)(($this->quote)())->request;
+    $old->fresh()->forceFill(['status' => 'completada'])->save();
+    expect(fn () => Signing::make()->cancel($old))->toThrow(SigningFailed::class)->and($old->fresh()->status)->toBe('completada');
 })->skipOnWindows();
 
 it('never stops the reconciliation of the others', function () {
@@ -350,7 +371,8 @@ it('files what was signed on paper, that counts as signed', function () {
     $payer = $quote->payers->sole();
     $sent = ($this->send)($quote);
     $this->actingAs($this->manager);
-    expect(($this->refusal)(fn () => Signatures::paper('encargo-vendedor', $payer, $this->manager, ($this->scan)(), 'x.pdf', now()->addDay())))->toBe('traspasos_firma.motivos.fecha_futura');
+    expect(($this->refusal)(fn () => Signatures::paper('encargo-vendedor', $payer, $this->manager, ($this->scan)(), 'x.pdf', now()->addDay())))->toBe('traspasos_firma.motivos.fecha_futura')
+        ->and(($this->refusal)(fn () => Signatures::paper('encargo-vendedor', $payer, $this->manager, ($this->scan)(), 'x.pdf', now()->subYear())))->toBe('traspasos_firma.motivos.fecha_anterior');
     $path = ($this->scan)();
     $filed = Signatures::paper('encargo-vendedor', $payer, $this->manager, $path, 'firmado.pdf', now());
     expect($filed->is($sent))->toBeTrue()->and(SignatureRequest::query()->sole()->status)->toBe('completada')->and($quote->fresh()->estado)->toBe('aceptado')

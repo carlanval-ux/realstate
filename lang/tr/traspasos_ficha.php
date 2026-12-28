@@ -146,7 +146,7 @@ return [
             'tramo_nuevo' => 'Yeni fiyatın dilimindeki hesaplamayla',
             'diferencia' => 'Fark',
         ],
-        'posible' => '“Yeniden hesapla”ya basana kadar hiçbir şey değişmez. Oluşturulması ve müşterinin kabul etmesi gereken yeni bir sürüm hazırlanır; o zamana kadar önceki geçerlidir.',
+        'posible' => '“Yeniden hesapla”ya basana kadar hiçbir şey değişmez. Teklif müşteriye verildiyse, oluşturulması ve müşterinin kabul etmesi gereken yeni bir sürüm hazırlanır; o zamana kadar önceki geçerlidir.',
         'hecho' => 'Bu fiyatla hazırlanmış bir sürüm zaten var. Devam etmek için onu aç.',
         'cerrado' => 'Bu teklif sabit fiyatla verildi: ücreti devir fiyatıyla değil, yalnızca kapsam değişirse değişir. Bunun için teklifteki “Gözden geçir” seçeneğini kullan.',
         'tramo' => 'Yeni fiyat, sözleşmedekinden farklı bir dilime giriyor. İki rakamdan hangisinin geçerli olduğuna dair hukuki görüş henüz yok; bu yüzden buradan yeniden hesaplanamaz. Bir şey değiştirmeden önce danış.',
@@ -155,7 +155,7 @@ return [
         'guardar' => 'Dosya kaydedildi',
         'crear_ficha' => 'Dosya oluşturuldu',
         'vincular' => 'Teklif bağlandı',
-        'recalcular' => 'Yeni sürüm hazır: kontrol et ve oluştur',
+        'recalcular' => 'Teklif yeniden hesaplandı: kontrol et ve oluştur',
     ],
     'historial' => [
         'creado' => 'Dosya oluşturuldu',

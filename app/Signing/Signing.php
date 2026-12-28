@@ -359,7 +359,7 @@ final class Signing
             'environment' => $this->provider->environment(),
             'status' => 'borrador',
             'created_by' => $actorId,
-            'expires_at' => filled($input['expires_at'] ?? null) ? Carbon::parse($input['expires_at'])->endOfDay() : null,
+            'expires_at' => filled($input['expires_at'] ?? null) ? Carbon::parse($input['expires_at'], 'Europe/Madrid')->endOfDay()->timezone(config('app.timezone')) : null,
             'replaces_id' => $input['replaces_id'] ?? null,
         ]);
         foreach ($signers as $i => $s) {
@@ -395,15 +395,18 @@ final class Signing
     /** Cancels an open request at the provider (its links stop working) and marks it «anulada». */
     public function cancel(SignatureRequest $request): SignatureRequest
     {
-        if ($request->isFinal()) {
-            throw new SigningFailed(__('This request is already finished: it cannot be cancelled.'));
-        }
-        if (filled($request->provider_submission_id)) {
-            $this->providerFor($request)->cancel($request->provider_submission_id);
-        }
-        $request->forceFill(['status' => 'anulada', 'last_error' => null])->save();
+        // The same turn as reconcile(): what somebody has just finished signing is not cancelled.
+        return Cache::lock('firma-solicitud:'.$request->getKey(), 120)->block(30, function () use ($request): SignatureRequest {
+            if ($request->refresh()->isFinal()) {
+                throw new SigningFailed(__('This request is already finished: it cannot be cancelled.'));
+            }
+            if (filled($request->provider_submission_id)) {
+                $this->providerFor($request)->cancel($request->provider_submission_id);
+            }
+            $request->forceFill(['status' => 'anulada', 'last_error' => null])->save();
 
-        return $request;
+            return $request;
+        });
     }
 
     // ── From the panel, without entering DocuSeal ─────────────────────────────────────────────────────────────────

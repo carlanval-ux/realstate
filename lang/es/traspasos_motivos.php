@@ -63,6 +63,7 @@ return [
     'ya_vinculado' => 'Este presupuesto ya es de un traspaso.',
     'origen_no_valido' => 'Indica si el precio es el inicial, el recomendado o el definitivo.',
     'recalculo_no_posible' => 'Ahora no se puede recalcular este presupuesto. Recarga la página para ver por qué.',
+    'recalculo_liquidado' => 'El encargo de este presupuesto ya terminó con el importe fijo, que no se suma a los honorarios. Si se retoma la operación, haz un presupuesto nuevo.',
     'recalculo_importes' => 'El reparto está hecho por importes, que ya no sumarían los honorarios nuevos. Usa «Revisar» en el presupuesto y reparte de nuevo.',
 
     'falta_aprobacion' => 'Lleva descuentos o precios puestos a mano que tiene que aprobar un responsable. Solicita la aprobación.',

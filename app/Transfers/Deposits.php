@@ -49,7 +49,7 @@ final class Deposits
     public static function situation(Transfer $transfer, bool $lock = false): array
     {
         $live = $transfer->deposits()->whereNull('anulado_at')->whereNull('desenlace')->when($lock, fn ($query) => $query->lockForUpdate())->first();
-        $quote = $transfer->quotes()->where('estado', 'aceptado')->where('entrada->modalidad', 'A')->latest('id')->when($lock, fn ($query) => $query->lockForUpdate())->first();
+        $quote = $transfer->quotes()->where('estado', 'aceptado')->where('entrada->modalidad', 'A')->latest('aceptado_at')->latest('id')->when($lock, fn ($query) => $query->lockForUpdate())->first();
         $engagement = self::engagement($quote);
         // A deposit goes by its own engagement, even if another quote has been accepted since.
         if ($live?->quote !== null && ! $engagement->contains('id', $live->quote_id)) {

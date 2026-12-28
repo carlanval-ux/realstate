@@ -138,5 +138,12 @@
             <p class="tra-soft">{{ __('traspasos.situacion.documentos_ayuda') }}</p>
             <p class="tra-soft">{{ __('traspasos_firma.ayudas.pagadores') }}</p>
         </section>
+    @elseif (! $quote->editable() && TransferAccess::allows(auth()->user(), $quote->team_id, TransferAccess::SIGN))
+        @foreach (Signatures::ofQuote($quote)->filter(fn ($firma) => Signatures::state($firma) === 'enviado') as $firma)
+            <div class="tra-aviso tra-aviso--ojo" wire:key="firma-viva-{{ $firma->id }}">
+                {{ __('traspasos_firma.ayudas.sigue_viva', ['documento' => __('traspasos_documentos.tipos.'.$firma->tipo)]) }}
+                <button type="button" class="tra-btn" wire:click="mountAction('anularFirma', { firma: {{ $firma->id }} })">{{ __('traspasos_firma.acciones.anularFirma') }}</button>
+            </div>
+        @endforeach
     @endif
 </div>

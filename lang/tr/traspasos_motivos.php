@@ -63,6 +63,7 @@ return [
     'ya_vinculado' => 'Bu teklif zaten bir devre ait.',
     'origen_no_valido' => 'Fiyatın ilk, önerilen veya kesin fiyat olduğunu belirt.',
     'recalculo_no_posible' => 'Bu teklif şu an yeniden hesaplanamaz. Nedenini görmek için sayfayı yenile.',
+    'recalculo_liquidado' => 'Bu teklifin sözleşmesi sabit ücretle sona erdi; bu tutar ücrete eklenmez. İşlem yeniden ele alınırsa yeni bir teklif hazırla.',
     'recalculo_importes' => 'Ücret tutar olarak paylaşılmış; bu tutarlar artık yeni ücreti vermez. Teklifteki “Gözden geçir” seçeneğini kullan ve yeniden paylaştır.',
 
     'falta_aprobacion' => 'Bir sorumlunun onaylaması gereken indirimler ya da elle girilmiş fiyatlar var. Onay iste.',

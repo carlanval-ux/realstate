@@ -159,7 +159,7 @@ return [
         'lista' => 'Hesapla, simülasyon kaydet ve teklif hazırla. Karşılaştırmak için iki ila dört tanesini işaretle.',
         'calculadora' => 'Hizmeti seç ve fiyatı yaz. Gerisi, teklifi oluşturana kadar isteğe bağlı.',
         'precio_ejemplo' => 'Örneğin 12.345',
-        'origen_precio' => 'İlk ve önerilen fiyatla ücret tahmini olarak, kesin fiyatla sabit fiyat olarak yazılır.',
+        'origen_precio' => 'İlk ve önerilen fiyatla ücret tahmini olarak yazılır; kesin fiyatla veya bir ek ya da düzeltme varsa sabit fiyat olarak yazılır.',
         'reparto' => 'Paylaşım toplamı değiştirmez. Henüz alıcı yoksa satıcıda bırak: sonra değiştirebilirsin.',
         'paga_vendedor' => 'Ücretin tamamını (%100) satıcı öder.',
         'revision' => 'Ayrıca fiyatlandırılır ve tamamını isteyen öder.',

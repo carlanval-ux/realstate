@@ -98,7 +98,10 @@ final class Quotes
         });
     }
 
-    /** Links it to the file of its business. Its price has nothing to do with it, so in any state; what comes out of it stays linked. */
+    /**
+     * Links it to the file of its business, with the versions it comes from and those that came out of it, or the one that
+     * counts could be left outside. Its price has nothing to do with it, so in any state. It is then of whoever carries the transfer.
+     */
     public static function attach(Quote $quote, Transfer $transfer, User $by): Quote
     {
         return DB::transaction(function () use ($quote, $transfer, $by): Quote {
@@ -106,23 +109,41 @@ final class Quotes
             if ($quote->transfer_id !== null) {
                 throw new TransferException('ya_vinculado');
             }
-            $quote->transfer_id = self::transferOf((int) $quote->team_id, $by, $transfer->getKey());
-            $quote->log('vinculado', $by, ['desde' => $transfer->referencia]);
-            $quote->save();
-            TransferSignature::query()->where('quote_id', $quote->getKey())->update(['transfer_id' => $quote->transfer_id]);
+            $transfer = Transfer::query()->findOrFail(self::transferOf((int) $quote->team_id, $by, $transfer->getKey()));
+            foreach (Quote::query()->whereKey(self::chain($quote))->whereNull('transfer_id')->lockForUpdate()->get() as $one) {
+                $one = $one->is($quote) ? $quote : $one;
+                $one->forceFill(['transfer_id' => $transfer->getKey(), 'user_id' => $transfer->user_id ?? $one->user_id]);
+                $one->log('vinculado', $by, ['desde' => $transfer->referencia]);
+                $one->save();
+                TransferSignature::query()->where('quote_id', $one->getKey())->update(['transfer_id' => $transfer->getKey()]);
+            }
 
             return $quote;
         });
     }
 
-    /** Another scenario with the same data, at today's fees and with one payer, whoever paid the other. */
+    /** @return list<int> the versions of one quote, itself included: a quote only replaces older ones, so this ends */
+    private static function chain(Quote $quote): array
+    {
+        $first = $quote;
+        while ($first->replaces !== null) {
+            $first = $first->replaces;
+        }
+        for ($all = $level = [$first->getKey()]; $level !== []; $all = [...$all, ...$level]) {
+            $level = Quote::query()->whereIn('replaces_id', $level)->pluck('id')->all();
+        }
+
+        return $all;
+    }
+
+    /** Another scenario with the same data, at today's fees and with one payer, whoever paid the other. In a transfer, it is of whoever carries it. */
     public static function duplicate(Quote $quote, User $by): Quote
     {
         return DB::transaction(function () use ($quote, $by): Quote {
             self::lock($quote, $by);
 
             return self::copy($quote, $by, 'duplicado', [
-                'user_id' => $by->getKey(),
+                'user_id' => $quote->transfer->user_id ?? $by->getKey(),
                 'titulo' => mb_strimwidth((string) __('traspasos_motivos.copia_de', ['nombre' => $quote->titulo ?? $quote->referencia]), 0, 160, '…'),
             ]);
         });
@@ -339,6 +360,7 @@ final class Quotes
             $quote->estado = 'rechazado';
             $quote->log('rechazado', $by, ['motivo' => $motivo]);
             $quote->save();
+            DB::afterCommit(fn () => Signatures::withdraw($quote));
 
             return $quote;
         });
@@ -535,6 +557,7 @@ final class Quotes
         $former->estado = 'sustituido';
         $former->log('sustituido', $by, ['por' => $new->referencia]);
         $former->save();
+        DB::afterCommit(fn () => Signatures::withdraw($former));
     }
 
     /** Holds every permission its price needs; with none needed, anybody does. */

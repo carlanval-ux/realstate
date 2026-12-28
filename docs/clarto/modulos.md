@@ -15,7 +15,7 @@ Estado comprobado el 2026-11-21 con la base de datos del panel (copia), sin desp
 | `clarto-pisos` | Portal pisos.com | 1.0.0 | Pendiente de configurar | **Sí, en simulación.** Los envíos reales esperan la pasarela y las credenciales de pisos.com (`docs/clarto/pisos-com.md`). |
 | `clarto-captacion` | Captación GoHighLevel | 1.0.0 | Pendiente de configurar | **Sí, con GHL simulado** (`clarto:ghl-prueba`). En el servidor faltan `GHL_API_TOKEN`, `GHL_LOCATION_ID`, `GHL_PIPELINE_ID` y `GHL_WEBHOOK_SECRET`. |
 | `clarto-captacion-automatizada` | Captación automatizada | 0.1.0 | Desactivado | **Sí, en simulación.** Embudo de particulares, campañas de WhatsApp con permiso, citas y estadísticas sobre lo que ya trae CASAFARI, sin gasto añadido (`captacion-automatizada.md`). |
-| `clarto-traspasos` | Traspasos | 0.1.0 | Activado; **pendiente de configurar** hasta que se apruebe una tarifa | **Sí, salvo la firma.** Calculadora de honorarios, reparto entre las partes, presupuestos con el precio congelado y hojas de encargo en PDF. La tarifa y las plantillas se cargan desde un archivo privado; la firma electrónica desde aquí no está hecha (`traspasos.md`). |
+| `clarto-traspasos` | Traspasos | 0.1.0 | Activado; **pendiente de configurar** hasta que se apruebe una tarifa | **Sí.** Calculadora de honorarios, presupuestos con el precio congelado, ficha de cada operación con participantes, documentación, firma y arras. La tarifa y las plantillas se cargan desde un archivo privado (`traspasos.md`). |
 
 Estar en la lista no significa estar implementado: un módulo sin implementación en la versión desplegada se muestra como **«Pendiente de implementar»**, aunque esté activado.
 

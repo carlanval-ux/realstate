@@ -54,9 +54,9 @@ beforeEach(function () {
     /** Halves of A, and the review for the buyer. */
     $this->shared = fn (array $more = []): Quote => ($this->quote)(['modalidad' => 'A', 'reparto' => ['tipo' => 'mitades'], 'revision' => ['nivel' => 'focalizada', 'contrata' => 'comprador', 'areas' => ['fiscal'], 'plazo_dias' => '9'], ...$more]);
     $this->payer = fn (Quote $quote, string $clave): Payer => $quote->payers->firstWhere('clave', $clave);
-    /** The same document for every type. */
+    /** The same document for every type, never equal to one from before: that would not be loaded again. */
     $this->install = fn (array $texts): array => PrivateSetup::load($this->team->id, json_encode(['plantillas' => array_map(
-        fn (string $tipo): array => ['clave' => 'traspaso-'.$tipo, 'nombre' => $tipo, 'docx' => base64_encode(TransferDocx::make($texts))], Documents::TYPES)]), $this->user);
+        fn (string $tipo): array => ['clave' => 'traspaso-'.$tipo, 'nombre' => $tipo, 'docx' => base64_encode(TransferDocx::make([...$texts, '<!--'.uniqid().'-->']))], Documents::TYPES)]), $this->user);
     /** A template that prints every field there is: whatever leaks, leaks here. */
     $this->installEverything = function (Quote $quote): void {
         ($this->install)(array_map(fn (string $key): string => $key.'={{'.$key.'}}¶', array_keys(Documents::fields($quote, $quote->payers->first()))));
