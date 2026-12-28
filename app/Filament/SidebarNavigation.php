@@ -27,7 +27,7 @@ final class SidebarNavigation extends NavigationManager
         'inicio' => ['heroicon-o-home', ['', 'informe-semanal/mis-novedades', 'informe-semanal', 'estadisticas']],
         'inmuebles' => ['heroicon-o-building-office-2', ['properties', 'listings', 'propietarios', 'propietarios-pendientes', 'alquileres-unidades', 'inspections', 'maintenance-requests', 'management-records', 'vendor-quotes', 'work-orders']],
         'contactos' => ['heroicon-o-user-group', ['parties', 'leads', 'solicitudes-inmuebles', 'solicitudes-por-vincular', 'match-profiles', 'property-saved-searches', 'colaboradores']],
-        'operaciones' => ['heroicon-o-key', ['viewings', 'offers', 'sales-progressions', 'alquileres', 'lettings', 'rental-applications', 'lease-agreements', 'alquileres-habilitaciones', 'notas-cobro', 'albaranes', 'articulos-albaran']],
+        'operaciones' => ['heroicon-o-key', ['viewings', 'offers', 'traspasos', 'sales-progressions', 'alquileres', 'lettings', 'rental-applications', 'lease-agreements', 'alquileres-habilitaciones', 'notas-cobro', 'albaranes', 'articulos-albaran']],
         'comunicaciones' => ['heroicon-o-envelope', ['correo-entrante', 'whatsapp-enviados']],
         'marketing' => ['heroicon-o-megaphone', ['marketing-campaigns', 'news-articles', 'portal-reports', 'rightmove-syncs', 'zoopla-syncs', 'on-the-market-syncs', 'onthemarket-syncs']],
         'valoraciones' => ['heroicon-o-chart-bar', ['valoraciones', 'valoraciones-manuales', 'inteligencia/estudios', 'inteligencia/comparables', 'inteligencia/casafari/particulares', 'inteligencia/casafari/consultas', 'inteligencia/casafari/informes', 'inteligencia/casafari/zonas', 'inteligencia/casafari/consumo', 'inteligencia/captacion']],

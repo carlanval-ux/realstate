@@ -36,7 +36,7 @@ features switched on in your company allow: if one is missing, ask an administra
 * **Home**: Overview, My weekly update, Partners' weekly report and Statistics.
 * **Properties**: Properties, Listings, Owners, Pending linking, Rentable units.
 * **Contacts**: Parties, Leads, Property requests, Replies to link, Match Profiles, Saved Searches and Collaborators.
-* **Sales and lettings**: Viewings, Offers, Sales Progressions, Contracts and bookings, Licences and registrations,
+* **Sales and lettings**: Viewings, Offers, Business transfers, Sales Progressions, Contracts and bookings, Licences and registrations,
   Collection notes, Service notes and Service-note articles.
 * **Communications**: Inbound mail and Sent WhatsApp.
 * **Marketing and portals**: Marketing Campaigns, News Articles and Portal Reports.
@@ -837,6 +837,215 @@ Choose the time at the top: **Today**, **7 days**, **One month**, **Three months
 it has gone; the dashed line is the period before. **See the numbers** opens the same information as a table. Below are the delivery, reply,
 qualification, appointment, attendance and signed mandate rates, and what each held appointment costs. The tables compare by profile, area,
 campaign, first message and person, to see what works best. Test contacts do not count.
+
+## Business transfers
+<!-- módulo: traspasos -->
+
+Here you work out our fees for the transfer of a business, decide who pays them and prepare the quote and the engagement letters. No sums
+by hand and no separate documents. It is in **Sales and lettings → Business transfers**.
+
+**The fee schedule is internal.** It is confidential: do not show it, send it or copy it into a message. Clients only receive the price
+and the terms of their own deal.
+
+**Electronic signature from here is not available yet.** Download the PDF, collect the signature yourself and then record the acceptance.
+Do not use the panel's sending for signature with these documents: it does not fill in the data of the transfer.
+
+If you read «It cannot be calculated yet», there is no fee schedule in force. Tell your administrators.
+
+### Estimating a transfer in 30 seconds
+
+1. Click **Calculate fees**.
+2. Choose the **Service**.
+3. Enter the **Price of the transfer** the Spanish way: a point for thousands and a comma for decimals.
+4. Say **Who pays our fees?**
+
+The **Summary** shows at once the fees, the taxable base, the VAT, the total and what each side pays. On a phone it is at the bottom:
+**See details** opens it.
+
+You do not need any client's details. Nothing is kept until you click **Save simulation**.
+
+### Choosing the service
+
+| Service | When |
+|---|---|
+| **Full marketing and sale** | We look for a buyer and stay with the deal until it closes |
+| **Handling with a buyer already found** | There is already a buyer: we prepare the paperwork and coordinate the closing |
+| **Independent review only** | One party wants us to review the business, without taking part in the transfer |
+
+The first two cannot be combined: choose one. You can add the review to either of them with **Add an independent review**.
+
+**The independent review** is quoted separately. Whoever orders it pays all of it, and only they receive the result. Choose the **Level of
+the review** and **Who orders it and pays for it?** If the level has no set price, you enter it and a manager approves it.
+
+Complete the **Scope of the review** (areas, financial years, professionals, time) before you generate the quote. It cannot be changed
+afterwards.
+
+**Check for conflict.** If you handle the transfer and the review as well, you first have to check that the review can be independent:
+
+1. Save and click **Check for conflict**.
+2. Say whether there is a conflict of interest and write **What you have checked**.
+
+Without this check the quote is not generated. If there is a conflict, the two services cannot be offered together. If you later change the
+service, who orders the review or the people, you will have to check it again.
+
+### Who pays the fees of the transfer
+
+There is one single price. **Sharing it never changes it**: it only says which part each one pays.
+
+* **All by the seller**, **All by the buyer** or **Half each**: nothing else to write.
+* **By percentage** or **By amount**: you enter the share of each payer, up to ten. **Add payer** adds another one, and you say whether they
+  are a seller or a buyer. Amounts are before VAT.
+
+The screen says how much is missing or how much you are over. It has to read «The shares add up».
+
+**No buyer yet?** Leave it at **All by the seller**. When one turns up, use **Change who pays**.
+
+The independent review is not shared.
+
+### Supplements, adjustments and discounts
+
+They are in **Supplements and adjustments**. All of it is optional.
+
+* **Supplements**: those in the fee schedule. Tick them and they are added.
+* **Items left out**: a deposit, property or stock paid for separately. They are taken off the price before calculating.
+* **Manual adjustments**: an increase or a discount, with its reason. The reason is internal and does not appear in the documents.
+* **VAT**: leave it at **The one in the fee schedule**, unless your administrators tell you otherwise.
+
+**Complexity** is a list so that nothing is forgotten before giving a price. It does not change the amount. Its **Internal notes** do not
+appear in any document.
+
+**Asking for approval.** Manual adjustments and reviews without a set price are approved by a manager:
+
+1. Save and click **Request approval**. Explain why it is needed.
+2. Your managers get a notice in the bell. They can also find it in the list with the filter **Waiting for approval**.
+3. A manager opens it and clicks **Answer the approval**. The answer reaches your bell.
+
+Once approved, you can generate the quote. If you later change the service, the price, the adjustments, who pays or the complexity, or enter
+another business or another person, you have to ask again. Whoever may authorise those changes does not need to ask.
+
+### Saving, duplicating and comparing quotes
+
+* **Save simulation**: keeps it with its reference. You can change it whenever you want.
+* **Name of the simulation**, in **Business and clients**: fill it in to find it later. The list searches by reference and by that name, not
+  by the name of the business.
+* **Duplicate**, in the list or under **More actions**: opens a copy at today's fees. Use it to try another option.
+* **Compare**: tick two to four in the list and you will see them side by side.
+
+Simulations are not deleted. The ones you do not use are not in the way: filter the list by **Status**.
+
+### Generating the quote of a transfer
+
+Open **Business and clients**. The **Name of the business** and the name of each person who pays are required. **Contact** brings their
+details from your list, so you do not type them again.
+
+Fill in the rest of the business details as well: they cannot be changed afterwards.
+
+**Be careful with «What is transferred» and «Special conditions».** They appear in the engagement letters **of both sides**. Do not write
+there anything one side should not know about the other. That is what the **Internal notes** are for.
+
+Click **Generate quote**. From then on:
+
+* **It is frozen**: the service, the price, the shares, the scope of the review, the business details and who pays. It does not change even
+  if the fee schedule does.
+* **It can be completed**: each client's tax number, address, email, phone and representative, with **Complete details**.
+* **It has a last day**: you see it at the top, in «Valid until…».
+
+If the panel says somebody has changed the quote while you had it open, reload the page and see how it is now.
+
+If the panel says the fee schedule has changed, click **Save simulation**, look at the new price and generate it again.
+
+### Documents of each client of the transfer
+
+Once the quote is generated, each payer has their documents at the top, in **Documents and acceptance of each payer**. Click one to
+download it as a PDF.
+
+| Document | For whom |
+|---|---|
+| **Quote** | Everybody who pays something |
+| **Seller engagement letter** or **Buyer engagement letter** | Whoever pays fees of the transfer, according to their side |
+| **Fee sharing annex** | Those who pay for the transfer, if they are two or more |
+| **Independent review annex** | Only whoever orders it |
+| **Change of financial terms** | Whoever pays, if this quote changes an earlier one |
+
+**If it does not download**, the panel says what is missing. The quote only needs the name. The others also need the tax number and the
+address: click **Complete details**. If the template is missing, tell your administrators.
+
+**What each client does not see.** Neither the review the other side orders, nor their personal details, nor adjustments, discounts or
+notes. The fee sharing annex does show the name of each payer and what they pay. With **Full marketing and sale**, the engagement letter may
+explain how their fees are worked out from the final price; never the rest of the fee schedule.
+
+**«BORRADOR · PENDIENTE DE REVISIÓN PROFESIONAL»** means «draft, pending professional review». The template is not active yet. Use the document
+to check it, but **do not give it to be signed**. When your administrators activate the template, download it again and the notice will be gone.
+
+**Keep the PDF you hand over.** Each download is made again with the template of that day. And when a quote is rejected or replaced, its
+documents can no longer be downloaded.
+
+The documents are always in Spanish.
+
+### Accepting, rejecting or changing a quote
+
+| What happens | What you do |
+|---|---|
+| A client says yes | **Record acceptance**, in their row. Write how they accepted |
+| The client says no | **More actions** → **Mark as rejected**, with the reason |
+| The service, the price or a business detail changes | **More actions** → **Revise** |
+| Only who pays changes | **More actions** → **Change who pays** |
+| It has expired | **More actions** → **Revise** |
+
+**Accepting.** Each payer accepts separately. The quote becomes **Accepted** when everybody who pays has accepted. If somebody has not, the
+price does not go down and their part does not pass to the others.
+
+**Revise** opens a new simulation with the same data. Change it and generate it:
+
+* If the earlier one was only generated, it becomes **Replaced** when you generate the new one.
+* If it was accepted, it still counts until everybody accepts the new one, which is calculated with the same fee schedule.
+
+**Change who pays** generates another quote straight away for the same total, and each payer has to accept it. If there is an independent
+review and the change brings in somebody new or changes who pays for it, use **Revise**.
+
+**Expired.** It can no longer be accepted or shared in another way. Its documents can still be downloaded, but do not hand them over. An
+accepted quote does not expire. In the filter of the list, expired ones are under **Quote generated**.
+
+**History**, under **More actions**, says who did each thing and when.
+
+### Business transfers: what each role sees and does
+
+| Role | What they can do |
+|---|---|
+| Sales | Calculate, generate quotes, download documents and record acceptances. They only see their own, without fee schedules or formulas |
+| Manager | The same with those of the whole company. They read the fee schedules, make adjustments and discounts, and answer approvals |
+| Analyst | Does not enter Business transfers |
+| Administration | Everything: they also change and approve the fee schedules, load the private file and activate the templates |
+
+### Fee schedules and templates of transfers (administrators)
+
+The module comes switched on. In **Settings → Modules** it shows as pending configuration until you approve a fee schedule.
+
+**Getting the fee schedule going.** Go to **Sales and lettings → Business transfers** and open **Fee schedules**:
+
+1. Click **Load private file**. It brings the fee schedule and the templates, always as drafts. The file is not kept, and loading it twice
+   duplicates nothing. Without a file, click **New version** and fill it in.
+2. Open the draft and check all of it. If something is wrong, you will see it in «Before approving it, put this right». **See differences**
+   compares it with the version it comes from.
+3. Click **Approve** and choose **Used from**. What is approved is what is on the screen.
+
+In the notices, modality A is full marketing and sale; B, handling with a buyer already found; and C, the independent review.
+
+**Changing the fee schedule.** An approved version is neither changed nor deleted. Click **New version**, change it and approve it. The one
+used is the one with the latest date that has already come; if two share it, the newest version. That is also how you put a mistake
+right. Quotes already generated do not change.
+
+**Activating the templates.** They are in **Documents → Forms**, with a key that starts with `traspaso-`.
+
+1. Have a professional review them. Until then, the documents carry the draft notice.
+2. Open each one, set **Status** to **Active** and save.
+3. If several versions are active, the highest one is used. Set the old ones to **Withdrawn**.
+
+If you change the text in Word, do not touch what is between double braces or put bold in the middle of a field: the document would not come out.
+
+**Keep the private file safe.** It holds all the fees. Do not upload it to any website or send it in a message.
+
+**If you switch the module off**, the screen disappears for everybody. The quotes are kept and come back when you switch it on.
 
 ## Client communications
 

@@ -1,0 +1,25 @@
+{
+    "$schema": "https://schemas.liberu.dev/module/v1.json",
+    "name": "clarto-traspasos",
+    "display_name": "traspasos.modulo.nombre",
+    "description": "traspasos.modulo.descripcion",
+    "version": "0.1.0",
+    "category": "product",
+    "module_type": "feature",
+    "provider": "App\\Providers\\ClartoTransfersServiceProvider",
+    "requires": {
+        "php": "^8.5",
+        "laravel": "^13.0",
+        "packages": {}
+    },
+    "suggests": [],
+    "capabilities": ["clarto.traspasos"],
+    "default_enabled": true,
+    "features": ["Internal fee calculator with a confidential, versioned fee schedule", "Fees shared between the parties without changing the total", "Quotes with their price frozen once issued", "Engagement letters and annexes for each payer"],
+    "clarto": {
+        "key": "traspasos",
+        "implementation": "host",
+        "branch": "feat/traspasos-p0",
+        "gates": ["Calcular honorarios", "Emitir presupuesto", "Generar hojas de encargo"]
+    }
+}

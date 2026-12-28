@@ -61,7 +61,7 @@ funciones activadas en tu empresa: si te falta alguna, pregunta a un administrad
 * **Inmuebles**: Inmuebles, Anuncios, Propietarios, Pendientes de vinculación, Unidades alquilables.
 * **Contactos**: Contactos, Interesados, Solicitudes de inmuebles, Respuestas por vincular, Perfiles de búsqueda,
   Búsquedas guardadas y Colaboradores.
-* **Operaciones comerciales**: Visitas, Ofertas, Seguimiento de ventas, Contratos y reservas, Habilitaciones y registros,
+* **Operaciones comerciales**: Visitas, Ofertas, Traspasos, Seguimiento de ventas, Contratos y reservas, Habilitaciones y registros,
   Notas de cobro, Albaranes y Artículos de albarán.
 * **Comunicaciones**: Correo entrante y WhatsApp enviados.
 * **Marketing y portales**: Campañas, Noticias e Informes de portales.
@@ -1190,6 +1190,216 @@ Arriba eliges el periodo: **Hoy**, **7 días**, **Un mes**, **Tres meses**, **Un
 ido; la línea discontinua es el periodo anterior. **Ver los números** abre la misma información en una tabla. Debajo salen las tasas de entrega,
 respuesta, cualificación, citas, asistencia y encargos firmados, y lo que cuesta cada cita realizada. Las tablas comparan por perfil, zona, campaña,
 primer mensaje y persona, para ver qué funciona mejor. Los contactos de prueba no cuentan.
+
+## Traspasos de negocios
+<!-- módulo: traspasos -->
+
+Aquí calculas nuestros honorarios por el traspaso de un negocio, decides quién los paga y preparas el presupuesto y las hojas de
+encargo. Sin cuentas a mano ni documentos aparte. Está en **Operaciones comerciales → Traspasos**.
+
+**El tarifario es interno.** Es información confidencial: no la enseñes, no la envíes y no la copies en un mensaje. El cliente solo
+recibe el precio y las condiciones de su operación.
+
+**La firma electrónica desde aquí todavía no está.** Descarga el PDF, recoge la firma por tu cuenta y anota después la aceptación. No uses
+**Preparar documento para firma** con estos documentos: no rellena los datos del traspaso.
+
+Si lees «Todavía no se puede calcular», no hay ninguna tarifa en vigor. Avisa a administración.
+
+### Estimar un traspaso en 30 segundos
+
+1. Pulsa **Calcular honorarios**.
+2. Elige el **Servicio**.
+3. Escribe el **Precio del traspaso**, con punto para los miles y coma para los decimales.
+4. Di **¿Quién paga nuestros honorarios?**
+
+El **Resumen** enseña al momento los honorarios, la base imponible, el IVA, el total y lo que paga cada parte. En el móvil está abajo:
+**Ver detalle** lo abre.
+
+No necesitas los datos de ningún cliente. Nada se guarda hasta que pulsas **Guardar simulación**.
+
+### Elegir el servicio
+
+| Servicio | Cuándo |
+|---|---|
+| **Comercialización integral** | Buscamos comprador y acompañamos la operación hasta el cierre |
+| **Gestión con comprador identificado** | Ya hay comprador: preparamos la documentación y coordinamos el cierre |
+| **Solo revisión independiente** | Una parte quiere que revisemos el negocio, sin intervenir en el traspaso |
+
+Los dos primeros no se combinan: se elige uno. A cualquiera de ellos puedes sumarle la revisión con **Añadir una revisión
+independiente**.
+
+**La revisión independiente** se presupuesta aparte. La paga entera quien la contrata, y solo esa parte recibe el resultado. Elige el
+**Nivel de la revisión** y **¿Quién la contrata y la paga?** Si el nivel no tiene precio fijado, lo escribes tú y lo aprueba un responsable.
+
+Completa el **Alcance de la revisión** (áreas, ejercicios, profesionales, plazo) antes de generar el presupuesto. Después ya no se
+puede cambiar.
+
+**Comprobar conflicto.** Si llevas el traspaso y también la revisión, antes hay que comprobar que se puede revisar con independencia:
+
+1. Guarda y pulsa **Comprobar conflicto**.
+2. Responde si hay conflicto de intereses y escribe **Qué has comprobado**.
+
+Sin esta comprobación no se genera el presupuesto. Si hay conflicto, los dos servicios no se pueden ofrecer juntos. Si después cambias el
+servicio, quién contrata la revisión o las personas, tendrás que comprobarlo otra vez.
+
+### Quién paga los honorarios del traspaso
+
+El precio es uno solo. **Repartirlo nunca lo cambia**: solo dice qué parte paga cada uno.
+
+* **Todo el vendedor**, **Todo el comprador** o **A medias**: no hay que escribir nada más.
+* **Por porcentajes** o **Por importes**: escribes la cuota de cada pagador, hasta diez. Con **Añadir pagador** pones otro y dices si es
+  vendedor o comprador. Los importes van sin IVA.
+
+La pantalla dice cuánto falta o cuánto te pasas. Tiene que leerse «El reparto cuadra».
+
+**¿Todavía no hay comprador?** Déjalo en **Todo el vendedor**. Cuando aparezca, usa **Cambiar reparto**.
+
+La revisión independiente no se reparte.
+
+### Suplementos, ajustes y descuentos
+
+Están en **Suplementos y ajustes**. Todo es opcional.
+
+* **Suplementos**: los que tiene la tarifa. Márcalos y se suman.
+* **Partidas que no cuentan**: fianza, inmueble o existencias que se pagan aparte. Se restan del precio antes de calcular.
+* **Ajustes a mano**: un aumento o un descuento, con su motivo. El motivo es interno y no sale en los documentos.
+* **IVA**: déjalo en **El de la tarifa**, salvo que administración te diga otra cosa.
+
+**Complejidad** es una lista para no olvidar nada antes de dar un precio. No cambia el importe. Sus **Notas internas** no salen en ningún
+documento.
+
+**Pedir la aprobación.** Los ajustes a mano y las revisiones sin precio fijado los aprueba un responsable:
+
+1. Guarda y pulsa **Solicitar aprobación**. Explica por qué hace falta.
+2. A tus responsables les llega un aviso a la campana. También lo encuentran en la lista con el filtro **Pendientes de aprobación**.
+3. Un responsable lo abre y pulsa **Responder a la aprobación**. La respuesta te llega a la campana.
+
+Con la aprobación ya puedes generar el presupuesto. Si después cambias el servicio, el precio, los ajustes, el reparto o la complejidad, o pones
+otro negocio u otra persona, hay que pedirla otra vez. Quien puede autorizar esos cambios no necesita pedirla.
+
+### Guardar, duplicar y comparar presupuestos
+
+* **Guardar simulación**: la guarda con su referencia. Puedes cambiarla cuando quieras.
+* **Nombre de la simulación**, en **Negocio y clientes**: ponlo para encontrarla. La lista busca por referencia y por ese nombre, no por
+  el nombre del negocio.
+* **Duplicar**, en la lista o en **Más acciones**: abre una copia con la tarifa de hoy. Sirve para probar otra opción.
+* **Comparar**: marca de dos a cuatro en la lista y los verás uno al lado del otro.
+
+Las simulaciones no se borran. Las que no uses no molestan: filtra la lista por **Estado**.
+
+### Generar el presupuesto de un traspaso
+
+Abre **Negocio y clientes**. Es obligatorio el **Nombre del negocio** y el nombre de cada persona que paga. Con **Contacto** traes sus datos
+de tu lista y no los escribes otra vez.
+
+Rellena también el resto de los datos del negocio: después no se pueden cambiar.
+
+**Cuidado con «Qué se transmite» y «Condiciones especiales».** Salen en las hojas de encargo **de las dos partes**. No escribas ahí nada
+que una parte no deba saber de la otra. Para eso están las **Notas internas**.
+
+Pulsa **Generar presupuesto**. Desde ese momento:
+
+* **Queda congelado**: el servicio, el precio, el reparto, el alcance de la revisión, los datos del negocio y quién paga. No cambia
+  aunque cambie la tarifa.
+* **Se puede completar**: el NIF, la dirección, el correo, el teléfono y el representante de cada cliente, con **Completar datos**.
+* **Tiene fecha límite**: la ves arriba, en «Vale hasta el…».
+
+Si el panel dice que alguien ha cambiado el presupuesto mientras lo tenías abierto, recarga la página y mira cómo está ahora.
+
+Si el panel dice que la tarifa ha cambiado, pulsa **Guardar simulación**, mira el precio nuevo y vuelve a generarlo.
+
+### Documentos de cada cliente del traspaso
+
+Con el presupuesto generado, cada pagador tiene sus documentos arriba, en **Documentos y aceptación de cada pagador**. Pulsa uno para
+descargarlo en PDF.
+
+| Documento | Para quién |
+|---|---|
+| **Presupuesto** | Cada persona que paga algo |
+| **Hoja de encargo del vendedor** o **del comprador** | Quien paga honorarios del traspaso, según su parte |
+| **Anexo de distribución de honorarios** | Quienes pagan el traspaso, si son dos o más |
+| **Anexo de revisión independiente** | Solo quien la contrata |
+| **Modificación de condiciones económicas** | Quien paga, si este presupuesto cambia otro anterior |
+
+**Si no se descarga**, el panel dice qué falta. El presupuesto solo pide el nombre. Los demás piden también el NIF y la dirección: pulsa
+**Completar datos**. Si falta la plantilla, avisa a administración.
+
+**Qué no ve cada cliente.** Ni la revisión que contrata la otra parte, ni sus datos personales, ni los ajustes, los descuentos o las notas.
+El anexo de distribución sí enseña el nombre de cada pagador y lo que paga. En **Comercialización integral**, la hoja de encargo puede
+explicar cómo se calculan sus honorarios con el precio final; nunca el resto del tarifario.
+
+**«BORRADOR · PENDIENTE DE REVISIÓN PROFESIONAL».** La plantilla todavía no está activada. Úsalo para repasarlo, pero **no lo des a firmar**.
+Cuando administración la active, descárgalo otra vez y el aviso ya no saldrá.
+
+**Guarda el PDF que entregas.** Cada descarga se hace de nuevo con la plantilla de ese día. Y cuando un presupuesto se rechaza o se
+sustituye, sus documentos ya no se pueden descargar.
+
+Los documentos salen siempre en castellano.
+
+### Aceptar, rechazar o cambiar un presupuesto
+
+| Qué pasa | Qué haces |
+|---|---|
+| Un cliente dice que sí | **Registrar aceptación**, en su fila. Escribe cómo lo ha aceptado |
+| El cliente dice que no | **Más acciones** → **Marcar como rechazado**, con el motivo |
+| Cambia el servicio, el precio o un dato del negocio | **Más acciones** → **Revisar** |
+| Solo cambia quién paga | **Más acciones** → **Cambiar reparto** |
+| Ha caducado | **Más acciones** → **Revisar** |
+
+**Aceptar.** Cada pagador acepta por separado. El presupuesto pasa a **Aceptado** cuando han aceptado todos los que pagan. Que falte alguno no
+baja el precio ni pasa su parte a los demás.
+
+**Revisar** abre una simulación nueva con los mismos datos. Cámbiala y genérala:
+
+* Si el anterior estaba generado, queda **Sustituido** al generar el nuevo.
+* Si estaba aceptado, sigue valiendo hasta que todos acepten el nuevo, que se calcula con la misma tarifa que aquel.
+
+**Cambiar reparto** genera directamente otro presupuesto por el mismo total, y cada pagador tiene que aceptarlo. Si hay una revisión
+independiente y el cambio trae a alguien nuevo o cambia quién la paga, usa **Revisar**.
+
+**Caducado.** Ya no se puede aceptar ni cambiar su reparto. Sus documentos aún se descargan, pero no los entregues. Un presupuesto
+aceptado no caduca. En el filtro de la lista, los caducados están en **Presupuesto generado**.
+
+**Historial**, en **Más acciones**, dice quién hizo cada cosa y cuándo.
+
+### Traspasos: qué ve y hace cada perfil
+
+| Rol | Qué puede hacer |
+|---|---|
+| Comercial | Calcular, generar presupuestos, descargar documentos y registrar aceptaciones. Solo ve los suyos, sin tarifas ni fórmulas |
+| Responsable | Lo mismo con los de toda la empresa. Consulta las tarifas, hace ajustes y descuentos, y responde a las aprobaciones |
+| Analista | No entra en Traspasos |
+| Administración | Todo: además, cambia y aprueba las tarifas, carga el archivo privado y activa las plantillas |
+
+### Tarifas y plantillas de traspasos (administradores)
+
+El módulo viene encendido. En **Configuración → Módulos** sale **Pendiente de configurar** hasta que apruebes una tarifa.
+
+**Poner la tarifa en marcha.** Entra en **Operaciones comerciales → Traspasos** y abre **Tarifas**:
+
+1. Pulsa **Cargar archivo privado**. Trae la tarifa y las plantillas, siempre como borrador. El archivo no se guarda, y cargarlo dos veces
+   no duplica nada. Sin archivo, pulsa **Nueva versión** y rellénala.
+2. Abre el borrador y repásalo entero. Si hay algo mal, lo verás en «Antes de aprobarla, corrige esto». **Ver diferencias** lo compara con
+   la versión de la que sale.
+3. Pulsa **Aprobar** y elige **Se aplica desde**. Se aprueba lo que hay en pantalla.
+
+En los avisos, la modalidad A es la comercialización integral; la B, la gestión con comprador identificado; y la C, la revisión independiente.
+
+**Cambiar la tarifa.** Una versión aprobada no se modifica ni se borra. Pulsa **Nueva versión**, cámbiala y apruébala. Se usa la que tenga la
+fecha más reciente que ya haya llegado; si dos tienen la misma, la última versión. Así se corrige también un error. Los presupuestos ya
+generados no cambian.
+
+**Activar las plantillas.** Están en **Documentación → Formularios**, con una clave que empieza por `traspaso-`.
+
+1. Pide que las revise un profesional. Hasta entonces, los documentos salen con el aviso de borrador.
+2. Abre cada una, pon **Activo** en **Estado** y guarda.
+3. Si hay varias versiones activas, se usa la más alta. Pon **Retirado** en las antiguas.
+
+Si cambias el texto en Word, no toques lo que va entre llaves dobles ni pongas negrita a mitad de un campo: el documento no saldría.
+
+**Guarda bien el archivo privado.** Lleva todas las tarifas. No lo subas a ninguna web ni lo mandes por mensaje.
+
+**Si apagas el módulo**, la pantalla desaparece para todos. Los presupuestos se conservan y vuelven al encenderlo.
 
 ## Correo entrante
 <!-- módulo: correo -->

@@ -37,7 +37,7 @@ işlevlerin izin verdiği ekranları görürsünüz: eksik olan varsa bir yönet
 * **Gayrimenkuller**: Gayrimenkuller, İlanlar, Mülk sahipleri, Bağlanmayı bekleyenler, Kiralanabilir birimler.
 * **Kişiler**: Kişiler, Potansiyel müşteriler, Arama talepleri, Eşleştirilecek yanıtlar, Arama profilleri, Kayıtlı aramalar
   ve İş ortakları.
-* **Satış ve kiralama**: Gösterimler, Teklifler, Satış süreçleri, Sözleşmeler ve rezervasyonlar, İzinler ve kayıtlar,
+* **Satış ve kiralama**: Gösterimler, Teklifler, İşletme devirleri, Satış süreçleri, Sözleşmeler ve rezervasyonlar, İzinler ve kayıtlar,
   Tahsilat notları, Hizmet irsaliyeleri ve İrsaliye ürünleri.
 * **İletişim**: Gelen e-posta ve Gönderilen WhatsApp.
 * **Pazarlama ve portallar**: Kampanyalar, Haberler ve Portal raporları.
@@ -831,6 +831,209 @@ takvimin kimliğiyle kaydedin; Google hesabını bağlamasını isteyin.
 kesikli çizgi önceki dönemdir. **Sayıları gör** aynı bilgiyi tablo olarak açar. Altında teslim, yanıt, nitelendirme, randevu, katılım ve imzalanan
 yetki oranları ile gerçekleşen her randevunun maliyeti yer alır. Tablolar neyin daha iyi işlediğini görmek için profile, bölgeye, kampanyaya, ilk
 mesaja ve kişiye göre karşılaştırır. Deneme kişileri sayılmaz.
+
+## İşletme devirleri
+<!-- módulo: traspasos -->
+
+Burada bir işletmenin devri için ücretimizi hesaplar, kimin ödeyeceğine karar verir, teklifi ve görevlendirme formlarını hazırlarsınız. Elle
+hesap yok, ayrı belge yok. Yeri: **Satış ve kiralama → İşletme devirleri**.
+
+**Tarife dahilidir.** Gizli bilgidir: göstermeyin, göndermeyin, bir mesaja kopyalamayın. Müşteri yalnızca kendi işleminin fiyatını ve
+koşullarını alır.
+
+**Buradan elektronik imza henüz yok.** PDF'yi indirin, imzayı kendiniz alın ve sonra kabulü kaydedin. Bu belgeler için panelin imzaya gönderme
+ekranını kullanmayın: devrin bilgilerini doldurmaz.
+
+«Henüz hesaplanamıyor» yazısını görürseniz yürürlükte tarife yoktur. Yönetime haber verin.
+
+### 30 saniyede devir tahmini
+
+1. **Ücreti hesapla** düğmesine basın.
+2. **Hizmet** seçin.
+3. **Devir fiyatı** alanını İspanya'daki gibi yazın: binlikler için nokta, ondalıklar için virgül.
+4. **Ücretimizi kim ödüyor?** sorusunu yanıtlayın.
+
+**Özet** ücreti, KDV matrahını, KDV'yi, toplamı ve her tarafın ne ödediğini hemen gösterir. Telefonda alttadır: **Ayrıntıları gör** onu açar.
+
+Hiçbir müşterinin bilgisine ihtiyacınız yoktur. **Simülasyonu kaydet** düğmesine basana kadar hiçbir şey saklanmaz.
+
+### Hizmeti seçme
+
+| Hizmet | Ne zaman |
+|---|---|
+| **Tam pazarlama ve satış** | Alıcıyı biz ararız ve kapanışa kadar işlemi yürütürüz |
+| **Alıcısı belli devrin yönetimi** | Alıcı zaten var: belgeleri hazırlar ve kapanışı düzenleriz |
+| **Yalnızca bağımsız inceleme** | Taraflardan biri, devre karışmadan işletmeyi incelememizi ister |
+
+İlk ikisi birlikte seçilemez: birini seçin. Her ikisine de **Bağımsız inceleme ekle** ile inceleme ekleyebilirsiniz.
+
+**Bağımsız inceleme** ayrıca fiyatlandırılır. Tamamını isteyen öder ve sonucu yalnızca o alır. **İnceleme düzeyi** ile **Kim istiyor ve
+ödüyor?** alanlarını doldurun. Düzeyin belirlenmiş fiyatı yoksa siz yazarsınız ve bir yönetici onaylar.
+
+**İncelemenin kapsamı** bölümünü (alanlar, mali yıllar, uzmanlar, süre) teklifi oluşturmadan önce tamamlayın. Sonra değiştirilemez.
+
+**Çıkar çatışmasını kontrol et.** Hem devri hem incelemeyi yürütüyorsanız önce incelemenin bağımsız yapılabileceğini kontrol etmek gerekir:
+
+1. Kaydedin ve **Çıkar çatışmasını kontrol et** düğmesine basın.
+2. Çatışma olup olmadığını belirtin ve **Neyi kontrol ettin** alanını yazın.
+
+Bu kontrol olmadan teklif oluşturulmaz. Çatışma varsa iki hizmet birlikte sunulamaz. Sonra hizmeti, incelemeyi isteyeni veya kişileri
+değiştirirseniz yeniden kontrol etmeniz gerekir.
+
+### Devir ücretini kim öder
+
+Tek bir fiyat vardır. **Paylaşım onu hiçbir zaman değiştirmez**: yalnızca kimin hangi kısmı ödediğini söyler.
+
+* **Tamamı satıcı**, **Tamamı alıcı** veya **Yarı yarıya**: başka bir şey yazmanız gerekmez.
+* **Yüzdeyle** veya **Tutarla**: en fazla on kişi olmak üzere her ödeyenin payını yazarsınız. **Ödeyen ekle** ile birini daha ekler, satıcı mı alıcı
+  mı olduğunu belirtirsiniz. Tutarlar KDV hariçtir.
+
+Ekran ne kadar eksik veya fazla olduğunu söyler. «Paylaşım tamam» yazmalıdır.
+
+**Henüz alıcı yok mu?** **Tamamı satıcı** olarak bırakın. Alıcı çıkınca **Paylaşımı değiştir** seçeneğini kullanın.
+
+Bağımsız inceleme paylaştırılmaz.
+
+### Ek ücretler, düzeltmeler ve indirimler
+
+**Ek ücretler ve düzeltmeler** bölümündedir. Hepsi isteğe bağlıdır.
+
+* **Ek ücretler**: tarifede olanlar. İşaretleyin, eklenirler.
+* **Hesaba katılmayan kalemler**: ayrıca ödenen depozito, taşınmaz veya stok. Hesaplamadan önce fiyattan düşülür.
+* **Elle düzeltmeler**: nedeniyle birlikte bir artış veya indirim. Nedeni dahilidir ve belgelerde görünmez.
+* **KDV**: yönetim başka bir şey söylemedikçe **Tarifedeki oran** olarak bırakın.
+
+**Zorluk**, fiyat vermeden önce hiçbir şeyi unutmamak için bir listedir. Tutarı değiştirmez. **Dahili notlar** hiçbir belgede görünmez.
+
+**Onay isteme.** Elle düzeltmeleri ve belirlenmiş fiyatı olmayan incelemeleri bir yönetici onaylar:
+
+1. Kaydedin ve **Onay iste** düğmesine basın. Neden gerektiğini açıklayın.
+2. Yöneticilerinizin zil bildirimlerine haber gider. Ayrıca listede **Onay bekleyenler** filtresiyle bulabilirler.
+3. Bir yönetici teklifi açar ve **Onay isteğini yanıtla** düğmesine basar. Yanıt sizin zilinize gelir.
+
+Onaydan sonra teklifi oluşturabilirsiniz. Daha sonra hizmeti, fiyatı, düzeltmeleri, paylaşımı veya zorluk bölümünü değiştirirseniz ya da başka
+bir işletme veya kişi yazarsanız yeniden onay istemeniz gerekir. Bu değişikliklere yetkisi olan kişinin onay istemesi gerekmez.
+
+### Teklifleri kaydetme, çoğaltma ve karşılaştırma
+
+* **Simülasyonu kaydet**: referansıyla saklar. İstediğiniz zaman değiştirebilirsiniz.
+* **Simülasyonun adı**, **İşletme ve müşteriler** bölümünde: sonra bulmak için yazın. Liste referansa ve bu ada göre arar, işletmenin adına göre
+  aramaz.
+* **Çoğalt**, listede veya **Diğer işlemler** altında: bugünkü tarifeyle bir kopya açar. Başka bir seçeneği denemek içindir.
+* **Karşılaştır**: listede iki ila dört tanesini işaretleyin, yan yana görürsünüz.
+
+Simülasyonlar silinmez. Kullanmadıklarınız sizi engellemez: listeyi **Durum** ile filtreleyin.
+
+### Devir teklifini oluşturma
+
+**İşletme ve müşteriler** bölümünü açın. **İşletmenin adı** ve ödeyen her kişinin adı zorunludur. **Kişi** alanı bilgileri listenizden getirir,
+yeniden yazmazsınız.
+
+İşletmenin diğer bilgilerini de doldurun: sonra değiştirilemez.
+
+**«Devredilenler» ve «Özel koşullar» alanlarına dikkat.** **Her iki tarafın** görevlendirme formlarında görünürler. Bir tarafın diğeri hakkında
+bilmemesi gereken hiçbir şeyi oraya yazmayın. Bunun için **Dahili notlar** vardır.
+
+**Teklif oluştur** düğmesine basın. O andan itibaren:
+
+* **Sabitlenenler**: hizmet, fiyat, paylaşım, incelemenin kapsamı, işletmenin bilgileri ve kimin ödediği. Tarife değişse bile değişmez.
+* **Tamamlanabilenler**: her müşterinin vergi numarası, adresi, e-postası, telefonu ve temsilcisi, **Bilgileri tamamla** ile.
+* **Son günü vardır**: üstte «… tarihine kadar geçerli» yazısında görürsünüz.
+
+Panel, teklif sizde açıkken birinin onu değiştirdiğini söylerse sayfayı yenileyin ve güncel haline bakın.
+
+Panel tarifenin değiştiğini söylerse **Simülasyonu kaydet** düğmesine basın, yeni fiyata bakın ve teklifi yeniden oluşturun.
+
+### Devirde her müşterinin belgeleri
+
+Teklif oluşturulunca her ödeyenin belgeleri üstte, **Her ödeyenin belgeleri ve kabulü** bölümünde yer alır. PDF olarak indirmek için birine basın.
+
+| Belge | Kimin için |
+|---|---|
+| **Teklif** | Bir şey ödeyen herkes |
+| **Satıcı hizmet sözleşmesi** veya **Alıcı hizmet sözleşmesi** (görevlendirme formu) | Tarafına göre, devir ücretini ödeyen |
+| **Ücret paylaşımı eki** | İki veya daha fazla kişiyse devir ücretini ödeyenler |
+| **Bağımsız inceleme eki** | Yalnızca incelemeyi isteyen |
+| **Mali koşullarda değişiklik** | Bu teklif öncekini değiştiriyorsa ödeyenler |
+
+**İndirilmiyorsa** panel neyin eksik olduğunu söyler. Teklif yalnızca adı ister. Diğerleri vergi numarasını ve adresi de ister: **Bilgileri tamamla**
+düğmesine basın. Şablon eksikse yönetime haber verin.
+
+**Her müşterinin görmediği şeyler.** Diğer tarafın istediği inceleme, kişisel bilgileri, düzeltmeler, indirimler ve notlar. Ücret paylaşımı eki
+ise her ödeyenin adını ve ne ödediğini gösterir. **Tam pazarlama ve satış** hizmetinde görevlendirme formu, ücretin son fiyata göre nasıl
+hesaplandığını açıklayabilir; tarifenin geri kalanını asla göstermez.
+
+**«BORRADOR · PENDIENTE DE REVISIÓN PROFESIONAL»**, «taslak, profesyonel inceleme bekliyor» demektir. Şablon henüz etkin değildir. Belgeyi gözden
+geçirmek için kullanın ama **imzaya vermeyin**. Yönetim şablonu etkinleştirince yeniden indirin; uyarı artık çıkmaz.
+
+**Teslim ettiğiniz PDF'yi saklayın.** Her indirme, o günkü şablonla yeniden hazırlanır. Bir teklif reddedildiğinde veya yerine yenisi geçtiğinde
+belgeleri artık indirilemez.
+
+Belgeler her zaman İspanyolcadır.
+
+### Teklifi kabul etme, reddetme veya değiştirme
+
+| Ne olur | Ne yaparsınız |
+|---|---|
+| Bir müşteri evet der | Satırında **Kabulü kaydet**. Nasıl kabul ettiğini yazın |
+| Müşteri hayır der | **Diğer işlemler** → **Reddedildi olarak işaretle**, nedeniyle |
+| Hizmet, fiyat veya işletmenin bir bilgisi değişir | **Diğer işlemler** → **Gözden geçir** |
+| Yalnızca kimin ödediği değişir | **Diğer işlemler** → **Paylaşımı değiştir** |
+| Süresi dolmuştur | **Diğer işlemler** → **Gözden geçir** |
+
+**Kabul.** Her ödeyen ayrı ayrı kabul eder. Ödeyen herkes kabul edince teklif **Kabul edildi** olur. Birinin eksik olması fiyatı düşürmez ve onun payını
+diğerlerine geçirmez.
+
+**Gözden geçir** aynı verilerle yeni bir simülasyon açar. Değiştirin ve teklifi oluşturun:
+
+* Önceki yalnızca oluşturulmuşsa yenisini oluşturduğunuzda **Yerine yenisi geçti** durumuna gelir.
+* Kabul edilmişse, herkes yenisini kabul edene kadar geçerli kalır; yenisi aynı tarifeyle hesaplanır.
+
+**Paylaşımı değiştir**, aynı toplamla hemen başka bir teklif oluşturur ve her ödeyenin onu kabul etmesi gerekir. Bağımsız inceleme varsa ve
+değişiklik yeni birini getiriyor veya incelemeyi ödeyeni değiştiriyorsa **Gözden geçir** seçeneğini kullanın.
+
+**Süresi doldu.** Artık kabul edilemez ve paylaşımı değiştirilemez. Belgeleri hâlâ indirilebilir ama teslim etmeyin. Kabul edilmiş bir teklifin
+süresi dolmaz. Listenin filtresinde süresi dolanlar **Teklif oluşturuldu** altındadır.
+
+**Diğer işlemler** altındaki **Geçmiş**, kimin neyi ne zaman yaptığını söyler.
+
+### İşletme devirleri: her rol ne görür ve ne yapar
+
+| Rol | Ne yapabilir |
+|---|---|
+| Satış | Hesaplar, teklif oluşturur, belgeleri indirir ve kabulleri kaydeder. Tarife ve formül olmadan yalnızca kendi tekliflerini görür |
+| Sorumlu | Aynısını bütün şirketin teklifleriyle yapar. Tarifeleri okur, düzeltme ve indirim yapar, onay isteklerini yanıtlar |
+| Analist | İşletme devirlerine girmez |
+| Yönetim | Her şey: ayrıca tarifeleri değiştirir ve onaylar, özel dosyayı yükler ve şablonları etkinleştirir |
+
+### Devir tarifeleri ve şablonları (yöneticiler)
+
+Modül açık gelir. **Yapılandırma → Modüller** ekranında, bir tarife onaylayana kadar yapılandırma bekliyor olarak görünür.
+
+**Tarifeyi başlatma.** **Satış ve kiralama → İşletme devirleri** ekranına girin ve **Tarifeler** bölümünü açın:
+
+1. **Özel dosya yükle** düğmesine basın. Tarifeyi ve şablonları her zaman taslak olarak getirir. Dosya saklanmaz; iki kez yüklemek hiçbir şeyi
+   çoğaltmaz. Dosya yoksa **Yeni sürüm** düğmesine basın ve doldurun.
+2. Taslağı açın ve tamamını kontrol edin. Yanlış bir şey varsa «Onaylamadan önce şunları düzelt» altında görürsünüz. **Farkları gör** onu geldiği
+   sürümle karşılaştırır.
+3. **Onayla** düğmesine basın ve **Uygulama başlangıcı** tarihini seçin. Ekranda ne varsa o onaylanır.
+
+Uyarılarda A, tam pazarlama ve satış; B, alıcısı belli devrin yönetimi; C ise bağımsız incelemedir.
+
+**Tarifeyi değiştirme.** Onaylanmış sürüm değiştirilmez ve silinmez. **Yeni sürüm** düğmesine basın, değiştirin ve onaylayın. Tarihi gelmiş olanlardan en
+yeni tarihli sürüm kullanılır; iki sürümün tarihi aynıysa son sürüm geçerlidir. Bir hata da böyle düzeltilir. Oluşturulmuş teklifler değişmez.
+
+**Şablonları etkinleştirme.** **Belgeler → Formlar** ekranındadırlar ve anahtarları `traspaso-` ile başlar.
+
+1. Bir uzmana inceletin. O zamana kadar belgeler taslak uyarısıyla çıkar.
+2. Her birini açın, **Durum** alanını **Etkin** yapın ve kaydedin.
+3. Birden çok etkin sürüm varsa en yükseği kullanılır. Eskileri **Geri çekildi** yapın.
+
+Metni Word'de değiştirirseniz çift süslü parantez içindekilere dokunmayın ve bir alanın ortasını kalın yapmayın: belge oluşturulmaz.
+
+**Özel dosyayı iyi saklayın.** Bütün ücretler içindedir. Hiçbir siteye yüklemeyin, mesajla göndermeyin.
+
+**Modülü kapatırsanız** ekran herkes için kaybolur. Teklifler saklanır ve modülü açınca geri gelir.
 
 ## Müşteri iletişimi
 

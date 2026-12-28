@@ -13,6 +13,7 @@ use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
+use App\Transfers\Documents as TransferDocuments;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
@@ -137,7 +138,9 @@ final class SendForSignature extends Page
                     Radio::make('mode')->label(__('Source'))->inline()->live()->options(fn (): array => ['plantilla' => __('Form'), 'pdf' => __('Attach a PDF')]),
                     TextInput::make('title')->label(__('Title'))->required()->maxLength(200),
                     Select::make('template_id')->label(__('Form'))->live()->required(fn (Get $get): bool => $get('mode') === 'plantilla')
-                        ->options(fn (): array => FormTemplate::query()->where('status', 'activo')->where('fictitious', false)->orderBy('name')->get()
+                        ->options(fn (): array => FormTemplate::query()->where('status', 'activo')->where('fictitious', false)
+                            // Those of «Traspasos» are filled in from their quote: typed by hand they would skip its price and its approval.
+                            ->where('key', 'not like', TransferDocuments::PREFIX.'%')->orderBy('name')->get()
                             ->mapWithKeys(fn (FormTemplate $t): array => [$t->getKey() => $t->name.' · v'.$t->version.' · '.__(FormTemplate::LEVELS[$t->signature_level])])->all())
                         ->visible(fn (Get $get): bool => $get('mode') === 'plantilla')
                         ->afterStateUpdated(fn () => $this->refill(true)),
