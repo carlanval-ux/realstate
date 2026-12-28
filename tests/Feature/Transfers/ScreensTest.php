@@ -255,6 +255,7 @@ it('reads the figures as they are written in Spain, and guesses none', function 
     expect([Figures::amount($typed), Figures::percent($typed)])->toBe([$amount, $percent]);
 })->with([
     ['80.000', '80000', '80.000'],
+    ['0.500', '0.500', '0.500'],
     ['1.234,56 €', '1234.56', '1.234.56'],
     ['80000.5', '80000.5', '80000.5'],
     ['80 000', '80000', '80000'],
@@ -268,4 +269,34 @@ it('reads the figures as they are written in Spain, and guesses none', function 
 it('has every text in the three languages', function () {
     $keys = fn (string $locale): array => array_keys(Arr::dot(require lang_path($locale.'/traspasos.php')));
     expect($keys('en'))->toBe($keys('es'))->and($keys('tr'))->toBe($keys('es'));
+});
+
+it('does not answer for, nor write over, what somebody else has changed since it was opened', function () {
+    $discount = fn (string $percent): array => ['ajustes' => [['sobre' => 'servicio', 'signo' => 'descuento', 'tipo' => 'porcentaje', 'valor' => $percent, 'concepto' => 'Motivo ficticio']]];
+    $quote = ($this->saved)(entrada: $discount('10'));
+    ($this->open)($quote)->callAction('pedir', ['nota' => 'Nota ficticia'])->assertHasNoFormErrors();
+    expect($this->manager->notifications()->count())->toBe(1)->and($this->sales->notifications()->count())->toBe(0);
+
+    ($this->as)($this->manager);
+    $page = ($this->open)($quote);
+    $quote->refresh();
+    Quotes::save($this->team->id, $this->sales, ['entrada' => [...$quote->entrada, ...$discount('50')]], $quote);
+    Quotes::requestApproval($quote, $this->sales);
+
+    $page->mountAction('resolver')->assertNotified(__('traspasos_motivos.ha_cambiado'));
+    expect($quote->fresh()->aprobacion['estado'])->toBe('pendiente')->and($quote->fresh()->entrada['ajustes'][0]['valor'])->toBe('50');
+
+    ($this->open)($quote)->callAction('resolver', ['si' => true])->assertHasNoFormErrors();
+    expect($quote->fresh()->aprobacion['estado'])->toBe('aprobada')->and($this->sales->notifications()->count())->toBe(1);
+});
+
+it('lets go of a supplement its fees no longer have, and says so', function () {
+    $quote = ($this->saved)(entrada: ['suplementos' => ['urgencia', 'idioma']]);
+    $next = $this->tariff->newVersion($this->admin);
+    $next->update(['valores' => [...$next->valores, 'suplementos' => [$next->valores['suplementos'][0]]]]);
+    $next->approve($this->admin, now());
+
+    ($this->open)($quote)->assertFormSet(['suplementos' => ['urgencia']])->assertSee(__('traspasos.resumen.suplemento_retirado'))->call('save')->assertHasNoFormErrors();
+    expect($quote->fresh()->entrada['suplementos'])->toBe(['urgencia']);
+    ($this->open)($quote)->assertDontSee(__('traspasos.resumen.suplemento_retirado'));
 });

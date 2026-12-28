@@ -15,6 +15,12 @@ use Filament\Support\Exceptions\Halt;
 /** What the screens of «Traspasos» share: whose company, who is asking and how a refusal is told. */
 trait InTransfers
 {
+    /** None: without this the strip on top shows the group that NavigationGroups left on Filament's own class. */
+    public static function getNavigationGroup(): ?string
+    {
+        return null;
+    }
+
     protected static function may(string ...$permissions): bool
     {
         return TransferAccess::allows(auth()->user(), Filament::getTenant()?->getKey(), ...$permissions);

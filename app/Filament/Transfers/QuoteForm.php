@@ -225,10 +225,10 @@ final class QuoteForm
             'pagadores_en' => in_array($split['tipo'] ?? null, self::CUSTOM, true) ? $split['tipo'] : null,
             'pagadores' => $rows,
             'revision' => [
-                ...array_fill_keys(self::SCOPE, null), 'nivel' => null, 'areas' => [], 'suplementos' => [], ...($review ?? []),
+                ...array_fill_keys(self::SCOPE, null), 'nivel' => null, 'areas' => [], ...($review ?? []), 'suplementos' => self::kept($review['suplementos'] ?? [], self::ONLY_REVIEW, $quote),
                 'precio' => Figures::shown($review['precio'] ?? null), 'contrata' => self::orderer($review['contrata'] ?? 'comprador', $rows),
             ],
-            'suplementos' => $asked['suplementos'] ?? [],
+            'suplementos' => self::kept($asked['suplementos'] ?? [], (string) ($asked['modalidad'] ?? self::ONLY_REVIEW), $quote),
             'exclusiones' => array_map(fn (array $row): array => [...$row, 'importe' => Figures::shown($row['importe'])], $asked['exclusiones'] ?? []),
             'ajustes' => array_map(fn (array $row): array => [...$row, 'valor' => $row['tipo'] === 'porcentaje' ? Figures::shownPercent($row['valor']) : Figures::shown($row['valor'])], $asked['ajustes'] ?? []),
             'iva' => $asked['iva'] ?? null,
@@ -237,6 +237,17 @@ final class QuoteForm
             'negocio' => [...array_fill_keys(self::BUSINESS, null), ...($quote->negocio ?? []), 'municipio_ine' => null],
             'clientes' => array_map(fn (string $side): array => self::fromPayer($payers->get($side)), array_combine(Calculator::ROLES, Calculator::ROLES)),
         ];
+    }
+
+    /**
+     * The supplements its fees still have: one that is gone has no box to untick, and nothing could be calculated.
+     *
+     * @param  list<string>  $keys
+     * @return list<string>
+     */
+    private static function kept(array $keys, string $modality, Quote $quote): array
+    {
+        return $quote->editable() ? array_values(array_intersect($keys, array_keys(self::supplements($modality, $quote)))) : $keys;
     }
 
     /** @return array<string, mixed> */
@@ -266,6 +277,11 @@ final class QuoteForm
         if ($asked['modalidad'] !== null && $asked['precio'] === null) {
             return [...$said, 'aviso' => __('traspasos.resumen.escribe_precio')];
         }
+        $had = $quote?->entrada ?? [];
+        if ($quote !== null && (self::kept($had['suplementos'] ?? [], (string) ($had['modalidad'] ?? self::ONLY_REVIEW), $quote) !== ($had['suplementos'] ?? [])
+            || self::kept($had['revision']['suplementos'] ?? [], self::ONLY_REVIEW, $quote) !== ($had['revision']['suplementos'] ?? []))) {
+            $said['aviso'] = __('traspasos.resumen.suplemento_retirado');
+        }
         if ($asked['revision'] !== null && blank($asked['revision']['nivel'] ?? null)) {
             $said['aviso'] = __('traspasos.resumen.elige_nivel');
             if ($asked['modalidad'] === null) {
@@ -294,7 +310,7 @@ final class QuoteForm
 
         return [...$said, 'resultado' => self::redact($result),
             'nombres' => self::names(array_map(fn (array $payer): array => ['clave' => $payer['clave'], 'rol' => $payer['rol'], 'nombre' => $clients[$payer['clave']]['nombre'] ?? null], $result['pagadores'])),
-            'aprobacion' => self::lacksPermission($result) && ($quote?->aprobacion['estado'] ?? null) !== 'aprobada'];
+            'aprobacion' => self::lacksPermission($result) && ! in_array($quote?->aprobacion['estado'] ?? null, ['pendiente', 'aprobada'], true)];
     }
 
     /**
@@ -423,7 +439,7 @@ final class QuoteForm
                     Select::make('tipo')->label(__('traspasos.campos.tipo'))->options(self::texts('tipos', ['importe', 'porcentaje']))->default('importe')->selectablePlaceholder(false)->required()->live(),
                     TextInput::make('valor')->label(__('traspasos.campos.valor'))->inputMode('decimal')->maxLength(20)->required()->live(debounce: 500)
                         ->suffix(fn (Get $get): string => $get('tipo') === 'porcentaje' ? '%' : '€')->rule(fn (Get $get): Closure => self::figure($get('tipo') === 'porcentaje')),
-                    TextInput::make('concepto')->label(__('traspasos.campos.concepto'))->helperText(__('traspasos.ayudas.concepto'))->maxLength(200)->required(),
+                    TextInput::make('concepto')->label(__('traspasos.campos.concepto'))->helperText(__('traspasos.ayudas.concepto'))->maxLength(200)->required()->live(onBlur: true),
                 ]),
             Select::make('iva')->label(__('traspasos.campos.iva'))->placeholder(__('traspasos.ayudas.iva_tarifa'))->options(array_combine(AlbaranLine::VAT_RATES, array_map(fn (int|string $rate): string => $rate.' %', AlbaranLine::VAT_RATES)))->live(),
         ]);

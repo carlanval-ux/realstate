@@ -28,7 +28,7 @@ final class ListTariffs extends ListRecords
     {
         return [
             TariffResource::newVersionAction(),
-            Action::make('cargar')->label(__('traspasos.acciones.cargar'))->icon('heroicon-m-arrow-up-tray')->color('gray')
+            Action::make('cargar')->label(__('traspasos.acciones.cargar'))->modalSubmitActionLabel(__('traspasos.acciones.cargar'))->icon('heroicon-m-arrow-up-tray')->color('gray')
                 ->visible(fn (): bool => TariffResource::mayChange())
                 ->modalDescription(__('traspasos.ayudas.cargar'))
                 ->schema([

@@ -161,7 +161,7 @@ return [
         'revision' => 'Ayrıca fiyatlandırılır ve tamamını isteyen öder.',
         'revision_precio' => 'Bu düzeyin belirlenmiş fiyatı yok. Sen yaz: bir yöneticinin onaylaması gerekecek.',
         'contrata' => 'Sonucu yalnızca isteyen alır.',
-        'alcance' => 'İnceleme ekinde yer alır. Daha sonra tamamlayabilirsin.',
+        'alcance' => 'İnceleme ekinde yer alır. Teklifi oluşturmadan önce tamamla: sonradan değiştirilemez.',
         'exclusiones' => 'Ayrıca ödenen depozito, taşınmaz veya stok. Hesaplamadan önce fiyattan düşülür.',
         'ajustes' => 'Artış veya indirim için bir yöneticinin onayı gerekir.',
         'concepto' => 'Yalnızca dahili kullanım için: belgelerde görünmez.',
@@ -258,9 +258,16 @@ return [
         'formula_exceso' => ':limite üzerindeki kısmın %:porcentaje kadarı',
         'formula_total' => 'fiyatın %:porcentaje kadarı',
         'formula_minimo' => '(en az :minimo)',
+        'suplemento_retirado' => 'Güncel tarifede daha önce seçili olan eklerden biri artık yok, bu yüzden kaldırıldı. Fiyatı kontrol et ve kaydet.',
         'hay_avisos' => 'Uyarı var',
         'ver' => 'Ayrıntıları gör',
         'ocultar' => 'Gizle',
+    ],
+    'campana' => [
+        'pedida' => 'İşletme devirleri: :referencia onayını bekliyor',
+        'aprobada' => 'İşletme devirleri: :referencia onaylandı',
+        'rechazada' => 'İşletme devirleri: :referencia onaylanmadı',
+        'abrir' => 'Aç',
     ],
     'situacion' => [
         'valido_hasta' => ':fecha tarihine kadar geçerli.',
@@ -318,6 +325,7 @@ return [
         'datos_cliente' => 'Bir müşterinin bilgileri tamamlandı',
     ],
     'lista' => [
+        'por_aprobar' => 'Onay bekleyenler',
         'referencia' => 'Referans',
         'estado' => 'Durum',
         'servicio' => 'Hizmet',

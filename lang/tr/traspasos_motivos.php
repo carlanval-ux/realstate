@@ -19,8 +19,8 @@ return [
     'sin_servicio' => 'Bir hizmet seç: devir, bağımsız inceleme ya da ikisi birden.',
     'modalidad_no_valida' => 'Böyle bir hizmet yok.',
     'falta_precio' => 'Devir fiyatını yaz.',
-    'importe_no_valido' => '«:valor» geçerli bir tutar değil (:campo). İşaretsiz, binlik ayırıcısız ve en fazla iki ondalıkla yaz.',
-    'importe_decimales' => '«:valor» ikiden fazla ondalık içeriyor (:campo). Binlik yazmak istediysen ayırıcı kullanma.',
+    'importe_no_valido' => '«:valor» geçerli bir tutar değil (:campo). İşaretsiz ve en fazla iki ondalıkla yaz.',
+    'importe_decimales' => '«:valor» ikiden fazla ondalık içeriyor (:campo). Binlik yazmak istediysen noktaları kontrol et.',
     'porcentaje_no_valido' => '«:valor» geçerli bir yüzde değil: 0 ile 100 arasında, en fazla dört ondalıklı olmalı.',
     'exclusion_no_valida' => 'Hariç tutulan her kalemin ne olduğunu seç.',
     'exclusiones_superan' => 'Hariç tutulan kalemlerin toplamı fiyata eşit ya da ondan fazla.',
@@ -42,6 +42,7 @@ return [
     'sin_reparto' => 'Bağımsız incelemenin tamamını isteyen öder: paylaşılacak bir şey yok.',
     'revision_cambia' => 'Bağımsız inceleme varken bu paylaşım onu ödeyeni değiştiriyor ya da yeni birini getiriyor. «Gözden geçir»i kullan ve çıkar çatışmasını yeniden kontrol et.',
 
+    'ha_cambiado' => 'Bu teklif sende açıkken biri onu değiştirdi. Güncel halini görmek için sayfayı yenile.',
     'presupuesto_bloqueado' => 'Bu teklif artık değiştirilemez. Değiştirmek için «Gözden geçir»i kullan.',
     'no_emitido' => 'Teklifin durumu buna izin vermiyor.',
     'ya_sustituido' => 'Bu teklifin yerini başka bir teklif aldı. En yenisiyle devam et.',

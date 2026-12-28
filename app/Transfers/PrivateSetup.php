@@ -9,9 +9,11 @@ use App\Signing\FormTemplate;
 use App\Transfers\Fees\TariffRules;
 use App\Transfers\Models\Tariff;
 use DOMDocument;
+use DOMElement;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Throwable;
 use ZipArchive;
 
 /**
@@ -69,10 +71,21 @@ final class PrivateSetup
         }
         $documents = array_map(fn (array $row): array => [...$row, 'bytes' => self::word($row)], $data['plantillas'] ?? []);
 
-        return DB::transaction(fn (): array => [
-            'tarifa' => filled($values) ? self::tariff($teamId, $values, $data['vigente_desde'] ?? null, $by) : null,
-            'plantillas' => count(array_filter($documents, self::template(...))),
-        ]);
+        $written = [];
+        try {
+            return DB::transaction(function () use ($teamId, $values, $data, $by, $documents, &$written): array {
+                $tariff = filled($values) ? self::tariff($teamId, $values, $data['vigente_desde'] ?? null, $by) : null;
+                foreach ($documents as $row) {
+                    self::template($row, $written);
+                }
+
+                return ['tarifa' => $tariff, 'plantillas' => count($written)];
+            });
+        } catch (Throwable $e) {
+            Storage::disk(config('firma.disk'))->delete($written);
+
+            throw $e;
+        }
     }
 
     /** @param array<string, mixed> $values */
@@ -90,25 +103,28 @@ final class PrivateSetup
     }
 
     /**
+     * Unless that same document was already there.
+     *
      * @param  array<string, mixed>  $row
-     * @return bool false: that same document was already there
+     * @param  list<string>  $written  the files left on the disk, which no transaction takes back
      */
-    private static function template(array $row): bool
+    private static function template(array $row, array &$written): void
     {
         $versions = FormTemplate::query()->where('key', $row['clave']);
         if ((clone $versions)->where('status', '!=', 'retirado')->where('pdf_sha256', hash('sha256', $row['bytes']))->exists()) {
-            return false;
+            return;
         }
         $version = (int) $versions->max('version') + 1;
         $path = 'firma/plantillas/'.$row['clave'].'-v'.$version.'.docx';
-        Storage::disk(config('firma.disk'))->put($path, $row['bytes']);
+        if (! Storage::disk(config('firma.disk'))->put($path, $row['bytes'])) {
+            throw self::invalid(__('traspasos_documentos.carga.sin_guardar', ['nombre' => $row['nombre']]));
+        }
+        $written[] = $path;
         (new FormTemplate())->forceFill([
             'key' => $row['clave'], 'version' => $version, 'name' => $row['nombre'], 'status' => 'borrador', 'signature_level' => 'simple',
             'source' => 'docx', 'pdf_path' => $path, 'roles' => self::ROLES,
             'fields' => array_map(fn (array $field): array => ['key' => $field['key'], 'label' => $field['label'], 'source' => '', 'required' => (bool) ($field['required'] ?? false), 'role' => 'cliente'], $row['fields'] ?? []),
         ])->save();
-
-        return true;
     }
 
     /**
@@ -160,12 +176,13 @@ final class PrivateSetup
     /** Well formed, in UTF-8, without a DTD, not of a macro document and with no relation outside but a link to click. */
     private static function safe(string $xml): bool
     {
-        if (str_contains($xml, "\0") || stripos($xml, '<!DOCTYPE') !== false || stripos($xml, 'macroEnabled') !== false || ! rescue(fn (): bool => (new DOMDocument())->loadXML($xml, LIBXML_NONET), false, false)) {
+        $dom = new DOMDocument();
+        if (str_contains($xml, "\0") || stripos($xml, '<!DOCTYPE') !== false || stripos($xml, 'macroEnabled') !== false || ! rescue(fn (): bool => $dom->loadXML($xml, LIBXML_NONET), false, false)) {
             return false;
         }
-        preg_match_all('/<[\w:]*Relationship\b[^>]*TargetMode\s*=\s*["\']External["\'][^>]*>/i', $xml, $outside);
 
-        return array_all($outside[0], fn (string $relation): bool => preg_match('#/hyperlink["\']#', $relation) === 1);
+        return array_all(iterator_to_array($dom->getElementsByTagNameNS('*', 'Relationship'), false),
+            fn (DOMElement $relation): bool => strcasecmp(trim($relation->getAttribute('TargetMode')), 'External') !== 0 || str_ends_with($relation->getAttribute('Type'), '/hyperlink'));
     }
 
     private static function invalid(mixed $detail): TransferException

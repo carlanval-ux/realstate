@@ -53,7 +53,7 @@ final class EditTariff extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('aprobar')->label(__('traspasos.acciones.aprobar_tarifa'))->icon('heroicon-m-check-badge')
+            Action::make('aprobar')->label(__('traspasos.acciones.aprobar_tarifa'))->modalSubmitActionLabel(__('traspasos.acciones.aprobar_tarifa'))->icon('heroicon-m-check-badge')
                 ->visible(fn (): bool => TariffResource::editable($this->tariff()))
                 ->modalDescription(__('traspasos.ayudas.aprobar_tarifa'))
                 // What is approved is what is on the screen, not what was saved some time ago.

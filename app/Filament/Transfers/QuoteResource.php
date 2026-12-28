@@ -18,6 +18,7 @@ use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
@@ -121,6 +122,7 @@ final class QuoteResource extends Resource
             ])
             ->filters([
                 SelectFilter::make('estado')->label(__('traspasos.lista.estado'))->options(array_combine(Quote::STATES, array_map(fn (string $state): string => __('traspasos.estados.'.$state), Quote::STATES))),
+                Filter::make('por_aprobar')->label(__('traspasos.lista.por_aprobar'))->toggle()->query(fn (Builder $query): Builder => $query->where('estado', 'simulacion')->where('aprobacion->estado', 'pendiente')),
             ])
             ->recordActions([self::duplicateAction()])
             ->toolbarActions([

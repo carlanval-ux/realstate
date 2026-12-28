@@ -51,6 +51,7 @@ return [
         'cliente_domicilio' => 'domicilio del cliente',
     ],
     'carga' => [
+        'sin_guardar' => 'no se ha podido guardar la plantilla «:nombre» en el servidor.',
         'vacio' => 'no contiene una tarifa ni plantillas.',
         'grande' => 'pesa demasiado.',
         'sin_archivo' => 'No se puede leer el archivo.',

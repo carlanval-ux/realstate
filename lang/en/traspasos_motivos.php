@@ -14,13 +14,13 @@ return [
     'tarifa_no_valida' => 'The fee schedule has an error and cannot be used. Tell your administrator.',
     'tarifa_invalida' => 'The fee schedule cannot be approved yet. :problemas',
     'tarifa_bloqueada' => 'An approved fee schedule can no longer be changed or deleted. Create a new version.',
-    'tarifa_cambiada' => 'The fee schedule has changed since you saved. Save again to see the current price, then issue the quote.',
+    'tarifa_cambiada' => 'The fee schedule has changed since you saved. Save again to see the current price, then generate the quote.',
 
     'sin_servicio' => 'Choose a service: the transfer, the independent review or both.',
     'modalidad_no_valida' => 'That service does not exist.',
     'falta_precio' => 'Enter the transfer price.',
-    'importe_no_valido' => '“:valor” is not a valid amount (:campo). Write it with no sign, no thousands separator and two decimals at most.',
-    'importe_decimales' => '“:valor” has more than two decimals (:campo). If you meant thousands, leave the separator out.',
+    'importe_no_valido' => '“:valor” is not a valid amount (:campo). Write it with no sign and two decimals at most.',
+    'importe_decimales' => '“:valor” has more than two decimals (:campo). If you meant thousands, check the separators.',
     'porcentaje_no_valido' => '“:valor” is not a valid percentage: it goes from 0 to 100, with four decimals at most.',
     'exclusion_no_valida' => 'Choose what each excluded item is.',
     'exclusiones_superan' => 'The excluded items add up to the price or more.',
@@ -42,6 +42,7 @@ return [
     'sin_reparto' => 'Whoever orders the independent review pays all of it: there is nothing to split.',
     'revision_cambia' => 'With an independent review, this split changes who pays for it or brings in somebody new. Use “Revise” and check the conflict of interest again.',
 
+    'ha_cambiado' => 'Somebody has changed this quote while you had it open. Reload the page to see how it is now.',
     'presupuesto_bloqueado' => 'This quote can no longer be changed. To modify it, use “Revise”.',
     'no_emitido' => 'This quote is not in a state that allows it.',
     'ya_sustituido' => 'Another quote has replaced this one. Carry on with the latest.',
@@ -63,7 +64,7 @@ return [
     'ya_aceptado' => 'This payer had already accepted.',
 
     'documento_no_disponible' => 'That document does not apply to this client, or the quote has not been issued yet.',
-    'sin_plantilla' => 'The template for “:documento” is missing. Load it from Rates (private file) or in Forms.',
+    'sin_plantilla' => 'The template for “:documento” is missing. Load it from Fee schedules (private file) or in Forms.',
     'plantilla_sin_aviso' => 'The template for “:documento” is a draft and does not show the draft notice. Add the aviso_borrador field or use an active version.',
     'plantilla_rota' => 'The template has fields that cannot be filled in: :campos. Check how they are written in the Word document.',
     'faltan_campos' => 'Details are missing to create the document: :campos.',

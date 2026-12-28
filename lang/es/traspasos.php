@@ -161,7 +161,7 @@ return [
         'revision' => 'Se presupuesta aparte y la paga entera quien la contrata.',
         'revision_precio' => 'Este nivel no tiene precio fijado. Escríbelo tú: tendrá que aprobarlo un responsable.',
         'contrata' => 'Su resultado solo lo recibe quien la contrata.',
-        'alcance' => 'Sale en el anexo de la revisión. Puedes completarlo más tarde.',
+        'alcance' => 'Sale en el anexo de la revisión. Complétalo antes de generar el presupuesto: después ya no se cambia.',
         'exclusiones' => 'Fianzas, inmuebles o existencias que se pagan aparte. Se restan del precio antes de calcular.',
         'ajustes' => 'Un aumento o un descuento necesita la aprobación de un responsable.',
         'concepto' => 'Solo para uso interno: no sale en los documentos.',
@@ -258,9 +258,16 @@ return [
         'formula_exceso' => ':porcentaje % de lo que pasa de :limite',
         'formula_total' => ':porcentaje % del precio',
         'formula_minimo' => '(mínimo :minimo)',
+        'suplemento_retirado' => 'La tarifa actual ya no tiene alguno de los suplementos que llevaba, y se ha quitado. Revisa el precio y guarda.',
         'hay_avisos' => 'Hay avisos',
         'ver' => 'Ver detalle',
         'ocultar' => 'Ocultar',
+    ],
+    'campana' => [
+        'pedida' => 'Traspasos: :referencia espera tu aprobación',
+        'aprobada' => 'Traspasos: :referencia está aprobado',
+        'rechazada' => 'Traspasos: no se ha aprobado :referencia',
+        'abrir' => 'Abrir',
     ],
     'situacion' => [
         'valido_hasta' => 'Vale hasta el :fecha.',
@@ -318,6 +325,7 @@ return [
         'datos_cliente' => 'Datos de un cliente completados',
     ],
     'lista' => [
+        'por_aprobar' => 'Pendientes de aprobación',
         'referencia' => 'Referencia',
         'estado' => 'Estado',
         'servicio' => 'Servicio',

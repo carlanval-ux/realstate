@@ -83,6 +83,7 @@ it('refuses a file that is not what it should be, and then keeps nothing of it',
     'macros' => [fn () => ['plantillas' => [($this->template)(TransferDocx::make(['x'], ['word/vbaProject.bin' => 'x']))]]],
     'a macro document in disguise' => [fn () => ['plantillas' => [($this->template)(TransferDocx::make(['x'], ['[Content_Types].xml' => '<Types><Override ContentType="application/vnd.ms-word.document.macroEnabled.main+xml"/></Types>']))]]],
     'something fetched from outside' => [fn () => ['plantillas' => [($this->template)(TransferDocx::make(['x'], ['word/_rels/settings.xml.rels' => '<Relationships><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate" Target="https://example.com/x.dotm" TargetMode="External"/></Relationships>']))]]],
+    'something from outside, written to look otherwise' => [fn () => ['plantillas' => [($this->template)(TransferDocx::make(['x'], ['word/_rels/settings.xml.rels' => '<Relationships><Relationship Id="a>b" TargetMode="&#69;xternal" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate" Target="https://example.com/x.dotm"/></Relationships>']))]]],
     'an external entity' => [fn () => ['plantillas' => [($this->template)(TransferDocx::make(['x'], ['word/document.xml' => '<!DOCTYPE a [<!ENTITY b SYSTEM "file:///etc/passwd">]><a>&b;</a>']))]]],
     'broken XML' => [fn () => ['plantillas' => [($this->template)(TransferDocx::make(['</w:t>']))]]],
 ]);
@@ -101,4 +102,14 @@ it('is loaded from the command line', function () {
     $this->artisan('clarto:traspasos-cargar', ['archivo' => $path.'-no-existe'])->assertFailed();
     unlink($path);
     expect(Tariff::query()->count())->toBe(1);
+});
+
+it('leaves no file behind when something fails halfway', function () {
+    FormTemplate::saving(function (FormTemplate $template): void {
+        throw_if($template->key === 'traspaso-segunda', RuntimeException::class, 'Fallo ficticio');
+    });
+    $json = json_encode(['plantillas' => [($this->template)(TransferDocx::make(['x'])), ($this->template)(TransferDocx::make(['y']), ['clave' => 'traspaso-segunda'])]]);
+
+    expect(fn () => PrivateSetup::load($this->team->id, $json, $this->user))->toThrow(RuntimeException::class)
+        ->and(Storage::disk(config('firma.disk'))->allFiles())->toBe([])->and(ourTemplates()->count())->toBe(0);
 });

@@ -406,3 +406,40 @@ it('does nothing for whoever may not: a colleague, the analyst or another compan
 it('says when the company has no fees in force', function () {
     expect(($this->refusal)(fn () => Quotes::save($this->other->id, ($this->person)('admin', $this->other), ($this->full)())))->toBe('sin_tarifa');
 });
+
+it('does nothing to a quote that has changed since it was read', function () {
+    $quote = ($this->saved)($this->discount);
+    Quotes::requestApproval($quote, $this->sales);
+    $seen = $quote->fresh();
+    $seen->read = $seen->changes();
+
+    // Meanwhile whoever sells makes the discount bigger and asks again: the yes was for the other one.
+    $quote = Quotes::save($this->team->id, $this->sales, ($this->full)(['ajustes' => [[...$this->discount['ajustes'][0], 'valor' => '50']]]), $quote);
+    Quotes::requestApproval($quote, $this->sales);
+
+    expect(($this->refusal)(fn () => Quotes::resolveApproval($seen, $this->manager, true)))->toBe('ha_cambiado')
+        ->and(($this->refusal)(fn () => Quotes::save($this->team->id, $this->manager, ($this->full)(), $seen)))->toBe('ha_cambiado')
+        ->and($quote->fresh()->aprobacion['estado'])->toBe('pendiente');
+});
+
+it('approves a price for those people: a missing name may be filled in, another person may not', function () {
+    $quote = Quotes::save($this->team->id, $this->sales, ['entrada' => ($this->entry)($this->discount), 'clientes' => ['vendedor' => ['nombre' => 'Vendedora Ficticia']]]);
+    Quotes::requestApproval($quote, $this->sales);
+    Quotes::resolveApproval($quote, $this->manager, true);
+
+    $quote = Quotes::save($this->team->id, $this->sales, ($this->full)($this->discount), $quote);
+    expect($quote->aprobacion['estado'])->toBe('aprobada');
+    $quote = Quotes::save($this->team->id, $this->sales, [...($this->full)($this->discount), 'negocio' => ['nombre' => 'Otro Negocio Ficticio']], $quote);
+    expect($quote->aprobacion)->toBeNull();
+});
+
+it('never offers two quotes made from the same rejected one', function () {
+    $quote = Quotes::reject(($this->issued)(), $this->sales, 'Caro');
+    [$one, $two] = [Quotes::revise($quote, $this->sales, 'Primera'), Quotes::revise($quote, $this->sales, 'Segunda')];
+    Quotes::issue($one, $this->sales);
+    expect(($this->refusal)(fn () => Quotes::issue($two, $this->sales)))->toBe('ya_sustituido');
+
+    // Unless the first one is turned down as well.
+    Quotes::reject($one, $this->sales, 'Tampoco');
+    expect(Quotes::issue($two, $this->sales)->estado)->toBe('emitido');
+});

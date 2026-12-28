@@ -43,6 +43,9 @@ final class Quote extends Model
     /** What an issued quote can no longer change. */
     public const FROZEN = ['entrada', 'resultado', 'tariff_id', 'total_cents', 'negocio'];
 
+    /** changes() when whoever is changing it read it, if they say so: App\Transfers\Quotes refuses to work on what they have not seen. */
+    public ?int $read = null;
+
     protected $table = 'clarto_transfer_quotes';
 
     protected $guarded = ['id'];
@@ -101,6 +104,12 @@ final class Quote extends Model
     public function editable(): bool
     {
         return $this->estado === 'simulacion';
+    }
+
+    /** How many times it has changed: everything done to it leaves a line in its history. */
+    public function changes(): int
+    {
+        return count($this->historial ?? []);
     }
 
     /**

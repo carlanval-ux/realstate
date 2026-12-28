@@ -19,8 +19,8 @@ return [
     'sin_servicio' => 'Elige un servicio: traspaso, revisión independiente o los dos.',
     'modalidad_no_valida' => 'Ese servicio no existe.',
     'falta_precio' => 'Escribe el precio del traspaso.',
-    'importe_no_valido' => '«:valor» no es un importe válido (:campo). Escríbelo sin signo, sin separador de miles y con dos decimales como mucho.',
-    'importe_decimales' => '«:valor» tiene más de dos decimales (:campo). Si querías poner miles, escríbelo sin separador.',
+    'importe_no_valido' => '«:valor» no es un importe válido (:campo). Escríbelo sin signo y con dos decimales como mucho.',
+    'importe_decimales' => '«:valor» tiene más de dos decimales (:campo). Si querías poner miles, revisa los puntos.',
     'porcentaje_no_valido' => '«:valor» no es un porcentaje válido: va de 0 a 100, con cuatro decimales como mucho.',
     'exclusion_no_valida' => 'Elige qué es cada partida excluida.',
     'exclusiones_superan' => 'Las partidas excluidas suman tanto como el precio o más.',
@@ -42,6 +42,7 @@ return [
     'sin_reparto' => 'La revisión independiente la paga entera quien la contrata: no hay nada que repartir.',
     'revision_cambia' => 'Con una revisión independiente, este reparto cambia quién la paga o trae a alguien nuevo. Usa «Revisar» y vuelve a comprobar el conflicto de intereses.',
 
+    'ha_cambiado' => 'Alguien ha cambiado este presupuesto mientras lo tenías abierto. Recarga la página para ver cómo está ahora.',
     'presupuesto_bloqueado' => 'Este presupuesto ya no se puede cambiar. Para modificarlo, usa «Revisar».',
     'no_emitido' => 'Este presupuesto no está en un estado que lo permita.',
     'ya_sustituido' => 'Otro presupuesto ha sustituido a este. Sigue con el más reciente.',

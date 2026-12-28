@@ -58,7 +58,11 @@
     .tra-barra details > div { max-height: 60vh; max-height: 60dvh; overflow-y: auto; padding-block: .5rem; }
     .tra-barra .tra-menos, .tra-barra details[open] .tra-mas { display: none; }
     .tra-barra details[open] .tra-menos { display: inline; }
-    @media (max-width: 1279.98px) { .fi-page:has(.tra-barra) { padding-bottom: 5rem; } }
+    @media (max-width: 1279.98px) {
+        .fi-page:has(.tra-barra) { padding-bottom: 9rem; }
+        body:has(.tra-barra) .cl-chat__fab { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+        body:has(.tra-barra details[open]) .cl-chat__fab { display: none; }
+    }
     @media (min-width: 1024px) { .tra-barra { inset-inline-start: var(--sidebar-width, 20rem); } }
     @media (min-width: 1280px) {
         .tra-barra { display: none; }

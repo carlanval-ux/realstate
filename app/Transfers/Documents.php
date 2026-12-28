@@ -64,8 +64,8 @@ final class Documents
      */
     public static function make(string $tipo, Payer $payer): array
     {
-        $made = self::docx($tipo, $payer);
         try {
+            $made = self::docx($tipo, $payer);
             $pdf = DocxPdf::toPdf($made['docx']);
         } catch (SigningFailed $e) {
             throw new TransferException('sin_pdf', ['motivo' => $e->getMessage()]);
@@ -412,8 +412,7 @@ final class Documents
         if (! is_scalar($value)) {
             return null;
         }
-        $text = str_replace(['{{', '}}'], ['{', '}'], trim((string) $value));
-        $text = (string) preg_replace(['/\s*\R\s*/u', '/[\x00-\x08\x0B\x0C\x0E-\x1F\x{FFFE}\x{FFFF}]/u'], [self::BREAK, ''], $text);
+        $text = (string) preg_replace(['/\{{2,}/', '/\}{2,}/', '/\s*\R\s*/u', '/[\x00-\x08\x0B\x0C\x0E-\x1F\x{FFFE}\x{FFFF}]/u'], ['{', '}', self::BREAK, ''], trim((string) $value));
 
         return $text === '' ? null : $text;
     }

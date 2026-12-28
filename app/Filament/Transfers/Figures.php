@@ -14,7 +14,7 @@ final class Figures
     public static function amount(mixed $typed): ?string
     {
         $text = self::bare($typed);
-        if ($text === null || preg_match('/^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?$/D', $text, $parts) !== 1) {
+        if ($text === null || preg_match('/^([1-9]\d{0,2}(?:\.\d{3})+|\d+)(?:,(\d+))?$/D', $text, $parts) !== 1) {
             return $text;
         }
         $whole = ltrim(str_replace('.', '', $parts[1]), '0');

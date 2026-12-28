@@ -161,7 +161,7 @@ return [
         'revision' => 'It is quoted separately and paid in full by whoever orders it.',
         'revision_precio' => 'This level has no set price. Enter it yourself: a manager will have to approve it.',
         'contrata' => 'Only whoever orders it receives the result.',
-        'alcance' => 'It goes in the annex of the review. You can complete it later.',
+        'alcance' => 'It goes in the annex of the review. Complete it before you generate the quote: it cannot be changed afterwards.',
         'exclusiones' => 'Deposits, property or stock paid for separately. They are taken off the price before calculating.',
         'ajustes' => 'An increase or a discount needs the approval of a manager.',
         'concepto' => 'For internal use only: it does not appear in the documents.',
@@ -258,9 +258,16 @@ return [
         'formula_exceso' => ':porcentaje % of what exceeds :limite',
         'formula_total' => ':porcentaje % of the price',
         'formula_minimo' => '(minimum :minimo)',
+        'suplemento_retirado' => 'The current fee schedule no longer has one of the supplements it had, so it has been removed. Check the price and save.',
         'hay_avisos' => 'Check the notices',
         'ver' => 'See details',
         'ocultar' => 'Hide',
+    ],
+    'campana' => [
+        'pedida' => 'Business transfers: :referencia is waiting for your approval',
+        'aprobada' => 'Business transfers: :referencia has been approved',
+        'rechazada' => 'Business transfers: :referencia has not been approved',
+        'abrir' => 'Open',
     ],
     'situacion' => [
         'valido_hasta' => 'Valid until :fecha.',
@@ -318,6 +325,7 @@ return [
         'datos_cliente' => 'Details of a client completed',
     ],
     'lista' => [
+        'por_aprobar' => 'Waiting for approval',
         'referencia' => 'Reference',
         'estado' => 'Status',
         'servicio' => 'Service',

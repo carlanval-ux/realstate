@@ -60,7 +60,7 @@ final class Quotes
                 self::lockEditable($quote, $by);
             }
             $new = ! $quote->exists;
-            $before = $new ? null : self::parties($quote);
+            [$before, $named] = $new ? [null, []] : [self::parties($quote), self::named($quote)];
 
             $entrada = Calculator::clean(self::listOf($datos['entrada'] ?? null));
             $tariff = self::tariff($teamId, $quote);
@@ -76,18 +76,18 @@ final class Quotes
                 $quote->negocio = self::business(self::listOf($datos['negocio'] ?? []));
             }
             $quote->log($new ? 'creado' : 'guardado', $by, ['total_cents' => $result['total']]);
-            // What was approved was that price, not this one.
-            if ($changed && $quote->aprobacion !== null) {
+            self::write($quote, $result['pagadores'], $clients);
+
+            // What was approved was that price for those people, not this one or for others. A name that was missing may be filled in.
+            if ($quote->aprobacion !== null && ($changed || array_diff_assoc($named, self::named($quote)) !== [])) {
                 $quote->aprobacion = null;
                 $quote->log('aprobacion_anulada', $by);
             }
-            self::write($quote, $result['pagadores'], $clients);
-
             if ($quote->conflicto !== null && self::parties($quote) !== $before) {
                 $quote->conflicto = null;
                 $quote->log('conflicto_anulado', $by);
-                $quote->save();
             }
+            $quote->save();
 
             return $quote->refresh();
         });
@@ -301,6 +301,9 @@ final class Quotes
         if ($row === null) {
             throw new TransferException('sin_permiso');
         }
+        if ($quote->read !== null && $quote->read !== $row->changes()) {
+            throw new TransferException('ha_cambiado');
+        }
         $quote->setRawAttributes($row->getAttributes(), true)->unsetRelations();
     }
 
@@ -397,6 +400,10 @@ final class Quotes
         if ($former?->estado === 'sustituido' || self::acceptedBefore($quote, lock: true)?->estado === 'sustituido') {
             throw new TransferException('ya_sustituido');
         }
+        // Nothing withdraws a rejected one, so two quotes made from it could both end up accepted.
+        if ($former?->estado === 'rechazado' && $former->replacements()->whereKeyNot($quote->getKey())->whereIn('estado', ['emitido', 'aceptado', 'sustituido'])->exists()) {
+            throw new TransferException('ya_sustituido');
+        }
         if ($quote->total_cents <= 0) {
             throw new TransferException('sin_importe');
         }
@@ -457,6 +464,12 @@ final class Quotes
     {
         return [$quote->entrada['modalidad'] ?? null, $quote->entrada['revision']['contrata'] ?? null,
             ...$quote->payers->map(fn (Payer $payer): array => [$payer->clave, $payer->rol, $payer->party_id, $payer->cliente['nombre'] ?? null])->all()];
+    }
+
+    /** @return array<string, string> the business and each payer that have a name, by whose it is */
+    private static function named(Quote $quote): array
+    {
+        return array_filter(['negocio' => $quote->negocio['nombre'] ?? null, ...$quote->payers->mapWithKeys(fn (Payer $payer): array => ['pagador:'.$payer->clave => $payer->cliente['nombre'] ?? null])->all()], filled(...));
     }
 
     /**
