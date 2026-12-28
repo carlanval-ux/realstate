@@ -694,6 +694,9 @@ onunla gider ve kendisine haber verilir. Süreci başlamış bir yetki el deği�
 
 * **Onay.** Mal sahibi randevuyu alır almaz onayı WhatsApp ile alır; görüntülü görüşmeyse bağlantısıyla birlikte. E-posta adresi varsa e-posta ile de
   gider. Saat veya bağlantı değişirse yeniden gönderilir.
+* **Aradığımız telefon.** Randevu telefonlaysa mesaj, kaydetmesi için hangi numaradan arayacağımızı söyler. **Ayarlar › Randevular** içindeki
+  **Aradığımız telefon** alanına yazılır. Boşsa bir şey söylenmez.
+* **Sunulan saatler.** Herkesin GoHighLevel’daki kendi çalışma saatleridir: **Ayarlar › Takvimler › Uygunluğum**.
 * **Ekibe giden bildirimlerin saatleri.** WhatsApp ve e-posta pazartesiden cumaya 10:00–20:00 arasında gider, tatil günlerinde gitmez. Bu saatlerin
   dışında olanlar panelin zilinde görünür ve bir sonraki iş günü başında gönderilir. İmzalanan yetkiler, yeni satılık mülkler ve atanan
   e-postalar için giden WhatsApp mesajlarında da böyledir. Günlük CASAFARI raporu, ayarlarında seçilen saatte gider.
@@ -742,7 +745,8 @@ Belli değilse **hiçbirini değiştirmez**, otomatik gönderimleri durdurur ve 
 ### Listeden çıkma ve verilerin silinmesi
 
 **İletişime geçilmesini istemiyor**, verilerini ve ilanlarını siler; hiçbir arama onu geri getirmez. Geri alınamaz. BAJA veya «no me contactéis» diye
-yanıt verirse kendiliğinden yapılır, **modül kapalıyken bile**, ve WhatsApp ile hemen onaylanır.
+yanıt verirse kendiliğinden yapılır, **modül kapalıyken bile**, ve WhatsApp ile hemen onaylanır. GoHighLevel’da tüm kanallarda «rahatsız etmeyin» olarak
+işaretlenir.
 
 * **Verilerinin silinmesini istiyor.** Listeden çıkarmanın yanında ekibe haber verilir: bir ay içinde yazılı yanıt verilmelidir.
 * **İmzalı bir yetkiyi iptal etmek istiyor.** Hiçbir şey kendiliğinden iptal olmaz. Sorumlusuna, araması için haber verilir.
