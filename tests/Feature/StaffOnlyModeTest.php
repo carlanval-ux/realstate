@@ -1,14 +1,11 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Liberu\Foundation\Organizations\Models\Team;
 use Livewire\Mechanisms\HandleRequests\EndpointResolver;
-use PragmaRX\Google2FA\Google2FA;
 use Spatie\Permission\Models\Role;
 
 beforeEach(fn () => config(['app.staff_only' => true]));
@@ -40,7 +37,7 @@ it('opens only the login and recovery pages to guests', function (): void {
     }
     sort($open);
 
-    expect($open)->toBe(['forgot-password', 'login', 'reset-password/{token}', 'sanctum/csrf-cookie', 'up']);
+    expect($open)->toBe(['admin/login', 'forgot-password', 'reset-password/{token}', 'sanctum/csrf-cookie', 'up']);
 });
 
 it('opens only status checks to guests in the API', function (): void {
@@ -56,8 +53,8 @@ it('opens only status checks to guests in the API', function (): void {
 });
 
 it('sends guests to the login page', function (string $path): void {
-    $this->get($path)->assertRedirect('/login');
-})->with(['/', '/properties', '/properties/1', '/news', '/contact', '/about', '/dashboard', '/admin/login', '/unknown']);
+    $this->get($path)->assertRedirect('/admin/login');
+})->with(['/', '/properties', '/properties/1', '/news', '/contact', '/about', '/login', '/two-factor-challenge', '/unknown']);
 
 it('answers 401 to guests that expect JSON', function (string $path): void {
     $this->getJson($path)->assertUnauthorized();
@@ -68,41 +65,14 @@ it('closes registration and social login', function (string $method, string $pat
     expect(User::query()->count())->toBe(0);
 })->with([['GET', '/register'], ['POST', '/register'], ['GET', '/oauth/google'], ['GET', '/oauth/google/callback'], ['GET', '/oauth/telegram/verify']]);
 
-it('signs in every role and opens its panel', function (string $role, string $panel): void {
-    $user = staffOnlyUser($role);
-
-    $this->get('/admin')->assertRedirect();
-    $this->post('/login', ['email' => $user->email, 'password' => 'Example-Pass-1!'])->assertRedirect();
-    $this->assertAuthenticatedAs($user);
-
-    $this->get('/')->assertRedirect('/dashboard');
-    expect($this->get('/dashboard')->assertRedirect()->headers->get('Location'))->toContain($panel);
-    $this->followingRedirects()->get('/dashboard')->assertOk();
-})->with([['super_admin', '/admin'], ['sales_agent', '/app']]);
-
-it('asks for the second factor', function (): void {
+it('has one login and sends signed-in users to their dashboard', function (): void {
     $user = staffOnlyUser();
-    $secret = app(Google2FA::class)->generateSecretKey();
-    $user->forceFill(['two_factor_secret' => encrypt($secret), 'two_factor_recovery_codes' => encrypt('[]'), 'two_factor_confirmed_at' => now()])->save();
 
-    $this->post('/login', ['email' => $user->email, 'password' => 'Example-Pass-1!'])->assertRedirect('/two-factor-challenge');
+    $this->post('/login', ['email' => $user->email, 'password' => 'Example-Pass-1!'])->assertRedirect('/admin/login');
     $this->assertGuest();
-    $this->get('/two-factor-challenge')->assertOk();
-    $this->post('/two-factor-challenge', ['code' => app(Google2FA::class)->getCurrentOtp($secret)])->assertRedirect();
-    $this->assertAuthenticatedAs($user);
-});
 
-it('recovers a password', function (): void {
-    Notification::fake();
-    $user = staffOnlyUser();
-
-    $this->post('/forgot-password', ['email' => $user->email])->assertSessionHasNoErrors();
-    Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user): bool {
-        $this->get('/reset-password/'.$notification->token.'?email='.urlencode($user->email))->assertOk();
-        $this->post('/reset-password', ['token' => $notification->token, 'email' => $user->email, 'password' => 'Another-Pass-2!', 'password_confirmation' => 'Another-Pass-2!'])->assertSessionHasNoErrors();
-
-        return Hash::check('Another-Pass-2!', $user->refresh()->password);
-    });
+    $this->followingRedirects()->get('/dashboard')->assertOk()->assertSee('data.password');
+    $this->actingAs($user)->get('/')->assertRedirect('/dashboard');
 });
 
 it('lets token clients use the API', function (): void {

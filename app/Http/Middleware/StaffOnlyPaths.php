@@ -13,9 +13,9 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Some modules register routes without the `web` group, so RequireStaffLogin
  * never sees them. Here, any path outside the areas that enforce their own
- * authentication is sent to the login page: the panels, the API, the web routes
- * guarded by RequireStaffLogin, login and password recovery, Livewire endpoints
- * and static assets.
+ * authentication is sent to the login page of the panel: the panels, the API,
+ * the web routes guarded by RequireStaffLogin, password recovery, Livewire
+ * endpoints and static assets. `/login` is one of them, so there is one login.
  */
 final class StaffOnlyPaths
 {
@@ -23,8 +23,8 @@ final class StaffOnlyPaths
         '/', 'admin', 'admin/*', 'app', 'app/*', 'dashboard',
         'api/*', 'up', '_auth/check', 'sanctum/*', 'oauth/*',
         'livewire/*', 'livewire-*/*', 'filament/*',
-        'login', 'logout', 'forgot-password', 'reset-password', 'reset-password/*',
-        'two-factor-challenge', 'user/*', 'email/*', 'register', 'register/*',
+        'logout', 'forgot-password', 'reset-password', 'reset-password/*',
+        'user/*', 'email/*', 'register', 'register/*',
         'telescope', 'telescope/*', 'pulse', 'pulse/*', 'horizon', 'horizon/*',
         'css/*', 'js/*', 'build/*', 'fonts/*', 'brand/*', 'storage/*', 'favicon*', 'robots.txt',
     ];
@@ -45,13 +45,12 @@ final class StaffOnlyPaths
 
         abort_if($request->is(...self::CLOSED_API), 404);
 
-        // One login page: the panel form does not ask for the second factor.
-        if ($request->is(...self::ALLOWED) && ! $request->is('admin/login')) {
+        if ($request->is(...self::ALLOWED)) {
             return $next($request);
         }
 
         abort_if($request->expectsJson(), 401);
 
-        return redirect('/login');
+        return redirect('/admin/login');
     }
 }

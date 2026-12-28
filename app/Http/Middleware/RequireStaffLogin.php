@@ -20,13 +20,11 @@ final class RequireStaffLogin
 {
     /** Route names reachable without a session (login and password recovery). */
     private const OPEN_ROUTES = [
+        'filament.admin.auth.login',
         'livewire.*',
         '*-livewire.*',
-        'login',
-        'login.*',
         'logout',
         'password.*',
-        'two-factor.*',
         'sanctum.csrf-cookie',
     ];
 
@@ -53,6 +51,6 @@ final class RequireStaffLogin
 
         abort_if($request->expectsJson(), 401);
 
-        return redirect()->guest('/login');
+        return redirect()->guest('/admin/login');
     }
 }
