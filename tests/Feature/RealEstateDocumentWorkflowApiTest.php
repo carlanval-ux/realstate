@@ -12,6 +12,7 @@ it('creates reads and signs document envelopes through explicit API responses', 
     $user = User::factory()->create();
     $team = Team::factory()->create(['user_id' => $user->id]);
     $user->forceFill(['current_team_id' => $team->id])->save();
+    grantTeamPermissions($user, ['Create:MediaDocument'], $team->id);
     $template = DocumentTemplate::query()->create(['team_id' => $team->id, 'name' => 'Offer', 'type' => 'offer', 'document_type' => 'offer', 'status' => 'published', 'content' => '<p>Hello {{ recipient }}</p>']);
     $this->actingAs($user, 'sanctum');
     $response = $this->postJson('/api/v1/real-estate/media-and-documents/templates/'.$template->id.'/envelopes', [
@@ -37,6 +38,7 @@ it('keeps another teams templates envelopes and signatures inaccessible', functi
     $team = Team::factory()->create(['user_id' => $user->id]);
     $other = Team::factory()->create();
     $user->forceFill(['current_team_id' => $team->id])->save();
+    grantTeamPermissions($user, ['Create:MediaDocument'], $team->id);
     $template = DocumentTemplate::query()->create(['team_id' => $other->id, 'name' => 'Private offer', 'type' => 'offer', 'document_type' => 'offer', 'status' => 'published', 'content' => 'Private terms']);
     $envelope = app(CreateDocumentEnvelope::class)->handle($other->id, $other->user_id, $template, [], [['user_id' => $user->id, 'name' => $user->name, 'role' => 'buyer']]);
     $participant = $envelope->participants->first();

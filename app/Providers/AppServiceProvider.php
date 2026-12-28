@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Actions\AuthenticateOAuthCallback;
 use App\Actions\GenerateRedirectForProvider;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -20,6 +21,10 @@ use Liberu\Foundation\Identity\Socialstream\Http\Responses\SpaAwareOAuthResponse
 use Liberu\Foundation\Identity\Socialstream\Listeners\SyncNewOAuthUserToCrm;
 use Liberu\Foundation\IdentityFilament\Resources\UserResource\Pages\CreateUser;
 use Liberu\Foundation\Organizations\Models\Team;
+use Liberu\RealEstate\Marketing\Domain\MarketingCampaignStatus;
+use Liberu\RealEstate\MarketingApi\Http\Controllers\MarketingCampaignController;
+use Liberu\RealEstate\PortalsReporting\Domain\PortalReportStatus;
+use Liberu\RealEstate\PortalsReportingApi\Http\Controllers\PortalReportController;
 
 /**
  * Host behaviour that the published modules do not provide. It lives here
@@ -32,6 +37,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->booted(function (): void {
             $this->configureSocialLogins();
             $this->addWebMiddlewareToPropertyRoutes();
+            $this->limitTransitionRoutesToKnownStatuses();
         });
 
         $this->configureUserRolesField();
@@ -45,6 +51,7 @@ class AppServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(base_path('modules/identity-socialstream/routes/web.php'));
 
         Socialstream::generatesProvidersRedirectsUsing(GenerateRedirectForProvider::class);
+        Socialstream::authenticatesOAuthCallbackUsing(AuthenticateOAuthCallback::class);
         $this->app->extend(OAuthLoginResponse::class, fn ($default) => new SpaAwareOAuthResponse($default));
         $this->app->extend(OAuthRegisterResponse::class, fn ($default) => new SpaAwareOAuthResponse($default));
 
@@ -67,6 +74,17 @@ class AppServiceProvider extends ServiceProvider
             if (in_array($route->getName(), $names, true) && ! in_array('web', $route->middleware(), true)) {
                 $route->middleware('web');
             }
+        }
+    }
+
+    /** The modules turn the status in the address into an enum without checking it. */
+    private function limitTransitionRoutesToKnownStatuses(): void
+    {
+        foreach ([
+            MarketingCampaignController::class => MarketingCampaignStatus::cases(),
+            PortalReportController::class => PortalReportStatus::cases(),
+        ] as $controller => $statuses) {
+            Route::getRoutes()->getByAction($controller.'@transition')?->whereIn('status', array_column($statuses, 'value'));
         }
     }
 

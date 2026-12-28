@@ -13242,16 +13242,16 @@
         },
         {
             "name": "liberusoftware/real-estate-offers-api",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-real-estate-offers-api.git",
-                "reference": "50dacd77db6187411a15bdd05749d46752d33c02"
+                "reference": "64280e09deedab4c2fe30696fc266c118f315cfe"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-real-estate-offers-api/zipball/50dacd77db6187411a15bdd05749d46752d33c02",
-                "reference": "50dacd77db6187411a15bdd05749d46752d33c02",
+                "url": "https://api.github.com/repos/liberusoftware/module-real-estate-offers-api/zipball/64280e09deedab4c2fe30696fc266c118f315cfe",
+                "reference": "64280e09deedab4c2fe30696fc266c118f315cfe",
                 "shasum": ""
             },
             "require": {
@@ -13282,9 +13282,10 @@
             "description": "Versioned API adapter for real-estate offers.",
             "support": {
                 "issues": "https://github.com/liberusoftware/module-real-estate-offers-api/issues",
-                "source": "https://github.com/liberusoftware/module-real-estate-offers-api/tree/v1.0.1"
+                "source": "https://github.com/liberusoftware/module-real-estate-offers-api/tree/v1.0.2"
             },
-            "time": "2026-10-26T23:18:21+00:00"
+            "time": "2026-11-21T18:22:21+00:00",
+            "published-time": "2026-11-21T18:22:25+00:00"
         },
         {
             "name": "liberusoftware/real-estate-offers-filament",
@@ -14551,16 +14552,16 @@
         },
         {
             "name": "liberusoftware/real-estate-sales-progression-api",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-real-estate-sales-progression-api.git",
-                "reference": "69737004b72e7abecf3125c7f6c093e215350f88"
+                "reference": "b90119aff540625e81e88a751821cac1fcf97a36"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-real-estate-sales-progression-api/zipball/69737004b72e7abecf3125c7f6c093e215350f88",
-                "reference": "69737004b72e7abecf3125c7f6c093e215350f88",
+                "url": "https://api.github.com/repos/liberusoftware/module-real-estate-sales-progression-api/zipball/b90119aff540625e81e88a751821cac1fcf97a36",
+                "reference": "b90119aff540625e81e88a751821cac1fcf97a36",
                 "shasum": ""
             },
             "require": {
@@ -14590,9 +14591,10 @@
             "description": "Versioned API adapter for real-estate sales progression.",
             "support": {
                 "issues": "https://github.com/liberusoftware/module-real-estate-sales-progression-api/issues",
-                "source": "https://github.com/liberusoftware/module-real-estate-sales-progression-api/tree/v1.0.1"
+                "source": "https://github.com/liberusoftware/module-real-estate-sales-progression-api/tree/v1.0.2"
             },
-            "time": "2026-11-02T16:51:13+00:00"
+            "time": "2026-11-21T18:22:44+00:00",
+            "published-time": "2026-11-21T18:22:49+00:00"
         },
         {
             "name": "liberusoftware/real-estate-sales-progression-filament",
