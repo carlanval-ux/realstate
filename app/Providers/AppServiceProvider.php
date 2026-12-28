@@ -24,8 +24,6 @@ use Liberu\RealEstate\Marketing\Domain\MarketingCampaignStatus;
 use Liberu\RealEstate\MarketingApi\Http\Controllers\MarketingCampaignController;
 use Liberu\RealEstate\PortalsReporting\Domain\PortalReportStatus;
 use Liberu\RealEstate\PortalsReportingApi\Http\Controllers\PortalReportController;
-use Liberu\RealEstate\SalesProgression\Domain\SalesProgressionStatus;
-use Liberu\RealEstate\SalesProgressionApi\Http\Controllers\SalesProgressionController;
 
 /**
  * Host behaviour that the published modules do not provide. It lives here
@@ -83,7 +81,6 @@ class AppServiceProvider extends ServiceProvider
         foreach ([
             MarketingCampaignController::class => MarketingCampaignStatus::cases(),
             PortalReportController::class => PortalReportStatus::cases(),
-            SalesProgressionController::class => SalesProgressionStatus::cases(),
         ] as $controller => $statuses) {
             Route::getRoutes()->getByAction($controller.'@transition')?->whereIn('status', array_column($statuses, 'value'));
         }

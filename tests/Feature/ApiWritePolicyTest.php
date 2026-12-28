@@ -235,12 +235,10 @@ it('applies the module policy in the active team', function (string $controller)
 
         expect(apiWriteState())->toBe($state, "{$action} changed data");
 
-        // The body is empty, so past the policy the controller may answer 422. The offer update
-        // answers 500 to everyone: the module calls UpdateOffer without its actor argument.
-        $passed = $action === 'OfferController@update' ? [500] : [200, 201, 204, 422];
+        // The body is empty, so past the policy the controller may answer 422.
         foreach ([apiWriteUser($team, [$permission]), $superAdmin] as $user) {
             DB::beginTransaction();
-            expect($status($user))->toBeIn($passed, "{$action} with permission");
+            expect($status($user))->toBeIn([200, 201, 204, 422], "{$action} with permission");
             DB::rollBack();
         }
 
