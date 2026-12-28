@@ -126,6 +126,15 @@ final class Opportunity extends Model
         return $this->nombre ?: $this->lead?->nombre;
     }
 
+    /** To greet them by. What portals give is often an alias or some initials («usuario1978», «ML»): better no name than that. */
+    public function firstName(): ?string
+    {
+        $first = (string) str((string) $this->person())->trim()->before(' ');
+
+        return preg_match('/^\p{L}[\p{L}\'’-]{2,}$/u', $first) !== 1 ? null
+            : (in_array($first, [mb_strtolower($first), mb_strtoupper($first)], true) ? mb_convert_case($first, MB_CASE_TITLE) : $first);
+    }
+
     public function town(): ?string
     {
         return $this->lead?->place() ?? $this->ciudad;
