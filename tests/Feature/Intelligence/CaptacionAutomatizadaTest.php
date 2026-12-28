@@ -297,7 +297,7 @@ it('writes first under the criterion of the legal team, without anybody recordin
     expect(captureSent())->toHaveCount(2)->and($on->only(['estado', 'permiso_origen', 'permiso_prueba', 'permiso_por']))->toBe(['estado' => 'contactado', 'permiso_origen' => 'juridico', 'permiso_prueba' => 'Criterio ficticio del servicio jurídico, 12/01/2027', 'permiso_por' => null])
         ->and(Opportunity::CONSENTS)->not->toContain('juridico')
         ->and(($this->of)($second)->estado)->toBe('contactado')->and(($this->of)($opposed)->only(['estado', 'permiso_en']))->toBe(['estado' => 'clasificado', 'permiso_en' => null])
-        ->and(($this->of)($agency)->estado)->toBe('descartado')->and(Opportunity::query()->where('lead_id', $out->id)->whereNotNull('permiso_en')->exists())->toBeFalse()
+        ->and(($this->of)($agency)->estado)->toBe('perdido')->and(Opportunity::query()->where('lead_id', $out->id)->whereNotNull('permiso_en')->exists())->toBeFalse()
         ->and($first->refresh()->only(['estado', 'asignado_id', 'contactado_en']))->toBe(['estado' => 'nuevo', 'asignado_id' => $this->sales->id, 'contactado_en' => null]);
     Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id])->assertSee('no un permiso del propietario')->assertActionVisible('permiso');
 
@@ -1578,7 +1578,7 @@ it('lets its agent talk only once GoHighLevel has, word for word, what the owner
     // What a person writes is not told as ours, and another home of the same owner goes with its own reference and message.
     ($this->writes)('Cuéntame más');
     $twin = ($this->allowed)(['telefono' => $on->phone()]);
-    $twin->messages()->create(['team_id' => $this->team->id, 'etapa' => 'inicial', 'cuerpo' => 'Sobre la otra casa.', 'estado' => 'entregado', 'clave' => 'gemela', 'enviado_en' => now()]);
+    $twin->messages()->create(['team_id' => $this->team->id, 'etapa' => 'inicial', 'cuerpo' => 'Sobre la otra casa.', 'estado' => 'entregado', 'clave' => 'inicial:gemela', 'enviado_en' => now()]);
     $on->messages()->create(['team_id' => $this->team->id, 'etapa' => 'manual', 'cuerpo' => 'Escrito a mano.', 'estado' => 'enviado', 'clave' => 'mano', 'enviado_en' => now()]);
     $twin->forceFill(['ghl_contact_id' => 'contactoFicticio'])->save();
     Engine::tick();
