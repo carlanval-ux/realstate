@@ -344,7 +344,8 @@ final class Charges
         }
 
         $say = fn (string $key, array $replace = []): string => (string) __('traspasos_cobros.avisos.'.$key, $replace);
-        $moved = $payments->where('concepto', 'servicio')->sum('cents') !== 0 && $deposits->contains(fn (Deposit $deposit): bool => $deposit->awaits() !== null);
+        // Written down, or annulled, after the operation ended with its amounts.
+        $moved = $deposits->contains(fn (Deposit $deposit): bool => $deposit->awaits() !== null) && Deposits::moved($transfer, $lock) !== 0;
 
         return [
             'lineas' => $ready,

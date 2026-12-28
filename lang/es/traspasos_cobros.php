@@ -90,7 +90,7 @@ return [
         'albaran_administracion' => 'Los albaranes los prepara administración.',
         'abono' => 'Es un abono: se había marcado más de lo que toca ahora. Lo resuelve la asesoría.',
         'descuadre' => 'Consta más dinero devuelto que cobrado. Revisa los apuntes de aquí y los de «Arras»: puede que una devolución esté apuntada dos veces.',
-        'arras_y_apuntes' => 'Hay cobros o devoluciones del servicio apuntados aquí, y la pestaña «Arras» no los descuenta. Mira este resumen antes de mover dinero.',
+        'arras_y_apuntes' => 'Después de cerrar la operación en «Arras» han cambiado los cobros o devoluciones apuntados aquí, y sus importes ya no se mueven. Mira este resumen antes de mover dinero.',
         'arras_repartidas' => 'Este presupuesto lo pagan las dos partes. Las arras se han repartido en proporción a lo que paga cada una: compruébalo.',
         'otro_presupuesto' => 'Hay más de un presupuesto aceptado. Los honorarios del servicio son los de :cuenta; los de :lista no se cuentan.',
         'encargo_anterior' => 'Hay cargos de un encargo o servicio que ya no está en vigor. Siguen contando por lo que se marcó: si no se deben, anúlalos.',

@@ -248,13 +248,43 @@ it('says what to give back of a deposit when the final fees are lower, until it 
     Charges::annulPayment($refund, $this->manager, 'Motivo inventado');
     expect(($this->sums)($transfer)[5])->toBe(42350)->and(($this->refusal)(fn () => Charges::annulPayment($refund, $this->manager, 'Otra vez')))->toBe('ya_anulado');
 
-    // It falls through: all that is still here goes back, and that is written with the deposit.
+    // It falls through: all that is still here goes back, and not what already did.
     ($this->refund)($transfer, '423.50');
     $deposit = Deposits::settle($transfer, $this->manager, 'republicado', '2027-03-10', 'Motivo inventado');
-    expect(($this->sums)($transfer))->toBe([308550, 0, 0, 308550, 0, 308550])->and(($this->warned)($transfer, 'arras_y_apuntes'))->toBeTrue()->and(($this->refusal)(fn () => ($this->refund)($transfer, '1')))->toBe('en_arras');
-    // There it says that the whole deposit has gone back, so it is told that what was written here is there twice.
+    expect(($this->sums)($transfer))->toBe([308550, 0, 0, 308550, 0, 308550])->and($deposit->devolucion_cents)->toBe(308550)->and(($this->warned)($transfer, 'arras_y_apuntes'))->toBeFalse()->and(($this->refusal)(fn () => ($this->refund)($transfer, '1')))->toBe('en_arras');
     Deposits::complete($deposit, $this->manager, '2027-03-10');
-    expect(($this->sums)($transfer)[3])->toBe(-42350)->and(($this->warned)($transfer, 'descuadre'))->toBeTrue();
+    expect(($this->sums)($transfer)[3])->toBe(0)->and(($this->summary)($transfer)['avisos'])->toBe([]);
+    // The next deposit starts afresh, and what is annulled once it has ended is told.
+    Deposits::collect($transfer, $this->manager, '1000', '2027-03-10');
+    expect(Deposits::preview($transfer, 'republicado', '2027-03-10'))->toMatchArray(['cobrado' => 100000, 'devolucion' => 100000]);
+    Deposits::settle($transfer, $this->manager, 'republicado', '2027-03-10', 'Motivo inventado');
+    Charges::annulPayment(Payment::query()->whereNull('anulado_at')->firstOrFail(), $this->manager, 'Motivo inventado');
+    expect(($this->warned)($transfer, 'arras_y_apuntes'))->toBeTrue();
+});
+
+it('settles an operation that ends with all that has come in, and not only its deposit', function () {
+    $transfer = ($this->file)();
+    $deposit = Deposits::collect($transfer, $this->manager, '1000', '2027-03-10');
+    ($this->collect)($transfer, '2509');
+    // It is all here: the fixed fee is kept and the rest goes back.
+    expect(Deposits::preview($transfer, 'retirado', '2027-03-10'))->toMatchArray(['cobrado' => 350900, 'retenido' => 266200, 'devolucion' => 84700, 'pendiente' => 0]);
+    Deposits::settle($transfer, $this->manager, 'retirado', '2027-03-10', 'Motivo inventado');
+    expect(($this->sums)($transfer))->toBe([266200, 0, 0, 350900, 0, 84700]);
+    Deposits::complete($deposit, $this->manager, '2027-03-10');
+    expect(($this->sums)($transfer))->toBe([266200, 0, 0, 266200, 0, 0])->and(($this->summary)($transfer)['avisos'])->toBe([]);
+
+    // With no deposit, what was collected counts as well.
+    $other = ($this->file)();
+    ($this->collect)($other, '1000');
+    Deposits::settle($other, $this->manager, 'venta_propia', '2027-03-10', 'Motivo inventado');
+    expect(($this->sums)($other))->toBe([266200, 0, 0, 100000, 166200, 0])->and(($this->refusal)(fn () => Deposits::collect($other, $this->manager, '1', '2027-03-10')))->toBe('fijo_ya');
+
+    // And a deposit does not ask again for what has already come in.
+    $third = ($this->file)();
+    ($this->collect)($third, '3000');
+    expect(($this->refusal)(fn () => Deposits::collect($third, $this->manager, '509.01', '2027-03-10')))->toBe('importe_mayor');
+    Deposits::collect($third, $this->manager, '509', '2027-03-10');
+    expect(($this->sums)($third))->toBe([350900, 0, 0, 350900, 0, 0]);
 });
 
 it('owes only the fixed fee once a deposit ends with it, less what was already marked', function () {

@@ -90,7 +90,7 @@ return [
         'albaran_administracion' => 'İrsaliyeleri yönetim hazırlar.',
         'abono' => 'Bu bir alacaktır: şimdi gerekenden fazlası işaretlenmişti. Mali müşavir çözer.',
         'descuadre' => 'Tahsil edilenden fazla iade görünüyor. Buradaki ve “Kaporalar” sekmesindeki notları kontrol et: bir iade iki kez not alınmış olabilir.',
-        'arras_y_apuntes' => 'Hizmet için burada not alınmış tahsilat ya da iadeler var ve “Kaporalar” sekmesi bunları hesaba katmaz. Para hareketi yapmadan önce bu özete bak.',
+        'arras_y_apuntes' => 'İşlem “Kaporalar” sekmesinde kapatıldıktan sonra burada not alınan tahsilat ya da iadeler değişti; oradaki tutarlar artık değişmez. Para hareketi yapmadan önce bu özete bak.',
         'arras_repartidas' => 'Bu teklifi iki taraf da ödüyor. Kapora, her birinin ödediği tutarla orantılı olarak paylaştırıldı: kontrol et.',
         'otro_presupuesto' => 'Birden fazla kabul edilmiş teklif var. Hizmet ücreti :cuenta teklifinden alınır; :lista hesaba katılmaz.',
         'encargo_anterior' => 'Artık yürürlükte olmayan bir sözleşmenin ya da hizmetin kalemleri var. İşaretlenen tutarla sayılmaya devam ederler: borç değilse iptal et.',

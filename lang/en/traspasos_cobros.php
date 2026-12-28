@@ -90,7 +90,7 @@ return [
         'albaran_administracion' => 'Administration prepares the service notes.',
         'abono' => 'It is a credit: more than what is due now had been marked. The tax adviser deals with it.',
         'descuadre' => 'More money has been given back than collected. Check the entries here and those in “Deposits”: a refund may have been written down twice.',
-        'arras_y_apuntes' => 'There are payments or refunds of the service written down here, and the “Deposits” tab does not take them into account. Look at this summary before moving any money.',
+        'arras_y_apuntes' => 'The payments or refunds written down here have changed since the operation was ended in “Deposits”, and its amounts no longer move. Look at this summary before moving any money.',
         'arras_repartidas' => 'Both sides pay this quote. The deposit has been shared in proportion to what each one pays: check it.',
         'otro_presupuesto' => 'There is more than one accepted quote. The fees of the service are those of :cuenta; those of :lista are not counted.',
         'encargo_anterior' => 'There are charges of an engagement or service that is no longer in force. They still count for what was marked: if they are not owed, annul them.',
