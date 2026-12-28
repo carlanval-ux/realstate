@@ -248,7 +248,9 @@ final class Sender
             $noWhatsApp = Waha::notOnWhatsApp($e->getMessage());
             $message->forceFill(['estado' => 'error', 'motivo' => $noWhatsApp ? 'sin_whatsapp' : 'envio_fallido'])->save();
             Event::log($message->team_id, 'error', $noWhatsApp ? 'sin_whatsapp' : 'envio_fallido', $on, null, $message->etapa);
-            if ($noWhatsApp) {
+            if ($noWhatsApp && $on->estado === 'autorizado') {
+                Funnel::move($on, 'perdido', 'sin_whatsapp');   // never written to and no way to
+            } elseif ($noWhatsApp) {
                 // Nobody will answer there: a person looks for another way.
                 $on->forceFill(['revision' => true, 'motivo' => 'sin_whatsapp'])->save();
                 Notices::closer($on, 'sin_whatsapp:'.$on->getKey(), __('captacion.avisos.sin_whatsapp'), outside: false);

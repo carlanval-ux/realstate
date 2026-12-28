@@ -56,7 +56,7 @@ final class Classifier
             default => null,
         };
         if ($gone !== null) {
-            return $out('descartado', $gone);
+            return $out($gone === 'agencia' ? 'perdido' : 'descartado', $gone);
         }
         if (blank($lead->ine)) {
             return $out('clasificado', 'zona_desconocida');
@@ -83,7 +83,7 @@ final class Classifier
             return $out('clasificado', 'sin_perfil', facts: $facts);
         }
         if ($lead->telefono === null) {
-            return $out('clasificado', 'sin_telefono', $profiles[0], $profiles, facts: $facts);
+            return $out('perdido', 'sin_telefono', $profiles[0], $profiles, facts: $facts);
         }
 
         return Profiles::rules($this->settings, $profiles[0])['revisar']
