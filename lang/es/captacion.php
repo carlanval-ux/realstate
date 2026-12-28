@@ -105,9 +105,10 @@ return [
         'ayuda' => 'Cuenta lo que ha pasado en el periodo elegido arriba. «Pendientes de autorización» son los que hay ahora. Los anuncios obtenidos son los que ha devuelto CASAFARI, también los de alquiler de las primeras búsquedas. Entre las agencias están los anuncios dudosos hasta que alguien los revise. «Sin búsqueda» son quienes nos escribieron o se añadieron a mano. El coste es solo el de las búsquedas.',
     ],
     'embudo' => [
-        'fases' => ['entrada' => 'Por entrar', 'permiso' => 'Permiso', 'conversacion' => 'Conversación', 'cita' => 'Cita', 'cierre' => 'Cierre'],
+        'fases' => ['entrada' => 'Por entrar', 'permiso' => 'Permiso', 'conversacion' => 'Conversación', 'cita' => 'Cita', 'cierre' => 'Cierre', 'fuera' => 'Fuera del tablero'],
         'tablero' => 'Tablero', 'lista' => 'Lista', 'citas' => 'Citas', 'anadir' => 'Añadir contacto', 'anadir_ayuda' => 'Para quien nos ha pedido información, o para uno de los nuestros en una prueba. El permiso para escribirle se apunta después.', 'prueba' => 'Es un contacto de prueba nuestro', 'prueba_ayuda' => 'No cuenta en las estadísticas ni va a GoHighLevel.', 'de_prueba' => 'Prueba',
         'por_revisar' => 'Por revisar', 'con_permiso' => 'Con permiso', 'sin_responsable' => 'Sin responsable', 'mas' => 'Y :n más, en la lista.', 'vacio' => 'Todavía no hay oportunidades', 'vacio_ayuda' => 'Aparecen solas al encender el análisis en Configuración, con lo que ya ha traído CASAFARI.',
+        'buscar' => 'Busca por nombre, teléfono, correo, referencia, inmueble o municipio', 'filtros' => 'Filtros', 'quitar' => 'Quitar búsqueda y filtros', 'encontrados' => ':n encontrado|:n encontrados', 'nadie' => 'Nadie coincide', 'nadie_ayuda' => 'Prueba con menos palabras o quita algún filtro. De quien pidió la baja ya no guardamos los datos: solo sale por su referencia.', 'entrada' => 'Entró',
     ],
     'ficha' => [
         'sin_nombre' => 'Sin nombre',

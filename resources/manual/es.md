@@ -1032,6 +1032,12 @@ captación, el permiso se apunta solo. Si a alguien se lo ha dado de palabra, pu
 El **Embudo** tiene cinco tarjetas, una por fase: pulsa una para ver solo sus propietarios, y otra vez para verlos todos. En **Resumen**, cada
 tarjeta abre debajo su lista.
 
+Para **encontrar a un propietario**, escribe en el buscador de arriba lo que sepas de él: nombre, teléfono (con o sin espacios, entero o una
+parte), correo, referencia (basta el número: «33» encuentra CAP-000033), título del anuncio o municipio. Busca a la vez en **Tablero**, **Lista** y **Citas**. Mientras buscas aparece también
+la columna **Fuera del tablero**, con los perdidos, descartados y bajas. En **Filtros** puedes elegir estado, perfil, responsable, municipio,
+campaña, procedencia, precio y fecha de entrada. **Quitar búsqueda y filtros** lo deja todo como estaba. De quien pidió la baja ya no se guardan
+los datos: solo se encuentra por su referencia.
+
 **Control diario por zona**, en **Resumen**, dice de cada búsqueda cuántos anuncios ha traído, cuántos son particulares nuevos, duplicados,
 agencias o sin teléfono, cuántos esperan autorización y en cuántos hay mensaje, respuesta, cita o encargo, con su coste. Elige arriba **Hoy** u
 otro periodo.

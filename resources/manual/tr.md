@@ -677,6 +677,12 @@ sahibiyse izin kendiliğinden kaydedilir.
 **Huni** ekranında her aşama için bir kart, toplam beş kart vardır: yalnızca o aşamadakileri görmek için karta basın, hepsini görmek için
 yeniden basın. **Özet** ekranında her kart altında kendi listesini açar.
 
+Bir **mal sahibini bulmak** için üstteki arama kutusuna onun hakkında bildiğinizi yazın: ad, telefon (boşluklu veya boşluksuz, tamamı ya da bir
+kısmı), e-posta, referans (numara yeterli: “33”, CAP-000033’ü bulur), ilan başlığı veya belediye. **Pano**, **Liste** ve **Randevular** içinde aynı anda arar. Arama sırasında kaybedilen,
+elenen ve listeden çıkanların bulunduğu **Pano dışında** sütunu da görünür. **Filtreler** bölümünde durum, profil, sorumlu, belediye, kampanya,
+kaynak, fiyat ve giriş tarihini seçebilirsiniz. **Aramayı ve filtreleri temizle** her şeyi eski hâline getirir. Listeden çıkmak isteyenlerin
+verileri artık saklanmaz: yalnızca referanslarıyla bulunurlar.
+
 **Özet** içindeki **Bölgeye göre günlük kontrol**, her arama için kaç ilan geldiğini, kaçının yeni mal sahibi, tekrar, emlakçı veya telefonsuz
 olduğunu, kaçının izin beklediğini ve kaçında mesaj, yanıt, randevu veya yetki olduğunu maliyetiyle gösterir. Üstünden **Bugün** veya başka bir
 dönem seçin.

@@ -105,9 +105,10 @@ return [
         'ayuda' => 'It counts what happened in the period chosen above. “Awaiting permission” is how many there are now. Adverts received are those CASAFARI returned, including the rentals of the first searches. Agencies include doubtful adverts until somebody reviews them. “No search” is whoever wrote to us or was added by hand. The cost is only that of the searches.',
     ],
     'embudo' => [
-        'fases' => ['entrada' => 'Coming in', 'permiso' => 'Permission', 'conversacion' => 'Conversation', 'cita' => 'Appointment', 'cierre' => 'Closing'],
+        'fases' => ['entrada' => 'Coming in', 'permiso' => 'Permission', 'conversacion' => 'Conversation', 'cita' => 'Appointment', 'cierre' => 'Closing', 'fuera' => 'Off the board'],
         'tablero' => 'Board', 'lista' => 'List', 'citas' => 'Appointments', 'anadir' => 'Add contact', 'anadir_ayuda' => 'For someone who has asked us for information, or one of our own for a test. Permission to write is recorded afterwards.', 'prueba' => 'It is a test contact of ours', 'prueba_ayuda' => 'Not counted in statistics and not sent to GoHighLevel.', 'de_prueba' => 'Test',
         'por_revisar' => 'To review', 'con_permiso' => 'With permission', 'sin_responsable' => 'Nobody in charge', 'mas' => 'And :n more, in the list.', 'vacio' => 'No opportunities yet', 'vacio_ayuda' => 'They appear by themselves when the analysis is switched on in Settings, from what CASAFARI has already brought.',
+        'buscar' => 'Search by name, phone, email, reference, property or municipality', 'filtros' => 'Filters', 'quitar' => 'Clear search and filters', 'encontrados' => ':n found|:n found', 'nadie' => 'Nobody matches', 'nadie_ayuda' => 'Try fewer words or remove a filter. We no longer keep the data of anyone who opted out: they only come up by their reference.', 'entrada' => 'Came in',
     ],
     'ficha' => [
         'sin_nombre' => 'No name',

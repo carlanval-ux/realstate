@@ -2081,6 +2081,51 @@ it('opens on each card what it stands for, and on each step of the board only it
     Livewire::test(FunnelPage::class)->assertOk()->assertDontSee('Por entrar');
 });
 
+it('finds a lead by whatever is known of it, wherever it is in the funnel', function () {
+    $ana = ($this->lead)(['nombre' => 'Ana Ficticia Núñez', 'telefono' => '600111222', 'email' => 'ana@ejemplo.es', 'titulo' => 'Ático ficticio con terraza', 'precio' => 250000]);
+    $blas = ($this->lead)(['nombre' => 'Blas Inventado', 'telefono' => '600333444', 'ciudad' => 'Canet de Berenguer', 'ine' => '46082']);
+    ($this->settings)();
+    Ingest::run(Settings::forTeam($this->team->id));
+    [$ana, $blas] = [($this->of)($ana), ($this->of)($blas)];
+    Funnel::move($blas, 'descartado', 'No encaja', byHand: true);
+    $manual = Funnel::add($this->team->id, ['nombre' => 'Contacto nuestro', 'telefono' => '600555666', 'ine' => '46220', 'ciudad' => 'Sagunto'], $this->admin);
+    $found = fn (string $text): array => Opportunity::matching(Opportunity::query()->where('team_id', $this->team->id), $text);
+
+    foreach (['ana nunez', 'NÚÑEZ', '600 11 12 22', '+34 600-111-222', '0034600111222', '34600111222', '111222', 'ana@ejemplo', 'atico terraza', $ana->reference(), 'cap-'.$ana->id] as $text) {
+        expect($found($text))->toBe([$ana->id], $text);
+    }
+    expect($found('canet blas'))->toBe([$blas->id])->and($found('contacto nuestro'))->toBe([$manual->id])
+        ->and($found('ana inventado'))->toBe([])->and($found(' '))->toBe([])->and($found('+'))->toBe([]);
+
+    // Half a reference is enough, and a phone with those digits in it does not get in the way.
+    $carla = Opportunity::query()->forceCreate(['id' => 33, 'team_id' => $this->team->id, 'nombre' => 'Carla Inventada', 'telefono' => '600777888', 'estado' => 'contactado', 'estado_en' => now(), 'origen' => 'manual']);
+    foreach (['33', '033', '000033', 'cap 33', 'CAP-33', 'cap33', 'cap-00003', 'CÁRLA'] as $text) {
+        expect($found($text))->toContain($carla->id)->not->toContain($blas->id);
+    }
+    expect($found('33'))->toBe([33])->and($found('3334'))->toBe([$blas->id]);
+
+    // One search for the three tabs. Who is out of the board shows too, only while looking for someone.
+    $page = Livewire::test(FunnelPage::class)->assertOk()->assertDontSee('Fuera del tablero')
+        ->set('fase', 'cierre')->set('buscar', 'blas')->assertSet('fase', '')->assertSee('1 encontrado')->assertSee('Fuera del tablero')
+        ->assertCanSeeTableRecords([$blas])->assertCanNotSeeTableRecords([$ana, $manual])->assertDontSee($ana->reference())
+        ->set('buscar', 'nadie con ese nombre')->assertSee('Nadie coincide')
+        ->call('limpiar')->assertSet('buscar', '')->assertCanSeeTableRecords([$ana, $blas, $manual])->assertDontSee('Fuera del tablero');
+    $page->filterTable('ine', ['46082'])->assertCanSeeTableRecords([$blas])->assertCanNotSeeTableRecords([$ana, $manual])->assertSee('1 encontrado')->assertDontSee($ana->reference())
+        ->call('limpiar')->filterTable('precio', ['desde' => '200000'])->assertCanSeeTableRecords([$ana])->assertCanNotSeeTableRecords([$blas, $manual])->assertSee('Precio desde 200.000 €')
+        ->call('limpiar')->filterTable('entrada', ['hasta' => now()->subDay()->toDateString()])->assertCanNotSeeTableRecords([$ana, $blas, $manual])
+        ->call('limpiar')->filterTable('origen', 'manual')->assertCanSeeTableRecords([$manual])->assertCanNotSeeTableRecords([$ana, $blas]);
+
+    // It is still there on coming back from a lead, and gone when a card of «Resumen» opens its own list.
+    Livewire::test(FunnelPage::class)->set('buscar', 'blas');
+    Livewire::test(FunnelPage::class)->assertSet('buscar', 'blas');
+    Livewire::withQueryParams(['filters' => ['estado' => ['values' => ['descartado']]]])->test(FunnelPage::class)->assertSet('buscar', '')->assertCanSeeTableRecords([$blas]);
+
+    // Nobody finds what is not theirs to see.
+    $ana->forceFill(['responsable_id' => $this->sales->id])->save();
+    $this->actingAs($this->sales);
+    Livewire::withQueryParams([])->test(FunnelPage::class)->set('buscar', 'blas')->assertSee('Nadie coincide')->assertDontSee($blas->reference())->set('buscar', 'ana')->assertSee($ana->reference());
+});
+
 it('brings back an advert that ran out of time only once it fits a profile', function () {
     $lead = ($this->lead)(['visto_en' => now()->subDays(20)->toDateString()]);
     ($this->settings)();
