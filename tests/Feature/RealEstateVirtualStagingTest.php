@@ -13,7 +13,7 @@ beforeEach(function (): void {
 });
 
 it('lists staging styles and uploads an optionally staged original', function (): void {
-    $user = User::factory()->create(['current_team_id' => 41]);
+    $user = grantTeamPermissions(User::factory()->create(['current_team_id' => 41]), ['Create:MediaDocument'], 41);
     $this->actingAs($user, 'sanctum')->getJson('/api/v1/real-estate/media-and-documents/staging/styles')->assertOk()->assertJsonPath('data.styles.modern', 'Modern');
 
     $response = $this->actingAs($user, 'sanctum')->postJson('/api/v1/real-estate/media-and-documents/staging/upload', ['property_id' => 99, 'image' => UploadedFile::fake()->image('lounge.jpg'), 'staging_style' => 'modern', 'auto_stage' => true]);
@@ -22,7 +22,7 @@ it('lists staging styles and uploads an optionally staged original', function ()
 });
 
 it('stages an existing original once and keeps it team scoped', function (): void {
-    $user = User::factory()->create(['current_team_id' => 41]);
+    $user = grantTeamPermissions(User::factory()->create(['current_team_id' => 41]), ['Update:MediaDocument'], 41);
     $path = 'property-images/41/original.jpg';
     Storage::disk('public')->put($path, 'image');
     $original = MediaDocument::query()->create(['team_id' => 41, 'created_by' => $user->getKey(), 'property_id' => 99, 'kind' => 'photo', 'path' => $path, 'metadata' => ['staged' => false]]);

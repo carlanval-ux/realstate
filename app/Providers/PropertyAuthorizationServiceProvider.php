@@ -8,39 +8,88 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Liberu\RealEstate\Core\Models\Agency;
+use Liberu\RealEstate\Core\Models\Branch;
+use Liberu\RealEstate\Core\Models\StatusDefinition;
+use Liberu\RealEstate\Core\Models\Territory;
+use Liberu\RealEstate\CoreApi\Http\Controllers\AgencyController;
+use Liberu\RealEstate\CoreApi\Http\Controllers\BranchController;
+use Liberu\RealEstate\CoreApi\Http\Controllers\CoreConfigurationController;
+use Liberu\RealEstate\CoreApi\Http\Controllers\TerritoryController;
+use Liberu\RealEstate\Instructions\Models\Instruction;
+use Liberu\RealEstate\InstructionsApi\Http\Controllers\InstructionController;
+use Liberu\RealEstate\Lettings\Models\Letting;
+use Liberu\RealEstate\LettingsApi\Http\Controllers\LettingController;
+use Liberu\RealEstate\Listings\Models\Listing;
+use Liberu\RealEstate\ListingsApi\Http\Controllers\ListingController;
+use Liberu\RealEstate\Marketing\Models\MarketingCampaign;
+use Liberu\RealEstate\MarketingApi\Http\Controllers\MarketingCampaignController;
+use Liberu\RealEstate\Matching\Models\MatchProfile;
+use Liberu\RealEstate\MatchingApi\Http\Controllers\MatchProfileController;
+use Liberu\RealEstate\MediaAndDocuments\Models\MediaDocument;
+use Liberu\RealEstate\MediaAndDocumentsApi\Http\Controllers\MediaDocumentController;
+use Liberu\RealEstate\MediaAndDocumentsApi\Http\Controllers\VirtualStagingController;
+use Liberu\RealEstate\Offers\Models\Offer;
+use Liberu\RealEstate\OffersApi\Http\Controllers\OfferController;
 use Liberu\RealEstate\Parties\Models\Party;
+use Liberu\RealEstate\PartiesApi\Http\Controllers\PartyController;
+use Liberu\RealEstate\PortalsReporting\Models\PortalReport;
+use Liberu\RealEstate\PortalsReportingApi\Http\Controllers\PortalReportController;
 use Liberu\RealEstate\Properties\Models\Property;
 use Liberu\RealEstate\Properties\Models\PropertyCategory;
 use Liberu\RealEstate\Properties\Models\PropertyTemplate;
+use Liberu\RealEstate\PropertiesApi\Http\Controllers\PropertyArTourController;
+use Liberu\RealEstate\PropertiesApi\Http\Controllers\PropertyCategoryController;
+use Liberu\RealEstate\PropertiesApi\Http\Controllers\PropertyController;
+use Liberu\RealEstate\PropertiesApi\Http\Controllers\PropertyTemplateController;
 use Liberu\RealEstate\PropertiesLivewire\Components\PropertyList;
+use Liberu\RealEstate\PropertyManagement\Models\ManagementRecord;
+use Liberu\RealEstate\PropertyManagementApi\Http\Controllers\ManagementRecordController;
+use Liberu\RealEstate\SalesProgression\Models\SalesProgression;
+use Liberu\RealEstate\SalesProgressionApi\Http\Controllers\SalesProgressionController;
+use Liberu\RealEstate\Valuations\Models\Valuation;
+use Liberu\RealEstate\ValuationsApi\Http\Controllers\ValuationController;
+use Liberu\RealEstate\Viewings\Models\Viewing;
+use Liberu\RealEstate\ViewingsApi\Http\Controllers\ViewingController;
 use Liberu\RealEstate\ViewingsLivewire\Components\ViewingBooking;
 use Livewire\Component;
 use Livewire\Livewire;
 
 /**
- * Applies the property policies to the public pages and the API, whose module
+ * Applies the module policies to the public pages and the API, whose module
  * code only checks the team. The panels keep their own checks.
  */
 class PropertyAuthorizationServiceProvider extends ServiceProvider
 {
-    /** Route name after "real-estate." => [policy ability, route parameter or model class]. */
-    private const API_ROUTES = [
-        'properties.store' => ['create', Property::class],
-        'properties.update' => ['update', 'property'],
-        'properties.destroy' => ['delete', 'property'],
-        'properties.transition' => ['update', 'property'],
-        'properties.units' => ['update', 'property'],
-        'properties.keys' => ['update', 'property'],
-        'properties.walkability' => ['update', 'property'],
-        'properties.ar-tour.enable' => ['update', 'property'],
-        'properties.ar-tour.disable' => ['update', 'property'],
-        'properties.ar-tour.settings' => ['update', 'property'],
-        'property-categories.store' => ['create', PropertyCategory::class],
-        'property-categories.update' => ['update', 'category'],
-        'property-categories.destroy' => ['delete', 'category'],
-        'property-templates.store' => ['create', PropertyTemplate::class],
-        'property-templates.update' => ['update', 'template'],
-        'property-templates.destroy' => ['delete', 'template'],
+    /**
+     * Controller => [model, route parameter, exceptions]. "store" needs the
+     * create ability, "destroy" delete and any other write update, unless the
+     * exceptions name another ability or null for none.
+     */
+    private const API_CONTROLLERS = [
+        PropertyController::class => [Property::class, 'property', ['favorite' => null, 'removeFavorite' => null, 'taxEstimate' => null, 'share' => null]],
+        PropertyArTourController::class => [Property::class, 'property'],
+        PropertyCategoryController::class => [PropertyCategory::class, 'category'],
+        PropertyTemplateController::class => [PropertyTemplate::class, 'template'],
+        AgencyController::class => [Agency::class, 'agency'],
+        BranchController::class => [Branch::class, 'branch'],
+        TerritoryController::class => [Territory::class, 'territory'],
+        CoreConfigurationController::class => [StatusDefinition::class, '', ['status' => 'create', 'terminology' => null, 'audit' => null]],
+        InstructionController::class => [Instruction::class, 'instruction'],
+        LettingController::class => [Letting::class, 'letting', ['store' => null]],
+        ManagementRecordController::class => [ManagementRecord::class, 'record', ['store' => null]],
+        ListingController::class => [Listing::class, 'listing'],
+        MarketingCampaignController::class => [MarketingCampaign::class, 'marketingCampaign'],
+        MatchProfileController::class => [MatchProfile::class, 'matchProfile', ['calculateScore' => null, 'recommendProperties' => null]],
+        MediaDocumentController::class => [MediaDocument::class, 'mediaDocument', ['brochure' => null]],
+        VirtualStagingController::class => [MediaDocument::class, 'mediaDocument', ['upload' => 'create']],
+        OfferController::class => [Offer::class, 'offer'],
+        PartyController::class => [Party::class, 'party'],
+        PortalReportController::class => [PortalReport::class, 'portalReport'],
+        SalesProgressionController::class => [SalesProgression::class, 'salesProgression'],
+        ValuationController::class => [Valuation::class, 'valuation', ['calculateHome' => null, 'calculateProperty' => null, 'calculateNeuralProperty' => null, 'calculateMortgage' => null, 'calculateRentalYield' => null]],
+        // Customers request and cancel their own viewings.
+        ViewingController::class => [Viewing::class, 'viewing', ['store' => null, 'cancel' => null]],
     ];
 
     public function boot(): void
@@ -85,9 +134,21 @@ class PropertyAuthorizationServiceProvider extends ServiceProvider
         }
 
         foreach (Route::getRoutes()->getRoutes() as $route) {
-            [$ability, $target] = self::API_ROUTES[str((string) $route->getName())->after('real-estate.')->toString()] ?? [null, null];
+            [$controller, $method] = [...explode('@', $route->getActionName()), ''];
+            [$model, $parameter, $exceptions] = [...(self::API_CONTROLLERS[$controller] ?? [null, null]), []];
+
+            if ($model === null || $route->methods() === ['GET', 'HEAD']) {
+                continue;
+            }
+
+            $ability = array_key_exists($method, $exceptions) ? $exceptions[$method] : match ($method) {
+                'store' => 'create',
+                'destroy' => 'delete',
+                default => 'update',
+            };
 
             if ($ability !== null) {
+                $target = $ability === 'create' ? $model : $parameter;
                 $route->middleware("can:team-policy,'{$ability}',{$target}");
             }
         }

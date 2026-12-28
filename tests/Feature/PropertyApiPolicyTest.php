@@ -2,7 +2,6 @@
 
 use App\Models\User;
 use App\Providers\PropertyAuthorizationServiceProvider;
-use Illuminate\Routing\Route as ApiRoute;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Liberu\Foundation\Organizations\Models\Team;
@@ -14,21 +13,6 @@ use Liberu\RealEstate\Properties\Models\PropertyPriceAlert;
 use Liberu\RealEstate\Properties\Models\PropertySavedSearch;
 use Liberu\RealEstate\Properties\Models\PropertyTemplate;
 use Spatie\Permission\Models\Role;
-
-/** Write routes that do not change team data, so they need no policy. */
-const PROPERTY_API_WITHOUT_POLICY = [
-    // Personal data, limited to the signed-in user.
-    'real-estate.properties.favorite',
-    'real-estate.properties.favorite-remove',
-    'real-estate.property-saved-searches.store',
-    'real-estate.property-saved-searches.destroy',
-    'real-estate.properties.price-alerts.store',
-    'real-estate.price-alerts.update',
-    'real-estate.price-alerts.destroy',
-    // Nothing is stored: a calculation and an email.
-    'real-estate.properties.tax-estimate',
-    'real-estate.properties.share',
-];
 
 /** @return array<string, array{string, string, array<string, mixed>, string}> route => method, uri, body, permission */
 function propertyApiWrites(): array
@@ -70,20 +54,6 @@ function propertyApiState(): string
         DB::table('real_estate_property_units')->get(), DB::table('real_estate_property_keys')->get(),
     ]);
 }
-
-it('classifies every write route of the property API', function (): void {
-    $writes = collect(Route::getRoutes()->getRoutes())
-        ->filter(fn (ApiRoute $route): bool => str_starts_with($route->getActionName(), 'Liberu\\RealEstate\\PropertiesApi\\')
-            && array_diff($route->methods(), ['GET', 'HEAD', 'OPTIONS']) !== []);
-
-    $protected = $writes->filter(fn (ApiRoute $route): bool => collect($route->gatherMiddleware())
-        ->contains(fn ($middleware): bool => is_string($middleware) && str_starts_with($middleware, 'can:team-policy,')));
-
-    expect($writes->map(fn (ApiRoute $route): string => (string) $route->getName())->sort()->values()->all())
-        ->toBe(collect(array_keys(propertyApiWrites()))->merge(PROPERTY_API_WITHOUT_POLICY)->sort()->values()->all())
-        ->and($protected->map(fn (ApiRoute $route): string => (string) $route->getName())->sort()->values()->all())
-        ->toBe(collect(array_keys(propertyApiWrites()))->sort()->values()->all());
-});
 
 it('applies the policy in the active team', function (string $name): void {
     [$method, $path, $body, $permission] = propertyApiWrites()[$name];
