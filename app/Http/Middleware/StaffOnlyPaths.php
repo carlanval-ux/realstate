@@ -50,6 +50,11 @@ final class StaffOnlyPaths
             return response()->json(['message' => 'No encontrado.'], 404);
         }
 
+        // In this mode a token request only issues the token: sessions start on the login page.
+        if (config('app.staff_only') && $request->isMethod('POST') && $request->is('api/v1/auth/token')) {
+            config(['sanctum.stateful' => []]);
+        }
+
         if (! config('app.staff_only') || $request->is(...self::ALLOWED)) {
             return $next($request);
         }
