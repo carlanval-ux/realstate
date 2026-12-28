@@ -75,7 +75,7 @@ final class Funnel
     /** @return list<string> */
     public static function options(Opportunity $on): array
     {
-        $states = self::BY_HAND[$on->estado] ?? [];
+        $states = [...self::BY_HAND[$on->estado] ?? [], ...($on->estado === 'perdido' && $on->motivo === 'agencia' ? ['clasificado'] : [])];   // the rules may have got it wrong
 
         // Whoever asked agencies to stay away does not get in by hand: only by asking for it themselves (grant()).
         return $on->perfil === Profiles::OPPOSED && $on->permiso_en === null ? array_values(array_intersect($states, ['descartado', 'baja', 'clasificado'])) : $states;
@@ -109,7 +109,7 @@ final class Funnel
             if (trim($why) === '') {
                 throw new CaptureException('falta_motivo');
             }
-            if ($byHand && $from === 'descartado') {
+            if ($byHand && ($from === 'descartado' || $to === 'clasificado')) {
                 $on->analisis = [...($on->analisis ?? []), 'veredicto' => 'particular'];   // a person says the rules got it wrong
             }
             if (isset($on->analisis['propuesta_pendiente'])) {

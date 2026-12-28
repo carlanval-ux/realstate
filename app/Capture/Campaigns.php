@@ -132,7 +132,7 @@ final class Campaigns
         return ['total' => $total, 'listos' => $why['listo'] ?? 0, 'motivos' => array_diff_key($why, ['listo' => 1])];
     }
 
-    /** Puts the first message of whoever may be written to in the queue, once each. */
+    /** Puts the first message of whoever may be written to in the queue, once each. Another advert of somebody already being written to does not wait for anything: it is lost. */
     public static function plan(Settings $settings): int
     {
         $campaigns = Campaign::query()->where('team_id', $settings->team_id)->where('estado', 'activa')->orderBy('id')->get();
@@ -142,7 +142,12 @@ final class Campaigns
                 break;
             }
             $campaign = $campaigns->first(fn (Campaign $campaign): bool => self::covers($campaign, $on));
-            if ($campaign === null || $on->refusal() !== null || self::written($settings, $on) || self::busy($on)) {
+            if ($campaign === null || $on->refusal() !== null || self::written($settings, $on)) {
+                continue;
+            }
+            if (self::busy($on)) {
+                Funnel::move($on, 'perdido', 'mismo_propietario');
+
                 continue;
             }
             $planned += self::queue($settings, $campaign, $on, 'inicial', now()) ? 1 : 0;

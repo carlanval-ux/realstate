@@ -240,7 +240,7 @@ it('starts by itself from what the morning search brings, and writes one by one,
     $at('2027-01-12 07:35');
 
     $states = fn (): array => Opportunity::query()->orderBy('id')->get()->map(fn (Opportunity $on): string => $on->estado.':'.$on->motivo)->all();
-    expect($states())->toBe(['pendiente_permiso:asignada', 'pendiente_permiso:asignada', 'descartado:agencia', 'clasificado:sin_telefono'])
+    expect($states())->toBe(['pendiente_permiso:asignada', 'pendiente_permiso:asignada', 'perdido:agencia', 'perdido:sin_telefono'])
         ->and(Opportunity::query()->where('estado', 'pendiente_permiso')->pluck('responsable_id')->unique()->all())->toBe([$this->sales->id])
         ->and(Message::query()->count())->toBe(0);
     $at('2027-01-12 10:00');
@@ -297,7 +297,7 @@ it('writes first under the criterion of the legal team, without anybody recordin
     expect(captureSent())->toHaveCount(2)->and($on->only(['estado', 'permiso_origen', 'permiso_prueba', 'permiso_por']))->toBe(['estado' => 'contactado', 'permiso_origen' => 'juridico', 'permiso_prueba' => 'Criterio ficticio del servicio jurídico, 12/01/2027', 'permiso_por' => null])
         ->and(Opportunity::CONSENTS)->not->toContain('juridico')
         ->and(($this->of)($second)->estado)->toBe('contactado')->and(($this->of)($opposed)->only(['estado', 'permiso_en']))->toBe(['estado' => 'clasificado', 'permiso_en' => null])
-        ->and(($this->of)($agency)->estado)->toBe('descartado')->and(Opportunity::query()->where('lead_id', $out->id)->whereNotNull('permiso_en')->exists())->toBeFalse()
+        ->and(($this->of)($agency)->estado)->toBe('perdido')->and(Opportunity::query()->where('lead_id', $out->id)->whereNotNull('permiso_en')->exists())->toBeFalse()
         ->and($first->refresh()->only(['estado', 'asignado_id', 'contactado_en']))->toBe(['estado' => 'nuevo', 'asignado_id' => $this->sales->id, 'contactado_en' => null]);
     Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id])->assertSee('no un permiso del propietario')->assertActionVisible('permiso');
 
@@ -388,7 +388,7 @@ it('leaves out agencies, other places and whoever asks agencies to stay away, an
     ($this->settings)();
     Engine::tick();
 
-    expect(($this->of)($agency)->only(['estado', 'motivo']))->toBe(['estado' => 'descartado', 'motivo' => 'agencia'])
+    expect(($this->of)($agency)->only(['estado', 'motivo']))->toBe(['estado' => 'perdido', 'motivo' => 'agencia'])->and(Funnel::options(($this->of)($agency)))->toContain('clasificado')
         ->and(($this->of)($far)->only(['estado', 'motivo']))->toBe(['estado' => 'descartado', 'motivo' => 'fuera_de_zona'])
         ->and(($this->of)($unknown)->only(['estado', 'motivo']))->toBe(['estado' => 'clasificado', 'motivo' => 'zona_desconocida'])
         ->and(($this->of)($opposed)->only(['estado', 'motivo', 'perfil']))->toBe(['estado' => 'clasificado', 'motivo' => 'oposicion_agencias', 'perfil' => 'rechaza_agencias'])
@@ -564,7 +564,32 @@ it('never has the same owner in two sequences', function () {
     $b = ($this->allowed)(['telefono' => '600000060']);
     Engine::tick();
     Engine::tick();
-    expect(captureSent())->toHaveCount(1)->and([$a->refresh()->estado, $b->refresh()->estado])->toBe(['contactado', 'autorizado']);
+    expect(captureSent())->toHaveCount(1)->and([$a->refresh()->estado, $b->refresh()->estado, $b->motivo])->toBe(['contactado', 'perdido', 'mismo_propietario']);
+});
+
+it('gives up on whoever has no WhatsApp instead of leaving them waiting, and their phone stays on the list to be called', function () {
+    fakeCapture(['https://waha.prueba/api/sendText' => Http::response(['message' => 'The number is not on WhatsApp'], 422)]);
+    ($this->real)();
+    $on = ($this->allowed)();
+    Engine::tick();
+    expect($on->refresh()->only(['estado', 'motivo', 'revision']))->toBe(['estado' => 'perdido', 'motivo' => 'sin_whatsapp', 'revision' => false])
+        ->and($on->lead->refresh()->estado)->toBe('nuevo')->and(Line::forTeam($this->team->id)->ready())->toBeTrue();
+});
+
+it('does not silence its agent with an owner because another advert of theirs is over', function () {
+    $ghl = fakeGhl();
+    ($this->real)([...CAPTURE_GHL, 'agenda_ghl' => true, 'ia_ghl' => true, 'ia_aislamiento' => 'Probado']);
+    ($this->closer)($this->sales, ['calendario_llamada' => 'calendarioFicticio']);
+    $on = ($this->allowed)();
+    Engine::tick();
+    expect($on->refresh()->ghl_agente)->toBeTrue();
+    $ghl->calls = [];
+    $twin = ($this->allowed)(['telefono' => $on->phone()]);
+    Engine::tick();
+    $silenced = fn (): bool => collect($ghl->calls)->contains(fn (array $c): bool => $c[0] === 'DELETE' && str_ends_with($c[1], '/tags'));
+    expect($twin->refresh()->only(['estado', 'ghl_contact_id']))->toBe(['estado' => 'perdido', 'ghl_contact_id' => 'contactoFicticio'])->and($silenced())->toBeFalse()->and($on->refresh()->ghl_agente)->toBeTrue();
+    Funnel::move($on, 'perdido', 'sin_interes');
+    expect($silenced())->toBeTrue();
 });
 
 it('never writes a first message twice, whatever the campaign, nor when it is not known whether it arrived', function () {
@@ -1028,7 +1053,7 @@ it('takes a home from «they accept» to its signed mandate by its own ids, with
         ->and($intake->answers)->not->toHaveKey('iban')
         ->and([$request->party_id, $request->property_id])->toBe([$on->party_id, $on->property_id])
         ->and(Arr::only($request->values, ['inmueble_tipo', 'venta_modalidad', 'precio_venta', 'venta_comision_pct', 'venta_comision_total', 'venta_duracion_meses', 'venta_penalizacion_pct']))->toEqual(['inmueble_tipo' => 'Casa', 'venta_modalidad' => 'Servicio ficticio', 'precio_venta' => '95.000', 'venta_comision_pct' => '1', 'venta_comision_total' => '1.149,50', 'venta_duracion_meses' => '6', 'venta_penalizacion_pct' => '1'])
-        ->and($request->signers()->pluck('role')->all())->toBe(['propietario', 'clarto'])->and($request->expires_at->toDateString())->toBe('2027-01-26')->and($twin->refresh()->estado)->toBe('autorizado');
+        ->and($request->signers()->pluck('role')->all())->toBe(['propietario', 'clarto'])->and($request->expires_at->toDateString())->toBe('2027-01-26')->and($twin->refresh()->estado)->toBe('perdido');
 
     // The invitation, and no reminder once it is signed. The other home goes on as it was.
     $request->signers()->where('role', 'propietario')->sole()->forceFill(['sign_url' => 'https://firma.example/1'])->save();
@@ -1038,7 +1063,7 @@ it('takes a home from «they accept» to its signed mandate by its own ids, with
     $request->documents()->create(['kind' => 'firmado', 'name' => 'Encargo ficticio', 'path' => 'firma/firmado-ficticio.pdf', 'sha256' => hash('sha256', '%PDF-ficticio'), 'size' => 13]);
     captureSigns($request);
     captureSigns($request->refresh());   // told twice
-    expect($on->refresh()->only(['estado', 'encargo_estado', 'honorarios']))->toBe(['estado' => 'captado', 'encargo_estado' => 'firmado', 'honorarios' => 950.0])->and($twin->refresh()->estado)->toBe('autorizado')
+    expect($on->refresh()->only(['estado', 'encargo_estado', 'honorarios']))->toBe(['estado' => 'captado', 'encargo_estado' => 'firmado', 'honorarios' => 950.0])->and($twin->refresh()->estado)->toBe('perdido')
         ->and($on->messages()->where('etapa', 'firma_1')->where('estado', 'pendiente')->count())->toBe(0)->and(Party::query()->where('team_id', $this->team->id)->count())->toBe(1);
     Engine::tick();
     expect(array_count_values(captureSent())['Gracias, Persona.'])->toBe(1)->and($on->messages()->where('etapa', 'firmado')->where('canal', 'email')->sole()->estado)->toBe('enviado')
@@ -1358,6 +1383,7 @@ it('does not guess which home an appointment is about, and stops its agent at th
     expect($on->refresh()->ghl_agente)->toBeFalse()->and($this->admin->notifications()->where('data->title', __('captacion.avisos.ia_agotada'))->count())->toBe(1);
 
     $twin = ($this->allowed)(['telefono' => '600000060']);
+    Funnel::move($twin, 'conversacion', 'Ha llamado');
     $ghl->events = [['id' => 'cita-1', 'calendarId' => 'calendarioFicticio', 'appoinmentStatus' => 'confirmed', 'startTime' => '2027-01-14 12:00:00']];
     Engine::tick();
     Engine::tick();
@@ -1552,7 +1578,7 @@ it('lets its agent talk only once GoHighLevel has, word for word, what the owner
     // What a person writes is not told as ours, and another home of the same owner goes with its own reference and message.
     ($this->writes)('Cuéntame más');
     $twin = ($this->allowed)(['telefono' => $on->phone()]);
-    $twin->messages()->create(['team_id' => $this->team->id, 'etapa' => 'inicial', 'cuerpo' => 'Sobre la otra casa.', 'estado' => 'entregado', 'clave' => 'gemela', 'enviado_en' => now()]);
+    $twin->messages()->create(['team_id' => $this->team->id, 'etapa' => 'inicial', 'cuerpo' => 'Sobre la otra casa.', 'estado' => 'entregado', 'clave' => 'inicial:gemela', 'enviado_en' => now()]);
     $on->messages()->create(['team_id' => $this->team->id, 'etapa' => 'manual', 'cuerpo' => 'Escrito a mano.', 'estado' => 'enviado', 'clave' => 'mano', 'enviado_en' => now()]);
     $twin->forceFill(['ghl_contact_id' => 'contactoFicticio'])->save();
     Engine::tick();
@@ -1905,7 +1931,7 @@ it('waits for the day the owner asked for, and lets a person add the phone an ad
     $mute = ($this->lead)(['telefono' => null]);
     Engine::tick();
     $quiet = ($this->of)($mute);
-    expect($quiet->only(['estado', 'motivo']))->toBe(['estado' => 'clasificado', 'motivo' => 'sin_telefono']);
+    expect($quiet->only(['estado', 'motivo']))->toBe(['estado' => 'perdido', 'motivo' => 'sin_telefono']);
     Carbon::setTestNow(now()->addMinute());
     Funnel::reach($quiet, '600 000 091', 'Persona@Example.com');
     Engine::tick();

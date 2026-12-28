@@ -196,9 +196,19 @@ final class Ghl
             }
             $on->forceFill(['ghl_opportunity_id' => null]);   // deleted there
         }
-        $ghl->removeTags((string) $on->ghl_contact_id, [$settings->get('ghl_etiqueta').'-agente']);
+        self::hush($ghl, $on, $settings);
         $on->forceFill(['ghl_agente' => false, 'ghl_huella' => null, 'ghl_fase' => $on->estado])->save();
         Event::log($on->team_id, 'ghl', 'ghl_sincronizada', $on, null, $on->estado);
+    }
+
+    /** Its agent goes quiet, unless it is this home that is over (or never began) and it is talking to that same contact about another one. */
+    private static function hush(GhlClient $ghl, Opportunity $on, Settings $settings): void
+    {
+        $talking = ! in_array($on->estado, [...Funnel::BUSY, 'baja'], true)
+            && Opportunity::query()->where('team_id', $on->team_id)->where('ghl_contact_id', $on->ghl_contact_id)->whereKeyNot($on->getKey())->where('ghl_agente', true)->exists();
+        if (! $talking) {
+            $ghl->removeTags((string) $on->ghl_contact_id, [$settings->get('ghl_etiqueta').'-agente']);
+        }
     }
 
     private static function reconcile(Opportunity $on, GhlClient $ghl, Settings $settings): void
@@ -566,7 +576,7 @@ final class Ghl
         }
         $ghl->addTags($on->ghl_contact_id, [$tag, ...($talks ? [$agent] : [])]);
         if (! $talks) {
-            $ghl->removeTags($on->ghl_contact_id, [$agent]);
+            self::hush($ghl, $on, $settings);
             $on->forceFill(['ghl_agente' => false])->save();
         }
 
