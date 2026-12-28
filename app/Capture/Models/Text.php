@@ -43,7 +43,7 @@ final class Text extends Model
     public const LANGUAGES = ['es', 'ca', 'en', 'fr', 'de'];
 
     public const VARIABLES = ['nombre', 'portal', 'municipio', 'tipo_inmueble', 'el_inmueble', 'inmueble', 'precio_actual', 'precio_anterior', 'dias_publicado', 'fecha_publicacion', 'enlace_anuncio', 'perfil', 'servicio', 'comercial',
-        'modalidad', 'fecha_cita', 'hora_cita', 'enlace_videollamada', 'enlace_propuesta', 'enlace_datos', 'enlace_firma', 'enlace_privacidad', 'web_clarto', 'motivacion'];
+        'modalidad', 'fecha_cita', 'hora_cita', 'enlace_videollamada', 'telefono_llamada', 'enlace_propuesta', 'enlace_datos', 'enlace_firma', 'enlace_privacidad', 'web_clarto', 'motivacion'];
 
     public const KEY = ['team_id', 'campaign_id', 'perfil', 'etapa', 'objecion', 'idioma', 'variante'];
 

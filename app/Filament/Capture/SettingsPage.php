@@ -48,7 +48,7 @@ final class SettingsPage extends Page implements HasTable
 
     private const NEEDS = [CaptureAccess::CONFIGURE];
 
-    private const KEYS = [...Settings::SWITCHES, 'historico_dias', 'criterio_contacto', 'privacidad_url', 'pie_inicial', 'web', 'coste_otros', 'llamada_min', 'video_min', 'recordatorios', 'avisos_comercial', 'avisos_resultado', 'plazos', 'dudas_dias', 'secuencias', 'firma_dias', 'ia_respuestas', 'ia_max_mes'];
+    private const KEYS = [...Settings::SWITCHES, 'historico_dias', 'criterio_contacto', 'privacidad_url', 'pie_inicial', 'web', 'coste_otros', 'llamada_min', 'video_min', 'telefono_llamada', 'recordatorios', 'avisos_comercial', 'avisos_resultado', 'plazos', 'dudas_dias', 'secuencias', 'firma_dias', 'ia_respuestas', 'ia_max_mes'];
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-adjustments-horizontal';
 
@@ -100,6 +100,7 @@ final class SettingsPage extends Page implements HasTable
             Section::make($t('citas'))->compact()->columns(['default' => 1, 'sm' => 2])->schema([
                 TextInput::make('llamada_min')->label($t('llamada_min'))->integer()->minValue(5)->maxValue(120)->suffix('min')->required(),
                 TextInput::make('video_min')->label($t('video_min'))->integer()->minValue(5)->maxValue(120)->suffix('min')->required(),
+                TextInput::make('telefono_llamada')->label($t('telefono_llamada'))->helperText($t('telefono_llamada_ayuda'))->tel()->maxLength(20)->columnSpanFull(),
                 TagsInput::make('recordatorios')->label($t('recordatorios'))->helperText($t('recordatorios_ayuda'))->nestedRecursiveRules(['integer', 'between:1,168'])->columnSpanFull(),
                 TagsInput::make('avisos_comercial')->label($t('avisos_comercial'))->nestedRecursiveRules(['integer', 'between:1,168'])->columnSpanFull(),
                 TagsInput::make('avisos_resultado')->label($t('avisos_resultado'))->helperText($t('avisos_resultado_ayuda'))->nestedRecursiveRules(['integer', 'between:1,168'])->columnSpanFull(),

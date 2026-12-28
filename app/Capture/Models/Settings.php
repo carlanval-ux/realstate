@@ -48,7 +48,7 @@ final class Settings extends Model
         'palabras_agencia' => ['inmobiliaria', 'inmobiliarias', 'agencia', 'real estate', 'agente inmobiliario', 'asesor inmobiliario', 'personal shopper'],
         'palabras_oposicion' => ['abstenerse agencias', 'abstenerse inmobiliarias', 'agencias abstenerse', 'inmobiliarias abstenerse', 'abstenganse agencias', 'abstenganse inmobiliarias', 'no agencias', 'no inmobiliarias', 'agencias no', 'inmobiliarias no', 'sin agencias', 'sin inmobiliarias', 'no intermediarios', 'sin intermediarios', 'no acepto agencias', 'no quiero agencias'],
         'perfiles' => [],
-        'llamada_min' => 15, 'video_min' => 25, 'recordatorios' => [24, 1],
+        'llamada_min' => 15, 'video_min' => 25, 'recordatorios' => [24, 1], 'telefono_llamada' => null,
         // What the company's lawyers have validated, in words. While it is empty only whoever gave permission is written to.
         'criterio_contacto' => null,
         'privacidad_url' => null, 'pie_inicial' => null, 'web' => 'https://clarto.es', 'coste_otros' => 0,
