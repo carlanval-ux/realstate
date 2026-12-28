@@ -51,12 +51,13 @@ final class Ingest
         return $new;
     }
 
-    /** New ones, those whose advert changed, all of them when the rules change, and once a day because adverts grow old. */
+    /** New ones, those whose advert changed, all of them when the rules change, and once a day because adverts grow old. Whoever was lost for want of a phone comes back when there is one. */
     private static function classify(Settings $settings): int
     {
         $table = (new Opportunity())->getTable();
         $pending = Opportunity::query()->where('team_id', $settings->team_id)->whereNotNull('lead_id')
-            ->where(fn (Builder $q) => $q->whereIn('estado', Funnel::EARLY)->orWhere(fn (Builder $q) => $q->where('estado', 'descartado')->where(fn (Builder $q) => $q->where('motivo', 'fuera_de_zona')->orWhere(fn (Builder $q) => $q->where('motivo', 'plazo_vencido')->whereNull('perfil')))))
+            ->where(fn (Builder $q) => $q->whereIn('estado', Funnel::EARLY)->orWhere(fn (Builder $q) => $q->where('estado', 'descartado')->where(fn (Builder $q) => $q->where('motivo', 'fuera_de_zona')->orWhere(fn (Builder $q) => $q->where('motivo', 'plazo_vencido')->whereNull('perfil'))))
+                ->orWhere(fn (Builder $q) => $q->where('estado', 'perdido')->where('motivo', 'sin_telefono')->whereHas('lead', fn (Builder $q) => $q->whereNotNull('telefono'))))
             ->where(fn (Builder $q) => $q->whereNull('clasificado_en')->orWhere('config_version', '!=', $settings->version)->orWhere('clasificado_en', '<', now(Clock::TZ)->startOfDay()->utc())
                 ->orWhereExists(fn ($q) => $q->from('clarto_casafari_leads')->whereColumn('clarto_casafari_leads.id', $table.'.lead_id')->whereColumn('clarto_casafari_leads.updated_at', '>', $table.'.clasificado_en')))
             ->with('lead.zone')->orderBy('clasificado_en')->orderBy('id')->limit(self::BATCH)->get();
@@ -114,7 +115,7 @@ final class Ingest
         // Already past the rules (a person accepted it, or somebody is after the permission): only what rules it out counts.
         $kept = $result['estado'] === 'clasificado' && in_array($on->estado, ['elegible', 'pendiente_permiso'], true) && ! in_array($result['motivo'], ['oposicion_agencias', 'zona_desconocida'], true);
         $on->forceFill([
-            'perfil' => $kept || $result['estado'] === 'descartado' ? ($on->perfil ?? $result['perfil']) : $result['perfil'], 'perfiles' => $result['perfiles'],
+            'perfil' => $kept || in_array($result['estado'], ['perdido', 'descartado'], true) ? ($on->perfil ?? $result['perfil']) : $result['perfil'], 'perfiles' => $result['perfiles'],
             'analisis' => [...array_intersect_key($on->analisis ?? [], ['ia' => 1, 'veredicto' => 1]), ...$result['datos']], 'telefono_hash' => $on->lead->telefono_hash,
             'ciudad' => $on->lead->ciudad, 'ine' => $on->lead->ine ?: null, 'revision' => ! $kept && $result['revision'], 'clasificado_en' => now(), 'config_version' => $settings->version,
         ]);
