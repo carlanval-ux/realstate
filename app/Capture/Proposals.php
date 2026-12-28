@@ -161,7 +161,7 @@ final class Proposals
         });
         $c->newPage();
         $c->heading($t('para', ['inmueble' => __('captacion.inmuebles.'.($on->lead?->tipo ?? 'otro'), locale: 'es'), 'municipio' => $on->town() ?? '']));
-        $c->paragraph(implode(' · ', array_filter([$on->person() ? (string) str((string) $on->person())->trim()->before(' ') : null, $on->reference(), $on->responsable ? $t('asesor', ['nombre' => $on->responsable->name]) : null])), 'text', 10, Canvas::MUTED);
+        $c->paragraph(implode(' · ', array_filter([$on->firstName(), $on->reference(), $on->responsable ? $t('asesor', ['nombre' => $on->responsable->name]) : null])), 'text', 10, Canvas::MUTED);
         $c->y += 10;
         $c->table([[$t('concepto'), 1.1], [$t('lo_acordado'), 2]], array_map(fn (array $row): array => [[$row[0], 'text-bold'], $row[1]], array_values(array_filter([
             [$t('servicio'), $terms['servicio']],

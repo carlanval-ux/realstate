@@ -347,6 +347,10 @@ it('leaves to a person only the result of an appointment, the terms and whoever 
     expect(CaptureTask::query()->count())->toBe(1);
 });
 
+it('greets by the first name only when it looks like one', function (?string $name, ?string $greeting) {
+    expect((new Opportunity())->forceFill(['nombre' => $name])->firstName())->toBe($greeting);
+})->with([['María Pérez', 'María'], ['lucia', 'Lucia'], ['JOSÉ LUIS', 'José'], ['Jean-Paul', 'Jean-Paul'], ['usuario1978', null], ['ML', null], ['600 00 00 01', null], ['', null], [null, null]]);
+
 it('leaves a pause between two messages of the same round', function () {
     fakeCapture();
     ($this->real)();
