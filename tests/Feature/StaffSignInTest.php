@@ -138,3 +138,18 @@ it('keeps the app panel roles on the site login when the mode is off', function 
     submitPassword(signInUser('sales_agent'))->assertHasErrors(['data.email']);
     $this->assertGuest();
 });
+
+it('issues API tokens without a web session in staff-only mode', function (string $role, bool $staffOnly): void {
+    config(['app.staff_only' => $staffOnly]);
+    $user = signInUser($role);
+
+    $token = $this->withHeader('Origin', config('app.url'))
+        ->postJson('/api/v1/auth/token', ['email' => $user->email, 'password' => 'Example-Pass-1!'])->assertOk()->json('plainTextToken');
+    expect(auth('web')->check())->toBe(! $staffOnly);
+
+    auth()->forgetGuards();
+    expect($this->get('/app')->isOk())->toBe(! $staffOnly);
+
+    auth()->forgetGuards();
+    $this->flushSession()->flushHeaders()->withToken($token)->getJson('/api/v1/auth/user')->assertOk()->assertJsonPath('user.id', $user->id);
+})->with(['buyer', 'staff'])->with([true, false]);
