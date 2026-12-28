@@ -10,7 +10,11 @@ return [
         'anexo-reparto' => 'Fee sharing annex',
         'anexo-revision' => 'Independent review annex',
         'modificacion' => 'Change of financial terms',
+        'confidencialidad' => 'Confidentiality agreement',
+        'solicitud-documentacion' => 'Request for documents',
+        'acta-entrega' => 'Handover record',
     ],
+    'firma' => 'signature mark',
     'aviso_borrador' => 'DRAFT · PENDING PROFESSIONAL REVIEW',
     'partes' => ['vendedor' => 'Seller', 'comprador' => 'Buyer'],
     'modalidades' => [

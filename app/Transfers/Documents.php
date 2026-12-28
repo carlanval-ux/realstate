@@ -4,21 +4,27 @@ declare(strict_types=1);
 
 namespace App\Transfers;
 
+use App\Albaranes\Albaran;
 use App\Intelligence\Analytics\Finance\Money;
-use App\Intelligence\Analytics\Finance\Rate;
+use App\Models\User;
 use App\Signing\DocxPdf;
 use App\Signing\FormTemplate;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
 use App\Transfers\Fees\Calculator;
+use App\Transfers\Models\DocumentRequest;
 use App\Transfers\Models\Payer;
+use App\Transfers\Models\Person;
 use App\Transfers\Models\Quote;
+use App\Transfers\Models\Transfer;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use ZipArchive;
 
 /**
- * The papers of an issued quote, one set for each payer: quote, engagement letter, annexes and change of terms. The
+ * The papers of an issued quote, one set for each payer: quote, engagement letter, annexes and change of terms. And those
+ * of one person of a transfer (PERSONAL): confidentiality, the documents they have to bring and the handover. The
  * templates are the company's own Word documents («Formularios», key traspaso-…); this only says what goes in each one.
  *
  * What one party gets never says what the other one contracts on their own, who they are (but for the names in the
@@ -29,7 +35,13 @@ final class Documents
 {
     public const PREFIX = 'traspaso-';
 
-    public const TYPES = ['presupuesto', 'encargo-vendedor', 'encargo-comprador', 'anexo-reparto', 'anexo-revision', 'modificacion'];
+    public const TYPES = ['presupuesto', 'encargo-vendedor', 'encargo-comprador', 'anexo-reparto', 'anexo-revision', 'modificacion', ...self::PERSONAL];
+
+    /** Those of a person of a transfer. The ones that are signed have blanks to fill in by hand, so they are signed on paper. */
+    public const PERSONAL = ['confidencialidad', 'solicitud-documentacion', 'acta-entrega'];
+
+    /** Those nobody signs. */
+    public const UNSIGNED = ['presupuesto', 'solicitud-documentacion'];
 
     /** As many as App\Transfers\Fees\Calculator takes. */
     private const MAX_PAYERS = 10;
@@ -58,15 +70,30 @@ final class Documents
         ]));
     }
 
+    /** @return list<string> what that payer has to sign: they have accepted once all of it is signed */
+    public static function signable(Quote $quote, Payer $payer): array
+    {
+        return array_values(array_diff(self::available($quote, $payer), self::UNSIGNED));
+    }
+
+    /** @return list<string> which of PERSONAL there are for that person: the seller receives no secret, they are the secret */
+    public static function personal(Person $person): array
+    {
+        $side = in_array($person->rol, ['vendedor', 'comprador'], true);
+
+        return array_keys(array_filter(['confidencialidad' => $person->rol !== 'vendedor', 'solicitud-documentacion' => $side, 'acta-entrega' => $side]));
+    }
+
     /**
+     * @param  ?User  $by  who asks for it: only the paper of the documents somebody has to bring depends on it (forPerson)
      * @return array{nombre: string, pdf: string, borrador: bool}
      *
      * @throws TransferException
      */
-    public static function make(string $tipo, Payer $payer): array
+    public static function make(string $tipo, Payer|Person $of, ?User $by = null): array
     {
         try {
-            $made = self::docx($tipo, $payer);
+            $made = self::docx($tipo, $of, $by);
             $pdf = DocxPdf::toPdf($made['docx']);
         } catch (SigningFailed $e) {
             throw new TransferException('sin_pdf', ['motivo' => $e->getMessage()]);
@@ -76,26 +103,81 @@ final class Documents
     }
 
     /**
-     * The filled Word document, before it becomes a PDF.
+     * The filled Word document, before it becomes a PDF, without the marks of the electronic signature: it is to be read or
+     * signed on paper.
      *
      * @return array{nombre: string, docx: string, borrador: bool}
      *
      * @throws TransferException
      */
-    public static function docx(string $tipo, Payer $payer): array
+    public static function docx(string $tipo, Payer|Person $of, ?User $by = null): array
     {
-        $quote = $payer->quote;
-        if ($quote === null || ! in_array($tipo, self::available($quote, $payer), true)) {
+        $values = self::values($tipo, $of, $by);
+        [$template, $filled] = self::fill($tipo, $values);
+        $docx = self::unmarked($filled);
+        // Cut in two by Word when the template was edited, it would be read in the paper.
+        if (str_contains(DocxPdf::text($docx), 'type=signature')) {
+            throw new TransferException('plantilla_rota', ['campos' => __('traspasos_documentos.firma')]);
+        }
+
+        return ['nombre' => implode('-', array_filter([$values['referencia'], $tipo, Str::slug(Str::limit((string) $values['cliente_nombre'], 40, ''))])), 'docx' => $docx, 'borrador' => $template->status !== 'activo'];
+    }
+
+    /**
+     * What it takes to have it signed: the template and what fills it, once everything docx() checks has been checked. The
+     * marks of the signature stay in the template. A draft is never signed.
+     *
+     * @return array{template: FormTemplate, values: array<string, string>}
+     *
+     * @throws TransferException
+     */
+    public static function forSigning(string $tipo, Payer|Person $of): array
+    {
+        if (in_array($tipo, self::UNSIGNED, true)) {
+            throw new TransferException('traspasos_firma.motivos.no_se_firma');
+        }
+        $values = self::values($tipo, $of);
+        [$template] = self::fill($tipo, $values);
+        if ($template->status !== 'activo') {
+            throw new TransferException('traspasos_firma.motivos.plantilla_borrador', ['documento' => __('traspasos_documentos.tipos.'.$tipo)]);
+        }
+
+        return ['template' => $template, 'values' => array_filter($values, filled(...))];
+    }
+
+    /**
+     * What goes in that paper of theirs, once it is known that there is one.
+     *
+     * @return array<string, ?string>
+     */
+    private static function values(string $tipo, Payer|Person $of, ?User $by = null): array
+    {
+        if ($of instanceof Person) {
+            return self::forPerson($tipo, $of, $by);
+        }
+        $quote = $of->quote;
+        if ($quote === null || ! in_array($tipo, self::available($quote, $of), true)) {
             throw new TransferException('documento_no_disponible');
         }
         // That letter says that the seller pays it all.
-        if ($tipo === 'encargo-vendedor' && (int) $payer->servicio_cents !== (int) ($quote->resultado['servicio']['base'] ?? 0)) {
+        if ($tipo === 'encargo-vendedor' && (int) $of->servicio_cents !== (int) ($quote->resultado['servicio']['base'] ?? 0)) {
             throw new TransferException('encargo_repartido');
         }
+
+        return self::only($tipo, self::fields($quote, $of));
+    }
+
+    /**
+     * Its template filled in, or why it cannot be.
+     *
+     * @param  array<string, ?string>  $values
+     * @return array{0: FormTemplate, 1: string}
+     */
+    private static function fill(string $tipo, array $values): array
+    {
         [$template, $source] = self::template($tipo);
         $draft = $template->status !== 'activo';
         $notice = self::es('aviso_borrador');
-        $values = self::only($tipo, self::fields($quote, $payer));
         $values['aviso_borrador'] = $draft ? $notice : null;
 
         if (($missing = self::missing($tipo, $template, $values)) !== []) {
@@ -112,7 +194,102 @@ final class Documents
             throw new TransferException('plantilla_sin_aviso', ['documento' => __('traspasos_documentos.tipos.'.$tipo)]);
         }
 
-        return ['nombre' => implode('-', array_filter([$quote->referencia, $tipo, Str::slug(Str::limit((string) $values['cliente_nombre'], 40, ''))])), 'docx' => $filled, 'borrador' => $draft];
+        return [$template, $filled];
+    }
+
+    /** Without DocuSeal's marks, {{Name;type=signature;…}}: what somebody types never looks like one (clean). */
+    private static function unmarked(string $docx): string
+    {
+        $tmp = (string) tempnam(sys_get_temp_dir(), 'traspaso-docx-');
+        try {
+            file_put_contents($tmp, $docx);
+            $zip = new ZipArchive();
+            if ($zip->open($tmp) !== true) {
+                throw new SigningFailed(__('The Word document of the form cannot be read.'));
+            }
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $name = (string) $zip->getNameIndex($i);
+                if (preg_match('~^word/(document|header\d*|footer\d*)\.xml$~', $name) === 1) {
+                    $zip->addFromString($name, (string) preg_replace('/\{\{[^{}<]*;[^{}<]*\}\}/', '', (string) $zip->getFromIndex($i)));
+                }
+            }
+            $zip->close();
+
+            return (string) file_get_contents($tmp);
+        } finally {
+            @unlink($tmp);
+        }
+    }
+
+    /**
+     * As fields(), for a paper of somebody who takes part in a transfer: only what that paper may say. They are not told who
+     * else takes part, and whoever signs a confidentiality agreement does not know yet which business it is.
+     *
+     * @param  ?User  $by  who asks for it: only whoever may know of the reserved documents gets those still missing (pending)
+     * @return array<string, ?string>
+     *
+     * @throws TransferException
+     */
+    public static function forPerson(string $tipo, Person $person, ?User $by = null): array
+    {
+        $transfer = $person->transfer;
+        $party = $person->party;
+        if ($transfer === null || $party === null || ! in_array($tipo, self::personal($person), true)) {
+            throw new TransferException('traspasos_firma.motivos.no_corresponde');
+        }
+        $client = Albaran::clientDataFor($party);
+        $agent = $transfer->people->first(fn (Person $one): bool => $one->rol === 'representante' && $one->representa_id === $person->getKey())?->party;
+        $agentId = $agent === null ? null : Albaran::clientDataFor($agent)['client_tax_id'];
+        $values = [
+            'referencia' => $transfer->referencia,
+            'fecha' => now('Europe/Madrid')->format('d/m/Y'),
+            'cliente_nombre' => $client['client_name'],
+            'cliente_nif' => $client['client_tax_id'],
+            'cliente_domicilio' => $client['client_address'],
+            'cliente_email' => $client['client_email'],
+            'cliente_telefono' => $client['client_phone'],
+            'cliente_representante' => $agent === null ? null : implode(', ', array_filter([$agent->name, filled($agentId) ? 'NIF '.$agentId : null])),
+            'cliente_firmante' => $agent->name ?? $client['client_name'],
+            'negocio_actividad' => $transfer->actividad,
+            ...self::company(),
+        ];
+        if ($tipo !== 'confidencialidad') {
+            $values += [
+                'cliente_parte' => self::es('partes.'.$person->rol),
+                'cliente_vendedor' => $person->rol === 'vendedor' ? self::YES : null,
+                'cliente_comprador' => $person->rol === 'comprador' ? self::YES : null,
+                'negocio_nombre' => $transfer->nombre,
+                'negocio_direccion' => self::address($transfer->only(['direccion', 'municipio', 'provincia'])),
+            ];
+        }
+        if ($tipo === 'solicitud-documentacion') {
+            $values['documentos_solicitados'] = self::bullets(self::pending($transfer, $person, $by)) ?: throw new TransferException('traspasos_firma.motivos.sin_documentos');
+        }
+        if ($tipo === 'acta-entrega') {
+            $values['precio_definitivo'] = filled($transfer->precios['definitivo'] ?? null) ? self::euros(Money::euros($transfer->precios['definitivo'])->cents) : null;
+        }
+
+        return array_map(self::clean(...), $values);
+    }
+
+    /**
+     * What that person still has to bring; the seller, the whole usual list while nobody has prepared it. Asked for by
+     * somebody who may not know of the reserved ones, all the usual ones of those are listed however they stand: the client
+     * learns that they are needed and nobody learns what has been handed in.
+     *
+     * @return list<string>
+     */
+    private static function pending(Transfer $transfer, Person $person, ?User $by): array
+    {
+        $usual = array_map(fn (array $group): array => array_values($group['documentos']), $person->rol === 'vendedor' ? (array) trans('traspasos_documentacion.lista', [], 'es') : []);
+        if ($transfer->requests()->doesntExist()) {
+            return array_merge(...array_values($usual));
+        }
+        $reserved = TransferAccess::allows($by, $transfer->team_id, TransferAccess::FINANCE) ? [] : array_intersect_key($usual, array_flip(DocumentRequest::RESERVED));
+
+        return [...Requests::limit($transfer->requests()->getQuery(), $by, $transfer->team_id)->where('parte', $person->rol)
+            ->where(fn ($query) => $query->whereNull('person_id')->orWhere('person_id', $person->getKey()))->orderBy('id')->get()
+            ->filter(fn (DocumentRequest $request): bool => in_array($request->state(), DocumentRequest::MISSING, true))->pluck('nombre')->all(), ...array_merge(...array_values($reserved))];
     }
 
     /**
@@ -133,6 +310,7 @@ final class Documents
         $seller = $payer->rol === 'vendedor';
         $shared = $service !== [] && $sharing->count() > 1;
         $formula = $service === [] || $quote->closed() ? null : self::formula($service['formula']);
+        $fixed = $service === [] || ($cents = Calculator::fixedPart($result)) === null ? null : self::euros($cents);
         $origin = $quote->entrada['origen_precio'] ?? Calculator::ORIGINS[0];
         $price = $service !== [] && ($result['precio'] ?? 0) > 0 ? self::euros((int) $result['precio']) : null;
         $milestones = fn (string $of): string => implode('; ', array_map(fn (array $m): string => self::percent((string) $m['porcentaje']).' '.$m['nombre'], (array) ($result['hitos'][$of] ?? [])));
@@ -141,7 +319,7 @@ final class Documents
         $outOfReview = $review === [] ? [] : (array) ($result['exclusiones']['revision'] ?? []);
         $areas = array_intersect_key(self::list('areas'), array_flip((array) ($scope['areas'] ?? [])));
         $names = fn (array $of): string => implode(', ', array_column((array) ($of['suplementos'] ?? []), 'nombre'));
-        $reviewVat = self::reviewVat($payer, (string) ($result['iva_porcentaje'] ?? '0'));
+        $reviewVat = $payer->reviewVat();
 
         $values = [
             'aviso_borrador' => null,
@@ -185,7 +363,8 @@ final class Documents
             'servicio_honorarios' => $service === [] ? null : self::euros((int) $service['base']),
             'suplementos' => $names($service),
             'formula' => $formula,
-            'importe_fijo' => $service === [] || ($fixed = Calculator::fixedPart($result)) === null ? null : self::euros($fixed),
+            'importe_fijo' => $fixed,
+            'importe_fijo_cerrado' => $formula === null ? $fixed : null,
             'honorarios_estimados' => $formula === null ? null : self::YES,
             'honorarios_cerrados' => $service !== [] && $formula === null ? self::YES : null,
             'hitos_servicio' => $service === [] ? null : $milestones('servicio'),
@@ -198,7 +377,7 @@ final class Documents
             },
             'servicio_base' => $service === [] ? null : self::euros($payer->servicio_cents),
             'servicio_iva' => $service === [] ? null : self::euros($payer->iva_cents - $reviewVat),
-            'servicio_total' => $service === [] ? null : self::euros($payer->servicio_cents + $payer->iva_cents - $reviewVat),
+            'servicio_total' => $service === [] ? null : self::euros($payer->serviceTotal()),
 
             // The independent review, only in the papers of whoever contracts it.
             'revision' => $review['nombre'] ?? null,
@@ -246,12 +425,19 @@ final class Documents
             $values['reparto_'.$i.'_cuota'] = $one === null ? null : (filled($one->porcentaje) ? self::percent($one->porcentaje) : self::es('reparto.fijo'));
             $values['reparto_'.$i.'_importe'] = $one === null ? null : self::euros($one->servicio_cents);
         }
+
+        return array_map(self::clean(...), [...$values, ...self::company()]);
+    }
+
+    /** @return array<string, mixed> who provides the service, the same in every paper */
+    private static function company(): array
+    {
+        $values = ['clarto_privacidad' => config('clarto.pie_correo.privacidad')];
         foreach ((array) config('clarto.empresa') as $key => $value) {
             $values['clarto_'.$key] = $value;
         }
-        $values['clarto_privacidad'] = config('clarto.pie_correo.privacidad');
 
-        return array_map(self::clean(...), $values);
+        return $values;
     }
 
     /** «1.234,56 €» */
@@ -261,8 +447,8 @@ final class Documents
     }
 
     /**
-     * What belongs to one paper only: the formula to the engagement letter, the names of the others to the sharing annex,
-     * and that annex says nothing but the shared service.
+     * What belongs to one paper only: the formula to the engagement letter, its fixed part to that of the seller, the names
+     * of the others to the sharing annex, and that annex says nothing but the shared service.
      *
      * @param  array<string, ?string>  $values
      * @return array<string, ?string>
@@ -273,6 +459,7 @@ final class Documents
         foreach (array_keys($values) as $key) {
             $hidden = match (true) {
                 $key === 'formula' => ! str_starts_with($tipo, 'encargo-'),
+                in_array($key, ['importe_fijo', 'importe_fijo_cerrado'], true) => $tipo !== 'encargo-vendedor',
                 preg_match('/^reparto_\d/', $key) === 1 => ! $annex,
                 preg_match('/^(revision|area)(_|$)/', $key) === 1, in_array($key, ['exclusiones', 'base', 'iva', 'total', 'anexos'], true) => $annex,
                 default => false,
@@ -308,7 +495,7 @@ final class Documents
      */
     private static function missing(string $tipo, FormTemplate $template, array $values): array
     {
-        $needed = $tipo === 'presupuesto' ? ['cliente_nombre'] : ['cliente_nombre', 'cliente_nif', 'cliente_domicilio'];
+        $needed = in_array($tipo, self::UNSIGNED, true) ? ['cliente_nombre'] : ['cliente_nombre', 'cliente_nif', 'cliente_domicilio'];
         $empty = array_filter($needed, fn (string $key): bool => blank($values[$key]));
         $others = (clone $template)->forceFill(['fields' => array_values(array_filter((array) $template->fields, fn (array $f): bool => ! in_array($f['key'] ?? null, $needed, true)))]);
 
@@ -321,16 +508,6 @@ final class Documents
         $review = (array) ($quote->resultado['revision'] ?? []);
 
         return ($review['contrata'] ?? null) === $payer->clave ? $review : [];
-    }
-
-    /** The part of this payer's VAT that is of the review, so that both parts add up to it to the cent. */
-    private static function reviewVat(Payer $payer, string $percent): int
-    {
-        return match (true) {
-            $payer->revision_cents === 0 => 0,
-            $payer->servicio_cents === 0 => $payer->iva_cents,
-            default => min($payer->iva_cents, Money::fromCents($payer->revision_cents)->times(Rate::percent($percent))->cents),
-        };
     }
 
     /**

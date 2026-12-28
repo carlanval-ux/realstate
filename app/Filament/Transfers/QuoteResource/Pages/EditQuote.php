@@ -9,12 +9,15 @@ use App\Filament\Transfers\InTransfers;
 use App\Filament\Transfers\QuoteForm;
 use App\Filament\Transfers\QuoteResource;
 use App\Filament\Transfers\TransferResource;
+use App\Filament\Transfers\TransferResource\RelationManagers\SignaturesRelationManager;
 use App\Models\User;
 use App\Transfers\Documents;
 use App\Transfers\Models\Payer;
 use App\Transfers\Models\Quote;
 use App\Transfers\Models\Transfer;
+use App\Transfers\Models\TransferSignature;
 use App\Transfers\Quotes;
+use App\Transfers\Signatures;
 use App\Transfers\TransferAccess;
 use App\Transfers\Transfers;
 use Closure;
@@ -177,6 +180,78 @@ final class EditQuote extends EditRecord
         return response()->streamDownload(function () use ($made): void {
             echo $made['pdf'];
         }, $made['nombre'], ['Content-Type' => 'application/pdf']);
+    }
+
+    /** Sends a paper of one payer to be signed. What each button is of travels in its arguments and is looked for again. */
+    public function firmarAction(): Action
+    {
+        return $this->signing('firmar', 'heroicon-m-pencil', function (array $data, array $arguments): void {
+            $signature = Signatures::send((string) ($arguments['tipo'] ?? ''), $this->payer($arguments), self::person());
+            if ($signature->request->driver === 'simulado') {
+                Notification::make()->warning()->title(__('traspasos_firma.ayudas.simulado'))->send();
+            }
+        })->requiresConfirmation()->modalDescription(fn (array $arguments): string => __('traspasos_firma.ayudas.firmar', ['quien' => $this->name($arguments)]));
+    }
+
+    public function enlaceAction(): Action
+    {
+        return $this->signing('enlace', 'heroicon-m-paper-airplane', function (array $data, array $arguments): void {
+            if (! Signatures::deliver($this->signature($arguments), self::person(), (string) $data['canal'])) {
+                throw new Halt();
+            }
+        }, false)->modalDescription(__('traspasos_firma.ayudas.enlace'))
+            ->schema([ToggleButtons::make('canal')->label(__('traspasos_firma.campos.canal'))->options(['whatsapp' => 'WhatsApp', 'email' => __('traspasos_firma.campos.correo')])->default('whatsapp')->inline()->required()]);
+    }
+
+    public function anularFirmaAction(): Action
+    {
+        return $this->signing('anularFirma', 'heroicon-m-x-circle', fn (array $data, array $arguments) => Signatures::cancel($this->signature($arguments), self::person()))->color('danger')
+            ->requiresConfirmation()->modalDescription(__('traspasos_firma.ayudas.anularFirma'));
+    }
+
+    public function papelAction(): Action
+    {
+        return $this->signing('papel', 'heroicon-m-arrow-up-tray', fn (array $data, array $arguments): TransferSignature => SignaturesRelationManager::file((string) ($arguments['tipo'] ?? ''), $this->payer($arguments), $data))
+            ->modalDescription(fn (array $arguments): string => __('traspasos_firma.ayudas.papel', ['quien' => $this->name($arguments)]))->schema(SignaturesRelationManager::scan());
+    }
+
+    /** What has been kept of a signature: the signed document, its evidence or its scan. */
+    public function firmado(int $firma, string $archivo): ?StreamedResponse
+    {
+        try {
+            return self::orSay(fn (): StreamedResponse => Signatures::download($this->signature(['firma' => $firma]), self::person(), $archivo));
+        } catch (Halt) {
+            return null;
+        }
+    }
+
+    /**
+     * Something done to a signature, by whoever may. App\Transfers\Signatures asks for the permission again.
+     *
+     * @param  Closure(array<string, mixed>, array<string, mixed>): mixed  $work
+     * @param  bool  $told  whether it is said here that it is done
+     */
+    private function signing(string $name, string $icon, Closure $work, bool $told = true): Action
+    {
+        return Action::make($name)->label(__('traspasos_firma.acciones.'.$name))->modalSubmitActionLabel(__('traspasos_firma.acciones.'.$name))->icon($icon)->color('gray')
+            ->visible(fn (): bool => $this->offered() && self::may(TransferAccess::SIGN))
+            ->action(function (array $data, array $arguments) use ($name, $work, $told): void {
+                self::orSay(fn (): mixed => $work($data, $arguments));
+                if ($told) {
+                    self::done($name, 'traspasos_firma');
+                }
+                $this->redirect(QuoteResource::getUrl('edit', ['record' => $this->quote()]));
+            });
+    }
+
+    /**
+     * Only one of this quote.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    private function signature(array $arguments): TransferSignature
+    {
+        return TransferSignature::query()->where('quote_id', $this->quote()->getKey())->findOrFail($arguments['firma'] ?? 0);
     }
 
     /**

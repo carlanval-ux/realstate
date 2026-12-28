@@ -10,7 +10,11 @@ return [
         'anexo-reparto' => 'Ücret paylaşımı eki',
         'anexo-revision' => 'Bağımsız inceleme eki',
         'modificacion' => 'Mali koşullarda değişiklik',
+        'confidencialidad' => 'Gizlilik sözleşmesi',
+        'solicitud-documentacion' => 'Belge talebi',
+        'acta-entrega' => 'Teslim tutanağı',
     ],
+    'firma' => 'imza işareti',
     'aviso_borrador' => 'TASLAK · PROFESYONEL İNCELEME BEKLİYOR',
     'partes' => ['vendedor' => 'Satıcı', 'comprador' => 'Alıcı'],
     'modalidades' => [

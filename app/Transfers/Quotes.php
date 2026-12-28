@@ -10,6 +10,7 @@ use App\Transfers\Models\Payer;
 use App\Transfers\Models\Quote;
 use App\Transfers\Models\Tariff;
 use App\Transfers\Models\Transfer;
+use App\Transfers\Models\TransferSignature;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +46,8 @@ final class Quotes
 
     /**
      * Creates or changes a simulation. Of $datos, the title, the business and each client may be left out: they stay as they were.
-     * The transfer it is for is only said when creating it; afterwards, attach().
+     * The transfer it is for is only said when creating it; afterwards, attach(). It is of whoever carries that transfer, even
+     * when somebody else creates it, or they would not see it.
      *
      * @param  array{titulo?: ?string, entrada: array<string, mixed>, negocio?: ?array<string, mixed>, clientes?: ?array<string, array<string, mixed>>, transfer_id?: ?int}  $datos
      *
@@ -56,7 +58,8 @@ final class Quotes
         return DB::transaction(function () use ($teamId, $by, $datos, $quote): Quote {
             if ($quote === null) {
                 self::allow($teamId, $by);
-                $quote = (new Quote())->forceFill(['team_id' => $teamId, 'user_id' => $by->getKey(), 'transfer_id' => isset($datos['transfer_id']) ? self::transferOf($teamId, $by, $datos['transfer_id']) : null]);
+                $transfer = isset($datos['transfer_id']) ? Transfer::query()->find(self::transferOf($teamId, $by, $datos['transfer_id'])) : null;
+                $quote = (new Quote())->forceFill(['team_id' => $teamId, 'user_id' => $transfer->user_id ?? $by->getKey(), 'transfer_id' => $transfer?->getKey()]);
             } else {
                 self::ofTeam($quote, $teamId);
                 self::lockEditable($quote, $by);
@@ -106,6 +109,7 @@ final class Quotes
             $quote->transfer_id = self::transferOf((int) $quote->team_id, $by, $transfer->getKey());
             $quote->log('vinculado', $by, ['desde' => $transfer->referencia]);
             $quote->save();
+            TransferSignature::query()->where('quote_id', $quote->getKey())->update(['transfer_id' => $quote->transfer_id]);
 
             return $quote;
         });
@@ -258,33 +262,70 @@ final class Quotes
             $quote = Quote::query()->find($payer->quote_id) ?? throw new TransferException('sin_permiso');
             self::lock($quote, $by);
             self::ensureState($quote, ['emitido']);
-            $payers = Payer::query()->where('quote_id', $quote->getKey())->orderBy('orden')->lockForUpdate()->get();
-            $row = $payers->find($payer->getKey()) ?? throw new TransferException('sin_permiso');
-            if ($row->total_cents <= 0) {
-                throw new TransferException('no_paga');
-            }
-            if ($row->aceptado_at !== null) {
-                throw new TransferException('ya_aceptado');
-            }
-            $former = self::acceptedBefore($quote, lock: true);
-            if ($former?->estado === 'sustituido') {
-                throw new TransferException('ya_sustituido');
-            }
 
-            $row->forceFill(['aceptado_at' => now(), 'aceptado_por' => $by->getKey(), 'aceptacion_nota' => Calculator::text($nota, 1000)])->save();
-            $payer->setRawAttributes($row->getAttributes(), true);
-            $quote->log('aceptado_pagador', $by, ['clave' => $row->clave, 'rol' => $row->rol, 'nota' => $row->aceptacion_nota]);
-            if ($payers->every(fn (Payer $one): bool => $one->total_cents <= 0 || $one->aceptado_at !== null)) {
-                $quote->forceFill(['estado' => 'aceptado', 'aceptado_at' => now()]);
-                $quote->log('aceptado', $by);
-                if ($former !== null) {
-                    self::supersede($former, $quote, $by);
-                }
-            }
-            $quote->save();
-
-            return $quote;
+            return self::says($quote, $payer, $by, Calculator::text($nota, 1000));
         });
+    }
+
+    /**
+     * The same when everybody has signed all the papers of that payer. Nobody is asked who they are, because nobody decides
+     * anything here: it only happens if the signatures kept say so, and on a quote that was still in force when the last one
+     * was made, however late the news of it comes.
+     *
+     * @return bool whether it has accepted now; false while something is not signed, or when they had already accepted
+     *
+     * @throws TransferException when all is signed and the quote can no longer be accepted
+     */
+    public static function acceptSigned(Payer $payer): bool
+    {
+        return DB::transaction(function () use ($payer): bool {
+            $quote = Quote::query()->lockForUpdate()->find($payer->quote_id);
+            if ($quote === null || Payer::query()->whereKey($payer->getKey())->whereNull('aceptado_at')->doesntExist()) {
+                return false;
+            }
+            self::ensureState($quote, ['emitido'], evenExpired: true);
+            $signed = Signatures::signedAt($quote, $payer);
+            if ($signed === null) {
+                return false;
+            }
+            if ($quote->valido_hasta !== null && $signed->copy()->timezone('Europe/Madrid')->toDateString() > $quote->valido_hasta->toDateString()) {
+                throw new TransferException('caducado');
+            }
+            self::says($quote, $payer, null, (string) trans('traspasos_firma.por_firma', [], 'es'));
+
+            return true;
+        });
+    }
+
+    /** One of those who pay says yes to a quote that is locked and may be accepted. */
+    private static function says(Quote $quote, Payer $payer, ?User $by, ?string $nota): Quote
+    {
+        $payers = Payer::query()->where('quote_id', $quote->getKey())->orderBy('orden')->lockForUpdate()->get();
+        $row = $payers->find($payer->getKey()) ?? throw new TransferException('sin_permiso');
+        if ($row->total_cents <= 0) {
+            throw new TransferException('no_paga');
+        }
+        if ($row->aceptado_at !== null) {
+            throw new TransferException('ya_aceptado');
+        }
+        $former = self::acceptedBefore($quote, lock: true);
+        if ($former?->estado === 'sustituido') {
+            throw new TransferException('ya_sustituido');
+        }
+
+        $row->forceFill(['aceptado_at' => now(), 'aceptado_por' => $by?->getKey(), 'aceptacion_nota' => $nota])->save();
+        $payer->setRawAttributes($row->getAttributes(), true);
+        $quote->log('aceptado_pagador', $by, ['clave' => $row->clave, 'rol' => $row->rol, 'nota' => $row->aceptacion_nota]);
+        if ($payers->every(fn (Payer $one): bool => $one->total_cents <= 0 || $one->aceptado_at !== null)) {
+            $quote->forceFill(['estado' => 'aceptado', 'aceptado_at' => now()]);
+            $quote->log('aceptado', $by);
+            if ($former !== null) {
+                self::supersede($former, $quote, $by);
+            }
+        }
+        $quote->save();
+
+        return $quote;
     }
 
     public static function reject(Quote $quote, User $by, string $motivo): Quote
@@ -489,7 +530,7 @@ final class Quotes
         }
     }
 
-    private static function supersede(Quote $former, Quote $new, User $by): void
+    private static function supersede(Quote $former, Quote $new, ?User $by): void
     {
         $former->estado = 'sustituido';
         $former->log('sustituido', $by, ['por' => $new->referencia]);

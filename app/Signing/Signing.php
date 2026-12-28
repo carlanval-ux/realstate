@@ -277,7 +277,7 @@ final class Signing
     // ── Send ────────────────────────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * @param  array{expires_at?: ?string, replaces_id?: ?int, template_id?: ?int, attachment?: ?string, title: string, party_id?: ?int, property_id?: ?int, instruction_id?: ?int, collaborator_id?: ?int, values?: array<string, mixed>, signature_level?: ?string, signers: list<array{role: string, name: ?string, email?: ?string, phone?: ?string, require_phone_2fa?: bool}>}  $input
+     * @param  array{expires_at?: ?string, replaces_id?: ?int, template_id?: ?int, attachment?: ?string, title: string, party_id?: ?int, property_id?: ?int, instruction_id?: ?int, collaborator_id?: ?int, team_id?: ?int, values?: array<string, mixed>, signature_level?: ?string, signers: list<array{role: string, name: ?string, email?: ?string, phone?: ?string, require_phone_2fa?: bool}>}  $input
      */
     public function send(array $input, ?int $actorId = null): SignatureRequest
     {
@@ -341,7 +341,7 @@ final class Signing
         Storage::disk(config('firma.disk'))->put($path, $pdf);
 
         $request = SignatureRequest::query()->create([
-            'team_id' => $models['property']?->team_id ?? $models['party']?->team_id ?? $models['instruction']?->team_id ?? $models['collaborator']?->team_id,
+            'team_id' => $models['property']?->team_id ?? $models['party']?->team_id ?? $models['instruction']?->team_id ?? $models['collaborator']?->team_id ?? $input['team_id'] ?? null,
             'form_template_id' => $template?->getKey(),
             'template_key' => $template?->key,
             'template_version' => $template?->version,

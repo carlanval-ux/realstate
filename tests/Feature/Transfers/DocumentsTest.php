@@ -9,15 +9,20 @@ use App\Transfers\Documents;
 use App\Transfers\Fees\Calculator;
 use App\Transfers\Models\DocumentRequest;
 use App\Transfers\Models\Payer;
+use App\Transfers\Models\Person;
 use App\Transfers\Models\Quote;
+use App\Transfers\Models\Transfer;
 use App\Transfers\PrivateSetup;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Liberu\Foundation\Organizations\Models\Team;
+use Liberu\RealEstate\Parties\Models\Party;
 use Tests\Support\TransferDocx;
 use Tests\Support\TransferTariff;
+
+require_once __DIR__.'/../Intelligence/StudyHelpers.php';
 
 // Every figure and every person here is invented.
 beforeEach(function () {
@@ -58,7 +63,19 @@ beforeEach(function () {
     };
     /** What can be made of it: the letter of a seller who does not pay it all is refused. */
     $this->papers = fn (Quote $quote, Payer $payer): array => array_values(array_diff(Documents::available($quote, $payer), $payer->servicio_cents === $quote->resultado['servicio']['base'] ? [] : ['encargo-vendedor']));
-    $this->text = fn (string $tipo, Payer $payer): string => DocxPdf::text(Documents::docx($tipo, $payer)['docx']);
+    $this->text = fn (string $tipo, Payer|Person $of, ?User $by = null): string => DocxPdf::text(Documents::docx($tipo, $of, $by)['docx']);
+    /** A transfer with a seller and a buyer, who has somebody to act for them. */
+    $this->transfer = function (array $fields = []): Transfer {
+        $transfer = Transfer::query()->create(['team_id' => $this->team->id, 'user_id' => $this->user->id, 'nombre' => 'Bar Ficticio', 'razon_social' => 'Titular Reservado', 'actividad' => 'Hostelería',
+            'direccion' => 'Calle Gamma, 3', 'municipio' => 'Sagunto', ...$fields]);
+        $party = fn (string $name, string $nif, string $address): Party => Party::query()->create(['team_id' => $this->team->id, 'created_by' => $this->user->id, 'name' => $name, 'type' => 'vendor', 'metadata' => ['nif' => $nif, 'direccion' => $address]]);
+        $transfer->people()->create(['rol' => 'vendedor', 'party_id' => $party('Alfredo Ficticio', '00000000A', 'Calle Alfa, 1')->id]);
+        $buyer = $transfer->people()->create(['rol' => 'comprador', 'party_id' => $party('Berta Inventada', '00000000B', 'Avenida Beta, 2')->id]);
+        $transfer->people()->create(['rol' => 'representante', 'party_id' => $party('Rosa Apoderada', '00000000C', 'Plaza Delta, 4')->id, 'representa_id' => $buyer->id]);
+
+        return $transfer->fresh();
+    };
+    $this->one = fn (Transfer $transfer, string $rol): Person => $transfer->people()->where('rol', $rol)->sole();
 });
 
 afterEach(fn () => Carbon::setTestNow());
@@ -208,6 +225,105 @@ it('says the fixed part of the fees of A, also when the price is closed', functi
     'without a formula' => [['modalidad' => 'B'], null],
     'the review alone' => [['modalidad' => null, 'precio' => null, 'revision' => ['nivel' => 'focalizada', 'contrata' => 'comprador']], null],
 ]);
+
+it('says the fixed part at a closed price apart, and both only in the letter of the seller', function () {
+    $fields = function (array $entrada): array {
+        $quote = ($this->quote)($entrada);
+
+        return Arr::only(Documents::fields($quote, $quote->payers->sole()), ['importe_fijo', 'importe_fijo_cerrado']);
+    };
+    expect($fields(['modalidad' => 'A']))->toBe(['importe_fijo' => '100,00 €', 'importe_fijo_cerrado' => null])
+        ->and($fields(['modalidad' => 'A', 'origen_precio' => 'definitivo']))->toBe(['importe_fijo' => '100,00 €', 'importe_fijo_cerrado' => '100,00 €'])
+        ->and($fields(['modalidad' => 'B']))->toBe(['importe_fijo' => null, 'importe_fijo_cerrado' => null]);
+
+    $quote = ($this->quote)(['modalidad' => 'A', 'origen_precio' => 'definitivo']);
+    ($this->installEverything)($quote);
+    foreach (['presupuesto' => '', 'encargo-vendedor' => '100,00 €'] as $tipo => $fixed) {
+        expect(($this->text)($tipo, $quote->payers->sole()))->toContain('importe_fijo='.$fixed.'¶')->toContain('importe_fijo_cerrado='.$fixed.'¶');
+    }
+});
+
+it('leaves the marks of the signature in what is sent, and takes them out of what is downloaded', function () {
+    $quote = ($this->quote)(['modalidad' => 'B']);
+    $payer = $quote->payers->sole();
+    ($this->install)(['{{aviso_borrador}} {{cliente_nombre}}', '{{Firma CLIENTE;type=signature;role=CLIENTE;width=200;height=40}}', 'Fin']);
+    expect(($this->text)('encargo-vendedor', $payer))->toBe('BORRADOR · PENDIENTE DE REVISIÓN PROFESIONAL Alfredo FicticioFin')
+        ->and(TransferTariff::refusal(fn () => Documents::forSigning('encargo-vendedor', $payer)))->toBe('traspasos_firma.motivos.plantilla_borrador');
+
+    FormTemplate::query()->where('key', 'traspaso-encargo-vendedor')->update(['status' => 'activo']);
+    $made = Documents::forSigning('encargo-vendedor', $payer);
+    expect($made['template']->key)->toBe('traspaso-encargo-vendedor')->and($made['values'])->toMatchArray(['cliente_nombre' => 'Alfredo Ficticio'])->not->toHaveKey('aviso_borrador')
+        ->and(DocxPdf::text(DocxPdf::fill(Storage::disk(config('firma.disk'))->get($made['template']->pdf_path), $made['values'], [], [])))->toContain('{{Firma CLIENTE;type=signature;role=CLIENTE')
+        ->and(TransferTariff::refusal(fn () => Documents::forSigning('presupuesto', $payer)))->toBe('traspasos_firma.motivos.no_se_firma');
+
+    ($this->install)(['{{aviso_borrador}} {{Firma;type=signature;</w:t></w:r><w:r><w:t>role=CLIENTE}}']);
+    expect(TransferTariff::refusal(fn () => Documents::docx('presupuesto', $payer)))->toBe('plantilla_rota');
+});
+
+it('makes the papers of each person of a transfer, and none of somebody else', function () {
+    $transfer = ($this->transfer)();
+    expect(array_map(fn (string $rol): array => Documents::personal(($this->one)($transfer, $rol)), ['vendedor', 'comprador', 'representante']))->toBe([
+        ['solicitud-documentacion', 'acta-entrega'], Documents::PERSONAL, ['confidencialidad']]);
+    ($this->install)(['{{aviso_borrador}} {{cliente_nombre}}']);
+    $quote = ($this->quote)(['modalidad' => 'B']);
+    expect(TransferTariff::refusal(fn () => Documents::docx('confidencialidad', ($this->one)($transfer, 'vendedor'))))->toBe('traspasos_firma.motivos.no_corresponde')
+        ->and(TransferTariff::refusal(fn () => Documents::docx('presupuesto', ($this->one)($transfer, 'vendedor'))))->toBe('traspasos_firma.motivos.no_corresponde')
+        ->and(TransferTariff::refusal(fn () => Documents::docx('acta-entrega', $quote->payers->sole())))->toBe('documento_no_disponible');
+});
+
+it('does not tell one person who the other is, nor which business it is before they sign the confidentiality', function () {
+    $transfer = ($this->transfer)(['precios' => ['definitivo' => '1400.50']]);
+    $transfer->requests()->create(['nombre' => 'Escritura', 'categoria' => 'local', 'parte' => 'comprador']);
+    foreach ($transfer->people as $person) {
+        foreach (Documents::personal($person) as $tipo) {
+            $made = Documents::forPerson($tipo, $person);
+            ($this->install)(['{{aviso_borrador}}', ...array_map(fn (string $key): string => $key.'={{'.$key.'}}¶', array_keys($made))]);
+            $paper = Documents::docx($tipo, $person);
+            $text = DocxPdf::text($paper['docx']).$paper['nombre'];
+            $others = ['Titular Reservado', ...match ($person->rol) {
+                'vendedor' => ['Berta', 'Beta', '00000000B', 'Rosa', '00000000C'],
+                'comprador' => ['Alfredo', 'Alfa', '00000000A'],
+                default => ['Alfredo', 'Alfa', '00000000A', 'Berta', 'Beta', '00000000B'],
+            }];
+            foreach ([...$others, ...($tipo === 'confidencialidad' ? ['Bar Ficticio', 'bar-ficticio', 'Gamma', 'Sagunto', '1.400,50'] : [])] as $secret) {
+                expect($text)->not->toContain($secret);
+            }
+            expect($paper['nombre'])->toStartWith($transfer->referencia.'-'.$tipo);
+        }
+    }
+    // One that asks for it is refused instead of leaving a blank.
+    ($this->install)(['{{aviso_borrador}} {{negocio_nombre}}']);
+    expect(TransferTariff::refusal(fn () => Documents::docx('confidencialidad', ($this->one)($transfer, 'comprador'))))->toBe('plantilla_rota');
+    expect(Documents::forPerson('acta-entrega', ($this->one)($transfer, 'comprador')))->toMatchArray(['cliente_comprador' => 'Sí', 'cliente_vendedor' => null, 'precio_definitivo' => '1.400,50 €',
+        'negocio_nombre' => 'Bar Ficticio', 'cliente_firmante' => 'Rosa Apoderada', 'cliente_representante' => 'Rosa Apoderada, NIF 00000000C', 'cliente_nif' => '00000000B', 'cliente_domicilio' => 'Avenida Beta, 2'])
+        ->and(Documents::forPerson('acta-entrega', ($this->one)(($this->transfer)(), 'vendedor')))->toMatchArray(['cliente_vendedor' => 'Sí', 'precio_definitivo' => null]);
+});
+
+it('asks each one for what they still have to bring, and for the whole list while nobody has prepared it', function () {
+    $transfer = ($this->transfer)();
+    $asked = fn (string $rol, ?User $by = null): ?string => Documents::forPerson('solicitud-documentacion', ($this->one)($transfer, $rol), $by)['documentos_solicitados'];
+    expect(explode("\u{2028}", $asked('vendedor')))->toHaveCount(22)->each->toStartWith('•  ')
+        ->and(TransferTariff::refusal(fn () => $asked('comprador')))->toBe('traspasos_firma.motivos.sin_documentos');
+
+    $add = fn (string $name, array $more = []) => $transfer->requests()->create(['nombre' => $name, 'categoria' => 'local', 'parte' => 'vendedor', ...$more]);
+    $add('Pendiente');
+    $add('Recibido', ['estado' => 'recibido']);
+    $add('Caducado', ['estado' => 'validado', 'caduca_el' => '2027-03-01']);
+    $add('Del comprador', ['parte' => 'comprador']);
+    $add('De otra persona', ['person_id' => ($this->one)($transfer, 'comprador')->id]);
+    $add('Reservado', ['categoria' => 'contabilidad']);
+    $list = trans('traspasos_documentacion.lista', [], 'es');
+    $transfer->requests()->create(['clave' => 'cuentas-inventada', 'nombre' => $given = array_first($list['contabilidad']['documentos']), 'categoria' => 'contabilidad', 'parte' => 'vendedor', 'estado' => 'recibido']);
+    $items = fn (string $text): array => array_map(fn (string $line): string => mb_substr($line, 3), explode("\u{2028}", $text));
+    // Whoever may know of the reserved ones: what is missing and nothing else.
+    $finance = b4Role(User::factory()->create(['current_team_id' => $this->team->id]), $this->team, 'admin');
+    expect($items($asked('vendedor', $finance)))->toBe(['Pendiente', 'Caducado', 'Reservado'])->and($asked('comprador', $finance))->toBe('•  Del comprador');
+    // Anybody else: all the usual reserved ones, also what has already come, and never those written by hand.
+    $reserved = array_merge(...array_values(array_map(fn (array $group): array => array_values($group['documentos']), Arr::only($list, DocumentRequest::RESERVED))));
+    foreach ([null, b4Role(User::factory()->create(['current_team_id' => $this->team->id]), $this->team, 'staff')] as $by) {
+        expect($items($asked('vendedor', $by)))->toBe(['Pendiente', 'Caducado', ...$reserved])->toContain($given)->and($asked('comprador', $by))->toBe('•  Del comprador');
+    }
+});
 
 it('keeps adjustments, discounts, notes and reasons out of the documents', function () {
     $before = ($this->quote)(['modalidad' => 'A']);

@@ -88,7 +88,7 @@ final class SendForSignature extends Page
     private function copyFrom(int $id): void
     {
         $old = SignatureRequest::query()->whereKey($id)->where(fn ($q) => $q->whereNull('team_id')->orWhere('team_id', CollaboratorUi::teamId()))->first();
-        if ($old === null) {
+        if ($old === null || str_starts_with((string) $old->template_key, TransferDocuments::PREFIX)) {   // those of «Traspasos» are sent again from their quote
             return;
         }
         $this->data = array_merge($this->data, [

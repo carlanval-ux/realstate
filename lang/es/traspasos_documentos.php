@@ -13,7 +13,11 @@ return [
         'anexo-reparto' => 'Anexo de distribución de honorarios',
         'anexo-revision' => 'Anexo de revisión independiente',
         'modificacion' => 'Modificación de condiciones económicas',
+        'confidencialidad' => 'Acuerdo de confidencialidad',
+        'solicitud-documentacion' => 'Solicitud de documentación',
+        'acta-entrega' => 'Acta de entrega',
     ],
+    'firma' => 'marca de la firma',
     'aviso_borrador' => 'BORRADOR · PENDIENTE DE REVISIÓN PROFESIONAL',
     'partes' => ['vendedor' => 'Vendedor', 'comprador' => 'Comprador'],
     'modalidades' => [
