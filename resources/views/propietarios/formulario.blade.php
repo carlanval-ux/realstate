@@ -219,7 +219,7 @@ $capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the
         </div>
 
         <div class="card"><h2>{{ $t('seccion_inmueble') }}</h2>
-            @unless ($sale)
+            @unless ($sale && ! $capture)
             <label for="property_type">{{ $c('property_type') }}</label><select id="property_type" name="property_type" required>
                 <option value="">—</option>
                 @foreach (OwnerIntakes::propertyTypes() as $key => $label)<option value="{{ $key }}" {{ $sel('property_type', $key) }}>{{ $label }}</option>@endforeach

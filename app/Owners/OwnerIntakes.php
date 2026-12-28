@@ -244,7 +244,7 @@ final class OwnerIntakes
             'fiscal_city_ine' => $spain ? $ine : ['exclude'],
             'fiscal_province' => $spain ? ['nullable', 'string', 'max:120'] : ['required', 'string', 'max:120'],
             'fiscal_country' => ['required', 'in:'.implode(',', self::COUNTRIES)],
-            'property_type' => $sale ? ['exclude'] : ['required', 'in:'.implode(',', self::PROPERTY_TYPES)],
+            'property_type' => $sale && ! $capture ? ['exclude'] : ['required', 'in:'.implode(',', self::PROPERTY_TYPES)],
             'property_address' => ['required', 'string', 'max:255'],
             'property_postal_code' => ['required', 'string', $spanishPostcode],
             'property_city' => ['required', 'string', 'max:120', $municipality('property')],
@@ -426,7 +426,7 @@ final class OwnerIntakes
         $city = Places::city($t($data['property_city']), $t($data['property_postal_code']), ine: $data['property_city_ine']);   // the INE municipality, found or created
         $property = $intake->property ?? Mandates::sameHome($intake, $party, (string) $data['cadastral_reference']);
         if ($property === null) {   // a draft: the team completes photos, features and price before publishing
-            // A sale's type is set by the agency (the module's default until then).
+            // A sale's type is set by the agency (the module's default until then), except in a mandate signed straight away: the owner says it.
             $property = OwnerPropertyAction::create($party, ['address' => $t($data['property_address']), 'postal_code' => $t($data['property_postal_code']),
                 'city_id' => $city?->getKey(), 'property_type' => $data['property_type'] ?? null, 'deal_type' => $intake->isSale() ? 'sale' : 'rent'], $actor);
             $changed[] = 'inmueble.alta';

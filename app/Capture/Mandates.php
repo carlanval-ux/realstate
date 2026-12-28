@@ -40,6 +40,10 @@ final class Mandates
     /** What the document has to say by itself: the penalty is not the same for every service. */
     private const PENALTY_KEY = 'venta_penalizacion_pct';
 
+    /** The company's words for the types CASAFARI uses. One that is not here («other», «investment») is asked with nothing chosen. */
+    private const HOME_TYPES = ['apartment' => ['apartment', 'flat', 'duplex', 'studio', 'loft', 'ground_floor', 'penthouse'], 'house' => ['house', 'country_house'], 'townhouse' => ['townhouse'], 'villa' => ['villa', 'chalet'],
+        'parking' => ['garage', 'parking'], 'storage' => ['storage'], 'commercial' => ['retail', 'restaurant', 'other_commercial', 'commercial', 'office', 'warehouse', 'industrial'], 'land' => ['plot', 'land', 'terrain', 'rustic', 'urban_plot']];
+
     /**
      * What was agreed on the call. The company sets the limits of each service: outside them nothing is prepared.
      *
@@ -183,7 +187,8 @@ final class Mandates
     {
         $on = self::forIntake($intake);
 
-        return $on === null ? [] : ['first_name' => $on->person(), 'phone' => $on->phone(), 'email' => $on->email(), 'property_postal_code' => $on->lead?->cp, 'property_city' => $on->lead?->ciudad ?? $on->ciudad, 'property_city_ine' => $on->lead?->ine ?? $on->ine];
+        return $on === null ? [] : ['first_name' => $on->person(), 'phone' => $on->phone(), 'email' => $on->email(), 'property_postal_code' => $on->lead?->cp, 'property_city' => $on->lead?->ciudad ?? $on->ciudad, 'property_city_ine' => $on->lead?->ine ?? $on->ine,
+            'property_type' => collect(self::HOME_TYPES)->search(fn (array $types): bool => in_array($on->lead?->tipo, $types, true)) ?: null];
     }
 
     /** The home that owner already has with that cadastral reference: it is the same one, not another. */
@@ -278,7 +283,7 @@ final class Mandates
             return false;
         }
         $ctx = Signing::context($party, $property, null);
-        $agreed = array_flip(PropertyTerms::SALE_KEYS);
+        $agreed = array_flip([...PropertyTerms::SALE_KEYS, 'venta_modalidad']);   // send() writes them
         $fields = collect((array) $template->fields)->reject(fn (array $f): bool => isset($agreed[$f['key']]))->values()->all();
 
         return Signing::missing((clone $template)->forceFill(['fields' => $fields]), Signing::prefill($template, $ctx)['values']) === [];

@@ -771,13 +771,13 @@ const CAPTURE_GHL = ['ghl' => true, 'ghl_pipeline' => 'embudoFicticio', 'ghl_eta
 /** What an invented owner writes in the form of a sale. */
 const CAPTURE_OWNER = ['person_type' => 'fisica', 'tax_id_type' => 'nif', 'tax_id' => '33333333P', 'first_name' => 'Persona', 'last_name' => 'Ficticia', 'phone' => '+34 600 000 001', 'email' => 'persona.ficticia@example.com',
     'fiscal_address' => 'Calle Ficticia 1', 'fiscal_postal_code' => '46500', 'fiscal_city' => 'Sagunto', 'fiscal_country' => 'ES', 'property_address' => 'Calle Ficticia 7, 2.º', 'property_postal_code' => '46500', 'property_city' => 'Sagunto',
-    'cadastral_reference' => '9872023 VH5797S 0001 WX', 'privacy' => '1'];
+    'property_type' => 'apartment', 'cadastral_reference' => '9872023 VH5797S 0001 WX', 'privacy' => '1'];
 
 /** An invented and approved sale mandate, with room for a second owner. */
 function captureMandate(array $without = []): FormTemplate
 {
     $role = fn (string $key, string $from, bool $optional = false): array => ['key' => $key, 'label' => $key, 'docuseal_role' => mb_strtoupper($key), 'from' => $from, 'optional' => $optional];
-    $keys = array_diff(['propietario_nombre', 'propietario_documento', 'inmueble_direccion', 'precio_venta', 'venta_comision_pct', 'venta_comision_total', 'venta_duracion_meses', 'venta_penalizacion_pct'], $without);
+    $keys = array_diff(['propietario_nombre', 'propietario_documento', 'inmueble_tipo', 'venta_modalidad', 'inmueble_direccion', 'precio_venta', 'venta_comision_pct', 'venta_comision_total', 'venta_duracion_meses', 'venta_penalizacion_pct'], $without);
     $template = new FormTemplate();
     $template->forceFill(['key' => OwnerIntakes::SALE_TEMPLATE_KEY, 'version' => 1 + (int) FormTemplate::query()->max('version'), 'name' => 'Encargo ficticio', 'status' => 'activo', 'signature_level' => 'simple', 'source' => 'panel', 'fictitious' => true,
         'body' => 'DOCUMENTO FICTICIO de {{propietario_nombre}} ({{propietario_documento}}) por {{precio_venta}} €. {{Firma;type=signature;role=PROPIETARIO}} {{#propietario_2_nombre}}{{Firma 2;type=signature;role=PROPIETARIO_2}}{{/propietario_2_nombre}} {{Firma CLARTO;type=signature;role=CLARTO}}',
@@ -1000,7 +1000,7 @@ it('takes a home from «they accept» to its signed mandate by its own ids, with
         Text::draft(['team_id' => $this->team->id, 'etapa' => $stage, 'cuerpo' => $body])->approve();
     }
     ($this->closer)($this->sales);
-    $on = ($this->allowed)();
+    $on = ($this->allowed)(['tipo' => 'country_house']);
     $twin = ($this->allowed)(['telefono' => $on->phone()]);   // another home of the same owner
     Closers::assign($on);
     Funnel::move($on, 'conversacion', 'Ha llamado');
@@ -1017,16 +1017,17 @@ it('takes a home from «they accept» to its signed mandate by its own ids, with
     $link = $on->encargo['enlace'];
     expect(captureSent())->toContain('Tus datos: '.$link)->and(Communication::query()->where('channel', 'email')->where('email', 'persona.ficticia@example.com')->where('related_id', (string) $on->id)->count())->toBe(1);
 
-    // The form asks for no account and no terms; what somebody adds is not taken.
-    $this->get(parse_url($link, PHP_URL_PATH))->assertOk()->assertDontSee('name="iban"', false)->assertDontSee('name="sale_price"', false)->assertDontSee('name="early_start"', false);
+    // The form asks for no account and no terms; what somebody adds is not taken. The kind of home, as in the advert, for them to check: the document says it.
+    $this->get(parse_url($link, PHP_URL_PATH))->assertOk()->assertSee('<option value="house" selected', false)->assertDontSee('name="iban"', false)->assertDontSee('name="sale_price"', false)->assertDontSee('name="early_start"', false);
     $intake = OwnerIntake::query()->findOrFail($on->intake_id);
-    expect(OwnerIntakes::submit($intake, [...CAPTURE_OWNER, 'iban' => 'ES9121000418450200051332', 'sale_price' => 1, 'sale_commission_pct' => 0])['ok'])->toBeTrue();
+    expect(OwnerIntakes::submit($intake, [...CAPTURE_OWNER, 'property_type' => ''])['ok'])->toBeFalse();
+    expect(OwnerIntakes::submit($intake, [...CAPTURE_OWNER, 'property_type' => 'house', 'iban' => 'ES9121000418450200051332', 'sale_price' => 1, 'sale_commission_pct' => 0])['ok'])->toBeTrue();
     $on->refresh();
     $request = $on->firma;
     expect($on->encargo_estado)->toBe('pendiente_firma')->and($intake->refresh()->signature_request_id)->toBe($request->id)
         ->and($intake->answers)->not->toHaveKey('iban')
         ->and([$request->party_id, $request->property_id])->toBe([$on->party_id, $on->property_id])
-        ->and(Arr::only($request->values, ['precio_venta', 'venta_comision_pct', 'venta_comision_total', 'venta_duracion_meses', 'venta_penalizacion_pct']))->toEqual(['precio_venta' => '95.000', 'venta_comision_pct' => '1', 'venta_comision_total' => '1.149,50', 'venta_duracion_meses' => '6', 'venta_penalizacion_pct' => '1'])
+        ->and(Arr::only($request->values, ['inmueble_tipo', 'venta_modalidad', 'precio_venta', 'venta_comision_pct', 'venta_comision_total', 'venta_duracion_meses', 'venta_penalizacion_pct']))->toEqual(['inmueble_tipo' => 'Casa', 'venta_modalidad' => 'Servicio ficticio', 'precio_venta' => '95.000', 'venta_comision_pct' => '1', 'venta_comision_total' => '1.149,50', 'venta_duracion_meses' => '6', 'venta_penalizacion_pct' => '1'])
         ->and($request->signers()->pluck('role')->all())->toBe(['propietario', 'clarto'])->and($request->expires_at->toDateString())->toBe('2027-01-26')->and($twin->refresh()->estado)->toBe('autorizado');
 
     // The invitation, and no reminder once it is signed. The other home goes on as it was.
