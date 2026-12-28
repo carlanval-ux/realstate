@@ -1049,6 +1049,9 @@ GoHighLevel, el inmueble va con ella y se le avisa. Un encargo que ya está en m
 
 * **Confirmación.** El propietario la recibe por WhatsApp en cuanto reserva, con el enlace si es una videollamada. Si hay correo, también por correo.
   Si cambia la hora o el enlace, se le envía otra vez.
+* **Teléfono de la llamada.** Si la cita es por teléfono, el mensaje dice desde qué número le llamaremos, para que lo guarde. Se escribe en
+  **Configuración › Citas**, en **Teléfono desde el que llamamos**. Vacío, no se dice nada.
+* **Horas que se ofrecen.** Las del horario de cada persona en GoHighLevel: **Configuración › Calendarios › Mi disponibilidad**.
 * **Avisos.** Por WhatsApp y por correo, 24 horas y 1 hora antes, al propietario y a quien lleva la cita.
 * **Horario de los avisos al equipo.** El WhatsApp y el correo salen de lunes a viernes, de 10:00 a 20:00, y nunca en festivo. Lo que ocurra fuera
   de ese horario se ve en la campana del panel y se envía al empezar el siguiente día laborable. Vale también para el WhatsApp de los encargos
@@ -1099,7 +1102,8 @@ agente. Si no está claro, **no cambia ninguno**, para los envíos automáticos 
 ### Bajas y borrado de datos
 
 **No quiere que le contactemos** borra sus datos y sus anuncios, y ninguna búsqueda lo trae de vuelta. No se puede deshacer. Si responde BAJA o
-«no me contactéis», se hace solo, **también con el módulo apagado**, y se le confirma por WhatsApp al momento.
+«no me contactéis», se hace solo, **también con el módulo apagado**, y se le confirma por WhatsApp al momento. En GoHighLevel queda en «no molestar»
+en todos los canales.
 
 * **Pide que borremos sus datos.** Además de la baja, se avisa al equipo: hay que contestarle por escrito en un mes.
 * **Pide cancelar un encargo firmado.** No se cancela nada solo. Se avisa a quien lo lleva para que le llame.

@@ -695,6 +695,9 @@ appointment to somebody else in GoHighLevel, the home goes with it and they are 
 
 * **Confirmation.** The owner gets it by WhatsApp as soon as they book, with the link if it is a video call. If there is an e-mail address, by e-mail
   too. If the time or the link changes, it is sent again.
+* **Phone we call from.** For a phone call, the message says which number we will call from, so that they save it. Write it in
+  **Settings › Appointments**, in **Phone we call from**. If it is empty, nothing is said.
+* **Times on offer.** Those of each person’s schedule in GoHighLevel: **Settings › Calendars › My availability**.
 * **Hours of the notices to the team.** WhatsApp and e-mail go out Monday to Friday, 10:00 to 20:00, and never on a holiday. Anything that happens
   outside those hours shows in the panel's bell and is sent when the next working day starts. The same goes for the WhatsApp about signed
   mandates, new homes for sale and assigned e-mails. The daily CASAFARI report goes out at the time chosen in its settings.
@@ -745,7 +748,8 @@ agent. If it is not clear, **it changes none of them**, stops the automatic mess
 ### Opting out and deleting data
 
 **Does not want to be contacted** deletes their data and their adverts, and no search brings them back. It cannot be undone. If they answer BAJA or
-“no me contactéis”, it is done automatically, **even with the module off**, and it is confirmed to them on WhatsApp at once.
+“no me contactéis”, it is done automatically, **even with the module off**, and it is confirmed to them on WhatsApp at once. In GoHighLevel they are
+set to “do not disturb” on every channel.
 
 * **They ask for their data to be deleted.** Besides opting them out, the team is told: they have to be answered in writing within a month.
 * **They ask to cancel a signed mandate.** Nothing is cancelled by itself. Whoever carries it is told to call them.
