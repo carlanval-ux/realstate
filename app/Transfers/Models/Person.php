@@ -25,6 +25,22 @@ final class Person extends Model
 
     protected $guarded = ['id'];
 
+    protected function casts(): array
+    {
+        return ['transfer_id' => 'integer', 'party_id' => 'integer', 'representa_id' => 'integer'];
+    }
+
+    public function name(): string
+    {
+        return $this->party->name ?? __('traspasos_participantes.contacto_borrado');
+    }
+
+    /** Their name and as what they take part, to be read. */
+    public function label(): string
+    {
+        return $this->name().' · '.__('traspasos_participantes.roles.'.$this->rol);
+    }
+
     /** @return BelongsTo<Transfer, $this> */
     public function transfer(): BelongsTo
     {

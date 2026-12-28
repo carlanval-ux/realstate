@@ -10,7 +10,6 @@ use App\Filament\Transfers\TransferResource;
 use App\Filament\Transfers\TransferResource\Pages\CreateTransfer;
 use App\Filament\Transfers\TransferResource\Pages\EditTransfer;
 use App\Filament\Transfers\TransferResource\Pages\ListTransfers;
-use App\Filament\Transfers\TransferResource\RelationManagers\DepositsRelationManager;
 use App\Filament\Transfers\TransferResource\RelationManagers\QuotesRelationManager;
 use App\Intelligence\IntelligenceAccess;
 use App\Models\User;
@@ -228,6 +227,7 @@ it('lists the quotes of the transfer that person may open, and links one that wa
     $transfer = ($this->file)([], $this->sales);
     $own = ($this->quote)($transfer);
     $managers = ($this->quote)($transfer, [], $this->manager);
+    $managers->forceFill(['user_id' => $this->manager->id])->save();   // one the manager carries, linked to it
     $loose = Quotes::save($this->team->id, $this->sales, ['titulo' => 'Suelto', 'entrada' => ['modalidad' => 'A', 'precio' => '30000', 'reparto' => ['tipo' => 'vendedor']]]);
     $theirs = Quotes::save($this->team->id, $this->colleague, ['entrada' => ['modalidad' => 'A', 'precio' => '30000', 'reparto' => ['tipo' => 'vendedor']]]);
     $tab = fn (): Testable => Livewire::test(QuotesRelationManager::class, ['ownerRecord' => $transfer, 'pageClass' => EditTransfer::class]);
@@ -238,13 +238,23 @@ it('lists the quotes of the transfer that person may open, and links one that wa
     expect($loose->fresh()->transfer_id)->toBe($transfer->id)->and($theirs->fresh()->transfer_id)->toBeNull();
 });
 
+it('leaves the quotes of a transfer with whoever carries it, also when that changes', function () {
+    $transfer = ($this->file)([], $this->sales);
+    $quote = ($this->quote)($transfer, [], $this->manager);
+    $managers = ($this->quote)($transfer);
+    $managers->forceFill(['user_id' => $this->manager->id])->save();
+    expect($quote->fresh()->user_id)->toBe($this->sales->id);
+
+    Transfers::save($this->team->id, $this->manager, ['user_id' => $this->colleague->id], $transfer->fresh());
+    expect($quote->fresh()->user_id)->toBe($this->colleague->id)->and($managers->fresh()->user_id)->toBe($this->manager->id);
+});
+
 it('opens every tab to whoever sees the transfer and to nobody else', function () {
     $transfer = ($this->file)();
-    // The table of the deposits comes with the block that keeps them: until then its tab is there and not shown.
-    foreach (array_diff(TransferResource::getRelations(), [DepositsRelationManager::class]) as $tab) {
+    foreach (TransferResource::getRelations() as $tab) {
         Livewire::test($tab, ['ownerRecord' => $transfer, 'pageClass' => EditTransfer::class])->assertOk();
     }
-    $this->get(TransferResource::getUrl('edit', ['record' => $transfer]))->assertSee([__('traspasos_ficha.pestanas.people'), __('traspasos_ficha.pestanas.requests'), __('traspasos_ficha.pestanas.signatures'), __('traspasos_ficha.pestanas.quotes')]);
+    $this->get(TransferResource::getUrl('edit', ['record' => $transfer]))->assertSee([__('traspasos_ficha.pestanas.people'), __('traspasos_ficha.pestanas.requests'), __('traspasos_ficha.pestanas.signatures'), __('traspasos_ficha.pestanas.quotes'), __('traspasos_ficha.pestanas.deposits')]);
     ($this->as)($this->colleague);
     foreach (TransferResource::getRelations() as $tab) {
         Livewire::test($tab, ['ownerRecord' => $transfer, 'pageClass' => EditTransfer::class])->assertForbidden();
@@ -349,6 +359,7 @@ it('says that shares in euros have to be shared again', function () {
 it('does not let anybody recalculate a quote they may not see', function () {
     $transfer = ($this->file)(['precios' => ['recomendado' => '50000']]);
     $quote = ($this->quote)($transfer, [], $this->manager);
+    $quote->forceFill(['user_id' => $this->manager->id])->save();
 
     expect(Repricing::proposal($transfer, $this->sales))->toBeNull()->and(Repricing::current($transfer, $this->sales))->toBeNull()
         ->and(($this->refusal)(fn () => Repricing::apply($transfer->fresh(), $this->sales)))->toBe('recalculo_no_posible')

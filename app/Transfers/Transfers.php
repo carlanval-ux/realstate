@@ -61,6 +61,10 @@ final class Transfers
                 $transfer->log('guardado', $by, ['cambios' => array_keys($changes), 'antes' => Arr::only($before, array_keys($changes)), ...Arr::only($changes, 'estado')]);
             }
             $transfer->save();
+            // Its quotes go with it, or whoever carries it now would not see them.
+            if (! $new && isset($changes['user_id'])) {
+                $transfer->quotes()->where('user_id', $before['user_id'])->update(['user_id' => $changes['user_id']]);
+            }
 
             return $transfer;
         });
