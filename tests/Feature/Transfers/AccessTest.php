@@ -37,7 +37,7 @@ it('gives each role its set in a company created later, and nothing to anybody e
     expect(($this->held)(($this->person)($role)))->toBe($expected);
 })->with([
     'comercial' => ['staff', [TransferAccess::CALCULATE]],
-    'responsable' => [IntelligenceAccess::MANAGER, [TransferAccess::CALCULATE, TransferAccess::RATES, TransferAccess::ADJUST, TransferAccess::DISCOUNT, TransferAccess::FINANCE, TransferAccess::REVIEW, TransferAccess::SIGN]],
+    'responsable' => [IntelligenceAccess::MANAGER, [TransferAccess::CALCULATE, TransferAccess::RATES, TransferAccess::ADJUST, TransferAccess::DISCOUNT, TransferAccess::FINANCE, TransferAccess::REVIEW, TransferAccess::SIGN, TransferAccess::DILIGENCE, TransferAccess::BILLING]],
     'admin' => ['admin', TransferAccess::PERMISSIONS],
     'analista' => [IntelligenceAccess::ANALYST, []],
     'sin rol' => [null, []],
@@ -60,7 +60,7 @@ it('gives the permissions to the roles that already exist, as many times as it r
     $migration->up();
     $migration->up();
 
-    expect(DB::table('permissions')->whereIn('name', TransferAccess::PERMISSIONS)->count())->toBe(8)
+    expect(DB::table('permissions')->whereIn('name', TransferAccess::PERMISSIONS)->count())->toBe(10)
         ->and(($this->held)(($this->person)('staff')))->toBe([TransferAccess::CALCULATE]);
 });
 
@@ -74,7 +74,7 @@ it('gives the permissions of the file without giving back those somebody has tak
 
     $migration->up();
     $migration->up();
-    expect(($this->held)($manager))->toBe([TransferAccess::CALCULATE, TransferAccess::ADJUST, TransferAccess::DISCOUNT, TransferAccess::FINANCE, TransferAccess::REVIEW, TransferAccess::SIGN]);
+    expect(($this->held)($manager))->toBe([TransferAccess::CALCULATE, TransferAccess::ADJUST, TransferAccess::DISCOUNT, TransferAccess::FINANCE, TransferAccess::REVIEW, TransferAccess::SIGN, TransferAccess::DILIGENCE, TransferAccess::BILLING]);
 });
 
 it('shows a commercial only the quotes they carry, and who adjusts them all of the company', function () {

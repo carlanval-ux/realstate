@@ -15,6 +15,8 @@ return [
         'signatures' => 'Signatures',
         'quotes' => 'Quotes',
         'deposits' => 'Deposits',
+        'charges' => 'Billing',
+        'reviews' => 'Review',
     ],
     'bloques' => [
         'negocio' => 'The business',

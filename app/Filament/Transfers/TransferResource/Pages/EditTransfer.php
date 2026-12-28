@@ -73,7 +73,7 @@ final class EditTransfer extends EditRecord
             TransferResource::repriceAction(fn (): Transfer => $this->transfer(), fn () => $this->save(shouldRedirect: false, shouldSendSavedNotification: false)),
             Action::make('historial')->label(__('traspasos.acciones.historial'))->icon('heroicon-m-clock')->color('gray')->modalSubmitAction(false)->modalCancelActionLabel(__('traspasos.acciones.cerrar'))
                 ->modalContent(fn (): View => view('traspasos::historial', ['lineas' => $this->transfer()->historial,
-                    'textos' => ['traspasos_ficha', 'traspasos_participantes', 'traspasos_documentacion', 'traspasos_firma', 'traspasos_arras']])),
+                    'textos' => ['traspasos_ficha', 'traspasos_participantes', 'traspasos_documentacion', 'traspasos_firma', 'traspasos_arras', 'traspasos_cobros', 'traspasos_revision']])),
         ];
     }
 
