@@ -3,6 +3,9 @@
 return [
     'tab' => 'Documentos',
     'photos_tab' => 'Fotos y vídeos',
+    'photos_download' => 'Descargar fotos',
+    'photos_download_help' => 'Todas las fotos y los planos guardados, en un ZIP: JPG, en orden y con la marca de CLARTO. Puede tardar unos segundos.',
+    'photos_collaborator' => 'Este inmueble es de :name. Antes de usar sus fotos en otra plataforma, compruebe que su acuerdo lo permite.',
     'videos' => 'Vídeos',
     'videos_help' => 'Suba vídeos MP4, WebM o MOV (hasta 60 MB cada uno) o pegue enlaces de YouTube o Vimeo. Arrástrelos para cambiar el orden.',
     'video_links' => 'Enlaces de YouTube o Vimeo',

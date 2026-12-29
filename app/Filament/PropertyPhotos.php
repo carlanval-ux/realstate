@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace App\Filament;
 
+use App\Collaborators\Import\PhotoDuplicates;
+use App\Filament\Collaborators\PropertyOrigin;
 use Closure;
+use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Text;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Liberu\RealEstate\MediaAndDocuments\Models\MediaDocument;
 use Liberu\RealEstate\Properties\Models\Property;
 
@@ -37,7 +42,17 @@ final class PropertyPhotos
             ->schema([
                 Section::make(__('Photos'))
                     ->description(__('Drag photos here or click to choose them. Drag to change the order: the first one is the cover on the website. JPG, PNG or WebP, up to 15 MB each.'))
-                    ->schema([self::upload('clarto_photos', 'photo', ['image/jpeg', 'image/png', 'image/webp'], 15 * 1024, 60)]),
+                    ->headerActions([
+                        Action::make('download_photos')->label(__('documentos.photos_download'))->icon('heroicon-m-arrow-down-tray')
+                            ->tooltip(__('documentos.photos_download_help'))
+                            ->url(fn (?Property $record): ?string => $record?->exists ? route('clarto.documentos.descargar', ['source' => 'fotos', 'id' => $record->getKey()]) : null)
+                            ->visible(fn (?Property $record): bool => $record?->exists === true && self::downloadable($record)->isNotEmpty()),
+                    ])
+                    ->schema([
+                        Text::make(fn (?Property $record): string => __('documentos.photos_collaborator', ['name' => PropertyOrigin::of($record)['collaborator']->name ?? '']))
+                            ->color('warning')->visible(fn (?Property $record): bool => PropertyOrigin::of($record) !== null),
+                        self::upload('clarto_photos', 'photo', ['image/jpeg', 'image/png', 'image/webp'], 15 * 1024, 60),
+                    ]),
                 Section::make(__('Floor plans'))
                     ->schema([self::upload('clarto_plans', 'floorplan', ['image/jpeg', 'image/png', 'image/webp'], 15 * 1024, 60)]),
                 Section::make(__('documentos.videos'))
@@ -47,6 +62,19 @@ final class PropertyPhotos
                         self::videoLinks(),
                     ]),
             ]);
+    }
+
+    /**
+     * What may leave the panel, photos first: not a photo that still carries a collaborator's mark, nor a repeated one.
+     *
+     * @return Collection<int, MediaDocument>
+     */
+    public static function downloadable(Property $property): Collection
+    {
+        return self::query($property, 'photo', null)->get()->concat(self::query($property, 'floorplan', null)->get())
+            ->reject(fn (MediaDocument $doc): bool => str_ends_with(strtolower((string) $doc->path), '.pdf')
+                || (bool) data_get($doc->metadata, 'marca_agua_sin_retirar') || PhotoDuplicates::isRepeated($doc))
+            ->values();
     }
 
     /** YouTube / Vimeo links, in order (kind video, path = URL). */

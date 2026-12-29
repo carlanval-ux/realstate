@@ -205,6 +205,9 @@ En la ficha, pestaña **Fotos y vídeos**:
 * **Vídeos**: súbalos (MP4, WebM o MOV, hasta 60 MB cada uno) o pulse **Añadir enlace de vídeo** y pegue un enlace de
   YouTube o Vimeo. Se ordenan arrastrándolos, igual que las fotos.
 * Pulse **Guardar cambios**. La web genera automáticamente versiones ligeras de cada foto.
+* **Descargar fotos**: baja en un ZIP todas las fotos y los planos guardados, en JPG, en orden y con la marca de CLARTO,
+  para usarlos en otra plataforma. Descomprima el ZIP antes de subirlas. Si el inmueble es de un colaborador, compruebe
+  antes que su acuerdo lo permite.
 
 Consejo: fotos horizontales, luminosas y sin personas ni matrículas. Las fotos del iPhone en formato HEIC no se admiten:
 en el iPhone, **Ajustes → Cámara → Formatos → Más compatible**.

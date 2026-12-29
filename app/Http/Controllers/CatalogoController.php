@@ -572,8 +572,24 @@ final class CatalogoController
     /** @param  ?array<string, list<float>>  $placement  where CLARTO's marks go (in place of the collaborator's) */
     private function renderWebp(string $source, string $target, int $width, bool $stamp = false, ?array $placement = null): void
     {
-        $image = imagecreatefromstring((string) file_get_contents($source));
-        abort_if($image === false, 404);
+        $image = self::picture($source, $width, $stamp, $placement);
+        abort_if($image === null, 404);
+
+        imagewebp($image, $target.'.tmp', 80);
+        rename($target.'.tmp', $target);
+    }
+
+    /**
+     * A stored photo as the public sees it: upright, no wider than asked and with CLARTO's marks. Null when it is not a readable image.
+     *
+     * @param  ?array<string, list<float>>  $placement
+     */
+    public static function picture(string $source, int $width, bool $stamp = false, ?array $placement = null): ?\GdImage
+    {
+        $image = @imagecreatefromstring((string) file_get_contents($source));
+        if ($image === false) {
+            return null;
+        }
 
         if (function_exists('exif_read_data') && @exif_imagetype($source) === IMAGETYPE_JPEG) {
             $orientation = (int) (@exif_read_data($source)['Orientation'] ?? 1);
@@ -591,7 +607,7 @@ final class CatalogoController
         if ($stamp) {
             \App\Support\ClartoWatermark::apply($image, $placement ?: null);   // v2.0 identity: isotype in the centre, logo in the corner
         }
-        imagewebp($image, $target.'.tmp', 80);
-        rename($target.'.tmp', $target);
+
+        return $image;
     }
 }
