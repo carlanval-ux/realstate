@@ -152,6 +152,9 @@ Kayıtta, **Fotoğraflar ve videolar** sekmesinde:
 * **Videolar**: yükleyin (MP4, WebM veya MOV, her biri en fazla 60 MB) ya da **Video bağlantısı ekle** düğmesine
   tıklayıp bir YouTube veya Vimeo bağlantısı yapıştırın. Fotoğraflar gibi sürükleyerek sıralanır.
 * **Değişiklikleri kaydet** düğmesine tıklayın. Web sitesi her fotoğrafın hafif sürümlerini otomatik olarak oluşturur.
+* **Fotoğrafları indir**: kaydedilmiş tüm fotoğrafları ve planları başka bir platformda kullanmanız için JPG olarak, sıralı ve
+  CLARTO filigranıyla bir ZIP dosyasında indirir. Yüklemeden önce ZIP dosyasını açın. Mülk bir iş ortağına aitse önce
+  anlaşmasının buna izin verdiğini kontrol edin.
 
 İpucu: yatay, aydınlık, içinde insan veya plaka bulunmayan fotoğraflar kullanın. HEIC formatındaki iPhone fotoğrafları kabul edilmez:
 iPhone'da **Ayarlar → Kamera → Formatlar → En Uyumlu** seçeneğini kullanın.

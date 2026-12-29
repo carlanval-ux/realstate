@@ -3,6 +3,9 @@
 return [
     'tab' => 'Belgeler',
     'photos_tab' => 'Fotoğraflar ve videolar',
+    'photos_download' => 'Fotoğrafları indir',
+    'photos_download_help' => 'Kaydedilmiş tüm fotoğraflar ve planlar tek bir ZIP dosyasında: JPG, sıralı ve CLARTO filigranlı. Birkaç saniye sürebilir.',
+    'photos_collaborator' => 'Bu mülk :name firmasına ait. Fotoğraflarını başka bir platformda kullanmadan önce anlaşmanın buna izin verdiğini kontrol edin.',
     'videos' => 'Videolar',
     'videos_help' => 'MP4, WebM veya MOV video yükleyin (her biri en fazla 60 MB) ya da YouTube veya Vimeo bağlantısı yapıştırın. Sırayı değiştirmek için sürükleyin.',
     'video_links' => 'YouTube veya Vimeo bağlantıları',

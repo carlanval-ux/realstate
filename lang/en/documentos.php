@@ -3,6 +3,9 @@
 return [
     'tab' => 'Documents',
     'photos_tab' => 'Photos and videos',
+    'photos_download' => 'Download photos',
+    'photos_download_help' => 'All the saved photos and plans in a ZIP: JPG, in order and with the CLARTO mark. It may take a few seconds.',
+    'photos_collaborator' => 'This property belongs to :name. Before using its photos on another platform, check that their agreement allows it.',
     'videos' => 'Videos',
     'videos_help' => 'Upload MP4, WebM or MOV videos (up to 60 MB each) or paste YouTube or Vimeo links. Drag them to change the order.',
     'video_links' => 'YouTube or Vimeo links',

@@ -150,6 +150,9 @@ In the property record, **Photos and videos** tab:
 * **Videos**: upload them (MP4, WebM or MOV, up to 60 MB each) or click **Add video link** and paste a YouTube or
   Vimeo link. Drag them to reorder, like photos.
 * Click **Save changes**. The website automatically creates lightweight versions of each photo.
+* **Download photos**: downloads all the saved photos and plans in a ZIP, as JPG, in order and with the CLARTO mark, to
+  use them on another platform. Unzip the file before uploading them. If the property belongs to a collaborator, first
+  check that their agreement allows it.
 
 Tip: landscape, bright photos with no people or number plates. iPhone photos in HEIC format are not accepted:
 on the iPhone, go to **Settings → Camera → Formats → Most Compatible**.
