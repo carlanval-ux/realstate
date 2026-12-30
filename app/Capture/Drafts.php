@@ -45,6 +45,12 @@ final class Drafts
         return ! in_array($on->estado, ['detectado', 'clasificado', 'captado', 'perdido', 'descartado', 'baja'], true) && self::template($on) !== null && Service::agreeable($on->team_id)->exists();
     }
 
+    /** The screen a notice opens when an owner is waiting for it; without a contract to send, the one to say it went some other way. */
+    public static function action(Opportunity $on): string
+    {
+        return self::ready($on) ? self::STAGE : 'propuestaEnviada';
+    }
+
     /** The one it would be signed with today. */
     public static function template(Opportunity $on): ?FormTemplate
     {
@@ -83,6 +89,7 @@ final class Drafts
 
     /**
      * Its link by WhatsApp and the document by e-mail, now. Sent again it is the same link, which always opens the last one.
+     * If the owner was waiting for it, from now on it is followed up.
      *
      * @param  array<string, mixed>  $data  the terms, nombre, email, canales, cuerpo and clave (whoever asks for it, once)
      * @return array<string, ?string> why it did not go out by each way; null when it did
@@ -95,7 +102,7 @@ final class Drafts
         [, $terms] = Service::agreed($on->team_id, $data);
         $key = $on->borrador['clave'] ?? Str::random(40);
         $path = 'captacion/borradores/'.$on->getKey().'-'.$key.'.pdf';
-        $on->forceFill(['borrador' => [...$terms, 'nombre' => $data['nombre'] ?? null, 'clave' => $key, 'path' => $path, 'por' => $userId, 'en' => now()->toIso8601String(), 'enviado' => $on->borrador['enviado'] ?? []]]);
+        $on->forceFill(['borrador' => [...$terms, 'nombre' => $data['nombre'] ?? null, 'clave' => $key, 'path' => $path, 'por' => $userId, 'en' => now()->toIso8601String(), 'enviado' => $on->borrador['enviado'] ?? []], 'propuesta' => null]);   // these are the terms now
         $made = Campaigns::compose($on->campaign, $on, self::STAGE, ['enlace_borrador' => self::link($on)], new Text(['team_id' => $on->team_id, 'etapa' => self::STAGE, 'cuerpo' => (string) $data['cuerpo']]));
         if ($made['falta'] !== []) {
             throw new CaptureException(Event::why('faltan_datos').' '.implode(', ', $made['falta']));
@@ -108,16 +115,21 @@ final class Drafts
             Funnel::reach($on, null, (string) $data['email']);
         }
         $out = [];
+        $gone = false;
         foreach (array_intersect(self::CHANNELS, (array) ($data['canales'] ?? [])) as $channel) {
             try {
                 $sent = Sender::manual($on, $made['cuerpo'], $data['clave'].':'.$channel, stage: self::STAGE, channel: $channel);
                 $out[$channel] = null;
                 if ($sent->estado !== 'simulado') {
+                    $gone = true;
                     $on->forceFill(['borrador' => [...$on->borrador, 'enviado' => [...$on->borrador['enviado'], $channel => now()->toIso8601String()]]])->save();
                 }
             } catch (CaptureException $e) {
                 $out[$channel] = $e->getMessage();
             }
+        }
+        if ($gone && $on->refresh()->estado === 'negociacion' && ($on->analisis['propuesta_pendiente'] ?? false)) {
+            Agenda::proposalSent($on);
         }
 
         return $out;
@@ -134,13 +146,13 @@ final class Drafts
     }
 
     /** «WhatsApp 30/12/2026 12:30 · Correo 30/12/2026 12:30» */
-    public static function status(Opportunity $on): ?string
+    public static function status(Opportunity $on, ?string $locale = null): ?string
     {
         if (blank($on->borrador['clave'] ?? null)) {
             return null;
         }
 
-        return collect($on->borrador['enviado'] ?? [])->map(fn (string $at, string $channel): string => __('captacion.borrador.canales.'.$channel).' '.now()->parse($at)->timezone(Clock::TZ)->format('d/m/Y H:i'))->implode(' · ') ?: __('captacion.borrador.sin_enviar');
+        return collect($on->borrador['enviado'] ?? [])->map(fn (string $at, string $channel): string => __('captacion.borrador.canales.'.$channel, locale: $locale).' '.now()->parse($at)->timezone(Clock::TZ)->format('d/m/Y H:i'))->implode(' · ') ?: __('captacion.borrador.sin_enviar', locale: $locale);
     }
 
     /** The PDF without a session, for the owner: signed and for some days. */

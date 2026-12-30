@@ -725,14 +725,14 @@ GoHighLevel kartında yazabilirsiniz: ikisi aynıdır.
 |---|---|
 | **Katılmadı** | Başka bir randevu önerir |
 | **Yetkiyi almayı kabul etti** | Satış yetkisini hazırlamanızı ister |
-| **Teklif istedi** | Koşulları sorar ve teklifi gönderir |
+| **Teklif istedi** | Sözleşme taslağını göndermeniz için size haber verir |
 | **Düşünmek istiyor** | Yazar ve takip eder |
 | **Belirli bir tarihte takip** | O güne kadar yazmaz, gün gelince size haber verir |
 | **İlgilenmiyor** | **Kaybedildi** olarak kapanır |
 | **Mülk uygun değil** | **Elendi** olarak kapanır |
 
-**Teklif gönder**: hizmeti, süreyi, ücreti ve fiyatı seçin. Panel PDF'i hazırlar, WhatsApp ve e-posta ile
-gönderir. Takipler yalnızca teklif gönderildiyse başlar.
+Teklif istediğinde ona, anlaştığınız koşullarla **sözleşme taslağı** gider. Takipler taslak gönderilince kendiliğinden başlar. Başka bir yolla
+gönderdiyseniz **Teklif gönderildi** olarak işaretleyin.
 
 Takipler 2, 5 ve 10 iş günü sonra gider. **Mal sahibi yanıt verirse durur.** «Bana 20 Ocak'ta yaz» derse o güne kadar yazılmaz.
 

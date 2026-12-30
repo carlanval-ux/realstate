@@ -22,7 +22,6 @@ use App\Capture\Models\Opportunity;
 use App\Capture\Models\Service;
 use App\Capture\Models\Text;
 use App\Capture\Profiles;
-use App\Capture\Proposals;
 use App\Capture\Sender;
 use App\Communications\Communications;
 use App\Filament\Resources\FormTemplateResource;
@@ -204,18 +203,15 @@ trait OnOpportunity
      */
     public function resultadoAction(): Action
     {
-        $about = fn (array $arguments): Opportunity => $this->appointment($arguments)->opportunity ?? $this->on();
-
         return Action::make('resultado')->label(__('captacion.acciones.resultado'))->modalSubmitActionLabel(__('captacion.guardar'))->icon('heroicon-m-flag')
             ->visible(fn (array $arguments): bool => $this->appointment($arguments)?->unanswered() ?? in_array($this->on()->estado, array_diff(Funnel::BUSY, ['encargo']), true))
             ->modalDescription(fn (array $arguments): string => ($one = $this->appointment($arguments)) === null ? __('captacion.resultados_ayuda.sin_cita') : Agenda::when($one))
-            ->fillForm(fn (array $arguments): array => [...self::termsSoFar($about($arguments)), 'cita' => $this->appointment($arguments)?->getKey(), 'clave' => (string) Str::uuid()])
+            ->fillForm(fn (array $arguments): array => ['cita' => $this->appointment($arguments)?->getKey()])
             ->schema(fn (array $arguments): array => [
-                Hidden::make('cita'), Hidden::make('clave'),
+                Hidden::make('cita'),
                 ToggleButtons::make('resultado')->label(__('captacion.campos.resultado'))->required()->live()
                     ->options(collect(Appointment::RESULTS)->reject(fn (string $s): bool => $s === 'no_asiste' && $this->appointment($arguments) === null)->mapWithKeys(fn (string $s): array => [$s => __('captacion.resultados.'.$s)])->all())
-                    ->helperText(fn (Get $get): ?string => filled($get('resultado')) ? __('captacion.resultados_ayuda.'.($get('resultado') === 'propuesta' && Proposals::ready($about($arguments)) ? 'propuesta_sola' : $get('resultado'))) : null),
-                ...self::agreedTerms(fn (Get $get): bool => $get('resultado') === 'propuesta' && Proposals::ready($about($arguments))),
+                    ->helperText(fn (Get $get): ?string => filled($get('resultado')) ? __('captacion.resultados_ayuda.'.$get('resultado')) : null),
                 DatePicker::make('dia')->label(__('captacion.campos.seguir_en'))->native()->required()->minDate(fn (): string => now(Clock::TZ)->addDay()->toDateString())->visible(fn (Get $get): bool => $get('resultado') === 'seguimiento'),
                 ...self::whatWasSaid(fn (Get $get): bool => in_array($get('resultado'), ['propuesta', 'pensarlo', 'seguimiento'], true)),
             ])
@@ -229,36 +225,16 @@ trait OnOpportunity
                         throw new CaptureException('cita_ya_respondida');
                     }
                     Agenda::note($on, $data['objecion'] ?? null, $data['motivacion'] ?? null);
-                    if ($data['resultado'] === 'propuesta' && filled($data['servicio_id'] ?? null)) {
-                        Proposals::send($on, $data, auth()->id(), $appointment);
-
-                        return;
-                    }
                     $appointment === null ? Agenda::after($on, (string) $data['resultado'], $day) : Agenda::result($appointment, (string) $data['resultado'], $day);
                 }, __('captacion.guardado'));
             });
-    }
-
-    /** The terms agreed, and nothing else: it is written, sent and followed up by itself. */
-    public function propuestaAction(): Action
-    {
-        return Action::make('propuesta')->label(__('captacion.acciones.propuesta'))->modalSubmitActionLabel(__('captacion.acciones.propuesta'))->icon('heroicon-m-document-text')->color('gray')
-            ->visible(fn (): bool => Proposals::ready($this->on()))
-            ->modalDescription(__('captacion.acciones.propuesta_ayuda'))
-            ->fillForm(fn (): array => [...self::termsSoFar($this->on()), 'cita' => $this->appointment([])?->getKey(), 'clave' => (string) Str::uuid()])
-            ->schema([Hidden::make('cita'), Hidden::make('clave'), ...self::agreedTerms(), ...self::whatWasSaid(fn (): bool => true)])
-            ->action(fn (array $data) => self::attempt(function () use ($data): void {
-                $on = $this->on();
-                Agenda::note($on, $data['objecion'] ?? null, $data['motivacion'] ?? null);
-                Proposals::send($on, $data, auth()->id(), filled($data['cita'] ?? null) ? $this->appointment(['cita' => $data['cita']]) : null);
-            }, __('captacion.acciones.propuesta_hecha')));
     }
 
     /** The owner has the proposal, sent some other way: only then is it followed up. */
     public function propuestaEnviadaAction(): Action
     {
         return Action::make('propuestaEnviada')->label(__('captacion.acciones.propuesta_enviada'))->modalSubmitActionLabel(__('captacion.acciones.propuesta_enviada'))->icon('heroicon-m-paper-airplane')->color('success')
-            ->visible(fn (): bool => $this->on()->estado === 'negociacion' && ($this->on()->analisis['propuesta_pendiente'] ?? false) && ! isset($this->on()->analisis['propuesta_cola']))
+            ->visible(fn (): bool => $this->on()->estado === 'negociacion' && ($this->on()->analisis['propuesta_pendiente'] ?? false))
             ->modalDescription(__('captacion.acciones.propuesta_enviada_ayuda'))
             ->schema(self::whatWasSaid(fn (): bool => true))
             ->action(fn (array $data) => self::attempt(function () use ($data): void {
@@ -277,9 +253,8 @@ trait OnOpportunity
             ->modalDescription(fn (): string => __('captacion.borrador.ayuda').(self::settings()->get('simulacion') ? ' '.__('captacion.acciones.escribir_simulado') : ''))
             ->fillForm(function (): array {
                 $on = $this->on();
-                $last = array_filter(array_intersect_key((array) $on->borrador, ['comision' => 1, 'meses' => 1, 'precio' => 1, 'nombre' => 1]), filled(...));
 
-                return [...self::termsSoFar($on), 'nombre' => $on->person(), ...($on->encargo ? [] : $last), 'canales' => Drafts::CHANNELS, 'cuerpo' => Drafts::message($on), 'clave' => (string) Str::uuid()];
+                return [...self::termsSoFar($on), 'nombre' => $on->borrador['nombre'] ?? $on->person(), 'canales' => Drafts::CHANNELS, 'cuerpo' => Drafts::message($on), 'clave' => (string) Str::uuid()];
             })
             ->schema(function (): array {
                 $terms = self::agreedTerms();
@@ -392,25 +367,24 @@ trait OnOpportunity
      *
      * @return list<Select|Grid|TextInput>
      */
-    private static function agreedTerms(?Closure $visible = null): array
+    private static function agreedTerms(): array
     {
-        $visible ??= fn (): bool => true;
         $service = fn (mixed $id): ?Service => self::mandateServices()->firstWhere('id', (int) $id);
 
         return [
-            Select::make('servicio_id')->label(__('captacion.encargo.modalidad'))->visible($visible)->required()->live()->options(fn (): array => self::mandateServices()->pluck('nombre', 'id')->all())
+            Select::make('servicio_id')->label(__('captacion.encargo.modalidad'))->required()->live()->options(fn (): array => self::mandateServices()->pluck('nombre', 'id')->all())
                 ->helperText(fn (): ?string => self::mandateServices()->isEmpty() ? __('captacion.encargo.sin_modalidades') : null)
                 ->afterStateUpdated(function (?string $state, Set $set) use ($service): void {
                     foreach (self::usualTerms($service($state)) as $key => $value) {
                         $set($key, $value);
                     }
                 }),
-            Grid::make(['default' => 1, 'sm' => 3])->visible($visible)->schema([
+            Grid::make(['default' => 1, 'sm' => 3])->schema([
                 TextInput::make('comision')->label(__('captacion.encargo.comision'))->helperText(__('captacion.encargo.mas_iva'))->live(onBlur: true)->numeric()->step(0.01)->suffix('%')->required()->minValue(0)->maxValue(100),
                 TextInput::make('meses')->label(__('captacion.encargo.meses'))->helperText(__('captacion.encargo.meses_ayuda'))->live(onBlur: true)->integer()->required()->minValue(0)->maxValue(Service::MONTHS),
                 TextInput::make('precio')->label(__('captacion.encargo.precio'))->live(onBlur: true)->numeric()->minValue(1000)->maxValue(99999999)->suffix('€')->required(),
             ]),
-            TextInput::make('email')->label(__('captacion.campos.email'))->helperText(__('captacion.encargo.email_ayuda'))->visible($visible)->email()->maxLength(190),
+            TextInput::make('email')->label(__('captacion.campos.email'))->helperText(__('captacion.encargo.email_ayuda'))->email()->maxLength(190),
         ];
     }
 
@@ -425,7 +399,7 @@ trait OnOpportunity
     {
         $services = self::mandateServices();
         $chosen = $services->firstWhere('id', $on->servicio_id) ?? ($services->count() === 1 ? $services->first() : null);
-        $agreed = array_filter(array_intersect_key((array) ($on->encargo ?: $on->propuesta), ['comision' => 1, 'meses' => 1, 'precio' => 1]), filled(...));
+        $agreed = array_filter(array_intersect_key((array) ($on->encargo ?: $on->propuesta ?: $on->borrador), ['comision' => 1, 'meses' => 1, 'precio' => 1]), filled(...));
 
         return ['servicio_id' => $chosen?->getKey(), ...self::usualTerms($chosen), 'precio' => $on->lead?->precio, ...$agreed, 'email' => $on->email()];
     }

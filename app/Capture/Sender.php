@@ -51,11 +51,11 @@ final class Sender
     /** What a person sends there and then, with the words it has. */
     private const BY_HAND = ['manual', Drafts::STAGE];
 
-    /** @var array<string, list<string>> where each one still makes sense; those of a sequence go by it (states()) */
+    /** @var array<string, list<string>> where each one still makes sense; those of a sequence go by it. The proposal as a PDF, nowhere: it is no longer sent */
     private const STATES = [
         'inicial' => ['autorizado'], 'seguimiento' => ['contactado'], 'entrante' => ['contactado', 'conversacion'], 'reagendar' => ['cita_cancelada'],
         'retomar' => ['contactado', 'conversacion', 'cualificado', 'cita_cancelada', 'negociacion'], 'firmado' => ['captado'],
-        'llamada' => ['negociacion'], 'propuesta' => ['negociacion'], Proposals::STAGE => ['negociacion', 'cita'], 'datos' => ['encargo'], 'firma' => ['encargo'],
+        'llamada' => ['negociacion'], 'propuesta' => ['negociacion'], 'propuesta_envio' => [], 'datos' => ['encargo'], 'firma' => ['encargo'],
     ];
 
     /** What is asked of the owner after agreeing the mandate, and in which of its states. */
@@ -83,7 +83,6 @@ final class Sender
             $resting = $resting || ($isCold && ! in_array($message->estado, ['pendiente', 'cancelado'], true));
             $pause = $gone === 1 && $next->canal !== 'email' && ! $settings->get('simulacion');
         }
-        Proposals::settle($settings);
 
         return $sent;
     }
@@ -223,7 +222,7 @@ final class Sender
         $sent = rescue(fn () => Communications::send($message->team_id, null, 'email', (string) $on->email(), (string) $message->cuerpo, [
             'key' => 'captacion:mensaje:'.$message->getKey(), 'source' => 'captacion', 'related' => $on,
             'subject' => __('captacion.asuntos.'.(Sequences::of($stage) ?? $stage)), 'attachments' => match ($stage) {
-                'firmado' => self::signedCopy($on), Proposals::STAGE => [[$on->reference().'.pdf', Proposals::pdf($on), 'application/pdf']],
+                'firmado' => self::signedCopy($on),
                 Drafts::STAGE => [[$on->reference().'.pdf', (string) Drafts::stored($on), 'application/pdf']], default => [],
             },
         ]), report: true);
@@ -361,7 +360,7 @@ final class Sender
     /** @return array{0: list<int>, 1: list<array{desde: string, hasta: string}>} days and windows */
     private static function hours(Message $message): array
     {
-        if (in_array($message->etapa, ['recordatorio', 'firmado', Proposals::STAGE], true) || isset(self::MANDATE[Sequences::of($message->etapa)])) {
+        if (in_array($message->etapa, ['recordatorio', 'firmado'], true) || isset(self::MANDATE[Sequences::of($message->etapa)])) {
             return Clock::REMINDERS;
         }
         $from = $message->campaign ?? Settings::forTeam($message->team_id);

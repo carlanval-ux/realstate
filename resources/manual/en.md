@@ -726,14 +726,14 @@ An appointment does not count as held until somebody records what happened. The 
 |---|---|
 | **Does not attend** | Offers another appointment |
 | **Agrees to receive the mandate** | Asks you to prepare the sale mandate |
-| **Asks for a proposal** | Asks you for the conditions and sends it |
+| **Asks for a proposal** | Reminds you to send them the contract draft |
 | **Needs to think about it** | Writes to them and follows up |
 | **Follow-up on a given date** | Does not write until that day, and then tells you |
 | **Not interested** | Closed as **Lost** |
 | **Home not eligible** | Closed as **Discarded** |
 
-**Send proposal**: choose service, months, fee and price. The panel prepares the PDF and sends it by WhatsApp and
-e-mail. The follow-ups start only if the proposal has gone out.
+When they ask for a proposal, what they get is the **contract draft** with what you have agreed. The follow-ups start by themselves once it has
+gone out. If you sent it some other way, mark **Proposal sent**.
 
 Follow-ups go out after 2, 5 and 10 working days. **If the owner answers, they stop.** If they say “write to me on 20 January”, nothing is
 sent until that day.

@@ -1096,14 +1096,14 @@ Una cita no cuenta como hecha hasta que alguien apunta qué pasó. El panel lo p
 |---|---|
 | **No asiste** | Le ofrece otra cita |
 | **Acepta recibir el encargo** | Te pide preparar el encargo de venta |
-| **Solicita propuesta** | Te pide las condiciones y la envía |
+| **Solicita propuesta** | Te avisa para que le envíes el borrador del contrato |
 | **Necesita pensarlo** | Le escribe y hace los seguimientos |
 | **Seguimiento en fecha concreta** | No le escribe hasta ese día, y entonces te avisa |
 | **No está interesado** | Se cierra como **Perdido** |
 | **Inmueble no elegible** | Se cierra como **Descartado** |
 
-**Enviar propuesta**: elige servicio, meses, honorarios y precio. El panel prepara el PDF y lo envía por
-WhatsApp y por correo. Los seguimientos empiezan solo si la propuesta ha salido.
+Cuando pide una propuesta, lo que recibe es el **borrador del contrato** con lo que habéis acordado. Los seguimientos empiezan solos cuando ha
+salido. Si se lo has enviado por otra vía, marca **Propuesta enviada**.
 
 Los seguimientos van a los 2, 5 y 10 días laborables. **Si el propietario contesta, se paran.** Si dice «escríbeme el 20 de enero», no se le
 escribe hasta ese día.
