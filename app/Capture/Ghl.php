@@ -350,18 +350,17 @@ final class Ghl
         Agenda::note($on, $card['captacion_objecion'], $card['captacion_motivacion']);
         if ($result === 'propuesta' && filled($card['captacion_propuesta_servicio'])) {
             try {
-                Proposals::send($on, self::terms($on, $card), null, $waiting);
-
-                return;
+                [$service, $terms] = Service::agreed($on->team_id, self::terms($on, $card));
+                $on->forceFill(['servicio_id' => $service->getKey(), 'propuesta' => $terms])->save();   // the draft opens with them
             } catch (CaptureException $e) {   // what came of the call counts all the same
-                Notices::closer($on->refresh(), 'propuesta_ghl:'.$on->getKey().':'.now()->getTimestamp(), __('captacion.avisos.propuesta_fallida'), $e->getMessage(), action: 'propuesta');
+                Notices::closer($on, 'propuesta_ghl:'.$on->getKey().':'.now()->getTimestamp(), __('captacion.avisos.propuesta_fallida'), $e->getMessage(), action: Drafts::action($on));
             }
         }
         $waiting !== null ? Agenda::result($waiting, $result, $day) : Agenda::after($on, $result, $day);
     }
 
     /**
-     * The terms of a proposal as its card says them. What the service does not leave to be agreed needs no writing there.
+     * The terms agreed as its card says them. What the service does not leave to be agreed needs no writing there.
      *
      * @param  array<string, ?string>  $card
      * @return array<string, mixed>
@@ -372,7 +371,7 @@ final class Ghl
         $fixed = fn (mixed $from, mixed $to): mixed => $to === null || $to === $from ? $from : null;
         $number = fn (string $key): ?string => $card[$key] === null ? null : str_replace(',', '.', $card[$key]);
 
-        return ['clave' => (string) Str::uuid(), 'servicio_id' => $service?->getKey(),
+        return ['servicio_id' => $service?->getKey(),
             'comision' => $number('captacion_propuesta_comision') ?? $fixed($service?->comision, $service?->comision_max),
             'meses' => $number('captacion_propuesta_meses') ?? $fixed($service?->meses_min, $service?->meses_max),
             'precio' => $number('captacion_propuesta_precio') ?? $on->lead?->precio];
@@ -584,7 +583,7 @@ final class Ghl
             'pipelineId' => $settings->get('ghl_pipeline'), ...self::place($on, $settings), 'name' => 'Captación · '.$on->town().' · '.$on->reference(),
             'assignedTo' => Closer::query()->where('team_id', $on->team_id)->where('user_id', $on->responsable_id)->value('ghl_user_id'),
             'customFields' => $ghl->fieldsPayload('opportunity', ['captacion_referencia' => $on->reference(), 'captacion_perfil' => $on->perfil, 'captacion_servicio' => $on->servicio?->nombre, 'captacion_fase' => __('captacion.estados.'.$on->estado, locale: 'es'), 'captacion_motivo' => in_array($on->estado, Funnel::ASIDE, true) ? Event::why($on->motivo) : '',
-                'captacion_encargo' => $on->encargo_estado === null ? '' : __('captacion.encargo.estados.'.$on->encargo_estado, locale: 'es'), 'captacion_preparar_encargo' => in_array($on->estado, Mandates::FROM, true) ? Notices::url($on, 'encargo') : '', 'captacion_propuesta' => Proposals::status($on, 'es') ?? '', 'captacion_cita' => self::unread($on, $ghl) ? null : Agenda::label($on) ?? '', 'captacion_permiso' => $on->permiso_origen, 'captacion_campana' => $on->campaign?->nombre, 'captacion_inmueble' => $on->lead_id === null ? null : 'INM-'.$on->lead_id, 'municipio' => $on->town(), ...self::found($on)]),
+                'captacion_encargo' => $on->encargo_estado === null ? '' : __('captacion.encargo.estados.'.$on->encargo_estado, locale: 'es'), 'captacion_preparar_encargo' => in_array($on->estado, Mandates::FROM, true) ? Notices::url($on, 'encargo') : '', 'captacion_propuesta' => Drafts::status($on, 'es') ?? Proposals::status($on, 'es') ?? '', 'captacion_cita' => self::unread($on, $ghl) ? null : Agenda::label($on) ?? '', 'captacion_permiso' => $on->permiso_origen, 'captacion_campana' => $on->campaign?->nombre, 'captacion_inmueble' => $on->lead_id === null ? null : 'INM-'.$on->lead_id, 'municipio' => $on->town(), ...self::found($on)]),
         ], filled(...));
         if ($on->ghl_opportunity_id !== null) {
             try {
@@ -682,7 +681,7 @@ final class Ghl
 
     private static function mark(Opportunity $on, Settings $settings): string
     {
-        return hash('sha256', implode('|', [$on->estado, $on->motivo, $on->encargo_estado, $on->responsable_id, $on->servicio_id, $on->campaign_id, $on->permiso_origen, self::brief($on), json_encode(self::found($on)), Agenda::label($on), Proposals::status($on, 'es'), $settings->get('ghl_pipeline'), json_encode($settings->get('ghl_etapas')), $settings->get('ghl_etiqueta'), self::agentMayTalk($on, $settings) ? 1 : 0]));
+        return hash('sha256', implode('|', [$on->estado, $on->motivo, $on->encargo_estado, $on->responsable_id, $on->servicio_id, $on->campaign_id, $on->permiso_origen, self::brief($on), json_encode(self::found($on)), Agenda::label($on), Drafts::status($on, 'es') ?? Proposals::status($on, 'es'), $settings->get('ghl_pipeline'), json_encode($settings->get('ghl_etapas')), $settings->get('ghl_etiqueta'), self::agentMayTalk($on, $settings) ? 1 : 0]));
     }
 
     /** Whoever does not want to be contacted: nothing from there either. «WhatsApp» alone is not enough: our two numbers are other channels there. */

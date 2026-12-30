@@ -8,6 +8,7 @@ use App\Documents\CompanyDocument;
 use App\Documents\CompanyDocumentFolder;
 use App\Filament\Resources\CompanyDocumentFolderResource;
 use App\Filament\Resources\CompanyDocumentResource;
+use App\Filament\Resources\FormTemplateResource;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
@@ -167,6 +168,8 @@ final class ManageCompanyDocuments extends ManageRecords
             // Moving and deleting folders stay in the folders list.
             Action::make('folders')->label(__('documentacion.browser.manage'))->icon('heroicon-o-folder')->color('gray')
                 ->url(fn (): string => CompanyDocumentFolderResource::getUrl()),
+            Action::make('templates')->label(__('plantillas.vigentes'))->icon('heroicon-o-document-arrow-down')->color('gray')
+                ->visible(fn (): bool => FormTemplateResource::canViewAny())->url(fn (): string => FormTemplateResource::getUrl()),
         ];
     }
 

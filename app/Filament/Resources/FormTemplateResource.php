@@ -4,18 +4,25 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Documents\CompanyDocument;
 use App\Filament\Resources\FormTemplateResource\Pages;
+use App\Signing\DocxPdf;
 use App\Signing\FormTemplate;
 use App\Signing\Signing;
+use App\Signing\SigningFailed;
+use App\Signing\TemplateEditor;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -25,6 +32,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * «Formularios»: catalogue of document templates for signature. A version already sent is read-only (only its
@@ -57,7 +65,7 @@ final class FormTemplateResource extends Resource
         'contrato.propietario_nombre', 'contrato.propietario_apellido1', 'contrato.propietario_apellido2', 'contrato.propietario_tipo_documento',
         'contrato.propietario_documento', 'contrato.propietario_direccion', 'contrato.propietario_cp', 'contrato.propietario_municipio',
         'contrato.propietario_provincia', 'contrato.propietario_pais', 'contrato.propietario_email', 'contrato.propietario_telefono',
-        'contrato.propietario_nombre_completo', 'contrato.propietario_firmante', 'contrato.propietario_firmante_documento',
+        'contrato.propietario_nombre_completo', 'contrato.propietario_titularidad', 'contrato.propietario_firmante', 'contrato.propietario_firmante_documento',
         'contrato.propietario_fisica', 'contrato.propietario_juridica', 'contrato.propietario_razon_social', 'contrato.propietario_representante',
         'contrato.propietario_representante_documento', 'contrato.inmueble_tipo', 'contrato.inmueble_direccion', 'contrato.inmueble_cp',
         'contrato.inmueble_municipio', 'contrato.inmueble_provincia', 'contrato.referencia_catastral', 'contrato.gastos_incluidos',
@@ -76,9 +84,10 @@ final class FormTemplateResource extends Resource
         return $user !== null && method_exists($user, 'isAdmin') && $user->isAdmin();
     }
 
+    /** The team too: only those in use, to be read and downloaded. Changing them is of staff(). */
     public static function canViewAny(): bool
     {
-        return self::staff();
+        return self::staff() || CompanyDocument::canAccess(auth()->user(), Filament::getTenant()?->getKey());
     }
 
     public static function canCreate(): bool
@@ -99,7 +108,7 @@ final class FormTemplateResource extends Resource
     /** The fictitious form only exists for the test suites (they copy it inside their own transaction): never listed. */
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->where('fictitious', false);
+        return parent::getEloquentQuery()->where('fictitious', false)->when(! self::staff(), fn (Builder $query) => $query->where('status', 'activo'));
     }
 
     public static function isScopedToTenant(): bool
@@ -197,21 +206,46 @@ final class FormTemplateResource extends Resource
             TextColumn::make('version')->label(__('Version'))->prefix('v')->sortable(),
             TextColumn::make('status')->label(__('Status'))->badge()->formatStateUsing(fn (string $state): string => __(FormTemplate::STATUSES[$state] ?? $state))
                 ->color(fn (string $state): string => ['activo' => 'success', 'borrador' => 'gray', 'retirado' => 'danger'][$state] ?? 'gray'),
-            TextColumn::make('signature_level')->label(__('Signature level'))->formatStateUsing(fn (string $state): string => __(FormTemplate::LEVELS[$state] ?? $state)),
-            TextColumn::make('source')->label(__('Source'))->formatStateUsing(fn (string $state): string => __(FormTemplate::SOURCES[$state] ?? $state)),
-            IconColumn::make('used_at')->label(__('Used'))->boolean()->getStateUsing(fn (FormTemplate $r): bool => $r->isLocked()),
+            TextColumn::make('signature_level')->label(__('Signature level'))->formatStateUsing(fn (string $state): string => __(FormTemplate::LEVELS[$state] ?? $state))->visible(self::staff(...)),
+            TextColumn::make('source')->label(__('Source'))->formatStateUsing(fn (string $state): string => __(FormTemplate::SOURCES[$state] ?? $state))->visible(self::staff(...)),
+            IconColumn::make('used_at')->label(__('Used'))->boolean()->getStateUsing(fn (FormTemplate $r): bool => $r->isLocked())->visible(self::staff(...)),
         ])->defaultSort('key')
             ->recordActions([
+                ActionGroup::make([
+                    ...array_map(fn (string $locale): Action => Action::make('word_'.$locale)->label('Word · '.__('plantillas.idiomas.'.$locale))->icon('heroicon-m-document-arrow-down')
+                        ->visible(fn (FormTemplate $r): bool => TemplateEditor::path($r, $locale) !== null)
+                        ->action(fn (FormTemplate $r): ?StreamedResponse => self::blank($r, $locale, 'docx')), ['es', 'en', 'tr']),
+                    Action::make('pdf')->label('PDF')->icon('heroicon-m-document-text')->action(fn (FormTemplate $r): ?StreamedResponse => self::blank($r, 'es', 'pdf')),
+                ])->label(__('plantillas.descargar'))->icon('heroicon-m-arrow-down-tray')->button()->color('gray')
+                    ->visible(fn (FormTemplate $r): bool => TemplateEditor::path($r, 'es') !== null),
                 EditAction::make(),
                 Action::make('newVersion')->label(__('New version'))->icon('heroicon-m-document-duplicate')->requiresConfirmation()
                     ->visible(fn (FormTemplate $r): bool => $r->isLocked() && self::staff())
                     ->action(fn (FormTemplate $r) => redirect(self::getUrl('edit', ['record' => $r->newVersion()]))),
                 Action::make('preview')->label(__('Preview'))->icon('heroicon-m-eye')->color('gray')
+                    ->visible(fn (FormTemplate $r): bool => self::staff() || $r->source !== 'docx')
                     ->action(fn (FormTemplate $r) => response()->streamDownload(function () use ($r): void {
                         echo Signing::documentPdf($r, [], $r->name);
                     }, 'vista-previa-'.$r->key.'-v'.$r->version.'.pdf', ['Content-Type' => 'application/pdf'])),
-                DeleteAction::make(),
+                DeleteAction::make()->visible(fn (FormTemplate $r): bool => self::canDelete($r)),   // by itself Filament only asks the policy, and there is none
             ]);
+    }
+
+    /** The form with nobody's data, to be downloaded. */
+    private static function blank(FormTemplate $template, string $locale, string $as): ?StreamedResponse
+    {
+        try {
+            $docx = TemplateEditor::blank($template, $locale);
+            $file = $as === 'pdf' ? DocxPdf::toPdf($docx) : $docx;
+        } catch (SigningFailed $e) {
+            Notification::make()->danger()->title($e->getMessage())->persistent()->send();
+
+            return null;
+        }
+
+        return response()->streamDownload(function () use ($file): void {
+            echo $file;
+        }, $template->key.'-v'.$template->version.($locale === 'es' ? '' : '-'.$locale).'.'.$as);
     }
 
     public static function getPages(): array

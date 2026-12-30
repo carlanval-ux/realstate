@@ -7,6 +7,7 @@ namespace App\Owners;
 use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\SigningFailed;
+use App\Signing\TemplateEditor;
 use Liberu\RealEstate\Parties\Models\Party;
 use Liberu\RealEstate\Properties\Models\Property;
 
@@ -49,13 +50,14 @@ final class KeyHandover
 
     /**
      * @param  array<string, ?string>  $typed
+     * @param  ?string  $contract  what was changed in its text, as the editor sends it
      * @return array{0: SignatureRequest, 1: bool, 2: ?string}
      */
-    public static function send(Party $party, ?Property $property, array $typed, string $channel, ?int $actorId): array
+    public static function send(Party $party, ?Property $property, array $typed, string $channel, ?int $actorId, ?string $contract = null): array
     {
         $template = self::template() ?? throw new SigningFailed(__('propietarios.llaves.sin_plantilla'));
 
         return OwnerDocuments::send($template, $party, $property, $typed, $channel, $actorId,
-            $template->name.' · '.implode(' · ', array_filter([$property?->reference(), $party->name])));
+            $template->name.' · '.implode(' · ', array_filter([$property?->reference(), $party->name])), TemplateEditor::own($template, $contract, $actorId));
     }
 }

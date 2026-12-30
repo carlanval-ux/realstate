@@ -7,6 +7,7 @@ namespace App\Filament\Processes\Resources;
 use App\Filament\Processes\ProcessUi;
 use App\Filament\Processes\Resources\Pages\ManageAreas;
 use App\Processes\Models\Area;
+use App\Processes\Models\Process;
 use App\Processes\ProcessAccess;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -70,7 +71,7 @@ final class AreaResource extends Resource
 
     public static function canDelete(Model $record): bool
     {
-        return self::canViewAny() && ! $record->positions()->exists() && ! \App\Processes\Models\Process::query()->where('area_id', $record->getKey())->exists();
+        return self::canViewAny() && ! $record->positions()->exists() && ! Process::query()->where('area_id', $record->getKey())->exists();
     }
 
     public static function form(Schema $schema): Schema
@@ -99,7 +100,7 @@ final class AreaResource extends Resource
             TextColumn::make('manager.name')->label(__('procesos.campos.manager')),
             IconColumn::make('proposal')->label(__('procesos.campos.proposal'))->boolean(),
             IconColumn::make('active')->label(__('procesos.campos.active'))->boolean(),
-        ])->recordActions([EditAction::make(), DeleteAction::make()]);
+        ])->recordActions([EditAction::make(), DeleteAction::make()->visible(fn (Model $record): bool => self::canDelete($record))]);
     }
 
     public static function getPages(): array

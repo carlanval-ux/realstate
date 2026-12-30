@@ -10,6 +10,7 @@ use App\Signing\SignatureDocument;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
+use App\Signing\TemplateEditor;
 use App\Transfers\Models\Payer;
 use App\Transfers\Models\Person;
 use App\Transfers\Models\Quote;
@@ -72,7 +73,7 @@ final class Signatures
             }
             $paper = Documents::forSigning($tipo, $payer);
             $request = Signing::make()->send([
-                'template_id' => $paper['template']->getKey(), 'title' => self::title($tipo, $quote), 'team_id' => (int) $quote->team_id, 'values' => $paper['values'],
+                'template_id' => $paper['template']->getKey(), 'title' => self::title($tipo, $quote), 'team_id' => (int) $quote->team_id, 'values' => $paper['values'], 'texto' => $paper['texto'],
                 'expires_at' => $quote->estado === 'emitido' ? $quote->valido_hasta?->toDateString() : null,
                 'signers' => [
                     ['role' => 'cliente', 'name' => $paper['values']['cliente_firmante'], 'email' => $client['email'], 'phone' => $client['telefono'], 'require_phone_2fa' => true],
@@ -142,6 +143,33 @@ final class Signatures
 
             throw $e;
         }
+    }
+
+    /**
+     * Changes the text of one paper of theirs, that is still to be signed. The template stays as it is.
+     *
+     * @param  ?string  $state  what the editor sends (App\Filament\Documents\ContractEditor); nothing puts back that of the template
+     *
+     * @throws TransferException
+     */
+    public static function write(string $tipo, Payer|Person $of, User $by, ?string $state): void
+    {
+        $owner = self::allowed($of, $by);
+        self::once($tipo, $of, function () use ($tipo, $of, $by, $owner, $state): void {
+            if (self::standing($tipo, $of) !== null) {
+                throw new TransferException('traspasos_firma.motivos.ya_enviado');
+            }
+            $own = TemplateEditor::own(Documents::toRead($tipo, $of)[0], $state, (int) $by->getKey());
+            if ($own === null && Documents::own($tipo, $of) === null) {
+                throw new TransferException('traspasos_firma.motivos.no_hecho', ['motivo' => __('plantillas.sin_cambios')]);
+            }
+            DB::transaction(function () use ($tipo, $of, $by, $owner, $own): void {
+                $owner = $owner->newQuery()->lockForUpdate()->findOrFail($owner->getKey());
+                $of->update(['textos' => array_filter([...($of->textos ?? []), $tipo => $own]) ?: null]);
+                $owner->log($own === null ? 'texto_restaurado' : 'texto_cambiado', $by, ['nota' => implode(' · ', array_filter([trans('traspasos_documentos.tipos.'.$tipo, [], 'es'), $of instanceof Payer ? ($of->cliente['nombre'] ?? null) : $of->name()]))]);
+                $owner->save();
+            });
+        });
     }
 
     /** Its link stops working and nobody else can sign it. SignatureFollowUp writes it down. */
@@ -286,9 +314,12 @@ final class Signatures
     /**
      * One at a time for each paper of each one. Whoever comes meanwhile does not wait: they are told.
      *
-     * @param  Closure(): TransferSignature  $work
+     * @template T
+     *
+     * @param  Closure(): T  $work
+     * @return T
      */
-    private static function once(string $tipo, Payer|Person $of, Closure $work): TransferSignature
+    private static function once(string $tipo, Payer|Person $of, Closure $work): mixed
     {
         $turn = Cache::lock('firma-traspaso:'.$of->getTable().':'.$of->getKey().':'.$tipo, 300);
         if (! $turn->get()) {
@@ -327,7 +358,7 @@ final class Signatures
             }
             $request = SignatureRequest::query()->create([
                 'team_id' => $owner->team_id, 'form_template_id' => $template->getKey(), 'template_key' => $template->key, 'template_version' => $template->version,
-                'template_snapshot' => $template->snapshot(), 'title' => self::title($tipo, $owner), 'values' => $paper['values'], 'signature_level' => $template->signature_level,
+                'template_snapshot' => $template->snapshot() + array_filter(['texto' => $paper['texto']]), 'title' => self::title($tipo, $owner), 'values' => $paper['values'], 'signature_level' => $template->signature_level,
                 'driver' => 'papel', 'status' => 'borrador', 'created_by' => $by->getKey(),
             ]);
             $request->signers()->create(['role' => 'cliente', 'position' => 0, 'name' => $paper['values']['cliente_firmante'], 'external_id' => 'clarto-'.Str::uuid()]);

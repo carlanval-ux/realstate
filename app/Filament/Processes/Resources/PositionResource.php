@@ -95,7 +95,7 @@ final class PositionResource extends Resource
             IconColumn::make('active')->label(__('procesos.campos.active'))->boolean(),
         ])->filters([
             SelectFilter::make('area_id')->label(__('procesos.campos.area'))->options(fn (): array => Area::query()->where('team_id', ProcessUi::team())->pluck('name', 'id')->all()),
-        ])->recordActions([EditAction::make(), DeleteAction::make()]);
+        ])->recordActions([EditAction::make(), DeleteAction::make()->visible(fn (Model $record): bool => self::canDelete($record))]);
     }
 
     public static function getPages(): array

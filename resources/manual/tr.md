@@ -319,6 +319,31 @@ verdiğinde ya da durumunu değiştirdiğinde panelin **zilinde bir bildirim** a
 **Yöneticiler** ayrıca **Yanıtla** üzerinden **durumu** (**Alındı**, **İnceleniyor**, **Planlandı**, **Uygulandı** veya
 **Reddedildi**) değiştirir. Hiçbir şey silinmez: her şey geçmişte kalır.
 
+## Sözleşme şablonları ve sözleşme metni
+
+### Geçerli şablonları indirme
+
+Sorumlular ve yönetim şablonları **Belgeler → Formlar** ekranında ya da «Şirket belgeleri»ndeki **Geçerli şablonlar** düğmesiyle bulur. **İndir**
+düğmesine basın ve **Word** (İspanyolca, varsa İngilizce veya Türkçe) ya da **PDF** seçin. Her verinin yerinde bir çizgi vardır. Yalnızca bazı
+durumlarda yazılanlar köşeli parantez içindedir, «Yalnızca şu varsa: …»: gerekmiyorsa silin. Belirli bir müşteri için sözleşmeyi panelden hazırlamak
+daha iyidir: dolu gelir ve çevrim içi imzalanır.
+
+### Sözleşme metnini değiştirme
+
+Göndermeden önce sözleşmenin tamamını görür ve orada değiştirebilirsiniz: **taslakta**, **satış yetkisinde**, **kira sözleşmesinde** (mal sahibi
+formunun içinde), **anahtar tesliminde**, imza için belge hazırlarken ve **Devirler**in imzalanan belgelerinde (**Gör ve düzenle**).
+
+1. Paragrafa tıklayıp yazın. **Kalın**, **Geri al** ve **Yinele** düğmeleri vardır. Boş satır paragrafları ayırır; tamamen silinen paragraf çıkmaz.
+2. Veriler ve imzalar işaretlidir, üzerlerine yazılmaz: veriyi kendi alanında değiştirin.
+3. Değişen paragraflar işaretlenir. **Paragrafı eski hâline getir** ve **Şablon metnine dön** ilk metni geri getirir.
+
+Değişiklik **yalnızca o müşteri içindir**: şablona dokunulmaz. İmzaya gönderildiyse iptal edip yeniden hazırlamak gerekir.
+
+* Sonradan şablonun başka bir sürümü etkinleştirilirse panel sözleşmeyi göndermez ve değişiklikleri tekrarlamanızı ister.
+* Elle değiştirilen sözleşme yalnızca İspanyolca gider; bilgilendirme çevirisi gönderilmez.
+* Kişisel verilerin korunması onayı müşteriye göre değiştirilmez.
+* Onaylanmış maddeleri değiştirmeden önce yönetime veya hukuk ekibine danışın.
+
 ## Şirket belgeleri (yönetim)
 
 Şirketin **kendi** resmî belgelerinin arşivi, **klasör ve alt klasörlerde**. Menü **Organizasyon → Şirket belgeleri**.
@@ -725,14 +750,14 @@ GoHighLevel kartında yazabilirsiniz: ikisi aynıdır.
 |---|---|
 | **Katılmadı** | Başka bir randevu önerir |
 | **Yetkiyi almayı kabul etti** | Satış yetkisini hazırlamanızı ister |
-| **Teklif istedi** | Koşulları sorar ve teklifi gönderir |
+| **Teklif istedi** | Sözleşme taslağını göndermeniz için size haber verir |
 | **Düşünmek istiyor** | Yazar ve takip eder |
 | **Belirli bir tarihte takip** | O güne kadar yazmaz, gün gelince size haber verir |
 | **İlgilenmiyor** | **Kaybedildi** olarak kapanır |
 | **Mülk uygun değil** | **Elendi** olarak kapanır |
 
-**Teklif gönder**: hizmeti, süreyi, ücreti ve fiyatı seçin. Panel PDF'i hazırlar, WhatsApp ve e-posta ile
-gönderir. Takipler yalnızca teklif gönderildiyse başlar.
+Teklif istediğinde ona, anlaştığınız koşullarla **sözleşme taslağı** gider. Takipler taslak gönderilince kendiliğinden başlar. Başka bir yolla
+gönderdiyseniz **Teklif gönderildi** olarak işaretleyin.
 
 Takipler 2, 5 ve 10 iş günü sonra gider. **Mal sahibi yanıt verirse durur.** «Bana 20 Ocak'ta yaz» derse o güne kadar yazılmaz.
 
@@ -741,6 +766,7 @@ Takipler 2, 5 ve 10 iş günü sonra gider. **Mal sahibi yanıt verirse durur.**
 Huni kaydındaki **Sözleşme taslağını gönder** ile mal sahibi sözleşmeyi imzalamadan önce okuyabilir.
 
 1. Adı, koşulları ve e-postayı kontrol edin. Altta **sözleşmenin içeriği** görünür ve yazdıklarınıza göre değişir.
+   Gerekirse bir paragrafa tıklayıp değiştirin: «Sözleşme metnini değiştirme» bölümüne bakın.
 2. **WhatsApp**, **E-posta** ya da ikisini seçin ve metni düzenleyin. WhatsApp'ta bağlantı, e-postada ayrıca PDF gider.
 3. **Taslağı gönder** düğmesine basın. Panel hangi yoldan gittiğini söyler, tarih kayıtta kalır.
 
@@ -1100,7 +1126,7 @@ Sorumlular ve yönetim yapar. Devri yürüten kişi her imzanın durumunu görü
 
 1. Oluşturulmuş teklifi açın. Her ödeyenin altında imzalaması gereken belgeler vardır.
 2. **Bilgileri tamamla** ile e-postasının, cep telefonunun, vergi numarasının ve adresinin dolu olduğunu kontrol edin.
-3. Her belgede **İmzaya gönder** düğmesine basın.
+3. **Gör ve düzenle** ile belgeyi okur, gerekirse metnini o müşteri için değiştirirsiniz. Sonra **İmzaya gönder** düğmesine basın.
 4. **Bağlantıyı gönder** düğmesine basın ve WhatsApp veya e-posta seçin. Bunu yapana kadar müşteriye mesajınız gitmez.
 5. Müşteri bağlantıyı açınca SMS ile bir kod alır ve imzalar. Sonra CLARTO imzalar.
 

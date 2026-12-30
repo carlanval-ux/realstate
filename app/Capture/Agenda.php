@@ -295,15 +295,12 @@ final class Agenda
         });
     }
 
-    /** With its terms already agreed it goes out by itself. Otherwise whoever carries it is asked for them: nothing is written about a proposal that has not gone out. */
+    /** Whoever carries it is asked to send them the draft of the contract: nothing is written about it until it has gone out. */
     private static function askForProposal(Opportunity $on): void
     {
         Sequences::stopAll($on, 'otra_secuencia');
-        if (Proposals::queue($on)) {
-            return;
-        }
         $on->remember(['propuesta_pendiente' => true]);
-        Notices::closer($on, 'propuesta:'.$on->getKey().':'.$on->estado_en?->getTimestamp(), __('captacion.avisos.preparar_propuesta'), action: Proposals::action($on));
+        Notices::closer($on, 'propuesta:'.$on->getKey().':'.$on->estado_en?->getTimestamp(), __('captacion.avisos.preparar_propuesta'), action: Drafts::action($on));
     }
 
     /**

@@ -106,7 +106,7 @@ final class Autopilot
             $since = $on->encargo_en !== null && $on->estado === 'encargo' ? $on->encargo_en : $on->estado_en;
             $due = array_find([10, 5, 2], fn (int $days): bool => $since?->lt(Clock::workingDaysBefore(now(), $days, (array) $settings->get('dias'))) ?? false);
             if ($due !== null) {
-                Notices::closer($on, 'nuestro:'.$on->getKey().':'.$since->getTimestamp().':'.$due, __('captacion.avisos.'.($on->estado === 'encargo' ? 'encargo_espera' : 'propuesta_espera')), action: $on->estado === 'encargo' ? null : Proposals::action($on));
+                Notices::closer($on, 'nuestro:'.$on->getKey().':'.$since->getTimestamp().':'.$due, __('captacion.avisos.'.($on->estado === 'encargo' ? 'encargo_espera' : 'propuesta_espera')), action: $on->estado === 'encargo' ? null : Drafts::action($on));
             }
         }
     }

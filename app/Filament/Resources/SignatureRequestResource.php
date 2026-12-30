@@ -4,9 +4,16 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Collaborators\Collaborator;
+use App\Filament\Collaborators\CollaboratorUi;
 use App\Filament\Resources\SignatureRequestResource\Pages;
+use App\Filament\Widgets\SignaturesPending;
+use App\Models\User;
+use App\Signing\FormTemplate;
+use App\Signing\SignatureDocument;
 use App\Signing\SignatureRequest;
 use App\Signing\SignatureSigner;
+use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Infolists\Components\KeyValueEntry;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -15,9 +22,12 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 use Liberu\RealEstate\Parties\Models\Party;
 use Liberu\RealEstate\Properties\Models\Property;
 
@@ -75,7 +85,7 @@ final class SignatureRequestResource extends Resource
     /** How many documents someone still has to sign (company of the panel). */
     public static function getNavigationBadge(): ?string
     {
-        $n = \App\Filament\Widgets\SignaturesPending::query()->count();
+        $n = SignaturesPending::query()->count();
 
         return $n > 0 ? (string) $n : null;
     }
@@ -105,12 +115,12 @@ final class SignatureRequestResource extends Resource
                     ->color(fn (string $state): string => SignatureRequest::STATUSES[$state][1] ?? 'gray'),
                 TextEntry::make('template_key')->label(__('Form'))->placeholder(__('Attached PDF'))
                     ->formatStateUsing(fn (SignatureRequest $r): string => $r->template_key.' · v'.$r->template_version),
-                TextEntry::make('signature_level')->label(__('Signature level'))->formatStateUsing(fn (string $state): string => __(\App\Signing\FormTemplate::LEVELS[$state] ?? $state)),
+                TextEntry::make('signature_level')->label(__('Signature level'))->formatStateUsing(fn (string $state): string => __(FormTemplate::LEVELS[$state] ?? $state)),
                 TextEntry::make('driver')->label(__('Provider'))->formatStateUsing(fn (SignatureRequest $r): string => $r->driver === 'simulado' ? __('Simulation (nothing was sent)') : 'DocuSeal · '.$r->environment.' · #'.$r->provider_submission_id),
                 TextEntry::make('party_id')->label(__('Owner'))->formatStateUsing(fn ($state): string => Party::query()->find($state)?->name ?? '—')->placeholder('—'),
                 TextEntry::make('property_id')->label(__('Property'))->formatStateUsing(fn ($state): string => Property::query()->find($state)?->reference() ?? '—')->placeholder('—'),
                 TextEntry::make('instruction_id')->label(__('Mandate'))->formatStateUsing(fn ($state): string => '#'.$state)->placeholder('—'),
-                TextEntry::make('collaborator_id')->label(__('Collaborator'))->formatStateUsing(fn ($state): string => \App\Collaborators\Collaborator::query()->find($state)?->name ?? '—')->placeholder('—'),
+                TextEntry::make('collaborator_id')->label(__('Collaborator'))->formatStateUsing(fn ($state): string => Collaborator::query()->find($state)?->name ?? '—')->placeholder('—'),
                 TextEntry::make('sent_at')->label(__('Sent'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->placeholder('—'),
                 TextEntry::make('completed_at')->label(__('Signed'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->placeholder('—'),
                 TextEntry::make('expires_at')->label(__('Expires'))->dateTime('d/m/Y', 'Europe/Madrid')->placeholder(__('Does not expire')),
@@ -122,6 +132,9 @@ final class SignatureRequestResource extends Resource
                     ->formatStateUsing(fn ($state): string => '#'.$state)->url(fn (SignatureRequest $r): ?string => $r->replaces_id ? self::getUrl('view', ['record' => $r->replaces_id]) : null),
                 TextEntry::make('reconciled_at')->label(__('Last checked with the provider'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->placeholder('—'),
                 TextEntry::make('document_sha256')->label(__('SHA-256 of the PDF sent'))->fontFamily('mono')->columnSpanFull(),
+                TextEntry::make('template_snapshot.texto')->label(__('plantillas.texto_propio'))->columnSpanFull()->visible(fn (SignatureRequest $r): bool => filled($r->template_snapshot['texto'] ?? null))
+                    ->state(fn (SignatureRequest $r): string => trans_choice('plantillas.texto_propio_n', count([...$r->template_snapshot['texto']['parrafo'], ...$r->template_snapshot['texto']['cabecera']]))
+                        .(($who = User::query()->find($r->template_snapshot['texto']['por'] ?? null)?->name) === null ? '' : ' · '.$who)),
                 TextEntry::make('last_error')->label(__('Error'))->color('danger')->columnSpanFull()->visible(fn (SignatureRequest $r): bool => filled($r->last_error)),
             ]),
             Section::make(__('Signers'))->schema([
@@ -145,7 +158,7 @@ final class SignatureRequestResource extends Resource
             ]),
             Section::make(__('Signed document and evidence'))->schema([
                 RepeatableEntry::make('documents')->hiddenLabel()->columns(3)->placeholder(__('Available when everyone has signed.'))->schema([
-                    TextEntry::make('kind')->label(__('Type'))->formatStateUsing(fn (string $state): string => __(\App\Signing\SignatureDocument::KINDS[$state] ?? $state)),
+                    TextEntry::make('kind')->label(__('Type'))->formatStateUsing(fn (string $state): string => __(SignatureDocument::KINDS[$state] ?? $state)),
                     TextEntry::make('name')->label(__('Name')),
                     TextEntry::make('sha256')->label('SHA-256')->fontFamily('mono'),
                 ]),
@@ -163,7 +176,7 @@ final class SignatureRequestResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table->modifyQueryUsing(fn (\Illuminate\Database\Eloquent\Builder $query) => $query->with(['signers', 'documents']))->columns([
+        return $table->modifyQueryUsing(fn (Builder $query) => $query->with(['signers', 'documents']))->columns([
             TextColumn::make('title')->label(__('Title'))->searchable()->wrap()
                 ->description(fn (SignatureRequest $r): string => $r->template_key ? $r->template_key.' · v'.$r->template_version : __('Attached PDF')),
             TextColumn::make('counterpart')->label(__('With'))->state(fn (SignatureRequest $r): string => self::counterpart($r) ?? '—'),
@@ -177,27 +190,27 @@ final class SignatureRequestResource extends Resource
             TextColumn::make('waiting')->label(__('Waiting for'))
                 ->state(fn (SignatureRequest $r): string => $r->waitingSigner()?->name ?? '—')
                 ->description(fn (SignatureRequest $r): ?string => $r->waitingSince() ? __('since :when', ['when' => $r->waitingSince()->diffForHumans()]) : null)
-                ->color(fn (SignatureRequest $r): ?string => $r->waitingSince()?->lt(now()->subDays(\App\Filament\Widgets\SignaturesPending::LATE_DAYS)) ? 'danger' : null),
+                ->color(fn (SignatureRequest $r): ?string => $r->waitingSince()?->lt(now()->subDays(SignaturesPending::LATE_DAYS)) ? 'danger' : null),
             TextColumn::make('sent_at')->label(__('Sent'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->sortable(),
             TextColumn::make('completed_at')->label(__('Signed'))->dateTime('d/m/Y H:i', 'Europe/Madrid')->sortable()->placeholder('—'),
             TextColumn::make('driver')->label(__('Provider'))->formatStateUsing(fn (string $state): string => $state === 'simulado' ? __('simulation') : 'DocuSeal')
                 ->toggleable(isToggledHiddenByDefault: true),
         ])->defaultSort('id', 'desc')
             ->filters([
-                \Filament\Tables\Filters\Filter::make('pending')->label(__('Only pending'))->toggle()
-                    ->query(fn (\Illuminate\Database\Eloquent\Builder $query) => $query->open()),   // Filament injects by name: «$query»
+                Filter::make('pending')->label(__('Only pending'))->toggle()
+                    ->query(fn (Builder $query) => $query->open()),   // Filament injects by name: «$query»
                 SelectFilter::make('status')->label(__('Status'))->multiple()->options(fn () => array_map(fn (array $s): string => __($s[0]), SignatureRequest::STATUSES)),
                 SelectFilter::make('template_key')->label(__('Form'))
-                    ->options(fn (): array => \App\Signing\FormTemplate::query()->orderBy('name')->get()->unique('key')->pluck('name', 'key')->all()),
+                    ->options(fn (): array => FormTemplate::query()->orderBy('name')->get()->unique('key')->pluck('name', 'key')->all()),
                 SelectFilter::make('collaborator_id')->label(__('Collaborator'))
-                    ->options(fn (): array => \App\Collaborators\Collaborator::query()->where('team_id', \App\Filament\Collaborators\CollaboratorUi::teamId())->orderBy('name')->pluck('name', 'id')->all())
+                    ->options(fn (): array => Collaborator::query()->where('team_id', CollaboratorUi::teamId())->orderBy('name')->pluck('name', 'id')->all())
                     ->searchable(),
             ])
             ->recordActions([
                 ViewAction::make(),
-                \Filament\Actions\Action::make('signedPdf')->label(__('Signed PDF'))->icon('heroicon-m-document-check')->color('success')
+                Action::make('signedPdf')->label(__('Signed PDF'))->icon('heroicon-m-document-check')->color('success')
                     ->visible(fn (SignatureRequest $r): bool => $r->documents->contains('kind', 'firmado'))
-                    ->action(fn (SignatureRequest $r) => \Illuminate\Support\Facades\Storage::disk(config('firma.disk'))
+                    ->action(fn (SignatureRequest $r) => Storage::disk(config('firma.disk'))
                         ->download($r->documents->firstWhere('kind', 'firmado')->path, 'firmado-'.$r->getKey().'.pdf')),
             ]);
     }
@@ -206,7 +219,7 @@ final class SignatureRequestResource extends Resource
     public static function counterpart(SignatureRequest $r): ?string
     {
         if (filled($r->collaborator_id)) {
-            return \App\Collaborators\Collaborator::query()->find($r->collaborator_id)?->name;
+            return Collaborator::query()->find($r->collaborator_id)?->name;
         }
         $owner = filled($r->party_id) ? Party::query()->find($r->party_id)?->name : null;
         $property = filled($r->property_id) ? Property::query()->find($r->property_id)?->reference() : null;

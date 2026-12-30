@@ -101,7 +101,7 @@ final class PositionAssignmentResource extends Resource
             TernaryFilter::make('activas')->label(__('procesos.estructura.activas'))->default(true)
                 ->queries(true: fn (Builder $query) => $query->active(), false: fn (Builder $query) => $query->whereNot(fn (Builder $q) => $q->active())),
             SelectFilter::make('position_id')->label(__('procesos.estructura.puesto'))->options(fn (): array => Position::options(ProcessUi::team())),
-        ])->recordActions([EditAction::make(), DeleteAction::make()]);
+        ])->recordActions([EditAction::make(), DeleteAction::make()->visible(fn (Model $record): bool => self::canDelete($record))]);
     }
 
     public static function getPages(): array

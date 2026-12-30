@@ -13,6 +13,7 @@ return [
         'anulado' => 'Envío anulado',
     ],
     'acciones' => [
+        'texto' => 'Ver y editar',
         'firmar' => 'Enviar a firmar',
         'enlace' => 'Enviarle el enlace',
         'anularFirma' => 'Anular el envío',
@@ -37,11 +38,13 @@ return [
         'firmado_el' => 'Día en que se firmó',
     ],
     'hecho' => [
+        'texto' => 'Texto guardado',
         'firmar' => 'Enviado a firmar',
         'anularFirma' => 'Envío anulado',
         'papel' => 'Documento firmado archivado',
     ],
     'ayudas' => [
+        'texto' => 'Pulsa sobre cualquier párrafo para cambiarlo. El cambio es solo para este cliente y este documento: la plantilla no se toca. Si el presupuesto se sustituye por otro, el nuevo sale con el texto de la plantilla.',
         'firmar' => 'Vas a enviar este documento a firmar a :quien. Necesita su correo y su móvil: recibirá un código por SMS. Después, mándale el enlace. Si el presupuesto todavía no está aceptado, se puede firmar hasta su último día de validez.',
         'simulado' => 'La firma electrónica está en modo de prueba: no se ha enviado nada de verdad.',
         'enlace' => 'Le mandamos un mensaje con el enlace para firmar, a los datos de contacto con los que se creó el envío.',
@@ -68,6 +71,8 @@ return [
     ],
     'por_firma' => 'Al firmar todos sus documentos',
     'historial' => [
+        'texto_cambiado' => 'Texto de un documento cambiado',
+        'texto_restaurado' => 'Texto de un documento devuelto al de la plantilla',
         'firma_enviada' => 'Documento enviado a firmar',
         'firma_firmado' => 'Documento firmado',
         'firma_rechazado' => 'No ha querido firmar un documento',

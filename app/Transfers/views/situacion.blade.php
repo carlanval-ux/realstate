@@ -119,6 +119,7 @@
                                 <span>{{ __('traspasos_documentos.tipos.'.$tipo) }}</span>
                                 <span class="tra-tag tra-tag--{{ ['firmado' => 'aceptado', 'rechazado' => 'rechazado', 'caducado' => 'caducado'][$como] ?? '' }}">{{ __('traspasos_firma.estados.'.$como) }}</span>
                                 @if ($firma_el && ! in_array($como, ['enviado', 'firmado'], true) && $estado !== 'caducado')
+                                    <button type="button" class="tra-btn" wire:click="mountAction('texto', { pagador: {{ $pagador->id }}, tipo: '{{ $tipo }}' })">{{ __('traspasos_firma.acciones.texto') }}</button>
                                     <button type="button" class="tra-btn" wire:click="mountAction('firmar', { pagador: {{ $pagador->id }}, tipo: '{{ $tipo }}' })">{{ __('traspasos_firma.acciones.firmar') }}</button>
                                 @endif
                                 @if ($firma_el && $como === 'enviado')

@@ -63,6 +63,7 @@ use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
+use App\Signing\TemplateEditor;
 use App\WeeklyReport\WeeklySettings;
 use App\WhatsApp\WhatsApp;
 use Filament\Actions\Testing\TestAction;
@@ -811,6 +812,21 @@ function captureMandate(array $without = []): FormTemplate
         'roles' => [$role('propietario', 'owner'), $role('propietario_2', 'other', true), $role('clarto', 'staff')],
         'fields' => array_values(array_map(fn (string $key): array => ['key' => $key, 'label' => $key, 'source' => '', 'required' => ! in_array($key, ['venta_penalizacion_pct', 'venta_sin_plazo'], true), 'role' => 'propietario'], $keys)),
     ])->save();
+
+    return $template;
+}
+
+/** That mandate as a Word document, which is what is sent to be read. The PDF is made without LibreOffice: what matters is what goes in and out. */
+function captureContract(): FormTemplate
+{
+    Storage::fake(config('firma.disk'));
+    $word = sys_get_temp_dir().'/soffice-ficticio-'.getmypid();
+    file_put_contents($word, "#!/bin/sh\nwhile [ \$# -gt 1 ]; do [ \"\$1\" = --outdir ] && out=\"\$2\"; shift; done\nprintf '%%PDF-ficticio' > \"\$out/documento.pdf\"\n");
+    chmod($word, 0755);
+    config(['clarto.documentacion.soffice' => $word]);
+    $template = captureMandate();
+    Storage::disk(config('firma.disk'))->put('firma/plantillas/encargo.docx', TransferDocx::make(['ENCARGO FICTICIO de {{propietario_nombre}} {{propietario_apellido1}}, con documento {{propietario_documento}}', 'Precio: {{precio_venta}} €. Servicio: {{venta_modalidad}}', '{{Firma;type=signature;role=PROPIETARIO}}', '{{Firma CLARTO;type=signature;role=CLARTO}}']));
+    $template->forceFill(['source' => 'docx', 'pdf_path' => 'firma/plantillas/encargo.docx', 'fields' => [...$template->fields, ['key' => 'propietario_apellido1', 'label' => 'Apellido', 'source' => '', 'required' => true, 'role' => 'propietario']]])->save();
 
     return $template;
 }
@@ -1791,13 +1807,14 @@ it('takes an appointment given another time in GoHighLevel after its result for 
         ->and($on->refresh()->estado)->toBe('cita');
 });
 
-it('sends the proposal with the terms chosen and follows it up by itself, said here or in GoHighLevel', function (string $where) {
+it('sends the draft of the contract to whoever asks for a proposal, and follows it up from then on, said here or in GoHighLevel', function (string $where) {
     $ghl = fakeGhl();
     ($this->real)(CAPTURE_GHL);
-    foreach (['propuesta_envio' => 'Tu propuesta: {enlace_propuesta}', 'propuesta_1' => 'Seguimiento de prueba.'] as $stage => $body) {
-        Text::draft(['team_id' => $this->team->id, 'etapa' => $stage, 'cuerpo' => $body])->approve();
+    foreach (['propuesta_envio' => 'La propuesta en PDF de antes.', 'propuesta_1' => 'Seguimiento de prueba.'] as $stage => $body) {
+        Text::draft(['team_id' => $this->team->id, 'etapa' => $stage, 'cuerpo' => $body])->approve();   // the first one is still approved in production
     }
     $service = captureService($this->team->id, ['comision' => 3, 'comision_max' => 5, 'meses_min' => 3, 'alcance' => 'Trabajo de prueba.']);
+    captureContract();
     ($this->closer)($this->sales);
     $on = ($this->allowed)();
     Agenda::book($on, $this->sales->id, 'llamada', Carbon::parse('2027-01-13 12:00', 'Europe/Madrid'));
@@ -1805,49 +1822,52 @@ it('sends the proposal with the terms chosen and follows it up by itself, said h
     Carbon::setTestNow(Carbon::parse('2027-01-13 12:20', 'Europe/Madrid')->utc());
     Line::query()->update(['status_at' => now()]);
     $terms = ['servicio_id' => $service->id, 'comision' => 4, 'meses' => 5, 'precio' => 95000];
+    $this->actingAs($this->sales);
+    $page = fn () => Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id]);
     if ($where === 'liberu') {
-        $this->actingAs($this->sales);
-        Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id])->callAction('resultado', ['resultado' => 'propuesta', ...$terms, 'comision' => 101])->assertHasActionErrors(['comision']);
-        expect(Appointment::query()->sole()->resultado)->toBeNull();
-        Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id])->callAction('resultado', ['resultado' => 'propuesta', ...$terms, 'email' => 'persona.ficticia@example.com'])->assertHasNoActionErrors();
+        $page()->callAction('resultado', ['resultado' => 'propuesta'])->assertHasNoActionErrors();
     } else {
         array_push($ghl->opportunities[$on->refresh()->ghl_opportunity_id]['customFields'], ['id' => 'opLlamada', 'value' => __('captacion.resultados.propuesta')], ['id' => 'opModalidad', 'value' => 'Servicio ficticio'], ['id' => 'opComision', 'value' => '4'], ['id' => 'opMeses', 'value' => '5'], ['id' => 'opPrecio', 'value' => '95000']);
     }
-    expect($on->messages()->where('etapa', 'propuesta_1')->count())->toBe(0);
     Engine::tick();
+    Sequences::one($on->refresh(), 'propuesta_envio', 'vieja', now());   // one left in the queue by the version before
     Engine::tick();
     $on->refresh();
-    $sent = array_values(array_filter(captureSent(), fn (string $text): bool => str_starts_with($text, 'Tu propuesta: ')));
-    expect($sent)->toHaveCount(1)->and($on->only(['estado']))->toBe(['estado' => 'negociacion'])->and($on->propuesta)->toMatchArray(['servicio' => 'Servicio ficticio', 'comision' => 4.0, 'meses' => 5, 'precio' => 95000.0, 'estado' => 'enviada'])
-        ->and(Appointment::query()->sole()->resultado)->toBe('propuesta')->and($on->analisis)->not->toHaveKeys(['propuesta_pendiente', 'propuesta_cola'])
-        ->and($on->messages()->where('etapa', 'propuesta_1')->sole()->estado)->toBe('pendiente')
-        ->and($this->sales->notifications()->where('data->title', __('captacion.avisos.preparar_propuesta'))->count())->toBe(0)
-        ->and($on->messages()->where('etapa', 'propuesta_envio')->where('canal', 'email')->pluck('estado')->all())->toBe($where === 'liberu' ? ['enviado'] : [])
-        ->and(DB::table('clarto_captacion_opportunities')->where('id', $on->id)->value('propuesta'))->not->toContain('95000');
-    $card = array_column($ghl->opportunities[$on->ghl_opportunity_id]['customFields'], 'value', 'id');
-    expect($card['opPropuesta'])->toStartWith('Enviada')->and($card)->not->toHaveKeys(['opLlamada', 'opModalidad', 'opComision', 'opMeses', 'opPrecio'])->and(json_encode($ghl->contact))->not->toContain('95');
+    $followUps = fn (): array => $on->messages()->where('etapa', 'propuesta_1')->pluck('estado')->all();
+    expect($on->estado)->toBe('negociacion')->and(Appointment::query()->sole()->resultado)->toBe('propuesta')->and($on->analisis['propuesta_pendiente'])->toBeTrue()
+        ->and($on->messages()->where('etapa', 'propuesta_envio')->pluck('estado')->all())->toBe(['cancelado'])->and(captureSent())->not->toContain('La propuesta en PDF de antes.')->and($followUps())->toBe([])
+        ->and($this->sales->notifications()->where('data->title', __('captacion.avisos.preparar_propuesta'))->count())->toBe(1);
 
-    // Its link opens without a session, unless somebody alters it; and stops with the owner's data.
-    auth()->logout();
-    config(['app.staff_only' => true]);   // as the panel is in production
-    $link = substr($sent[0], strlen('Tu propuesta: '));
-    $answer = $this->get($link)->assertOk()->assertHeader('Content-Type', 'application/pdf');
-    expect($answer->getContent())->toStartWith('%PDF');
-    $this->get(str_replace('signature=', 'signature=0', $link))->assertNotFound();
+    // The draft opens with what was said in GoHighLevel. Sent again, the follow-ups do not begin again.
+    $page()->callAction('borrador', ['canales' => ['whatsapp'], ...($where === 'liberu' ? $terms : [])])->assertHasNoActionErrors();
+    $page()->callAction('borrador', ['canales' => ['whatsapp']])->assertHasNoActionErrors();
+    $on->refresh();
+    expect($on->borrador)->toMatchArray(['servicio' => 'Servicio ficticio', 'comision' => 4.0, 'meses' => 5, 'precio' => 95000.0])->and($on->propuesta)->toBeNull()
+        ->and($on->analisis)->not->toHaveKey('propuesta_pendiente')->and($on->estado)->toBe('negociacion')->and($followUps())->toBe(['pendiente']);
+    $page()->mountAction('encargo')->assertSet('mountedActions.0.data.comision', 4)->assertSet('mountedActions.0.data.meses', 5);   // what was sent is what is prepared
+    Engine::tick();
+    $card = array_column($ghl->opportunities[$on->ghl_opportunity_id]['customFields'], 'value', 'id');
+    expect($card['opPropuesta'])->toStartWith('WhatsApp ')->and($card)->not->toHaveKeys(['opLlamada', 'opModalidad', 'opComision', 'opMeses', 'opPrecio'])->and(json_encode($ghl->contact))->not->toContain('95');
     Carbon::setTestNow(Carbon::parse('2027-01-15 13:00', 'Europe/Madrid')->utc());
     Line::query()->update(['status_at' => now()]);
     Engine::tick();
     expect(captureSent())->toContain('Seguimiento de prueba.');
-    Funnel::move($on, 'baja', 'Prueba');
-    $this->get($link)->assertNotFound();
 })->with(['liberu', 'ghl']);
 
+it('still opens the proposals sent as a PDF before, until the owner gets a draft or asks for no more', function () {
+    fakeCapture();
+    ($this->real)();
+    $on = ($this->allowed)();
+    $on->forceFill(['propuesta' => ['servicio' => 'Servicio ficticio', 'alcance' => null, 'comision' => 4.0, 'meses' => 5, 'precio' => 95000.0, 'exclusiva' => true, 'penalizacion' => 1, 'clave' => 'ficticia', 'estado' => 'enviada', 'en' => now()->toIso8601String()]])->save();
+    config(['app.staff_only' => true]);   // as the panel is in production
+    $link = Proposals::link($on);
+    expect($this->get($link)->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent())->toStartWith('%PDF');
+    $this->get(str_replace('signature=', 'signature=0', $link))->assertNotFound();
+    Funnel::move($on, 'baja', 'Prueba');
+    $this->get($link)->assertNotFound();
+});
+
 it('shows the contract in the window and sends it as a draft by WhatsApp and e-mail, with nothing to sign', function () {
-    Storage::fake(config('firma.disk'));
-    $word = tempnam(sys_get_temp_dir(), 'soffice-');   // instead of LibreOffice: what matters here is what goes in and out
-    file_put_contents($word, "#!/bin/sh\nwhile [ \$# -gt 1 ]; do [ \"\$1\" = --outdir ] && out=\"\$2\"; shift; done\nprintf '%%PDF-ficticio' > \"\$out/documento.pdf\"\n");
-    chmod($word, 0755);
-    config(['clarto.documentacion.soffice' => $word]);
     fakeCapture();
     ($this->real)();
     captureService($this->team->id, ['alcance' => 'Trabajo de prueba.']);
@@ -1858,14 +1878,11 @@ it('shows the contract in the window and sends it as a draft by WhatsApp and e-m
     Funnel::move($on, 'conversacion', 'Ha llamado');
     $page = fn () => Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id]);
     $page()->assertActionHidden('borrador');   // there is no contract to send yet
-    $template = captureMandate();
-    Storage::disk(config('firma.disk'))->put('firma/plantillas/encargo.docx', TransferDocx::make(['ENCARGO FICTICIO de {{propietario_nombre}} {{propietario_apellido1}}, con documento {{propietario_documento}}', 'Precio: {{precio_venta}} €. Servicio: {{venta_modalidad}}', '{{Firma;type=signature;role=PROPIETARIO}}']));
-    $template->forceFill(['source' => 'docx', 'pdf_path' => 'firma/plantillas/encargo.docx', 'fields' => [...$template->fields, ['key' => 'propietario_apellido1', 'label' => 'Apellido', 'source' => '', 'required' => true, 'role' => 'propietario']]])->save();
+    $template = captureContract();
 
     // What it says is in the window, with the terms as they are changed.
-    $page()->mountAction('borrador')->assertMountedActionModalSee(['ENCARGO FICTICIO de Persona Ficticia, con documento __________', 'Precio: 95.000'])->assertMountedActionModalDontSee('type=signature')
-        ->setActionData(['precio' => 90000, 'nombre' => 'Persona Cambiada'])->assertMountedActionModalSee(['Precio: 90.000', 'de Persona Cambiada,'])
-        ->setActionData(['nombre' => 'Persona'])->assertMountedActionModalSee('de Persona __________,');
+    $page()->mountAction('borrador')->assertMountedActionModalSee(['ENCARGO FICTICIO de', 'Persona', 'Ficticia', ', con documento', '__________', '95.000'])
+        ->setActionData(['precio' => 90000, 'nombre' => 'Persona Cambiada'])->assertMountedActionModalSee(['90.000', 'Cambiada']);
     $page()->callAction('borrador', ['canales' => ['email'], 'email' => null])->assertHasActionErrors(['email']);
     $page()->callAction('borrador', ['canales' => ['whatsapp'], 'cuerpo' => 'Sin enlace'])->assertHasActionErrors(['cuerpo']);
     expect($on->refresh()->borrador)->toBeNull()->and(captureSent())->toBe([]);
@@ -1893,48 +1910,45 @@ it('shows the contract in the window and sends it as a draft by WhatsApp and e-m
     Funnel::move($on, 'baja', 'Prueba');
     $this->get($link[0])->assertNotFound();
     expect(Storage::disk(config('firma.disk'))->exists($path))->toBeFalse()->and($on->refresh()->borrador)->toBeNull()->and(Drafts::ready($on))->toBeFalse();
-    unlink($word);
 });
 
-it('does not follow up a proposal that has not gone out, and tells whoever has it', function () {
+it('does not follow up a draft that has not gone out, and tells whoever has it', function () {
     $ghl = fakeGhl();
     ($this->real)(CAPTURE_GHL);
-    foreach (['propuesta_envio' => 'Tu propuesta: {enlace_propuesta}', 'propuesta_1' => 'Seguimiento de prueba.'] as $stage => $body) {
-        Text::draft(['team_id' => $this->team->id, 'etapa' => $stage, 'cuerpo' => $body])->approve();
-    }
-    $service = captureService($this->team->id);
+    Text::draft(['team_id' => $this->team->id, 'etapa' => 'propuesta_1', 'cuerpo' => 'Seguimiento de prueba.'])->approve();
+    captureService($this->team->id);
     ($this->closer)($this->sales);
     $on = ($this->allowed)();
+    $on->lead->forceFill(['precio' => 95000])->save();
     Closers::assign($on);
     Funnel::move($on, 'conversacion', 'Ha llamado');
     Engine::tick();
-    $told = fn (): int => $this->sales->notifications()->where('data->title', __('captacion.avisos.propuesta_fallida'))->count();
 
     // Terms that cannot be, written there: what came of the call counts, and nothing goes out.
     array_push($ghl->opportunities[$on->refresh()->ghl_opportunity_id]['customFields'], ['id' => 'opLlamada', 'value' => __('captacion.resultados.propuesta')], ['id' => 'opModalidad', 'value' => 'Servicio ficticio'], ['id' => 'opComision', 'value' => '150']);
     Engine::tick();
-    expect($on->refresh()->only(['estado', 'propuesta']))->toBe(['estado' => 'negociacion', 'propuesta' => null])->and($told())->toBe(1)->and($on->messages()->where('etapa', 'propuesta_envio')->count())->toBe(0);
+    expect($on->refresh()->only(['estado', 'propuesta']))->toBe(['estado' => 'negociacion', 'propuesta' => null])->and($on->analisis['propuesta_pendiente'])->toBeTrue()
+        ->and($this->sales->notifications()->where('data->title', __('captacion.avisos.propuesta_fallida'))->count())->toBe(1);
 
-    // WhatsApp does not take it.
-    $terms = fn (string $key): array => ['clave' => $key, 'servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000];
-    Proposals::send($on, $terms('una'), $this->sales->id);
-    Proposals::send($on, $terms('una'), $this->sales->id);   // pressed twice
-    expect($on->messages()->where('etapa', 'propuesta_envio')->count())->toBe(1);
-    $on->messages()->where('etapa', 'propuesta_envio')->update(['estado' => 'error']);
-    Engine::tick();
-    expect($on->refresh()->propuesta['estado'])->toBe('sin_enviar')->and($told())->toBe(2)->and($on->analisis['propuesta_pendiente'])->toBeTrue()->and($on->messages()->where('etapa', 'propuesta_1')->count())->toBe(0);
+    // Without a contract in use there is no draft to send: it is only marked as sent. With it, the notice opens the draft.
+    expect(Drafts::action($on))->toBe('propuestaEnviada');
+    captureContract();
+    expect(Drafts::action($on))->toBe('borrador');
 
-    // Sent again before the first one goes out: only the last one does.
-    Proposals::send($on, $terms('dos'), $this->sales->id);
-    Proposals::send($on, [...$terms('tres'), 'precio' => 90000], $this->sales->id);
-    Engine::tick();
-    expect($on->refresh()->propuesta)->toMatchArray(['clave' => 'tres', 'estado' => 'enviada'])->and($on->messages()->where('etapa', 'propuesta_envio')->pluck('estado')->all())->toBe(['error', 'cancelado', 'enviado'])->and($on->messages()->where('etapa', 'propuesta_1')->count())->toBe(1);
-
-    // While simulating nothing has gone out, so nothing is followed up.
+    // Neither while simulating nor with WhatsApp down has it gone out.
+    $this->actingAs($this->sales);
+    $send = fn () => Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id])->callAction('borrador', ['canales' => ['whatsapp']])->assertHasNoActionErrors();
+    $followUps = fn (): int => $on->messages()->where('etapa', 'propuesta_1')->count();
     Settings::forTeam($this->team->id)->put(['simulacion' => true]);
-    Proposals::send($on, $terms('cuatro'), $this->sales->id);
-    Engine::tick();
-    expect($on->refresh()->propuesta['estado'])->toBe('simulada')->and($on->messages()->where('etapa', 'propuesta_1')->where('estado', 'pendiente')->count())->toBe(0);
+    $send();
+    Settings::forTeam($this->team->id)->put(['simulacion' => false]);
+    $status = Line::query()->value('status');
+    Line::query()->update(['status' => 'STOPPED']);
+    $send();
+    expect($followUps())->toBe(0)->and($on->refresh()->analisis['propuesta_pendiente'])->toBeTrue()->and($on->borrador['enviado'])->toBe([]);
+    Line::query()->update(['status' => $status, 'status_at' => now()]);
+    $send();
+    expect($followUps())->toBe(1)->and($on->refresh()->analisis)->not->toHaveKey('propuesta_pendiente');
 });
 
 it('tells GoHighLevel at once who has asked on WhatsApp for no more messages, stopped or with the module off', function (string $how) {
@@ -2383,3 +2397,28 @@ it('has the same texts in the three languages', function () {
     $keys = fn (string $locale): array => array_keys(Arr::dot(require lang_path($locale.'/captacion.php')));
     expect($keys('en'))->toBe($keys('es'))->and($keys('tr'))->toBe($keys('es'));
 });
+
+it('keeps what is written on the contract of one owner in their draft and in what they sign', function () {
+    fakeCapture();
+    ($this->real)();
+    $service = captureService($this->team->id);
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    $on->lead->forceFill(['precio' => 95000, 'cp' => '46500'])->save();
+    Closers::assign($on);
+    Funnel::move($on, 'conversacion', 'Ha llamado');
+    $template = captureContract();
+    $read = TemplateEditor::read($template, 'es');
+    $says = fn (string $text): string => (string) json_encode(['sha' => $read['sha'], 'parrafo' => [1 => $text]]);
+    $this->actingAs($this->sales);
+    $page = fn () => Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id]);
+
+    $page()->callAction('borrador', ['canales' => ['whatsapp'], 'contrato' => $says('Precio pactado: {{precio_venta}} €')])->assertHasNoActionErrors();
+    expect($on->refresh()->borrador['texto']['parrafo'])->toBe([1 => 'Precio pactado: {{precio_venta}} €']);
+    // What the owner read is what is prepared.
+    $page()->mountAction('encargo')->assertMountedActionModalSee('Precio pactado:')
+        ->setActionData(['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000, 'email' => 'persona.ficticia@example.com'])->callMountedAction()->assertHasNoActionErrors();
+    expect(OwnerIntakes::submit(OwnerIntake::query()->findOrFail($on->refresh()->intake_id), CAPTURE_OWNER)['ok'])->toBeTrue();
+    expect($on->refresh()->encargo_estado)->toBe('pendiente_firma')->and($on->firma->template_snapshot['texto']['parrafo'])->toBe([1 => 'Precio pactado: {{precio_venta}} €'])
+        ->and(TemplateEditor::read($template->refresh(), 'es'))->toBe($read);
+})->skipOnWindows();

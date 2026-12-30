@@ -316,6 +316,31 @@ you opened or took part in, you get a **notice in the panel's bell** (no email o
 **Administrators** also change the **status** (**Received**, **In review**, **Planned**, **Implemented** or
 **Discarded**) from **Reply**. Nothing is deleted: everything is kept in the history.
 
+## Contract templates and contract text
+
+### Downloading the current templates
+
+Managers and administrators find them in **Documents → Forms**, or with the **Current templates** button of “Company documents”. Click **Download**
+and choose **Word** (Spanish and, if there is one, English or Turkish) or **PDF**. They have a line where each value goes. What is only included in some
+cases is in square brackets, “Only if: …”: delete it if it does not apply. For a given client it is better to prepare it from the panel: it comes
+filled in and is signed online.
+
+### Changing the text of a contract
+
+You see the whole contract before sending it and can change it right there: in the **draft**, the **sale mandate**, the **rental contract** (inside the
+owner's form), the **key handover**, **Prepare document for signature** and the documents of **Transfers** that are signed (**View and edit**).
+
+1. Click the paragraph and type. You have **Bold**, **Undo** and **Redo**. A blank line separates paragraphs; a paragraph you empty does not appear.
+2. Data and signatures are highlighted and cannot be typed over: change the value in its own field.
+3. Changed paragraphs are marked. **Restore paragraph** and **Back to the template text** bring the original back.
+
+The change is **only for that client**: the template is not touched. Once sent for signature, it has to be cancelled and prepared again.
+
+* If another version of the template is activated later, the panel does not send the contract and asks you to repeat the changes.
+* A contract changed by hand is sent in Spanish only, without the courtesy translation.
+* The data protection consent is not changed for each client.
+* Check approved clauses with management or the legal team before changing them.
+
 ## Company documents (management)
 
 Archive of the company's **own** official documents, in **folders and subfolders**. Menu **Organisation →
@@ -726,14 +751,14 @@ An appointment does not count as held until somebody records what happened. The 
 |---|---|
 | **Does not attend** | Offers another appointment |
 | **Agrees to receive the mandate** | Asks you to prepare the sale mandate |
-| **Asks for a proposal** | Asks you for the conditions and sends it |
+| **Asks for a proposal** | Reminds you to send them the contract draft |
 | **Needs to think about it** | Writes to them and follows up |
 | **Follow-up on a given date** | Does not write until that day, and then tells you |
 | **Not interested** | Closed as **Lost** |
 | **Home not eligible** | Closed as **Discarded** |
 
-**Send proposal**: choose service, months, fee and price. The panel prepares the PDF and sends it by WhatsApp and
-e-mail. The follow-ups start only if the proposal has gone out.
+When they ask for a proposal, what they get is the **contract draft** with what you have agreed. The follow-ups start by themselves once it has
+gone out. If you sent it some other way, mark **Proposal sent**.
 
 Follow-ups go out after 2, 5 and 10 working days. **If the owner answers, they stop.** If they say “write to me on 20 January”, nothing is
 sent until that day.
@@ -743,6 +768,7 @@ sent until that day.
 With **Send contract draft**, in the funnel file, the owner can read the contract before signing it.
 
 1. Check the name, the terms and the e-mail. Below you see the **contract contents**, which change with what you enter.
+   If need be, click a paragraph and change it: see “Changing the text of a contract”.
 2. Choose **WhatsApp**, **E-mail** or both, and adjust the text. WhatsApp carries a link; the e-mail also carries the PDF.
 3. Press **Send draft**. The panel tells you which way it went out, and the date stays in the file.
 
@@ -1116,7 +1142,7 @@ Managers and administration do it. Whoever handles the transfer sees how each si
 
 1. Open the generated quote. Under each payer are the documents they have to sign.
 2. Check with **Complete details** that they have an email, a mobile, a tax number and an address.
-3. Click **Send to be signed** on each document.
+3. With **View and edit** you read the document and, if need be, change its text for that client. Then click **Send to be signed**.
 4. Click **Send them the link** and choose WhatsApp or email. Until you do, the client does not receive your message.
 5. When they open it, the client gets a code by SMS and signs. Then CLARTO signs.
 

@@ -1,14 +1,23 @@
 <?php
 
+use App\Filament\Documents\ContractEditor;
+use App\Filament\Owners\OwnerIntakeAction;
 use App\Filament\Owners\Pages\CreateOwner;
 use App\Filament\Owners\Pages\EditOwner;
 use App\Filament\Owners\Pages\ViewOwner;
+use App\Filament\Pages\SendForSignature;
+use App\Filament\Resources\CompanyDocumentResource\Pages\ManageCompanyDocuments;
+use App\Filament\Resources\FormTemplateResource;
 use App\Filament\Resources\FormTemplateResource\Pages\EditFormTemplate;
+use App\Filament\Resources\FormTemplateResource\Pages\ListFormTemplates;
 use App\Models\User;
+use App\Owners\OwnerIntake;
+use App\Owners\OwnerIntakes;
 use App\Owners\OwnerProfile;
 use App\Signing\DocxPdf;
 use App\Signing\DocxText;
 use App\Signing\FormTemplate;
+use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
 use App\Signing\TemplateEditor;
@@ -156,13 +165,112 @@ it('changes the text of a template in a new version, and only turns it on when a
     expect(fn () => TemplateEditor::save($template, 'es', 'otro', [1 => 'Cambio']))->toThrow(SigningFailed::class)->and(FormTemplate::query()->where('key', 'contrato-ficticio')->count())->toBe(1);
 
     Livewire::test(EditFormTemplate::class, ['record' => $template->id])->assertOk()
-        ->mountAction('text_es')->assertActionDataSet(fn (array $data): bool => $data['parrafo'][1] === 'Condición aprobada')
-        ->set('mountedActions.0.data.parrafo.1', 'Condición **cambiada**')->callMountedAction()->assertHasNoActionErrors();
+        ->mountAction('text_es')->assertMountedActionModalSee('Condición aprobada')
+        ->set('mountedActions.0.data.contrato', json_encode(['sha' => $sha, 'parrafo' => [1 => 'Condición **cambiada**']]))->callMountedAction()->assertHasNoActionErrors();
     $new = FormTemplate::query()->where('key', 'contrato-ficticio')->where('version', 2)->sole();
     expect($new->status)->toBe('borrador')->and($text($new))->toContain('Condición cambiada')->and($text($template->refresh()))->toContain('Condición aprobada')->and($template->status)->toBe('activo');
+
+    // Nothing written, nothing saved.
+    Livewire::test(EditFormTemplate::class, ['record' => $new->id])->callAction('text_es')->assertNotified(__('plantillas.sin_cambios'));
 
     // A draft is changed where it is; and once turned on, the other one is withdrawn.
     expect(TemplateEditor::save($new, 'es', TemplateEditor::read($new, 'es')['sha'], [1 => 'Otra vez'])->is($new))->toBeTrue()->and($text($new->refresh()))->toContain('Otra vez');
     Livewire::test(EditFormTemplate::class, ['record' => $new->id])->callAction('activate');
     expect($new->refresh()->status)->toBe('activo')->and($template->refresh()->status)->toBe('retirado');
+});
+
+it('changes the text of one contract and leaves the template as it is', function () {
+    $template = ($this->template)(['Contrato de {{propietario_nombre_completo}}', 'Condición aprobada', '{{#propietario_2_nombre}}Con {{propietario_2_nombre}}{{/propietario_2_nombre}}', '{{Firma;type=signature;role=PROPIETARIO}}']);
+    $file = fn (): string => (string) Storage::disk(config('firma.disk'))->get($template->pdf_path);
+    [$before, $sha] = [$file(), TemplateEditor::read($template, 'es')['sha']];
+    $typed = fn (array $paragraphs, ?string $of = null): string => (string) json_encode(['sha' => $of ?? $sha, 'parrafo' => $paragraphs]);
+
+    $own = TemplateEditor::own($template, $typed([1 => 'Condición **pactada**', 0 => 'Contrato de {{propietario_nombre_completo}}', 99 => 'No existe']), $this->admin->id);
+    expect($own)->toMatchArray(['version' => 1, 'sha' => $sha, 'parrafo' => [1 => 'Condición **pactada**'], 'cabecera' => [], 'por' => $this->admin->id])
+        ->and(TemplateEditor::typed(ContractEditor::fromOwn($own))['parrafo'])->toBe([1 => 'Condición **pactada**'])
+        ->and(DocxPdf::text(TemplateEditor::tailored($template, $own)))->toContain('Condición pactada')->not->toContain('aprobada')
+        ->and($file())->toBe($before)->and(FormTemplate::query()->where('key', 'contrato-ficticio')->count())->toBe(1);
+
+    // Nothing changed, or something that is not what the editor sends, is the text of the template.
+    foreach ([null, '', 'no es json', '[]', '{"sha":[],"parrafo":"x"}', $typed([]), $typed([1 => 'Condición aprobada']), $typed(['x' => 'y'])] as $nothing) {
+        expect(TemplateEditor::own($template, $nothing, null))->toBeNull();
+    }
+    foreach ([$typed([3 => 'Sin firma']), $typed([1 => '{{inventado}}']), $typed([1 => str_repeat('a', 6001)]), $typed([1 => 'Cambio'], 'otro')] as $wrong) {
+        expect(fn () => TemplateEditor::own($template, $wrong, null))->toThrow(SigningFailed::class);
+    }
+    // What only some contracts say goes away with its marks, that nobody sees.
+    expect(TemplateEditor::own($template, $typed([2 => 'Con otra persona{{/propietario_2_nombre}}']), null)['parrafo'])->toBe([2 => 'Con otra persona'])
+        ->and(TemplateEditor::own($template, $typed([2 => '{{#propietario_2_nombre}}{{/propietario_2_nombre}}']), null)['parrafo'])->toBe([2 => '']);
+
+    // It was changed on a text that is no longer the one of the template: it says so, and loses nothing.
+    Storage::disk(config('firma.disk'))->put($template->pdf_path, TransferDocx::make(['Otro contrato', '{{Firma;type=signature;role=PROPIETARIO}}']));
+    expect(fn () => TemplateEditor::tailored($template, $own))->toThrow(SigningFailed::class, __('plantillas.otra_version'));
+});
+
+it('writes on a contract as long as a real one without making anybody wait', function () {
+    $paragraph = '<w:p><w:r><w:rPr><w:b/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">1. </w:t></w:r><w:r><w:rPr><w:sz w:val="20"/></w:rPr><w:t>'.str_repeat('Texto ficticio. ', 5).'</w:t></w:r></w:p>';
+    $docx = TransferDocx::make([], ['word/document.xml' => '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'.str_repeat($paragraph, 300).'</w:body></w:document>']);
+    $from = hrtime(true);
+    $new = DocxText::write($docx, [7 => 'Otro **texto**']);
+    expect((hrtime(true) - $from) / 1e9)->toBeLessThan(5.0)->and(DocxText::read($new)['paragraphs'][7]['text'])->toBe('Otro **texto**');
+});
+
+it('lets the team read and download the templates in use, and nothing else', function () {
+    $template = ($this->template)(['Contrato de {{propietario_nombre_completo}}{{#plazo}} durante {{plazo}} mes{{#varios}}es{{/varios}}{{/plazo}}', '{{clarto_nombre}}{{#exclusiva}}Con exclusiva durante todo el encargo{{/exclusiva}}', '{{#propietario_2_nombre}}Y además {{propietario_2_nombre}}{{/propietario_2_nombre}}',
+        '{{#propietario_3_nombre}}Y también {{propietario_3_nombre}}{{/propietario_3_nombre}}', '{{Firma;type=signature;role=PROPIETARIO}}'], ['fields' => [['key' => 'propietario_nombre_completo', 'label' => 'Nombre', 'source' => ''], ['key' => 'exclusiva', 'label' => 'Exclusiva (se pone solo)', 'source' => ''], ['key' => 'clarto_nombre', 'label' => 'CLARTO', 'source' => 'clarto.razon_social']]]);
+    $draft = $template->newVersion();
+    $text = DocxPdf::text(TemplateEditor::blank($template));
+    expect($text)->toContain('Contrato de '.Signing::BLANK)->toContain(config('clarto.empresa.razon_social').' [Solo si: Exclusiva → Con exclusiva durante todo el encargo]')->toContain('Y además '.Signing::BLANK)
+        ->not->toContain('Y también')->not->toContain('{{')->not->toContain('}}');
+
+    $as = function (string $role): void {
+        $user = User::factory()->create(['current_team_id' => $this->team->id, 'locale' => 'es']);
+        $id = DB::table('roles')->where('team_id', $this->team->id)->where('name', $role)->value('id')
+            ?? DB::table('roles')->insertGetId(['team_id' => $this->team->id, 'name' => $role, 'guard_name' => 'web', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('model_has_roles')->insert(['role_id' => $id, 'model_type' => $user->getMorphClass(), 'model_id' => $user->id, 'team_id' => $this->team->id]);
+        $this->team->users()->syncWithoutDetaching([$user->id => ['role' => 'editor']]);
+        $this->actingAs($user->fresh());
+    };
+    $as('admin');
+    Livewire::test(ListFormTemplates::class)->assertOk()->assertSee(__('plantillas.equipo'))->assertCanSeeTableRecords([$template])->assertCanNotSeeTableRecords([$draft])
+        ->assertTableActionHidden('edit', $template)->assertTableActionHidden('delete', $template)->assertTableActionHidden('word_en', $template)->callTableAction('word_es', $template)->assertFileDownloaded('contrato-ficticio-v1.docx');
+    expect(FormTemplateResource::canEdit($template))->toBeFalse()->and(FormTemplateResource::canCreate())->toBeFalse()->and(FormTemplateResource::canDelete($template))->toBeFalse();
+    $this->get(FormTemplateResource::getUrl('edit', ['record' => $template]))->assertForbidden();
+    Livewire::test(ManageCompanyDocuments::class)->assertActionVisible('templates');
+
+    $as('staff');
+    expect(FormTemplateResource::canViewAny())->toBeFalse();
+    $this->get(FormTemplateResource::getUrl())->assertForbidden();
+});
+
+it('sends the document prepared by hand with the text written for it, after seeing it', function () {
+    $word = (string) tempnam(sys_get_temp_dir(), 'soffice');
+    file_put_contents($word, "#!/bin/sh\nprintf '%%PDF-1.4 fake' > documento.pdf\n");
+    chmod($word, 0755);
+    config(['firma.driver' => 'simulado', 'clarto.documentacion.soffice' => $word]);
+    $template = ($this->template)(['Contrato de {{propietario_nombre_completo}}', 'Condición aprobada', '{{Firma;type=signature;role=PROPIETARIO}}']);
+    $sha = TemplateEditor::read($template, 'es')['sha'];
+    $request = Signing::make()->send(['template_id' => $template->id, 'title' => 'Ficticio', 'values' => ['propietario_nombre_completo' => 'Ana Ficticia Uno'],
+        'texto' => TemplateEditor::own($template, json_encode(['sha' => $sha, 'parrafo' => [1 => 'Condición pactada']]), $this->admin->id),
+        'signers' => [['role' => 'propietario', 'name' => 'Ana Ficticia Uno', 'email' => 'ana@example.com']]], $this->admin->id);
+    expect($request->template_snapshot['texto']['parrafo'])->toBe([1 => 'Condición pactada']);
+
+    // «Corregir y volver a enviar» opens with it.
+    $page = Livewire::withQueryParams(['copia' => $request->id])->test(SendForSignature::class)->assertOk()->assertSee('Condición pactada')->assertSee('Condición aprobada', false);
+    expect(TemplateEditor::typed($page->get('data.contrato'))['parrafo'])->toBe([1 => 'Condición pactada']);
+})->skipOnWindows();
+
+it('keeps with the form of the owner the text of the rental contract they will sign', function () {
+    $template = ($this->template)(['Contrato de {{propietario_nombre_completo}}', 'Condición aprobada', '{{Firma;type=signature;role=PROPIETARIO}}'], ['key' => 'contrato-propietario']);
+    $party = ($this->owner)();
+    $sha = TemplateEditor::read($template, 'es')['sha'];
+    expect(OwnerIntakes::template()?->is($template))->toBeTrue();
+    $send = fn (string $state, string $operation = 'alquiler') => OwnerIntakeAction::send($party, ['operation' => $operation, 'channel' => 'email', 'to' => 'ana@example.com', 'subject' => 'Datos', 'body' => 'Aquí: {enlace}', 'contrato' => $state], $this->admin->id);
+    $send((string) json_encode(['sha' => $sha, 'parrafo' => [1 => 'Condición pactada']]));
+    $intake = OwnerIntake::query()->sole();
+    expect($intake->contract_text['parrafo'])->toBe([1 => 'Condición pactada']);
+    // One that cannot be is not sent.
+    expect($send((string) json_encode(['sha' => 'otro', 'parrafo' => [1 => 'Condición pactada']])))->toBeFalse()->and(OwnerIntake::query()->count())->toBe(1);
+    $send((string) json_encode(['sha' => $sha, 'parrafo' => [1 => 'Condición pactada']]), 'venta');
+    expect(OwnerIntake::query()->latest('id')->first()->contract_text)->toBeNull()->and(SignatureRequest::query()->count())->toBe(0);
 });

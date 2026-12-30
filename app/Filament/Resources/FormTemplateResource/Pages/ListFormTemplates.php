@@ -17,6 +17,11 @@ final class ListFormTemplates extends ListRecords
 {
     protected static string $resource = FormTemplateResource::class;
 
+    public function getSubheading(): ?string
+    {
+        return FormTemplateResource::staff() ? null : __('plantillas.equipo');
+    }
+
     protected function getHeaderActions(): array
     {
         $disk = fn () => Storage::disk(config('firma.disk'));
@@ -24,7 +29,7 @@ final class ListFormTemplates extends ListRecords
         return [
             // Carlos's signature for CLARTO's automatic signature (App\Signing\AutoSign); without it, his typed name.
             Action::make('autoSign')->label(__('CLARTO\'s automatic signature'))->icon('heroicon-m-pencil-square')->color('gray')
-                ->visible(fn (): bool => AutoSign::enabled())
+                ->visible(fn (): bool => FormTemplateResource::staff() && AutoSign::enabled())
                 ->modalDescription(fn (): string => $disk()->exists(AutoSign::IMAGE)
                     ? __('CLARTO signs by itself when everyone else has signed, with the signature image saved here. Upload another one to replace it.')
                     : __('CLARTO signs by itself when everyone else has signed. There is no signature image yet: the representative\'s name is used as a typed signature. Upload a PNG of the signature (transparent background) to use it instead.'))

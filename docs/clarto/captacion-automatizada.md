@@ -36,7 +36,8 @@ aquí. Son datos de cada empresa y se cargan desde un archivo privado (**Configu
 | `Inbound` | Respuestas, bajas, entregas y estado del número. Las bajas cuentan aunque el módulo esté apagado |
 | `Agenda` | Huecos y citas, con los horarios de Liberu o con los calendarios de GoHighLevel |
 | `Autopilot` | Hace avanzar o cierra cada oportunidad sin que nadie la mueva |
-| `Proposals` | Prepara el PDF de la propuesta, lo envía y arranca sus seguimientos solo si ha salido |
+| `Drafts` | Envía el borrador del contrato y, si el propietario lo esperaba, arranca sus seguimientos solo si ha salido |
+| `Proposals` | Solo abre las propuestas en PDF que ya se enviaron: no se envía ninguna más |
 | `Mandates` | Encargo de venta: datos, firma, varios titulares y copia firmada |
 | `Notices` | Avisos a quien lleva la oportunidad: panel, WhatsApp y correo, una vez por motivo |
 | `Ghl` | El mismo embudo en GoHighLevel, en los dos sentidos. Opcional |

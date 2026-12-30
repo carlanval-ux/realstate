@@ -11,15 +11,17 @@ use App\Filament\Owners\OwnerResource;
 use App\Filament\Pages\SendForSignature;
 use App\Models\PropertyTerms;
 use App\Models\User;
-use App\Support\Places;
 use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
+use App\Signing\TemplateEditor;
+use App\Support\Places;
 use App\Support\StatusLabel;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -290,7 +292,7 @@ final class OwnerIntakes
     {
         $known = array_column($profile->coOwners(), null, 'tax_id');
 
-        return array_map(fn (array $row): array => \Illuminate\Support\Arr::only($row, ['name', 'tax_id', 'email', 'phone']) + ($known[SpanishIds::normalize($row['tax_id'] ?? null)] ?? []), $rows);
+        return array_map(fn (array $row): array => Arr::only($row, ['name', 'tax_id', 'email', 'phone']) + ($known[SpanishIds::normalize($row['tax_id'] ?? null)] ?? []), $rows);
     }
 
     /**
@@ -520,8 +522,10 @@ final class OwnerIntakes
      * «Reintentar envío del contrato» (owner file → Contratos): an intake whose contract failed (error_firma) is sent
      * again with what the owner already wrote; a property left without its town takes the one typed in the form.
      * Returns the new outcome.
+     *
+     * @param  ?string  $contract  what is changed now in the text of the rental contract, as the editor sends it; null leaves it as it was
      */
-    public static function retry(OwnerIntake $intake): string
+    public static function retry(OwnerIntake $intake, ?string $contract = null): string
     {
         if ($intake->outcome !== 'error_firma') {
             throw new SigningFailed(__('propietarios.formulario.reintento_no_aplica'));
@@ -535,9 +539,18 @@ final class OwnerIntakes
         if ($capture === null && $intake->isSale()) {   // of a mandate prepared again since: self::sign() is the rental one
             throw new SigningFailed(__('propietarios.formulario.reintento_no_aplica'));
         }
+        if ($contract !== null && $capture === null && ($template = self::templateFor($intake)) !== null) {
+            $intake->forceFill(['contract_text' => TemplateEditor::own($template, $contract, auth()->id())])->save();
+        }
         $capture !== null ? Mandates::retry($capture, auth()->id()) : self::sign($intake);
 
         return (string) $intake->refresh()->outcome;
+    }
+
+    /** The rental contract whoever filled it in would sign. */
+    public static function templateFor(OwnerIntake $intake): ?FormTemplate
+    {
+        return self::template(OwnerProfile::query()->where('party_id', $intake->party_id)->value('person_type') ?? 'fisica');
     }
 
     /** The owner contract for signature (simulated or real, as the server is set), or a notice to the team. */
@@ -561,7 +574,7 @@ final class OwnerIntakes
             return;
         }
         try {
-            [$request, $translation] = self::contract($template, $party, $intake->property()->first(), $intake->instruction()->first(), $intake->sent_by);
+            [$request, $translation] = self::contract($template, $party, $intake->property()->first(), $intake->instruction()->first(), $intake->sent_by, own: $intake->contract_text);
             $intake->forceFill(['outcome' => 'firma_enviada', 'outcome_detail' => null, 'signature_request_id' => $request->getKey()])->save();
             self::notifyTeam($intake, __('propietarios.formulario.aviso_enviado_titulo', ['name' => $party->name]),
                 trim(__('propietarios.formulario.aviso_enviado').' '.$translation));
@@ -578,11 +591,12 @@ final class OwnerIntakes
      * An owner's document out for signature, filled in from their file, with its courtesy translation.
      *
      * @param  array<string, ?string>  $more  values that are in no file
+     * @param  ?array<string, mixed>  $own  what was changed in its text for this owner (App\Signing\TemplateEditor::own)
      * @return array{0: SignatureRequest, 1: ?string}
      *
      * @throws SigningFailed
      */
-    public static function contract(FormTemplate $template, Party $party, ?Property $property, ?Instruction $instruction, ?int $userId, array $more = [], ?string $expires = null): array
+    public static function contract(FormTemplate $template, Party $party, ?Property $property, ?Instruction $instruction, ?int $userId, array $more = [], ?string $expires = null, ?array $own = null): array
     {
         if (OwnerProfile::query()->where('party_id', $party->getKey())->value('board_type') === 'mancomunados' && collect((array) $template->roles)->where('from', 'owner_2')->isEmpty()) {
             throw new SigningFailed(__('propietarios.formulario.aviso_mancomunados'));
@@ -597,7 +611,7 @@ final class OwnerIntakes
         $request = Signing::make()->send([
             'template_id' => $template->getKey(), 'title' => $template->name.' · '.$property?->reference(),
             'party_id' => $party->getKey(), 'property_id' => $property?->getKey(), 'instruction_id' => $instruction?->getKey(),
-            'values' => $more + Signing::prefill($template, $ctx)['values'], 'signers' => $signers, 'expires_at' => $expires,
+            'values' => $more + Signing::prefill($template, $ctx)['values'], 'signers' => $signers, 'expires_at' => $expires, 'texto' => $own,
         ], $userId);
 
         return [$request, OwnerDocuments::courtesyTranslation(OwnerDocuments::locale($party), $userId, $template, $request, $party, $property, $instruction)];
@@ -687,7 +701,7 @@ final class OwnerIntakes
                 ->actions(array_values(array_filter([
                     $file ? Action::make('ficha')->label(__('propietarios.formulario.abrir_ficha'))->url($file) : null,
                     $propertyUrl ? Action::make('inmueble')->label(__('propietarios.formulario.venta.abrir_inmueble'))->url($propertyUrl) : null,
-                    $prepare && $intake->outcome !== 'firma_enviada' ?Action::make('preparar')->label(__('Prepare document for signature'))->url($prepare) : null,
+                    $prepare && $intake->outcome !== 'firma_enviada' ? Action::make('preparar')->label(__('Prepare document for signature'))->url($prepare) : null,
                 ])))->sendToDatabase($user), report: true);
         }
     }

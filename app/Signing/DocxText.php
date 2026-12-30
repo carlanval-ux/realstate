@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Signing;
 
+use Closure;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
@@ -80,14 +81,24 @@ final class DocxText
         });
     }
 
-    /** To be read on a screen: headings, paragraphs and tables, all of it escaped. */
-    public static function html(string $docx): string
+    /**
+     * To be read on a screen: headings, paragraphs and tables, all of it escaped.
+     *
+     * @param  ?Closure(int, string, bool, bool, bool): string  $write  how a paragraph is written: its place, its text, and whether it is a heading, an item of a list and one that can be changed
+     */
+    public static function html(string $docx, ?Closure $write = null): string
     {
         $html = '';
-        DocxPdf::edit($docx, function (string $xml, string $part) use (&$html): string {
+        $write ??= function (int $place, string $text, bool $heading, bool $item): string {
+            $inner = nl2br((string) preg_replace('/\*\*(.+?)\*\*/us', '<strong>$1</strong>', e($text)));
+
+            return $heading ? '<h4>'.$inner.'</h4>' : '<p>'.($item ? '• ' : '').$inner.'</p>';
+        };
+        DocxPdf::edit($docx, function (string $xml, string $part) use (&$html, $write): string {
             if ($part === 'word/document.xml') {
                 $path = self::open($xml);
-                $html = self::block($path, $path->query('//w:body')->item(0));
+                $places = array_flip(array_map(fn (DOMNode $p): string => (string) $p->getNodePath(), iterator_to_array($path->query('//w:body//w:p'), false)));
+                $html = self::block($path, $path->query('//w:body')->item(0), $places, $write);
             }
 
             return $xml;
@@ -96,31 +107,24 @@ final class DocxText
         return $html;
     }
 
-    private static function block(DOMXPath $path, ?DOMNode $of): string
+    /**
+     * @param  array<string, int>  $places
+     * @param  Closure(int, string, bool, bool, bool): string  $write
+     */
+    private static function block(DOMXPath $path, ?DOMNode $of, array $places, Closure $write): string
     {
         $html = '';
         foreach ($of?->childNodes ?? [] as $node) {
             $html .= match ($node->nodeName) {
-                'w:tbl' => '<table><tbody>'.self::block($path, $node).'</tbody></table>',
-                'w:tr' => '<tr>'.self::block($path, $node).'</tr>',
-                'w:tc' => '<td>'.self::block($path, $node).'</td>',
-                'w:p' => self::paragraph($path, $node),
+                'w:tbl' => '<table><tbody>'.self::block($path, $node, $places, $write).'</tbody></table>',
+                'w:tr' => '<tr>'.self::block($path, $node, $places, $write).'</tr>',
+                'w:tc' => '<td>'.self::block($path, $node, $places, $write).'</td>',
+                'w:p' => trim($text = self::markup(self::chars($path, $node))) === '' ? '' : $write($places[(string) $node->getNodePath()], $text, self::heading($path, $node), $path->query('./w:pPr/w:numPr', $node)->length > 0, self::editable($path, $node)),
                 default => '',
             };
         }
 
         return $html;
-    }
-
-    private static function paragraph(DOMXPath $path, DOMElement $p): string
-    {
-        $text = self::markup(self::chars($path, $p));
-        if (trim($text) === '') {
-            return '';
-        }
-        $inner = nl2br((string) preg_replace('/\*\*(.+?)\*\*/us', '<strong>$1</strong>', e($text)));
-
-        return self::heading($path, $p) ? '<h4>'.$inner.'</h4>' : '<p>'.($path->query('./w:pPr/w:numPr', $p)->length > 0 ? '• ' : '').$inner.'</p>';
     }
 
     private static function open(string $xml): DOMXPath
@@ -216,7 +220,7 @@ final class DocxText
         $count = $which = [];
         foreach ($chars as [, $bold, $format, $mark]) {
             if (! $mark) {
-                $key = $format?->C14N() ?? '';
+                $key = (string) $format?->ownerDocument->saveXML($format);   // not C14N(): it goes through the whole document, for every letter
                 $count[(int) $bold][$key] = ($count[(int) $bold][$key] ?? 0) + 1;
                 $which[$key] ??= $format;
             }

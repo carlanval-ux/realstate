@@ -77,7 +77,7 @@ final class TextsPage extends Page implements HasTable
 
         return $table
             // The latest version of each text.
-            ->query(fn (): Builder => Text::query()->whereIn('id', Text::query()->selectRaw('max(id)')->where('team_id', self::team())->groupBy('campaign_id', 'perfil', 'etapa', 'objecion', 'idioma', 'variante'))->with('campaign'))
+            ->query(fn (): Builder => Text::query()->whereIn('id', Text::query()->selectRaw('max(id)')->where('team_id', self::team())->whereIn('etapa', Text::STAGES)->groupBy('campaign_id', 'perfil', 'etapa', 'objecion', 'idioma', 'variante'))->with('campaign'))
             ->columns([
                 TextColumn::make('etapa')->label(__('captacion.campos.texto'))->state(fn (Text $record): string => $record->label())->weight(FontWeight::Medium)->wrap()->sortable()
                     ->description(fn (Text $record): string => str($record->cuerpo)->squish()->limit(90)->toString()),

@@ -43,7 +43,7 @@ use Illuminate\Support\Str;
  * @property ?int $property_id this home, and not another of the same owner
  * @property ?int $intake_id the owner form sent for this home (OwnerIntake)
  * @property ?int $signature_request_id its mandate, and no other (SignatureRequest)
- * @property ?array<string, mixed> $propuesta the last proposal: its terms, and in «estado» how far it has got (Proposals)
+ * @property ?array<string, mixed> $propuesta the last terms agreed (servicio, comision, meses, precio…); with «clave», of a proposal sent as a PDF, which is no longer done (Proposals)
  * @property ?array<string, mixed> $borrador the last draft of the mandate sent to be read: its terms, its file and when it went out (Drafts)
  * @property ?array<string, mixed> $encargo what was agreed on the call
  * @property ?string $encargo_estado one of Mandates::STATES
@@ -80,7 +80,7 @@ final class Opportunity extends Model
     }
 
     /**
-     * The next step is ours: a proposal to send, or a mandate that is not waiting for the owner. Nobody is given up meanwhile.
+     * The next step is ours: a draft of the contract to send, or a mandate that is not waiting for the owner. Nobody is given up meanwhile.
      *
      * @param  Builder<self>  $query
      */
