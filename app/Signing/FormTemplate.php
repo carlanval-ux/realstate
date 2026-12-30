@@ -6,6 +6,7 @@ namespace App\Signing;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -74,6 +75,15 @@ final class FormTemplate extends Model
         $copy->forceFill(['version' => (int) self::query()->where('key', $this->key)->max('version') + 1, 'status' => 'borrador'])->save();
 
         return $copy;
+    }
+
+    /** From now on documents are made with this version; the one in use until now is withdrawn, not deleted. */
+    public function activate(): void
+    {
+        DB::transaction(function (): void {
+            self::query()->where('key', $this->key)->whereKeyNot($this->getKey())->where('status', 'activo')->get()->each(fn (self $old) => $old->forceFill(['status' => 'retirado'])->save());
+            $this->forceFill(['status' => 'activo'])->save();
+        });
     }
 
     /** persona | empresa when the document is for one type of collaborator (its "collaborator" role says which). */

@@ -10,6 +10,7 @@ use App\Capture\CaptureAccess;
 use App\Capture\CaptureException;
 use App\Capture\Clock;
 use App\Capture\Closers;
+use App\Capture\Drafts;
 use App\Capture\Funnel;
 use App\Capture\Inbound;
 use App\Capture\Ingest;
@@ -24,9 +25,13 @@ use App\Capture\Profiles;
 use App\Capture\Proposals;
 use App\Capture\Sender;
 use App\Communications\Communications;
+use App\Filament\Resources\FormTemplateResource;
+use App\Owners\Responsible;
+use App\Signing\SigningFailed;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
@@ -35,6 +40,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Support\Carbon;
@@ -42,6 +48,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Liberu\RealEstate\Parties\Models\Party;
 use Liberu\RealEstate\Properties\Models\Property;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** What can be done with one opportunity, from its own screen or from its card on the board. Always one the person may see. */
 trait OnOpportunity
@@ -126,9 +133,9 @@ trait OnOpportunity
         return Action::make('asignar')->label(__('captacion.acciones.asignar'))->modalSubmitActionLabel(__('captacion.guardar'))->icon('heroicon-m-user-plus')->color('gray')
             ->visible(fn (): bool => self::may(CaptureAccess::OPERATE) && ! in_array($this->on()->estado, ['baja', 'descartado'], true))
             ->fillForm(fn (): array => ['user_id' => $this->on()->responsable_id])
-            ->schema([Select::make('user_id')->label(__('captacion.campos.responsable'))->required()->options(fn (): array => self::closers())->helperText(__('captacion.acciones.asignar_ayuda'))])
+            ->schema([Select::make('user_id')->label(__('captacion.campos.responsable'))->required()->options(fn (): array => Responsible::options(self::team()))->searchable()->helperText(__('captacion.acciones.asignar_ayuda'))])
             ->action(fn (array $data) => self::attempt(function () use ($data): void {
-                abort_unless(isset(self::closers()[(int) $data['user_id']]), 422);
+                abort_unless(isset(Responsible::options(self::team())[(int) $data['user_id']]), 422);
                 Closers::assign($this->on(), (int) $data['user_id']);
             }, __('captacion.acciones.asignada')));
     }
@@ -180,7 +187,7 @@ trait OnOpportunity
         return Action::make('cita')->label(__('captacion.acciones.cita'))->modalSubmitActionLabel(__('captacion.acciones.cita'))->icon('heroicon-m-calendar-days')->color('gray')
             ->visible(fn (): bool => ! in_array($this->on()->estado, ['detectado', 'clasificado', 'captado', 'perdido', 'descartado', 'baja'], true))
             ->modalDescription(fn (): ?string => $this->on()->appointments()->where('estado', 'confirmada')->exists() ? __('captacion.citas.se_mueve') : null)
-            ->fillForm(fn (): array => ['user_id' => $this->on()->responsable_id, 'modalidad' => 'llamada'])
+            ->fillForm(fn (): array => ['user_id' => isset(self::closers()[$this->on()->responsable_id]) ? $this->on()->responsable_id : array_key_first(self::closers()), 'modalidad' => 'llamada'])
             ->schema([
                 Select::make('user_id')->label(__('captacion.campos.responsable'))->required()->live()->options(fn (): array => self::closers())->afterStateUpdated(fn (Set $set) => $set('hueco', null)),
                 ToggleButtons::make('modalidad')->label(__('captacion.campos.modalidad'))->inline()->required()->live()->options(collect(Appointment::KINDS)->mapWithKeys(fn (string $k): array => [$k => __('captacion.modalidades.'.$k)])->all())->afterStateUpdated(fn (Set $set) => $set('hueco', null)),
@@ -261,6 +268,89 @@ trait OnOpportunity
             }, __('captacion.guardado')));
     }
 
+    /** The contract as it stands, to be read here and, if it is right, sent to the owner to read. Nobody signs anything with it. */
+    public function borradorAction(): Action
+    {
+        return Action::make('borrador')->label(__('captacion.borrador.enviar'))->icon('heroicon-m-document-magnifying-glass')->color('gray')->modalWidth('4xl')
+            ->visible(fn (): bool => Drafts::ready($this->on()))
+            ->modalHeading(__('captacion.borrador.enviar'))
+            ->modalDescription(fn (): string => __('captacion.borrador.ayuda').(self::settings()->get('simulacion') ? ' '.__('captacion.acciones.escribir_simulado') : ''))
+            ->fillForm(function (): array {
+                $on = $this->on();
+                $last = array_filter(array_intersect_key((array) $on->borrador, ['comision' => 1, 'meses' => 1, 'precio' => 1, 'nombre' => 1]), filled(...));
+
+                return [...self::termsSoFar($on), 'nombre' => $on->person(), ...($on->encargo ? [] : $last), 'canales' => Drafts::CHANNELS, 'cuerpo' => Drafts::message($on), 'clave' => (string) Str::uuid()];
+            })
+            ->schema(function (): array {
+                $terms = self::agreedTerms();
+                $terms[2]->helperText(null)->required(fn (Get $get): bool => in_array('email', (array) $get('canales'), true));
+
+                return [
+                    Hidden::make('clave'),
+                    TextInput::make('nombre')->label(__('captacion.borrador.propietario'))->helperText(__('captacion.borrador.propietario_ayuda'))->live(onBlur: true)->maxLength(200)->visible(fn (): bool => $this->on()->party_id === null),
+                    ...$terms,
+                    CheckboxList::make('canales')->label(__('captacion.borrador.por'))->options(collect(Drafts::CHANNELS)->mapWithKeys(fn (string $c): array => [$c => __('captacion.borrador.canales.'.$c)])->all())->columns(2)->required()->live(),
+                    Textarea::make('cuerpo')->label(__('captacion.campos.texto'))->helperText(__('captacion.borrador.texto_ayuda'))->required()->maxLength(2000)->rows(5)->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                        if (! str_contains((string) $value, '{enlace_borrador}')) {
+                            $fail(__('captacion.borrador.falta_enlace'));
+                        }
+                    }),
+                    Html::make(fn (Get $get): string => $this->contract(['servicio_id' => $get('servicio_id'), 'comision' => $get('comision'), 'meses' => $get('meses'), 'precio' => $get('precio'), 'nombre' => $get('nombre')])),
+                ];
+            })
+            ->modalSubmitActionLabel(__('captacion.borrador.enviar_ya'))
+            ->extraModalFooterActions(fn (Action $action): array => [
+                $action->makeModalSubmitAction('verPdf', arguments: ['pdf' => true])->label(__('captacion.borrador.ver_pdf'))->icon('heroicon-m-arrow-down-tray')->color('gray'),
+                Action::make('editarPlantilla')->label(__('captacion.borrador.editar_plantilla'))->icon('heroicon-m-pencil-square')->color('gray')->visible(fn (): bool => FormTemplateResource::staff())
+                    ->url(fn (): ?string => ($template = Drafts::template($this->on())) === null ? null : FormTemplateResource::getUrl('edit', ['record' => $template]), shouldOpenInNewTab: true),
+            ])
+            ->action(function (array $data, array $arguments, Action $action): ?StreamedResponse {
+                $on = $this->on();
+                if ($arguments['pdf'] ?? false) {
+                    $pdf = '';
+                    if (! self::attempt(function () use ($on, $data, &$pdf): void {
+                        $pdf = Drafts::pdf($on, $data);
+                    })) {
+                        $action->halt();
+                    }
+
+                    return response()->streamDownload(function () use ($pdf): void {
+                        echo $pdf;
+                    }, 'CLARTO-borrador-'.$on->reference().'.pdf', ['Content-Type' => 'application/pdf']);
+                }
+                $sent = [];
+                if (! self::attempt(function () use ($on, $data, &$sent): void {
+                    $sent = Drafts::send($on, $data, auth()->id());
+                })) {
+                    $action->halt();
+                }
+                foreach ($sent as $channel => $why) {
+                    $by = __('captacion.borrador.canales.'.$channel);
+                    $why === null
+                        ? Notification::make()->success()->title($by.': '.__(self::settings()->get('simulacion') ? 'captacion.acciones.simulado' : 'captacion.borrador.enviado'))->send()
+                        : Notification::make()->danger()->title($by.': '.__('captacion.borrador.no_enviado'))->body($why)->persistent()->send();
+                }
+
+                return null;
+            });
+    }
+
+    /**
+     * What the contract says with those terms, or why it cannot be written yet.
+     *
+     * @param  array<string, mixed>  $terms
+     */
+    private function contract(array $terms): string
+    {
+        try {
+            $text = Drafts::html($this->on(), $terms);
+        } catch (CaptureException|SigningFailed $e) {
+            $text = '<p>'.e($e->getMessage()).'</p>';
+        }
+
+        return '<h3 style="font-weight: 600; margin: 0 0 .5rem">'.e(__('captacion.borrador.contenido')).'</h3><div class="cap-contrato" role="region" tabindex="0" aria-label="'.e(__('captacion.borrador.contenido')).'">'.$text.'</div>';
+    }
+
     /** @return list<Select|TextInput> what the messages after the call take into account */
     private static function whatWasSaid(Closure $visible): array
     {
@@ -316,11 +406,9 @@ trait OnOpportunity
                     }
                 }),
             Grid::make(['default' => 1, 'sm' => 3])->visible($visible)->schema([
-                TextInput::make('comision')->label(__('captacion.encargo.comision'))->helperText(__('captacion.encargo.mas_iva'))->numeric()->step(0.01)->suffix('%')->required()
-                    ->minValue(fn (Get $get): ?float => $service($get('servicio_id'))?->comision)->maxValue(fn (Get $get): ?float => ($one = $service($get('servicio_id')))?->comision_max ?? $one?->comision),
-                TextInput::make('meses')->label(__('captacion.encargo.meses'))->integer()->required()
-                    ->minValue(fn (Get $get): ?int => $service($get('servicio_id'))?->meses_min)->maxValue(fn (Get $get): ?int => ($one = $service($get('servicio_id')))?->meses_max ?? $one?->meses_min),
-                TextInput::make('precio')->label(__('captacion.encargo.precio'))->numeric()->minValue(1000)->maxValue(99999999)->suffix('€')->required(),
+                TextInput::make('comision')->label(__('captacion.encargo.comision'))->helperText(__('captacion.encargo.mas_iva'))->live(onBlur: true)->numeric()->step(0.01)->suffix('%')->required()->minValue(0)->maxValue(100),
+                TextInput::make('meses')->label(__('captacion.encargo.meses'))->helperText(__('captacion.encargo.meses_ayuda'))->live(onBlur: true)->integer()->required()->minValue(0)->maxValue(Service::MONTHS),
+                TextInput::make('precio')->label(__('captacion.encargo.precio'))->live(onBlur: true)->numeric()->minValue(1000)->maxValue(99999999)->suffix('€')->required(),
             ]),
             TextInput::make('email')->label(__('captacion.campos.email'))->helperText(__('captacion.encargo.email_ayuda'))->visible($visible)->email()->maxLength(190),
         ];
@@ -406,7 +494,7 @@ trait OnOpportunity
         return $id === null ? null : Party::query()->where('team_id', self::team())->find($id);
     }
 
-    /** @return array<int, string> */
+    /** @return array<int, string> who has calls and meetings; an opportunity can be given to anybody of the team */
     private static function closers(): array
     {
         return Closer::query()->where('team_id', self::team())->where('activo', true)->with('user')->get()->mapWithKeys(fn (Closer $c): array => [$c->user_id => (string) $c->user?->name])->sort()->all();

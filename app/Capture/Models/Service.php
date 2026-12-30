@@ -10,12 +10,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * What the company offers the seller, written by the company from the panel. Only those in use are offered.
+ * What the company offers the seller, written by the company from the panel. Only those in use are offered. Its fee and its
+ * months are where the talk starts: with each owner anything can be agreed, down to nothing.
  *
  * @property string $nombre
- * @property ?float $comision per cent, to the seller
- * @property ?float $comision_max up to where it can be agreed; null when it is not negotiated
- * @property ?int $meses_min
+ * @property ?float $comision per cent, to the seller; the usual one
+ * @property ?float $comision_max up to where it usually goes
+ * @property ?int $meses_min the usual ones
  * @property ?int $meses_max
  * @property bool $exclusiva
  * @property string $prorroga one of PropertyTerms::SALE_RENEWALS
@@ -26,6 +27,9 @@ final class Service extends Model
     protected $table = 'clarto_captacion_services';
 
     protected $guarded = ['id'];
+
+    /** The longest mandate that can be agreed. */
+    public const MONTHS = 60;
 
     protected function casts(): array
     {
@@ -39,7 +43,7 @@ final class Service extends Model
     }
 
     /**
-     * What was agreed on the call, within the limits the company has set. Outside them nothing goes out to the owner.
+     * What was agreed on the call. Without months there is nothing to be exclusive for, nor to leave early.
      *
      * @param  array<string, mixed>  $data  servicio_id, comision, meses, precio and, if known, email
      * @return array{0: self, 1: array<string, mixed>} the service and its terms as they are kept
@@ -49,20 +53,13 @@ final class Service extends Model
     public static function agreed(int $teamId, array $data): array
     {
         $service = self::agreeable($teamId)->find($data['servicio_id'] ?? null);
-        $valid = Validator::make($data, ['comision' => ['required', 'numeric'], 'meses' => ['required', 'integer'], 'precio' => ['required', 'numeric', 'min:1000', 'max:99999999'], 'email' => ['nullable', 'email']]);
-        if ($service === null || $valid->fails() || ! $service->allows((float) $data['comision'], (int) $data['meses'])) {
+        $valid = Validator::make($data, ['comision' => ['required', 'numeric', 'between:0,100'], 'meses' => ['required', 'integer', 'between:0,'.self::MONTHS], 'precio' => ['required', 'numeric', 'min:1000', 'max:99999999'], 'email' => ['nullable', 'email']]);
+        if ($service === null || $valid->fails()) {
             throw new CaptureException('condiciones_fuera');
         }
+        $exclusive = $service->exclusiva && (int) $data['meses'] > 0;
 
         return [$service, ['servicio' => $service->nombre, 'alcance' => $service->alcance, 'comision' => (float) $data['comision'], 'meses' => (int) $data['meses'], 'precio' => (float) $data['precio'],
-            'exclusiva' => $service->exclusiva, 'prorroga' => $service->prorroga, 'penalizacion' => $service->exclusiva ? $service->penalizacion : null]];
-    }
-
-    /** Whether whoever closes may agree on that: the company sets the limits, not the call. */
-    public function allows(float $commission, int $months): bool
-    {
-        return $this->comision !== null && $this->meses_min !== null
-            && $commission >= $this->comision && $commission <= ($this->comision_max ?? $this->comision)
-            && $months >= $this->meses_min && $months <= ($this->meses_max ?? $this->meses_min);
+            'exclusiva' => $exclusive, 'prorroga' => $service->prorroga, 'penalizacion' => $exclusive ? $service->penalizacion : null]];
     }
 }

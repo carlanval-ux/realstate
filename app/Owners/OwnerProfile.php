@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Owners;
 
 use App\Acquisition\GhlHandoff;
+use DomainException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Liberu\RealEstate\Instructions\Models\Instruction;
 use Liberu\RealEstate\Parties\Models\Party;
 use Liberu\RealEstate\Properties\Models\Property;
@@ -59,10 +62,22 @@ final class OwnerProfile extends Model
     /** The two representatives' column prefixes. */
     public const REPRESENTATIVES = ['representative', 'representative2'];
 
+    /** How a natural person holds the home. */
+    public const HOLDER_TYPES = ['propietario', 'usufructuario'];
+
+    /** What is kept of each of the other holders (co_owners); `key` tells one row from another when the file is edited. */
+    private const CO_OWNER = ['key', 'name', 'tax_id', 'email', 'phone', 'type', 'share'];
+
+    /** What was said by, or is only about, the person of the file: it does not pass to whoever takes their place. */
+    private const PERSONAL = ['tax_id_type', 'birth_date', 'nationality', 'privacy_consent_at', 'privacy_consent_version', 'consent_source',
+        'marketing_consent_at', 'marketing_consent_version', 'marketing_consent_channel'];
+
     protected function casts(): array
     {
         return [
             'iban' => 'encrypted',
+            'co_owners' => 'encrypted:array',
+            'ownership_pct' => 'float',
             'tags' => 'array',
             'postal_same_as_fiscal' => 'boolean',
             'birth_date' => 'date',
@@ -106,6 +121,12 @@ final class OwnerProfile extends Model
                     $profile->{$field} = strtoupper(trim((string) $profile->{$field}));
                 }
             }
+            if ($profile->person_type === 'juridica') {   // a company has representatives, not co-owners
+                $profile->forceFill(['holder_type' => null, 'ownership_pct' => null, 'co_owners' => null]);
+            } elseif ($profile->isDirty('co_owners')) {
+                $rows = self::cleanCoOwners((array) $profile->co_owners, (array) $profile->getOriginal('co_owners'));
+                $profile->co_owners = $rows === [] ? null : $rows;
+            }
         });
         // History: which fields changed (never their values: some are sensitive).
         static::saved(function (self $profile): void {
@@ -147,6 +168,100 @@ final class OwnerProfile extends Model
     public function displayIban(): ?string
     {
         return self::canSeeSensitive() ? SpanishIds::formatIban($this->iban) : SpanishIds::maskIban($this->iban);
+    }
+
+    /**
+     * The rows as they are kept. One that comes without its `tax_id` (the form of whoever may not see it) keeps the stored one.
+     *
+     * @param  array<int|string, array<string, mixed>>  $rows
+     * @param  array<int, array<string, mixed>>  $stored
+     * @return list<array{key: string, name: string, tax_id: ?string, email: ?string, phone: ?string, type: string, share: ?float}>
+     */
+    public static function cleanCoOwners(array $rows, array $stored = []): array
+    {
+        $stored = array_column($stored, null, 'key');
+        $out = [];
+        foreach ($rows as $row) {
+            $row = array_intersect_key((array) $row, array_flip(self::CO_OWNER));
+            $row += array_intersect_key($stored[$row['key'] ?? ''] ?? [], ['tax_id' => 1]);
+            $text = fn (string $field): ?string => filled($row[$field] ?? null) ? trim((string) $row[$field]) : null;
+            if ($text('name') === null) {
+                continue;
+            }
+            $out[] = ['key' => $text('key') ?? (string) Str::uuid(), 'name' => $text('name'), 'tax_id' => SpanishIds::normalize($text('tax_id')) ?: null,
+                'email' => $text('email') === null ? null : mb_strtolower($text('email')), 'phone' => $text('phone'),
+                'type' => in_array($row['type'] ?? null, self::HOLDER_TYPES, true) ? $row['type'] : self::HOLDER_TYPES[0],
+                'share' => $text('share') === null ? null : round((float) $row['share'], 2)];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The other holders, by the role they sign with: «propietario_2», «propietario_3»… The person of the file is the
+     * principal one and signs as «propietario».
+     *
+     * @return array<string, array{key: string, name: string, tax_id: ?string, email: ?string, phone: ?string, type: string, share: ?float}>
+     */
+    public function coOwners(): array
+    {
+        $out = [];
+        foreach ($this->person_type === 'juridica' ? [] : array_values((array) $this->co_owners) as $i => $row) {
+            $out['propietario_'.($i + 2)] = $row;
+        }
+
+        return $out;
+    }
+
+    /** «usufructuario/a del 50 %», for a document. */
+    public static function holding(?string $type, ?float $share, string $locale = 'es'): string
+    {
+        $type = trans('propietarios.titulares.en_contrato.'.($type ?: self::HOLDER_TYPES[0]), [], $locale);
+
+        return $share === null ? $type : trans('propietarios.titulares.en_contrato.del', ['tipo' => $type, 'pct' => self::percent($share)], $locale);
+    }
+
+    /** «33,33» */
+    public static function percent(float $share): string
+    {
+        return rtrim(rtrim(number_format($share, 2, ',', ''), '0'), ',');
+    }
+
+    /**
+     * Another holder becomes the principal one, and the person of the file goes to their row. What is of the file and not
+     * of the person (homes, mandates, addresses, account) stays; a consent is not inherited.
+     *
+     * @param  array{first_name: string, last_name: string, second_last_name?: ?string}  $name  a row has it whole; the file, in parts
+     *
+     * @throws DomainException  with the reason, to be shown
+     */
+    public function makePrincipal(string $key, array $name): void
+    {
+        DB::transaction(function () use ($key, $name): void {
+            $party = $this->party;
+            $rows = array_values((array) $this->co_owners);
+            $at = array_search($key, array_column($rows, 'key'), true);
+            if ($at === false || $party === null) {
+                throw new DomainException(__('propietarios.titulares.ya_no_esta'));
+            }
+            $new = $rows[$at];
+            if ($new['tax_id'] !== null && ($taken = self::query()->where('team_id', $this->team_id)->where('tax_id', $new['tax_id'])->whereKeyNot($this->getKey())->first()) !== null) {
+                throw new DomainException(__('propietarios.validation.tax_id_taken', ['name' => $taken->party?->name ?? '#'.$taken->party_id]));
+            }
+            $whole = fn (array $parts): string => trim(implode(' ', array_filter(array_map(fn (?string $part): string => trim((string) $part), $parts))));
+            $before = $whole([$this->first_name, $this->last_name, $this->second_last_name]) ?: (string) $party->name;
+            $rows[$at] = ['key' => (string) Str::uuid(), 'name' => $before, 'tax_id' => $this->tax_id, 'email' => $party->email, 'phone' => $party->phone,
+                'type' => $this->holder_type, 'share' => $this->ownership_pct];
+            $now = $whole([$name['first_name'], $name['last_name'], $name['second_last_name'] ?? null]);
+            $this->forceFill([
+                ...array_fill_keys(self::PERSONAL, null),
+                'first_name' => $name['first_name'], 'last_name' => $name['last_name'], 'second_last_name' => $name['second_last_name'] ?? null,
+                'tax_id' => $new['tax_id'], 'holder_type' => $new['type'], 'ownership_pct' => $new['share'], 'co_owners' => $rows,
+                'consent_evidence' => filled($this->consent_evidence) ? $this->consent_evidence."\n\n".__('propietarios.titulares.prueba', ['date' => now('Europe/Madrid')->format('d/m/Y H:i'), 'antes' => $before, 'ahora' => $now], 'es') : null,
+            ])->save();
+            $party->fill(['name' => $now, 'email' => $new['email'], 'phone' => $new['phone']])->save();
+            self::log($party, 'principal_changed');
+        });
     }
 
     /** «Calle Mayor 1, 46500 Sagunto, Valencia/València» (+ country when not ES) of the fiscal or postal address, or null. */

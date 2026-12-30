@@ -12,6 +12,7 @@ use App\Capture\Models\Campaign;
 use App\Capture\Models\Event;
 use App\Capture\Models\Opportunity;
 use App\Capture\Profiles;
+use App\Owners\Responsible;
 use App\Valuations\Municipalities;
 use BackedEnum;
 use Closure;
@@ -182,7 +183,7 @@ final class FunnelPage extends Page implements HasTable
             ->filters([
                 SelectFilter::make('estado')->label(__('captacion.campos.estado'))->multiple()->options($states),
                 SelectFilter::make('perfil')->label(__('captacion.campos.perfil'))->multiple()->options(Profiles::names()),
-                SelectFilter::make('responsable_id')->label(__('captacion.campos.responsable'))->options(fn (): array => self::closers()),
+                SelectFilter::make('responsable_id')->label(__('captacion.campos.responsable'))->options(fn (): array => Responsible::options(self::team())),
                 TernaryFilter::make('revision')->label(__('captacion.embudo.por_revisar')),
                 TernaryFilter::make('permiso')->label(__('captacion.embudo.con_permiso'))->queries(true: fn (Builder $q) => $q->whereNotNull('permiso_en'), false: fn (Builder $q) => $q->whereNull('permiso_en')),
                 SelectFilter::make('ine')->label(__('captacion.campos.municipio'))->multiple()->searchable()
@@ -198,9 +199,9 @@ final class FunnelPage extends Page implements HasTable
             ->recordActions([Action::make('abrir')->label(__('captacion.abrir'))->icon('heroicon-m-arrow-right')->url(fn (Opportunity $record): string => OpportunityPage::getUrl(['oportunidad' => $record->getKey()]))])
             ->toolbarActions([
                 BulkAction::make('asignarVarias')->label(__('captacion.acciones.asignar'))->modalSubmitActionLabel(__('captacion.guardar'))->icon('heroicon-m-user-plus')->visible(fn (): bool => self::may(CaptureAccess::OPERATE))
-                    ->schema([Select::make('user_id')->label(__('captacion.campos.responsable'))->required()->options(fn (): array => self::closers())])
+                    ->schema([Select::make('user_id')->label(__('captacion.campos.responsable'))->required()->searchable()->options(fn (): array => Responsible::options(self::team()))->helperText(__('captacion.acciones.asignar_ayuda'))])
                     ->action(function (Collection $records, array $data): void {
-                        abort_unless(isset(self::closers()[(int) $data['user_id']]), 422);
+                        abort_unless(isset(Responsible::options(self::team())[(int) $data['user_id']]), 422);
                         self::attempt(fn () => $records->each(fn (Opportunity $on) => Closers::assign($on, (int) $data['user_id'])), __('captacion.acciones.asignada'));
                     })->deselectRecordsAfterCompletion(),
                 BulkAction::make('descartarVarias')->label(__('captacion.acciones.descartar'))->modalSubmitActionLabel(__('captacion.acciones.descartar'))->icon('heroicon-m-archive-box-x-mark')->color('gray')->visible(fn (): bool => self::may(CaptureAccess::OPERATE))

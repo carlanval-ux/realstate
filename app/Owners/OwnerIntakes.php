@@ -136,6 +136,7 @@ final class OwnerIntakes
             'cadastral_reference' => $terms?->cadastral_reference, 'expenses_included' => $terms?->expenses_included,
             'iban_holder' => $profile?->iban_holder ?: ($name !== '' ? $name : null),
             'iban_masked' => SpanishIds::maskIban($profile?->iban),
+            'co_owners' => array_values($profile?->coOwners() ?? []),
         ], fn ($v): bool => filled($v)) + array_filter(Mandates::known($intake), fn ($v): bool => filled($v));
     }
 
@@ -263,14 +264,33 @@ final class OwnerIntakes
             'iban_holder' => $sale ? ['exclude'] : ['nullable', 'string', 'max:200'],   // blank: the owner
             // A sale mandate agreed at a distance: every owner signs it.
             ...! $capture || $company ? ['co_owners' => ['exclude']] : [
-                'co_owners' => ['array', 'max:3'],
+                'co_owners' => ['array', 'max:'.self::coOwnerRows($intake)],
                 'co_owners.*.name' => ['required', 'string', 'max:200'],
-                'co_owners.*.tax_id' => ['required', 'string', 'max:20', $check(fn ($v): bool => SpanishIds::isValidId(SpanishIds::taxIdType((string) $v) ?? 'passport', $v), 'propietarios.formulario.documento_invalido')],
+                'co_owners.*.tax_id' => ['required', 'string', 'max:20', $check([SpanishIds::class, 'isValidPersonId'], 'propietarios.formulario.documento_invalido')],
                 'co_owners.*.email' => ['required', 'string', 'max:255', $check([SpanishIds::class, 'isValidEmail'], 'propietarios.validation.email')],
                 'co_owners.*.phone' => ['required', 'string', 'max:30', $check([SpanishIds::class, 'isValidPhone'], 'propietarios.validation.phone')],
             ],
             'privacy' => ['accepted'],
         ];
+    }
+
+    /** How many more owners the form has room for: three, or those already on the file. */
+    public static function coOwnerRows(OwnerIntake $intake): int
+    {
+        return max(3, count(OwnerProfile::query()->where('party_id', $intake->party_id)->first()?->coOwners() ?? []));
+    }
+
+    /**
+     * What the owner has said of the others, on what the file knew of each one (kind of holder and share), told by their document.
+     *
+     * @param  list<array<string, ?string>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function mergeCoOwners(OwnerProfile $profile, array $rows): array
+    {
+        $known = array_column($profile->coOwners(), null, 'tax_id');
+
+        return array_map(fn (array $row): array => \Illuminate\Support\Arr::only($row, ['name', 'tax_id', 'email', 'phone']) + ($known[SpanishIds::normalize($row['tax_id'] ?? null)] ?? []), $rows);
     }
 
     /**
@@ -398,6 +418,9 @@ final class OwnerIntakes
             }
         } else {
             $profile->fill(['first_name' => $t($data['first_name']), 'last_name' => $t($data['last_name']), 'second_last_name' => $t($data['second_last_name'] ?? null)]);
+            if (isset($data['co_owners'])) {   // only the form of a mandate agreed on a call asks for them
+                $profile->co_owners = self::mergeCoOwners($profile, $data['co_owners']);
+            }
         }
         if (filled($data['iban'] ?? null)) {
             $profile->fill(['iban' => $data['iban'], 'iban_holder' => $t($data['iban_holder'] ?? null) ?? $fullName]);
@@ -554,7 +577,7 @@ final class OwnerIntakes
     /**
      * An owner's document out for signature, filled in from their file, with its courtesy translation.
      *
-     * @param  array{values?: array<string, string>, signers?: array<string, array{name: string, email: ?string, phone: ?string}>}  $more  what is in no file: the other owners, by role
+     * @param  array<string, ?string>  $more  values that are in no file
      * @return array{0: SignatureRequest, 1: ?string}
      *
      * @throws SigningFailed
@@ -567,17 +590,14 @@ final class OwnerIntakes
         $ctx = Signing::context($party, $property, $instruction);
         $instruction ??= $ctx['_models']['instruction'];
         $signers = collect(Signing::defaultSigners($template, $ctx, null))->keyBy('role');
-        foreach ($more['signers'] ?? [] as $role => $signer) {
-            $signers[$role] = ['role' => $role, 'require_phone_2fa' => false] + $signer;
-        }
-        // The owner signs at a distance: the signing code goes to the mobile they gave (SMS).
-        $owners = [...collect((array) $template->roles)->whereIn('from', ['owner', 'owner_2'])->pluck('key')->all(), ...array_keys($more['signers'] ?? [])];
+        // The owners sign at a distance: the signing code goes to the mobile they gave (SMS).
+        $owners = OwnerDocuments::ownerRoles($template);
         $signers = collect((array) $template->roles)->pluck('key')->filter(fn (string $role): bool => isset($signers[$role]))
             ->map(fn (string $role): array => in_array($role, $owners, true) && filled($signers[$role]['phone']) ? ['require_phone_2fa' => true] + $signers[$role] : $signers[$role])->values()->all();
         $request = Signing::make()->send([
             'template_id' => $template->getKey(), 'title' => $template->name.' · '.$property?->reference(),
             'party_id' => $party->getKey(), 'property_id' => $property?->getKey(), 'instruction_id' => $instruction?->getKey(),
-            'values' => ($more['values'] ?? []) + Signing::prefill($template, $ctx)['values'], 'signers' => $signers, 'expires_at' => $expires,
+            'values' => $more + Signing::prefill($template, $ctx)['values'], 'signers' => $signers, 'expires_at' => $expires,
         ], $userId);
 
         return [$request, OwnerDocuments::courtesyTranslation(OwnerDocuments::locale($party), $userId, $template, $request, $party, $property, $instruction)];
@@ -605,6 +625,12 @@ final class OwnerIntakes
 
     /** Keys (prefixes) of the owner mandates in «Formularios»: rental (natural person and company) and sale. */
     public const SALE_TEMPLATE_KEY = 'encargo-venta';
+
+    /** Whether that form is an owner's mandate, of rental or sale. */
+    public static function isMandate(string $key): bool
+    {
+        return str_starts_with($key, self::SALE_TEMPLATE_KEY) || str_starts_with($key, self::TEMPLATE_KEY);
+    }
 
     /**
      * A client has just signed an owner mandate (Signing::afterSigned, run once when the request becomes «completada»):

@@ -115,7 +115,7 @@ final class PropertyDetailsTab
             Fieldset::make(__('propietarios.sale_settings'))->columns(3)->columnSpanFull()->visible($sale)->schema([
                 Select::make('sale_mandate')->label(__('propietarios.fields.sale_mandate'))->live()
                     ->options(array_combine(PropertyTerms::SALE_MANDATES, array_map(fn (string $m): string => __('propietarios.sale_mandates.'.$m), PropertyTerms::SALE_MANDATES))),
-                TextInput::make('sale_months')->label(__('propietarios.fields.sale_months'))->integer()->minValue(1)->maxValue(60)->suffix(__('propietarios.months')),
+                TextInput::make('sale_months')->label(__('propietarios.fields.sale_months'))->helperText(__('propietarios.sale_months_help'))->integer()->minValue(0)->maxValue(60)->suffix(__('propietarios.months')),
                 Select::make('sale_renewal')->label(__('propietarios.fields.sale_renewal'))
                     ->options(array_combine(PropertyTerms::SALE_RENEWALS, array_map(fn (string $r): string => __('propietarios.sale_renewals.'.$r), PropertyTerms::SALE_RENEWALS))),
                 TextInput::make('sale_price')->label(__('propietarios.fields.sale_price'))->numeric()->minValue(0)->maxValue(9999999999)->suffix('€')->live(onBlur: true),

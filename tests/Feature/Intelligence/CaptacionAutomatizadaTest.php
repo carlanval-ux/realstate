@@ -7,6 +7,7 @@ use App\Capture\CaptureAccess;
 use App\Capture\CaptureException;
 use App\Capture\Clock;
 use App\Capture\Closers;
+use App\Capture\Drafts;
 use App\Capture\Engine;
 use App\Capture\Funnel;
 use App\Capture\Ghl;
@@ -79,6 +80,7 @@ use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Parties\Models\Party;
 use Livewire\Livewire;
 use Tests\Feature\Intelligence\Ai\SimulatedCompleter;
+use Tests\Support\TransferDocx;
 
 const CAPTURE_SCREENS = [SummaryPage::class, FunnelPage::class, StatsPage::class, CampaignsPage::class, TextsPage::class, ProfilesPage::class, AreasPage::class, TeamPage::class, AgentPage::class, IntegrationsPage::class, SettingsPage::class];
 
@@ -802,12 +804,12 @@ const CAPTURE_OWNER = ['person_type' => 'fisica', 'tax_id_type' => 'nif', 'tax_i
 function captureMandate(array $without = []): FormTemplate
 {
     $role = fn (string $key, string $from, bool $optional = false): array => ['key' => $key, 'label' => $key, 'docuseal_role' => mb_strtoupper($key), 'from' => $from, 'optional' => $optional];
-    $keys = array_diff(['propietario_nombre', 'propietario_documento', 'inmueble_tipo', 'venta_modalidad', 'inmueble_direccion', 'precio_venta', 'venta_comision_pct', 'venta_comision_total', 'venta_duracion_meses', 'venta_penalizacion_pct'], $without);
+    $keys = array_diff(['propietario_nombre', 'propietario_documento', 'inmueble_tipo', 'venta_modalidad', 'inmueble_direccion', 'precio_venta', 'venta_comision_pct', 'venta_comision_total', 'venta_duracion_meses', 'venta_penalizacion_pct', 'venta_sin_plazo'], $without);
     $template = new FormTemplate();
     $template->forceFill(['key' => OwnerIntakes::SALE_TEMPLATE_KEY, 'version' => 1 + (int) FormTemplate::query()->max('version'), 'name' => 'Encargo ficticio', 'status' => 'activo', 'signature_level' => 'simple', 'source' => 'panel', 'fictitious' => true,
         'body' => 'DOCUMENTO FICTICIO de {{propietario_nombre}} ({{propietario_documento}}) por {{precio_venta}} €. {{Firma;type=signature;role=PROPIETARIO}} {{#propietario_2_nombre}}{{Firma 2;type=signature;role=PROPIETARIO_2}}{{/propietario_2_nombre}} {{Firma CLARTO;type=signature;role=CLARTO}}',
         'roles' => [$role('propietario', 'owner'), $role('propietario_2', 'other', true), $role('clarto', 'staff')],
-        'fields' => array_values(array_map(fn (string $key): array => ['key' => $key, 'label' => $key, 'source' => '', 'required' => $key !== 'venta_penalizacion_pct', 'role' => 'propietario'], $keys)),
+        'fields' => array_values(array_map(fn (string $key): array => ['key' => $key, 'label' => $key, 'source' => '', 'required' => ! in_array($key, ['venta_penalizacion_pct', 'venta_sin_plazo'], true), 'role' => 'propietario'], $keys)),
     ])->save();
 
     return $template;
@@ -1030,9 +1032,9 @@ it('takes a home from «they accept» to its signed mandate by its own ids, with
     Closers::assign($on);
     Funnel::move($on, 'conversacion', 'Ha llamado');
 
-    // Only within what the company has set, and only from here.
+    // Anything can be agreed that makes sense, and only from here.
     $terms = ['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000, 'email' => 'persona.ficticia@example.com'];
-    foreach ([['comision' => 0.5], ['comision' => 2], ['meses' => 12], ['precio' => 0], ['servicio_id' => 999]] as $other) {
+    foreach ([['comision' => -1], ['comision' => 101], ['meses' => -1], ['meses' => 61], ['meses' => 1.5], ['precio' => 0], ['servicio_id' => 999]] as $other) {
         expect(captureReason(fn () => Mandates::prepare($on, [...$terms, ...$other], $this->sales->id)))->toBe('condiciones_fuera');
     }
     $this->actingAs($this->sales);
@@ -1068,6 +1070,64 @@ it('takes a home from «they accept» to its signed mandate by its own ids, with
     Engine::tick();
     expect(array_count_values(captureSent())['Gracias, Persona.'])->toBe(1)->and($on->messages()->where('etapa', 'firmado')->where('canal', 'email')->sole()->estado)->toBe('enviado')
         ->and($this->sales->notifications()->where('data->title', __('captacion.avisos.firmado'))->count())->toBe(1);
+});
+
+it('lets the months and the fee be agreed with each owner, down to nothing', function (int $months, float $fee) {
+    Storage::fake(config('firma.disk'));
+    fakeCapture();
+    captureMandate();
+    $service = captureService($this->team->id);
+    ($this->real)();
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    Closers::assign($on);
+    Funnel::move($on, 'conversacion', 'Ha llamado');
+    $this->actingAs($this->sales);
+    Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id])->mountAction('encargo')->assertActionDataSet(['comision' => 1.0, 'meses' => 6])
+        ->setActionData(['servicio_id' => $service->id, 'comision' => $fee, 'meses' => $months, 'precio' => 95000, 'email' => 'persona.ficticia@example.com'])->callMountedAction()->assertHasNoActionErrors();
+    expect(OwnerIntakes::submit(OwnerIntake::query()->findOrFail($on->refresh()->intake_id), CAPTURE_OWNER)['ok'])->toBeTrue();
+    $open = $months === 0;
+    $on->refresh();
+    expect($on->encargo_estado)->toBe('pendiente_firma')->and($on->encargo)->toMatchArray(['comision' => $fee, 'meses' => $months, 'exclusiva' => ! $open, 'penalizacion' => $open ? null : 1])
+        ->and($on->firma->values)->toMatchArray(['venta_duracion_meses' => (string) $months, 'venta_comision_pct' => (string) $fee, 'venta_penalizacion_pct' => $open ? null : '1', 'venta_sin_plazo' => $open ? '1' : null]);
+    $sale = PropertyTerms::query()->where('property_id', $on->property_id)->sole()->saleTerms();
+    expect(filled($sale['venta_exclusiva']))->toBe(! $open)->and(filled($sale['venta_sin_exclusiva']))->toBe($open)->and(filled($sale['venta_prorroga_escrita']))->toBe(! $open)
+        ->and([filled($sale['venta_con_plazo']), filled($sale['venta_varios_meses'])])->toBe([! $open, $months > 1]);
+    // What was agreed is what comes up the next time, also when it is nothing.
+    Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id])->assertSee($open ? 'Sin plazo mínimo ni exclusiva' : (string) $months)->mountAction('encargo')->assertActionDataSet(['comision' => $fee, 'meses' => $months]);
+})->with([[3, 1.0], [1, 2.0], [0, 0.0]]);
+
+it('does not send a mandate without a term on a document that does not say so', function () {
+    Storage::fake(config('firma.disk'));
+    fakeCapture();
+    captureMandate(without: ['venta_sin_plazo']);
+    $service = captureService($this->team->id);
+    ($this->real)();
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    Closers::assign($on);
+    Funnel::move($on, 'conversacion', 'Ha llamado');
+    Mandates::prepare($on, ['servicio_id' => $service->id, 'comision' => 1, 'meses' => 0, 'precio' => 95000], $this->sales->id);
+    expect(OwnerIntakes::submit(OwnerIntake::query()->findOrFail($on->intake_id), CAPTURE_OWNER)['ok'])->toBeTrue()->and($on->refresh()->encargo_estado)->toBe('preparado')->and(SignatureRequest::query()->count())->toBe(0);
+});
+
+it('gives an opportunity to anybody of the team, also without a calendar, and to nobody from outside', function () {
+    fakeCapture();
+    ($this->real)();
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    Closers::assign($on);
+    $colleague = captureUser($this->team, 'admin');   // not in «Equipo comercial»
+    $page = fn () => Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id]);
+    $page()->callAction('asignar', ['user_id' => $colleague->id])->assertHasNoActionErrors();
+    expect($on->refresh()->responsable_id)->toBe($colleague->id);
+    Closers::share(Settings::forTeam($this->team->id));
+    expect($on->refresh()->responsable_id)->toBe($colleague->id);   // it stays theirs
+    $page()->callAction('asignar', ['user_id' => User::factory()->create()->id])->assertHasActionErrors(['user_id']);
+    // Calls and meetings stay with whoever has a calendar.
+    $page()->mountAction('cita')->assertActionDataSet(['user_id' => $this->sales->id]);
+    Livewire::test(FunnelPage::class)->selectTableRecords([$on->id])->callAction(TestAction::make('asignarVarias')->table()->bulk(), ['user_id' => $this->sales->id]);
+    expect($on->refresh()->responsable_id)->toBe($this->sales->id);
 });
 
 it('does not send a mandate that does not say what was agreed, nor without all its owners, and takes it up again', function () {
@@ -1747,7 +1807,7 @@ it('sends the proposal with the terms chosen and follows it up by itself, said h
     $terms = ['servicio_id' => $service->id, 'comision' => 4, 'meses' => 5, 'precio' => 95000];
     if ($where === 'liberu') {
         $this->actingAs($this->sales);
-        Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id])->callAction('resultado', ['resultado' => 'propuesta', ...$terms, 'comision' => 6])->assertHasActionErrors(['comision']);
+        Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id])->callAction('resultado', ['resultado' => 'propuesta', ...$terms, 'comision' => 101])->assertHasActionErrors(['comision']);
         expect(Appointment::query()->sole()->resultado)->toBeNull();
         Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id])->callAction('resultado', ['resultado' => 'propuesta', ...$terms, 'email' => 'persona.ficticia@example.com'])->assertHasNoActionErrors();
     } else {
@@ -1782,6 +1842,60 @@ it('sends the proposal with the terms chosen and follows it up by itself, said h
     $this->get($link)->assertNotFound();
 })->with(['liberu', 'ghl']);
 
+it('shows the contract in the window and sends it as a draft by WhatsApp and e-mail, with nothing to sign', function () {
+    Storage::fake(config('firma.disk'));
+    $word = tempnam(sys_get_temp_dir(), 'soffice-');   // instead of LibreOffice: what matters here is what goes in and out
+    file_put_contents($word, "#!/bin/sh\nwhile [ \$# -gt 1 ]; do [ \"\$1\" = --outdir ] && out=\"\$2\"; shift; done\nprintf '%%PDF-ficticio' > \"\$out/documento.pdf\"\n");
+    chmod($word, 0755);
+    config(['clarto.documentacion.soffice' => $word]);
+    fakeCapture();
+    ($this->real)();
+    captureService($this->team->id, ['alcance' => 'Trabajo de prueba.']);
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    $on->lead->forceFill(['precio' => 95000, 'cp' => '46500'])->save();
+    Closers::assign($on);
+    Funnel::move($on, 'conversacion', 'Ha llamado');
+    $page = fn () => Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id]);
+    $page()->assertActionHidden('borrador');   // there is no contract to send yet
+    $template = captureMandate();
+    Storage::disk(config('firma.disk'))->put('firma/plantillas/encargo.docx', TransferDocx::make(['ENCARGO FICTICIO de {{propietario_nombre}} {{propietario_apellido1}}, con documento {{propietario_documento}}', 'Precio: {{precio_venta}} €. Servicio: {{venta_modalidad}}', '{{Firma;type=signature;role=PROPIETARIO}}']));
+    $template->forceFill(['source' => 'docx', 'pdf_path' => 'firma/plantillas/encargo.docx', 'fields' => [...$template->fields, ['key' => 'propietario_apellido1', 'label' => 'Apellido', 'source' => '', 'required' => true, 'role' => 'propietario']]])->save();
+
+    // What it says is in the window, with the terms as they are changed.
+    $page()->mountAction('borrador')->assertMountedActionModalSee(['ENCARGO FICTICIO de Persona Ficticia, con documento __________', 'Precio: 95.000'])->assertMountedActionModalDontSee('type=signature')
+        ->setActionData(['precio' => 90000, 'nombre' => 'Persona Cambiada'])->assertMountedActionModalSee(['Precio: 90.000', 'de Persona Cambiada,'])
+        ->setActionData(['nombre' => 'Persona'])->assertMountedActionModalSee('de Persona __________,');
+    $page()->callAction('borrador', ['canales' => ['email'], 'email' => null])->assertHasActionErrors(['email']);
+    $page()->callAction('borrador', ['canales' => ['whatsapp'], 'cuerpo' => 'Sin enlace'])->assertHasActionErrors(['cuerpo']);
+    expect($on->refresh()->borrador)->toBeNull()->and(captureSent())->toBe([]);
+
+    $before = $on->only(['estado', 'encargo_estado', 'signature_request_id']);
+    $page()->callAction('borrador', ['email' => 'persona.ficticia@example.com'])->assertHasNoActionErrors();
+    $on->refresh();
+    $sent = captureSent();
+    expect($sent)->toHaveCount(1)->and($sent[0])->toStartWith('Hola, Persona.')->toContain('/borrador/'.$on->id.'/')
+        ->and($on->messages()->where('etapa', 'borrador')->pluck('estado', 'canal')->all())->toBe(['whatsapp' => 'enviado', 'email' => 'enviado'])
+        ->and($on->email())->toBe('persona.ficticia@example.com')->and($on->only(['estado', 'encargo_estado', 'signature_request_id']))->toBe($before)
+        ->and(SignatureRequest::query()->count())->toBe(0)->and($template->refresh()->used_at)->toBeNull()
+        ->and(DB::table('clarto_captacion_opportunities')->where('id', $on->id)->value('borrador'))->not->toContain('95000');
+    $page()->assertSee('Borrador del contrato')->assertSee(Drafts::status($on));
+
+    // Its link opens without a session, always the last one; and it goes away with their data.
+    preg_match('#https?://\S+#', $sent[0], $link);
+    $path = $on->borrador['path'];
+    $page()->callAction('borrador', ['canales' => ['whatsapp']])->assertHasNoActionErrors();
+    expect($on->refresh()->borrador['path'])->toBe($path);
+    auth()->logout();
+    config(['app.staff_only' => true]);
+    expect($this->get($link[0])->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent())->toStartWith('%PDF');
+    $this->get(str_replace('signature=', 'signature=0', $link[0]))->assertNotFound();
+    Funnel::move($on, 'baja', 'Prueba');
+    $this->get($link[0])->assertNotFound();
+    expect(Storage::disk(config('firma.disk'))->exists($path))->toBeFalse()->and($on->refresh()->borrador)->toBeNull()->and(Drafts::ready($on))->toBeFalse();
+    unlink($word);
+});
+
 it('does not follow up a proposal that has not gone out, and tells whoever has it', function () {
     $ghl = fakeGhl();
     ($this->real)(CAPTURE_GHL);
@@ -1796,8 +1910,8 @@ it('does not follow up a proposal that has not gone out, and tells whoever has i
     Engine::tick();
     $told = fn (): int => $this->sales->notifications()->where('data->title', __('captacion.avisos.propuesta_fallida'))->count();
 
-    // Terms out of what the company has set, written there: what came of the call counts, and nothing goes out.
-    array_push($ghl->opportunities[$on->refresh()->ghl_opportunity_id]['customFields'], ['id' => 'opLlamada', 'value' => __('captacion.resultados.propuesta')], ['id' => 'opModalidad', 'value' => 'Servicio ficticio'], ['id' => 'opComision', 'value' => '0.5']);
+    // Terms that cannot be, written there: what came of the call counts, and nothing goes out.
+    array_push($ghl->opportunities[$on->refresh()->ghl_opportunity_id]['customFields'], ['id' => 'opLlamada', 'value' => __('captacion.resultados.propuesta')], ['id' => 'opModalidad', 'value' => 'Servicio ficticio'], ['id' => 'opComision', 'value' => '150']);
     Engine::tick();
     expect($on->refresh()->only(['estado', 'propuesta']))->toBe(['estado' => 'negociacion', 'propuesta' => null])->and($told())->toBe(1)->and($on->messages()->where('etapa', 'propuesta_envio')->count())->toBe(0);
 

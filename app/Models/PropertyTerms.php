@@ -29,7 +29,7 @@ final class PropertyTerms extends Model
     public const SALE_RENEWALS = ['automatica', 'escrita'];
 
     /** The sale keys of a signing document (inmueble.* and contrato.*), see saleTerms(). */
-    public const SALE_KEYS = ['venta_exclusiva', 'venta_sin_exclusiva', 'venta_duracion_meses', 'venta_prorroga_automatica', 'venta_prorroga_escrita',
+    public const SALE_KEYS = ['venta_exclusiva', 'venta_sin_exclusiva', 'venta_duracion_meses', 'venta_con_plazo', 'venta_varios_meses', 'venta_sin_plazo', 'venta_prorroga_automatica', 'venta_prorroga_escrita',
         'venta_comision_pct', 'precio_venta', 'venta_comision_importe', 'venta_comision_total', 'venta_penalizacion_pct'];
 
     /** VAT on the fees: a private seller is told the whole amount. */
@@ -147,25 +147,33 @@ final class PropertyTerms extends Model
     /**
      * The sale keys of a signing document, like rentTerms(): one key per option, so the Word template's
      * {{#venta_exclusiva}}…{{/venta_exclusiva}} or {{#venta_prorroga_escrita}}…{{/venta_prorroga_escrita}} blocks show just
-     * the clause that applies. Amounts as decimals (the signing formats them: 185.000, 4, 7.400).
+     * the clause that applies. Amounts as decimals (the signing formats them: 185.000, 4, 7.400). With no months agreed (0)
+     * it has no term: nothing to renew, to be exclusive for nor to leave early.
      *
      * @return array<string, ?string>
      */
     public function saleTerms(): array
     {
         $option = fn (string $value, ?string $chosen, string $group): ?string => $chosen === $value ? __('propietarios.'.$group.'.'.$value) : null;
+        $open = $this->sale_months === 0;
+        $mandate = $open ? 'sin_exclusiva' : $this->sale_mandate;
+        $renewal = $open ? null : $this->sale_renewal;
+        $when = fn (bool $so): ?string => $so ? '1' : null;
 
         return [
-            'venta_exclusiva' => $option('exclusiva', $this->sale_mandate, 'sale_mandates'),
-            'venta_sin_exclusiva' => $option('sin_exclusiva', $this->sale_mandate, 'sale_mandates'),
+            'venta_exclusiva' => $option('exclusiva', $mandate, 'sale_mandates'),
+            'venta_sin_exclusiva' => $option('sin_exclusiva', $mandate, 'sale_mandates'),
             'venta_duracion_meses' => $this->sale_months !== null ? (string) $this->sale_months : null,
-            'venta_prorroga_automatica' => $option('automatica', $this->sale_renewal, 'sale_renewals'),
-            'venta_prorroga_escrita' => $option('escrita', $this->sale_renewal, 'sale_renewals'),
+            'venta_con_plazo' => $when((int) $this->sale_months > 0),
+            'venta_varios_meses' => $when((int) $this->sale_months > 1),
+            'venta_sin_plazo' => $when($open),
+            'venta_prorroga_automatica' => $option('automatica', $renewal, 'sale_renewals'),
+            'venta_prorroga_escrita' => $option('escrita', $renewal, 'sale_renewals'),
             'venta_comision_pct' => $this->sale_commission_pct,
             'precio_venta' => $this->sale_price,
             'venta_comision_importe' => $this->saleCommission(),
             'venta_comision_total' => ($fee = $this->saleCommission()) === null ? null : number_format((float) $fee * (100 + self::VAT) / 100, 2, '.', ''),
-            'venta_penalizacion_pct' => $this->sale_mandate === 'exclusiva' ? $this->sale_penalty_pct : null,
+            'venta_penalizacion_pct' => $mandate === 'exclusiva' ? $this->sale_penalty_pct : null,
         ];
     }
 

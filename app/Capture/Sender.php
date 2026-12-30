@@ -48,6 +48,9 @@ final class Sender
     /** They have just written or booked: they are answered at once. */
     private const AT_ONCE = ['cita', 'entrante'];
 
+    /** What a person sends there and then, with the words it has. */
+    private const BY_HAND = ['manual', Drafts::STAGE];
+
     /** @var array<string, list<string>> where each one still makes sense; those of a sequence go by it (states()) */
     private const STATES = [
         'inicial' => ['autorizado'], 'seguimiento' => ['contactado'], 'entrante' => ['contactado', 'conversacion'], 'reagendar' => ['cita_cancelada'],
@@ -109,7 +112,7 @@ final class Sender
         $on = $message->opportunity;
         $campaign = $message->campaign;
         $cold = in_array($message->etapa, self::COLD, true);
-        $manual = $message->etapa === 'manual';
+        $manual = in_array($message->etapa, self::BY_HAND, true);
         $first = $message->etapa === 'inicial';
         $which = Sequences::of($message->etapa);
         $states = self::STATES[$which ?? $message->etapa] ?? null;
@@ -118,6 +121,7 @@ final class Sender
             ! ClartoModules::enabled(CaptureAccess::MODULE) => 'modulo_apagado',
             $settings->stopped() => 'parada',
             ! $settings->get('comunicacion') => 'comunicacion_apagada',
+            $manual && $message->canal === 'email' && $on->email() === null => 'sin_correo',
             // Whoever wrote to us gets an answer; anything we start needs their permission.
             $manual && $on->phone() !== null && self::wroteLately($on) => GhlWhatsApp::optedOut($on->team_id, $on->phone()) ? 'baja' : null,
             // Written while simulating and turned to real since, or the other way round: it is made again, not sent.
@@ -177,7 +181,7 @@ final class Sender
 
             return false;
         }
-        if ($message->etapa !== 'manual') {
+        if (! in_array($message->etapa, self::BY_HAND, true)) {
             $made = Campaigns::compose($message->campaign, $on, $message->etapa, [...self::appointmentValues($message), ...(Sequences::of($message->etapa) === 'datos' ? ['enlace_datos' => Mandates::dataLink($on)] : [])]);
             if ($made['falta'] !== []) {
                 self::hold($message, 'faltan_datos', implode(', ', $made['falta']));
@@ -219,7 +223,8 @@ final class Sender
         $sent = rescue(fn () => Communications::send($message->team_id, null, 'email', (string) $on->email(), (string) $message->cuerpo, [
             'key' => 'captacion:mensaje:'.$message->getKey(), 'source' => 'captacion', 'related' => $on,
             'subject' => __('captacion.asuntos.'.(Sequences::of($stage) ?? $stage)), 'attachments' => match ($stage) {
-                'firmado' => self::signedCopy($on), Proposals::STAGE => [[$on->reference().'.pdf', Proposals::pdf($on), 'application/pdf']], default => [],
+                'firmado' => self::signedCopy($on), Proposals::STAGE => [[$on->reference().'.pdf', Proposals::pdf($on), 'application/pdf']],
+                Drafts::STAGE => [[$on->reference().'.pdf', (string) Drafts::stored($on), 'application/pdf']], default => [],
             },
         ]), report: true);
         $ok = $sent?->status === 'enviado';
@@ -280,13 +285,13 @@ final class Sender
     }
 
     /**
-     * A person writes. In simulation nothing leaves.
+     * A person writes, or sends the draft of the mandate ($stage). In simulation nothing leaves.
      *
      * @throws CaptureException
      */
-    public static function manual(Opportunity $on, string $body, string $key, ?Waha $waha = null): Message
+    public static function manual(Opportunity $on, string $body, string $key, ?Waha $waha = null, string $stage = 'manual', string $channel = 'whatsapp'): Message
     {
-        $message = Message::query()->firstOrCreate(['clave' => 'man:'.$on->getKey().':'.$key], ['team_id' => $on->team_id, 'opportunity_id' => $on->getKey(), 'user_id' => auth()->id(), 'etapa' => 'manual', 'cuerpo' => $body, 'enviar_en' => now()]);
+        $message = Message::query()->firstOrCreate(['clave' => 'man:'.$on->getKey().':'.$key], ['team_id' => $on->team_id, 'opportunity_id' => $on->getKey(), 'user_id' => auth()->id(), 'canal' => $channel, 'etapa' => $stage, 'cuerpo' => $body, 'enviar_en' => now()]);
         if (! $message->wasRecentlyCreated) {
             return $message;
         }
@@ -298,7 +303,9 @@ final class Sender
         if (in_array($message->estado, ['cancelado', 'error'], true)) {
             throw new CaptureException((string) $message->motivo);
         }
-        self::takenOver($on->refresh());
+        if ($stage === 'manual') {
+            self::takenOver($on->refresh());
+        }
 
         return $message;
     }
