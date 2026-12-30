@@ -15,6 +15,8 @@ use Filament\Facades\Filament;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
@@ -34,6 +36,7 @@ use Filament\Tables\Table;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Liberu\RealEstate\Instructions\Models\Instruction;
 use Liberu\RealEstate\Parties\Models\Party;
 use UnitEnum;
@@ -118,6 +121,13 @@ final class OwnerResource extends Resource
                     ->visibleOn('create'),
             ]),
             Group::make()->relationship('clartoOwnerProfile')
+                ->mutateRelationshipDataBeforeFillUsing(function (array $data) use ($sensitive): array {
+                    if (! $sensitive) {   // the others' documents do not reach the page either
+                        $data['co_owners'] = array_map(fn (array $row): array => ['tax_id' => null, 'tax_id_mask' => SpanishIds::maskTaxId($row['tax_id'] ?? null)] + $row, (array) ($data['co_owners'] ?? []));
+                    }
+
+                    return $data;
+                })
                 ->mutateRelationshipDataBeforeCreateUsing(fn (array $data): array => $data + ['team_id' => Filament::getTenant()?->getKey(), 'source' => 'panel'])
                 ->schema([
                     Section::make(__('propietarios.sections.identity'))->columns(3)->schema([
@@ -155,6 +165,7 @@ final class OwnerResource extends Resource
                         DatePicker::make('incorporation_date')->label(__('propietarios.fields.incorporation_date'))
                             ->minDate('1800-01-01')->maxDate(now())->visible(fn (Get $get): bool => $company($get)),
                     ]),
+                    self::holders($sensitive, $keep)->visible(fn (Get $get): bool => ! $company($get)),
                     // Company owner: registered office, registry entry, governing body and representatives (contract «persona jurídica»).
                     Section::make(__('propietarios.sections.registered_address'))->columns(3)->visible(fn (Get $get): bool => $company($get))->schema([
                         Toggle::make('registered_same_as_fiscal')->label(__('propietarios.fields.registered_same_as_fiscal'))->default(true)->live()->columnSpanFull(),
@@ -306,6 +317,61 @@ final class OwnerResource extends Resource
             TextInput::make($p.'_phone')->label(__('propietarios.fields.rep_phone'))->tel()->maxLength(50)
                 ->rule(fn (): Closure => self::check([SpanishIds::class, 'isValidPhone'], 'propietarios.validation.phone')),
         ];
+    }
+
+    /**
+     * Who holds the home: the person of the file, who is the principal one, and as many more as needed. All of them go in
+     * the mandate and sign it.
+     */
+    private static function holders(bool $sensitive, ?string $keep): Section
+    {
+        $type = fn (string $name): Select => Select::make($name)->label(__('propietarios.fields.holder_type'))->default(OwnerProfile::HOLDER_TYPES[0])
+            ->options(self::options(OwnerProfile::HOLDER_TYPES, 'propietarios.titulares.tipos.'))->selectablePlaceholder(false)->native(false);
+        $share = fn (string $name): TextInput => TextInput::make($name)->label(__('propietarios.fields.ownership_pct'))->numeric()->minValue(0.01)->maxValue(100)->step(0.01)->suffix('%');
+
+        return Section::make(__('propietarios.sections.holders'))->description(__('propietarios.titulares.ayuda'))->columns(3)->schema([
+            $type('holder_type')->label(__('propietarios.titulares.tipo_principal')),
+            $share('ownership_pct')->label(__('propietarios.titulares.pct_principal')),
+            Repeater::make('co_owners')->hiddenLabel()->columnSpanFull()->columns(3)->defaultItems(0)->reorderable(false)
+                ->addActionLabel(__('propietarios.titulares.anadir'))->validationAttribute(__('propietarios.sections.holders'))
+                ->itemLabel(fn (array $state): string => ($state['name'] ?? null) ?: __('propietarios.titulares.otro'))
+                ->rule(fn (Get $get, mixed $record): Closure => self::holdersRule($get, $record instanceof OwnerProfile ? $record : null))
+                ->schema([
+                    Hidden::make('key')->default(fn (): string => (string) Str::uuid()),
+                    TextInput::make('name')->label(__('propietarios.titulares.nombre'))->required()->maxLength(200),
+                    TextInput::make('tax_id')->label(__('propietarios.titulares.documento'))->maxLength(20)
+                        ->placeholder(fn (Get $get): ?string => $get('tax_id_mask'))->helperText($keep)
+                        ->dehydrated(fn (?string $state): bool => $sensitive || filled($state))
+                        ->rule(fn (): Closure => self::check([SpanishIds::class, 'isValidPersonId'], 'propietarios.titulares.documento_invalido')),
+                    $type('type'),
+                    $share('share'),
+                    TextInput::make('email')->label(__('propietarios.fields.email'))->maxLength(255)
+                        ->rule(fn (): Closure => self::check([SpanishIds::class, 'isValidEmail'], 'propietarios.validation.email')),
+                    TextInput::make('phone')->label(__('propietarios.fields.phone'))->tel()->maxLength(50)
+                        ->rule(fn (): Closure => self::check([SpanishIds::class, 'isValidPhone'], 'propietarios.validation.phone')),
+                ]),
+        ]);
+    }
+
+    /** Nobody twice, and the shares of each kind add up to 100 % at most. */
+    private static function holdersRule(Get $get, ?OwnerProfile $record): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
+            $rows = OwnerProfile::cleanCoOwners(array_map(fn (mixed $row): array => array_filter((array) $row, filled(...)), (array) $value), (array) $record?->co_owners);
+            $ids = array_filter([SpanishIds::normalize($get('tax_id') ?: $record?->tax_id), ...array_column($rows, 'tax_id')]);
+            if (count($ids) !== count(array_unique($ids))) {
+                $fail(__('propietarios.titulares.repetido'));
+            }
+            $total = [$get('holder_type') ?: OwnerProfile::HOLDER_TYPES[0] => (float) $get('ownership_pct')];
+            foreach ($rows as $row) {
+                $total[$row['type']] = ($total[$row['type']] ?? 0) + (float) $row['share'];
+            }
+            foreach ($total as $type => $sum) {
+                if (round($sum, 2) > 100) {
+                    $fail(__('propietarios.titulares.mas_de_cien', ['tipo' => __('propietarios.titulares.tipos.'.$type), 'total' => OwnerProfile::percent($sum)]));
+                }
+            }
+        };
     }
 
     /** A validation closure that fails with $message when $valid(value) is false (blank values pass). */

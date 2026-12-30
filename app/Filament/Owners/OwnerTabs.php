@@ -11,8 +11,10 @@ use App\Owners\OwnerProfileSections;
 use App\Owners\SpanishIds;
 use BackedEnum;
 use Carbon\CarbonInterface;
+use DomainException;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
@@ -21,6 +23,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -139,6 +142,53 @@ final class OwnerTabs
             });
     }
 
+    private static function holders(Party $record, OwnerProfile $profile): string
+    {
+        $row = fn (string $name, ?string $taxId, ?string $email, ?string $phone, ?string $type, ?float $share): array => [$name, $taxId ?? '—', implode(' · ', array_filter([$email, $phone])) ?: '—',
+            __('propietarios.titulares.tipos.'.($type ?: OwnerProfile::HOLDER_TYPES[0])), $share === null ? '—' : OwnerProfile::percent($share).' %'];
+        $clear = OwnerProfile::canSeeSensitive();
+
+        return self::table(['propietarios.fields.display_name', 'propietarios.fields.nif_nie', 'propietarios.titulares.contacto', 'propietarios.fields.holder_type', 'propietarios.fields.ownership_pct'], [
+            $row($record->name.' ('.__('propietarios.titulares.principal').')', $profile->displayTaxId(), $record->email, $record->phone, $profile->holder_type, $profile->ownership_pct),
+            ...array_values(array_map(fn (array $one): array => $row($one['name'], $clear ? $one['tax_id'] : SpanishIds::maskTaxId($one['tax_id']), $one['email'], $one['phone'], $one['type'], $one['share']), $profile->coOwners())),
+        ]);
+    }
+
+    /** «Cambiar titular principal»: one of the others takes the place of the person of the file (OwnerProfile::makePrincipal). */
+    private static function principalAction(): Action
+    {
+        $others = fn (Party $record): array => array_column(self::profile($record)->coOwners(), 'name', 'key');
+        // «Ana María Pérez Gil» → name, first and second surname, for whoever does it to check.
+        $fill = function (Set $set, ?string $name): void {
+            $words = preg_split('/\s+/', trim((string) $name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $first = array_splice($words, 0, max(1, count($words) - 2));
+            $set('first_name', implode(' ', $first));
+            $set('last_name', $words[0] ?? null);
+            $set('second_last_name', $words[1] ?? null);
+        };
+
+        return Action::make('principal_holder')->label(__('propietarios.titulares.cambiar'))->icon('heroicon-m-arrows-up-down')->color('gray')
+            ->visible(fn (Party $record): bool => OwnerProfile::canAccess() && $others($record) !== [])
+            ->modalDescription(__('propietarios.titulares.cambiar_ayuda'))->modalWidth('lg')
+            ->schema([
+                Select::make('key')->label(__('propietarios.titulares.nuevo_principal'))->required()->native(false)->live()
+                    ->options($others)->afterStateUpdated(fn (Set $set, ?string $state, Party $record) => $fill($set, $others($record)[$state] ?? null)),
+                TextInput::make('first_name')->label(__('propietarios.fields.first_name'))->required()->maxLength(200),
+                TextInput::make('last_name')->label(__('propietarios.fields.last_name'))->required()->maxLength(200),
+                TextInput::make('second_last_name')->label(__('propietarios.fields.second_last_name'))->maxLength(200),
+            ])
+            ->action(function (array $data, Party $record, Action $action): void {
+                try {
+                    self::profile($record)->makePrincipal((string) $data['key'], $data);
+                } catch (DomainException $e) {
+                    Notification::make()->danger()->title($e->getMessage())->send();
+                    $action->halt();
+                }
+                $record->refresh();
+                Notification::make()->success()->title(__('propietarios.titulares.cambiado'))->body(__('propietarios.titulares.cambiado_revisa'))->send();
+            });
+    }
+
     private static function contactData(): Tab
     {
         $p = fn (Party $record): OwnerProfile => self::profile($record);
@@ -156,6 +206,10 @@ final class OwnerTabs
                 self::entry('d_trading_name', 'propietarios.fields.trading_name', fn (Party $record) => $p($record)->trading_name)->visible(fn (Party $record): bool => self::company($record)),
                 self::entry('d_representative', 'propietarios.fields.representative_name', fn (Party $record) => trim($p($record)->representative_name.' '.(OwnerProfile::canSeeSensitive() ? $p($record)->representative_tax_id : SpanishIds::maskTaxId($p($record)->representative_tax_id))) ?: null)
                     ->visible(fn (Party $record): bool => self::company($record)),
+            ]),
+            Section::make(__('propietarios.sections.holders'))->visible(fn (Party $record): bool => ! self::company($record) && $p($record)->exists)->schema([
+                Html::make(fn (Party $record): string => self::holders($record, $p($record))),
+                Actions::make([self::principalAction()])->key('owner_holders_actions'),
             ]),
             Section::make(__('propietarios.sections.contact_means'))->columns(3)->schema([
                 self::entry('d_email', 'propietarios.fields.email', fn (Party $record) => $record->email)->copyable(),
@@ -332,6 +386,7 @@ final class OwnerTabs
             ))]),
             'ghl_linked' => __(($properties['new_owner'] ?? false) ? 'propietarios.events.ghl_linked_new' : 'propietarios.events.ghl_linked', ['opportunity' => $properties['opportunity_id'] ?? '—']),
             'owner_created' => __('propietarios.events.owner_created'),
+            'principal_changed' => __('propietarios.events.principal_changed'),
             'mandate_signed' => __('propietarios.events.mandate_signed', ['kind' => __('propietarios.responsable.tipos.'.($properties['kind'] ?? 'alquiler')),
                 'request' => $properties['request'] ?? '—', 'whatsapp' => $properties['whatsapp'] ?? '—']),
             'owner_form_completed' => __('propietarios.events.owner_form_completed', ['property' => $properties['property'] ?? '—', 'fields' => implode(', ', array_map(fn (string $f): string => (($t = __('propietarios.fields.'.Str::after($f, '.'))) !== 'propietarios.fields.'.Str::after($f, '.') ? $t : $f), (array) ($properties['fields'] ?? [])))])

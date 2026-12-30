@@ -40,6 +40,15 @@ final class SpanishIds
         };
     }
 
+    /** A person's NIF, NIE or passport. What has the shape of a NIF or NIE and the wrong letter is a typo, not a passport. */
+    public static function isValidPersonId(?string $value): bool
+    {
+        $id = self::normalize($value);
+        $type = self::taxIdType($id);
+
+        return in_array($type, ['nif', 'nie'], true) || ($type === null && ! preg_match('/^([XYZ]\d{7}|\d{8})[A-Z]$/', $id) && self::isValidId('passport', $id));
+    }
+
     /** CRM001 e-mail rule (stored lower case). */
     public static function isValidEmail(?string $value): bool
     {

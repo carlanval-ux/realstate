@@ -94,6 +94,13 @@
     @container (min-width: 36rem) { .cap-pasos { grid-template-columns: repeat(var(--fases, 5), minmax(0, 1fr)); } }
     @container (min-width: 54rem) { .cap-cols--todas { grid-template-columns: repeat(var(--fases, 5), minmax(0, 1fr)); } .cap-cols--todas .cap-col { display: block; } }
     .cap-cols--una .cap-col > div { grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); max-height: none; }
+    .cap-contrato { max-height: 60vh; overflow: auto; overflow-wrap: anywhere; padding: 1rem 1.25rem; border: 1px solid rgba(128,128,128,.35); border-radius: .75rem; font-size: .875rem; line-height: 1.6; }
+    .cap-contrato:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 2px; }
+    .cap-contrato h4 { font-weight: 600; margin: 1rem 0 .35rem; }
+    .cap-contrato p { margin: 0 0 .6rem; }
+    .cap-contrato table { width: 100%; border-collapse: collapse; margin: 0 0 .75rem; }
+    .cap-contrato td { border: 1px solid rgba(128,128,128,.35); padding: .35rem .5rem; vertical-align: top; }
+    .cap-contrato td p { margin: 0; }
     @media (max-width: 639.98px) {
         .fi-ta-table-stacked-on-mobile tbody > tr.fi-ta-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .fi-ta-table-stacked-on-mobile tr.fi-ta-row > .fi-ta-cell:is(.fi-ta-selection-cell + *, .fi-ta-cell-titulo, .fi-ta-cell-nombre) { grid-column: 1 / -1; }

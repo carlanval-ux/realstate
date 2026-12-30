@@ -731,14 +731,35 @@ GoHighLevel kartında yazabilirsiniz: ikisi aynıdır.
 | **İlgilenmiyor** | **Kaybedildi** olarak kapanır |
 | **Mülk uygun değil** | **Elendi** olarak kapanır |
 
-**Teklif gönder**: her hizmetin izin verdiği sınırlar içinde hizmeti, süreyi, ücreti ve fiyatı seçin. Panel PDF'i hazırlar, WhatsApp ve e-posta ile
+**Teklif gönder**: hizmeti, süreyi, ücreti ve fiyatı seçin. Panel PDF'i hazırlar, WhatsApp ve e-posta ile
 gönderir. Takipler yalnızca teklif gönderildiyse başlar.
 
 Takipler 2, 5 ve 10 iş günü sonra gider. **Mal sahibi yanıt verirse durur.** «Bana 20 Ocak'ta yaz» derse o güne kadar yazılmaz.
 
+### Sözleşme taslağını gönderme
+
+Huni kaydındaki **Sözleşme taslağını gönder** ile mal sahibi sözleşmeyi imzalamadan önce okuyabilir.
+
+1. Adı, koşulları ve e-postayı kontrol edin. Altta **sözleşmenin içeriği** görünür ve yazdıklarınıza göre değişir.
+2. **WhatsApp**, **E-posta** ya da ikisini seçin ve metni düzenleyin. WhatsApp'ta bağlantı, e-postada ayrıca PDF gider.
+3. **Taslağı gönder** düğmesine basın. Panel hangi yoldan gittiğini söyler, tarih kayıtta kalır.
+
+Her sayfada taslak işareti vardır, imzalanamaz ve huni aşaması değişmez. Henüz bilinmeyenler boş çizgi olarak kalır. Yeniden gönderirseniz önceki
+bağlantı son sürümü açar. Bağlantı 60 gün geçerlidir ve mal sahibi listeden çıkarsa açılmaz. **Şablonu düzenle** (yöneticiler) sözleşme metnini
+açar: **Metni düzenle** değişikliği taslak olarak yeni bir sürüme kaydeder; **Bu sürümü etkinleştir** düğmesine basılana kadar kullanılmaz. Çeviriler
+kendiliğinden değişmez, koşul değişiklikleri önce yönetim ve hukuk ekibiyle gözden geçirilir.
+
+### Birden çok hak sahibi
+
+Mal sahibi kaydındaki **Hak sahipleri** bölümünde asıl hak sahibi ve **Hak sahibi ekle** ile gerektiği kadar kişi bulunur: malik ya da intifa hakkı
+sahibi ve **% Mülkiyet**. Hepsi sözleşmede yer alır ve hepsi imzalar; bu yüzden her birinin kendi belgesi, e-postası ve cep telefonu gerekir.
+Toplam sekiz kişilik yer vardır. Hak sahipleri kayda aittir, her mülke ayrı değildir. Asıl kişiyi değiştirmek için **Asıl hak sahibini değiştir**.
+
 ### Satış yetkisi
 
-1. **Satış yetkisi hazırla** düğmesine basın ve anlaştıklarınızı yazın: hizmet, ücret, süre ve fiyat.
+1. **Satış yetkisi hazırla** düğmesine basın ve anlaştıklarınızı yazın: hizmet, ücret, süre ve fiyat. Hizmetin ücreti ve süresi dolu gelir, ancak
+   **her müşteri için sıfıra kadar değiştirebilirsiniz**. 0 ay yazarsanız yetkinin asgari süresi, münhasırlığı ve cezası olmaz; sözleşme de bunu
+   böyle söyler.
 2. Bilgi eksikse mal sahibine güvenli bir form gider. Diğer mal sahiplerini ekleyebilir. Satışta IBAN istenmez.
 3. Bilgiler tamamlanınca yetki kendiliğinden imzaya gider. Hatırlatmalar da öyle.
 4. Herkes imzalayınca mülk **Portföye alındı** olur ve herkese kendi kopyası gider.
@@ -803,9 +824,10 @@ gitmez.
 
 1. **Ayarlar**: **İlanları analiz et** seçeneğini açın. Gizlilik sayfasını ve ilk mesajın altbilgisini yazın. **Metin ve hizmetleri içe aktar**
    şirketin özel dosyasını her zaman taslak olarak yükler.
-2. **Ayarlar › Hizmetler**: her hizmetin ücreti, süresi ve cezası ile danışmanın hangi sınırlar içinde anlaşabileceği.
+2. **Ayarlar › Hizmetler**: her hizmetin olağan ücreti, süresi ve cezası. Bunlar başlangıç noktasıdır: her müşteri için değiştirilebilir.
 3. **Bölgeler ve sıklık** ve **Satıcı profilleri**: nerede çalışıldığı ve ilanların hangi kurallarla sınıflandırıldığı.
-4. **Satış ekibi**: her bölgeden kim sorumlu, yedeği, saatleri ve iki GoHighLevel takvimi.
+4. **Satış ekibi**: her bölgeden kim sorumlu, yedeği, saatleri ve iki GoHighLevel takvimi. **Ata** düğmesiyle bir mülkü, burada olmasa da ekipten
+   herkese elle verebilirsiniz. Aramaları ve toplantıları yalnızca burada etkin olanlar alır.
 5. **Mesajlar ve diziler**: her metni okuyun ve **Onayla** düğmesine basın. Değiştirmek, onaylanması gereken yeni bir sürüm oluşturur. Bir
    **varyant**, sonuçları karşılaştırmak için tek bir şeyi değiştirir.
 6. **Entegrasyonlar**: **yalnızca kazanım için** kullanılan bir numara bağlayın. Arızalanırsa gönderim durur; yerine başka numara geçmez.

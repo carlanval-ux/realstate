@@ -151,7 +151,7 @@ final class FormTemplateResource extends Resource
                     ->visible(fn (Get $get): bool => $get('source') === 'docuseal'),
                 TextInput::make('docuseal_template_ids.production')->label(__('DocuSeal template id (production)'))->numeric()
                     ->visible(fn (Get $get): bool => $get('source') === 'docuseal'),
-                FileUpload::make('pdf_path')->label(fn (Get $get): string => $get('source') === 'docx' ? __('Word document') : __('PDF'))
+                FileUpload::make('pdf_path')->label(fn (Get $get): string => $get('source') === 'docx' ? __('Word document') : __('PDF'))->columnSpanFull()
                     ->disk(fn () => config('firma.disk'))->directory('firma/plantillas')->visibility('private')
                     ->acceptedFileTypes(fn (Get $get): array => $get('source') === 'docx'
                         ? ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'] : ['application/pdf'])->maxSize(15 * 1024)

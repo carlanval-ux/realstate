@@ -938,5 +938,14 @@
     "Preparing the answer…": "Yanıt hazırlanıyor…",
     "Create new": "Yeni oluştur",
     "Previous section": "Önceki bölüm",
-    "Next section": "Sonraki bölüm"
+    "Next section": "Sonraki bölüm",
+    "Word document": "Word belgesi",
+    "Word document filled in the panel": "Panelde doldurulan Word belgesi",
+    "Your Word document with {{field_key}} where each value goes and the DocuSeal signature tags, e.g. {{Firma CLARTO;type=signature;role=CLARTO}}.": "Her değerin geleceği yerde {{alan_anahtarı}} ve DocuSeal imza etiketleri bulunan Word belgeniz, örneğin {{Firma CLARTO;type=signature;role=CLARTO}}.",
+    "Courtesy translations": "Bilgilendirme çevirileri",
+    "English": "İngilizce",
+    "Turkish": "Türkçe",
+    "Only if the document carries their signature": "Yalnızca belgede imzaları varsa",
+    "Owner: second representative (joint directors)": "Mal sahibi: ikinci temsilci (müşterek yöneticiler)",
+    "Word documents with the same {{keys}}, without signature tags. Sent by e-mail with the contract to an owner who filled in the form in that language; only the Spanish document is signed.": "Aynı {{anahtarlar}} ile, imza etiketi olmayan Word belgeleri. Formu o dilde dolduran mal sahibine sözleşmeyle birlikte e-postayla gönderilir; yalnızca İspanyolca belge imzalanır."
 }

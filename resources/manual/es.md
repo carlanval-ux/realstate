@@ -356,6 +356,22 @@ pendiente** y **Ficha incompleta**. Arriba, el botón **Pendientes de vinculaci�
 resto del equipo los ve tapados (•••••678Z). Al editar, deje el campo vacío para conservar el valor o escriba uno
 nuevo para sustituirlo.
 
+### Varios titulares: copropietarios y usufructuarios
+
+La persona de la ficha es el **titular principal**, y solo hay uno. En **Titulares**, al crear la ficha o al editarla:
+
+1. Ponga el **Tipo de titular** (**Propietario** o **Usufructuario**) y el **% Propiedad** del titular principal.
+2. Pulse **Añadir titular** por cada persona más, con su nombre, documento, tipo, **% Propiedad**, correo y móvil.
+
+El panel avisa si un documento se repite o si los porcentajes de un mismo tipo pasan del 100 %. Si los deja vacíos, no salen en el contrato.
+
+**En los contratos.** Todos los titulares de la ficha salen en el encargo de alquiler y en el de venta, y **firman todos**: por eso cada uno
+necesita su propio documento, correo y móvil. Caben ocho en total. Los titulares son de la ficha, no de cada inmueble: si un inmueble tiene otros
+dueños, haga otra ficha.
+
+Para cambiar quién es el principal, abra la ficha, pestaña **Datos y contactos**, y pulse **Cambiar titular principal**. Los inmuebles y los
+encargos se quedan en la ficha; los consentimientos no pasan de una persona a otra.
+
 ### Pestañas de la ficha del propietario
 
 * **Resumen**: código, contacto, canal e idioma preferidos, inmuebles, encargos activos y, en naranja, lo que falta
@@ -1086,15 +1102,29 @@ Una cita no cuenta como hecha hasta que alguien apunta qué pasó. El panel lo p
 | **No está interesado** | Se cierra como **Perdido** |
 | **Inmueble no elegible** | Se cierra como **Descartado** |
 
-**Enviar propuesta**: elige servicio, meses, honorarios y precio, dentro de lo que permite cada servicio. El panel prepara el PDF y lo envía por
+**Enviar propuesta**: elige servicio, meses, honorarios y precio. El panel prepara el PDF y lo envía por
 WhatsApp y por correo. Los seguimientos empiezan solo si la propuesta ha salido.
 
 Los seguimientos van a los 2, 5 y 10 días laborables. **Si el propietario contesta, se paran.** Si dice «escríbeme el 20 de enero», no se le
 escribe hasta ese día.
 
+### Enviar el borrador del contrato
+
+Con **Enviar borrador del contrato**, en la ficha del embudo, el propietario puede leer el contrato antes de firmarlo.
+
+1. Revisa el nombre, las condiciones y el correo. Debajo ves el **contenido del contrato**, que cambia con lo que pongas.
+2. Elige **WhatsApp**, **Correo** o los dos, y ajusta el texto. Por WhatsApp va un enlace; por correo, además, el PDF.
+3. Pulsa **Enviar borrador**. El panel te dice por qué vía ha salido, y en la ficha queda la fecha.
+
+Lleva la marca de borrador en todas las páginas, no se puede firmar y no cambia la fase del embudo. Lo que aún no se sabe sale como una línea en
+blanco. Si lo envías otra vez, el enlace anterior abre la última versión. El enlace dura 60 días y deja de abrirse si el propietario pide la baja.
+**Editar plantilla** (administradores) abre el texto del contrato: ver «Firma electrónica y formularios».
+
 ### El encargo de venta
 
-1. Pulsa **Preparar encargo de venta** y pon lo que habéis acordado: modalidad, honorarios, duración y precio.
+1. Pulsa **Preparar encargo de venta** y pon lo que habéis acordado: modalidad, honorarios, duración y precio. Los honorarios y los meses de la
+   modalidad salen puestos, pero **puedes cambiarlos en cada cliente, hasta cero**. Con 0 meses, el encargo no tiene plazo mínimo, exclusiva ni
+   penalización, y el contrato lo dice así.
 2. Si faltan datos, el propietario recibe un formulario seguro. Puede añadir a los demás propietarios. En la venta no se pide IBAN.
 3. Con los datos completos, el encargo sale a firmar solo. Los recordatorios también.
 4. Cuando firman todos, el inmueble pasa a **Inmueble captado** y cada uno recibe su copia.
@@ -1161,9 +1191,10 @@ pero no sale ningún mensaje.
 
 1. **Configuración**: enciende **Analizar los anuncios**. Escribe la página de privacidad y el pie del primer mensaje.
    **Importar textos y servicios** carga el archivo privado de la empresa, siempre como borrador.
-2. **Configuración › Servicios**: honorarios, duración y penalización de cada servicio, y entre qué límites puede acordarlos el asesor.
+2. **Configuración › Servicios**: honorarios, duración y penalización habituales de cada servicio. Son el punto de partida: se cambian en cada cliente.
 3. **Zonas y frecuencias** y **Perfiles de vendedores**: dónde se trabaja y con qué reglas se clasifica.
-4. **Equipo comercial**: quién lleva cada zona, su suplente, su horario y sus dos agendas de GoHighLevel.
+4. **Equipo comercial**: quién lleva cada zona, su suplente, su horario y sus dos agendas de GoHighLevel. A mano, con **Asignar**, puedes dar un
+   inmueble a cualquiera del equipo, aunque no esté aquí. Las llamadas y reuniones las coge solo quien esté activo aquí.
 5. **Mensajes y secuencias**: lee cada texto y pulsa **Aprobar**. Cambiarlo crea una versión nueva, que hay que aprobar. Una **variante**
    cambia una sola cosa para comparar resultados.
 6. **Integraciones**: vincula un número **solo para captación**. Si falla, los envíos se paran; ningún otro número lo sustituye.
@@ -1823,6 +1854,12 @@ datos del propietario, del inmueble o del encargo. Al enviar solo se pueden eleg
 usado no se cambia: pulse **Nueva versión**. **Vista previa** descarga cómo queda. **Eliminar** borra una versión que
 nunca se ha enviado a firmar (por ejemplo, una prueba o un borrador que sobra); las que ya se usaron no se pueden borrar,
 porque son el registro de lo que se firmó: retírelas.
+
+**Cambiar el texto de un contrato.** En los formularios hechos con Word, abra el formulario y pulse **Editar el texto**: castellano, inglés o
+turco. Cada párrafo tiene su casilla; lo que va entre `**dos asteriscos**` sale en negrita. No toque lo que va entre llaves: ahí se escriben los
+datos y van las firmas. Si la versión está activa o ya se ha enviado, el cambio se guarda en una **versión nueva, en borrador**: revísela con
+**Vista previa** y pulse **Activar esta versión**. La anterior pasa a **Retirado** y lo ya enviado no cambia. Las traducciones no cambian solas, y
+los cambios de condiciones se revisan antes con dirección y con el equipo jurídico.
 
 **Preparar y enviar.** Pulse **Preparar documento para firma** en la pestaña **Firmas** del inmueble o de la ficha 360
 del propietario, en el encargo o en **Documentación → Firmas**.

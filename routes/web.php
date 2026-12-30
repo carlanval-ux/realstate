@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CaptureDraftController;
 use App\Http\Controllers\CaptureProposalController;
 use App\Http\Controllers\CasafariDailyController;
 use App\Http\Middleware\RequireStaffLogin;
@@ -48,6 +49,12 @@ Route::get('/propuesta/{opportunity}/{clave}.pdf', CaptureProposalController::cl
     ->middleware('throttle:60,1')
     ->withoutMiddleware(RequireStaffLogin::class)
     ->name('captacion.propuesta');
+// The draft of the mandate they have been sent to read before signing it, by its signed link.
+Route::get('/borrador/{opportunity}/{clave}.pdf', CaptureDraftController::class)
+    ->whereNumber('opportunity')
+    ->middleware('throttle:60,1')
+    ->withoutMiddleware(RequireStaffLogin::class)
+    ->name('captacion.borrador');
 Route::view('/terms-and-conditions', 'terms-and-conditions')->name('terms');
 Route::view('/privacy', 'privacy-policy')->name('privacy');
 

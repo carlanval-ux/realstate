@@ -259,7 +259,7 @@ $capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the
         @php($others = array_values((array) ($old['co_owners'] ?? [])))
         <div class="card" data-tipo="fisica"><h2>{{ __('captacion.formulario.titulares') }}</h2>
             <p class="help">{{ __('captacion.formulario.titulares_ayuda') }}</p>
-            @foreach ([0, 1, 2] as $i)
+            @foreach (range(0, OwnerIntakes::coOwnerRows($intake) - 1) as $i)
                 <details @if (isset($others[$i])) open @endif><summary>{{ __('captacion.formulario.titular', ['n' => $i + 2]) }}</summary>
                     <div class="grid">
                         <div><label for="co_{{ $i }}_name">{{ __('captacion.formulario.nombre') }}</label><input type="text" id="co_{{ $i }}_name" name="co_owners[{{ $i }}][name]" value="{{ $others[$i]['name'] ?? '' }}" maxlength="200"></div>

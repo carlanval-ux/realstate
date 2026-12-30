@@ -732,15 +732,36 @@ An appointment does not count as held until somebody records what happened. The 
 | **Not interested** | Closed as **Lost** |
 | **Home not eligible** | Closed as **Discarded** |
 
-**Send proposal**: choose service, months, fee and price, within what each service allows. The panel prepares the PDF and sends it by WhatsApp and
+**Send proposal**: choose service, months, fee and price. The panel prepares the PDF and sends it by WhatsApp and
 e-mail. The follow-ups start only if the proposal has gone out.
 
 Follow-ups go out after 2, 5 and 10 working days. **If the owner answers, they stop.** If they say “write to me on 20 January”, nothing is
 sent until that day.
 
+### Sending the contract draft
+
+With **Send contract draft**, in the funnel file, the owner can read the contract before signing it.
+
+1. Check the name, the terms and the e-mail. Below you see the **contract contents**, which change with what you enter.
+2. Choose **WhatsApp**, **E-mail** or both, and adjust the text. WhatsApp carries a link; the e-mail also carries the PDF.
+3. Press **Send draft**. The panel tells you which way it went out, and the date stays in the file.
+
+Every page is marked as a draft, it cannot be signed and the funnel stage does not change. What is not known yet is left as a blank line. If you
+send it again, the earlier link opens the latest version. The link lasts 60 days and stops working if the owner opts out. **Edit template**
+(administrators) opens the text of the contract: **Edit the text** saves the change in a new version, as a draft, which is not used until
+**Activate this version**. Translations do not change by themselves, and changes of terms are checked first with management and the legal team.
+
+### Several holders
+
+In the owner's file, **Holders** has the main holder and, with **Add holder**, as many more as needed: owner or usufructuary and **% Ownership**.
+All of them appear in the contract and all of them sign it, so each one needs their own document, e-mail and mobile. There is room for eight. They
+belong to the file, not to each home. **Change main holder**, in **Details and contacts**, changes who comes first.
+
 ### The sale mandate
 
-1. Press **Prepare sale mandate** and enter what you have agreed: service, fee, duration and price.
+1. Press **Prepare sale mandate** and enter what you have agreed: service, fee, duration and price. The fee and months of the service are filled in,
+   but **you can change them for each client, down to zero**. With 0 months, the mandate has no minimum term, exclusivity or penalty, and the
+   contract says so.
 2. If details are missing, the owner receives a secure form. They can add the other owners. A sale does not ask for an IBAN.
 3. With everything complete, the mandate goes out for signature by itself. So do the reminders.
 4. When everybody has signed, the home becomes **Mandate won** and each person receives their copy.
@@ -807,9 +828,10 @@ message leaves.
 
 1. **Settings**: turn on **Analyse the adverts**. Fill in the privacy page and the footer of the first message. **Import texts and services**
    loads the company's private file, always as drafts.
-2. **Settings › Services**: fee, duration and penalty of each service, and the limits within which the adviser may agree them.
+2. **Settings › Services**: usual fee, duration and penalty of each service. They are the starting point: they can be changed for each client.
 3. **Areas and frequency** and **Seller profiles**: where you work and by what rules adverts are classified.
-4. **Sales team**: who carries each area, their substitute, their hours and their two GoHighLevel calendars.
+4. **Sales team**: who carries each area, their substitute, their hours and their two GoHighLevel calendars. By hand, with **Assign**, you can give a
+   property to anyone in the team, even if they are not here. Calls and meetings go only to those active here.
 5. **Messages and sequences**: read each text and press **Approve**. Changing one makes a new version, which has to be approved. A **variant**
    changes one single thing, to compare results.
 6. **Integrations**: link a number used **only for capture**. If it fails, sending stops; no other number takes its place.

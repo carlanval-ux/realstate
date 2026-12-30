@@ -13,6 +13,7 @@ use App\Modules\ClartoModules;
 use App\Owners\OwnerIntake;
 use App\Owners\OwnerIntakes;
 use App\Owners\OwnerProfile;
+use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\SignatureSigner;
 use App\Signing\Signing;
@@ -39,6 +40,9 @@ final class Mandates
 
     /** What the document has to say by itself: the penalty is not the same for every service. */
     private const PENALTY_KEY = 'venta_penalizacion_pct';
+
+    /** What says in it that there is no term. */
+    private const OPEN_KEY = 'venta_sin_plazo';
 
     /** The company's words for the types CASAFARI uses. One that is not here («other», «investment») is asked with nothing chosen. */
     private const HOME_TYPES = ['apartment' => ['apartment', 'flat', 'duplex', 'studio', 'loft', 'ground_floor', 'penthouse'], 'house' => ['house', 'country_house'], 'townhouse' => ['townhouse'], 'villa' => ['villa', 'chalet'],
@@ -98,8 +102,8 @@ final class Mandates
         $on->unsetRelation('servicio')->unsetRelation('firma');
         Agenda::accepted($on);
         Funnel::move($on, 'encargo', 'encargo_preparado');
-        // Whether there are more owners is only known by asking: until then, only a company goes straight to signing.
-        if ($party !== null && $property !== null && (isset($kept['titulares']) || self::type($party) === 'juridica') && self::nothingMissing($on, $party, $property)) {
+        // Whether there are more owners is only known by asking, unless they are already on the file: until then, only a company goes straight to signing.
+        if ($party !== null && $property !== null && (isset($kept['titulares']) || self::type($party) === 'juridica' || self::coOwners($party) !== []) && self::nothingMissing($on, $party, $property)) {
             self::link($on, $party, $property);
             self::send($on, $userId);
         } else {
@@ -282,6 +286,9 @@ final class Mandates
         if ($template === null || blank($party->email) || blank($party->phone)) {
             return false;
         }
+        if (array_any(self::coOwners($party), fn (array $one): bool => blank($one['tax_id']) || blank($one['email']) || blank($one['phone']))) {
+            return false;
+        }
         $ctx = Signing::context($party, $property, null);
         $agreed = array_flip([...PropertyTerms::SALE_KEYS, 'venta_modalidad']);   // send() writes them
         $fields = collect((array) $template->fields)->reject(fn (array $f): bool => isset($agreed[$f['key']]))->values()->all();
@@ -315,15 +322,10 @@ final class Mandates
             $party = Party::query()->findOrFail($on->party_id);
             $type = self::type($party);
             $template = OwnerIntakes::template($type, OwnerIntakes::SALE_TEMPLATE_KEY) ?? throw new SigningFailed(__('captacion.encargo.sin_plantilla'));
-            $keys = collect((array) $template->fields)->pluck('key');
-            if (($on->encargo['penalizacion'] ?? null) !== null && ! $keys->contains(self::PENALTY_KEY)) {
+            if (! self::covers($template, (array) $on->encargo)) {
                 throw new SigningFailed(__('captacion.encargo.plantilla_antigua'));
             }
-            $more = self::coOwners((array) ($on->encargo['titulares'] ?? []));
-            $more['values'] += ['venta_modalidad' => $on->encargo['servicio'] ?? null, 'venta_modalidad_alcance' => $on->encargo['alcance'] ?? null];   // which service it is, and what it includes
-            if (collect($more['signers'])->keys()->diff(collect((array) $template->roles)->pluck('key'))->isNotEmpty()) {
-                throw new SigningFailed(__('captacion.encargo.sin_sitio_titulares'));
-            }
+            $more = ['venta_modalidad' => $on->encargo['servicio'] ?? null, 'venta_modalidad_alcance' => $on->encargo['alcance'] ?? null];   // which service it is, and what it includes
             [$request] = OwnerIntakes::contract($template, $party, Property::query()->findOrFail($on->property_id), null, $userId, $more, now()->addDays(max(1, (int) $settings->get('firma_dias')))->toDateString());
         } catch (Throwable $e) {
             if (! $e instanceof SigningFailed) {
@@ -343,21 +345,21 @@ final class Mandates
     }
 
     /**
-     * The other owners, one role and two values each: «propietario_2»…
+     * Whether that document says all that was agreed.
      *
-     * @param  list<array<string, ?string>>  $owners
-     * @return array{values: array<string, string>, signers: array<string, array{name: string, email: ?string, phone: ?string}>}
+     * @param  array<string, mixed>  $terms
      */
-    private static function coOwners(array $owners): array
+    public static function covers(FormTemplate $template, array $terms): bool
     {
-        $out = ['values' => [], 'signers' => []];
-        foreach (array_values($owners) as $i => $owner) {
-            $role = 'propietario_'.($i + 2);
-            $out['values'] += [$role.'_nombre' => $owner['name'], $role.'_documento' => mb_strtoupper((string) $owner['tax_id'])];
-            $out['signers'][$role] = ['name' => $owner['name'], 'email' => $owner['email'], 'phone' => $owner['phone'] ?? null];
-        }
+        $keys = collect((array) $template->fields)->pluck('key');
 
-        return $out;
+        return (($terms['penalizacion'] ?? null) === null || $keys->contains(self::PENALTY_KEY)) && (($terms['meses'] ?? null) !== 0 || $keys->contains(self::OPEN_KEY));
+    }
+
+    /** @return array<string, array<string, mixed>> the others who own it, as they are on the file (OwnerProfile::coOwners) */
+    private static function coOwners(Party $party): array
+    {
+        return OwnerProfile::query()->where('party_id', $party->getKey())->first()?->coOwners() ?? [];
     }
 
     /** Whoever still has to sign, among the owners. */

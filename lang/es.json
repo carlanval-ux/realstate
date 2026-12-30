@@ -951,5 +951,8 @@
     "The scan must be a PDF, JPG or PNG.": "El escaneado tiene que ser un PDF, JPG o PNG.",
     "This request is already finished: it cannot be signed on paper.": "Esta solicitud ya está terminada: no se puede firmar en papel.",
     "Signed on paper, but the online link could not be cancelled: :e": "Firmado en papel, pero no se ha podido anular el enlace de firma: :e",
-    "Signed on paper (scan)": "Firmado en papel (escaneado)"
+    "Signed on paper (scan)": "Firmado en papel (escaneado)",
+    "Word document": "Documento de Word",
+    "Word document filled in the panel": "Word que rellena el panel",
+    "Your Word document with {{field_key}} where each value goes and the DocuSeal signature tags, e.g. {{Firma CLARTO;type=signature;role=CLARTO}}.": "Tu documento de Word con {{clave_del_campo}} donde va cada valor y las etiquetas de firma de DocuSeal, por ejemplo {{Firma CLARTO;type=signature;role=CLARTO}}."
 }

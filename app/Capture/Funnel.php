@@ -303,6 +303,7 @@ final class Funnel
         $on->messages()->whereNotNull('cuerpo')->update(['cuerpo' => null]);
         // What went out through «Comunicaciones» about this home: e-mails to the owner and notices to whoever carries it.
         Communication::query()->where('related_type', $on->getMorphClass())->where('related_id', (string) $on->getKey())->delete();
+        Drafts::forget($on);
         $on->forceFill(['lead_id' => null, 'nombre' => null, 'telefono' => null, 'email' => null, 'nota' => null, 'ghl_resumen' => null, 'motivacion' => null, 'encargo' => null, 'propuesta' => null, 'seguir_en' => null, 'permiso_prueba' => null, 'permiso_en' => null, 'permiso_origen' => null])->save();
     }
 

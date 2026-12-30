@@ -41,6 +41,42 @@ final class DocxPdf
      */
     public static function fill(string $docx, array $values, array $labels, array $required): string
     {
+        // U+2028 (line separator) in a value is a line break in the document.
+        $esc = fn (string $v): string => str_replace("\u{2028}", '</w:t><w:br/><w:t xml:space="preserve">', htmlspecialchars($v, ENT_XML1 | ENT_QUOTES, 'UTF-8'));
+
+        return self::edit($docx, function (string $xml) use ($values, $labels, $required, $esc): string {
+            $xml = self::withoutEmptyParagraphs($xml, $values);
+            $xml = preg_replace_callback('/\{\{#([a-zA-Z0-9_]+)\}\}(.*?)\{\{\/\1\}\}/s', fn (array $m): string => filled($values[$m[1]] ?? null) ? $m[2] : '', $xml);
+
+            return (string) preg_replace_callback('/\{\{([a-zA-Z0-9_]+)\}\}/', fn (array $m): string => filled($values[$m[1]] ?? null)
+                ? $esc((string) $values[$m[1]])
+                : (($required[$m[1]] ?? false) ? $esc('['.__('missing').': '.($labels[$m[1]] ?? $m[1]).']') : ''), (string) $xml);
+        });
+    }
+
+    /** The document filled in, to be read and not signed: without its signature fields and with that notice at the head of every page. */
+    public static function draft(string $docx, string $notice): string
+    {
+        $mark = '<w:p><w:pPr><w:spacing w:after="80"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/><w:color w:val="B84A00"/><w:sz w:val="18"/></w:rPr><w:t>'.htmlspecialchars($notice, ENT_XML1 | ENT_QUOTES, 'UTF-8').'</w:t></w:r></w:p>';
+        $marked = false;
+        $put = fn (string $xml, string $after): string => (string) preg_replace_callback('#<'.$after.'\b[^>]*>#', fn (array $m): string => $m[0].$mark, $xml, 1);
+        $docx = self::edit($docx, function (string $xml, string $part) use (&$marked, $put): string {
+            // Whatever is between braces, even split by Word in pieces, without breaking what holds them.
+            $xml = (string) preg_replace_callback('/\{\{(?:[^{}<]|<[^>]*>)*\}\}/', fn (array $m): string => implode('', preg_match_all('/<[^>]*>/', $m[0], $tags) ? $tags[0] : []), $xml);
+            if (! str_starts_with($part, 'word/header')) {
+                return $xml;
+            }
+            $marked = true;
+
+            return $put($xml, 'w:hdr');
+        });
+
+        return $marked ? $docx : self::edit($docx, fn (string $xml, string $part): string => $part === 'word/document.xml' ? $put($xml, 'w:body') : $xml);
+    }
+
+    /** @param callable(string, string): string $change  what each part with text in it (body, headers and footers) becomes */
+    public static function edit(string $docx, callable $change): string
+    {
         $tmp = tempnam(sys_get_temp_dir(), 'firma-docx-');
         file_put_contents($tmp, $docx);
         try {
@@ -48,19 +84,12 @@ final class DocxPdf
             if ($zip->open($tmp) !== true) {
                 throw new SigningFailed(__('The Word document of the form cannot be read.'));
             }
-            // U+2028 (line separator) in a value is a line break in the document.
-            $esc = fn (string $v): string => str_replace("\u{2028}", '</w:t><w:br/><w:t xml:space="preserve">', htmlspecialchars($v, ENT_XML1 | ENT_QUOTES, 'UTF-8'));
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $name = (string) $zip->getNameIndex($i);
                 if (! preg_match(self::PARTS, $name)) {
                     continue;
                 }
-                $xml = (string) $zip->getFromIndex($i);
-                $xml = preg_replace_callback('/\{\{#([a-zA-Z0-9_]+)\}\}(.*?)\{\{\/\1\}\}/s', fn (array $m): string => filled($values[$m[1]] ?? null) ? $m[2] : '', $xml);
-                $xml = preg_replace_callback('/\{\{([a-zA-Z0-9_]+)\}\}/', fn (array $m): string => filled($values[$m[1]] ?? null)
-                    ? $esc((string) $values[$m[1]])
-                    : (($required[$m[1]] ?? false) ? $esc('['.__('missing').': '.($labels[$m[1]] ?? $m[1]).']') : ''), (string) $xml);
-                $zip->addFromString($name, (string) $xml);
+                $zip->addFromString($name, $change((string) $zip->getFromIndex($i), $name));
             }
             $zip->close();
 
@@ -68,6 +97,20 @@ final class DocxPdf
         } finally {
             @unlink($tmp);
         }
+    }
+
+    /**
+     * A paragraph that is all of it one optional part without a value goes away whole, and does not leave a blank line. A
+     * table cell always keeps one paragraph: Word does not open a document with an empty cell.
+     *
+     * @param  array<string, ?string>  $values
+     */
+    private static function withoutEmptyParagraphs(string $xml, array $values): string
+    {
+        $xml = (string) preg_replace_callback('#<w:p[ >].*?</w:p>#s', fn (array $m): string => ! str_contains($m[0], '<w:sectPr')
+            && preg_match('/^\s*\{\{#([a-zA-Z0-9_]+)\}\}.*\{\{\/\1\}\}\s*$/s', strip_tags($m[0]), $part) === 1 && blank($values[$part[1]] ?? null) ? '' : $m[0], $xml);
+
+        return (string) preg_replace('#(<w:tc>(?:<w:tcPr/>|<w:tcPr>(?:(?!</w:tcPr>).)*</w:tcPr>)?)(</w:tc>)#s', '$1<w:p/>$2', $xml);
     }
 
     /** Plain text of the document (to check its DocuSeal tags). */

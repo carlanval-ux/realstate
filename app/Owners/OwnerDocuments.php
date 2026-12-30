@@ -151,11 +151,15 @@ final class OwnerDocuments
     }
 
     /**
+     * The roles the owner's side signs with; with the second ones, also the co-owners' («propietario_2»…).
+     *
      * @param  list<string>  $from
      * @return list<string>
      */
     public static function ownerRoles(?FormTemplate $template, array $from = ['owner', 'owner_2']): array
     {
-        return collect((array) $template?->roles)->whereIn('from', $from)->pluck('key')->values()->all();
+        return collect((array) $template?->roles)
+            ->filter(fn (array $role): bool => in_array($role['from'] ?? null, $from, true) || (in_array('owner_2', $from, true) && preg_match('/^propietario_\d+$/', (string) $role['key']) === 1))
+            ->pluck('key')->values()->all();
     }
 }

@@ -74,7 +74,7 @@ final class Signing
         $owner = $party && class_exists(\App\Owners\OwnerProfile::class)
             ? \App\Owners\OwnerProfile::query()->where('party_id', $party->getKey())->first()
             : null;
-        $profile = $owner?->makeHidden(['iban'])->attributesToArray();
+        $profile = $owner?->makeHidden(['iban', 'co_owners'])->attributesToArray();
         // «domicilio»: the full line as the owner file shows it (postal address when it differs from the fiscal one).
         $address = $owner ? ['domicilio' => $owner->noticeAddressLine(), 'domicilio_fiscal' => $owner->addressLine('fiscal'),
             'domicilio_postal' => ($owner->postal_same_as_fiscal ?? true) ? $owner->addressLine('fiscal') : $owner->addressLine('postal')] : [];
@@ -82,8 +82,10 @@ final class Signing
         // A company signs through its representative(s), each with their own e-mail and mobile (the company's as fallback).
         $signer = fn (string $p): ?array => filled($owner?->{$p.'_name'})
             ? ['name' => $owner->{$p.'_name'}, 'email' => $owner->{$p.'_email'} ?: $party?->email, 'phone' => $owner->{$p.'_phone'} ?: $party?->phone] : null;
+        // A person's co-owners sign with them, each in their own role: «propietario_2», «propietario_3»…
         $signers = $owner?->person_type === 'juridica'
-            ? array_filter(['owner' => $signer('representative'), 'owner_2' => $owner->board_type === 'mancomunados' ? $signer('representative2') : null]) : [];
+            ? array_filter(['owner' => $signer('representative'), 'owner_2' => $owner->board_type === 'mancomunados' ? $signer('representative2') : null])
+            : array_map(fn (array $one): array => \Illuminate\Support\Arr::only($one, ['name', 'email', 'phone']), $owner?->coOwners() ?? []);
 
         return [
             'propietario' => ($party?->attributesToArray() ?? []) + $address + ($profile ? ['perfil' => array_diff_key($profile, ['iban' => 1])] : []) + ['firmantes' => $signers],
@@ -133,6 +135,9 @@ final class Signing
         $joint = $company && $owner?->board_type === 'mancomunados' && filled($owner->representative2_name);
         $type = $property?->property_type instanceof \BackedEnum ? $property->property_type->value : $property?->property_type;
         $empresa = array_filter((array) config('clarto.empresa'), 'is_scalar');
+        $others = $owner?->coOwners() ?? [];
+        // How each one holds the home is only said when there is something to say: a sole owner is just the owner.
+        $told = $owner !== null && ! $company && ($others !== [] || $owner->ownership_pct !== null || ! in_array($owner->holder_type, [null, 'propietario'], true));
 
         return [
             'propietario_fisica' => $owner && ! $company ? 'Sí' : null,
@@ -163,7 +168,10 @@ final class Signing
             'fecha_firma' => now('Europe/Madrid')->format('d/m/Y'), 'lugar_firma' => $empresa['localidad'] ?? null,
             // Sale mandate («Configuración acuerdo de venta»): exclusive or not, months, renewal, % and price.
             ...array_map(fn (string $k): mixed => $inmueble[$k] ?? null, array_combine(\App\Models\PropertyTerms::SALE_KEYS, \App\Models\PropertyTerms::SALE_KEYS)),
-        ] + collect($empresa)->mapWithKeys(fn ($v, string $k): array => ['clarto_'.$k => (string) $v])->all();
+            'propietario_titularidad' => $told ? \App\Owners\OwnerProfile::holding($owner->holder_type, $owner->ownership_pct, $locale) : null,
+        ] + collect($others)->flatMap(fn (array $one, string $role): array => [$role.'_nombre' => $one['name'], $role.'_documento' => $one['tax_id'],
+            $role.'_titularidad' => \App\Owners\OwnerProfile::holding($one['type'], $one['share'], $locale)])->all()
+        + collect($empresa)->mapWithKeys(fn ($v, string $k): array => ['clarto_'.$k => (string) $v])->all();
     }
 
     /**
@@ -186,6 +194,8 @@ final class Signing
             }
             $values[$field['key']] = $value;
         }
+        // The other owners go in every document that has a place for them, whether or not its field list names them.
+        $values += array_filter((array) ($context['contrato'] ?? []), fn (string $key): bool => preg_match('/^propietario_(\d+_|titularidad$)/', $key) === 1, ARRAY_FILTER_USE_KEY);
 
         return ['values' => $values, 'missing' => self::missing($template, $values)];
     }
@@ -232,7 +242,7 @@ final class Signing
         // An optional role (e.g. the second joint administrator) is left out when its file has no one for it: it is
         // added by hand only when the document carries its signature (checked on sending).
         return array_values(array_filter(array_map(function (array $role) use ($party, $c, $user, $ownerSigners): ?array {
-            $signer = match ($role['from'] ?? '') {
+            $signer = $ownerSigners[$role['key']] ?? match ($role['from'] ?? '') {
                 'owner' => $ownerSigners['owner'] ?? ['name' => $party?->name, 'email' => $party?->email, 'phone' => $party?->phone],
                 'owner_2' => $ownerSigners['owner_2'] ?? ['name' => null, 'email' => null, 'phone' => null],
                 'collaborator' => ['name' => ($c['kind'] ?? null) === 'empresa' ? ($c['representative_name'] ?? null) : ($c['name'] ?? null), 'email' => $c['email'] ?? null, 'phone' => $c['whatsapp'] ?? null],
@@ -319,6 +329,16 @@ final class Signing
             throw new SigningFailed(__('The signature provider cannot deliver an advanced signature in this environment (only DocuSeal EU, production).'));
         }
         $signers = $this->signers($input['signers'] ?? [], $template);
+        // An owner's mandate goes with all its owners or not at all.
+        if ($template !== null && \App\Owners\OwnerIntakes::isMandate((string) $template->key)) {
+            $owners = array_filter((array) $ctx['propietario']['firmantes'], fn (string $role): bool => str_starts_with($role, 'propietario_'), ARRAY_FILTER_USE_KEY);
+            if (array_diff_key($owners, collect((array) $template->roles)->keyBy('key')->all()) !== []) {
+                throw new SigningFailed(__('captacion.encargo.sin_sitio_titulares'));
+            }
+            if (($unsigned = array_diff_key($owners, array_column($signers, null, 'role'))) !== []) {
+                throw new SigningFailed(__('propietarios.titulares.falta_firmante', ['nombres' => implode(', ', array_column($unsigned, 'name'))]));
+            }
+        }
         // Checked on the document as it will be sent: an optional part ({{#key}}…{{/key}}) may carry a signature,
         // e.g. the second joint administrator's, which is only there when that field has a value.
         $labels = collect((array) $template?->fields)->pluck('label', 'key')->all();
