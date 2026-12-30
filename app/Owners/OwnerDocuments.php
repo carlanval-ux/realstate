@@ -50,9 +50,10 @@ final class OwnerDocuments
      * Sends it for signature; the signing link also goes by $channel when the provider gives one.
      *
      * @param  array<string, ?string>  $typed
+     * @param  ?array<string, mixed>  $own  what was changed in its text for this owner (App\Signing\TemplateEditor::own)
      * @return array{0: SignatureRequest, 1: bool, 2: ?string} the request, whether the link message went out, and the courtesy translation line (null: owner reads Spanish)
      */
-    public static function send(FormTemplate $template, Party $party, ?Property $property, array $typed, string $channel, ?int $actorId, string $title): array
+    public static function send(FormTemplate $template, Party $party, ?Property $property, array $typed, string $channel, ?int $actorId, string $title, ?array $own = null): array
     {
         $filled = self::fill($template, $party, $property, $typed);
         $models = $filled['context']['_models'];
@@ -62,7 +63,7 @@ final class OwnerDocuments
         $request = Signing::make()->send([
             'template_id' => $template->getKey(), 'title' => $title, 'party_id' => $party->getKey(),
             'property_id' => $models['property']?->getKey(), 'instruction_id' => $models['instruction']?->getKey(),
-            'values' => $filled['values'], 'signers' => $signers,
+            'values' => $filled['values'], 'signers' => $signers, 'texto' => $own,
         ], $actorId);
 
         $link = $request->signers()->whereIn('role', $ownerRoles)->first()?->sign_url;
@@ -121,6 +122,9 @@ final class OwnerDocuments
             return null;
         }
         $language = __('propietarios.formulario.evidencia.idiomas.'.$locale);
+        if (filled($request->template_snapshot['texto'] ?? null)) {   // the translation is of the form, and this one no longer says that
+            return __('plantillas.sin_traduccion', ['language' => $language]);
+        }
         $path = ((array) $template->translations)[$locale] ?? null;
         $disk = Storage::disk(config('firma.disk'));
         if (blank($path) || ! $disk->exists($path)) {

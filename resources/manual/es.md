@@ -1113,6 +1113,7 @@ escribe hasta ese día.
 Con **Enviar borrador del contrato**, en la ficha del embudo, el propietario puede leer el contrato antes de firmarlo.
 
 1. Revisa el nombre, las condiciones y el correo. Debajo ves el **contenido del contrato**, que cambia con lo que pongas.
+   Si hace falta, pulsa sobre un párrafo y cámbialo: ver «Cambiar el texto de un contrato».
 2. Elige **WhatsApp**, **Correo** o los dos, y ajusta el texto. Por WhatsApp va un enlace; por correo, además, el PDF.
 3. Pulsa **Enviar borrador**. El panel te dice por qué vía ha salido, y en la ficha queda la fecha.
 
@@ -1124,7 +1125,7 @@ blanco. Si lo envías otra vez, el enlace anterior abre la última versión. El 
 
 1. Pulsa **Preparar encargo de venta** y pon lo que habéis acordado: modalidad, honorarios, duración y precio. Los honorarios y los meses de la
    modalidad salen puestos, pero **puedes cambiarlos en cada cliente, hasta cero**. Con 0 meses, el encargo no tiene plazo mínimo, exclusiva ni
-   penalización, y el contrato lo dice así.
+   penalización, y el contrato lo dice así. Debajo está el contrato, con lo que escribiste en el borrador: puedes cambiarlo antes de prepararlo.
 2. Si faltan datos, el propietario recibe un formulario seguro. Puede añadir a los demás propietarios. En la venta no se pide IBAN.
 3. Con los datos completos, el encargo sale a firmar solo. Los recordatorios también.
 4. Cuando firman todos, el inmueble pasa a **Inmueble captado** y cada uno recibe su copia.
@@ -1476,7 +1477,7 @@ Lo hacen responsables y administración. Quien lleva el traspaso ve cómo va cad
 
 1. Abre el presupuesto generado. Debajo de cada pagador están los documentos que tiene que firmar.
 2. Comprueba con **Completar datos** que tiene correo, móvil, NIF y dirección.
-3. Pulsa **Enviar a firmar** en cada documento.
+3. Con **Ver y editar** lees el documento y, si hace falta, cambias su texto para ese cliente. Después pulsa **Enviar a firmar**.
 4. Pulsa **Enviarle el enlace** y elige WhatsApp o correo. Hasta que no lo haces, el cliente no recibe tu mensaje.
 5. Al abrirlo, el cliente recibe un código por SMS y firma. Después firma CLARTO.
 
@@ -1847,6 +1848,34 @@ falta **«correo.contenido»** o ser administrador. Los colaboradores, nunca. Ca
 
 Sirve para preparar un documento con los datos del expediente y enviarlo a firmar. Solo lo usan los **administradores**.
 
+### Descargar las plantillas vigentes
+
+Los responsables y la administración las tienen en **Documentación → Formularios**, o con el botón **Plantillas vigentes** de «Documentación de la
+empresa». Pulsa **Descargar** y elige **Word** (castellano y, si existe, inglés o turco) o **PDF**.
+
+Llevan una línea donde va cada dato. Lo que solo se pone en algunos casos sale entre corchetes: «Solo si: …». Bórralo si no corresponde. Cuando
+hay una versión nueva activa, la lista ya enseña esa. Para un cliente concreto es mejor prepararlo desde el panel: sale relleno y se firma en línea.
+
+### Cambiar el texto de un contrato
+
+El contrato se ve completo antes de enviarlo, y se puede cambiar ahí mismo: en el **borrador**, en el **encargo de venta**, en el **contrato de
+alquiler** (dentro de **Enviar formulario al propietario**), en la **entrega de llaves**, en **Preparar documento para firma** y en los documentos
+de **Traspasos** que se firman (**Ver y editar**).
+
+1. Pulsa sobre el párrafo y escribe. Tienes **Negrita**, **Deshacer** y **Rehacer**. Una línea en blanco separa párrafos; si lo borras todo, el
+   párrafo no sale.
+2. Los datos y las firmas salen marcados. No se escriben a mano: cambia el dato en su casilla.
+3. Los párrafos cambiados quedan señalados. Con **Restaurar el párrafo** o **Volver al texto de la plantilla** recuperas el original.
+
+El cambio es **solo para ese cliente**: la plantilla no se toca. Si el contrato ya se ha enviado a firmar, hay que anularlo y prepararlo otra vez.
+
+* Si después se activa otra versión de la plantilla, el panel no envía el contrato y te pide que repitas los cambios.
+* Un contrato cambiado a mano se envía solo en castellano, sin la traducción de cortesía al inglés o al turco.
+* El consentimiento de protección de datos no se cambia por cliente.
+* Las cláusulas aprobadas se revisan con dirección o con el equipo jurídico antes de cambiarlas.
+
+### Formularios y envío a firma (administradores)
+
 **Formularios** (menú **Documentación → Formularios**): el catálogo de documentos. Cada uno tiene **Versión**,
 **Estado** (**Borrador**, **Activo** o **Retirado**), **Nivel de firma** (**Firma electrónica simple** o **Firma
 electrónica avanzada**), **Origen** (**Plantilla de DocuSeal** o **PDF subido**) y campos que se rellenan solos con los
@@ -1855,9 +1884,9 @@ usado no se cambia: pulse **Nueva versión**. **Vista previa** descarga cómo qu
 nunca se ha enviado a firmar (por ejemplo, una prueba o un borrador que sobra); las que ya se usaron no se pueden borrar,
 porque son el registro de lo que se firmó: retírelas.
 
-**Cambiar el texto de un contrato.** En los formularios hechos con Word, abra el formulario y pulse **Editar el texto**: castellano, inglés o
-turco. Cada párrafo tiene su casilla; lo que va entre `**dos asteriscos**` sale en negrita. No toque lo que va entre llaves: ahí se escriben los
-datos y van las firmas. Si la versión está activa o ya se ha enviado, el cambio se guarda en una **versión nueva, en borrador**: revísela con
+**Cambiar el texto de la plantilla.** Vale para todos los contratos que se hagan después. En los formularios hechos con Word, abra el formulario y
+pulse **Editar el texto**: castellano, inglés o turco. Se escribe sobre el propio documento, igual que en el contrato de un cliente; los datos y las
+firmas salen marcados y se dejan donde están. Si la versión está activa o ya se ha enviado, el cambio se guarda en una **versión nueva, en borrador**: revísela con
 **Vista previa** y pulse **Activar esta versión**. La anterior pasa a **Retirado** y lo ya enviado no cambia. Las traducciones no cambian solas, y
 los cambios de condiciones se revisan antes con dirección y con el equipo jurídico.
 
@@ -1866,7 +1895,8 @@ del propietario, en el encargo o en **Documentación → Firmas**.
 
 1. **Archivo**: propietario, inmueble y encargo. Sus datos rellenan el formulario.
 2. **Documento**: **Título** y **Formulario**, o **Adjuntar un PDF**.
-3. **Datos del documento**: revise los valores; puede corregir cualquiera. Lo que falte sale en rojo: «Falta: …».
+3. **Datos del documento**: revise los valores; puede corregir cualquiera. Lo que falte sale en rojo: «Falta: …». Debajo, en **Contenido del
+   documento**, lo lee entero y puede cambiar el texto.
 4. **Firmantes**: rol, nombre, correo y móvil (**Añadir firmante**). **Código por SMS** hace que DocuSeal pida un código
    al firmante. No cambia el nivel de firma.
 5. Pulse **Vista previa** y revise el PDF. Solo entonces se activa **Enviar a firma**, que **no se puede deshacer**. Si

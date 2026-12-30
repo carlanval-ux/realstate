@@ -16,6 +16,7 @@ use Liberu\RealEstate\Parties\Models\Party;
  * @property string $rol one of ROLES
  * @property ?int $representa_id whom they represent, of the same transfer
  * @property ?string $nota
+ * @property ?array<string, array<string, mixed>> $textos what was changed in the text of each of their papers (App\Signing\TemplateEditor::own)
  */
 final class Person extends Model
 {
@@ -27,7 +28,7 @@ final class Person extends Model
 
     protected function casts(): array
     {
-        return ['transfer_id' => 'integer', 'party_id' => 'integer', 'representa_id' => 'integer'];
+        return ['textos' => 'array', 'transfer_id' => 'integer', 'party_id' => 'integer', 'representa_id' => 'integer'];
     }
 
     public function name(): string

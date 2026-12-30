@@ -128,7 +128,7 @@ return [
         'datos' => 'İletişim, hizmet ve not', 'escribir' => 'Yaz', 'escribir_real' => 'Kazanım numarasından hemen gider.', 'escribir_simulado' => 'Simülasyondayız: kaydedilir ama gitmez.', 'usar_texto' => 'Hazır bir yanıttan başla', 'enviado' => 'Mesaj gönderildi', 'simulado' => 'Simüle edildi: hiçbir şey gitmedi', 'cita' => 'Randevu ver', 'mas' => 'Daha fazla',
         'resultado' => 'Sonucu kaydet', 'encargo' => 'Satış yetkisi hazırla', 'reintentar_encargo' => 'Yetkiyi yeniden gönder',
         'propuesta_enviada' => 'Teklif gönderildi', 'propuesta_enviada_ayuda' => 'Teklif sahibin eline geçince işaretleyin. Takipler o andan itibaren gider ve yanıt verirse durur.', 'baja_supresion' => 'Verilerinin silinmesini de istiyor', 'baja_supresion_ayuda' => 'Yazılmamasının yanında ekibe haber verilir: bir ay içinde yazılı yanıt verilmelidir.',
-        
+
         'aclarar' => 'Bu mülkle ilgili', 'aclarar_si' => 'Evet, bu mülk', 'aclarado' => 'Mesajlar bu mülke taşındı',
     ],
     'citas' => [

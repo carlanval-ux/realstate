@@ -10,10 +10,12 @@ use App\Filament\Transfers\TransferResource\RelationManagers\SignaturesRelationM
 use App\Intelligence\IntelligenceAccess;
 use App\Models\Communication;
 use App\Models\User;
+use App\Signing\DocxPdf;
 use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
+use App\Signing\TemplateEditor;
 use App\Transfers\Documents;
 use App\Transfers\Models\Payer;
 use App\Transfers\Models\Person;
@@ -444,6 +446,38 @@ it('does it all from the screens of «Traspasos», for whoever may', function ()
         ->mountAction('papel', $arguments)->assertSet('mountedActions.0.data.firmado_el', '2027-03-10')->set('mountedActions.0.data.archivo', ($this->pdf)())->callMountedAction()->assertHasNoFormErrors()->assertNotified(__('traspasos_firma.hecho.papel'));
     expect($quote->fresh()->estado)->toBe('aceptado');
     Livewire::test(EditQuote::class, ['record' => $quote->getRouteKey()])->assertSee(__('traspasos_firma.archivos.papel'))->call('firmado', TransferSignature::query()->latest('id')->value('id'), 'papel')->assertFileDownloaded();
+})->skipOnWindows();
+
+it('changes the text of a paper for one client, that is what is sent, and only while it is not', function () {
+    ($this->install)();
+    $quote = ($this->quote)();
+    $payer = $quote->payers->sole();
+    $template = Documents::toRead('encargo-vendedor', $payer)[0];
+    $read = TemplateEditor::read($template, 'es');
+    $says = fn (string $text): string => (string) json_encode(['sha' => $read['sha'], 'parrafo' => [0 => $text]]);
+    foreach ([$this->sales, $this->colleague, $this->foreigner] as $user) {
+        expect(($this->refusal)(fn () => Signatures::write('encargo-vendedor', $payer, $user, $says('Pactado'))))->toBe('sin_permiso');
+    }
+    expect(($this->refusal)(fn () => Signatures::write('presupuesto', $payer, $this->manager, $says('Pactado'))))->toBe('traspasos_firma.motivos.no_se_firma')
+        ->and(($this->refusal)(fn () => Signatures::write('encargo-vendedor', $payer, $this->manager, null)))->toBe('traspasos_firma.motivos.no_hecho')
+        ->and(($this->refusal)(fn () => Signatures::write('encargo-vendedor', $payer, $this->manager, $says('{{Firma otra;type=signature;role=OTRA}}'))))->toBe('traspasos_firma.motivos.no_hecho');
+
+    ($this->as)($this->manager);
+    Livewire::test(EditQuote::class, ['record' => $quote->getRouteKey()])->assertSee(__('traspasos_firma.acciones.texto'))
+        ->callAction('texto', ['contrato' => $says('Pactado con {{cliente_nombre}}')], ['pagador' => $payer->id, 'tipo' => 'encargo-vendedor'])->assertNotified(__('traspasos_firma.hecho.texto'));
+    expect($payer->fresh()->textos['encargo-vendedor']['parrafo'])->toBe([0 => 'Pactado con {{cliente_nombre}}'])->and(($this->history)($quote))->toContain('texto_cambiado')
+        ->and(DocxPdf::text(Documents::docx('encargo-vendedor', $payer->fresh())['docx']))->toContain('Pactado con Vendedora Ficticia')->and(TemplateEditor::read($template->fresh(), 'es'))->toBe($read);
+    $signature = ($this->send)($quote->fresh());
+    expect($signature->request->template_snapshot['texto']['parrafo'])->toBe([0 => 'Pactado con {{cliente_nombre}}'])
+        ->and(($this->refusal)(fn () => Signatures::write('encargo-vendedor', $payer, $this->manager, null)))->toBe('traspasos_firma.motivos.ya_enviado');
+
+    // The papers of a person, from the file of the transfer.
+    $transfer = ($this->file)();
+    $buyer = ($this->person)($transfer->fresh(), 'comprador');
+    $sha = TemplateEditor::read(Documents::toRead('confidencialidad', $buyer)[0], 'es')['sha'];
+    Livewire::test(SignaturesRelationManager::class, ['ownerRecord' => $transfer->fresh(), 'pageClass' => EditTransfer::class])->mountTableAction('texto')->set('mountedActions.0.data.de', $buyer->id.':confidencialidad')
+        ->set('mountedActions.0.data.contrato', json_encode(['sha' => $sha, 'parrafo' => [0 => 'Reserva pactada']]))->callMountedAction()->assertHasNoFormErrors()->assertNotified(__('traspasos_firma.hecho.texto'));
+    expect($buyer->fresh()->textos['confidencialidad']['parrafo'])->toBe([0 => 'Reserva pactada'])->and(($this->history)($transfer))->toContain('texto_cambiado');
 })->skipOnWindows();
 
 it('lists in the file of the transfer what is of its quotes and its people, and makes and files the papers of these', function () {

@@ -5,15 +5,21 @@ declare(strict_types=1);
 namespace App\Filament\Owners\Pages;
 
 use App\Acquisition\GhlHandoff;
+use App\Filament\Owners\OwnerIntakeAction;
 use App\Filament\Owners\OwnerResource;
 use App\Filament\Pages\OwnerLinkingQueue;
 use App\Owners\OwnerIntake;
+use App\Owners\OwnerIntakes;
 use App\Owners\OwnerProfile;
+use App\Signing\FormTemplate;
+use App\Signing\SigningFailed;
+use App\Signing\TemplateEditor;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 
 final class ListOwners extends ListRecords
@@ -38,17 +44,29 @@ final class ListOwners extends ListRecords
     {
         return Action::make('registrationLink')->label(__('propietarios.formulario.registro'))->icon('heroicon-o-qr-code')->color('gray')
             ->visible(fn (): bool => OwnerProfile::canAccess())
-            ->requiresConfirmation()->modalIcon('heroicon-o-link')
+            ->modalWidth('4xl')->modalIcon('heroicon-o-link')
             ->modalHeading(__('propietarios.formulario.registro'))->modalDescription(__('propietarios.formulario.registro_ayuda', ['days' => OwnerIntake::DAYS]))
             ->modalSubmitActionLabel(__('propietarios.formulario.registro_generar'))
             ->fillForm(['operation' => 'alquiler'])
-            ->schema([ToggleButtons::make('operation')->label(__('propietarios.formulario.venta.operacion'))->inline()->required()
-                ->options(__('propietarios.formulario.venta.operaciones'))->helperText(__('propietarios.formulario.venta.operacion_ayuda'))])
-            ->action(function (array $data): void {
+            ->schema([ToggleButtons::make('operation')->label(__('propietarios.formulario.venta.operacion'))->inline()->live()->required()
+                ->options(__('propietarios.formulario.venta.operaciones'))->helperText(__('propietarios.formulario.venta.operacion_ayuda')),
+                // Who will fill it in is not known: the one of a natural person. A company's is told to the team (OwnerIntakes::sign).
+                OwnerIntakeAction::contract(fn (): ?FormTemplate => OwnerIntakes::template())])
+            ->action(function (array $data, Action $action): void {
                 $teamId = Filament::getTenant()?->getKey() ?? auth()->user()?->current_team_id;
                 abort_if($teamId === null, 403);
                 $operation = (string) ($data['operation'] ?? 'alquiler');
+                $template = $operation === 'alquiler' ? OwnerIntakes::template() : null;
+                try {
+                    $own = $template === null ? null : TemplateEditor::own($template, $data['contrato'] ?? null, (int) auth()->id());
+                } catch (SigningFailed $e) {
+                    Notification::make()->danger()->title($e->getMessage())->persistent()->send();
+                    $action->halt();
+
+                    return;
+                }
                 [$intake, $url] = OwnerIntake::issue(null, null, (int) auth()->id(), 'enlace', $teamId, operation: $operation);
+                $intake->forceFill(['contract_text' => $own])->save();
                 $this->replaceMountedAction('registrationLinkReady', ['url' => $url, 'expires' => $intake->expires_at->timezone('Europe/Madrid')->format('d/m/Y'), 'operation' => $intake->operation]);
             });
     }

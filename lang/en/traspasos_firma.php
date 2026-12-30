@@ -13,6 +13,7 @@ return [
         'anulado' => 'Send cancelled',
     ],
     'acciones' => [
+        'texto' => 'View and edit',
         'firmar' => 'Send to be signed',
         'enlace' => 'Send them the link',
         'anularFirma' => 'Cancel the send',
@@ -37,11 +38,13 @@ return [
         'firmado_el' => 'Day it was signed',
     ],
     'hecho' => [
+        'texto' => 'Text saved',
         'firmar' => 'Sent to be signed',
         'anularFirma' => 'Send cancelled',
         'papel' => 'Signed document filed',
     ],
     'ayudas' => [
+        'texto' => 'Click any paragraph to change it. The change is only for this client and this document: the template is not touched. If the quote is replaced by another one, the new one uses the template text.',
         'firmar' => 'You are about to send this document to :quien to sign. It needs their email and mobile: they will get a code by SMS. Then send them the link. If the quote is not accepted yet, it can be signed until its last valid day.',
         'simulado' => 'Electronic signature is in test mode: nothing has really been sent.',
         'enlace' => 'We send them a message with the link to sign, to the contact details the document was sent with.',
@@ -68,6 +71,8 @@ return [
     ],
     'por_firma' => 'By signing all their documents',
     'historial' => [
+        'texto_cambiado' => 'Text of a document changed',
+        'texto_restaurado' => 'Text of a document set back to the template',
         'firma_enviada' => 'Document sent to be signed',
         'firma_firmado' => 'Document signed',
         'firma_rechazado' => 'Declined to sign a document',

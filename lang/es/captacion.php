@@ -128,7 +128,7 @@ return [
         'datos' => 'Contacto, servicio y nota', 'escribir' => 'Escribir', 'escribir_real' => 'Sale ahora mismo por el número de captación.', 'escribir_simulado' => 'Estamos en simulación: se apunta, pero no sale.', 'usar_texto' => 'Partir de una respuesta preparada', 'enviado' => 'Mensaje enviado', 'simulado' => 'Simulado: no ha salido nada', 'cita' => 'Dar cita', 'mas' => 'Más',
         'resultado' => 'Apuntar el resultado', 'encargo' => 'Preparar encargo de venta', 'reintentar_encargo' => 'Volver a enviar el encargo',
         'propuesta_enviada' => 'Propuesta enviada', 'propuesta_enviada_ayuda' => 'Márcalo cuando el propietario ya la tenga. Desde ese momento salen los seguimientos, y se paran si contesta.', 'baja_supresion' => 'También pide que borremos sus datos', 'baja_supresion_ayuda' => 'Además de no escribirle, avisa al equipo: hay que contestarle por escrito en el plazo de un mes.',
-        
+
         'aclarar' => 'Es de este inmueble', 'aclarar_si' => 'Sí, es de este', 'aclarado' => 'Mensajes pasados a este inmueble',
     ],
     'citas' => [

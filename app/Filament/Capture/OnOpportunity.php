@@ -24,9 +24,10 @@ use App\Capture\Models\Text;
 use App\Capture\Profiles;
 use App\Capture\Sender;
 use App\Communications\Communications;
+use App\Filament\Documents\ContractEditor;
 use App\Filament\Resources\FormTemplateResource;
 use App\Owners\Responsible;
-use App\Signing\SigningFailed;
+use App\Signing\FormTemplate;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
@@ -39,7 +40,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
-use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Support\Carbon;
@@ -254,7 +254,7 @@ trait OnOpportunity
             ->fillForm(function (): array {
                 $on = $this->on();
 
-                return [...self::termsSoFar($on), 'nombre' => $on->borrador['nombre'] ?? $on->person(), 'canales' => Drafts::CHANNELS, 'cuerpo' => Drafts::message($on), 'clave' => (string) Str::uuid()];
+                return [...self::termsSoFar($on), 'nombre' => $on->borrador['nombre'] ?? $on->person(), 'contrato' => ContractEditor::fromOwn($on->borrador['texto'] ?? $on->encargo['texto'] ?? null), 'canales' => Drafts::CHANNELS, 'cuerpo' => Drafts::message($on), 'clave' => (string) Str::uuid()];
             })
             ->schema(function (): array {
                 $terms = self::agreedTerms();
@@ -270,7 +270,7 @@ trait OnOpportunity
                             $fail(__('captacion.borrador.falta_enlace'));
                         }
                     }),
-                    Html::make(fn (Get $get): string => $this->contract(['servicio_id' => $get('servicio_id'), 'comision' => $get('comision'), 'meses' => $get('meses'), 'precio' => $get('precio'), 'nombre' => $get('nombre')])),
+                    $this->contract('nombre'),
                 ];
             })
             ->modalSubmitActionLabel(__('captacion.borrador.enviar_ya'))
@@ -310,20 +310,13 @@ trait OnOpportunity
             });
     }
 
-    /**
-     * What the contract says with those terms, or why it cannot be written yet.
-     *
-     * @param  array<string, mixed>  $terms
-     */
-    private function contract(array $terms): string
+    /** What the contract says with the terms of that window, to be read and, if need be, changed for this client; or why it cannot be written yet. */
+    private function contract(string ...$more): ContractEditor
     {
-        try {
-            $text = Drafts::html($this->on(), $terms);
-        } catch (CaptureException|SigningFailed $e) {
-            $text = '<p>'.e($e->getMessage()).'</p>';
-        }
+        $made = fn (Get $get): array => Drafts::document($this->on(), collect(['servicio_id', 'comision', 'meses', 'precio', ...$more])->mapWithKeys(fn (string $key): array => [$key => $get($key)])->all());
 
-        return '<h3 style="font-weight: 600; margin: 0 0 .5rem">'.e(__('captacion.borrador.contenido')).'</h3><div class="cap-contrato" role="region" tabindex="0" aria-label="'.e(__('captacion.borrador.contenido')).'">'.$text.'</div>';
+        return ContractEditor::make('contrato')->label(__('captacion.borrador.contenido'))->helperText(__('plantillas.ayuda_contrato'))
+            ->contract(fn (Get $get): FormTemplate => $made($get)[0], fn (Get $get): array => $made($get)[1]);
     }
 
     /** @return list<Select|TextInput> what the messages after the call take into account */
@@ -407,10 +400,10 @@ trait OnOpportunity
     /** «Preparar encargo de venta»: the terms agreed on the call. The rest goes by itself. */
     public function encargoAction(): Action
     {
-        return Action::make('encargo')->label(__('captacion.acciones.encargo'))->modalSubmitActionLabel(__('captacion.acciones.encargo'))->icon('heroicon-m-document-check')->color('success')
+        return Action::make('encargo')->label(__('captacion.acciones.encargo'))->modalWidth('4xl')->modalSubmitActionLabel(__('captacion.acciones.encargo'))->icon('heroicon-m-document-check')->color('success')
             ->visible(fn (): bool => in_array($this->on()->estado, Mandates::FROM, true))
             ->modalDescription(fn (): string => __($this->on()->encargo_estado === null || $this->on()->estado !== 'encargo' ? 'captacion.encargo.ayuda' : 'captacion.encargo.ya_hay_uno'))
-            ->fillForm(fn (): array => [...self::termsSoFar($this->on()), ...$this->on()->only(['party_id', 'property_id'])])
+            ->fillForm(fn (): array => [...self::termsSoFar($this->on()), ...$this->on()->only(['party_id', 'property_id']), 'contrato' => ContractEditor::fromOwn($this->on()->encargo['texto'] ?? $this->on()->borrador['texto'] ?? null)])
             ->schema([
                 ...self::agreedTerms(),
                 Select::make('party_id')->label(__('captacion.encargo.ficha'))->placeholder(__('captacion.encargo.ficha_nueva'))->live()->searchable()
@@ -420,7 +413,8 @@ trait OnOpportunity
                     ->getOptionLabelUsing(fn (mixed $value): ?string => Party::query()->where('team_id', self::team())->find($value)?->name)
                     ->afterStateUpdated(fn (Set $set) => $set('property_id', null)),
                 Select::make('property_id')->label(__('captacion.encargo.inmueble'))->placeholder(__('captacion.encargo.inmueble_nuevo'))->helperText(__('captacion.encargo.inmueble_ayuda'))->visible(fn (Get $get): bool => filled($get('party_id')))
-                    ->options(fn (Get $get): array => ($party = Party::query()->where('team_id', self::team())->find($get('party_id'))) === null ? [] : Mandates::homes($party)->mapWithKeys(fn (Property $home): array => [$home->getKey() => $home->reference().' · '.$home->address])->all()),
+                    ->options(fn (Get $get): array => ($party = Party::query()->where('team_id', self::team())->find($get('party_id'))) === null ? [] : Mandates::homes($party)->mapWithKeys(fn (Property $home): array => [$home->getKey() => $home->reference().' · '.$home->address])->all())->live(),
+                $this->contract('party_id', 'property_id'),
             ])
             ->action(function (array $data): void {
                 $state = null;
@@ -434,16 +428,25 @@ trait OnOpportunity
 
     public function reintentarEncargoAction(): Action
     {
-        return Action::make('reintentarEncargo')->label(__('captacion.acciones.reintentar_encargo'))->icon('heroicon-m-arrow-path')->color('gray')->requiresConfirmation()->modalDescription(__('captacion.encargo.reintentar_ayuda'))
+        return Action::make('reintentarEncargo')->label(__('captacion.acciones.reintentar_encargo'))->icon('heroicon-m-arrow-path')->color('gray')->modalWidth('4xl')->modalDescription(__('captacion.encargo.reintentar_ayuda'))
+            ->fillForm(fn (): array => ['contrato' => ContractEditor::fromOwn($this->on()->encargo['texto'] ?? null)])
+            ->schema([ContractEditor::make('contrato')->label(__('captacion.borrador.contenido'))->helperText(__('plantillas.ayuda_contrato'))
+                ->contract(fn (): FormTemplate => $this->agreedContract()[0], fn (): array => $this->agreedContract()[1])])
             ->visible(fn (): bool => $this->on()->estado === 'encargo' && $this->on()->party_id !== null && $this->on()->property_id !== null && in_array($this->on()->encargo_estado, ['datos_recibidos', 'preparado', 'rechazado', 'caducado'], true))
-            ->action(function (): void {
+            ->action(function (array $data): void {
                 $state = null;
-                if (self::attempt(function () use (&$state): void {
-                    $state = Mandates::retry($this->on(), auth()->id());
+                if (self::attempt(function () use ($data, &$state): void {
+                    $state = Mandates::retry($this->on(), auth()->id(), (string) ($data['contrato'] ?? ''));
                 })) {
                     self::sayMandate($state);
                 }
             });
+    }
+
+    /** @return array{0: FormTemplate, 1: array<string, ?string>} the mandate as it was agreed (Drafts::document) */
+    private function agreedContract(): array
+    {
+        return Drafts::document($this->on(), [...(array) $this->on()->encargo, 'servicio_id' => $this->on()->servicio_id]);
     }
 
     /** What it was left in, which is not always «sent»: something may be missing. */

@@ -13,6 +13,7 @@ return [
         'anulado' => 'Gönderim iptal edildi',
     ],
     'acciones' => [
+        'texto' => 'Gör ve düzenle',
         'firmar' => 'İmzaya gönder',
         'enlace' => 'Bağlantıyı gönder',
         'anularFirma' => 'Gönderimi iptal et',
@@ -37,11 +38,13 @@ return [
         'firmado_el' => 'İmzalandığı gün',
     ],
     'hecho' => [
+        'texto' => 'Metin kaydedildi',
         'firmar' => 'İmzaya gönderildi',
         'anularFirma' => 'Gönderim iptal edildi',
         'papel' => 'İmzalı belge eklendi',
     ],
     'ayudas' => [
+        'texto' => 'Değiştirmek için herhangi bir paragrafa tıkla. Değişiklik yalnızca bu müşteri ve bu belge içindir: şablona dokunulmaz. Teklifin yerine yenisi gelirse yeni teklif şablon metniyle çıkar.',
         'firmar' => 'Bu belgeyi imzalaması için :quien adlı kişiye göndereceksin. E-postası ve cep telefonu gerekir: SMS ile bir kod alacak. Sonra ona bağlantıyı gönder. Teklif henüz kabul edilmediyse, geçerli olduğu son güne kadar imzalanabilir.',
         'simulado' => 'Elektronik imza deneme modunda: gerçekte hiçbir şey gönderilmedi.',
         'enlace' => 'İmza bağlantısını, gönderim oluşturulurken kullanılan iletişim bilgilerine mesajla göndeririz.',
@@ -68,6 +71,8 @@ return [
     ],
     'por_firma' => 'Tüm belgelerini imzalayarak',
     'historial' => [
+        'texto_cambiado' => 'Bir belgenin metni değiştirildi',
+        'texto_restaurado' => 'Bir belgenin metni şablona döndürüldü',
         'firma_enviada' => 'Belge imzaya gönderildi',
         'firma_firmado' => 'Belge imzalandı',
         'firma_rechazado' => 'Bir belgeyi imzalamak istemedi',

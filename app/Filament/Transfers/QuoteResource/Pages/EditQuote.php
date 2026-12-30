@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Filament\Transfers\QuoteResource\Pages;
 
 use App\Capture\Notices;
+use App\Filament\Documents\ContractEditor;
 use App\Filament\Transfers\InTransfers;
 use App\Filament\Transfers\QuoteForm;
 use App\Filament\Transfers\QuoteResource;
 use App\Filament\Transfers\TransferResource;
 use App\Filament\Transfers\TransferResource\RelationManagers\SignaturesRelationManager;
 use App\Models\User;
+use App\Signing\FormTemplate;
 use App\Transfers\Documents;
 use App\Transfers\Models\Payer;
 use App\Transfers\Models\Quote;
@@ -188,6 +190,18 @@ final class EditQuote extends EditRecord
                 Notification::make()->warning()->title(__('traspasos_firma.ayudas.simulado'))->send();
             }
         })->requiresConfirmation()->modalDescription(fn (array $arguments): string => __('traspasos_firma.ayudas.firmar', ['quien' => $this->name($arguments)]));
+    }
+
+    /** Reads one of the papers that are signed and, if need be, changes its text for this client. */
+    public function textoAction(): Action
+    {
+        $paper = fn (array $arguments): array => Documents::toRead((string) ($arguments['tipo'] ?? ''), $this->payer($arguments));
+
+        return $this->signing('texto', 'heroicon-m-document-magnifying-glass', fn (array $data, array $arguments) => Signatures::write((string) ($arguments['tipo'] ?? ''), $this->payer($arguments), self::person(), $data['contrato'] ?? null))
+            ->modalWidth('4xl')->modalDescription(fn (array $arguments): string => $this->name($arguments))->modalSubmitActionLabel(__('plantillas.guardar'))
+            ->fillForm(fn (array $arguments): array => ['contrato' => ContractEditor::fromOwn(Documents::own((string) ($arguments['tipo'] ?? ''), $this->payer($arguments)))])
+            ->schema(fn (array $arguments): array => [ContractEditor::make('contrato')->label(__('plantillas.documento'))->helperText(__('traspasos_firma.ayudas.texto'))
+                ->contract(fn (): FormTemplate => $paper($arguments)[0], fn (): array => $paper($arguments)[1])]);
     }
 
     public function enlaceAction(): Action

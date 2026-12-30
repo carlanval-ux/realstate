@@ -44,7 +44,7 @@ final class OwnerIntake extends Model
         return [
             'expires_at' => 'datetime', 'revoked_at' => 'datetime', 'used_at' => 'datetime', 'privacy_accepted_at' => 'datetime',
             'withdrawal_informed_at' => 'datetime', 'early_start_requested' => 'boolean', 'answers' => 'array', 'changed_fields' => 'array',
-            'consent' => 'array',
+            'consent' => 'array', 'contract_text' => 'array',
         ];
     }
 

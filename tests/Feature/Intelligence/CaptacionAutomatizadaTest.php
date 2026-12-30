@@ -63,6 +63,7 @@ use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
+use App\Signing\TemplateEditor;
 use App\WeeklyReport\WeeklySettings;
 use App\WhatsApp\WhatsApp;
 use Filament\Actions\Testing\TestAction;
@@ -824,7 +825,7 @@ function captureContract(): FormTemplate
     chmod($word, 0755);
     config(['clarto.documentacion.soffice' => $word]);
     $template = captureMandate();
-    Storage::disk(config('firma.disk'))->put('firma/plantillas/encargo.docx', TransferDocx::make(['ENCARGO FICTICIO de {{propietario_nombre}} {{propietario_apellido1}}, con documento {{propietario_documento}}', 'Precio: {{precio_venta}} €. Servicio: {{venta_modalidad}}', '{{Firma;type=signature;role=PROPIETARIO}}']));
+    Storage::disk(config('firma.disk'))->put('firma/plantillas/encargo.docx', TransferDocx::make(['ENCARGO FICTICIO de {{propietario_nombre}} {{propietario_apellido1}}, con documento {{propietario_documento}}', 'Precio: {{precio_venta}} €. Servicio: {{venta_modalidad}}', '{{Firma;type=signature;role=PROPIETARIO}}', '{{Firma CLARTO;type=signature;role=CLARTO}}']));
     $template->forceFill(['source' => 'docx', 'pdf_path' => 'firma/plantillas/encargo.docx', 'fields' => [...$template->fields, ['key' => 'propietario_apellido1', 'label' => 'Apellido', 'source' => '', 'required' => true, 'role' => 'propietario']]])->save();
 
     return $template;
@@ -1880,9 +1881,8 @@ it('shows the contract in the window and sends it as a draft by WhatsApp and e-m
     $template = captureContract();
 
     // What it says is in the window, with the terms as they are changed.
-    $page()->mountAction('borrador')->assertMountedActionModalSee(['ENCARGO FICTICIO de Persona Ficticia, con documento __________', 'Precio: 95.000'])->assertMountedActionModalDontSee('type=signature')
-        ->setActionData(['precio' => 90000, 'nombre' => 'Persona Cambiada'])->assertMountedActionModalSee(['Precio: 90.000', 'de Persona Cambiada,'])
-        ->setActionData(['nombre' => 'Persona'])->assertMountedActionModalSee('de Persona __________,');
+    $page()->mountAction('borrador')->assertMountedActionModalSee(['ENCARGO FICTICIO de', 'Persona', 'Ficticia', ', con documento', '__________', '95.000'])
+        ->setActionData(['precio' => 90000, 'nombre' => 'Persona Cambiada'])->assertMountedActionModalSee(['90.000', 'Cambiada']);
     $page()->callAction('borrador', ['canales' => ['email'], 'email' => null])->assertHasActionErrors(['email']);
     $page()->callAction('borrador', ['canales' => ['whatsapp'], 'cuerpo' => 'Sin enlace'])->assertHasActionErrors(['cuerpo']);
     expect($on->refresh()->borrador)->toBeNull()->and(captureSent())->toBe([]);
@@ -2397,3 +2397,28 @@ it('has the same texts in the three languages', function () {
     $keys = fn (string $locale): array => array_keys(Arr::dot(require lang_path($locale.'/captacion.php')));
     expect($keys('en'))->toBe($keys('es'))->and($keys('tr'))->toBe($keys('es'));
 });
+
+it('keeps what is written on the contract of one owner in their draft and in what they sign', function () {
+    fakeCapture();
+    ($this->real)();
+    $service = captureService($this->team->id);
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    $on->lead->forceFill(['precio' => 95000, 'cp' => '46500'])->save();
+    Closers::assign($on);
+    Funnel::move($on, 'conversacion', 'Ha llamado');
+    $template = captureContract();
+    $read = TemplateEditor::read($template, 'es');
+    $says = fn (string $text): string => (string) json_encode(['sha' => $read['sha'], 'parrafo' => [1 => $text]]);
+    $this->actingAs($this->sales);
+    $page = fn () => Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id]);
+
+    $page()->callAction('borrador', ['canales' => ['whatsapp'], 'contrato' => $says('Precio pactado: {{precio_venta}} €')])->assertHasNoActionErrors();
+    expect($on->refresh()->borrador['texto']['parrafo'])->toBe([1 => 'Precio pactado: {{precio_venta}} €']);
+    // What the owner read is what is prepared.
+    $page()->mountAction('encargo')->assertMountedActionModalSee('Precio pactado:')
+        ->setActionData(['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000, 'email' => 'persona.ficticia@example.com'])->callMountedAction()->assertHasNoActionErrors();
+    expect(OwnerIntakes::submit(OwnerIntake::query()->findOrFail($on->refresh()->intake_id), CAPTURE_OWNER)['ok'])->toBeTrue();
+    expect($on->refresh()->encargo_estado)->toBe('pendiente_firma')->and($on->firma->template_snapshot['texto']['parrafo'])->toBe([1 => 'Precio pactado: {{precio_venta}} €'])
+        ->and(TemplateEditor::read($template->refresh(), 'es'))->toBe($read);
+})->skipOnWindows();

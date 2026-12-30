@@ -4,12 +4,26 @@ declare(strict_types=1);
 
 namespace App\Signing;
 
+use App\Albaranes\CollectionNote;
+use App\Capture\Funnel;
+use App\Capture\Mandates;
 use App\Collaborators\Collaborations;
 use App\Collaborators\Collaborator;
+use App\Communications\Communications;
+use App\Filament\Resources\CollectionNoteResource;
+use App\Models\Communication;
+use App\Models\PropertyTerms;
+use App\Owners\OwnerIntakes;
+use App\Owners\OwnerProfile;
+use App\Owners\RgpdConsentDocument;
+use App\Owners\SpanishIds;
+use App\Support\Places;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Liberu\RealEstate\Instructions\Models\Instruction;
@@ -52,14 +66,14 @@ final class Signing
 
         $inmueble = $property ? $property->attributesToArray() + [
             'referencia' => $property->reference(),
-            'municipio' => \App\Support\Places::cityName($property->city),
+            'municipio' => Places::cityName($property->city),
             'operacion' => in_array($property->deal_type?->value ?? $property->deal_type, ['rent', 'daily'], true) ? 'alquiler' : 'venta',
         ] : [];
 
         // The property's mandate data (cadastral reference, rent: fixed or negotiable, sale terms) and its full address line.
         if ($property !== null) {
             $terms = $property->clartoTerms;
-            $municipio = (string) \App\Support\Places::cityName($property->city);
+            $municipio = (string) Places::cityName($property->city);
             $address = (string) $property->address;
             $inmueble += ['referencia_catastral' => $terms?->cadastral_reference, 'gastos_incluidos' => $terms?->expenses_included, 'domicilio' => implode(', ', array_filter([
                 $address,
@@ -71,8 +85,8 @@ final class Signing
         }
 
         // Owner 360 profile (Propietarios: NIF, fiscal address, representative…) when that feature is installed; never the IBAN.
-        $owner = $party && class_exists(\App\Owners\OwnerProfile::class)
-            ? \App\Owners\OwnerProfile::query()->where('party_id', $party->getKey())->first()
+        $owner = $party && class_exists(OwnerProfile::class)
+            ? OwnerProfile::query()->where('party_id', $party->getKey())->first()
             : null;
         $profile = $owner?->makeHidden(['iban', 'co_owners'])->attributesToArray();
         // «domicilio»: the full line as the owner file shows it (postal address when it differs from the fiscal one).
@@ -85,7 +99,7 @@ final class Signing
         // A person's co-owners sign with them, each in their own role: «propietario_2», «propietario_3»…
         $signers = $owner?->person_type === 'juridica'
             ? array_filter(['owner' => $signer('representative'), 'owner_2' => $owner->board_type === 'mancomunados' ? $signer('representative2') : null])
-            : array_map(fn (array $one): array => \Illuminate\Support\Arr::only($one, ['name', 'email', 'phone']), $owner?->coOwners() ?? []);
+            : array_map(fn (array $one): array => Arr::only($one, ['name', 'email', 'phone']), $owner?->coOwners() ?? []);
 
         return [
             'propietario' => ($party?->attributesToArray() ?? []) + $address + ($profile ? ['perfil' => array_diff_key($profile, ['iban' => 1])] : []) + ['firmantes' => $signers],
@@ -108,7 +122,7 @@ final class Signing
      * @param  array<string, mixed>  $inmueble
      * @return array<string, ?string>
      */
-    private static function contractKeys(?Party $party, ?\App\Owners\OwnerProfile $owner, ?Property $property, array $inmueble, string $locale = 'es'): array
+    private static function contractKeys(?Party $party, ?OwnerProfile $owner, ?Property $property, array $inmueble, string $locale = 'es'): array
     {
         $documents = ['nif' => 'NIF', 'nie' => 'NIE', 'cif' => 'CIF', 'passport' => mb_strtolower(trans('propietarios.formulario.documentos.passport', [], $locale)),
             'other' => $locale === 'es' ? 'documento' : 'ID'];
@@ -116,11 +130,11 @@ final class Signing
         $company = $owner?->person_type === 'juridica';
         $personName = trim(implode(' ', array_filter([$owner?->first_name, $owner?->last_name, $owner?->second_last_name])));
         $fullName = ($company ? $owner?->legal_name : $personName) ?: $party?->name;
-        $document = $documents[$owner?->tax_id_type] ?? null;
-        $repDocument = filled($owner?->representative_tax_id) ? ($documents[\App\Owners\SpanishIds::taxIdType($owner->representative_tax_id)] ?? 'documento') : null;
+        $document = $documents[$owner?->tax_id_type ?? ''] ?? null;
+        $repDocument = filled($owner?->representative_tax_id) ? ($documents[SpanishIds::taxIdType($owner->representative_tax_id)] ?? 'documento') : null;
         $signer = $company ? (filled($owner?->representative_name) ? $owner->representative_name.' en representación de '.$owner->legal_name : null) : $fullName;
         $signerDocument = $company ? ($repDocument ? $repDocument.' '.$owner->representative_tax_id : null) : ($document && filled($owner?->tax_id) ? $document.' '.$owner->tax_id : null);
-        $repType = fn (string $p): ?string => $documents[$owner?->{$p.'_tax_id_type'} ?: (filled($owner?->{$p.'_tax_id'}) ? \App\Owners\SpanishIds::taxIdType($owner->{$p.'_tax_id'}) : null)] ?? null;
+        $repType = fn (string $p): ?string => $documents[$owner?->{$p.'_tax_id_type'} ?: (filled($owner?->{$p.'_tax_id'}) ? SpanishIds::taxIdType($owner->{$p.'_tax_id'}) : null)] ?? null;
         $date = fn ($d): ?string => $d instanceof \DateTimeInterface ? $d->format('d/m/Y') : null;
         $registry = $company && filled($owner?->registry_name) ? implode(', ', array_filter([$owner->registry_name,
             filled($owner->registry_volume) ? 'tomo '.$owner->registry_volume : null, filled($owner->registry_folio) ? 'folio '.$owner->registry_folio : null,
@@ -159,18 +173,18 @@ final class Signing
             'representante_titulo' => $title,
             'representante2_nombre_completo' => $joint ? $owner->representative2_name : null, 'representante2_tipo_documento' => $joint ? $repType('representative2') : null,
             'representante2_documento' => $joint ? $owner->representative2_tax_id : null, 'representante2_cargo' => $joint ? $owner->representative2_position : null,
-            'inmueble_tipo' => $type ? (\Illuminate\Support\Facades\Lang::has('clarto.property_types.'.$type, $locale, false) ? trans('clarto.property_types.'.$type, [], $locale) : (Property::TYPES[$type] ?? $type)) : null,
-            'inmueble_direccion' => $property?->address, 'inmueble_cp' => $property?->postal_code, 'inmueble_municipio' => \App\Support\Places::cityName($property?->city),
-            'inmueble_provincia' => \App\Owners\SpanishIds::provinceForPostalCode($property?->postal_code) ?? $property?->region?->name,
+            'inmueble_tipo' => $type ? (Lang::has('clarto.property_types.'.$type, $locale, false) ? trans('clarto.property_types.'.$type, [], $locale) : (Property::TYPES[$type] ?? $type)) : null,
+            'inmueble_direccion' => $property?->address, 'inmueble_cp' => $property?->postal_code, 'inmueble_municipio' => Places::cityName($property?->city),
+            'inmueble_provincia' => SpanishIds::provinceForPostalCode($property?->postal_code) ?? $property?->region?->name,
             'referencia_catastral' => $inmueble['referencia_catastral'] ?? null, 'gastos_incluidos' => $inmueble['gastos_incluidos'] ?? null,
             'renta_fija' => $inmueble['renta_fija'] ?? null, 'renta_negociable' => $inmueble['renta_negociable'] ?? null, 'renta_mensual' => $inmueble['renta_mensual'] ?? null,
             'renta_minima' => $inmueble['renta_minima'] ?? null, 'renta_maxima' => $inmueble['renta_maxima'] ?? null,
             'fecha_firma' => now('Europe/Madrid')->format('d/m/Y'), 'lugar_firma' => $empresa['localidad'] ?? null,
             // Sale mandate («Configuración acuerdo de venta»): exclusive or not, months, renewal, % and price.
-            ...array_map(fn (string $k): mixed => $inmueble[$k] ?? null, array_combine(\App\Models\PropertyTerms::SALE_KEYS, \App\Models\PropertyTerms::SALE_KEYS)),
-            'propietario_titularidad' => $told ? \App\Owners\OwnerProfile::holding($owner->holder_type, $owner->ownership_pct, $locale) : null,
+            ...array_map(fn (string $k): mixed => $inmueble[$k] ?? null, array_combine(PropertyTerms::SALE_KEYS, PropertyTerms::SALE_KEYS)),
+            'propietario_titularidad' => $told ? OwnerProfile::holding($owner->holder_type, $owner->ownership_pct, $locale) : null,
         ] + collect($others)->flatMap(fn (array $one, string $role): array => [$role.'_nombre' => $one['name'], $role.'_documento' => $one['tax_id'],
-            $role.'_titularidad' => \App\Owners\OwnerProfile::holding($one['type'], $one['share'], $locale)])->all()
+            $role.'_titularidad' => OwnerProfile::holding($one['type'], $one['share'], $locale)])->all()
         + collect($empresa)->mapWithKeys(fn ($v, string $k): array => ['clarto_'.$k => (string) $v])->all();
     }
 
@@ -259,8 +273,16 @@ final class Signing
         }, $roles)));
     }
 
-    /** The document as it will be sent: the uploaded PDF, the template's PDF, or the template text with the values. */
-    public static function documentPdf(?FormTemplate $template, array $values, string $title, ?string $attachmentPath = null): string
+    /** A value nobody knows yet, to be written by hand. */
+    public const BLANK = '__________';
+
+    /**
+     * The document as it will be sent: the uploaded PDF, the template's PDF, or the template text with the values.
+     *
+     * @param  array<string, ?string>  $values
+     * @param  ?array<string, mixed>  $own  what was changed in its text for this one (TemplateEditor::own)
+     */
+    public static function documentPdf(?FormTemplate $template, array $values, string $title, ?string $attachmentPath = null, ?array $own = null): string
     {
         $disk = Storage::disk(config('firma.disk'));
         if (filled($attachmentPath)) {
@@ -272,7 +294,7 @@ final class Signing
 
         $labels = collect((array) $template?->fields)->pluck('label', 'key');
         if ($template?->source === 'docx' && filled($template->pdf_path)) {   // the owner's Word document, filled in and converted
-            return DocxPdf::make((string) $disk->get($template->pdf_path), $values, $labels->all(),
+            return DocxPdf::make(TemplateEditor::tailored($template, $own), $values, $labels->all(),
                 collect((array) $template->fields)->mapWithKeys(fn (array $f): array => [$f['key'] => (bool) ($f['required'] ?? false)])->all());
         }
         // {{#key}}…{{/key}}: that text only when the field has a value (optional parts of a clause).
@@ -287,7 +309,7 @@ final class Signing
     // ── Send ────────────────────────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * @param  array{expires_at?: ?string, replaces_id?: ?int, template_id?: ?int, attachment?: ?string, title: string, party_id?: ?int, property_id?: ?int, instruction_id?: ?int, collaborator_id?: ?int, team_id?: ?int, values?: array<string, mixed>, signature_level?: ?string, signers: list<array{role: string, name: ?string, email?: ?string, phone?: ?string, require_phone_2fa?: bool}>}  $input
+     * @param  array{texto?: ?array<string, mixed>, expires_at?: ?string, replaces_id?: ?int, template_id?: ?int, attachment?: ?string, title: string, party_id?: ?int, property_id?: ?int, instruction_id?: ?int, collaborator_id?: ?int, team_id?: ?int, values?: array<string, mixed>, signature_level?: ?string, signers: list<array{role: string, name: ?string, email?: ?string, phone?: ?string, require_phone_2fa?: bool}>}  $input
      */
     public function send(array $input, ?int $actorId = null): SignatureRequest
     {
@@ -330,7 +352,7 @@ final class Signing
         }
         $signers = $this->signers($input['signers'] ?? [], $template);
         // An owner's mandate goes with all its owners or not at all.
-        if ($template !== null && \App\Owners\OwnerIntakes::isMandate((string) $template->key)) {
+        if ($template !== null && OwnerIntakes::isMandate((string) $template->key)) {
             $owners = array_filter((array) $ctx['propietario']['firmantes'], fn (string $role): bool => str_starts_with($role, 'propietario_'), ARRAY_FILTER_USE_KEY);
             if (array_diff_key($owners, collect((array) $template->roles)->keyBy('key')->all()) !== []) {
                 throw new SigningFailed(__('captacion.encargo.sin_sitio_titulares'));
@@ -342,18 +364,19 @@ final class Signing
         // Checked on the document as it will be sent: an optional part ({{#key}}…{{/key}}) may carry a signature,
         // e.g. the second joint administrator's, which is only there when that field has a value.
         $labels = collect((array) $template?->fields)->pluck('label', 'key')->all();
+        $own = $template?->source === 'docx' ? ($input['texto'] ?? null) : null;
         if ($template?->source === 'panel') {
             self::ensureSignatureTags((string) preg_replace_callback('/\{\{#([a-zA-Z0-9_]+)\}\}(.*?)\{\{\/\1\}\}/s',
                 fn (array $m): string => filled($values[$m[1]] ?? null) ? $m[2] : '', (string) $template->body), $signers);
         } elseif ($template?->source === 'docx') {
-            self::ensureSignatureTags(DocxPdf::text(DocxPdf::fill((string) Storage::disk(config('firma.disk'))->get((string) $template->pdf_path), $values, $labels, [])), $signers);
+            self::ensureSignatureTags(DocxPdf::text(DocxPdf::fill(TemplateEditor::tailored($template, $own), $values, $labels, [])), $signers);
         }
         if ($this->provider->name() === 'docuseal' && $this->provider->environment() === 'sandbox') {
             self::ensureFictitious($signers);
         }
 
         $title = trim((string) $input['title']) ?: ($template?->name ?? __('Document'));
-        $pdf = self::documentPdf($template, $values, $title, $attachment);
+        $pdf = self::documentPdf($template, $values, $title, $attachment, $own);
         if (! str_starts_with($pdf, '%PDF')) {
             throw new SigningFailed(__('The document is not a PDF.'));
         }
@@ -365,7 +388,7 @@ final class Signing
             'form_template_id' => $template?->getKey(),
             'template_key' => $template?->key,
             'template_version' => $template?->version,
-            'template_snapshot' => $template?->snapshot(),
+            'template_snapshot' => $template === null ? null : $template->snapshot() + array_filter(['texto' => $own]),
             'title' => $title,
             'party_id' => $models['party']?->getKey(),
             'property_id' => $models['property']?->getKey(),
@@ -575,7 +598,7 @@ final class Signing
                 self::afterSigned($request, $state, 'firma');
             }
             SignatureNotice::changes($request->refresh(), $before);
-            rescue(fn () => \App\Capture\Mandates::changed($request), report: true);
+            rescue(fn () => Mandates::changed($request), report: true);
 
             return $request;
         });
@@ -636,25 +659,25 @@ final class Signing
     {
         self::welcomeCollaborator($request);
         try {
-            \App\Owners\RgpdConsentDocument::signed($request, $state, $how);
+            RgpdConsentDocument::signed($request, $state, $how);
         } catch (Throwable $e) {
             report($e);
         }
         try {
-            \App\Owners\OwnerIntakes::mandateSigned($request);   // a signed owner mandate: WhatsApp to the client's responsible
+            OwnerIntakes::mandateSigned($request);   // a signed owner mandate: WhatsApp to the client's responsible
         } catch (Throwable $e) {
             report($e);
         }
         try {
-            \App\Capture\Funnel::mandateSigned($request);   // a home won by «Captación automatizada»
+            Funnel::mandateSigned($request);   // a home won by «Captación automatizada»
         } catch (Throwable $e) {
             report($e);
         }
         try {
             // A signed owner mandate: its expected charge («Prefactura → Notas»), once per document.
-            $note = \App\Albaranes\CollectionNote::fromSignature($request);
+            $note = CollectionNote::fromSignature($request);
             if ($note?->wasRecentlyCreated && $note->base_amount === null) {
-                \App\Filament\Resources\CollectionNoteResource::notifyMissingAmount($note);
+                CollectionNoteResource::notifyMissingAmount($note);
             }
         } catch (Throwable $e) {
             report($e);
@@ -702,7 +725,7 @@ final class Signing
      */
     public static function handleDocusealWebhook(string $raw, ?string $signature): array
     {
-        $provider = new DocusealProvider;
+        $provider = new DocusealProvider();
         if (! $provider->verifyWebhook($raw, $signature)) {
             return [401, 'no_autorizado'];
         }
@@ -810,7 +833,7 @@ final class Signing
 
     private function providerFor(SignatureRequest $request): SignatureProvider
     {
-        $provider = $request->driver === 'docuseal' ? new DocusealProvider : new SimulatedSignatureProvider;
+        $provider = $request->driver === 'docuseal' ? new DocusealProvider() : new SimulatedSignatureProvider();
         if ($provider->environment() !== $request->environment) {
             throw new SigningFailed(__('This request was sent in another DocuSeal environment (:env).', ['env' => $request->environment]));
         }
@@ -856,7 +879,7 @@ final class Signing
             'provider_message_id' => $result['id'], 'error' => $result['error'] ? mb_substr($result['error'], 0, 250) : null, 'sent_by' => $actorId,
         ]);
         // Client timeline (Comunicaciones): the signer's contact, link masked.
-        \App\Communications\Communications::record($request->team_id, 'sms', \App\Models\Communication::OUT, [
+        Communications::record($request->team_id, 'sms', Communication::OUT, [
             'phone' => '+'.$to, 'body' => $logged, 'status' => $result['status'] === 'aceptado' ? 'enviado' : 'error', 'error' => $sms->error,
             'provider_id' => $result['id'], 'purpose' => 'firma', 'source' => 'firma', 'user_id' => $actorId, 'related' => $request,
         ]);

@@ -6,6 +6,7 @@ namespace App\Filament\Pages;
 
 use App\Collaborators\Collaborator;
 use App\Filament\Collaborators\CollaboratorUi;
+use App\Filament\Documents\ContractEditor;
 use App\Filament\Resources\FormTemplateResource;
 use App\Filament\Resources\SignatureRequestResource;
 use App\Owners\OwnerDocuments;
@@ -13,6 +14,7 @@ use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
+use App\Signing\TemplateEditor;
 use App\Transfers\Documents as TransferDocuments;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -98,6 +100,7 @@ final class SendForSignature extends Page
         ]);
         $this->replacesId = $old->getKey();
         $this->refill(true);   // the version in force for the collaborator, and the data of the files as they are now
+        $this->data['contrato'] = ContractEditor::fromOwn($old->template_snapshot['texto'] ?? null);
         $this->data['title'] = $old->title;
         $this->data['signers'] = $old->signers()->get()->mapWithKeys(fn ($s): array => [(string) Str::uuid() => [
             'role' => $s->role, 'name' => $s->name, 'email' => $s->email, 'phone' => $s->phone, 'require_phone_2fa' => (bool) $s->require_phone_2fa,
@@ -164,6 +167,9 @@ final class SendForSignature extends Page
                         ->helperText(filled($f['source'] ?? null) ? __('From: :source', ['source' => $f['source']]) : __('Typed in')),
                         (array) $template($get)?->fields),
                 ]),
+            Section::make(__('plantillas.documento'))->description(__('plantillas.ayuda_contrato'))
+                ->visible(fn (Get $get): bool => $get('mode') === 'plantilla' && $template($get)?->source === 'docx')
+                ->schema([ContractEditor::make('contrato')->hiddenLabel()->label(__('plantillas.documento'))->contract($template, fn (Get $get): array => (array) $get('values'))]),
             Section::make(__('Signers'))
                 ->description(__('The provider sends each signer the link by e-mail; the SMS with the link or a reminder is sent from the request. A code by SMS is sent by DocuSeal itself and does not change the signature level.'))
                 ->schema([
@@ -195,7 +201,13 @@ final class SendForSignature extends Page
     {
         $input = $this->input();
         $template = filled($input['template_id']) ? FormTemplate::query()->find($input['template_id']) : null;
-        $pdf = Signing::documentPdf($template, $input['values'], $input['title'], $input['attachment']);
+        try {
+            $pdf = Signing::documentPdf($template, $input['values'], $input['title'], $input['attachment'], self::own($input));
+        } catch (SigningFailed $e) {
+            Notification::make()->title($e->getMessage())->danger()->persistent()->send();
+
+            return null;
+        }
         $this->previewedHash = $this->hash($input);
 
         return response()->streamDownload(function () use ($pdf): void {
@@ -214,7 +226,7 @@ final class SendForSignature extends Page
         }
 
         try {
-            $request = Signing::make()->send($input, auth()->id());
+            $request = Signing::make()->send([...$input, 'texto' => self::own($input)], auth()->id());
         } catch (SigningFailed $e) {
             Notification::make()->title(__('Not sent'))->body($e->getMessage())->danger()->persistent()->send();
 
@@ -261,6 +273,9 @@ final class SendForSignature extends Page
                 $this->data['title'] = $template->name;
             }
         }
+        if ($templateChanged) {
+            $this->data['contrato'] = null;
+        }
         if ($templateChanged || empty($this->data['signers'])) {
             $this->data['signers'] = collect(Signing::defaultSigners($template, $ctx, auth()->user()))
                 ->mapWithKeys(fn (array $s): array => [(string) Str::uuid() => $s])->all();
@@ -284,6 +299,7 @@ final class SendForSignature extends Page
             'expires_at' => $s['expires_at'] ?? null,
             'replaces_id' => $this->replacesId,
             'values' => $pdf ? [] : (array) ($s['values'] ?? []),
+            'contrato' => $pdf ? null : ($s['contrato'] ?? null),
             'signers' => array_values((array) ($s['signers'] ?? [])),
         ];
     }
@@ -315,9 +331,24 @@ final class SendForSignature extends Page
         return Collaborator::query()->where('team_id', CollaboratorUi::teamId());
     }
 
+    /**
+     * What was changed in the text of this one.
+     *
+     * @param  array<string, mixed>  $input
+     * @return ?array<string, mixed>
+     *
+     * @throws SigningFailed
+     */
+    private static function own(array $input): ?array
+    {
+        $template = filled($input['template_id']) ? FormTemplate::query()->find($input['template_id']) : null;
+
+        return $template?->source === 'docx' ? TemplateEditor::own($template, $input['contrato'], auth()->id()) : null;
+    }
+
     /** Identity of the document content (not of the signers). @param array<string, mixed> $input */
     private function hash(array $input): string
     {
-        return hash('sha256', (string) json_encode([$input['template_id'], $input['attachment'], $input['values'], $input['title']]));
+        return hash('sha256', (string) json_encode([$input['template_id'], $input['attachment'], $input['values'], $input['title'], $input['contrato']]));
     }
 }

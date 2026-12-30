@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace App\Filament;
 
 use App\Capture\CaptureException;
+use App\Filament\Documents\ContractEditor;
 use App\Filament\Owners\KeyHandoverAction;
-use App\Owners\OwnerIntake;
-use App\Owners\OwnerIntakes;
 use App\Filament\Owners\OwnerContracts;
 use App\Filament\Pages\SendForSignature;
 use App\Filament\Resources\FormTemplateResource;
 use App\Filament\Resources\SignatureRequestResource;
+use App\Owners\OwnerIntake;
+use App\Owners\OwnerIntakes;
+use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
+use App\Signing\Signing;
+use App\Signing\SigningFailed;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
@@ -30,10 +34,6 @@ final class SignatureRequestsTab
         return self::tab('property_id', 'inmueble');
     }
 
-    /**
-     * «Contratos» of the owner file: every document sent to the owner for signature, to open, print or upload signed
-     * on paper (OwnerContracts), with «Entrega de llaves» and «Preparar documento para firma».
-     */
     /** «Reintentar envío del contrato»: the owner's last form whose contract failed (error_firma), sent again with what they wrote. */
     private static function retryIntake(): Action
     {
@@ -42,13 +42,19 @@ final class SignatureRequestsTab
 
         return Action::make('retry_intake_contract')->label(__('propietarios.formulario.reintentar'))->icon('heroicon-m-arrow-path')->color('warning')
             ->visible(fn (?Model $record): bool => $failed($record) !== null)
-            ->requiresConfirmation()->modalHeading(__('propietarios.formulario.reintentar'))
+            ->modalWidth('4xl')->modalHeading(__('propietarios.formulario.reintentar'))
             ->modalDescription(fn (?Model $record): string => __('propietarios.formulario.reintentar_ayuda', ['error' => (string) $failed($record)?->outcome_detail]))
-            ->action(function (?Model $record) use ($failed): void {
+            ->fillForm(fn (?Model $record): array => ['contrato' => ContractEditor::fromOwn($failed($record)?->contract_text)])
+            // A sale is sent again from its opportunity, where its text is changed.
+            ->schema([ContractEditor::make('contrato')->label(__('plantillas.contrato_alquiler'))->helperText(__('plantillas.ayuda_contrato'))
+                ->visible(fn (?Model $record): bool => $failed($record)?->isSale() === false)
+                ->contract(fn (?Model $record): ?FormTemplate => OwnerIntakes::templateFor($failed($record)),
+                    fn (?Model $record): array => ($template = OwnerIntakes::templateFor($intake = $failed($record))) === null ? [] : Signing::prefill($template, Signing::context($intake->party()->first(), $intake->property()->first(), $intake->instruction()->first()))['values'])])
+            ->action(function (?Model $record, array $data) use ($failed): void {
                 $intake = $failed($record);
                 try {
-                    $outcome = $intake ? OwnerIntakes::retry($intake) : 'error_firma';
-                } catch (\App\Signing\SigningFailed|CaptureException $e) {
+                    $outcome = $intake ? OwnerIntakes::retry($intake, array_key_exists('contrato', $data) ? (string) $data['contrato'] : null) : 'error_firma';
+                } catch (SigningFailed|CaptureException $e) {
                     Notification::make()->danger()->title($e->getMessage())->send();
 
                     return;
@@ -59,6 +65,10 @@ final class SignatureRequestsTab
             });
     }
 
+    /**
+     * «Contratos» of the owner file: every document sent to the owner for signature, to open, print or upload signed
+     * on paper (OwnerContracts), with «Entrega de llaves» and «Preparar documento para firma».
+     */
     public static function forOwner(): Tab
     {
         return Tab::make(__('propietarios.contratos.tab'))->icon('heroicon-o-pencil-square')

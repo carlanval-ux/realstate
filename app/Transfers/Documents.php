@@ -11,6 +11,7 @@ use App\Signing\DocxPdf;
 use App\Signing\FormTemplate;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
+use App\Signing\TemplateEditor;
 use App\Transfers\Fees\Calculator;
 use App\Transfers\Models\DocumentRequest;
 use App\Transfers\Models\Finding;
@@ -123,7 +124,7 @@ final class Documents
     public static function docx(string $tipo, Payer|Person|Review $of, ?User $by = null, bool $preview = false): array
     {
         $values = [...self::values($tipo, $of, $by), ...($preview ? ['aviso_borrador' => self::es('aviso_previa')] : [])];
-        [$template, $filled] = self::fill($tipo, $values);
+        [$template, $filled] = self::fill($tipo, $values, self::own($tipo, $of));
         $docx = self::unmarked($filled);
         // Cut in two by Word when the template was edited, it would be read in the paper.
         if (str_contains(DocxPdf::text($docx), 'type=signature')) {
@@ -137,7 +138,7 @@ final class Documents
      * What it takes to have it signed: the template and what fills it, once everything docx() checks has been checked. The
      * marks of the signature stay in the template. A draft is never signed.
      *
-     * @return array{template: FormTemplate, values: array<string, string>}
+     * @return array{template: FormTemplate, values: array<string, string>, texto: ?array<string, mixed>}
      *
      * @throws TransferException
      */
@@ -147,12 +148,37 @@ final class Documents
             throw new TransferException('traspasos_firma.motivos.no_se_firma');
         }
         $values = self::values($tipo, $of);
-        [$template] = self::fill($tipo, $values);
+        $own = self::own($tipo, $of);
+        [$template] = self::fill($tipo, $values, $own);
         if ($template->status !== 'activo') {
             throw new TransferException('traspasos_firma.motivos.plantilla_borrador', ['documento' => __('traspasos_documentos.tipos.'.$tipo)]);
         }
 
-        return ['template' => $template, 'values' => array_filter($values, filled(...))];
+        return ['template' => $template, 'values' => array_filter($values, filled(...)), 'texto' => $own];
+    }
+
+    /**
+     * One of those that are signed, to be read and changed on the screen: its template and what goes in it, even if
+     * something is still missing.
+     *
+     * @return array{0: FormTemplate, 1: array<string, ?string>}
+     *
+     * @throws TransferException
+     */
+    public static function toRead(string $tipo, Payer|Person $of): array
+    {
+        if (in_array($tipo, self::UNSIGNED, true)) {
+            throw new TransferException('traspasos_firma.motivos.no_se_firma');
+        }
+        [$template] = self::template($tipo);
+
+        return [$template, [...self::values($tipo, $of), 'aviso_borrador' => $template->status === 'activo' ? null : self::es('aviso_borrador')]];
+    }
+
+    /** @return ?array<string, mixed> what was changed in the text of that paper of theirs (Signatures::write) */
+    public static function own(string $tipo, Payer|Person|Review $of): ?array
+    {
+        return $of instanceof Review ? null : ($of->textos[$tipo] ?? null);
     }
 
     /**
@@ -184,11 +210,19 @@ final class Documents
      * Its template filled in, or why it cannot be.
      *
      * @param  array<string, ?string>  $values
+     * @param  ?array<string, mixed>  $own  what was changed in its text for that one
      * @return array{0: FormTemplate, 1: string}
      */
-    private static function fill(string $tipo, array $values): array
+    private static function fill(string $tipo, array $values, ?array $own): array
     {
         [$template, $source] = self::template($tipo);
+        if ($own !== null) {
+            try {
+                $source = TemplateEditor::tailored($template, $own);
+            } catch (SigningFailed $e) {
+                throw new TransferException('traspasos_firma.motivos.no_hecho', ['motivo' => $e->getMessage()]);
+            }
+        }
         $draft = $template->status !== 'activo';
         $notice = self::es('aviso_borrador');
         $values['aviso_borrador'] = $draft ? $notice : ($values['aviso_borrador'] ?? null);

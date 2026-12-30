@@ -128,7 +128,7 @@ return [
         'datos' => 'Contact, service and note', 'escribir' => 'Write', 'escribir_real' => 'It is sent right now from the capture number.', 'escribir_simulado' => 'We are in simulation: it is recorded, but not sent.', 'usar_texto' => 'Start from a prepared reply', 'enviado' => 'Message sent', 'simulado' => 'Simulated: nothing was sent', 'cita' => 'Book appointment', 'mas' => 'More',
         'resultado' => 'Record the result', 'encargo' => 'Prepare sale mandate', 'reintentar_encargo' => 'Send the mandate again',
         'propuesta_enviada' => 'Proposal sent', 'propuesta_enviada_ayuda' => 'Mark it once the owner has it. From then on the follow-ups go out, and they stop if they reply.', 'baja_supresion' => 'They also ask for their data to be deleted', 'baja_supresion_ayuda' => 'Besides not writing to them, the team is told: they have to be answered in writing within a month.',
-        
+
         'aclarar' => 'It is about this home', 'aclarar_si' => 'Yes, this one', 'aclarado' => 'Messages moved to this home',
     ],
     'citas' => [

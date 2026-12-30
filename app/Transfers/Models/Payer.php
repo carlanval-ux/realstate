@@ -31,6 +31,7 @@ use Liberu\RealEstate\Parties\Models\Party;
  * @property ?Carbon $aceptado_at
  * @property ?int $aceptado_por
  * @property ?string $aceptacion_nota
+ * @property ?array<string, array<string, mixed>> $textos what was changed in the text of each of their papers (App\Signing\TemplateEditor::own)
  */
 final class Payer extends Model
 {
@@ -44,7 +45,7 @@ final class Payer extends Model
 
     protected function casts(): array
     {
-        return ['cliente' => 'array', 'orden' => 'integer', 'servicio_cents' => 'integer', 'revision_cents' => 'integer', 'base_cents' => 'integer', 'iva_cents' => 'integer',
+        return ['cliente' => 'array', 'textos' => 'array', 'orden' => 'integer', 'servicio_cents' => 'integer', 'revision_cents' => 'integer', 'base_cents' => 'integer', 'iva_cents' => 'integer',
             'total_cents' => 'integer', 'aceptado_at' => 'datetime'];
     }
 

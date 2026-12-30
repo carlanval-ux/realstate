@@ -18,6 +18,7 @@ use App\Signing\SignatureRequest;
 use App\Signing\SignatureSigner;
 use App\Signing\Signing;
 use App\Signing\SigningFailed;
+use App\Signing\TemplateEditor;
 use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -51,7 +52,7 @@ final class Mandates
     /**
      * What was agreed on the call. The company sets the limits of each service: outside them nothing is prepared.
      *
-     * @param  array{servicio_id: int|string, comision: float|string, meses: int|string, precio: float|string, email?: ?string, party_id?: int|string|null, property_id?: int|string|null}  $data
+     * @param  array{servicio_id: int|string, comision: float|string, meses: int|string, precio: float|string, email?: ?string, party_id?: int|string|null, property_id?: int|string|null, contrato?: ?string}  $data  contrato: what was changed in the text of the document
      * @return string the state it is left in
      *
      * @throws CaptureException
@@ -89,6 +90,7 @@ final class Mandates
         if ($property !== null && self::taken($on, $property)) {
             throw new CaptureException('inmueble_en_otra');
         }
+        $own = self::own($party, $data['contrato'] ?? null, $userId);
 
         self::cancelOpen($on);
         self::drop($on);
@@ -97,7 +99,7 @@ final class Mandates
         $on->forceFill([
             'servicio_id' => $service->getKey(), 'party_id' => $party?->getKey(), 'property_id' => $property?->getKey(), 'intake_id' => null, 'signature_request_id' => null,
             'email' => filled($data['email'] ?? null) ? mb_strtolower(trim((string) $data['email'])) : $on->email,
-            'encargo' => [...$terms, 'por' => $userId, 'en' => now()->toIso8601String(), ...$kept],
+            'encargo' => [...$terms, 'texto' => $own, 'por' => $userId, 'en' => now()->toIso8601String(), ...$kept],
         ])->save();
         $on->unsetRelation('servicio')->unsetRelation('firma');
         Agenda::accepted($on);
@@ -111,6 +113,23 @@ final class Mandates
         }
 
         return (string) $on->refresh()->encargo_estado;
+    }
+
+    /**
+     * What was changed in the text of the document that owner would sign.
+     *
+     * @return ?array<string, mixed>
+     *
+     * @throws CaptureException
+     */
+    private static function own(?Party $party, ?string $state, ?int $userId): ?array
+    {
+        $template = OwnerIntakes::template($party === null ? 'fisica' : self::type($party), OwnerIntakes::SALE_TEMPLATE_KEY);
+        try {
+            return $template === null ? null : TemplateEditor::own($template, $state, $userId);
+        } catch (SigningFailed $e) {
+            throw new CaptureException($e->getMessage());
+        }
     }
 
     /** «fisica» or «juridica» */
@@ -248,16 +267,25 @@ final class Mandates
         }
     }
 
-    /** «Reintentar» once what was missing is there. @throws CaptureException */
-    public static function retry(Opportunity $on, ?int $userId): string
+    /**
+     * «Reintentar» once what was missing is there.
+     *
+     * @param  ?string  $state  what is changed now in the text of the document; null leaves it as it was
+     *
+     * @throws CaptureException
+     */
+    public static function retry(Opportunity $on, ?int $userId, ?string $state = null): string
     {
-        return self::alone($on, fn (): string => self::retryNow($on, $userId));
+        return self::alone($on, fn (): string => self::retryNow($on, $userId, $state));
     }
 
-    private static function retryNow(Opportunity $on, ?int $userId): string
+    private static function retryNow(Opportunity $on, ?int $userId, ?string $state): string
     {
         if ($on->estado !== 'encargo' || $on->party_id === null || $on->property_id === null || ! in_array($on->encargo_estado, ['datos_recibidos', 'preparado', 'rechazado', 'caducado'], true)) {
             throw new CaptureException('cambio_imposible');
+        }
+        if ($state !== null) {
+            $on->encargo = [...(array) $on->encargo, 'texto' => self::own(Party::query()->findOrFail($on->party_id), $state, $userId)];
         }
         self::cancelOpen($on);
         self::link($on, Party::query()->findOrFail($on->party_id), Property::query()->findOrFail($on->property_id));
@@ -326,7 +354,7 @@ final class Mandates
                 throw new SigningFailed(__('captacion.encargo.plantilla_antigua'));
             }
             $more = ['venta_modalidad' => $on->encargo['servicio'] ?? null, 'venta_modalidad_alcance' => $on->encargo['alcance'] ?? null];   // which service it is, and what it includes
-            [$request] = OwnerIntakes::contract($template, $party, Property::query()->findOrFail($on->property_id), null, $userId, $more, now()->addDays(max(1, (int) $settings->get('firma_dias')))->toDateString());
+            [$request] = OwnerIntakes::contract($template, $party, Property::query()->findOrFail($on->property_id), null, $userId, $more, now()->addDays(max(1, (int) $settings->get('firma_dias')))->toDateString(), $on->encargo['texto'] ?? null);
         } catch (Throwable $e) {
             if (! $e instanceof SigningFailed) {
                 report($e);

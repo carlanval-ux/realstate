@@ -96,11 +96,13 @@ final class RentalLicenceResource extends Resource
                 TextColumn::make('number')->label(__('clarto.alquileres.fields.number'))->searchable(),
                 TextColumn::make('status')->label(__('clarto.alquileres.fields.status'))->badge()
                     ->formatStateUsing(fn (string $state): string => RentalUi::label('licence_statuses', $state))
-                    ->color(fn (string $state): string => match ($state) { 'vigente' => 'success', 'en_tramite' => 'warning', default => 'danger' }),
+                    ->color(fn (string $state): string => match ($state) {
+                        'vigente' => 'success', 'en_tramite' => 'warning', default => 'danger'
+                    }),
                 TextColumn::make('valid_until')->label(__('clarto.alquileres.fields.valid_until'))->date('d/m/Y')->placeholder('—')->sortable(),
             ])
             ->filters([SelectFilter::make('type')->label(__('clarto.alquileres.fields.type'))->options(RentalUi::options('licence_types', RentalLicence::TYPES))])
-            ->recordActions([EditAction::make(), DeleteAction::make()]);
+            ->recordActions([EditAction::make(), DeleteAction::make()->visible(fn (Model $record): bool => self::canDelete($record))]);
     }
 
     public static function getPages(): array

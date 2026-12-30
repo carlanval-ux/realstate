@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Transfers\TransferResource\RelationManagers;
 
+use App\Filament\Documents\ContractEditor;
 use App\Filament\Transfers\InTransferFile;
 use App\Filament\Transfers\QuoteResource;
+use App\Signing\FormTemplate;
 use App\Transfers\Documents;
 use App\Transfers\Models\Payer;
 use App\Transfers\Models\Person;
@@ -18,6 +20,8 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -60,6 +64,18 @@ final class SignaturesRelationManager extends RelationManager
                     ->schema([$this->which()])
                     ->visible(fn (): bool => $this->options() !== [])
                     ->action(fn (array $data): StreamedResponse => $this->made($data)),
+                $this->paper('texto', 'heroicon-m-document-magnifying-glass')->modalWidth('4xl')->modalSubmitActionLabel(__('plantillas.guardar'))
+                    ->schema([
+                        $this->which(signed: true)->live()->afterStateUpdated(fn (?string $state, Set $set) => $set('contrato', $this->texts($state))),
+                        ContractEditor::make('contrato')->label(__('plantillas.documento'))->helperText(__('traspasos_firma.ayudas.texto'))->visible(fn (Get $get): bool => filled($get('de')))
+                            ->contract(fn (Get $get): FormTemplate => $this->read($get('de'))[0], fn (Get $get): array => $this->read($get('de'))[1]),
+                    ])
+                    ->visible(fn (): bool => self::may(TransferAccess::SIGN) && $this->options(signed: true) !== [])
+                    ->action(function (array $data): void {
+                        [$person, $tipo] = $this->chosen($data);
+                        self::orSay(fn () => Signatures::write($tipo, $person, self::person(), $data['contrato'] ?? null));
+                        self::done('texto', 'traspasos_firma');
+                    }),
                 $this->paper('archivar', 'heroicon-m-arrow-up-tray')->modalDescription(__('traspasos_firma.ayudas.archivar'))
                     ->schema([$this->which(signed: true), ...self::scan()])
                     ->visible(fn (): bool => self::may(TransferAccess::SIGN) && $this->options(signed: true) !== [])
@@ -139,6 +155,25 @@ final class SignaturesRelationManager extends RelationManager
         [$id, $tipo] = [...explode(':', (string) $data['de'], 2), ''];
 
         return [$this->transfer()->people()->findOrFail((int) $id), $tipo];
+    }
+
+    /** @return array{0: FormTemplate, 1: array<string, ?string>} */
+    private function read(?string $of): array
+    {
+        [$person, $tipo] = $this->chosen(['de' => $of]);
+
+        return Documents::toRead($tipo, $person);
+    }
+
+    /** What was changed in the one just chosen, as the editor takes it. */
+    private function texts(?string $of): ?string
+    {
+        if (blank($of)) {
+            return null;
+        }
+        [$person, $tipo] = $this->chosen(['de' => $of]);
+
+        return ContractEditor::fromOwn(Documents::own($tipo, $person));
     }
 
     /** @param  array<string, mixed>  $data */
