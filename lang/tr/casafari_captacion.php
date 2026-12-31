@@ -58,9 +58,10 @@ return [
     ],
     'zonas' => [
         'titulo' => 'CLARTO ticari bölgeleri',
-        'ayuda' => 'Bölgeyi nasıl paylaştığımız. Değiştirmek ücretsizdir ve CASAFARI’den isteneni değiştirmez. Bir ilan birden çok bölgede olabilir.',
+        'ayuda' => 'Aramalar ve otomatik kazanım için bölgeyi nasıl paylaştığımız. Değiştirmek ücretsizdir ve CASAFARI’den isteneni değiştirmez. Kullanımdaki bir bölgede olmayan yerlerde çalışılmaz.',
         'nombre' => 'Ad',
         'municipios' => 'Belediyeler',
+        'municipios_ayuda' => 'Her belediye yalnızca bir bölgededir: başka bölgeden birini seçerseniz bu bölgeye geçer.',
         'responsable' => 'Sorumlu',
         'responsable_ayuda' => 'Bildirimleri alır ve bölgenin kimsenin üstlenmediği yeni ilanlarını devralır.',
         'activa' => 'Kullanımda',
@@ -74,7 +75,7 @@ return [
         'nueva' => 'Yeni bölge',
         'editar' => 'Düzenle',
         'quitar' => 'Kaldır',
-        'quitar_ayuda' => 'Bölge kaldırılır; ilanları ve CASAFARI aramaları kalır.',
+        'quitar_ayuda' => 'Bölge kaldırılır; ilanları ve CASAFARI aramaları kalır. Belediyelerinde, başka bir bölgeye girene kadar çalışılmaz. Taşımak için gidecekleri bölgeyi düzenleyin.',
         'guardada' => 'Bölge kaydedildi',
     ],
     'alertas' => [
@@ -134,6 +135,14 @@ return [
         'repetidos_ocultos' => 'Tekrarsız',
         'repetidos_todos' => 'Tümü',
         'repetidos_solo' => 'Yalnız tekrarlar',
+        'cobertura' => 'Kapsam',
+        'cobertura_dentro' => 'Bölgelerimiz',
+        'cobertura_todos' => 'Tümü',
+        'cobertura_fuera' => 'Yalnız dışarıdakiler',
+    ],
+    'fuera' => [
+        'titulo' => 'Bölgelerimizin dışında',
+        'n' => '{1} çalışılmayan :n yeni ilan|[2,*] çalışılmayan :n yeni ilan',
     ],
     'senales' => [
         'traspaso' => 'İşyeri devri',
@@ -144,5 +153,6 @@ return [
     ],
     'errores' => [
         'solape' => '«:lugar», otomatik aranan «:otro» içinde zaten var: iki kez ödenirdi. Önce «:otro» aramasını kapatın.',
+        'una_al_dia' => '«:lugar» bugün zaten arandı. Fazla ödememek için her yer günde en fazla bir kez aranır.',
     ],
 ];

@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * One of our commercial areas: a name, its municipalities and who carries it. It has nothing to do with what CASAFARI is
- * asked: an advert is in every area that has its municipality, and changing them costs nothing.
+ * asked, and changing them costs nothing. A municipality is in one area at most, and what is in none of those in use is
+ * not worked: neither in the list of calls nor in the automated capture.
  *
  * @property int $team_id
  * @property string $nombre
@@ -43,7 +44,44 @@ final class Area extends Model
         });
     }
 
-    /** Adverts nobody carries yet go to whoever carries their area; the first area wins. */
+    /**
+     * The municipalities worked now.
+     *
+     * @param  list<int>  $only  of these areas; none means all of them
+     * @return list<string> INE codes
+     */
+    public static function covered(int|string|null $teamId, array $only = []): array
+    {
+        return self::query()->where('team_id', $teamId)->where('activa', true)->when($only !== [], fn ($q) => $q->whereKey($only))->get()
+            ->pluck('municipios')->flatten()->map(strval(...))->unique()->values()->all();
+    }
+
+    /**
+     * Writes an area down. The municipalities it takes leave the area they were in, and the adverts there that nobody has
+     * called yet go from who carried that one to who carries this one.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function keep(self $area, array $data): void
+    {
+        DB::transaction(function () use ($area, $data): void {
+            $area->fill($data)->save();
+            foreach (self::query()->where('team_id', $area->team_id)->whereKeyNot($area->getKey())->lockForUpdate()->get() as $other) {
+                $taken = array_values(array_intersect($other->municipios, $area->municipios));
+                if ($taken === []) {
+                    continue;
+                }
+                $other->forceFill(['municipios' => array_values(array_diff($other->municipios, $taken))])->save();
+                if ($area->activa && $area->responsable_id !== null && $other->responsable_id !== null) {
+                    Lead::query()->where('team_id', $area->team_id)->where('estado', 'nuevo')->where('asignado_id', $other->responsable_id)->whereIn('ine', $taken)
+                        ->update(['asignado_id' => $area->responsable_id]);
+                }
+            }
+        });
+        self::assignLeads();
+    }
+
+    /** Adverts nobody carries yet go to whoever carries their area. */
     public static function assignLeads(): void
     {
         foreach (self::query()->where('activa', true)->whereNotNull('responsable_id')->orderBy('id')->get() as $area) {

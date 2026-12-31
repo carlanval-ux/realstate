@@ -109,7 +109,7 @@ final class PrivateSellersPage extends Page implements HasTable
         $t = fn (string $key): string => __('casafari.particulares.'.$key);
         $period = $this->period();
         $before = $period->previous();
-        $adverts = fn (Period $in): Collection => Lead::query()->where('team_id', Filament::getTenant()?->getKey())->whereNull('duplicado_de')->whereBetween('visto_en', [$in->from->toDateString(), $in->to->toDateString().' 23:59:59'])
+        $adverts = fn (Period $in): Collection => Lead::query()->where('team_id', Filament::getTenant()?->getKey())->whereNull('duplicado_de')->inCoverage(Filament::getTenant()?->getKey())->whereBetween('visto_en', [$in->from->toDateString(), $in->to->toDateString().' 23:59:59'])
             ->toBase()->get(['visto_en', 'ciudad', 'portal', 'estado', 'telefono_hash', 'contactado_en']);
         [$now, $old] = [$adverts($period), $adverts($before)];
         $kinds = [
@@ -176,6 +176,11 @@ final class PrivateSellersPage extends Page implements HasTable
             ->filters([
                 ...self::leadFilters(),
                 ...self::sortingFilters(),
+                TernaryFilter::make('cobertura')->label(__('casafari_captacion.filtros.cobertura'))->placeholder(__('casafari_captacion.filtros.cobertura_dentro'))
+                    ->trueLabel(__('casafari_captacion.filtros.cobertura_todos'))->falseLabel(__('casafari_captacion.filtros.cobertura_fuera'))
+                    ->queries(true: fn (Builder $q) => $q, false: fn (Builder $q) => $q->inCoverage($team, false),
+                        // An area chosen by name is seen whole, in use or not.
+                        blank: fn (Builder $q) => filled($this->getTableFilterState('zona_comercial')['values'] ?? null) ? $q : $q->inCoverage($team)),
                 SelectFilter::make('estado')->label($t('estado'))->multiple()->options($states)->placeholder($t('sin_descartados'))
                     ->query(fn (Builder $query, array $data): Builder => match (true) {
                         filled($data['values'] ?? null) => $query->whereIn('estado', $data['values']),

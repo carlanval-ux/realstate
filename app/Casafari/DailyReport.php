@@ -47,9 +47,14 @@ final class DailyReport
     public static function make(int|string $teamId, array $zones): ?Daily
     {
         $users = self::recipients($teamId);
+        // A search brings a whole province: what falls outside our areas is counted, not given to anybody.
+        $aside = Lead::query()->where('team_id', $teamId)->whereNull('duplicado_de')->where('created_at', '>=', now('Europe/Madrid')->startOfDay()->utc())->inCoverage($teamId, false)->count();
+        if ($aside > 0) {
+            $zones[] = [__('casafari_captacion.fuera.titulo'), trans_choice('casafari_captacion.fuera.n', $aside, ['n' => $aside])];
+        }
         $caller = $users->count() === 1 ? (int) $users->first()->getKey() : null;   // with several, whoever calls takes it
         $daily = DB::transaction(function () use ($teamId, $zones, $caller): ?Daily {
-            $new = Lead::query()->where('team_id', $teamId)->where('estado', 'nuevo')->whereNull('daily_id')->whereNull('duplicado_de')->pluck('id');
+            $new = Lead::query()->where('team_id', $teamId)->where('estado', 'nuevo')->whereNull('daily_id')->whereNull('duplicado_de')->inCoverage($teamId)->pluck('id');
             if ($new->isEmpty()) {
                 return null;
             }
@@ -121,7 +126,7 @@ final class DailyReport
     /** @return Collection<int, Lead> */
     public static function leads(Daily $daily): Collection
     {
-        return $daily->leads()->with('zone')->orderBy('ciudad')->orderByDesc('visto_en')->orderBy('id')->get();
+        return $daily->leads()->inCoverage($daily->team_id)->with('zone')->orderBy('ciudad')->orderByDesc('visto_en')->orderBy('id')->get();
     }
 
     /** «Piso · Venta · 120.000 € · 80 m² · 3 dorm.» */

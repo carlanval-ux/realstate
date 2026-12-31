@@ -54,8 +54,14 @@ final class AreasTable extends TableWidget
         $names = fn (Area $area): string => collect($area->municipios)->map(fn (string $ine): string => Municipalities::name($ine) ?? $ine)->sort()->implode(', ');
         $form = [
             TextInput::make('nombre')->label($t('nombre'))->required()->maxLength(120),
-            Select::make('municipios')->label($t('municipios'))->multiple()->searchable()->required()
-                ->options(collect(Municipalities::ine())->filter(fn (string $name, int|string $ine): bool => in_array(substr((string) $ine, 0, 2), ['03', '12', '46'], true))->all()),
+            Select::make('municipios')->label($t('municipios'))->helperText($t('municipios_ayuda'))->multiple()->searchable()->required()
+                ->options(function (?Area $record) use ($team): array {
+                    $taken = Area::query()->where('team_id', $team)->when($record, fn (Builder $q) => $q->whereKeyNot($record->getKey()))->get()
+                        ->flatMap(fn (Area $area): array => array_fill_keys(array_map(fn (string $ine): string => 'i'.$ine, $area->municipios), $area->nombre));
+
+                    return collect(Municipalities::ine())->filter(fn (string $name, int|string $ine): bool => in_array(substr((string) $ine, 0, 2), ['03', '12', '46'], true))
+                        ->map(fn (string $name, int|string $ine): string => $taken->has('i'.$ine) ? $name.' · '.$taken['i'.$ine] : $name)->all();
+                }),
             Select::make('responsable_id')->label($t('responsable'))->helperText($t('responsable_ayuda'))->options(fn (): array => DailyReport::candidates($team)),
             Toggle::make('activa')->label($t('activa'))->helperText($t('activa_ayuda'))->default(true),
         ];
@@ -76,16 +82,14 @@ final class AreasTable extends TableWidget
             ->headerActions([
                 Action::make('nueva')->label($t('nueva'))->icon('heroicon-m-plus')->schema($form)
                     ->action(function (array $data) use ($team, $clean, $t): void {
-                        Area::query()->create([...$clean($data), 'team_id' => $team]);
-                        Area::assignLeads();
+                        Area::keep(new Area(['team_id' => $team]), $clean($data));
                         Notification::make()->success()->title($t('guardada'))->send();
                     }),
             ])
             ->recordActions([
                 Action::make('editar')->label($t('editar'))->icon('heroicon-m-pencil-square')->fillForm(fn (Area $record): array => $record->only(['nombre', 'municipios', 'responsable_id', 'activa']))->schema($form)
                     ->action(function (Area $record, array $data) use ($clean, $t): void {
-                        $record->fill($clean($data))->save();
-                        Area::assignLeads();
+                        Area::keep($record, $clean($data));
                         Notification::make()->success()->title($t('guardada'))->send();
                     }),
                 Action::make('quitar')->label($t('quitar'))->icon('heroicon-m-trash')->color('danger')->requiresConfirmation()->modalDescription($t('quitar_ayuda'))

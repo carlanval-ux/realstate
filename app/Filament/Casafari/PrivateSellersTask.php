@@ -30,7 +30,7 @@ final class PrivateSellersTask extends TableWidget
     /** @return Builder<Daily> */
     public static function query(): Builder
     {
-        return Daily::query()->pending()->where('team_id', Filament::getTenant()?->getKey())
+        return Daily::query()->pending(Filament::getTenant()?->getKey())
             ->when(! DailyReport::recipients(Filament::getTenant()?->getKey())->contains(auth()->id()), fn (Builder $q) => $q->whereRaw('1 = 0'));
     }
 
@@ -39,7 +39,7 @@ final class PrivateSellersTask extends TableWidget
         $t = fn (string $key): string => __('casafari.diario.'.$key);
 
         return $table->stackedOnMobile()
-            ->query(fn (): Builder => self::query()->withCount(['leads as por_llamar' => fn (Builder $q) => $q->where('estado', 'nuevo')]))
+            ->query(fn (): Builder => self::query()->withCount(['leads as por_llamar' => fn (Builder $q) => $q->where('estado', 'nuevo')->inCoverage(Filament::getTenant()?->getKey())]))
             ->heading($t('tarea'))->description($t('tarea_ayuda'))
             ->defaultSort('id', 'desc')->paginated([5, 10, 25])->defaultPaginationPageOption(5)
             ->columns([

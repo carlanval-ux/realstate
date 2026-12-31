@@ -643,11 +643,20 @@ private sellers' phones.
 ![Searches with their frequency, cost and buttons](/manual/en/captacion-busquedas.png)
 
 * **Choose towns** spends nothing. A comarca costs the same as a town.
-* **Search now** searches once; **Schedule** repeats it on the days you choose (the next working day if it is a holiday).
+* **Search now** searches once, and each place once a day at most; **Schedule** repeats it on the days you choose (the next working day if it is a holiday).
 * The panel does not let you pay twice: a town inside a comarca that is already searched cannot be scheduled.
 * You also choose who receives the e-mail, the WhatsApp with the report and the task on their desktop.
 
-**Commercial areas** are ours: which towns each one has and who is responsible. Changing them is free.
+**Commercial areas** are ours: which towns each one has and who is responsible. They decide what is worked, both in the list of
+calls and in the automated capture. Changing them is free.
+
+* **Add a town**: edit the area and choose it. If it is already in another, its name says so, and on saving it **moves to this
+  one**: it is never in two. The adverts nobody has called go to the new person in charge too.
+* **Remove a town**: take it out of its area. It is no longer worked, but its adverts are kept.
+* **What is outside** is not in the list of calls nor in the daily report, which only says how many there are. To see them, choose
+  **Only those outside** in **More filters › Coverage**. Those you have already called stay in your list.
+* **In the automated capture**, within minutes the owners outside who have not answered are written to no more. Those who have
+  answered, or have an appointment or a mandate, go on. No contract, opt-out or history is deleted.
 
 **Alerts**: CASAFARI tells us about price cuts and withdrawn listings. Creating one costs €1.00 and each notice €0.04; it
 stops when it reaches its monthly limit.

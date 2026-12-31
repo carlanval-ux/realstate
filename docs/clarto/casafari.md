@@ -83,8 +83,12 @@ La primera mañana lee tres días atrás y cuesta 8,00 € como mucho. Tras la p
 * **Sin pagar dos veces**: `App\Casafari\Territory` sabe qué municipios hay en cada comarca y rechaza una búsqueda o una alerta que
   se solape con otra activa. Solo conoce las comarcas de la tabla anterior: con otras, no detecta el solape.
 * **Repetidos**: el mismo anuncio no se guarda dos veces. El mismo inmueble en otro portal se marca como repetido.
-* **Zonas comerciales** (`clarto_casafari_areas`): agrupan municipios INE por responsable. Son nuestras y no generan consultas. Un
-  anuncio puede estar en varias.
+* **Zonas comerciales** (`clarto_casafari_areas`): agrupan municipios INE por responsable. Son nuestras, independientes de los lugares que se
+  buscan, y no generan consultas. Un municipio está en una como mucho: `Area::keep()` lo saca de la que lo tuviera.
+* **Cobertura**: `Area::covered()` da los municipios de las zonas en uso, y es la única fuente para los dos circuitos. En la lista de llamadas
+  la aplica `Lead::inCoverage()` (lista, tarea, informe diario y gráficas): lo de fuera se guarda y se ve con el filtro **Cobertura**. Lo
+  que aún no tiene municipio, y lo que alguien ya ha llamado, no se aparta. Sin ninguna zona en uso no se aparta nada.
+* **Una búsqueda pagada al día por lugar**: `PrivateSellers::refuseToday()` rechaza la segunda, también a mano. Un fallo se puede repetir.
 * **Oportunidades** (traspaso, local u oficina, suelo, posible inversión, bajada de precio): salen de las palabras del anuncio, sin IA y sin
   consultas. Orientan; pueden equivocarse.
 * **Alertas** (`App\Casafari\Alerts`): CASAFARI las envía a `POST /api/v1/casafari/alertas`, firmadas (Standard Webhooks). Se rechazan
@@ -94,13 +98,13 @@ La primera mañana lee tres días atrás y cuesta 8,00 € como mucho. Tras la p
   con su lugar, sus anuncios nuevos y sus repetidos. El panel no contrata, no compra tokens y no sube el tope.
 * **Permisos**: solo los administradores ven «Captación» y pueden gastar. La clave y el secreto de las alertas se guardan cifrados.
 * **Mapa**: contornos municipales del IGN publicados por Opendatasoft (`public/casafari/municipios.json`), sobre OpenStreetMap. Hay
-  que citar ambos donde se vea.
+  que citar ambos donde se vea. Están los 135 municipios de Castellón, simplificados a unos 60 m.
 
 ## 5. Zonas preparadas y apagadas
 
 * **Camp de Túria**: Bétera, L'Eliana, La Pobla de Vallbona, San Antonio de Benagéber y Riba-roja de Túria.
 * **Plana Baixa sur**: Almenara, Xilxes, La Llosa y Moncofa. En CLARTO se sustituyó el 28/12/2026 por Castellón Sur (la Plana Baixa, 20 municipios) y
-  Castellón (los otros 115), en uso.
+  Castellón (los otros 115). El reparto en uso cambia por empresa y se mira en el panel, no aquí.
 
 Para usarlas: marca la zona **En uso** y, aparte, programa su búsqueda. Camp de Túria es una sola búsqueda (la comarca); Plana Baixa sur
 son cuatro. El panel enseña el coste antes.

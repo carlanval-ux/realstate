@@ -771,10 +771,53 @@ it('keeps the commercial areas apart from what is paid for, for administrators o
     Livewire::test(ZonesPage::class)->assertOk();
     expect(Area::query()->where('activa', false)->pluck('nombre')->all())->toBe(['Camp de Túria', 'Plana Baixa sur']);
     Livewire::test(AreasTable::class)->assertSee('0 de 16 municipios')->callAction(TestAction::make('nueva')->table(), ['nombre' => 'Playas', 'municipios' => ['46220', '46082'], 'responsable_id' => $this->sales->id, 'activa' => true])->assertHasNoFormErrors();
-    expect(Area::query()->where('nombre', 'Playas')->sole()->municipios)->toBe(['46220', '46082'])->and(Zone::query()->count())->toBe(0)->and(Call::query()->count())->toBe(0);
+    // A municipality is in one area only: it leaves the one it was in.
+    expect(Area::query()->where('nombre', 'Playas')->sole()->municipios)->toBe(['46220', '46082'])->and(Area::query()->where('nombre', 'Camp de Morvedre')->sole()->municipios)->toHaveCount(14)->not->toContain('46220')
+        ->and(Area::query()->pluck('municipios')->flatten()->duplicates()->all())->toBe([])->and(Zone::query()->count())->toBe(0)->and(Call::query()->count())->toBe(0);
     $this->actingAs($this->sales);
     Livewire::test(AreasTable::class)->assertForbidden();
     Livewire::test(AlertsTable::class)->assertForbidden();
+});
+
+it('works only the municipalities of the areas in use, moves them with their adverts and searches each place once a day', function () {
+    fakeCasafari();
+    $other = casafariUser($this->team, 'staff');
+    $south = Area::query()->create(['team_id' => $this->team->id, 'nombre' => 'Sur', 'municipios' => ['46220', '46082'], 'responsable_id' => $this->sales->id, 'activa' => true]);
+    $far = Area::query()->create(['team_id' => $this->team->id, 'nombre' => 'Lejos', 'municipios' => ['12138'], 'activa' => false]);
+    $n = 0;
+    $advert = function (?string $ine, string $state = 'nuevo') use (&$n): Lead {
+        return Lead::query()->create(['team_id' => $this->team->id, 'psl_id' => 'cob_'.++$n, 'operacion' => 'sale', 'titulo' => 'Piso '.$n, 'portal' => 'Portal', 'url' => 'https://portal.example/cob/'.$n, 'visto_en' => now()->toDateString(), 'ine' => $ine, 'estado' => $state, 'borrar_en' => now()->addYear()->toDateString()]);
+    };
+    [$in, $unknown, $out, $talked] = [$advert('46220'), $advert(null), $advert('12138'), $advert('12138', 'cita')];
+    Area::assignLeads();
+    expect($in->refresh()->asignado_id)->toBe($this->sales->id);
+
+    // The list of calls: what is outside is not lost, only set apart; whoever was already dealt with goes on.
+    Livewire::test(PrivateSellersPage::class)->assertCanSeeTableRecords([$in, $unknown, $talked])->assertCanNotSeeTableRecords([$out])
+        ->filterTable('cobertura', false)->assertCanSeeTableRecords([$out])->assertCountTableRecords(1)
+        ->filterTable('cobertura', true)->assertCountTableRecords(4)
+        ->removeTableFilters()->filterTable('zona_comercial', [$far->id])->assertCountTableRecords(2);
+    $daily = DailyReport::make($this->team->id, []);
+    expect($daily->nuevos)->toBe(2)->and($daily->zonas)->toBe([['Fuera de nuestras zonas', '1 anuncio nuevo que no se trabaja']])->and($out->refresh()->daily_id)->toBeNull()
+        ->and(DailyReport::leads($daily)->modelKeys())->toEqualCanonicalizing([$in->id, $unknown->id]);
+
+    // Moving a town takes it out of its area, with the adverts nobody has called; and one that begins to be worked comes in.
+    Livewire::test(AreasTable::class)->callAction(TestAction::make('editar')->table($far), ['nombre' => 'Lejos', 'municipios' => ['12138', '46220'], 'responsable_id' => $other->id, 'activa' => true])->assertHasNoFormErrors();
+    expect($south->refresh()->municipios)->toBe(['46082'])->and($far->refresh()->municipios)->toBe(['12138', '46220'])
+        ->and([$in->refresh()->asignado_id, $out->refresh()->asignado_id, $talked->refresh()->asignado_id])->toBe([$other->id, $other->id, null]);
+    Livewire::test(PrivateSellersPage::class)->assertCanSeeTableRecords([$out]);
+    expect(casafariPaid())->toBe(0);
+
+    // By hand too, once a day in each place; the next day it can be.
+    $zone = ($this->zone)();
+    $byHand = fn () => Livewire::test(ZonesPage::class)->mountAction(TestAction::make('buscar')->table($zone))->callMountedAction()->callMountedAction();
+    $byHand();
+    $paid = casafariPaid();
+    $byHand()->assertNotified('«Sagunto» ya se ha buscado hoy. Cada lugar se busca una vez al día como mucho, para no pagar de más.');
+    expect($paid)->toBeGreaterThan(0)->and(casafariPaid())->toBe($paid);
+    $this->travel(1)->days();
+    $byHand();
+    expect(casafariPaid())->toBeGreaterThan($paid);
 });
 
 it('creates an alert in two windows, takes only signed notices, counts each one and stops at its limit', function () {
