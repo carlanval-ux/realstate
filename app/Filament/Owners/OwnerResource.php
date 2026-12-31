@@ -23,6 +23,7 @@ use Filament\Forms\Components\Textarea;
 use App\Filament\MunicipalityField;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
@@ -327,7 +328,7 @@ final class OwnerResource extends Resource
     {
         $type = fn (string $name): Select => Select::make($name)->label(__('propietarios.fields.holder_type'))->default(OwnerProfile::HOLDER_TYPES[0])
             ->options(self::options(OwnerProfile::HOLDER_TYPES, 'propietarios.titulares.tipos.'))->selectablePlaceholder(false)->native(false);
-        $share = fn (string $name): TextInput => TextInput::make($name)->label(__('propietarios.fields.ownership_pct'))->numeric()->minValue(0.01)->maxValue(100)->step(0.01)->suffix('%');
+        $share = fn (string $name): TextInput => TextInput::make($name)->label(__('propietarios.fields.ownership_pct'))->hint(__('propietarios.titulares.opcional'))->numeric()->minValue(0.01)->maxValue(100)->step(0.01)->suffix('%');
 
         return Section::make(__('propietarios.sections.holders'))->description(__('propietarios.titulares.ayuda'))->columns(3)->schema([
             $type('holder_type')->label(__('propietarios.titulares.tipo_principal')),
@@ -347,29 +348,20 @@ final class OwnerResource extends Resource
                     $share('share'),
                     TextInput::make('email')->label(__('propietarios.fields.email'))->maxLength(255)
                         ->rule(fn (): Closure => self::check([SpanishIds::class, 'isValidEmail'], 'propietarios.validation.email')),
-                    TextInput::make('phone')->label(__('propietarios.fields.phone'))->tel()->maxLength(50)
+                    TextInput::make('phone')->label(__('propietarios.fields.phone'))->hint(__('propietarios.titulares.opcional'))->helperText(__('propietarios.titulares.sin_movil'))->tel()->maxLength(50)
                         ->rule(fn (): Closure => self::check([SpanishIds::class, 'isValidPhone'], 'propietarios.validation.phone')),
                 ]),
         ]);
     }
 
-    /** Nobody twice, and the shares of each kind add up to 100 % at most. */
+    /** Nobody twice. Shares that do not add up are only pointed out: they are optional, and the contract waits for them (OwnerIntakes::contract). */
     private static function holdersRule(Get $get, ?OwnerProfile $record): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
             $rows = OwnerProfile::cleanCoOwners(array_map(fn (mixed $row): array => array_filter((array) $row, filled(...)), (array) $value), (array) $record?->co_owners);
-            $ids = array_filter([SpanishIds::normalize($get('tax_id') ?: $record?->tax_id), ...array_column($rows, 'tax_id')]);
-            if (count($ids) !== count(array_unique($ids))) {
-                $fail(__('propietarios.titulares.repetido'));
-            }
-            $total = [$get('holder_type') ?: OwnerProfile::HOLDER_TYPES[0] => (float) $get('ownership_pct')];
-            foreach ($rows as $row) {
-                $total[$row['type']] = ($total[$row['type']] ?? 0) + (float) $row['share'];
-            }
-            foreach ($total as $type => $sum) {
-                if (round($sum, 2) > 100) {
-                    $fail(__('propietarios.titulares.mas_de_cien', ['tipo' => __('propietarios.titulares.tipos.'.$type), 'total' => OwnerProfile::percent($sum)]));
-                }
+            foreach (OwnerProfile::holderProblems($rows, $get('tax_id') ?: $record?->tax_id, $get('holder_type'), (float) $get('ownership_pct')) as $which => $problem) {
+                $which === 'repetido' ? $fail($problem)
+                    : Notification::make()->warning()->persistent()->title($problem)->body(__('propietarios.titulares.pct_por_revisar'))->send();
             }
         };
     }

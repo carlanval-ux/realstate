@@ -749,7 +749,7 @@ GoHighLevel kartında yazabilirsiniz: ikisi aynıdır.
 | Sonuç | Panel ne yapar |
 |---|---|
 | **Katılmadı** | Başka bir randevu önerir |
-| **Yetkiyi almayı kabul etti** | Satış yetkisini hazırlamanızı ister |
+| **Yetkiyi almayı kabul etti** | Satış yetkisini hazırlamanızı ister. Hazırlayınca teklif belgesi ve bilgi formu kendisine gider |
 | **Teklif istedi** | Sözleşme taslağını göndermeniz için size haber verir |
 | **Düşünmek istiyor** | Yazar ve takip eder |
 | **Belirli bir tarihte takip** | O güne kadar yazmaz, gün gelince size haber verir |
@@ -778,7 +778,7 @@ kendiliğinden değişmez, koşul değişiklikleri önce yönetim ve hukuk ekibi
 ### Birden çok hak sahibi
 
 Mal sahibi kaydındaki **Hak sahipleri** bölümünde asıl hak sahibi ve **Hak sahibi ekle** ile gerektiği kadar kişi bulunur: malik ya da intifa hakkı
-sahibi ve **% Mülkiyet**. Hepsi sözleşmede yer alır ve hepsi imzalar; bu yüzden her birinin kendi belgesi, e-postası ve cep telefonu gerekir.
+sahibi ve **% Mülkiyet**. Hepsi sözleşmede yer alır ve hepsi imzalar; bu yüzden her birinin kendi belgesi ve e-postası gerekir. Cep telefonu isteğe bağlıdır: yoksa sözleşme yalnızca e-postayla gider.
 Toplam sekiz kişilik yer vardır. Hak sahipleri kayda aittir, her mülke ayrı değildir. Asıl kişiyi değiştirmek için **Asıl hak sahibini değiştir**.
 
 ### Satış yetkisi
@@ -786,7 +786,14 @@ Toplam sekiz kişilik yer vardır. Hak sahipleri kayda aittir, her mülke ayrı 
 1. **Satış yetkisi hazırla** düğmesine basın ve anlaştıklarınızı yazın: hizmet, ücret, süre ve fiyat. Hizmetin ücreti ve süresi dolu gelir, ancak
    **her müşteri için sıfıra kadar değiştirebilirsiniz**. 0 ay yazarsanız yetkinin asgari süresi, münhasırlığı ve cezası olmaz; sözleşme de bunu
    böyle söyler.
-2. Bilgi eksikse mal sahibine güvenli bir form gider. Diğer mal sahiplerini ekleyebilir. Satışta IBAN istenmez.
+2. Bilgi eksikse mal sahibine tek mesajda iki şey gider: incelemesi için **satış teklifleri belgesi** ve bilgileri için güvenli bir form. **Ek
+   sahip** ile diğerlerini türü ve yüzdesiyle ekler; toplam sekiz kişiye kadar. **Belge ekle** bölümünden, elinde varsa kimlik,
+   tapu, tapu kaydı özeti, IBI ve enerji sertifikası yükleyebilir: kartındaki **Belgeler** sekmesinde kalır. Bilgileri size vermeyi tercih ederse formu karttan **Müşteri adına
+   ben doldurayım** ile açın: müşteri kabul etmediği için gizlilik onayı beklemede kalır ve gönderdiğinizde yetki imzaya gider. Form kimseyi engellemez:
+   adlar, gayrimenkulün adresi ve gizlilik onayı yeterlidir; yüzde isteğe bağlıdır. Eksik veya tutarsız bir şey varsa form yine de ulaşır, sözleşme bekler ve
+   fırsatın sorumlusuna neyi kontrol edeceği WhatsApp ve e-posta ile bildirilir: mal sahibinin kartında düzeltip **Yetkiyi yeniden gönder** düğmesine basın. Kimlik numarasıyla
+   yanıt verirse hatırlatmalar kendiliğinden durur. Satışta IBAN istenmez. WhatsApp ile iki bağlantı da gider; e-postası varsa oraya da PDF ekiyle gönderilir. Pazartesiden
+   cumartesiye, 10:00 ile 20:30 arasında çıkar.
 3. Bilgiler tamamlanınca yetki kendiliğinden imzaya gider. Hatırlatmalar da öyle.
 4. Herkes imzalayınca mülk **Portföye alındı** olur ve herkese kendi kopyası gider.
 
@@ -854,6 +861,8 @@ gitmez.
 3. **Bölgeler ve sıklık** ve **Satıcı profilleri**: nerede çalışıldığı ve ilanların hangi kurallarla sınıflandırıldığı.
 4. **Satış ekibi**: her bölgeden kim sorumlu, yedeği, saatleri ve iki GoHighLevel takvimi. **Ata** düğmesiyle bir mülkü, burada olmasa da ekipten
    herkese elle verebilirsiniz. Aramaları ve toplantıları yalnızca burada etkin olanlar alır.
+   **Satış teklifleri belgesi** (PDF) **Ayarlar** içinde, görüşme sonrası takipler bölümünden yüklenir. Değiştirirseniz daha önce gönderilen bağlantılar
+   yenisini açar. Belge yoksa mal sahibine yalnızca form gider.
 5. **Mesajlar ve diziler**: her metni okuyun ve **Onayla** düğmesine basın. Değiştirmek, onaylanması gereken yeni bir sürüm oluşturur. Bir
    **varyant**, sonuçları karşılaştırmak için tek bir şeyi değiştirir.
 6. **Entegrasyonlar**: **yalnızca kazanım için** kullanılan bir numara bağlayın. Arızalanırsa gönderim durur; yerine başka numara geçmez.

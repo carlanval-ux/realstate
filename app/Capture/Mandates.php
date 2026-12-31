@@ -217,22 +217,24 @@ final class Mandates
     /** The home that owner already has with that cadastral reference: it is the same one, not another. */
     public static function sameHome(OwnerIntake $intake, Party $party, string $cadastral): ?Property
     {
-        return self::forIntake($intake) === null ? null : self::homes($party)->first(fn (Property $home): bool => $home->clartoTerms?->cadastral_reference === PropertyTerms::normalizeCadastral($cadastral));
+        return blank($cadastral) || self::forIntake($intake) === null ? null : self::homes($party)->first(fn (Property $home): bool => $home->clartoTerms?->cadastral_reference === PropertyTerms::normalizeCadastral($cadastral));
     }
 
     /**
      * The owner has sent the form (OwnerIntakes::submit, already in their file and the home's).
      *
+     * @param  list<string>  $review  what somebody has to look at in it before anybody signs anything
      * @return bool false: it is not one of these
      */
-    public static function received(OwnerIntake $intake): bool
+    public static function received(OwnerIntake $intake, array $review = []): bool
     {
         $on = self::forIntake($intake);
 
-        return $on !== null && self::alone($on, fn (): bool => $on->estado === 'encargo' && $on->intake_id === $intake->getKey() && self::receivedNow($on, $intake));
+        return $on !== null && self::alone($on, fn (): bool => $on->estado === 'encargo' && $on->intake_id === $intake->getKey() && self::receivedNow($on, $intake, $review));
     }
 
-    private static function receivedNow(Opportunity $on, OwnerIntake $intake): bool
+    /** @param list<string> $review */
+    private static function receivedNow(Opportunity $on, OwnerIntake $intake, array $review): bool
     {
         $party = $intake->party()->first();
         $property = $intake->property()->first();
@@ -245,9 +247,10 @@ final class Mandates
         Sequences::stop($on, 'datos', 'datos_recibidos');
         $reference = $property->clartoTerms()->first()?->cadastral_reference;
         $repeated = filled($reference) && PropertyTerms::query()->where('team_id', $on->team_id)->where('cadastral_reference', $reference)->where('property_id', '!=', $property->getKey())->exists();
-        if ($taken || $repeated) {
-            // The same home in another mandate or on somebody else's file: a person looks at it before anybody signs anything.
-            $why = $taken ? Event::why('inmueble_en_otra') : __('captacion.encargo.catastro_repetido');
+        if ($taken || $repeated || $review !== []) {
+            // The same home in another mandate or on somebody else's file, or something missing or wrong: a person looks at it before anybody signs anything.
+            $why = mb_strimwidth(implode("\n", array_filter([$taken ? Event::why('inmueble_en_otra') : ($repeated ? __('captacion.encargo.catastro_repetido') : null),
+                ...$review === [] ? [] : [__('captacion.encargo.por_revisar', ['boton' => __('captacion.acciones.reintentar_encargo')]), ...array_map(fn (string $one): string => '- '.$one, $review)]])), 0, 1500, '…');
             self::stuck($on, $why);
             $intake->forceFill(['outcome' => 'pendiente_agencia', 'outcome_detail' => $why])->save();
 
@@ -264,6 +267,19 @@ final class Mandates
         $on = self::forIntake($intake);
         if ($on !== null) {
             Notices::closer($on, 'nif:'.$intake->getKey(), __('captacion.avisos.encargo_parado'), __('captacion.encargo.nif_en_otra_ficha'));
+        }
+    }
+
+    /**
+     * Papers attached to the form that could not be kept.
+     *
+     * @param  list<string>  $names
+     */
+    public static function filesLeft(OwnerIntake $intake, array $names): void
+    {
+        $on = self::forIntake($intake);
+        if ($on !== null) {
+            Notices::closer($on, 'archivos:'.$intake->getKey(), __('captacion.formulario.archivos_titulo'), __('captacion.formulario.archivos_aviso', ['archivos' => mb_strimwidth(implode(', ', $names), 0, 500, '…')]));
         }
     }
 
@@ -314,7 +330,7 @@ final class Mandates
         if ($template === null || blank($party->email) || blank($party->phone)) {
             return false;
         }
-        if (array_any(self::coOwners($party), fn (array $one): bool => blank($one['tax_id']) || blank($one['email']) || blank($one['phone']))) {
+        if (array_any(self::coOwners($party), fn (array $one): bool => blank($one['tax_id']) || blank($one['email']))) {
             return false;
         }
         $ctx = Signing::context($party, $property, null);

@@ -27,6 +27,8 @@ return [
     'sections' => [
         'own' => 'Documentos del cliente',
         'own_help' => 'DNI/NIE, escrituras, contratos, poderes, justificantes de solvencia… Los de identidad y solvencia solo los ven quienes tienen ese permiso.',
+        'homes' => 'Documentos de sus inmuebles',
+        'homes_help' => 'Escrituras, nota simple, IBI, certificado energético… Son los mismos que en la ficha de cada inmueble.',
         'generated' => 'Generados en otros módulos',
         'generated_help' => 'Documentos firmados, informes de valoración, albaranes y documentos de alquiler de este cliente. El título abre su origen.',
         'properties' => 'Inmuebles vinculados',

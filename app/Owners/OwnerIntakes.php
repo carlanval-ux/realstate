@@ -6,11 +6,13 @@ namespace App\Owners;
 
 use App\Capture\Mandates;
 use App\Collaborators\Collaborations;
+use App\Documents\RecordDocument;
 use App\Filament\Owners\OwnerPropertyAction;
 use App\Filament\Owners\OwnerResource;
 use App\Filament\Pages\SendForSignature;
 use App\Models\PropertyTerms;
 use App\Models\User;
+use App\Modules\ClartoModules;
 use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
@@ -21,10 +23,13 @@ use App\Support\StatusLabel;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Validator as Checked;
 use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Instructions\Models\Instruction;
 use Liberu\RealEstate\Parties\Application\CreateParty;
@@ -52,6 +57,17 @@ final class OwnerIntakes
     /** Catastro's search page (the «CALLE/NÚMERO» tab is chosen by the site, not by the link): help under the cadastral reference. */
     public const CATASTRO_URL = 'https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCBusqueda.aspx';
 
+    /** What can be attached to the form of a mandate (category of RecordDocument), and whose file it is left on. */
+    public const FILES = ['dni_nie' => 'party', 'dni_representante' => 'party', 'escritura' => 'property', 'nota_simple' => 'property', 'ibi' => 'property', 'certificado_energetico' => 'property'];
+
+    /** From a public page only PDF and photos, not everything the team can upload. */
+    public const FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+
+    /** In one sending (PHP's max_file_uploads); all together, under the 64 MB that the server takes. */
+    public const MAX_FILES = 20;
+
+    public const MAX_FILES_MB = 60;
+
     /** Person types the form accepts (the selector shows both). */
     public const PERSON_TYPES_OPEN = ['fisica', 'juridica'];
 
@@ -77,7 +93,7 @@ final class OwnerIntakes
     public const FIELDS = ['person_type', 'tax_id_type', 'tax_id', 'first_name', 'last_name', 'second_last_name', 'phone', 'email',
         'fiscal_address', 'fiscal_postal_code', 'fiscal_city', 'fiscal_city_ine', 'fiscal_province', 'fiscal_country',
         'property_type', 'property_address', 'property_postal_code', 'property_city', 'property_city_ine', 'cadastral_reference',
-        'rent_mode', 'rent_fixed', 'rent_min', 'rent_max', 'expenses_included', 'iban', 'iban_holder', 'notes', 'privacy', 'co_owners',
+        'rent_mode', 'rent_fixed', 'rent_min', 'rent_max', 'expenses_included', 'iban', 'iban_holder', 'notes', 'privacy', 'holder_type', 'ownership_pct', 'co_owners',
         ...self::COMPANY_FIELDS, ...self::REPRESENTATIVE_INPUTS];
 
     /** representative_first_name … representative2_phone. */
@@ -138,7 +154,7 @@ final class OwnerIntakes
             'cadastral_reference' => $terms?->cadastral_reference, 'expenses_included' => $terms?->expenses_included,
             'iban_holder' => $profile?->iban_holder ?: ($name !== '' ? $name : null),
             'iban_masked' => SpanishIds::maskIban($profile?->iban),
-            'co_owners' => array_values($profile?->coOwners() ?? []),
+            'holder_type' => $profile?->holder_type, 'ownership_pct' => $profile?->ownership_pct, 'co_owners' => array_values($profile?->coOwners() ?? []),
         ], fn ($v): bool => filled($v)) + array_filter(Mandates::known($intake), fn ($v): bool => filled($v));
     }
 
@@ -157,35 +173,38 @@ final class OwnerIntakes
      * Validates and applies a sending. On errors nothing changes except the failed-attempts counter.
      *
      * @param  array<string, mixed>  $input
+     * @param  ?User  $team  who of the team fills it in with what the owner has told them: the owner accepts nothing then
      * @return array{ok: bool, errors: list<string>}
      */
-    public static function submit(OwnerIntake $intake, array $input, ?string $ip = null, ?string $userAgent = null, ?string $code = null): array
+    public static function submit(OwnerIntake $intake, array $input, ?string $ip = null, ?string $userAgent = null, ?string $code = null, ?User $team = null): array
     {
-        return Cache::lock('propietario-formulario:'.$intake->getKey(), 60)->block(20, function () use ($intake, $input, $ip, $userAgent, $code): array {
+        return Cache::lock('propietario-formulario:'.$intake->getKey(), 60)->block(20, function () use ($intake, $input, $ip, $userAgent, $code, $team): array {
             $intake->refresh();
             if ($intake->state() !== 'activo') {
                 return ['ok' => false, 'errors' => [__('propietarios.formulario.estado_'.$intake->state())]];
             }
             // The rows for more owners that were left empty are not owners.
-            $input['co_owners'] = array_values(array_filter((array) ($input['co_owners'] ?? []), fn ($row): bool => is_array($row) && array_filter($row, filled(...)) !== []));
-            $validator = Validator::make($input, self::rules($intake, $input), [], self::attributes());
-            if ($validator->fails()) {
+            $input['co_owners'] = array_values(array_filter((array) ($input['co_owners'] ?? []), fn ($row): bool => is_array($row) && array_filter(array_diff_key($row, ['type' => 1]), filled(...)) !== []));
+            $rules = ($team === null ? [] : ['privacy' => ['exclude']]) + self::rules($intake, $input);
+            $validator = Validator::make($input, $rules, [], self::attributes());
+            if ($validator->fails() && ($errors = self::stopping($intake, $input, $validator)) !== []) {
                 $intake->increment('failed_attempts');
                 if (in_array(__('propietarios.formulario.nif_otro'), $validator->errors()->all(), true)) {
                     Mandates::blocked($intake);
                 }
 
-                return ['ok' => false, 'errors' => $validator->errors()->all()];
+                return ['ok' => false, 'errors' => $errors];
             }
-            $data = $validator->validated();
+            $review = $validator->errors()->isEmpty() ? [] : self::toReview($input, $rules);
+            $data = $review === [] ? $validator->validated() : self::asWritten($validator, $rules);
 
             // The owner saw the page in their language; the file, the team's notices and the contract are in Spanish.
             $locale = app()->getLocale();
             app()->setLocale('es');
             try {
-                DB::transaction(fn () => self::apply($intake, $data, $ip, $userAgent, $code, $locale));
+                DB::transaction(fn () => self::apply($intake, $data, $ip, $userAgent, $code, $team === null ? $locale : 'es', $team, $review !== []));   // the team's language is not the owner's
                 $intake->refresh();
-                if (! Mandates::received($intake)) {   // a home of «Captación automatizada»: its terms are already agreed
+                if (! Mandates::received($intake, $review)) {   // a home of «Captación automatizada»: its terms are already agreed
                     $intake->isSale() ? self::handOverSale($intake) : self::sign($intake);
                 }
             } finally {
@@ -194,6 +213,129 @@ final class OwnerIntakes
 
             return ['ok' => true, 'errors' => []];
         });
+    }
+
+    public static function takesFiles(OwnerIntake $intake): bool
+    {
+        return Mandates::forIntake($intake) !== null && ClartoModules::enabled(ClartoModules::DOCUMENTOS);
+    }
+
+    /**
+     * The papers that came with a form already taken: each one to the file of the owner or of the home. They help and
+     * hold nobody up: one that cannot be kept is told to whoever sends it and to whoever carries the mandate.
+     *
+     * @param  array<array-key, mixed>  $files  category => files
+     * @return list<string> names of the ones not kept
+     */
+    public static function attach(OwnerIntake $intake, array $files, ?User $team = null): array
+    {
+        if ($files === [] || ! self::takesFiles($intake)) {
+            return [];
+        }
+        $kept = 0;
+        $left = [];
+        foreach (array_intersect_key(self::FILES, $files) as $category => $whose) {
+            foreach (Arr::wrap($files[$category]) as $file) {
+                if (! $file instanceof UploadedFile) {
+                    continue;
+                }
+                $name = mb_substr($file->getClientOriginalName(), -200);
+                rescue(fn (): bool => self::keepFile($intake, $file, $name, $category, $whose, $team), false) ? $kept++ : $left[] = $name;
+            }
+        }
+        if ($kept > 0) {
+            OwnerProfile::log($intake->party, 'owner_files', ['count' => $kept]);
+        }
+        if ($left !== []) {
+            $locale = app()->getLocale();
+            app()->setLocale('es');
+            try {
+                Mandates::filesLeft($intake, $left);
+            } finally {
+                app()->setLocale($locale);
+            }
+        }
+
+        return $left;
+    }
+
+    private static function keepFile(OwnerIntake $intake, UploadedFile $file, string $name, string $category, string $whose, ?User $team): bool
+    {
+        if (Validator::make(['file' => $file], ['file' => ['file', 'mimetypes:'.implode(',', self::FILE_TYPES), 'max:'.RecordDocument::MAX_KB]])->fails()) {
+            return false;
+        }
+        $path = (string) $file->store(RecordDocument::folder($intake->team_id), RecordDocument::DISK);
+        try {
+            $document = RecordDocument::keep($path, $name, ['team_id' => $intake->team_id, $whose.'_id' => $intake->getAttribute($whose.'_id'), 'category' => $category, 'created_by' => $team?->getKey()]);
+        } finally {
+            if (! isset($document) && $path !== '') {
+                Storage::disk(RecordDocument::DISK)->delete($path);
+            }
+        }
+
+        return $document !== null;
+    }
+
+    /**
+     * The form of a mandate agreed on a call helps to prepare the papers and holds nobody up: it is taken as it comes,
+     * and whoever carries it is told what to look at. Only without knowing who they are and which home it is, without
+     * their acceptance, or with a document that is on somebody else's file, it is not. Any other form has to be complete.
+     *
+     * @param  array<string, mixed>  $input
+     * @return list<string> why it cannot be taken
+     */
+    private static function stopping(OwnerIntake $intake, array $input, Checked $validator): array
+    {
+        $errors = $validator->errors();
+        if (Mandates::forIntake($intake) === null || count($input['co_owners']) > self::coOwnerRows($intake)) {
+            return $errors->all();
+        }
+        $essential = preg_grep('/^(person_type|first_name|legal_name|property_address|privacy|co_owners\.\d+\.name)$/', $errors->keys());
+
+        return array_values(array_unique([...array_intersect($errors->all(), [__('propietarios.formulario.nif_otro')]), ...Arr::flatten(Arr::only($errors->messages(), $essential))]));
+    }
+
+    /**
+     * What somebody of the team has to look at in what the owner sent, in the team's language.
+     *
+     * @param  array<string, mixed>  $input
+     * @param  array<string, mixed>  $rules
+     * @return list<string>
+     */
+    private static function toReview(array $input, array $rules): array
+    {
+        $locale = app()->getLocale();
+        app()->setLocale('es');
+        try {
+            $out = [];
+            foreach (Validator::make($input, $rules, [], self::attributes())->errors()->messages() as $key => $messages) {
+                $whose = preg_match('/^co_owners\.(\d+)\./', $key, $m) === 1 ? __('captacion.formulario.titular', ['n' => (int) $m[1] + 2]).': ' : '';
+                $out[] = $whose.implode(' ', $messages);
+            }
+
+            return $out;
+        } finally {
+            app()->setLocale($locale);
+        }
+    }
+
+    /**
+     * What they sent, with what is wrong in it: a text stays as they wrote it, for somebody to correct it; anything else is left blank.
+     *
+     * @param  array<string, mixed>  $rules
+     * @return array<string, mixed>
+     */
+    private static function asWritten(Checked $validator, array $rules): array
+    {
+        $data = Arr::only($validator->getData(), array_keys($rules));
+        foreach (array_diff($validator->errors()->keys(), ['co_owners']) as $key) {
+            $value = Arr::get($data, $key);
+            $text = is_string($value) && in_array('string', $rules[preg_replace('/\.\d+\./', '.*.', $key)] ?? [], true);
+            Arr::set($data, $key, $text ? mb_substr(trim($value), 0, 255) : null);
+        }
+        $data['fiscal_country'] ??= 'ES';
+
+        return $data + array_fill_keys(array_filter(array_keys($rules), fn (string $key): bool => ! str_contains($key, '.')), null);
     }
 
     /**
@@ -265,25 +407,43 @@ final class OwnerIntakes
             'iban' => $sale ? ['exclude'] : [self::hasIban($intake) ? 'nullable' : 'required', 'string', 'max:42', $check([SpanishIds::class, 'isValidIban'], 'propietarios.validation.iban')],
             'iban_holder' => $sale ? ['exclude'] : ['nullable', 'string', 'max:200'],   // blank: the owner
             // A sale mandate agreed at a distance: every owner signs it.
-            ...! $capture || $company ? ['co_owners' => ['exclude']] : [
-                'co_owners' => ['array', 'max:'.self::coOwnerRows($intake)],
+            ...! $capture || $company ? array_fill_keys(['holder_type', 'ownership_pct', 'co_owners'], ['exclude']) : [
+                'holder_type' => ['nullable', 'in:'.implode(',', OwnerProfile::HOLDER_TYPES)],
+                'ownership_pct' => ['nullable', 'numeric', 'min:0.01', 'max:100'],
+                'co_owners' => ['array', 'max:'.self::coOwnerRows($intake), self::holders($input)],
+                'co_owners.*.type' => ['nullable', 'in:'.implode(',', OwnerProfile::HOLDER_TYPES)],
+                'co_owners.*.share' => ['nullable', 'numeric', 'min:0.01', 'max:100'],
                 'co_owners.*.name' => ['required', 'string', 'max:200'],
                 'co_owners.*.tax_id' => ['required', 'string', 'max:20', $check([SpanishIds::class, 'isValidPersonId'], 'propietarios.formulario.documento_invalido')],
                 'co_owners.*.email' => ['required', 'string', 'max:255', $check([SpanishIds::class, 'isValidEmail'], 'propietarios.validation.email')],
-                'co_owners.*.phone' => ['required', 'string', 'max:30', $check([SpanishIds::class, 'isValidPhone'], 'propietarios.validation.phone')],
+                'co_owners.*.phone' => ['nullable', 'string', 'max:30', $check([SpanishIds::class, 'isValidPhone'], 'propietarios.validation.phone')],
             ],
             'privacy' => ['accepted'],
         ];
     }
 
-    /** How many more owners the form has room for: three, or those already on the file. */
+    /**
+     * All the holders together, as in the owner's file.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    private static function holders(array $input): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($input): void {
+            foreach (OwnerProfile::holderProblems(OwnerProfile::cleanCoOwners((array) $value), $input['tax_id'] ?? null, $input['holder_type'] ?? null, (float) ($input['ownership_pct'] ?? 0)) as $problem) {
+                $fail($problem);
+            }
+        };
+    }
+
+    /** How many more owners the form has room for: as many as the contracts, or those already on the file. */
     public static function coOwnerRows(OwnerIntake $intake): int
     {
-        return max(3, count(OwnerProfile::query()->where('party_id', $intake->party_id)->first()?->coOwners() ?? []));
+        return max(7, count(OwnerProfile::query()->where('party_id', $intake->party_id)->first()?->coOwners() ?? []));
     }
 
     /**
-     * What the owner has said of the others, on what the file knew of each one (kind of holder and share), told by their document.
+     * What the owner has said of the others, on what the file knew of each one, told by their document.
      *
      * @param  list<array<string, ?string>>  $rows
      * @return list<array<string, mixed>>
@@ -292,7 +452,7 @@ final class OwnerIntakes
     {
         $known = array_column($profile->coOwners(), null, 'tax_id');
 
-        return array_map(fn (array $row): array => Arr::only($row, ['name', 'tax_id', 'email', 'phone']) + ($known[SpanishIds::normalize($row['tax_id'] ?? null)] ?? []), $rows);
+        return array_map(fn (array $row): array => Arr::only($row, ['name', 'tax_id', 'email', 'phone', 'type', 'share']) + (filled($row['tax_id'] ?? null) ? $known[SpanishIds::normalize($row['tax_id'])] ?? [] : []), $rows);
     }
 
     /**
@@ -357,16 +517,26 @@ final class OwnerIntakes
         return collect(self::FIELDS)->mapWithKeys(fn (string $f): array => [$f => str_starts_with($f, 'representative')
             ? $representative($f)
             : (in_array($f, self::COMPANY_FIELDS, true) ? '«'.__('propietarios.fields.'.$f).'»' : '«'.__('propietarios.formulario.campo.'.$f).'»')])
-            ->merge(collect(['name' => 'captacion.formulario.nombre', 'tax_id' => 'captacion.formulario.documento', 'email' => 'propietarios.formulario.campo.email', 'phone' => 'propietarios.formulario.campo.phone'])
-                ->mapWithKeys(fn (string $label, string $f): array => ['co_owners.*.'.$f => '«'.__($label).'»']))->all();
+            ->merge(collect(['name' => 'captacion.formulario.nombre', 'tax_id' => 'captacion.formulario.documento', 'email' => 'propietarios.formulario.campo.email', 'phone' => 'propietarios.formulario.campo.phone',
+                'type' => 'propietarios.fields.holder_type', 'share' => 'propietarios.fields.ownership_pct'])
+                ->mapWithKeys(fn (string $label, string $f): array => ['co_owners.*.'.$f => '«'.__($label).'»']))
+            ->merge(['holder_type' => '«'.__('propietarios.fields.holder_type').'»', 'ownership_pct' => '«'.__('propietarios.fields.ownership_pct').'»'])->all();
     }
 
-    /** @param array<string, mixed> $data */
-    private static function apply(OwnerIntake $intake, array $data, ?string $ip, ?string $userAgent, ?string $code = null, string $locale = 'es'): void
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  bool  $partial  it came with something missing: what was left blank does not erase what the file knew
+     */
+    private static function apply(OwnerIntake $intake, array $data, ?string $ip, ?string $userAgent, ?string $code = null, string $locale = 'es', ?User $team = null, bool $partial = false): void
     {
         $changed = [];
-        $track = function (string $prefix, Model $model) use (&$changed): void {
+        $track = function (string $prefix, Model $model) use (&$changed, $partial): void {
             foreach (array_keys($model->getDirty()) as $field) {
+                if ($partial && blank($model->getAttribute($field)) && filled($model->getOriginal($field))) {
+                    $model->setAttribute($field, $model->getOriginal($field));
+
+                    continue;
+                }
                 if (! in_array($field, ['updated_at', 'created_at', 'property_id', 'team_id'], true)) {
                     $changed[] = $prefix.'.'.$field;
                 }
@@ -386,7 +556,7 @@ final class OwnerIntakes
             $intake->forceFill(['party_id' => $party->getKey()])->save();
             $changed[] = 'propietario.alta';
         }
-        $party->fill(['name' => $fullName, 'email' => strtolower((string) $t($data['email'])), 'phone' => $t($data['phone'])]);
+        $party->fill(['name' => $fullName, 'email' => filled($data['email']) ? strtolower((string) $t($data['email'])) : $party->email, 'phone' => $t($data['phone']) ?? $party->phone]);
         $track('propietario', $party);
 
         $country = strtoupper((string) $data['fiscal_country']);
@@ -420,9 +590,11 @@ final class OwnerIntakes
             }
         } else {
             $profile->fill(['first_name' => $t($data['first_name']), 'last_name' => $t($data['last_name']), 'second_last_name' => $t($data['second_last_name'] ?? null)]);
-            if (isset($data['co_owners'])) {   // only the form of a mandate agreed on a call asks for them
+            // Only the form of a mandate agreed on a call asks for them. Not naming the others does not take them off the file: that is for the team.
+            if (($data['co_owners'] ?? []) !== []) {
                 $profile->co_owners = self::mergeCoOwners($profile, $data['co_owners']);
             }
+            $profile->fill(array_filter(Arr::only($data, ['holder_type', 'ownership_pct']), filled(...)));
         }
         if (filled($data['iban'] ?? null)) {
             $profile->fill(['iban' => $data['iban'], 'iban_holder' => $t($data['iban_holder'] ?? null) ?? $fullName]);
@@ -441,12 +613,14 @@ final class OwnerIntakes
         }
         $track('perfil', $profile);
         // Consent: separate from the data, recorded as such (date, text version, where and how). A new acceptance is
-        // added below the earlier ones, never in their place.
-        $consent = self::consentRecord($intake, $ip, $userAgent, $code, $locale);
-        $profile->forceFill([
-            'privacy_consent_at' => now(), 'privacy_consent_version' => OwnerProfile::CONSENT_VERSION, 'consent_source' => 'formulario',
-            'consent_evidence' => implode("\n\n", array_filter([trim((string) $profile->consent_evidence), self::consentSummary($consent)])),
-        ])->save();
+        // added below the earlier ones, never in their place. Nobody of the team can give it for the owner.
+        $consent = $team === null ? self::consentRecord($intake, $ip, $userAgent, $code, $locale) : null;
+        if ($consent !== null) {
+            $profile->forceFill([
+                'privacy_consent_at' => now(), 'privacy_consent_version' => OwnerProfile::CONSENT_VERSION, 'consent_source' => 'formulario',
+                'consent_evidence' => implode("\n\n", array_filter([trim((string) $profile->consent_evidence), self::consentSummary($consent)])),
+            ])->save();
+        }
 
         $city = Places::city($t($data['property_city']), $t($data['property_postal_code']), ine: $data['property_city_ine']);   // the INE municipality, found or created
         $property = $intake->property ?? Mandates::sameHome($intake, $party, (string) $data['cadastral_reference']);
@@ -462,7 +636,7 @@ final class OwnerIntakes
             $track('inmueble', $property);
         }
         $terms = PropertyTerms::query()->firstOrNew(['property_id' => $property->getKey()], ['team_id' => $property->team_id]);
-        $terms->fill(['cadastral_reference' => PropertyTerms::normalizeCadastral($data['cadastral_reference'])]
+        $terms->fill(['cadastral_reference' => PropertyTerms::normalizeCadastral((string) $data['cadastral_reference'])]
             + ($intake->isSale() ? [] : ['expenses_included' => $t($data['expenses_included'])])
             + ($intake->isSale() || self::rentAlreadySet($intake) ? [] : array_intersect_key($data, array_flip(['rent_mode', 'rent_fixed', 'rent_min', 'rent_max']))));
         $track('inmueble', $terms);
@@ -474,10 +648,10 @@ final class OwnerIntakes
             // Evidence of what was sent, but never the IBAN in clear (it only lives encrypted in the file).
             'answers' => ($intake->isSale() ? [] : ['iban' => SpanishIds::maskIban($data['iban'] ?? null)]) + array_diff_key($data, ['privacy' => 1, 'iban' => 1]),
             'changed_fields' => array_values(array_unique($changed)),
-            'privacy_accepted_at' => now(), 'privacy_version' => OwnerProfile::CONSENT_VERSION, 'locale' => $locale, 'consent' => $consent,
+            'privacy_accepted_at' => $consent === null ? null : now(), 'privacy_version' => $consent === null ? null : OwnerProfile::CONSENT_VERSION, 'locale' => $locale, 'consent' => $consent,
         ])->save();
 
-        OwnerProfile::log($party, 'owner_form_completed', ['fields' => $intake->changed_fields, 'property' => $property->reference()]);
+        OwnerProfile::log($party, 'owner_form_completed', ['fields' => $intake->changed_fields, 'property' => $property->reference()] + ($team === null ? [] : ['por' => $team->name]));
     }
 
     /**
@@ -600,6 +774,11 @@ final class OwnerIntakes
     {
         if (OwnerProfile::query()->where('party_id', $party->getKey())->value('board_type') === 'mancomunados' && collect((array) $template->roles)->where('from', 'owner_2')->isEmpty()) {
             throw new SigningFailed(__('propietarios.formulario.aviso_mancomunados'));
+        }
+        // What the document would say of who holds the home has to add up.
+        $profile = OwnerProfile::query()->where('party_id', $party->getKey())->first();
+        if ($profile !== null && ($wrong = OwnerProfile::holderProblems(array_values($profile->coOwners()), $profile->tax_id, $profile->holder_type, (float) $profile->ownership_pct)) !== []) {
+            throw new SigningFailed(implode(' ', $wrong));
         }
         $ctx = Signing::context($party, $property, $instruction);
         $instruction ??= $ctx['_models']['instruction'];

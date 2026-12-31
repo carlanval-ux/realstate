@@ -363,10 +363,11 @@ La persona de la ficha es el **titular principal**, y solo hay uno. En **Titular
 1. Ponga el **Tipo de titular** (**Propietario** o **Usufructuario**) y el **% Propiedad** del titular principal.
 2. Pulse **Añadir titular** por cada persona más, con su nombre, documento, tipo, **% Propiedad**, correo y móvil.
 
-El panel avisa si un documento se repite o si los porcentajes de un mismo tipo pasan del 100 %. Si los deja vacíos, no salen en el contrato.
+El **% Propiedad** es opcional: si lo deja vacío, no sale en el contrato. Si los porcentajes de un mismo tipo pasan del 100 %, la ficha se guarda
+igual y el panel avisa; el contrato no sale a firmar hasta que los corrija o los borre. Un mismo documento no puede estar en dos titulares.
 
 **En los contratos.** Todos los titulares de la ficha salen en el encargo de alquiler y en el de venta, y **firman todos**: por eso cada uno
-necesita su propio documento, correo y móvil. Caben ocho en total. Los titulares son de la ficha, no de cada inmueble: si un inmueble tiene otros
+necesita su propio documento y correo. El móvil es voluntario: sin él, el contrato le llega solo por correo. Caben ocho en total. Los titulares son de la ficha, no de cada inmueble: si un inmueble tiene otros
 dueños, haga otra ficha.
 
 Para cambiar quién es el principal, abra la ficha, pestaña **Datos y contactos**, y pulse **Cambiar titular principal**. Los inmuebles y los
@@ -380,7 +381,7 @@ encargos se quedan en la ficha; los consentimientos no pasan de una persona a ot
   contactos**, **Direcciones** y **Facturación** (forma de pago, titular, IBAN, BIC).
 * **Inmuebles**, **Encargos**, **Firmas** y **Valoraciones**, con enlace a cada ficha. Un inmueble aparece aquí
   cuando el propietario está en su encargo, en su valoración o en su captación de GoHighLevel.
-* **Documentos** (ver «Documentos de clientes e inmuebles») y **Prefactura** (sus notas de cobro y sus albaranes).
+* **Documentos** (ver «Documentos de clientes e inmuebles»): los suyos y los de cada inmueble suyo, que se ven y se suben desde aquí; y **Prefactura** (sus notas de cobro y sus albaranes).
 * **Historial**: el alta, las captaciones de GoHighLevel, los encargos, las valoraciones y los cambios de la ficha
   (qué campos cambiaron, nunca sus valores).
 
@@ -1095,7 +1096,7 @@ Una cita no cuenta como hecha hasta que alguien apunta qué pasó. El panel lo p
 | Resultado | Qué hace el panel |
 |---|---|
 | **No asiste** | Le ofrece otra cita |
-| **Acepta recibir el encargo** | Te pide preparar el encargo de venta |
+| **Acepta recibir el encargo** | Te pide preparar el encargo de venta. Al hacerlo, le llegan el documento de propuestas y el formulario de sus datos |
 | **Solicita propuesta** | Te avisa para que le envíes el borrador del contrato |
 | **Necesita pensarlo** | Le escribe y hace los seguimientos |
 | **Seguimiento en fecha concreta** | No le escribe hasta ese día, y entonces te avisa |
@@ -1126,7 +1127,14 @@ blanco. Si lo envías otra vez, el enlace anterior abre la última versión. El 
 1. Pulsa **Preparar encargo de venta** y pon lo que habéis acordado: modalidad, honorarios, duración y precio. Los honorarios y los meses de la
    modalidad salen puestos, pero **puedes cambiarlos en cada cliente, hasta cero**. Con 0 meses, el encargo no tiene plazo mínimo, exclusiva ni
    penalización, y el contrato lo dice así. Debajo está el contrato, con lo que escribiste en el borrador: puedes cambiarlo antes de prepararlo.
-2. Si faltan datos, el propietario recibe un formulario seguro. Puede añadir a los demás propietarios. En la venta no se pide IBAN.
+2. Si faltan datos, el propietario recibe un solo mensaje con dos cosas: el **documento de propuestas de venta**, para que lo revise, y un formulario
+   seguro para sus datos. Con **Propietario adicional** suma a los demás, hasta ocho en total, con su tipo y su porcentaje. En **Adjuntar documentación** puede
+   subir, si los tiene, DNI, escrituras, nota simple, IBI y certificado energético: quedan en su ficha, pestaña **Documentos**. Si prefiere daros los
+   datos, ábrelo desde la ficha con **Rellenarlo yo por el cliente**: el consentimiento de privacidad queda pendiente, porque el cliente no lo ha
+   aceptado, y al enviarlo el encargo sale a firmar. El formulario no bloquea: basta con los nombres, la dirección del inmueble y aceptar la
+   privacidad. Si falta algo o no cuadra, llega igual, el contrato espera y quien lleva la oportunidad recibe un aviso por WhatsApp y correo con lo que
+   hay que mirar: se corrige en la ficha del propietario y se pulsa **Volver a enviar el encargo**. Si contesta con su DNI, los recordatorios se paran solos. En la venta no se pide IBAN. Por WhatsApp van los dos enlaces; si tiene correo,
+   también lo recibe ahí, con el PDF adjunto. Sale de lunes a sábado, de 10:00 a 20:30.
 3. Con los datos completos, el encargo sale a firmar solo. Los recordatorios también.
 4. Cuando firman todos, el inmueble pasa a **Inmueble captado** y cada uno recibe su copia.
 
@@ -1196,6 +1204,8 @@ pero no sale ningún mensaje.
 3. **Zonas y frecuencias** y **Perfiles de vendedores**: dónde se trabaja y con qué reglas se clasifica.
 4. **Equipo comercial**: quién lleva cada zona, su suplente, su horario y sus dos agendas de GoHighLevel. A mano, con **Asignar**, puedes dar un
    inmueble a cualquiera del equipo, aunque no esté aquí. Las llamadas y reuniones las coge solo quien esté activo aquí.
+   En **Configuración › Seguimientos después de la llamada** se sube el **documento de propuestas de venta** (PDF). Si lo cambias, los enlaces ya
+   enviados abren el nuevo. Si no hay ninguno, el propietario recibe solo el formulario.
 5. **Mensajes y secuencias**: lee cada texto y pulsa **Aprobar**. Cambiarlo crea una versión nueva, que hay que aprobar. Una **variante**
    cambia una sola cosa para comparar resultados.
 6. **Integraciones**: vincula un número **solo para captación**. Si falla, los envíos se paran; ningún otro número lo sustituye.

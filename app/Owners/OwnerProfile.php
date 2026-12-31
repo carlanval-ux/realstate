@@ -213,6 +213,32 @@ final class OwnerProfile extends Model
         return $out;
     }
 
+    /**
+     * What is wrong with who holds a home: nobody twice (`repetido`), and the shares of each kind add up to 100 % at most. The shares are optional.
+     *
+     * @param  list<array<string, mixed>>  $rows  the other holders (cleanCoOwners)
+     * @return array<string, string>
+     */
+    public static function holderProblems(array $rows, ?string $taxId, ?string $type, float $share): array
+    {
+        $problems = [];
+        $ids = array_filter([SpanishIds::normalize($taxId), ...array_column($rows, 'tax_id')]);
+        if (count($ids) !== count(array_unique($ids))) {
+            $problems['repetido'] = __('propietarios.titulares.repetido');
+        }
+        $total = [$type ?: self::HOLDER_TYPES[0] => $share];
+        foreach ($rows as $row) {
+            $total[$row['type']] = ($total[$row['type']] ?? 0) + (float) $row['share'];
+        }
+        foreach ($total as $kind => $sum) {
+            if (round($sum, 2) > 100) {
+                $problems[$kind] = __('propietarios.titulares.mas_de_cien', ['tipo' => __('propietarios.titulares.tipos.'.$kind), 'total' => self::percent($sum)]);
+            }
+        }
+
+        return $problems;
+    }
+
     /** «usufructuario/a del 50 %», for a document. */
     public static function holding(?string $type, ?float $share, string $locale = 'es'): string
     {

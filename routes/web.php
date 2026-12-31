@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CaptureDocumentController;
 use App\Http\Controllers\CaptureDraftController;
 use App\Http\Controllers\CaptureProposalController;
 use App\Http\Controllers\CasafariDailyController;
@@ -55,6 +56,12 @@ Route::get('/borrador/{opportunity}/{clave}.pdf', CaptureDraftController::class)
     ->middleware('throttle:60,1')
     ->withoutMiddleware(RequireStaffLogin::class)
     ->name('captacion.borrador');
+// How the company sells, for whoever has accepted on the call, by its signed link.
+Route::get('/propuestas-de-venta/{team}.pdf', CaptureDocumentController::class)
+    ->whereNumber('team')
+    ->middleware('throttle:60,1')
+    ->withoutMiddleware(RequireStaffLogin::class)
+    ->name('captacion.documento');
 Route::view('/terms-and-conditions', 'terms-and-conditions')->name('terms');
 Route::view('/privacy', 'privacy-policy')->name('privacy');
 

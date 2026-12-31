@@ -80,7 +80,7 @@ it('creates an owner with as many holders as needed, each with its kind and shar
     expect($profile->refresh()->co_owners)->toBeNull();
 });
 
-it('checks the holders in the form: nobody twice and no more than the whole of it', function () {
+it('checks the holders in the form: nobody twice, and shares that do not add up are pointed out without holding anything up', function () {
     $party = ($this->owner)([HOLDER]);
     $form = fn () => Livewire::test(EditOwner::class, ['record' => $party->id]);
     $path = 'data.clartoOwnerProfile';
@@ -90,8 +90,7 @@ it('checks the holders in the form: nobody twice and no more than the whole of i
     expect($rows)->toHaveCount(1);
     $id = array_key_first($rows);
 
-    $page->set($path.'.ownership_pct', 60)->set($path.'.holder_type', 'usufructuario')->call('save');
-    expect(collect($page->errors()->all())->implode(' '))->toContain('100');
+    $page->set($path.'.ownership_pct', 60)->set($path.'.holder_type', 'usufructuario')->call('save')->assertHasNoErrors()->assertNotified(__('propietarios.titulares.mas_de_cien', ['tipo' => 'Usufructuario', 'total' => '110']));
     $page = $form();
     $id = array_key_first(data_get($page->get('data'), Str::after($path.'.co_owners', 'data.')));
     $page->set($path.'.co_owners.'.$id.'.tax_id', '33333333P')->call('save');

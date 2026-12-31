@@ -10,6 +10,9 @@ use App\Capture\Closers;
 use App\Capture\Drafts;
 use App\Capture\Engine;
 use App\Capture\Funnel;
+use App\Documents\RecordDocument;
+use App\Filament\Documents\RecordFiles;
+use App\Filament\Owners\Pages\ViewOwner;
 use App\Capture\Ghl;
 use App\Capture\Inbound;
 use App\Capture\Ingest;
@@ -28,6 +31,7 @@ use App\Capture\Models\Text;
 use App\Capture\Notices;
 use App\Capture\PrivateSetup;
 use App\Capture\Proposals;
+use App\Capture\SalesDocument;
 use App\Capture\Sender;
 use App\Capture\Sequences;
 use App\Casafari\Models\Area;
@@ -57,6 +61,7 @@ use App\Models\User;
 use App\Models\WhatsAppLine;
 use App\Owners\OwnerIntake;
 use App\Owners\OwnerIntakes;
+use App\Owners\OwnerProfile;
 use App\Owners\Responsible;
 use App\SearchRequests\SearchRequest;
 use App\Signing\FormTemplate;
@@ -69,6 +74,7 @@ use App\WhatsApp\WhatsApp;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Queue\CallQueuedClosure;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
@@ -77,9 +83,11 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
+use Illuminate\Support\Str;
 use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Parties\Models\Party;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Tests\Feature\Intelligence\Ai\SimulatedCompleter;
 use Tests\Support\TransferDocx;
 
@@ -1063,7 +1071,6 @@ it('takes a home from «they accept» to its signed mandate by its own ids, with
     // The form asks for no account and no terms; what somebody adds is not taken. The kind of home, as in the advert, for them to check: the document says it.
     $this->get(parse_url($link, PHP_URL_PATH))->assertOk()->assertSee('<option value="house" selected', false)->assertDontSee('name="iban"', false)->assertDontSee('name="sale_price"', false)->assertDontSee('name="early_start"', false);
     $intake = OwnerIntake::query()->findOrFail($on->intake_id);
-    expect(OwnerIntakes::submit($intake, [...CAPTURE_OWNER, 'property_type' => ''])['ok'])->toBeFalse();
     expect(OwnerIntakes::submit($intake, [...CAPTURE_OWNER, 'property_type' => 'house', 'iban' => 'ES9121000418450200051332', 'sale_price' => 1, 'sale_commission_pct' => 0])['ok'])->toBeTrue();
     $on->refresh();
     $request = $on->firma;
@@ -1086,6 +1093,56 @@ it('takes a home from «they accept» to its signed mandate by its own ids, with
     Engine::tick();
     expect(array_count_values(captureSent())['Gracias, Persona.'])->toBe(1)->and($on->messages()->where('etapa', 'firmado')->where('canal', 'email')->sole()->estado)->toBe('enviado')
         ->and($this->sales->notifications()->where('data->title', __('captacion.avisos.firmado'))->count())->toBe(1);
+});
+
+it('sends how the company sells to whoever accepts, with the form for their data, and only that document by its link', function () {
+    Storage::fake(config('firma.disk'));
+    fakeCapture();
+    captureMandate();
+    $service = captureService($this->team->id);
+    ($this->real)();
+    Text::draft(['team_id' => $this->team->id, 'etapa' => 'datos', 'cuerpo' => '[[Revísalo: {enlace_propuestas} ]]Tus datos: {enlace_datos}'])->approve();
+    ($this->closer)($this->sales);
+    $terms = ['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000, 'email' => 'persona.ficticia@example.com'];
+    $accept = function () use ($terms): Opportunity {
+        $on = ($this->allowed)();
+        Closers::assign($on);
+        Funnel::move($on, 'conversacion', 'Ha llamado');
+        Mandates::prepare($on, $terms, $this->sales->id);
+        Engine::tick();
+
+        return $on->refresh();
+    };
+
+    // Without one there is only the form.
+    $first = $accept();
+    expect(captureSent())->toContain('Tus datos: '.$first->encargo['enlace'])->and(SalesDocument::link($this->team->id))->toBeNull();
+
+    config(['livewire.temporary_file_upload.cleanup' => false]);   // the clock is ahead of the files: it would delete them as old
+    // A file that is not a PDF is not taken, nor one of somebody else that is already on the disk.
+    Livewire::test(SettingsPage::class)->fillForm(['documento_propuestas' => UploadedFile::fake()->create('propuestas.txt', 5, 'text/plain')])->call('save')->assertHasFormErrors(['documento_propuestas']);
+    Storage::disk(config('firma.disk'))->put('firma/de-otra-persona.pdf', '%PDF-ajeno');
+    Livewire::test(SettingsPage::class)->set('data.documento_propuestas', ['x' => 'firma/de-otra-persona.pdf'])->call('save');
+    expect(Settings::forTeam($this->team->id)->get('documento_propuestas'))->not->toBe('firma/de-otra-persona.pdf');
+    Settings::forTeam($this->team->id)->put(['documento_propuestas' => 'firma/de-otra-persona.pdf']);
+    expect(SalesDocument::stored($this->team->id))->toBeNull();
+    Settings::forTeam($this->team->id)->put(['documento_propuestas' => null]);
+
+    Livewire::test(SettingsPage::class)->set('data.documento_propuestas.nuevo', UploadedFile::fake()->createWithContent('propuestas.pdf', "%PDF-1.4\n%%EOF\n"))->call('save')->assertHasNoFormErrors();
+    Livewire::test(SettingsPage::class)->call('save')->assertHasNoFormErrors();   // saved again, it is still there
+    expect(SalesDocument::stored($this->team->id))->toBe("%PDF-1.4\n%%EOF\n");
+
+    $second = $accept();
+    $said = collect(captureSent())->first(fn (string $text): bool => str_contains($text, $second->encargo['enlace']));
+    expect($said)->toStartWith('Revísalo: http');
+    $link = Str::between($said, 'Revísalo: ', ' Tus datos');
+    auth()->logout();
+    config(['app.staff_only' => true]);   // as the panel is: the owner has no account
+    $this->get($link)->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertContent("%PDF-1.4\n%%EOF\n");
+    $this->get(Str::before($link, '?'))->assertNotFound();
+    $mail = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()->last()->getOriginalMessage();
+    expect($second->messages()->where('etapa', 'datos')->where('canal', 'email')->sole()->estado)->toBe('enviado')
+        ->and($mail->getAttachments())->toHaveCount(1)->and($mail->getAttachments()[0]->getBody())->toBe("%PDF-1.4\n%%EOF\n");
 });
 
 it('lets the months and the fee be agreed with each owner, down to nothing', function (int $months, float $fee) {
@@ -1146,6 +1203,155 @@ it('gives an opportunity to anybody of the team, also without a calendar, and to
     expect($on->refresh()->responsable_id)->toBe($this->sales->id);
 });
 
+it('lets the owner add the others with their share, and somebody of the team fill it in without accepting anything for them', function () {
+    Storage::fake(config('firma.disk'));
+    fakeCapture();
+    captureMandate();
+    $service = captureService($this->team->id);
+    ($this->real)();
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    Closers::assign($on);
+    Funnel::move($on, 'conversacion', 'Ha llamado');
+    Mandates::prepare($on, ['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000], $this->sales->id);
+    $url = $on->refresh()->encargo['enlace'];
+    $intake = OwnerIntake::query()->findOrFail($on->intake_id);
+    $mine = $url.'?equipo='.$intake->teamToken($this->sales->id);
+    $this->get($url)->assertOk()->assertSee(__('captacion.formulario.anadir'))->assertSee('name="privacy"', false)->assertDontSee(__('captacion.formulario.equipo_ayuda'));
+    $this->get($url.'?equipo='.$this->sales->id.'.'.str_repeat('a', 64))->assertOk()->assertSee('name="privacy"', false);   // made up: it is the owner's form
+    $this->get($mine)->assertOk()->assertSee(__('captacion.formulario.equipo_ayuda'))->assertDontSee('name="privacy"', false);
+
+    $other = ['name' => 'Otra Ficticia', 'tax_id' => '44444444A', 'email' => 'otra.ficticia@example.com', 'phone' => '600000002', 'type' => 'propietario', 'share' => '60'];
+    $form = [...array_diff_key(CAPTURE_OWNER, ['privacy' => 1]), 'holder_type' => 'propietario', 'ownership_pct' => '50', 'co_owners' => [$other], '_token' => $intake->formToken()];
+    $by = ['equipo' => $intake->teamToken($this->sales->id)];
+    $this->post($url, [...$form, 'first_name' => ['x'], 'co_owners' => [['name' => ['x'], 'share' => ['x']]]] + $by)->assertStatus(422);
+    $form['co_owners'][0]['share'] = '50';
+    $this->post($url, $form)->assertStatus(422);   // the owner does have to accept
+    $this->post($url, $form + $by)->assertOk()->assertSee(__('captacion.formulario.equipo_gracias'));
+
+    $profile = OwnerProfile::query()->where('party_id', $on->refresh()->party_id)->sole();
+    expect($on->encargo_estado)->toBe('pendiente_firma')->and($profile->ownership_pct)->toBe(50.0)->and($profile->coOwners()['propietario_2'])->toMatchArray(['type' => 'propietario', 'share' => 50.0])
+        ->and($profile->privacy_consent_at)->toBeNull()->and($profile->consent_evidence)->toBeNull()
+        ->and($intake->refresh()->privacy_accepted_at)->toBeNull()->and($intake->consent)->toBeNull();
+});
+
+it('takes the form with what is missing or wrong in it, and tells whoever carries the lead what to look at before anybody signs', function () {
+    Storage::fake(config('firma.disk'));
+    fakeCapture();
+    captureMandate();
+    $service = captureService($this->team->id);
+    ($this->real)();
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    Closers::assign($on);
+    Funnel::move($on, 'conversacion', 'Ha llamado');
+    Mandates::prepare($on, ['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000], $this->sales->id);
+    $intake = OwnerIntake::query()->findOrFail($on->refresh()->intake_id);
+    $sent = [...CAPTURE_OWNER, 'tax_id' => '33333333X', 'email' => '', 'property_type' => '', 'cadastral_reference' => '', 'ownership_pct' => '50',
+        'co_owners' => [['name' => 'Otra Ficticia', 'tax_id' => '44444444A', 'email' => 'otra', 'phone' => '', 'share' => '60']]];
+
+    // Who they are, which home it is and their acceptance: without that there is nothing to take.
+    foreach ([['first_name' => ''], ['property_address' => ''], ['privacy' => null], ['co_owners' => [['name' => '', 'phone' => '600000002']]]] as $without) {
+        expect(OwnerIntakes::submit($intake, [...$sent, ...$without])['ok'])->toBeFalse();
+    }
+    // And only what is essential is asked for again.
+    expect(OwnerIntakes::submit($intake, [...$sent, 'first_name' => ''])['errors'])->toHaveCount(1);
+    app()->setLocale('en');
+    expect(OwnerIntakes::submit($intake, $sent))->toBe(['ok' => true, 'errors' => []])->and(app()->getLocale())->toBe('en');
+    app()->setLocale('es');
+    $profile = OwnerProfile::query()->where('party_id', $on->refresh()->party_id)->sole();
+    expect($on->encargo_estado)->toBe('datos_recibidos')->and(SignatureRequest::query()->count())->toBe(0)
+        ->and($profile->only(['tax_id', 'ownership_pct']))->toBe(['tax_id' => '33333333X', 'ownership_pct' => 50.0])
+        ->and($profile->coOwners()['propietario_2'])->toMatchArray(['email' => 'otra', 'phone' => null, 'share' => 60.0]);
+    $told = Communication::query()->where('channel', 'email')->where('email', $this->sales->email)->pluck('body')->first(fn (string $body): bool => str_contains($body, __('captacion.avisos.encargo_parado')));
+    expect($told)->toContain('110 %')->toContain(__('propietarios.formulario.documento_invalido'))->toContain('Propietario 2: ')->toContain($on->reference())->not->toContain('33333333X')
+        ->and($this->sales->notifications()->where('data->title', __('captacion.avisos.encargo_parado'))->count())->toBe(1);
+    Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id])->assertOk()->assertSee('110 %')->assertSee(__('captacion.encargo.corregir_ficha'));
+
+    // Sent again, what they leave blank does not erase what the file already had.
+    Mandates::prepare($on, ['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000, ...$on->only(['party_id', 'property_id'])], $this->sales->id);
+    $again = OwnerIntake::query()->findOrFail($on->refresh()->intake_id);
+    expect($again->is($intake))->toBeFalse()->and(OwnerIntakes::submit($again, [...$sent, 'fiscal_address' => '', 'ownership_pct' => '', 'co_owners' => []])['ok'])->toBeTrue();
+    $profile->refresh();
+    expect($profile->fiscal_address)->toBe(CAPTURE_OWNER['fiscal_address'])->and($profile->ownership_pct)->toBe(50.0)->and($profile->coOwners())->toHaveKey('propietario_2')
+        ->and($on->refresh()->encargo_estado)->toBe('datos_recibidos');
+
+    // Corrected on the file. A share is never needed; ones that do not add up do not reach the contract.
+    $rows = $profile->co_owners;
+    $rows[0] = [...$rows[0], 'email' => 'otra.ficticia@example.com'];
+    $profile->fill(['tax_id' => '33333333P', 'co_owners' => $rows])->save();
+    PropertyTerms::query()->where('property_id', $on->property_id)->sole()->fill(['cadastral_reference' => '9872023VH5797S0001WX'])->save();
+    Party::query()->findOrFail($on->party_id)->update(['email' => 'persona.ficticia@example.com']);
+    expect(Mandates::retry($on, $this->sales->id))->toBe('preparado')->and(SignatureRequest::query()->count())->toBe(0);
+    $rows[0]['share'] = null;
+    $profile->refresh()->fill(['ownership_pct' => null, 'co_owners' => $rows])->save();
+    expect(Mandates::retry($on, $this->sales->id))->toBe('pendiente_firma')
+        // Without a mobile they sign too, only by email and with no code by SMS.
+        ->and(SignatureRequest::query()->sole()->signers->firstWhere('role', 'propietario_2')->only(['email', 'phone', 'require_phone_2fa']))->toBe(['email' => 'otra.ficticia@example.com', 'phone' => null, 'require_phone_2fa' => false]);
+});
+
+it('keeps the papers attached to the form on the files of the owner and of the home, and never holds the mandate for them', function () {
+    Storage::fake(config('firma.disk'));
+    Storage::fake(RecordDocument::DISK);
+    fakeCapture();
+    captureMandate();
+    $service = captureService($this->team->id);
+    ($this->real)();
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    Closers::assign($on);
+    Funnel::move($on, 'conversacion', 'Ha llamado');
+    Mandates::prepare($on, ['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000], $this->sales->id);
+    $intake = OwnerIntake::query()->findOrFail($on->refresh()->intake_id);
+    $url = parse_url($on->encargo['enlace'], PHP_URL_PATH);
+    $pdf = fn (string $name): UploadedFile => UploadedFile::fake()->createWithContent($name, "%PDF-1.4\n%%EOF\n");
+    $sent = ['_token' => $intake->formToken(), 'lang' => 'es'] + CAPTURE_OWNER;
+    $this->get($url.'?lang=es')->assertOk()->assertSee(__('captacion.formulario.adjuntar_texto'))->assertSee('documentos[ibi][]', false);
+
+    // Nothing is kept of a form that is not taken, and it is said.
+    $this->post($url, [...$sent, 'property_address' => '', 'documentos' => ['ibi' => [$pdf('ibi.pdf')]]])->assertStatus(422)->assertSee(__('captacion.formulario.archivos_otra_vez'));
+    expect(RecordDocument::query()->count())->toBe(0);
+
+    $this->post($url, [...$sent, 'documentos' => [
+        'dni_nie' => [UploadedFile::fake()->image('cara.jpg'), UploadedFile::fake()->image('dorso.jpg')], 'ibi' => [$pdf('ibi.pdf')], 'otra_cosa' => [$pdf('nadie.pdf')],
+        'nota_simple' => [UploadedFile::fake()->createWithContent('nota.pdf', '<html><script>1</script></html>')], 'escritura' => 'texto',
+    ]])->assertOk()->assertSee('nota.pdf')->assertDontSee('cara.jpg');
+    $on->refresh();
+    $kept = RecordDocument::query()->orderBy('id')->get();
+    expect($on->encargo_estado)->toBe('pendiente_firma')
+        ->and($kept->map->only(['category', 'original_name', 'party_id', 'property_id'])->all())->toBe([
+            ['category' => 'dni_nie', 'original_name' => 'cara.jpg', 'party_id' => $on->party_id, 'property_id' => null],
+            ['category' => 'dni_nie', 'original_name' => 'dorso.jpg', 'party_id' => $on->party_id, 'property_id' => null],
+            ['category' => 'ibi', 'original_name' => 'ibi.pdf', 'party_id' => null, 'property_id' => $on->property_id]])
+        ->and(Storage::disk(RecordDocument::DISK)->allFiles(RecordDocument::folder($this->team->id)))->toHaveCount(3)
+        ->and($this->sales->notifications()->where('data->title', __('captacion.formulario.archivos_titulo'))->count())->toBe(1);
+    // The owner's file shows both, the home's too: the home's only to whoever may work on it.
+    Livewire::test(ViewOwner::class, ['record' => $on->party_id])->assertOk()->assertDontSee(__('documentos.sections.homes'));
+    $this->admin->givePermissionTo(Permission::findOrCreate('Update:Property', 'web'));
+    $this->actingAs($this->admin->fresh());
+    Livewire::test(ViewOwner::class, ['record' => $on->party_id])->assertOk()->assertSee(__('documentos.sections.homes'));
+    Livewire::test(RecordFiles::class, ['owner' => 'property', 'ownerId' => $on->property_id])->assertCanSeeTableRecords($kept->where('category', 'ibi'));
+});
+
+it('stops asking for the details of whoever sends them in a message', function (string $said, bool $stops) {
+    Storage::fake(config('firma.disk'));
+    fakeCapture();
+    $service = captureService($this->team->id);
+    ($this->real)();
+    foreach (['datos_1', 'datos_2', 'datos_3'] as $stage) {
+        Text::draft(['team_id' => $this->team->id, 'etapa' => $stage, 'cuerpo' => 'Te faltan tus datos: {enlace_datos}'])->approve();
+    }
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    Closers::assign($on);
+    Funnel::move($on, 'conversacion', 'Ha llamado');
+    Mandates::prepare($on, ['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000], $this->sales->id);
+    $left = fn (): int => $on->messages()->where('estado', 'pendiente')->whereIn('etapa', ['datos_1', 'datos_2', 'datos_3'])->count();
+    $before = $left();
+    ($this->writes)($said);
+    expect($before)->toBeGreaterThan(0)->and($left())->toBe($stops ? 0 : $before);
+})->with([['Mi DNI es 33333333-P', true], ['x1234567l', true], ['', true], ['Vale, luego lo miro. Mi móvil es el 600000001', false]]);
+
 it('does not send a mandate that does not say what was agreed, nor without all its owners, and takes it up again', function () {
     Storage::fake(config('firma.disk'));
     fakeCapture();
@@ -1158,8 +1364,6 @@ it('does not send a mandate that does not say what was agreed, nor without all i
     Funnel::move($on, 'conversacion', 'Ha llamado');
     Mandates::prepare($on, ['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000], $this->sales->id);
     $two = [...CAPTURE_OWNER, 'co_owners' => [['name' => 'Otra Ficticia', 'tax_id' => '44444444A', 'email' => 'otra.ficticia@example.com', 'phone' => '600000002'], ['name' => '', 'tax_id' => '']]];
-    $noPhone = OwnerIntakes::submit(OwnerIntake::query()->findOrFail($on->intake_id), array_replace_recursive($two, ['co_owners' => [['phone' => '']]]));
-    expect($noPhone['ok'])->toBeFalse()->and(implode(' ', $noPhone['errors']))->toContain(__('propietarios.formulario.campo.phone'))->not->toContain('co_owners');
     expect(OwnerIntakes::submit(OwnerIntake::query()->findOrFail($on->intake_id), $two)['ok'])->toBeTrue()
         ->and($on->refresh()->encargo_estado)->toBe('preparado')->and(SignatureRequest::query()->count())->toBe(0)
         ->and($this->sales->notifications()->where('data->title', __('captacion.avisos.encargo_parado'))->count())->toBe(1);

@@ -210,7 +210,7 @@ final class Campaigns
         if ($text === null) {
             return ['texto' => null, 'cuerpo' => '', 'falta' => ['texto']];
         }
-        $values = [...self::values($settings, $on), ...$more];
+        $values = [...self::values($settings, $on, $text), ...$more];
         $missing = [];
         $body = $text->cuerpo.($stage === 'inicial' && filled($settings->get('pie_inicial')) ? "\n\n".$settings->get('pie_inicial') : '');
         // «[[ with {this}|otherwise ]]»
@@ -234,7 +234,7 @@ final class Campaigns
     }
 
     /** @return array<string, ?string> */
-    private static function values(Settings $settings, Opportunity $on): array
+    private static function values(Settings $settings, Opportunity $on, Text $text): array
     {
         $lead = $on->lead;
         $euros = fn (?float $amount): ?string => $amount === null ? null : number_format($amount, 0, ',', '.').' €';
@@ -251,7 +251,7 @@ final class Campaigns
             'perfil' => $on->perfil === null ? null : __('captacion.perfiles.'.$on->perfil),
             'precio_anterior' => $euros($lead?->precio_antes), 'precio_actual' => $euros($lead?->precio), 'servicio' => $on->servicio?->activo ? $on->servicio->nombre : null,
             'enlace_privacidad' => $settings->get('privacidad_url'), 'web_clarto' => $settings->get('web'), 'comercial' => $on->responsable?->name,
-            'enlace_datos' => ($on->encargo['enlace'] ?? null), 'enlace_firma' => Mandates::signLink($on), 'motivacion' => $on->motivacion,
+            'enlace_datos' => ($on->encargo['enlace'] ?? null), 'enlace_propuestas' => str_contains($text->cuerpo, '{enlace_propuestas}') ? SalesDocument::link($on->team_id) : null, 'enlace_firma' => Mandates::signLink($on), 'motivacion' => $on->motivacion,
         ];
     }
 

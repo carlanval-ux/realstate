@@ -11,10 +11,12 @@ use App\Capture\Ghl;
 use App\Capture\Models\Event;
 use App\Capture\Models\Settings;
 use App\Capture\PrivateSetup;
+use App\Capture\SalesDocument;
 use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -48,7 +50,7 @@ final class SettingsPage extends Page implements HasTable
 
     private const NEEDS = [CaptureAccess::CONFIGURE];
 
-    private const KEYS = [...Settings::SWITCHES, 'historico_dias', 'criterio_contacto', 'privacidad_url', 'pie_inicial', 'web', 'coste_otros', 'llamada_min', 'video_min', 'telefono_llamada', 'recordatorios', 'avisos_comercial', 'avisos_resultado', 'plazos', 'dudas_dias', 'secuencias', 'firma_dias', 'ia_respuestas', 'ia_max_mes'];
+    private const KEYS = [...Settings::SWITCHES, 'historico_dias', 'criterio_contacto', 'privacidad_url', 'pie_inicial', 'web', 'coste_otros', 'llamada_min', 'video_min', 'telefono_llamada', 'recordatorios', 'avisos_comercial', 'avisos_resultado', 'plazos', 'dudas_dias', 'secuencias', 'firma_dias', 'documento_propuestas', 'ia_respuestas', 'ia_max_mes'];
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-adjustments-horizontal';
 
@@ -115,6 +117,8 @@ final class SettingsPage extends Page implements HasTable
                 ...array_map(fn (string $which): Fieldset => Fieldset::make($t('secuencia.'.$which))->statePath('secuencias.'.$which)->columns(['default' => 2, 'md' => 4])
                     ->schema(array_map(fn (string $stage): TextInput => TextInput::make($stage)->label(__('captacion.etapas.'.$stage))->integer()->minValue(0)->maxValue(60)->placeholder('—'), array_keys(Settings::DEFAULTS['secuencias'][$which]))), array_keys(Settings::DEFAULTS['secuencias'])),
                 TextInput::make('firma_dias')->label($t('firma_dias'))->helperText($t('firma_dias_ayuda'))->integer()->minValue(1)->maxValue(60)->required(),
+                FileUpload::make('documento_propuestas')->label($t('documento_propuestas'))->helperText($t('documento_propuestas_ayuda'))->disk(config('firma.disk'))->directory(SalesDocument::folder(self::team()))->visibility('private')
+                    ->acceptedFileTypes(['application/pdf'])->maxSize(10 * 1024)->downloadable()->preventFilePathTampering(allowFilePathUsing: fn (string $file): bool => $file === self::settings()->get('documento_propuestas')),
             ]),
             Section::make($t('otros'))->compact()->columnSpanFull()->columns(['default' => 1, 'md' => 2])->schema([
                 TextInput::make('historico_dias')->label($t('historico_dias'))->helperText($t('historico_ayuda'))->integer()->minValue(0)->maxValue(90)->required(),

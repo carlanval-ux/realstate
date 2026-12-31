@@ -31,6 +31,7 @@ final class StaffOnlyPaths
         'particulares/*.pdf', // CASAFARI's daily report: the signature of the link is the credential (CasafariDailyController::link)
         'propuesta/*.pdf', // an owner's proposal: the signature of the link is the credential (CaptureProposalController)
         'borrador/*.pdf', // the draft of an owner's contract: the same (CaptureDraftController)
+        'propuestas-de-venta/*.pdf', // how the company sells, for whoever accepts: the same (CaptureDocumentController)
         'livewire/*', 'livewire-*/*', 'filament/*',
         'oauth/*', // RequireStaffLogin only lets Google through, and only when its client is configured
         'login', 'logout', 'forgot-password', 'reset-password', 'reset-password/*',

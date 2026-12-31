@@ -750,7 +750,7 @@ An appointment does not count as held until somebody records what happened. The 
 | Result | What the panel does |
 |---|---|
 | **Does not attend** | Offers another appointment |
-| **Agrees to receive the mandate** | Asks you to prepare the sale mandate |
+| **Agrees to receive the mandate** | Asks you to prepare the sale mandate. When you do, they receive the proposals document and the form for their details |
 | **Asks for a proposal** | Reminds you to send them the contract draft |
 | **Needs to think about it** | Writes to them and follows up |
 | **Follow-up on a given date** | Does not write until that day, and then tells you |
@@ -779,8 +779,9 @@ send it again, the earlier link opens the latest version. The link lasts 60 days
 
 ### Several holders
 
-In the owner's file, **Holders** has the main holder and, with **Add holder**, as many more as needed: owner or usufructuary and **% Ownership**.
-All of them appear in the contract and all of them sign it, so each one needs their own document, e-mail and mobile. There is room for eight. They
+In the owner's file, **Holders** has the main holder and, with **Add holder**, as many more as needed: owner or usufructuary and **% Ownership**, which is optional.
+If the percentages exceed 100 %, the file is saved anyway, but no contract goes out for signature until they are corrected or left blank.
+All of them appear in the contract and all of them sign it, so each one needs their own document and e-mail. The mobile is optional: without it, the contract reaches them only by e-mail. There is room for eight. They
 belong to the file, not to each home. **Change main holder**, in **Details and contacts**, changes who comes first.
 
 ### The sale mandate
@@ -788,7 +789,14 @@ belong to the file, not to each home. **Change main holder**, in **Details and c
 1. Press **Prepare sale mandate** and enter what you have agreed: service, fee, duration and price. The fee and months of the service are filled in,
    but **you can change them for each client, down to zero**. With 0 months, the mandate has no minimum term, exclusivity or penalty, and the
    contract says so.
-2. If details are missing, the owner receives a secure form. They can add the other owners. A sale does not ask for an IBAN.
+2. If details are missing, the owner receives one message with two things: the **sale proposals document**, to look it over, and a secure form for
+   their details. With **Additional owner** they add the others, up to eight in all, with their type and percentage. Under **Attach documents** they
+   can upload, if they have them, ID, deeds, land registry extract, IBI and energy certificate: they are kept in their file, **Documents** tab. If they prefer to give you the
+   details, open it from the opportunity with **Fill it in for the client**: their privacy consent stays pending, because they have not accepted it,
+   and once sent the mandate goes out for signature. The form holds nobody up: the names, the address of the property and accepting the privacy policy
+   are enough. If something is missing or does not add up, it still arrives, the contract waits and whoever carries the opportunity is told by WhatsApp and
+   email what to check: correct it in the owner's file and press **Send the mandate again**. If they reply with their ID, the reminders stop by themselves. A sale does not ask for an IBAN. Both links go by WhatsApp; if they have an email address, they
+   receive it there too, with the PDF attached. It goes out from Monday to Saturday, 10:00 to 20:30.
 3. With everything complete, the mandate goes out for signature by itself. So do the reminders.
 4. When everybody has signed, the home becomes **Mandate won** and each person receives their copy.
 
@@ -858,6 +866,8 @@ message leaves.
 3. **Areas and frequency** and **Seller profiles**: where you work and by what rules adverts are classified.
 4. **Sales team**: who carries each area, their substitute, their hours and their two GoHighLevel calendars. By hand, with **Assign**, you can give a
    property to anyone in the team, even if they are not here. Calls and meetings go only to those active here.
+   The **sale proposals document** (PDF) is uploaded in **Settings › Follow-ups after the call**. If you change it, the links already sent open the
+   new one. If there is none, the owner receives only the form.
 5. **Messages and sequences**: read each text and press **Approve**. Changing one makes a new version, which has to be approved. A **variant**
    changes one single thing, to compare results.
 6. **Integrations**: link a number used **only for capture**. If it fails, sending stops; no other number takes its place.

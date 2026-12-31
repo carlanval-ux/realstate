@@ -205,6 +205,10 @@ final class Inbound
     private static function answered(Opportunity $on, string $body): void
     {
         self::quiet($on);
+        // They send their details here for us to fill in the form: written, or a picture of the document. They are not asked for them again.
+        if ($on->encargo_estado === 'pendiente_datos' && ($body === '' || preg_match('/\b(\d{8}|[XYZ]\d{7})[\s.-]?[A-Z]\b/i', $body) === 1)) {
+            Sequences::stop($on, 'datos', 'ha_respondido');
+        }
         if (in_array($on->estado, [...Funnel::EARLY, 'autorizado', 'contactado', 'perdido', 'descartado'], true)) {
             Funnel::move($on, 'conversacion', 'ha_respondido');
         }

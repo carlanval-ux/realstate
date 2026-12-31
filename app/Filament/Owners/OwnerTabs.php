@@ -389,8 +389,9 @@ final class OwnerTabs
             'principal_changed' => __('propietarios.events.principal_changed'),
             'mandate_signed' => __('propietarios.events.mandate_signed', ['kind' => __('propietarios.responsable.tipos.'.($properties['kind'] ?? 'alquiler')),
                 'request' => $properties['request'] ?? '—', 'whatsapp' => $properties['whatsapp'] ?? '—']),
-            'owner_form_completed' => __('propietarios.events.owner_form_completed', ['property' => $properties['property'] ?? '—', 'fields' => implode(', ', array_map(fn (string $f): string => (($t = __('propietarios.fields.'.Str::after($f, '.'))) !== 'propietarios.fields.'.Str::after($f, '.') ? $t : $f), (array) ($properties['fields'] ?? [])))])
+            'owner_form_completed' => __('propietarios.events.'.(isset($properties['por']) ? 'owner_form_by_team' : 'owner_form_completed'), ['por' => $properties['por'] ?? null, 'property' => $properties['property'] ?? '—', 'fields' => implode(', ', array_map(fn (string $f): string => (($t = __('propietarios.fields.'.Str::after($f, '.'))) !== 'propietarios.fields.'.Str::after($f, '.') ? $t : $f), (array) ($properties['fields'] ?? [])))])
                 .(($properties['early_start'] ?? false) ? ' · '.__('propietarios.events.early_start') : ''),
+            'owner_files' => __('propietarios.events.owner_files', ['count' => $properties['count'] ?? 0]),
             'rgpd_consent' => __('propietarios.rgpd.evento', ['source' => __('propietarios.consent_sources.'.($properties['source'] ?? 'firma')),
                 'marketing' => __('propietarios.rgpd.comerciales_'.match ($properties['marketing'] ?? null) { true => 'si', false => 'no', default => 'sin_marcar' })]),
             default => (string) $a->description,
