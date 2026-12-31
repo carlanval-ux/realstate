@@ -19,7 +19,6 @@ use App\Signing\SigningFailed;
 use App\Signing\TemplateEditor;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Liberu\RealEstate\Parties\Models\Party;
 use Liberu\RealEstate\Properties\Models\Property;
@@ -115,7 +114,7 @@ final class Drafts
     {
         $pdf = self::pdf($on, $data, $own);
         [, $terms] = Service::agreed($on->team_id, $data);
-        $key = $on->borrador['clave'] ?? Str::random(40);
+        $key = $on->borrador['clave'] ?? Str::random(12);
         $path = 'captacion/borradores/'.$on->getKey().'-'.$key.'.pdf';
         $on->forceFill(['borrador' => [...$terms, 'nombre' => $data['nombre'] ?? null, 'texto' => $own, 'clave' => $key, 'path' => $path, 'por' => $userId, 'en' => now()->toIso8601String(), 'enviado' => $on->borrador['enviado'] ?? []], 'propuesta' => null]);   // these are the terms now
         $made = Campaigns::compose($on->campaign, $on, self::STAGE, ['enlace_borrador' => self::link($on)], new Text(['team_id' => $on->team_id, 'etapa' => self::STAGE, 'cuerpo' => (string) $data['cuerpo']]));
@@ -170,10 +169,15 @@ final class Drafts
         return collect($on->borrador['enviado'] ?? [])->map(fn (string $at, string $channel): string => __('captacion.borrador.canales.'.$channel, locale: $locale).' '.now()->parse($at)->timezone(Clock::TZ)->format('d/m/Y H:i'))->implode(' · ') ?: __('captacion.borrador.sin_enviar', locale: $locale);
     }
 
-    /** The PDF without a session, for the owner: signed and for some days. */
+    /** The PDF without a session, for the owner. Short, as every link a client gets: its code is the credential, for some days since it was last sent. */
     public static function link(Opportunity $on): ?string
     {
-        return blank($on->borrador['clave'] ?? null) ? null : URL::temporarySignedRoute('captacion.borrador', now()->addDays(self::LINK_DAYS), ['opportunity' => $on->getKey(), 'clave' => $on->borrador['clave']]);
+        return blank($on->borrador['clave'] ?? null) ? null : rtrim((string) config('app.url'), '/').route('captacion.borrador', ['opportunity' => $on->getKey(), 'clave' => $on->borrador['clave']], false);
+    }
+
+    public static function opens(Opportunity $on, string $code): bool
+    {
+        return filled($on->borrador['clave'] ?? null) && hash_equals((string) $on->borrador['clave'], $code) && now()->parse($on->borrador['en'])->addDays(self::LINK_DAYS)->isFuture();
     }
 
     /** The last one sent, as it was sent. */

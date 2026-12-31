@@ -181,7 +181,7 @@ final class Sender
             return false;
         }
         if (! in_array($message->etapa, self::BY_HAND, true)) {
-            $made = Campaigns::compose($message->campaign, $on, $message->etapa, [...self::appointmentValues($message), ...(Sequences::of($message->etapa) === 'datos' ? ['enlace_datos' => Mandates::dataLink($on)] : [])]);
+            $made = Campaigns::compose($message->campaign, $on, $message->etapa, [...self::appointmentValues($message), ...(Sequences::of($message->etapa) === 'datos' ? ['enlace_datos' => Mandates::dataLink($on), 'telefono_llamada' => $settings->get('telefono_llamada')] : [])]);
             if ($made['falta'] !== []) {
                 self::hold($message, 'faltan_datos', implode(', ', $made['falta']));
 

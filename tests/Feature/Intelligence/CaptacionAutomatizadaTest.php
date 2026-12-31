@@ -1100,8 +1100,8 @@ it('sends how the company sells to whoever accepts, with the form for their data
     fakeCapture();
     captureMandate();
     $service = captureService($this->team->id);
-    ($this->real)();
-    Text::draft(['team_id' => $this->team->id, 'etapa' => 'datos', 'cuerpo' => '[[Revísalo: {enlace_propuestas} ]]Tus datos: {enlace_datos}'])->approve();
+    ($this->real)(['telefono_llamada' => '960 000 000']);
+    Text::draft(['team_id' => $this->team->id, 'etapa' => 'datos', 'cuerpo' => '[[Revísalo: {enlace_propuestas} ]]Tus datos: {enlace_datos}[[ o llama al {telefono_llamada}]]'])->approve();
     ($this->closer)($this->sales);
     $terms = ['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000, 'email' => 'persona.ficticia@example.com'];
     $accept = function () use ($terms): Opportunity {
@@ -1116,7 +1116,7 @@ it('sends how the company sells to whoever accepts, with the form for their data
 
     // Without one there is only the form.
     $first = $accept();
-    expect(captureSent())->toContain('Tus datos: '.$first->encargo['enlace'])->and(SalesDocument::link($this->team->id))->toBeNull();
+    expect(captureSent())->toContain('Tus datos: '.$first->encargo['enlace'].' o llama al 960 000 000')->and(SalesDocument::link($this->team->id))->toBeNull();
 
     config(['livewire.temporary_file_upload.cleanup' => false]);   // the clock is ahead of the files: it would delete them as old
     // A file that is not a PDF is not taken, nor one of somebody else that is already on the disk.
@@ -1134,12 +1134,14 @@ it('sends how the company sells to whoever accepts, with the form for their data
 
     $second = $accept();
     $said = collect(captureSent())->first(fn (string $text): bool => str_contains($text, $second->encargo['enlace']));
-    expect($said)->toStartWith('Revísalo: http');
+    expect($said)->toStartWith('Revísalo: http')->toEndWith(' o llama al 960 000 000');
     $link = Str::between($said, 'Revísalo: ', ' Tus datos');
+    expect(strlen((string) parse_url($link, PHP_URL_PATH)))->toBeLessThan(30)->and($link)->not->toContain('?')   // short, as every link a client gets
+        ->and(strlen((string) parse_url($second->encargo['enlace'], PHP_URL_PATH)))->toBeLessThan(30);
     auth()->logout();
     config(['app.staff_only' => true]);   // as the panel is: the owner has no account
     $this->get($link)->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertContent("%PDF-1.4\n%%EOF\n");
-    $this->get(Str::before($link, '?'))->assertNotFound();
+    $this->get(substr($link, 0, -1).'z')->assertNotFound();
     $mail = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()->last()->getOriginalMessage();
     expect($second->messages()->where('etapa', 'datos')->where('canal', 'email')->sole()->estado)->toBe('enviado')
         ->and($mail->getAttachments())->toHaveCount(1)->and($mail->getAttachments()[0]->getBody())->toBe("%PDF-1.4\n%%EOF\n");
@@ -2095,7 +2097,7 @@ it('shows the contract in the window and sends it as a draft by WhatsApp and e-m
     $page()->callAction('borrador', ['email' => 'persona.ficticia@example.com'])->assertHasNoActionErrors();
     $on->refresh();
     $sent = captureSent();
-    expect($sent)->toHaveCount(1)->and($sent[0])->toStartWith('Hola, Persona.')->toContain('/borrador/'.$on->id.'/')
+    expect($sent)->toHaveCount(1)->and($sent[0])->toStartWith('Hola, Persona.')->toContain('/borrador/'.$on->id.'-')
         ->and($on->messages()->where('etapa', 'borrador')->pluck('estado', 'canal')->all())->toBe(['whatsapp' => 'enviado', 'email' => 'enviado'])
         ->and($on->email())->toBe('persona.ficticia@example.com')->and($on->only(['estado', 'encargo_estado', 'signature_request_id']))->toBe($before)
         ->and(SignatureRequest::query()->count())->toBe(0)->and($template->refresh()->used_at)->toBeNull()
@@ -2110,7 +2112,12 @@ it('shows the contract in the window and sends it as a draft by WhatsApp and e-m
     auth()->logout();
     config(['app.staff_only' => true]);
     expect($this->get($link[0])->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent())->toStartWith('%PDF');
-    $this->get(str_replace('signature=', 'signature=0', $link[0]))->assertNotFound();
+    expect(strlen((string) parse_url($link[0], PHP_URL_PATH)))->toBeLessThan(35)->and($link[0])->not->toContain('?');   // short, as every link a client gets
+    $this->get(substr($link[0], 0, -1))->assertNotFound();
+    $this->travel(61)->days();
+    $this->get($link[0])->assertNotFound();
+    $this->travel(-61)->days();
+    $this->get($link[0])->assertOk();
     Funnel::move($on, 'baja', 'Prueba');
     $this->get($link[0])->assertNotFound();
     expect(Storage::disk(config('firma.disk'))->exists($path))->toBeFalse()->and($on->refresh()->borrador)->toBeNull()->and(Drafts::ready($on))->toBeFalse();
