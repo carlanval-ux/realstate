@@ -130,7 +130,7 @@ final class Funnel
         if ($moved) {
             Agenda::follow($on, $to, $byHand);
         }
-        if ($moved && $from === 'encargo' && $to !== 'captado') {
+        if ($moved && (($from === 'encargo' && $to !== 'captado') || $to === 'baja')) {
             Mandates::drop($on);
         }
         if ($moved && $to === 'baja') {

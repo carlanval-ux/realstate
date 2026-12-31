@@ -8,6 +8,7 @@ use App\Capture\Models\Event;
 use App\Capture\Models\Opportunity;
 use App\Capture\Models\Service;
 use App\Capture\Models\Settings;
+use App\Capture\Models\Text;
 use App\Models\PropertyTerms;
 use App\Modules\ClartoModules;
 use App\Owners\OwnerIntake;
@@ -196,6 +197,84 @@ final class Mandates
         return $url;
     }
 
+    /** The stage of the message the form goes out with when a person sends it on its own. */
+    public const FORM = 'formulario';
+
+    /** Whether the form can be sent to them on its own, at whatever stage they are. */
+    public static function mayAsk(Opportunity $on): bool
+    {
+        return ! in_array($on->estado, ['captado', 'descartado', 'baja'], true) && in_array($on->encargo_estado, [null, 'pendiente_datos'], true) && $on->phone() !== null;
+    }
+
+    /**
+     * The form for their data, sent there and then by a person. With no mandate under way nothing has been agreed: what
+     * they send stays on their file and whoever carries it is told, and nothing goes out to be signed or is chased.
+     *
+     * @param  array{canales?: list<string>, email?: ?string, cuerpo: string, clave: string}  $data
+     * @return array<string, ?string> why it did not go out by each way; null when it did
+     *
+     * @throws CaptureException
+     */
+    public static function sendForm(Opportunity $on, array $data, ?int $userId): array
+    {
+        return self::alone($on, function () use ($on, $data, $userId): array {
+            if (! self::mayAsk($on)) {
+                throw new CaptureException('cambio_imposible');
+            }
+            if (filled($data['email'] ?? null)) {
+                Funnel::reach($on, null, (string) $data['email']);
+            }
+            $channels = array_values(array_intersect(Drafts::CHANNELS, (array) ($data['canales'] ?? [])));
+            $url = self::dataLink($on) ?? self::looseLink($on, $channels[0] ?? 'whatsapp', $userId);
+            $made = Campaigns::compose($on->campaign, $on, self::FORM, ['enlace_datos' => $url], new Text(['team_id' => $on->team_id, 'etapa' => self::FORM, 'cuerpo' => (string) $data['cuerpo']]));
+            if ($made['falta'] !== []) {
+                throw new CaptureException(Event::why('faltan_datos').' '.implode(', ', $made['falta']));
+            }
+            $out = [];
+            foreach ($channels as $channel) {
+                try {
+                    Sender::manual($on, $made['cuerpo'], $data['clave'].':'.$channel, stage: self::FORM, channel: $channel);
+                    $out[$channel] = null;
+                } catch (CaptureException $e) {
+                    $out[$channel] = $e->getMessage();
+                }
+            }
+
+            return $out;
+        });
+    }
+
+    /** What is written with the form, unless whoever sends it says something else. */
+    public static function formMessage(Opportunity $on): string
+    {
+        $locale = $on->campaign->idioma ?? 'es';
+        $phone = (string) Settings::forTeam($on->team_id)->get('telefono_llamada');
+
+        return __('captacion.formulario.mensaje', ['hola' => Drafts::hello($on, $locale), 'llamando' => $phone === '' ? '' : __('captacion.formulario.o_llamando', ['telefono' => $phone], $locale)], $locale);
+    }
+
+    /** Sent again it is the same link, with its days counted from now. */
+    private static function looseLink(Opportunity $on, string $channel, ?int $userId): string
+    {
+        $open = OwnerIntake::query()->find($on->intake_id);
+        if ($open?->state() === 'activo' && filled($on->encargo['enlace'] ?? null)) {
+            $open->forceFill(['expires_at' => now()->addDays(OwnerIntake::DAYS)])->save();
+
+            return $on->encargo['enlace'];
+        }
+        $party = Party::query()->where('team_id', $on->team_id)->find($on->party_id);
+        [$intake, $url] = OwnerIntake::issue($party, $party === null ? null : self::homes($party)->firstWhere('id', $on->property_id), $userId, $channel, $on->team_id, $channel === 'email' ? $on->email() : $on->phone(), 'venta');
+        $on->forceFill(['intake_id' => $intake->getKey(), 'encargo' => [...(array) $on->encargo, 'enlace' => $url]])->save();
+
+        return $url;
+    }
+
+    /** Whether that form is for a mandate whose terms are agreed, and not only for their data. */
+    public static function agreed(OwnerIntake $intake): bool
+    {
+        return self::forIntake($intake)?->encargo_estado !== null;
+    }
+
     public static function forIntake(OwnerIntake $intake): ?Opportunity
     {
         return $intake->isSale() ? Opportunity::query()->where('intake_id', $intake->getKey())->first() : null;
@@ -230,7 +309,7 @@ final class Mandates
     {
         $on = self::forIntake($intake);
 
-        return $on !== null && self::alone($on, fn (): bool => $on->estado === 'encargo' && $on->intake_id === $intake->getKey() && self::receivedNow($on, $intake, $review));
+        return $on !== null && self::alone($on, fn (): bool => $on->intake_id === $intake->getKey() && ($on->encargo_estado === null || $on->estado === 'encargo') && self::receivedNow($on, $intake, $review));
     }
 
     /** @param list<string> $review */
@@ -239,14 +318,27 @@ final class Mandates
         $party = $intake->party()->first();
         $property = $intake->property()->first();
         $taken = self::taken($on, $property);   // only known now, by its cadastral reference: the terms of the other one stay
-        if (! $taken) {
+        $agreed = $on->encargo_estado !== null;
+        if ($agreed && ! $taken) {
             self::link($on, $party, $property);
         }
         $on->forceFill(['encargo' => array_diff_key([...(array) $on->encargo, 'titulares' => $intake->answers['co_owners'] ?? []], ['enlace' => 1])])->save();
-        self::state($on, 'datos_recibidos');
-        Sequences::stop($on, 'datos', 'datos_recibidos');
+        if ($agreed) {
+            self::state($on, 'datos_recibidos');
+            Sequences::stop($on, 'datos', 'datos_recibidos');
+        }
         $reference = $property->clartoTerms()->first()?->cadastral_reference;
         $repeated = filled($reference) && PropertyTerms::query()->where('team_id', $on->team_id)->where('cadastral_reference', $reference)->where('property_id', '!=', $property->getKey())->exists();
+        if (! $agreed) {   // only their data: it is on file for whenever there is something to prepare, and nobody signs anything
+            $on->forceFill(['party_id' => $party->getKey(), 'property_id' => $property->getKey(), 'ultima_interaccion' => now()])->save();
+            self::carriedBy($on, $party);
+            $why = mb_strimwidth(implode("\n", array_filter([$taken ? Event::why('inmueble_en_otra') : ($repeated ? __('captacion.encargo.catastro_repetido') : null), OwnerIntakes::reviewText($review)])), 0, 1500, '…') ?: null;
+            $intake->forceFill(['outcome' => 'pendiente_agencia', 'outcome_detail' => $why])->save();
+            Event::log($on->team_id, 'encargo', 'formulario_recibido', $on);
+            Notices::closer($on, 'formulario:'.$intake->getKey(), __('captacion.avisos.formulario_recibido'), $why);
+
+            return true;
+        }
         if ($taken || $repeated || $review !== []) {
             // The same home in another mandate or on somebody else's file, or something missing or wrong: a person looks at it before anybody signs anything.
             $why = mb_strimwidth(implode("\n", array_filter([$taken ? Event::why('inmueble_en_otra') : ($repeated ? __('captacion.encargo.catastro_repetido') : null),
@@ -318,6 +410,11 @@ final class Mandates
         $terms->fill(['sale_mandate' => $agreed['exclusiva'] ? 'exclusiva' : 'sin_exclusiva', 'sale_months' => $agreed['meses'], 'sale_renewal' => $agreed['prorroga'],
             'sale_commission_pct' => $agreed['comision'], 'sale_price' => $agreed['precio'], 'sale_penalty_pct' => $agreed['penalizacion']])->save();
         $on->forceFill(['party_id' => $party->getKey(), 'property_id' => $property->getKey()])->save();
+        self::carriedBy($on, $party);
+    }
+
+    private static function carriedBy(Opportunity $on, Party $party): void
+    {
         $profile = OwnerProfile::for($party, 'formulario');
         if ($profile->responsible_user_id === null && $on->responsable_id !== null) {
             $profile->forceFill(['responsible_user_id' => $on->responsable_id])->save();   // the notices of the signature reach whoever carries it

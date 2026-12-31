@@ -8,9 +8,9 @@
     use App\Support\Brand;
     use App\Owners\OwnerIntakes;
     use App\Owners\OwnerProfile;
-    // A sale link (only owner, location and account; the agency sets the rest): its own wording where it differs.
+    // A sale link (the owners, the home and their papers; the agency sets the rest): its own wording where it differs.
     $sale = isset($intake) && $intake->isSale();
-    $capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the mandate is agreed: every owner, start at once
+    $capture = $sale && \App\Capture\Mandates::agreed($intake);   // the terms are agreed: what they send goes out to be signed
     $t = fn (string $k, array $r = []) => __('propietarios.formulario.'.($sale && \Illuminate\Support\Facades\Lang::has('propietarios.formulario.venta.'.$k) ? 'venta.' : '').$k, $r);
     $c = fn (string $k) => __('propietarios.formulario.campo.'.$k);
     $v = fn (string $k) => $old[$k] ?? null;
@@ -102,18 +102,18 @@
 </div></header>
 <main><div class="wrap">
 @if ($estado === 'enviado')
-    <div class="card ok"><h1>{{ $t('gracias') }}</h1><p>{{ ($equipo ?? null) ? __('captacion.formulario.equipo_gracias') : ($capture ? __('captacion.formulario.gracias') : $t('gracias_texto')) }}</p></div>
+    <div class="card ok"><h1>{{ $t('gracias') }}</h1><p>{{ ($equipo ?? null) ? __('captacion.formulario.equipo_gracias'.($capture ? '' : '_datos')) : ($capture ? __('captacion.formulario.gracias') : $t('gracias_texto')) }}</p></div>
     @if ($sinGuardar ?? [])<div class="card err" role="alert"><p>{{ __('captacion.formulario.archivos_sin_guardar') }}</p><ul>@foreach ($sinGuardar as $name)<li>{{ $name }}</li>@endforeach</ul></div>@endif
 @elseif ($estado !== 'activo')
     <div class="card err"><h1>{{ $t('estado_'.$estado) }}</h1><p>{{ $t($estado === 'pagina_caducada' ? 'pagina_caducada_texto' : 'estado_texto') }}</p>
         @if ($contacto)<p><strong>CLARTO</strong> · {{ $contacto }}</p>@endif</div>
 @else
     @if ($equipo ?? null)<div class="card err" role="note"><strong>{{ __('captacion.formulario.equipo', ['nombre' => $equipo->name]) }}</strong><br>{{ __('captacion.formulario.equipo_ayuda') }}</div>@endif
-    <div class="card lead"><h1>{{ $capture ? __('captacion.formulario.titulo') : $t('titulo') }}</h1><p>{{ $capture ? __('captacion.formulario.intro') : $t('intro') }}</p><p class="help">{{ $capture ? __('captacion.formulario.sin_bloqueo') : $t('obligatorios') }}</p>
+    <div class="card lead"><h1>{{ $capture ? __('captacion.formulario.titulo') : $t('titulo') }}</h1><p>{{ $capture ? __('captacion.formulario.intro') : $t('intro') }}</p><p class="help">{{ $sale ? __('captacion.formulario.sin_bloqueo') : $t('obligatorios') }}</p>
         <p class="help">{{ $t('caduca', ['fecha' => $intake->expires_at->timezone('Europe/Madrid')->format('d/m/Y')]) }}</p></div>
     @if (! empty($problems))<div class="card err" role="alert">@foreach ($problems as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 
-    <form method="post" action="{{ $action }}" enctype="multipart/form-data" autocomplete="on" @if ($capture) novalidate @endif>
+    <form method="post" action="{{ $action }}" enctype="multipart/form-data" autocomplete="on" @if ($sale) novalidate @endif>
         <input type="hidden" name="_token" value="{{ $token }}">
         <input type="hidden" name="lang" value="{{ $lang }}">
         @if ($equipo ?? null)<input type="hidden" name="equipo" value="{{ $intake->teamToken($equipo->id) }}">@endif
@@ -136,7 +136,7 @@
                 </select></div>
                 <div><label for="tax_id">{{ $c('tax_id') }}</label><input type="text" id="tax_id" name="tax_id" value="{{ $v('tax_id') }}" required maxlength="20"></div>
             </div>
-            @if ($capture)
+            @if ($sale)
             <div class="grid">
                 <div><label for="holder_type">{{ $f('holder_type') }}</label><select id="holder_type" name="holder_type">{!! $holding($v('holder_type')) !!}</select></div>
                 <div><label for="ownership_pct">{{ $f('ownership_pct') }} ({{ __('propietarios.titulares.opcional') }})</label><input type="number" id="ownership_pct" name="ownership_pct" value="{{ $v('ownership_pct') }}" min="0.01" max="100" step="0.01" inputmode="decimal"></div>
@@ -236,7 +236,7 @@
             <p class="help">{{ $t('provincia_ayuda') }}</p>
         </div>
 
-        @if ($capture)
+        @if ($sale)
         @php($others = array_values((array) ($old['co_owners'] ?? [])))
         <div class="card" data-tipo="fisica"><h2>{{ __('captacion.formulario.titulares') }}</h2>
             <p class="help">{{ __('captacion.formulario.titulares_ayuda') }}</p>
@@ -262,12 +262,10 @@
         @endif
 
         <div class="card"><h2>{{ $t('seccion_inmueble') }}</h2>
-            @unless ($sale && ! $capture)
             <label for="property_type">{{ $c('property_type') }}</label><select id="property_type" name="property_type" required>
                 <option value="">—</option>
                 @foreach (OwnerIntakes::propertyTypes() as $key => $label)<option value="{{ $key }}" {{ $sel('property_type', $key) }}>{{ $label }}</option>@endforeach
             </select>
-            @endunless
             <label for="property_address">{{ $c('property_address') }}</label><input type="text" id="property_address" name="property_address" value="{{ $v('property_address') }}" required maxlength="255" data-places='{"cp":"property_postal_code","city":"property_city","ine":"property_city_ine"}'>
             <div class="grid">
                 <div><label for="property_postal_code">{{ $c('property_postal_code') }}</label><input type="text" id="property_postal_code" name="property_postal_code" value="{{ $v('property_postal_code') }}" required inputmode="numeric" maxlength="5"></div>
@@ -336,7 +334,7 @@
             <label class="check"><input type="checkbox" name="privacy" value="1" required> <span>{{ $t('privacidad_acepto') }} <a href="{{ OwnerIntakes::PRIVACY_URL }}" target="_blank" rel="noopener noreferrer">{{ $t('privacidad_enlace') }}</a>.</span></label>
             @endif
             <button type="submit" data-enviando="{{ __('captacion.formulario.enviando') }}">{{ $t('enviar') }}</button>
-            <p class="help">{{ ($equipo ?? null) ? __('captacion.formulario.equipo_tras_enviar') : ($capture ? __('captacion.formulario.tras_enviar') : $t('tras_enviar')) }}</p>
+            <p class="help">{{ ($equipo ?? null) ? __('captacion.formulario.equipo_tras_enviar'.($capture ? '' : '_datos')) : ($capture ? __('captacion.formulario.tras_enviar') : $t('tras_enviar')) }}</p>
         </div>
     </form>
     <script nonce="{{ $nonce }}">

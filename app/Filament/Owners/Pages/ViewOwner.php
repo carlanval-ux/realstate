@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Owners\Pages;
 
+use App\Filament\Communications\CommunicationsUi;
+use App\Filament\Owners\OwnerIntakeAction;
 use App\Filament\Owners\OwnerResource;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
@@ -15,6 +17,6 @@ final class ViewOwner extends ViewRecord
 
     protected function getHeaderActions(): array
     {
-        return [EditAction::make()->label(__('propietarios.edit')), ...\App\Filament\Communications\CommunicationsUi::actions()];
+        return [EditAction::make()->label(__('propietarios.edit')), OwnerIntakeAction::make(), ...CommunicationsUi::actions()];
     }
 }

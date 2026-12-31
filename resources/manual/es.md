@@ -1122,6 +1122,21 @@ Lleva la marca de borrador en todas las páginas, no se puede firmar y no cambia
 blanco. Si lo envías otra vez, el enlace anterior abre la última versión. El enlace dura 60 días y deja de abrirse si el propietario pide la baja.
 **Editar plantilla** (administradores) abre el texto del contrato: ver «Firma electrónica y formularios».
 
+### Pedirle los datos con un formulario
+
+**Enviar formulario de datos** está arriba en la ficha de cada oportunidad. En la ficha de un propietario se llama **Enviar formulario al propietario**.
+
+1. Elige **WhatsApp**, **Correo** o los dos, revisa el texto y pulsa **Enviar formulario**. Le llega un enlace corto que caduca a los 7 días. Si lo
+   envías otra vez antes de que lo rellene, es el mismo enlace con 7 días más.
+2. El propietario rellena sus datos, los de los demás propietarios y los del inmueble, y puede adjuntar documentos.
+3. Quien lleva la oportunidad recibe un aviso, con lo que haya que revisar. Los datos y los documentos quedan en la ficha del propietario.
+
+Desde la oportunidad **no cambia la fase, no sale ningún contrato y no se envían recordatorios**. Sirve para llevarlo a mano. Cuando después pulses
+**Preparar encargo de venta**, el propietario y el inmueble ya salen puestos. Si el encargo ya está preparado y solo faltan sus datos, es el mismo
+formulario: al enviarlo completo, el encargo sale a firmar.
+
+Desde la ficha del propietario eliges **Venta** o **Alquiler**. En venta no sale nada a firmar; en alquiler, sí sale el contrato.
+
 ### El encargo de venta
 
 1. Pulsa **Preparar encargo de venta** y pon lo que habéis acordado: modalidad, honorarios, duración y precio. Los honorarios y los meses de la

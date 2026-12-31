@@ -369,7 +369,7 @@ return [
             'gracias_texto' => 'Satış departmanımız koşulları netleştirmek ve satış yetki sözleşmesini imzanıza göndermek için sizinle iletişime geçecek. Herhangi bir sorunuz olursa, bağlantıyı gönderdiğimiz mesaja yanıt verin.',
             'operacion' => 'Kayıt türü',
             'operaciones' => ['alquiler' => 'Kiralama', 'venta' => 'Satış'],
-            'operacion_ayuda' => 'Satış: mülk sahibi yalnızca bilgilerini ve mülkün konumunu doldurur; fiyat, ücretler, münhasırlık ve süreyi sözleşmeyi oluşturan ajans tamamlar.',
+            'operacion_ayuda' => 'Satış: mülk sahibi kendi bilgilerini, diğer sahiplerin ve mülkün bilgilerini doldurur, belge de ekleyebilir; fiyat, ücretler, münhasırlık ve süreyi sözleşmeyi oluşturan ajans tamamlar.',
             'asunto' => 'Mülkünüzü CLARTO ile satmak için bilgileriniz',
             'mensaje' => "Merhaba :name. Mülkünüzün CLARTO ile satışını hazırlamak için bilgilerinizi ve mülkün adresini bu kişisel bağlantıda doldurun (7 gün içinde sona erer):\n{enlace}\n\nArdından koşulları netleştirmek için sizi arayacak ve satış yetki sözleşmesini imzanıza göndereceğiz. Teşekkürler.",
             'registro_mensaje' => "Merhaba. CLARTO'ya mülk sahibi olarak kaydolmak ve mülkünüzü satmak için bilgilerinizi ve mülkün adresini bu bağlantıda doldurun (7 gün içinde sona erer):\n:url",

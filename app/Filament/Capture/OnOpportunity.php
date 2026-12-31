@@ -26,6 +26,7 @@ use App\Capture\Sender;
 use App\Communications\Communications;
 use App\Filament\Documents\ContractEditor;
 use App\Filament\Resources\FormTemplateResource;
+use App\Owners\OwnerIntake;
 use App\Owners\Responsible;
 use App\Signing\FormTemplate;
 use Closure;
@@ -299,14 +300,53 @@ trait OnOpportunity
                 })) {
                     $action->halt();
                 }
-                foreach ($sent as $channel => $why) {
-                    $by = __('captacion.borrador.canales.'.$channel);
-                    $why === null
-                        ? Notification::make()->success()->title($by.': '.__(self::settings()->get('simulacion') ? 'captacion.acciones.simulado' : 'captacion.borrador.enviado'))->send()
-                        : Notification::make()->danger()->title($by.': '.__('captacion.borrador.no_enviado'))->body($why)->persistent()->send();
-                }
+                self::sayGone($sent, 'captacion.borrador.enviado');
 
                 return null;
+            });
+    }
+
+    /** @param array<string, ?string> $sent why it did not go out by each way; null when it did */
+    private static function sayGone(array $sent, string $done): void
+    {
+        foreach ($sent as $channel => $why) {
+            $by = __('captacion.borrador.canales.'.$channel);
+            $why === null
+                ? Notification::make()->success()->title($by.': '.__(self::settings()->get('simulacion') ? 'captacion.acciones.simulado' : $done))->send()
+                : Notification::make()->danger()->title($by.': '.__('captacion.borrador.no_enviado'))->body($why)->persistent()->send();
+        }
+    }
+
+    /** «Enviar formulario de datos»: at any stage and with nothing agreed yet. What they send stays on their file. */
+    public function formularioAction(): Action
+    {
+        return Action::make('formulario')->label(__('captacion.formulario.enviar'))->icon('heroicon-m-clipboard-document-list')->color('gray')
+            ->visible(fn (): bool => Mandates::mayAsk($this->on()))
+            ->modalDescription(fn (): string => __('captacion.formulario.enviar_ayuda'.($this->on()->encargo_estado === null ? '' : '_encargo'), ['days' => OwnerIntake::DAYS]).(self::settings()->get('simulacion') ? ' '.__('captacion.acciones.escribir_simulado') : ''))
+            ->modalSubmitActionLabel(__('captacion.formulario.enviar_ya'))
+            ->fillForm(function (): array {
+                $on = $this->on();
+
+                return ['canales' => array_keys(array_filter(['whatsapp' => $on->phone(), 'email' => $on->email()])), 'email' => $on->email(), 'cuerpo' => Mandates::formMessage($on), 'clave' => (string) Str::uuid()];
+            })
+            ->schema([
+                Hidden::make('clave'),
+                CheckboxList::make('canales')->label(__('captacion.borrador.por'))->options(collect(Drafts::CHANNELS)->mapWithKeys(fn (string $c): array => [$c => __('captacion.borrador.canales.'.$c)])->all())->columns(2)->required()->live(),
+                TextInput::make('email')->label(__('captacion.campos.email'))->email()->maxLength(190)->required(fn (Get $get): bool => in_array('email', (array) $get('canales'), true)),
+                Textarea::make('cuerpo')->label(__('captacion.campos.texto'))->helperText(__('captacion.formulario.texto_ayuda'))->required()->maxLength(2000)->rows(11)->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! str_contains((string) $value, '{enlace_datos}')) {
+                        $fail(__('captacion.formulario.falta_enlace'));
+                    }
+                }),
+            ])
+            ->action(function (array $data, Action $action): void {
+                $sent = [];
+                if (! self::attempt(function () use ($data, &$sent): void {
+                    $sent = Mandates::sendForm($this->on(), $data, auth()->id());
+                })) {
+                    $action->halt();
+                }
+                self::sayGone($sent, 'captacion.formulario.enviado');
             });
     }
 
@@ -392,7 +432,7 @@ trait OnOpportunity
     {
         $services = self::mandateServices();
         $chosen = $services->firstWhere('id', $on->servicio_id) ?? ($services->count() === 1 ? $services->first() : null);
-        $agreed = array_filter(array_intersect_key((array) ($on->encargo ?: $on->propuesta ?: $on->borrador), ['comision' => 1, 'meses' => 1, 'precio' => 1]), filled(...));
+        $agreed = array_filter(array_intersect_key((array) (isset($on->encargo['comision']) ? $on->encargo : ($on->propuesta ?: $on->borrador)), ['comision' => 1, 'meses' => 1, 'precio' => 1]), filled(...));
 
         return ['servicio_id' => $chosen?->getKey(), ...self::usualTerms($chosen), 'precio' => $on->lead?->precio, ...$agreed, 'email' => $on->email()];
     }

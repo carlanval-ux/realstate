@@ -64,7 +64,7 @@ final class OpportunityPage extends Page
     protected function getHeaderActions(): array
     {
         return [
-            $this->revisarAction(), $this->aclararAction(), $this->permisoAction(), $this->resultadoAction(), $this->propuestaEnviadaAction(), $this->borradorAction(), $this->encargoAction(), $this->reintentarEncargoAction(),
+            $this->revisarAction(), $this->aclararAction(), $this->permisoAction(), $this->resultadoAction(), $this->propuestaEnviadaAction(), $this->formularioAction(), $this->borradorAction(), $this->encargoAction(), $this->reintentarEncargoAction(),
             ActionGroup::make([$this->moverAction(), $this->escribirAction(), $this->citaAction(), $this->asignarAction(), $this->datosAction(), $this->retirarPermisoAction(), $this->bajaAction()])
                 ->label(__('captacion.acciones.mas'))->dropdownWidth(Width::ExtraSmall)->button()->color('gray')->icon('heroicon-m-chevron-down'),
         ];

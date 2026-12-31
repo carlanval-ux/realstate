@@ -10,9 +10,6 @@ use App\Capture\Closers;
 use App\Capture\Drafts;
 use App\Capture\Engine;
 use App\Capture\Funnel;
-use App\Documents\RecordDocument;
-use App\Filament\Documents\RecordFiles;
-use App\Filament\Owners\Pages\ViewOwner;
 use App\Capture\Ghl;
 use App\Capture\Inbound;
 use App\Capture\Ingest;
@@ -40,6 +37,7 @@ use App\Casafari\Models\Lead;
 use App\Casafari\Models\Zone;
 use App\Casafari\Period;
 use App\Casafari\PrivateSellers;
+use App\Documents\RecordDocument;
 use App\Filament\Capture\AgentPage;
 use App\Filament\Capture\AreasPage;
 use App\Filament\Capture\CampaignsPage;
@@ -54,6 +52,8 @@ use App\Filament\Capture\StatsPage;
 use App\Filament\Capture\SummaryPage;
 use App\Filament\Capture\TeamPage;
 use App\Filament\Capture\TextsPage;
+use App\Filament\Documents\RecordFiles;
+use App\Filament\Owners\Pages\ViewOwner;
 use App\Intelligence\IntelligenceAccess;
 use App\Models\Communication;
 use App\Models\PropertyTerms;
@@ -1290,6 +1290,74 @@ it('takes the form with what is missing or wrong in it, and tells whoever carrie
     expect(Mandates::retry($on, $this->sales->id))->toBe('pendiente_firma')
         // Without a mobile they sign too, only by email and with no code by SMS.
         ->and(SignatureRequest::query()->sole()->signers->firstWhere('role', 'propietario_2')->only(['email', 'phone', 'require_phone_2fa']))->toBe(['email' => 'otra.ficticia@example.com', 'phone' => null, 'require_phone_2fa' => false]);
+});
+
+it('sends the form for their data on its own at any stage, and what comes back stays on their file with nothing to sign', function () {
+    Storage::fake(config('firma.disk'));
+    Storage::fake(RecordDocument::DISK);
+    fakeCapture();
+    captureMandate();
+    $service = captureService($this->team->id);
+    ($this->real)();
+    ($this->closer)($this->sales);
+    $on = ($this->allowed)();
+    Closers::assign($on);
+    Funnel::move($on, 'conversacion', 'Ha llamado');
+    $page = fn () => Livewire::test(OpportunityPage::class, ['oportunidad' => $on->id]);
+    $page()->callAction('formulario', ['canales' => ['whatsapp'], 'cuerpo' => 'Sin enlace'])->assertHasActionErrors(['cuerpo']);
+    $page()->callAction('formulario', ['canales' => ['email'], 'email' => null])->assertHasActionErrors(['email']);
+    expect($on->refresh()->intake_id)->toBeNull()->and(captureSent())->toBe([]);
+
+    // One message, with a short link; the stage stays and nobody is chased.
+    $pending = fn (): int => $on->messages()->where('estado', 'pendiente')->count();
+    $before = [$on->estado, $pending()];
+    $page()->callAction('formulario', ['canales' => ['whatsapp', 'email'], 'email' => 'persona.ficticia@example.com'])->assertHasNoActionErrors();
+    $on->refresh();
+    $sent = captureSent();
+    preg_match('#https?://\S+#', $sent[0], $link);
+    expect($sent)->toHaveCount(1)->and($sent[0])->toStartWith('Hola, Persona.')->and($link[0])->toContain('/alta/')
+        ->and([$on->estado, $pending()])->toBe($before)->and($on->encargo_estado)->toBeNull()
+        ->and($on->messages()->where('etapa', 'formulario')->pluck('estado', 'canal')->all())->toBe(['whatsapp' => 'enviado', 'email' => 'enviado']);
+    $page()->assertSee(__('captacion.formulario.estados.activo'));
+
+    // Again before they fill it in: the same link, not another.
+    $page()->callAction('formulario', ['canales' => ['whatsapp']])->assertHasNoActionErrors();
+    expect(captureSent()[1])->toContain($link[0])->and(OwnerIntake::query()->count())->toBe(1);
+
+    // Whatever they send is taken, and whoever carries it is told what to look at.
+    $intake = OwnerIntake::query()->sole();
+    $path = parse_url($link[0], PHP_URL_PATH);
+    $this->get($path.'?lang=es')->assertOk()->assertSee('anadir-titular')->assertSee('documentos[ibi][]', false)->assertDontSee(__('captacion.formulario.tras_enviar'));
+    $this->post($path, ['_token' => $intake->formToken(), 'lang' => 'es', 'co_owners' => [['name' => 'Otra Ficticia', 'tax_id' => '44444444A', 'email' => '', 'phone' => '']],
+        'documentos' => ['ibi' => [UploadedFile::fake()->createWithContent('ibi.pdf', "%PDF-1.4\n%%EOF\n")]]] + CAPTURE_OWNER)->assertOk()->assertDontSee(__('captacion.formulario.gracias'));
+    $on->refresh();
+    expect([$on->estado, $on->encargo_estado, $on->signature_request_id])->toBe([$before[0], null, null])->and(SignatureRequest::query()->count())->toBe(0)
+        ->and($on->party_id)->not->toBeNull()->and($on->property_id)->not->toBeNull()->and($intake->refresh()->outcome)->toBe('pendiente_agencia')
+        ->and(OwnerProfile::query()->where('party_id', $on->party_id)->sole()->coOwners())->toHaveKey('propietario_2')
+        ->and(RecordDocument::query()->sole()->property_id)->toBe($on->property_id)
+        ->and($this->sales->notifications()->where('data->title', __('captacion.avisos.formulario_recibido'))->count())->toBe(1);
+    $page()->assertSee(__('captacion.formulario.estados.usado'))->assertSee(__('captacion.formulario.por_revisar'))->assertSee(__('captacion.formulario.abrir_ficha'));
+
+    // The mandate, afterwards, starts from that owner and that home, with no more terms than the usual ones.
+    $page()->mountAction('encargo')->assertActionDataSet(['party_id' => $on->party_id, 'property_id' => $on->property_id]);
+
+    // Once it is being prepared, the same button sends the form of the mandate.
+    $other = ($this->allowed)(['telefono' => '600000072']);
+    Closers::assign($other);
+    Funnel::move($other, 'conversacion', 'Ha llamado');
+    Mandates::sendForm($other, ['canales' => ['whatsapp'], 'cuerpo' => Mandates::formMessage($other), 'clave' => 'uno'], $this->sales->id);
+    $loose = $other->refresh()->intake_id;
+    Mandates::prepare($other, ['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000], $this->sales->id);
+    expect(OwnerIntake::query()->findOrFail($loose)->state())->toBe('revocado')->and($other->refresh()->encargo_estado)->toBe('pendiente_datos');
+    $asked = $other->intake_id;
+    Mandates::sendForm($other, ['canales' => ['whatsapp'], 'cuerpo' => Mandates::formMessage($other), 'clave' => 'dos'], $this->sales->id);
+    expect($other->refresh()->intake_id)->toBe($asked);
+    // Nobody is asked after opting out, and their link stops working.
+    Funnel::move($other, 'baja', 'Prueba');
+    expect(Mandates::mayAsk($other->refresh()))->toBeFalse()->and(OwnerIntake::query()->findOrFail($asked)->state())->toBe('revocado');
+
+    // On the client's file it is at the top.
+    Livewire::test(ViewOwner::class, ['record' => $on->party_id])->assertOk()->assertActionVisible('send_owner_form');
 });
 
 it('keeps the papers attached to the form on the files of the owner and of the home, and never holds the mandate for them', function () {
