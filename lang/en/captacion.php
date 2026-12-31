@@ -315,7 +315,7 @@ return [
     ],
     'borrador' => [
         'nombre' => 'Contract draft',
-        'enviar' => 'Send contract draft',
+        'revisar' => 'Review contract draft',
         'enviar_ya' => 'Send draft',
         'ayuda' => 'Read the contract below as it will reach them. It is sent for review: nothing is signed and the funnel stage does not change.',
         'propietario' => 'Owner’s name',

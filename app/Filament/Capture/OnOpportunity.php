@@ -247,9 +247,9 @@ trait OnOpportunity
     /** The contract as it stands, to be read here and, if it is right, sent to the owner to read. Nobody signs anything with it. */
     public function borradorAction(): Action
     {
-        return Action::make('borrador')->label(__('captacion.borrador.enviar'))->icon('heroicon-m-document-magnifying-glass')->color('gray')->modalWidth('4xl')
+        return Action::make('borrador')->label(__('captacion.borrador.revisar'))->icon('heroicon-m-document-magnifying-glass')->color('gray')->modalWidth('4xl')
             ->visible(fn (): bool => Drafts::ready($this->on()))
-            ->modalHeading(__('captacion.borrador.enviar'))
+            ->modalHeading(__('captacion.borrador.revisar'))
             ->modalDescription(fn (): string => __('captacion.borrador.ayuda').(self::settings()->get('simulacion') ? ' '.__('captacion.acciones.escribir_simulado') : ''))
             ->fillForm(function (): array {
                 $on = $this->on();

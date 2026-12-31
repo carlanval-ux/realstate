@@ -765,7 +765,7 @@ sent until that day.
 
 ### Sending the contract draft
 
-With **Send contract draft**, in the funnel file, the owner can read the contract before signing it.
+With **Review contract draft**, in the funnel file, the owner can read the contract before signing it. The button only opens the window: nothing goes out until you press **Send draft**.
 
 1. Check the name, the terms and the e-mail. Below you see the **contract contents**, which change with what you enter.
    If need be, click a paragraph and change it: see “Changing the text of a contract”.

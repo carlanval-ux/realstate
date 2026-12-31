@@ -315,7 +315,7 @@ return [
     ],
     'borrador' => [
         'nombre' => 'Sözleşme taslağı',
-        'enviar' => 'Sözleşme taslağını gönder',
+        'revisar' => 'Sözleşme taslağını incele',
         'enviar_ya' => 'Taslağı gönder',
         'ayuda' => 'Sözleşmeyi mal sahibine ulaşacağı hâliyle aşağıda oku. İncelemesi için gönderilir: hiçbir şey imzalamaz ve hunideki aşama değişmez.',
         'propietario' => 'Mal sahibinin adı',

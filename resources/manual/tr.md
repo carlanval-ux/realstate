@@ -763,7 +763,7 @@ Takipler 2, 5 ve 10 iş günü sonra gider. **Mal sahibi yanıt verirse durur.**
 
 ### Sözleşme taslağını gönderme
 
-Huni kaydındaki **Sözleşme taslağını gönder** ile mal sahibi sözleşmeyi imzalamadan önce okuyabilir.
+Huni kaydındaki **Sözleşme taslağını incele** ile mal sahibi sözleşmeyi imzalamadan önce okuyabilir. Düğme yalnızca pencereyi açar: **Taslağı gönder** düğmesine basana kadar hiçbir şey gönderilmez.
 
 1. Adı, koşulları ve e-postayı kontrol edin. Altta **sözleşmenin içeriği** görünür ve yazdıklarınıza göre değişir.
    Gerekirse bir paragrafa tıklayıp değiştirin: «Sözleşme metnini değiştirme» bölümüne bakın.
