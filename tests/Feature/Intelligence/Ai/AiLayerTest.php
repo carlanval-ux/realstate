@@ -115,7 +115,7 @@ it('warns past the notice threshold and stops at the monthly limit, per user and
     expect(fn () => AiLimit::check($this->teamId, $other->id))->toThrow(AiBudgetExceeded::class, 'del equipo');
 
     // Last month's spending does not count; another team has no limit.
-    AiRun::query()->update(['created_at' => now()->subMonth()]);
+    AiRun::query()->update(['created_at' => now()->subMonthNoOverflow()]);
     expect(AiLimit::check($this->teamId, $this->user->id))->toBeNull()
         ->and(AiLimit::check(99, $this->user->id))->toBeNull();
 });

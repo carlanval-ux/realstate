@@ -1110,7 +1110,7 @@ escribe hasta ese día.
 
 ### Enviar el borrador del contrato
 
-Con **Enviar borrador del contrato**, en la ficha del embudo, el propietario puede leer el contrato antes de firmarlo.
+Con **Revisar borrador del contrato**, en la ficha del embudo, el propietario puede leer el contrato antes de firmarlo. El botón solo abre la ventana: no sale nada hasta que pulsas **Enviar borrador**.
 
 1. Revisa el nombre, las condiciones y el correo. Debajo ves el **contenido del contrato**, que cambia con lo que pongas.
    Si hace falta, pulsa sobre un párrafo y cámbialo: ver «Cambiar el texto de un contrato».

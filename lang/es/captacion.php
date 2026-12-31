@@ -315,7 +315,7 @@ return [
     ],
     'borrador' => [
         'nombre' => 'Borrador del contrato',
-        'enviar' => 'Enviar borrador del contrato',
+        'revisar' => 'Revisar borrador del contrato',
         'enviar_ya' => 'Enviar borrador',
         'ayuda' => 'Lee abajo el contrato tal como le llegará. Se envía para que lo revise: no firma nada y el embudo no cambia de fase.',
         'propietario' => 'Nombre del propietario',
