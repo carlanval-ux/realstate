@@ -152,11 +152,17 @@ final class Drafts
     /** What is written with it, unless whoever sends it says something else. */
     public static function message(Opportunity $on): string
     {
-        $name = trim(Str::before(trim((string) $on->person()), ' '));
-
         $locale = $on->campaign->idioma ?? 'es';
 
-        return __('captacion.borrador.mensaje', ['hola' => __('captacion.borrador.'.($name === '' ? 'hola' : 'hola_nombre'), ['nombre' => $name], $locale)], $locale);
+        return __('captacion.borrador.mensaje', ['hola' => self::hello($on, $locale)], $locale);
+    }
+
+    /** «Hola, Lucía.» */
+    public static function hello(Opportunity $on, string $locale): string
+    {
+        $name = trim(Str::before(trim((string) $on->person()), ' '));
+
+        return __('captacion.borrador.'.($name === '' ? 'hola' : 'hola_nombre'), ['nombre' => $name], $locale);
     }
 
     /** «WhatsApp 30/12/2026 12:30 · Correo 30/12/2026 12:30» */

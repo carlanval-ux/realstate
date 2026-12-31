@@ -26,7 +26,7 @@ use Liberu\RealEstate\Parties\Models\Party;
 use Liberu\RealEstate\Properties\Models\Property;
 
 /**
- * «Enviar formulario al propietario» (owner file → Inmuebles): a personal link (OwnerIntake, DAYS days, single use)
+ * «Enviar formulario al propietario» (owner file, at the top and in Inmuebles): a personal link (OwnerIntake, DAYS days, single use)
  * sent by WhatsApp or e-mail with the panel's own channels, where the owner fills in their data and those of the
  * property and accepts the privacy policy. {enlace} in the text is replaced by the link only when it is sent.
  */

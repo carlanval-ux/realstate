@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Owners\Pages;
 
+use App\Filament\Communications\CommunicationsUi;
+use App\Filament\Owners\OwnerIntakeAction;
 use App\Filament\Owners\OwnerResource;
 use App\Owners\OwnerProfile;
 use Filament\Actions\ViewAction;
@@ -16,7 +18,7 @@ final class EditOwner extends EditRecord
 
     protected function getHeaderActions(): array
     {
-        return [ViewAction::make(), ...\App\Filament\Communications\CommunicationsUi::actions()];
+        return [ViewAction::make(), OwnerIntakeAction::make(), ...CommunicationsUi::actions()];
     }
 
     protected function afterSave(): void

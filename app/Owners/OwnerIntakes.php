@@ -205,7 +205,7 @@ final class OwnerIntakes
                 DB::transaction(fn () => self::apply($intake, $data, $ip, $userAgent, $code, $team === null ? $locale : 'es', $team, $review !== []));   // the team's language is not the owner's
                 $intake->refresh();
                 if (! Mandates::received($intake, $review)) {   // a home of «Captación automatizada»: its terms are already agreed
-                    $intake->isSale() ? self::handOverSale($intake) : self::sign($intake);
+                    $intake->isSale() ? self::handOverSale($intake, $review) : self::sign($intake);
                 }
             } finally {
                 app()->setLocale($locale);
@@ -217,7 +217,7 @@ final class OwnerIntakes
 
     public static function takesFiles(OwnerIntake $intake): bool
     {
-        return Mandates::forIntake($intake) !== null && ClartoModules::enabled(ClartoModules::DOCUMENTOS);
+        return $intake->isSale() && ClartoModules::enabled(ClartoModules::DOCUMENTOS);
     }
 
     /**
@@ -250,7 +250,8 @@ final class OwnerIntakes
             $locale = app()->getLocale();
             app()->setLocale('es');
             try {
-                Mandates::filesLeft($intake, $left);
+                Mandates::forIntake($intake) !== null ? Mandates::filesLeft($intake, $left)
+                    : self::notifyTeam($intake, __('captacion.formulario.archivos_titulo'), __('captacion.formulario.archivos_aviso', ['archivos' => mb_strimwidth(implode(', ', $left), 0, 500, '…')]));
             } finally {
                 app()->setLocale($locale);
             }
@@ -277,8 +278,8 @@ final class OwnerIntakes
     }
 
     /**
-     * The form of a mandate agreed on a call helps to prepare the papers and holds nobody up: it is taken as it comes,
-     * and whoever carries it is told what to look at. Only without knowing who they are and which home it is, without
+     * The form of a sale helps to prepare the papers and holds nobody up: it is taken as it comes, and whoever carries
+     * it is told what to look at. Only without knowing who they are and which home it is, without
      * their acceptance, or with a document that is on somebody else's file, it is not. Any other form has to be complete.
      *
      * @param  array<string, mixed>  $input
@@ -287,7 +288,7 @@ final class OwnerIntakes
     private static function stopping(OwnerIntake $intake, array $input, Checked $validator): array
     {
         $errors = $validator->errors();
-        if (Mandates::forIntake($intake) === null || count($input['co_owners']) > self::coOwnerRows($intake)) {
+        if (! $intake->isSale() || count($input['co_owners']) > self::coOwnerRows($intake)) {
             return $errors->all();
         }
         $essential = preg_grep('/^(person_type|first_name|legal_name|property_address|privacy|co_owners\.\d+\.name)$/', $errors->keys());
@@ -346,7 +347,6 @@ final class OwnerIntakes
     {
         // A sale only asks for the owner and the location, never the account (that is for rent): what the agency sets is not taken from the form.
         $sale = $intake->isSale();
-        $capture = Mandates::forIntake($intake) !== null;
         $rentSet = self::rentAlreadySet($intake);
         $spain = strtoupper((string) ($input['fiscal_country'] ?? 'ES')) === 'ES';
         // A document already on another owner's file of the team (unique): the team has to look at it, not the form.
@@ -389,7 +389,7 @@ final class OwnerIntakes
             'fiscal_city_ine' => $spain ? $ine : ['exclude'],
             'fiscal_province' => $spain ? ['nullable', 'string', 'max:120'] : ['required', 'string', 'max:120'],
             'fiscal_country' => ['required', 'in:'.implode(',', self::COUNTRIES)],
-            'property_type' => $sale && ! $capture ? ['exclude'] : ['required', 'in:'.implode(',', self::PROPERTY_TYPES)],
+            'property_type' => ['required', 'in:'.implode(',', self::PROPERTY_TYPES)],
             'property_address' => ['required', 'string', 'max:255'],
             'property_postal_code' => ['required', 'string', $spanishPostcode],
             'property_city' => ['required', 'string', 'max:120', $municipality('property')],
@@ -406,8 +406,8 @@ final class OwnerIntakes
             // Where the future tenant pays the owner: asked once; with one already on file, blank keeps it.
             'iban' => $sale ? ['exclude'] : [self::hasIban($intake) ? 'nullable' : 'required', 'string', 'max:42', $check([SpanishIds::class, 'isValidIban'], 'propietarios.validation.iban')],
             'iban_holder' => $sale ? ['exclude'] : ['nullable', 'string', 'max:200'],   // blank: the owner
-            // A sale mandate agreed at a distance: every owner signs it.
-            ...! $capture || $company ? array_fill_keys(['holder_type', 'ownership_pct', 'co_owners'], ['exclude']) : [
+            // A sale mandate is signed by every owner.
+            ...! $sale || $company ? array_fill_keys(['holder_type', 'ownership_pct', 'co_owners'], ['exclude']) : [
                 'holder_type' => ['nullable', 'in:'.implode(',', OwnerProfile::HOLDER_TYPES)],
                 'ownership_pct' => ['nullable', 'numeric', 'min:0.01', 'max:100'],
                 'co_owners' => ['array', 'max:'.self::coOwnerRows($intake), self::holders($input)],
@@ -590,7 +590,7 @@ final class OwnerIntakes
             }
         } else {
             $profile->fill(['first_name' => $t($data['first_name']), 'last_name' => $t($data['last_name']), 'second_last_name' => $t($data['second_last_name'] ?? null)]);
-            // Only the form of a mandate agreed on a call asks for them. Not naming the others does not take them off the file: that is for the team.
+            // Only the form of a sale asks for them. Not naming the others does not take them off the file: that is for the team.
             if (($data['co_owners'] ?? []) !== []) {
                 $profile->co_owners = self::mergeCoOwners($profile, $data['co_owners']);
             }
@@ -625,7 +625,6 @@ final class OwnerIntakes
         $city = Places::city($t($data['property_city']), $t($data['property_postal_code']), ine: $data['property_city_ine']);   // the INE municipality, found or created
         $property = $intake->property ?? Mandates::sameHome($intake, $party, (string) $data['cadastral_reference']);
         if ($property === null) {   // a draft: the team completes photos, features and price before publishing
-            // A sale's type is set by the agency (the module's default until then), except in a mandate signed straight away: the owner says it.
             $property = OwnerPropertyAction::create($party, ['address' => $t($data['property_address']), 'postal_code' => $t($data['property_postal_code']),
                 'city_id' => $city?->getKey(), 'property_type' => $data['property_type'] ?? null, 'deal_type' => $intake->isSale() ? 'sale' : 'rent'], $actor);
             $changed[] = 'inmueble.alta';
@@ -801,19 +800,28 @@ final class OwnerIntakes
      * way as the panel's other internal notices (their number in «Informe semanal → Socios», sent through Comunicaciones),
      * with the property's link to fill in price, fees, exclusivity and term and prepare the contract; the panel notice
      * goes as well. Without that number the notice says so, and the panel notice still reaches them.
+     *
+     * @param  list<string>  $review  what has to be looked at in what they sent
      */
-    private static function handOverSale(OwnerIntake $intake): void
+    private static function handOverSale(OwnerIntake $intake, array $review = []): void
     {
+        $review = self::reviewText($review);
         $party = $intake->party()->first();
         $property = $intake->property()->first();
         $responsible = Responsible::forParty($party, $intake->team_id);   // the client's, else Susel
         $url = Collaborations::propertyUrl($property);
         $detail = Responsible::whatsApp($intake->team_id, $responsible,
-            __('propietarios.formulario.venta.whatsapp', ['name' => $party->name, 'ref' => $property->reference(), 'address' => $property->address, 'url' => $url]),
+            implode("\n\n", array_filter([__('propietarios.formulario.venta.whatsapp', ['name' => $party->name, 'ref' => $property->reference(), 'address' => $property->address, 'url' => $url]), $review])),
             'alta-venta:'.$intake->getKey().':whatsapp', $property);
         $intake->forceFill(['outcome' => 'pendiente_agencia', 'outcome_detail' => $detail])->save();
         self::notifyTeam($intake, __('propietarios.formulario.venta.aviso_titulo', ['name' => $party->name]),
-            trim(__('propietarios.formulario.venta.aviso').' '.$detail), $url);
+            trim(implode(' ', array_filter([__('propietarios.formulario.venta.aviso'), $detail, str_replace("\n", ' ', (string) $review)]))), $url);
+    }
+
+    /** @param list<string> $review what has to be looked at in a form taken as it came */
+    public static function reviewText(array $review): ?string
+    {
+        return $review === [] ? null : mb_strimwidth(implode("\n", [__('captacion.formulario.por_revisar'), ...array_map(fn (string $one): string => '- '.$one, $review)]), 0, 1200, '…');
     }
 
     /** Keys (prefixes) of the owner mandates in «Formularios»: rental (natural person and company) and sale. */

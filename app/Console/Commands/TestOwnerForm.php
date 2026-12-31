@@ -4,52 +4,68 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use Illuminate\Support\Facades\Artisan;
 use App\Capture\Clock;
-use App\Collaborators\Import\ImportScope;
-use App\Collaborators\Import\CollaboratorImports;
+use App\Collaborators\Collaborations;
 use App\Collaborators\Collaborator;
+use App\Collaborators\Import\CollaboratorImports;
+use App\Collaborators\Import\ImportScope;
 use App\Documents\RecordDocument;
-use App\Filament\Owners\OwnerIntakeAction;
 use App\Filament\Owners\OwnerContracts;
+use App\Filament\Owners\OwnerIntakeAction;
 use App\Filament\Owners\OwnerPropertyAction;
 use App\Filament\Owners\Pages\EditOwner;
 use App\Filament\Owners\Pages\ListOwners;
 use App\Filament\Owners\Pages\ViewOwner;
+use App\Filament\Resources\AlbaranResource\Pages\CreateAlbaran;
+use App\Filament\Resources\SearchRequestResource\Pages\CreateSearchRequest;
 use App\Models\Communication;
 use App\Models\PropertyTerms;
 use App\Models\User;
+use App\Models\WhatsAppLine;
+use App\Modules\ClartoModules;
+use App\Owners\KeyHandover;
+use App\Owners\OwnerDocuments;
 use App\Owners\OwnerIntake;
 use App\Owners\OwnerIntakes;
 use App\Owners\OwnerProfile;
-use App\Owners\KeyHandover;
-use App\Support\Places;
-use Liberu\RealEstate\Properties\Models\City;
+use App\Owners\Responsible;
 use App\Owners\RgpdConsentDocument;
 use App\Signing\FormTemplate;
 use App\Signing\SignatureRequest;
 use App\Signing\Signing;
+use App\Signing\SigningFailed;
 use App\Support\Brand;
+use App\Support\Places;
+use App\WeeklyReport\WeeklySettings;
 use Carbon\CarbonInterface;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Field;
+use Filament\Schemas\Components\Actions;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Str;
 use Liberu\Foundation\Organizations\Models\Team;
 use Liberu\RealEstate\Parties\Application\CreateParty;
 use Liberu\RealEstate\Parties\Models\Party;
+use Liberu\RealEstate\Properties\Models\City;
 use Liberu\RealEstate\Properties\Models\Property;
+use Liberu\RealEstate\PropertiesFilament\Resources\CityResource\Pages\CreateCity;
+use Liberu\RealEstate\PropertiesFilament\Resources\DistrictResource\Pages\CreateDistrict;
+use Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\EditProperty;
 use Livewire\Livewire;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
@@ -287,8 +303,7 @@ final class TestOwnerForm extends Command
             && ! str_contains($regHtml, 'Lucía') && str_contains($regHtml, 'name="rent_mode"') && preg_match('/name="iban"[^>]*required/', $regHtml) === 1);
 
         $pages = ['es' => $regHtml, 'en' => (string) $this->http('GET', $regPath.'?lang=en')->getContent(), 'tr' => (string) $this->http('GET', $regPath.'?lang=tr')->getContent()];
-        $this->check('bajo la referencia catastral: dónde encontrarla y enlace a la consulta del Catastro (pestaña nueva) en ES/EN/TR', collect($pages)->every(fn (string $page, string $l): bool
-            => str_contains($page, 'href="'.OwnerIntakes::CATASTRO_URL.'" target="_blank" rel="noopener noreferrer">'.e(trans('propietarios.formulario.catastro_enlace', [], $l)).'</a>')
+        $this->check('bajo la referencia catastral: dónde encontrarla y enlace a la consulta del Catastro (pestaña nueva) en ES/EN/TR', collect($pages)->every(fn (string $page, string $l): bool => str_contains($page, 'href="'.OwnerIntakes::CATASTRO_URL.'" target="_blank" rel="noopener noreferrer">'.e(trans('propietarios.formulario.catastro_enlace', [], $l)).'</a>')
             && str_contains($page, e(trans('propietarios.formulario.catastro_pasos', [], $l))) && str_contains($page, e(trans('propietarios.cadastral_reference_help', [], $l)))));
         $this->findReference($regPath, $pages['es']);
         config(['services.google_places.key' => 'clave-ficticia-places']);
@@ -415,7 +430,7 @@ final class TestOwnerForm extends Command
 
     /**
      * «Alta de propietario para venta»: the same link and page with operation «venta», from the owner file and as a
-     * registration link. Only the owner, the property's location (Places, INE, Catastro) and the account: no type, rent,
+     * registration link. The owners, the property (type, Places, INE, Catastro) and their papers: no account, rent,
      * expenses or notes, and no contract on sending. The property is created for sale and the sales manager (Susel,
      * config clarto.responsable_venta) gets a WhatsApp with its link through the company line (a fake WAHA here).
      */
@@ -423,9 +438,9 @@ final class TestOwnerForm extends Command
     {
         $manager = $this->superAdmin($team);
         config(['clarto.responsable_venta' => $manager->getKey(), 'whatsapp.url' => 'https://waha.prueba']);
-        \App\WeeklyReport\WeeklySettings::forTeam($team->getKey())->fill(['partners' => [['user_id' => $manager->getKey(), 'whatsapp' => '+34 600 000 190']]])->save();
-        \App\Models\WhatsAppLine::forTeam($team->getKey())->forceFill(['status' => \App\Models\WhatsAppLine::WORKING])->save();
-        $whatsAppOn = \App\Modules\ClartoModules::refusal(\App\Modules\ClartoModules::WHATSAPP) === null;
+        WeeklySettings::forTeam($team->getKey())->fill(['partners' => [['user_id' => $manager->getKey(), 'whatsapp' => '+34 600 000 190']]])->save();
+        WhatsAppLine::forTeam($team->getKey())->forceFill(['status' => WhatsAppLine::WORKING])->save();
+        $whatsAppOn = ClartoModules::refusal(ClartoModules::WHATSAPP) === null;
 
         $owner = app(CreateParty::class)->handle($team->getKey(), (int) $user->getKey(), ['type' => 'vendor', 'name' => 'Marta Ficticia', 'email' => 'marta.ficticia@example.com', 'phone' => '+34 600 000 191']);
         $sent = OwnerIntakeAction::send($owner, ['operation' => 'venta', 'channel' => 'email', 'to' => 'marta.ficticia@example.com', 'subject' => __('propietarios.formulario.venta.asunto'),
@@ -438,10 +453,10 @@ final class TestOwnerForm extends Command
 
         $page = (string) $this->http('GET', $path)->getContent();
         $token = preg_match('/name="_token" value="([^"]+)"/', $page, $m) ? $m[1] : '';
-        $this->check('venta: la página pide solo datos del cliente, y ubicación del inmueble (sin cuenta, tipo, renta, gastos ni notas)',
+        $this->check('venta: la página pide los datos de los propietarios, el inmueble y sus papeles (sin cuenta, renta, gastos ni notas)',
             str_contains($page, e(__('propietarios.formulario.venta.titulo'))) && str_contains($page, 'name="person_type"') && str_contains($page, 'name="tax_id"')
             && str_contains($page, 'id="property_address"') && str_contains($page, 'name="property_city_ine"') && str_contains($page, 'id="buscar-rc"') && ! str_contains($page, 'name="iban"')
-            && str_contains($page, e(__('propietarios.formulario.venta.privacidad_resumen'))) && ! str_contains($page, 'name="property_type"') && ! str_contains($page, 'name="rent_mode"')
+            && str_contains($page, e(__('propietarios.formulario.venta.privacidad_resumen'))) && str_contains($page, 'name="property_type"') && str_contains($page, 'id="anadir-titular"') && ! str_contains($page, 'name="rent_mode"')
             && ! str_contains($page, 'name="expenses_included"') && ! str_contains($page, 'name="notes"') && ! str_contains($page, 'name="sale_price"'));
         $this->check('venta: dirección del inmueble con Google Places (desplegable propio) y municipio INE, como en alquiler', collect(['property', 'fiscal'])
             ->every(fn (string $p): bool => str_contains($page, 'id="'.$p.'_address"') && str_contains($page, '"ine":"'.$p.'_city_ine"')));
@@ -451,13 +466,13 @@ final class TestOwnerForm extends Command
         $valid = ['person_type' => 'fisica', 'tax_id_type' => 'nif', 'tax_id' => '33333333P', 'first_name' => 'Marta', 'last_name' => 'Ficticia', 'second_last_name' => 'Venta',
             'phone' => '+34 600 000 191', 'email' => 'marta.ficticia@example.com',
             'fiscal_address' => 'Calle Ficticia Venta 1', 'fiscal_postal_code' => '46500', 'fiscal_city' => 'Sagunto', 'fiscal_country' => 'ES',
-            'property_address' => 'Calle Ficticia Venta 7, 2.º', 'property_postal_code' => '46520', 'property_city' => 'Puerto de Sagunto',
+            'property_type' => 'house', 'property_address' => 'Calle Ficticia Venta 7, 2.º', 'property_postal_code' => '46520', 'property_city' => 'Puerto de Sagunto',
             'cadastral_reference' => '9872023 VH5797S 0001 WX', 'privacy' => '1', '_token' => $token];
         $notices = fn (User $u): int => DB::table('notifications')->where('notifiable_id', $u->getKey())->count();
         $before = $notices($manager);
         $faked = Http::recorded()->count();
         // What the agency sets, if someone sends it anyway, is ignored.
-        $r = $this->http('POST', $path, $valid + ['iban' => self::IBAN_2, 'rent_mode' => 'fija', 'rent_fixed' => '999', 'expenses_included' => 'X', 'property_type' => 'land', 'notes' => 'X']);
+        $r = $this->http('POST', $path, $valid + ['iban' => self::IBAN_2, 'rent_mode' => 'fija', 'rent_fixed' => '999', 'expenses_included' => 'X', 'notes' => 'X']);
         $intake->refresh();
         $property = $intake->property()->first();
         $terms = PropertyTerms::query()->where('property_id', $property?->getKey())->first();
@@ -474,7 +489,7 @@ final class TestOwnerForm extends Command
             && $terms->sale_price === null && $terms->sale_commission_pct === null, json_encode([$deal, $property?->address, $property?->city?->ine_code, $terms?->toArray()], JSON_UNESCAPED_UNICODE));
         $this->check('venta: no se envía contrato; queda pendiente de la agencia', $intake->outcome === 'pendiente_agencia' && $intake->signature_request_id === null
             && SignatureRequest::query()->where('party_id', $owner->getKey())->doesntExist(), (string) $intake->outcome.' '.$intake->outcome_detail);
-        $url = \App\Collaborators\Collaborations::propertyUrl($property);
+        $url = Collaborations::propertyUrl($property);
         $wa = Communication::query()->where('channel', 'whatsapp')->where('phone', '+34600000190')->latest('id')->first();
         $waha = Http::recorded()->slice($faked)->first(fn (array $p): bool => parse_url($p[0]->url(), PHP_URL_HOST) === 'waha.prueba' && str_ends_with($p[0]->url(), '/api/sendText'));
         $this->check('venta: WhatsApp a Susel (responsable de ventas) por la línea de la empresa, con el inmueble y el enlace a su ficha', $whatsAppOn
@@ -484,7 +499,7 @@ final class TestOwnerForm extends Command
             && str_contains((string) DB::table('notifications')->where('notifiable_id', $manager->getKey())->latest('created_at')->value('data'), __('propietarios.formulario.venta.abrir_inmueble')));
 
         // «Link de registro» for a sale, from the owners list; Susel without a WhatsApp number: the panel notice says so.
-        \App\WeeklyReport\WeeklySettings::forTeam($team->getKey())->fill(['partners' => []])->save();
+        WeeklySettings::forTeam($team->getKey())->fill(['partners' => []])->save();
         $list = Livewire::test(ListOwners::class)->call('mountAction', 'registrationLink')->set('mountedActions.0.data.operation', 'venta')->call('callMountedAction');
         $mounted = collect((array) $list->get('mountedActions'))->last();
         $regPath = (string) parse_url((string) ($mounted['arguments']['url'] ?? ''), PHP_URL_PATH);
@@ -517,9 +532,9 @@ final class TestOwnerForm extends Command
     {
         $jorge = $this->superAdmin($team);
         $jorge->forceFill(['name' => 'Jorge Ficticio Responsable'])->save();
-        \App\WeeklyReport\WeeklySettings::forTeam($team->getKey())->fill(['partners' => [
+        WeeklySettings::forTeam($team->getKey())->fill(['partners' => [
             ['user_id' => $susel->getKey(), 'whatsapp' => '+34 600 000 190'], ['user_id' => $jorge->getKey(), 'whatsapp' => '+34 600 000 193']]])->save();
-        $options = \App\Owners\Responsible::options($team->getKey());
+        $options = Responsible::options($team->getKey());
         $this->check('responsable: el desplegable sale del equipo (no fijo en el código)', isset($options[$jorge->getKey()], $options[$susel->getKey()])
             && collect($options)->keys()->every(fn ($id): bool => DB::table('team_user')->where('team_id', $team->getKey())->where('user_id', $id)->exists() || (int) $team->user_id === (int) $id));
 
@@ -544,10 +559,10 @@ final class TestOwnerForm extends Command
             ['address' => 'Calle Ficticia Responsable 2', 'postal_code' => '46500', 'deal_type' => 'sale'], (int) $user->getKey());
         $agented = OwnerPropertyAction::create($pablo, ['address' => 'Calle Ficticia Responsable 3', 'postal_code' => '46500', 'deal_type' => 'rent'], (int) $user->getKey());
         $agented->forceFill(['agent_id' => $susel->getKey()])->save();
-        $this->check('responsable: el inmueble hereda el del cliente; su propio agente manda; sin nadie, Susel', \App\Owners\Responsible::forProperty($property)?->is($jorge)
-            && \App\Owners\Responsible::forProperty($agented)?->is($susel) && \App\Owners\Responsible::forProperty($orphan)?->is($susel));
-        $byJorge = Property::query()->whereRaw(\App\Owners\Responsible::propertySql($team->getKey()).' = ?', [$jorge->getKey()])->pluck('id');
-        $bySusel = Property::query()->whereRaw(\App\Owners\Responsible::propertySql($team->getKey()).' = ?', [$susel->getKey()])->pluck('id');
+        $this->check('responsable: el inmueble hereda el del cliente; su propio agente manda; sin nadie, Susel', Responsible::forProperty($property)?->is($jorge)
+            && Responsible::forProperty($agented)?->is($susel) && Responsible::forProperty($orphan)?->is($susel));
+        $byJorge = Property::query()->whereRaw(Responsible::propertySql($team->getKey()).' = ?', [$jorge->getKey()])->pluck('id');
+        $bySusel = Property::query()->whereRaw(Responsible::propertySql($team->getKey()).' = ?', [$susel->getKey()])->pluck('id');
         $this->check('responsable: filtro de inmuebles por responsable efectivo (para estadísticas)', $byJorge->contains($property->getKey()) && ! $byJorge->contains($agented->getKey())
             && $bySusel->contains($agented->getKey()) && $bySusel->contains($orphan->getKey()) && ! $bySusel->contains($property->getKey()));
         $list = Livewire::test(ListOwners::class)->set('tableFilters.responsible.value', (string) $jorge->getKey());
@@ -688,7 +703,7 @@ final class TestOwnerForm extends Command
             array_keys(RecordDocument::categories('party')))) === 4);
         $missing = $profile2->missingFields();
         $this->check('datos que faltan de una empresa: incluye el órgano y los representantes', ! in_array('board_type', $missing, true) && ! in_array('representative2_name', $missing, true)
-            && in_array('representative2_name', (new OwnerProfile(['person_type' => 'juridica', 'board_type' => 'mancomunados']))->missingFields(new Party), true), json_encode($missing));
+            && in_array('representative2_name', (new OwnerProfile(['person_type' => 'juridica', 'board_type' => 'mancomunados']))->missingFields(new Party()), true), json_encode($missing));
     }
 
     /**
@@ -708,7 +723,7 @@ final class TestOwnerForm extends Command
             && str_contains($html, e(__('propietarios.rgpd.subir'))));
         $this->check('sin plantilla activa (la real sigue en borrador): no se genera nada', RgpdConsentDocument::template() === null && $this->fails(fn () => RgpdConsentDocument::pdf($owner)));
 
-        $template = new FormTemplate;
+        $template = new FormTemplate();
         $template->forceFill(['key' => RgpdConsentDocument::TEMPLATE_KEY.'-prueba', 'version' => 1, 'name' => 'PRUEBA · Consentimiento RGPD ficticio', 'status' => 'activo',
             'signature_level' => 'simple', 'source' => 'panel', 'fictitious' => true,
             'body' => "DOCUMENTO FICTICIO\n{{propietario_firmante}} ({{propietario_firmante_documento}}) acepta la política (versión {{politica_version}}) de {{clarto_razon_social}}."
@@ -798,7 +813,7 @@ final class TestOwnerForm extends Command
         $this->check('ficha: pestaña «Contratos» con «Entrega de llaves» (desactivado sin plantilla activa)', str_contains($html, e(__('propietarios.contratos.tab')))
             && str_contains($html, e(__('propietarios.llaves.accion'))) && KeyHandover::template() === null && $this->fails(fn () => KeyHandover::send($owner, $second, [], 'email', null)));
 
-        $template = new FormTemplate;
+        $template = new FormTemplate();
         $template->forceFill(['key' => KeyHandover::TEMPLATE_KEY.'-prueba', 'version' => 1, 'name' => 'PRUEBA · Entrega de llaves ficticia', 'status' => 'activo',
             'signature_level' => 'simple', 'source' => 'panel', 'fictitious' => true,
             'body' => "DOCUMENTO FICTICIO\nEn {{lugar_entrega}}, a {{fecha_entrega_llaves}}, {{propietario_firmante}} entrega {{llaves_descripcion}} del inmueble {{inmueble_direccion}}"
@@ -902,18 +917,18 @@ final class TestOwnerForm extends Command
         $view = Livewire::test(ViewOwner::class, ['record' => $owner->getKey()]);
         $this->check('ficha, primera pestaña: botón «Idioma de preferencia» (sin elegir: español)',
             str_contains((string) $view->html(), e(__('propietarios.idioma.boton', ['language' => __('propietarios.languages.es')]))));
-        $key = $view->instance()->getSchema('infolist')?->getComponent(fn (mixed $c): bool => $c instanceof \Filament\Schemas\Components\Actions && $c->getKey(isAbsolute: false) === 'owner_language_actions')?->getKey();
+        $key = $view->instance()->getSchema('infolist')?->getComponent(fn (mixed $c): bool => $c instanceof Actions && $c->getKey(isAbsolute: false) === 'owner_language_actions')?->getKey();
         $view->call('mountAction', 'preferred_language', [], ['schemaComponent' => $key])->set('mountedActions.0.data.preferred_language', 'tr')->call('callMountedAction');
         $this->check('el botón guarda el idioma (turco) y la ficha lo enseña', OwnerProfile::query()->where('party_id', $owner->getKey())->value('preferred_language') === 'tr'
             && str_contains((string) Livewire::test(ViewOwner::class, ['record' => $owner->getKey()])->html(), e(__('propietarios.idioma.boton', ['language' => __('propietarios.languages.tr')]))));
 
         // The file's preference wins over the language of an older form; a language without documents reads Spanish.
         OwnerIntake::query()->forceCreate(['team_id' => $team->getKey(), 'party_id' => $owner->getKey(), 'code_hash' => hash('sha256', Str::random(40)), 'expires_at' => now()->addDay(), 'locale' => 'en']);
-        $tr = \App\Owners\OwnerDocuments::locale($owner);
+        $tr = OwnerDocuments::locale($owner);
         OwnerProfile::query()->where('party_id', $owner->getKey())->update(['preferred_language' => null]);
-        $fromForm = \App\Owners\OwnerDocuments::locale($owner);
+        $fromForm = OwnerDocuments::locale($owner);
         OwnerProfile::query()->where('party_id', $owner->getKey())->update(['preferred_language' => 'fr']);
-        $french = \App\Owners\OwnerDocuments::locale($owner);
+        $french = OwnerDocuments::locale($owner);
         $this->check('idioma del propietario: el de la ficha manda; sin él, el del último formulario; francés (sin traducción) = castellano', [$tr, $fromForm, $french] === ['tr', 'en', 'es'],
             json_encode([$tr, $fromForm, $french]));
         OwnerProfile::query()->where('party_id', $owner->getKey())->update(['preferred_language' => 'tr']);
@@ -932,7 +947,7 @@ final class TestOwnerForm extends Command
             $request = Signing::make()->send(['template_id' => $template->getKey(), 'title' => 'PRUEBA · encargo de venta', 'party_id' => $owner->getKey(),
                 'values' => ['inmueble_direccion' => 'Calle Ficticia Venta 3', 'propietario_documento' => 'Y1234567X'] + $values,
                 'signers' => Signing::defaultSigners($template, $ctx, $user)], (int) $user->getKey());
-            $line = \App\Owners\OwnerDocuments::courtesyAfterSend($request, (int) $user->getKey());
+            $line = OwnerDocuments::courtesyAfterSend($request, (int) $user->getKey());
         } finally {
             $disk->delete($path);
         }
@@ -941,7 +956,7 @@ final class TestOwnerForm extends Command
             && $mail !== null && $mail->getTo()[0]->getAddress() === 'selin.ficticia@example.com' && str_starts_with((string) collect($mail->getAttachments())->first()?->getBody(), '%PDF')
             && str_contains((string) $line, __('propietarios.formulario.evidencia.idiomas.tr')), (string) $line);
         $this->check('sin propietario (p. ej. un colaborador), «Preparar documento» no envía copia de cortesía',
-            \App\Owners\OwnerDocuments::courtesyAfterSend($request->replicate(['party_id'])->forceFill(['party_id' => null]), null) === null);
+            OwnerDocuments::courtesyAfterSend($request->replicate(['party_id'])->forceFill(['party_id' => null]), null) === null);
     }
 
     private function platform(Team $team, User $user): void
@@ -1004,21 +1019,21 @@ final class TestOwnerForm extends Command
         $places = fn (string $html, string $fill): bool => (bool) preg_match('/data-places="[^"\\\\]*'.preg_quote($fill, '/').'[^"\\\\]*"/', $html);
         $sagunt = Places::city(null, null, ine: '46220');
 
-        $property = Livewire::test(\Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\EditProperty::class, ['record' => $added->getKey()]);
+        $property = Livewire::test(EditProperty::class, ['record' => $added->getKey()]);
         $hydrated = $property->get('data.city_ine');
         $property->set('data.city_ine', '46220');
         $this->check('inmueble («Ubicación»): dirección con Google Places (CP y municipio INE) y municipio INE que pone ciudad y región', $places((string) $property->html(), 'cp=postal_code;ine=city_ine')
             && $hydrated === '46134' && (int) $property->get('data.city_id') === (int) $sagunt?->getKey() && (int) $property->get('data.region_id') === (int) $sagunt?->region_id,
             json_encode([$hydrated, $property->get('data.city_id'), $sagunt?->getKey(), $property->get('data.region_id'), $sagunt?->region_id, $this->placesAttributes((string) $property->html())]));
 
-        $city = Livewire::test(\Liberu\RealEstate\PropertiesFilament\Resources\CityResource\Pages\CreateCity::class)->set('data.ine_code', '46134');
+        $city = Livewire::test(CreateCity::class)->set('data.ine_code', '46134');
         $this->check('ciudades: el municipio INE pone el nombre oficial y la región de su provincia', $city->get('data.name') === 'Gilet'
             && (int) $city->get('data.region_id') === (int) $added->city->region_id, json_encode([$city->get('data.name'), $city->get('data.region_id')]));
-        $district = Livewire::test(\Liberu\RealEstate\PropertiesFilament\Resources\DistrictResource\Pages\CreateDistrict::class)->set('data.city_ine', '46220');
+        $district = Livewire::test(CreateDistrict::class)->set('data.city_ine', '46220');
         $this->check('distritos: la ciudad se elige de la lista del INE', (int) $district->get('data.city_id') === (int) $sagunt?->getKey(), json_encode($district->get('data.city_id')));
 
-        $search = (string) Livewire::test(\App\Filament\Resources\SearchRequestResource\Pages\CreateSearchRequest::class)->html();
-        $albaran = (string) Livewire::test(\App\Filament\Resources\AlbaranResource\Pages\CreateAlbaran::class)->html();
+        $search = (string) Livewire::test(CreateSearchRequest::class)->html();
+        $albaran = (string) Livewire::test(CreateAlbaran::class)->html();
         $this->check('solicitudes y albaranes: dirección con Google Places (la del albarán en una línea con CP y municipio INE)',
             $places($search, 'ine=municipality_ine') && $places($albaran, 'line=1'), json_encode([$this->placesAttributes($search), $this->placesAttributes($albaran)]));
     }
@@ -1033,12 +1048,12 @@ final class TestOwnerForm extends Command
     {
         $rc = '9342915YJ3994S0002ZR';
         $field = fn (mixed $page, string $schema): ?string => $page->instance()->getSchema($schema)
-            ?->getComponent(fn (mixed $c): bool => $c instanceof \Filament\Forms\Components\Field && $c->getName() === 'cadastral_reference')?->getKey();
+            ?->getComponent(fn (mixed $c): bool => $c instanceof Field && $c->getName() === 'cadastral_reference')?->getKey();
         // What the open modal offers: the options of its select or checkbox list, and its texts.
         $offer = fn (mixed $page, string $name): array => (array) ($page->instance()->getSchema($page->instance()->getMountedActionSchemaName())
-            ?->getComponent(fn (mixed $c): bool => $c instanceof \Filament\Forms\Components\Field && $c->getName() === $name)?->getOptions() ?? []);
+            ?->getComponent(fn (mixed $c): bool => $c instanceof Field && $c->getName() === $name)?->getOptions() ?? []);
 
-        $edit = Livewire::test(\Liberu\RealEstate\PropertiesFilament\Resources\PropertyResource\Pages\EditProperty::class, ['record' => $added->getKey()])
+        $edit = Livewire::test(EditProperty::class, ['record' => $added->getKey()])
             ->set('data.address', 'Calle Castellón 2')->set('data.postal_code', '46520')->set('data.city_ine', '46220');
         $key = $field($edit, 'form');
         $edit->call('mountAction', 'buscar_rc', [], ['schemaComponent' => $key]);
@@ -1061,7 +1076,7 @@ final class TestOwnerForm extends Command
             (string) $edit->get('data.address'));
 
         $view = Livewire::test(ViewOwner::class, ['record' => $owner->getKey()]);
-        $actions = $view->instance()->getSchema('infolist')?->getComponent(fn (mixed $c): bool => $c instanceof \Filament\Schemas\Components\Actions && $c->getKey(isAbsolute: false) === 'owner_property_actions')?->getKey();
+        $actions = $view->instance()->getSchema('infolist')?->getComponent(fn (mixed $c): bool => $c instanceof Actions && $c->getKey(isAbsolute: false) === 'owner_property_actions')?->getKey();
         $view->call('mountAction', 'add_property', [], ['schemaComponent' => $actions]);
         $inner = $field($view, 'mountedActionSchema0');
         $view->call('mountAction', 'buscar_rc', [], ['schemaComponent' => $inner]);
@@ -1117,10 +1132,10 @@ final class TestOwnerForm extends Command
     }
 
     /** Whether a row action of a table component, run on $record, downloads a PDF named $name. */
-    private function downloads(object $component, string $action, \Illuminate\Database\Eloquent\Model $record, string $name): bool
+    private function downloads(object $component, string $action, Model $record, string $name): bool
     {
         $response = $component->getTable()->getAction($action)->record($record)->call();
-        if (! $response instanceof \Symfony\Component\HttpFoundation\StreamedResponse) {
+        if (! $response instanceof StreamedResponse) {
             return false;
         }
         ob_start();
@@ -1163,7 +1178,7 @@ final class TestOwnerForm extends Command
         $asked = [];
         $before = Http::recorded()->count();
         for ($round = 0; $round < 10; $round++) {
-            $step = (array) json_decode((string) $this->http('POST', $path.'/catastro', ['_token' => $token, 'modo' => 'navegador', 'respuestas' => json_encode($answers ?: new \stdClass)] + $sagunto)->getContent(), true);
+            $step = (array) json_decode((string) $this->http('POST', $path.'/catastro', ['_token' => $token, 'modo' => 'navegador', 'respuestas' => json_encode($answers ?: new \stdClass())] + $sagunto)->getContent(), true);
             if (($step['estado'] ?? null) !== 'necesita') {
                 break;
             }
@@ -1180,8 +1195,7 @@ final class TestOwnerForm extends Command
             && str_contains((string) $this->http('GET', $path)->headers->get('Content-Security-Policy'), "connect-src 'self' https://ovc.catastro.meh.es;")
             && str_contains($page, "data.append('modo', 'navegador')") && str_contains($page, '.catch(function () { return ask(fields()); })'),
             json_encode(['rondas' => count($asked), 'servidor' => $serverCalls, 'estado' => $step['estado'] ?? null, 'pidió' => array_map(fn ($u) => basename((string) parse_url($u, PHP_URL_PATH)), $asked)], JSON_UNESCAPED_UNICODE));
-        $this->check('desde el navegador, una respuesta que no es del Catastro: «no disponible», sin romper nada', ($forged['mensaje'] ?? null) === __('propietarios.formulario.buscar_rc.no_disponible')
-            , json_encode($forged, JSON_UNESCAPED_UNICODE));
+        $this->check('desde el navegador, una respuesta que no es del Catastro: «no disponible», sin romper nada', ($forged['mensaje'] ?? null) === __('propietarios.formulario.buscar_rc.no_disponible'), json_encode($forged, JSON_UNESCAPED_UNICODE));
 
         $say = fn ($r): ?string => json_decode((string) $r->getContent(), true)['mensaje'] ?? null;
         $this->check('sin número: «no la encontramos», con el enlace manual como salida', $say($ask(['direccion' => 'Calle Castellón', 'municipio' => 'Sagunto', 'cp' => '46520'])) === __('propietarios.formulario.buscar_rc.no_encontrada'));
@@ -1200,7 +1214,7 @@ final class TestOwnerForm extends Command
     {
         try {
             $run();
-        } catch (\App\Signing\SigningFailed) {
+        } catch (SigningFailed) {
             return true;
         }
 
@@ -1237,7 +1251,7 @@ final class TestOwnerForm extends Command
     private function docx(string $text): string
     {
         $path = (string) tempnam(sys_get_temp_dir(), 'docx');
-        $zip = new \ZipArchive;
+        $zip = new \ZipArchive();
         $zip->open($path, \ZipArchive::OVERWRITE);
         $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
             .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
@@ -1260,17 +1274,17 @@ final class TestOwnerForm extends Command
             'representante_nombre_completo', 'representante_tipo_documento', 'representante_documento', 'representante_cargo', 'representante_titulo',
             'representante2_nombre_completo', 'representante2_tipo_documento', 'representante2_documento', 'representante2_cargo', 'inmueble_direccion',
             'renta_fija', 'renta_negociable', 'renta_mensual', 'renta_minima', 'renta_maxima'];
-        $template = new FormTemplate;
+        $template = new FormTemplate();
         $template->forceFill([
             'key' => OwnerIntakes::TEMPLATE_KEY.'-juridica-prueba', 'version' => $version, 'name' => 'PRUEBA · Contrato de propietario (empresa) ficticio', 'status' => 'activo',
             'signature_level' => 'simple', 'source' => 'panel', 'fictitious' => true,
-            'body' => "DOCUMENTO FICTICIO
-{{propietario_razon_social}}, {{propietario_forma_juridica}} con CIF {{propietario_documento}}, domicilio social en {{propietario_domicilio_social}}"
+            'body' => 'DOCUMENTO FICTICIO
+{{propietario_razon_social}}, {{propietario_forma_juridica}} con CIF {{propietario_documento}}, domicilio social en {{propietario_domicilio_social}}'
                 .'{{#propietario_datos_registrales}} e inscrita en el {{propietario_datos_registrales}}{{/propietario_datos_registrales}}. Representada por {{representante_nombre_completo}}'
                 .' ({{representante_tipo_documento}} {{representante_documento}}), {{representante_cargo}}, según {{representante_titulo}}'
                 .'{{#representante2_nombre_completo}} y por {{representante2_nombre_completo}} ({{representante2_tipo_documento}} {{representante2_documento}}), {{representante2_cargo}}{{/representante2_nombre_completo}}.'
-                ."
-{{Firma propietario;type=signature;role=Propietario}} ".($joint ? '{{Firma propietario 2;type=signature;role=PROPIETARIO_2}} ' : '').'{{Firma CLARTO;type=signature;role=CLARTO}}',
+                .'
+{{Firma propietario;type=signature;role=Propietario}} '.($joint ? '{{Firma propietario 2;type=signature;role=PROPIETARIO_2}} ' : '').'{{Firma CLARTO;type=signature;role=CLARTO}}',
             'roles' => array_values(array_filter([['key' => 'propietario', 'label' => 'Representante', 'docuseal_role' => 'Propietario', 'from' => 'owner'],
                 $joint ? ['key' => 'propietario_2', 'label' => 'Segundo representante', 'docuseal_role' => 'PROPIETARIO_2', 'from' => 'owner_2'] : null,
                 ['key' => 'clarto', 'label' => 'CLARTO', 'docuseal_role' => 'CLARTO', 'from' => 'staff']])),
@@ -1291,7 +1305,7 @@ final class TestOwnerForm extends Command
             'propietario_cp', 'propietario_municipio', 'propietario_provincia', 'propietario_pais', 'propietario_email', 'propietario_telefono', 'inmueble_tipo',
             'inmueble_direccion', 'inmueble_cp', 'inmueble_municipio', 'inmueble_provincia', 'referencia_catastral', 'gastos_incluidos', 'renta_fija',
             'renta_negociable', 'renta_mensual', 'renta_minima', 'renta_maxima', 'clarto_razon_social', 'fecha_firma'];
-        $template = new FormTemplate;
+        $template = new FormTemplate();
         $template->forceFill([
             'key' => $key, 'version' => 1, 'name' => 'PRUEBA · Contrato de propietario ficticio', 'status' => 'activo',
             'signature_level' => 'simple', 'source' => 'panel', 'fictitious' => true,

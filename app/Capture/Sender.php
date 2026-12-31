@@ -49,7 +49,7 @@ final class Sender
     private const AT_ONCE = ['cita', 'entrante'];
 
     /** What a person sends there and then, with the words it has. */
-    private const BY_HAND = ['manual', Drafts::STAGE];
+    private const BY_HAND = ['manual', Drafts::STAGE, Mandates::FORM];
 
     /** @var array<string, list<string>> where each one still makes sense; those of a sequence go by it. The proposal as a PDF, nowhere: it is no longer sent */
     private const STATES = [

@@ -87,6 +87,18 @@
                 </dl>
                 @if (filled($on->nota))<p style="white-space: pre-wrap; margin: .75rem 0 0"><strong>{{ $c('nota') }}:</strong> {{ $on->nota }}</p>@endif
             </section>
+            @if ($on->encargo_estado === null && ($form = \App\Owners\OwnerIntake::query()->find($on->intake_id)) && \Illuminate\Support\Facades\Lang::has('captacion.formulario.estados.'.$form->state(), 'es'))
+                <section class="cap-box">
+                    <h3>{{ __('captacion.formulario.nombre_ficha') }}</h3>
+                    <p><strong>{{ __('captacion.formulario.estados.'.$form->state()) }}</strong> <small>· {{ $day($form->used_at ?? $form->created_at) }}</small></p>
+                    @if ($form->state() === 'activo' && filled($on->encargo['enlace'] ?? null))
+                        <p><a href="{{ $on->encargo['enlace'] }}" target="_blank" rel="noopener noreferrer">{{ __('captacion.encargo.ver_formulario') }}</a> · <a href="{{ $on->encargo['enlace'].'?equipo='.$form->teamToken((int) auth()->id()) }}" target="_blank" rel="noopener noreferrer">{{ __('captacion.encargo.rellenar_formulario') }}</a></p>
+                    @elseif ($form->state() === 'usado')
+                        @if (filled($form->outcome_detail))<p role="note" style="white-space: pre-wrap">{{ $form->outcome_detail }}</p>@endif
+                        @if ($on->party_id !== null)<p><a href="{{ \App\Filament\Owners\OwnerResource::getUrl('view', ['record' => $on->party_id]) }}">{{ __('captacion.formulario.abrir_ficha') }}</a></p>@endif
+                    @endif
+                </section>
+            @endif
             @if ($on->encargo_estado !== null)
                 @php($agreed = (array) $on->encargo)
                 @php($left = \App\Capture\Mandates::waiting($on))

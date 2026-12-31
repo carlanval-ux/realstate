@@ -775,6 +775,21 @@ bağlantı son sürümü açar. Bağlantı 60 gün geçerlidir ve mal sahibi lis
 açar: **Metni düzenle** değişikliği taslak olarak yeni bir sürüme kaydeder; **Bu sürümü etkinleştir** düğmesine basılana kadar kullanılmaz. Çeviriler
 kendiliğinden değişmez, koşul değişiklikleri önce yönetim ve hukuk ekibiyle gözden geçirilir.
 
+### Bilgileri formla isteme
+
+**Bilgi formunu gönder** her fırsat kaydının üstündedir. Mal sahibi kaydında da formu gönderen bir düğme vardır.
+
+1. **WhatsApp**, **E-posta** ya da ikisini seçin, metni kontrol edin ve **Formu gönder** düğmesine basın. 7 gün geçerli kısa bir bağlantı gider.
+   Doldurmadan yeniden gönderirseniz aynı bağlantı 7 gün daha geçerli olur.
+2. Mal sahibi kendi bilgilerini, diğer sahiplerin ve mülkün bilgilerini doldurur, belge de ekleyebilir.
+3. Fırsatın sorumlusuna, varsa kontrol edilecek bilgilerle birlikte haber verilir. Bilgiler ve belgeler mal sahibinin kaydında kalır.
+
+Fırsattan gönderildiğinde **aşama değişmez, sözleşme gitmez ve hatırlatma gönderilmez**. Süreci elle yürütmek için kullanın. Daha sonra **Satış
+yetkisi hazırla** düğmesine bastığınızda mal sahibi ve mülk dolu gelir. Yetki hazırsa ve yalnızca bilgiler eksikse aynı formdur: eksiksiz
+gönderildiğinde yetki imzaya gider.
+
+Mal sahibi kaydında **Satış** ya da **Kiralama** seçersiniz. Satışta imzaya hiçbir şey gitmez; kiralamada sözleşme gider.
+
 ### Birden çok hak sahibi
 
 Mal sahibi kaydındaki **Hak sahipleri** bölümünde asıl hak sahibi ve **Hak sahibi ekle** ile gerektiği kadar kişi bulunur: malik ya da intifa hakkı

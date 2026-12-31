@@ -777,6 +777,21 @@ send it again, the earlier link opens the latest version. The link lasts 60 days
 (administrators) opens the text of the contract: **Edit the text** saves the change in a new version, as a draft, which is not used until
 **Activate this version**. Translations do not change by themselves, and changes of terms are checked first with management and the legal team.
 
+### Asking for the details with a form
+
+**Send details form** is at the top of every opportunity. In an owner's file it is called **Send form to the owner**.
+
+1. Choose **WhatsApp**, **E-mail** or both, check the text and press **Send form**. They get a short link that expires after 7 days. If you send it
+   again before they fill it in, it is the same link with 7 more days.
+2. The owner fills in their details, those of the other owners and those of the property, and can attach documents.
+3. Whoever carries the opportunity is told, with anything that has to be checked. The details and documents are kept in the owner's file.
+
+From the opportunity **the stage does not change, no contract goes out and no reminders are sent**. Use it to handle the case by hand. When you later
+press **Prepare sale mandate**, the owner and the home are already filled in. If the mandate is already prepared and only the details are missing, it
+is the same form: once sent complete, the mandate goes out for signature.
+
+From the owner's file you choose **Sale** or **Rental**. For a sale nothing goes out to sign; for a rental, the contract does.
+
 ### Several holders
 
 In the owner's file, **Holders** has the main holder and, with **Add holder**, as many more as needed: owner or usufructuary and **% Ownership**, which is optional.
