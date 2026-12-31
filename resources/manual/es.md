@@ -967,7 +967,7 @@ Es lo que se paga. Las del corredor piden solo **venta**.
 ![Tabla de búsquedas con su frecuencia, su coste y sus botones](/manual/es/captacion-busquedas.png)
 
 * **Elegir ciudades**: añade ciudades, comarcas o la provincia. No gasta nada. Una comarca cuesta como una ciudad.
-* **Buscar ahora**: una sola búsqueda. Sirve para medir cuántos anuncios salen al día.
+* **Buscar ahora**: una sola búsqueda. Sirve para medir cuántos anuncios salen al día. Cada lugar se busca una vez al día como mucho.
 * **Programar** (después, **Frecuencia**): los días de la semana en que se repite. Si cae en festivo, el siguiente laborable.
 * **Apagar** y **Quitar**, en los tres puntos.
 * **Quién recibe los avisos**: las personas que reciben el correo, el WhatsApp con el informe y la tarea en su escritorio.
@@ -977,13 +977,22 @@ Si un día hay más anuncios de los que caben, el resto llega en la búsqueda si
 
 **Zonas comerciales**
 
-Cómo repartimos **nosotros** el territorio. Cambiarlas es gratis y no modifica lo que se pide a CASAFARI.
+Cómo repartimos **nosotros** el territorio. Deciden qué se trabaja, tanto en la lista de llamadas como en la captación
+automatizada. Cambiarlas es gratis y no modifica lo que se pide a CASAFARI.
 
 ![Zonas comerciales con sus municipios y su cobertura](/manual/es/captacion-zonas.png)
 
 En **Nueva zona** o **Editar** eliges sus municipios y su responsable, que recibe los avisos y se queda con los anuncios
 nuevos que nadie lleve. Quita **En uso** para dejarla preparada: así está Camp de Túria. En
 **CASAFARI: particulares › Más filtros** puedes filtrar por zona, comarca, código postal, tipo de inmueble u oportunidad.
+
+* **Añadir un municipio**: edita la zona y elígelo. Si ya está en otra, su nombre lo dice, y al guardar **pasa a esta**: nunca
+  está en dos. Los anuncios que nadie ha llamado pasan también a su nuevo responsable.
+* **Quitar un municipio**: bórralo de su zona. Deja de trabajarse, pero sus anuncios se guardan.
+* **Lo que queda fuera** no sale en la lista de llamadas ni en el informe diario, que solo dice cuántos son. Para verlos, en
+  **Más filtros › Cobertura** elige **Solo los de fuera**. Los que ya has llamado siguen en tu lista.
+* **En la captación automatizada**, en pocos minutos deja de escribirse a los propietarios de fuera que no han contestado. Los que
+  ya han contestado, tienen cita o encargo siguen su curso. No se borran contratos, bajas ni historiales.
 
 **Alertas**
 

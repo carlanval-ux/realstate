@@ -6,6 +6,7 @@ namespace App\Casafari\Models;
 
 use App\Models\User;
 use App\Valuations\Municipalities;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -82,6 +83,23 @@ final class Lead extends Model
     public function closed(): bool
     {
         return $this->estado === 'captado' || ($this->estado === 'descartado' && in_array($this->motivo, self::FINAL, true));
+    }
+
+    /**
+     * Those of the areas in use, those whose municipality is not known yet and whoever somebody has already dealt with,
+     * wherever it is; or the others. While there is no area in use, nothing is left out.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeInCoverage(Builder $query, int|string|null $teamId, bool $inside = true): void
+    {
+        $towns = Area::covered($teamId);
+        $ours = fn (Builder $q): Builder => $q->whereIn('ine', $towns)->orWhereNull('ine')->orWhere('ine', '')->orWhere('estado', '!=', 'nuevo');
+        match (true) {
+            $towns === [] => $inside ? $query : $query->whereRaw('1 = 0'),
+            $inside => $query->where($ours),
+            default => $query->whereNot($ours),
+        };
     }
 
     /** The town, else the place it was searched in when that is one. A comarca or a province does not say where it is. */

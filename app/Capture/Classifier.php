@@ -24,16 +24,15 @@ final class Classifier
     private const TYPES = ['piso' => ['apartment', 'flat', 'duplex', 'studio', 'loft', 'ground_floor'], 'atico' => ['penthouse'], 'casa' => ['house', 'townhouse', 'country_house', 'villa', 'chalet'], 'chalet' => ['chalet', 'villa', 'house'],
         'local' => ['retail', 'restaurant', 'other_commercial', 'commercial'], 'oficina' => ['office'], 'nave' => ['warehouse', 'industrial'], 'terreno' => ['plot', 'land', 'terrain', 'rustic', 'urban_plot'], 'edificio' => ['building'], 'garaje' => ['garage', 'parking']];
 
-    /** @var Collection<int, Area> */
-    private Collection $areas;
+    /** @var list<string> municipalities worked */
+    private array $towns;
 
     /** @var Collection<int, SearchRequest> */
     private Collection $requests;
 
     public function __construct(private readonly Settings $settings)
     {
-        $chosen = (array) $settings->get('zonas');
-        $this->areas = Area::query()->where('team_id', $settings->team_id)->where('activa', true)->when($chosen !== [], fn ($q) => $q->whereKey($chosen))->orderBy('id')->get();
+        $this->towns = Area::covered($settings->team_id, (array) $settings->get('zonas'));
         $this->requests = SearchRequest::query()->where('team_id', $settings->team_id)->whereIn('status', SearchRequest::ACTIVE)->whereIn('operation', ['compra', 'inversion'])->get()
             ->reject(fn (SearchRequest $request): bool => $request->isPastDeadline())->values();
     }
@@ -61,7 +60,7 @@ final class Classifier
         if (blank($lead->ine)) {
             return $out('clasificado', 'zona_desconocida');
         }
-        if (! $this->areas->contains(fn (Area $area): bool => in_array($lead->ine, $area->municipios, true))) {
+        if (! in_array($lead->ine, $this->towns, true)) {
             return $out('descartado', 'fuera_de_zona');
         }
         // «Abstenerse agencias» is an objection, whatever else the advert says.

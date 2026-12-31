@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Capture;
 
 use App\Capture\Models\Event;
+use App\Capture\Models\Message;
 use App\Capture\Models\Opportunity;
 use App\Capture\Models\Settings;
+use App\Casafari\Models\Area;
 use App\Casafari\Models\Lead;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -28,8 +30,25 @@ final class Ingest
     public static function run(Settings $settings): array
     {
         self::forgetGone($settings->team_id);
+        $towns = Area::covered($settings->team_id, (array) $settings->get('zonas'));
+        self::withdraw($settings, $towns);
 
-        return ['nuevos' => self::take($settings), 'clasificados' => self::classify($settings)];
+        return ['nuevos' => self::take($settings), 'clasificados' => self::classify($settings, $towns)];
+    }
+
+    /**
+     * An area that is no longer worked: whoever a campaign writes to there and has not answered is written to no more.
+     * Whoever has answered, has an appointment or a mandate is somebody's by now, and goes on.
+     *
+     * @param  list<string>  $towns
+     */
+    private static function withdraw(Settings $settings, array $towns): void
+    {
+        $gone = $towns === [] ? [] : Opportunity::query()->where('team_id', $settings->team_id)->whereNotNull('lead_id')->whereIn('estado', ['autorizado', 'contactado'])
+            ->whereNotIn('ine', $towns)->limit(self::BATCH)->get();
+        foreach ($gone as $on) {
+            Funnel::move($on, 'descartado', 'fuera_de_zona');
+        }
     }
 
     private static function take(Settings $settings): int
@@ -51,14 +70,21 @@ final class Ingest
         return $new;
     }
 
-    /** New ones, those whose advert changed, all of them when the rules change, and once a day because adverts grow old. Whoever was lost for want of a phone comes back when there is one. */
-    private static function classify(Settings $settings): int
+    /**
+     * New ones, those whose advert changed, those whose municipality we have begun or stopped working, all of them when the
+     * rules change, and once a day because adverts grow old. Whoever was lost for want of a phone comes back when there is
+     * one; whoever was already written to does not start again.
+     *
+     * @param  list<string>  $towns
+     */
+    private static function classify(Settings $settings, array $towns): int
     {
         $table = (new Opportunity())->getTable();
         $pending = Opportunity::query()->where('team_id', $settings->team_id)->whereNotNull('lead_id')
-            ->where(fn (Builder $q) => $q->whereIn('estado', Funnel::EARLY)->orWhere(fn (Builder $q) => $q->where('estado', 'descartado')->where(fn (Builder $q) => $q->where('motivo', 'fuera_de_zona')->orWhere(fn (Builder $q) => $q->where('motivo', 'plazo_vencido')->whereNull('perfil'))))
+            ->where(fn (Builder $q) => $q->whereIn('estado', Funnel::EARLY)->orWhere(fn (Builder $q) => $q->where('estado', 'descartado')->whereDoesntHave('messages', fn (Builder $q) => $q->whereIn('estado', Message::SENT))->where(fn (Builder $q) => $q->where('motivo', 'fuera_de_zona')->orWhere(fn (Builder $q) => $q->where('motivo', 'plazo_vencido')->whereNull('perfil'))))
                 ->orWhere(fn (Builder $q) => $q->where('estado', 'perdido')->where('motivo', 'sin_telefono')->whereHas('lead', fn (Builder $q) => $q->whereNotNull('telefono'))))
-            ->where(fn (Builder $q) => $q->whereNull('clasificado_en')->orWhere('config_version', '!=', $settings->version)->orWhere('clasificado_en', '<', now(Clock::TZ)->startOfDay()->utc())
+            ->where(fn (Builder $q) => $q->whereNull('clasificado_en')->orWhere('config_version', '!=', $settings->version)
+                ->orWhere(fn (Builder $q) => $q->where('estado', '!=', 'descartado')->whereNotIn('ine', $towns))->orWhere(fn (Builder $q) => $q->where('motivo', 'fuera_de_zona')->whereIn('ine', $towns))->orWhere('clasificado_en', '<', now(Clock::TZ)->startOfDay()->utc())
                 ->orWhereExists(fn ($q) => $q->from('clarto_casafari_leads')->whereColumn('clarto_casafari_leads.id', $table.'.lead_id')->whereColumn('clarto_casafari_leads.updated_at', '>', $table.'.clasificado_en')))
             ->with('lead.zone')->orderBy('clasificado_en')->orderBy('id')->limit(self::BATCH)->get();
         if ($pending->isEmpty()) {

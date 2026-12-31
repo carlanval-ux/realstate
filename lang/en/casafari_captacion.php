@@ -58,9 +58,10 @@ return [
     ],
     'zonas' => [
         'titulo' => 'CLARTO commercial areas',
-        'ayuda' => 'How we share out the territory. Changing them costs nothing and does not change what CASAFARI is asked. An advert can be in several.',
+        'ayuda' => 'How we share out the territory, for the calls and for the automated capture. Changing them costs nothing and does not change what CASAFARI is asked. What is not in an area in use is not worked.',
         'nombre' => 'Name',
         'municipios' => 'Municipalities',
+        'municipios_ayuda' => 'Each municipality is in one area only: if you choose one from another, it moves to this one.',
         'responsable' => 'In charge',
         'responsable_ayuda' => 'Gets the notices and takes the area’s new adverts that nobody carries.',
         'activa' => 'In use',
@@ -74,7 +75,7 @@ return [
         'nueva' => 'New area',
         'editar' => 'Edit',
         'quitar' => 'Remove',
-        'quitar_ayuda' => 'The area is removed, not its adverts nor the CASAFARI searches.',
+        'quitar_ayuda' => 'The area is removed, not its adverts nor the CASAFARI searches. Its municipalities are not worked until they are in another area. To move them, edit the area they go to.',
         'guardada' => 'Area saved',
     ],
     'alertas' => [
@@ -134,6 +135,14 @@ return [
         'repetidos_ocultos' => 'Without repeated',
         'repetidos_todos' => 'All',
         'repetidos_solo' => 'Only repeated',
+        'cobertura' => 'Coverage',
+        'cobertura_dentro' => 'Our areas',
+        'cobertura_todos' => 'All',
+        'cobertura_fuera' => 'Only those outside',
+    ],
+    'fuera' => [
+        'titulo' => 'Outside our areas',
+        'n' => '{1} :n new advert that is not worked|[2,*] :n new adverts that are not worked',
     ],
     'senales' => [
         'traspaso' => 'Business transfer',
@@ -144,5 +153,6 @@ return [
     ],
     'errores' => [
         'solape' => '“:lugar” is already inside “:otro”, which is searched automatically: it would be paid for twice. Turn “:otro” off first.',
+        'una_al_dia' => '“:lugar” has already been searched today. Each place is searched once a day at most, so as not to pay more than needed.',
     ],
 ];

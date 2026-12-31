@@ -108,6 +108,7 @@ trait InCasafariMenu
         if ($kind === 'particulares') {
             $once = $zone();
             PrivateSellers::refuseTwice($once);
+            PrivateSellers::refuseToday($once);
             Notification::make()->info()->title(PrivateSellers::run($once, $user))->persistent()->send();
 
             return null;

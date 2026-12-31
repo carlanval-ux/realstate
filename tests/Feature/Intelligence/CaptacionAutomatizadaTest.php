@@ -420,6 +420,33 @@ it('leaves out agencies, other places and whoever asks agencies to stay away, an
     expect(($this->of)($doubt)->estado)->toBe('elegible');
 });
 
+it('withdraws whoever is no longer in an area in use, keeps what was said and lets go on whoever has answered', function () {
+    fakeCapture();
+    ($this->real)();
+    $written = ($this->allowed)();
+    Engine::tick();
+    $talking = ($this->allowed)();
+    Opportunity::query()->whereKey($talking->id)->update(['estado' => 'conversacion']);
+    $waiting = ($this->lead)();
+    Engine::tick();
+    expect($written->refresh()->estado)->toBe('contactado')->and($written->messages()->where('estado', 'pendiente')->count())->toBe(1)->and(($this->of)($waiting)->estado)->toBe('elegible');
+
+    $this->area->update(['municipios' => ['46082']]);
+    Engine::tick();
+    expect($written->refresh()->only(['estado', 'motivo']))->toBe(['estado' => 'descartado', 'motivo' => 'fuera_de_zona'])
+        ->and($written->messages()->orderBy('id')->pluck('estado', 'etapa')->all())->toBe(['inicial' => 'enviado', 'seguimiento' => 'cancelado'])
+        ->and(($this->of)($waiting)->only(['estado', 'motivo']))->toBe(['estado' => 'descartado', 'motivo' => 'fuera_de_zona'])
+        ->and($talking->refresh()->estado)->toBe('conversacion');
+    $moves = Event::query()->where('tipo', 'estado')->count();
+    Engine::tick();   // once, not on every round
+    expect(Event::query()->where('tipo', 'estado')->count())->toBe($moves);
+
+    // Worked again: whoever had not been written to comes back; whoever had does not start again.
+    $this->area->update(['municipios' => ['46082', '46220']]);
+    Engine::tick();
+    expect(($this->of)($waiting)->estado)->toBe('elegible')->and($written->refresh()->estado)->toBe('descartado')->and(captureSent())->toHaveCount(1);
+});
+
 it('shares them out by area, with a substitute, and nobody is written to without permission', function () {
     fakeCapture();
     ($this->real)();

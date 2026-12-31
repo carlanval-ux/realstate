@@ -642,11 +642,20 @@ giriş yapmadan açılır; sonra giriş ister. Başkasına iletmeyin: bireysel s
 ![Sıklığı, maliyeti ve düğmeleriyle aramalar](/manual/tr/captacion-busquedas.png)
 
 * **Şehirleri seç** hiçbir şey harcamaz. Bir comarca bir şehir kadar tutar.
-* **Şimdi ara** bir kez arar; **Planla** seçtiğiniz günlerde tekrarlar (tatilse sonraki iş günü).
+* **Şimdi ara** bir kez arar, her yer günde en fazla bir kez aranır; **Planla** seçtiğiniz günlerde tekrarlar (tatilse sonraki iş günü).
 * Panel aynı şeye iki kez ödetmez: zaten aranan bir comarcanın içindeki şehir planlanamaz.
 * E-postayı, raporlu WhatsApp mesajını ve masaüstündeki görevi kimlerin alacağını da burada seçersiniz.
 
-**Ticari bölgeler** bizimdir: her birinin belediyeleri ve sorumlusu. Değiştirmek ücretsizdir.
+**Ticari bölgeler** bizimdir: her birinin belediyeleri ve sorumlusu. Hem arama listesinde hem otomatik kazanımda nerede
+çalışılacağını belirler. Değiştirmek ücretsizdir.
+
+* **Belediye eklemek**: bölgeyi düzenleyip seçin. Başka bir bölgedeyse adının yanında yazar ve kaydedince **bu bölgeye geçer**:
+  hiçbir zaman iki bölgede olmaz. Henüz aranmamış ilanlar da yeni sorumluya geçer.
+* **Belediye çıkarmak**: bölgesinden silin. Artık orada çalışılmaz, ama ilanları saklanır.
+* **Dışarıda kalanlar** arama listesinde ve günlük raporda yer almaz; rapor yalnızca kaç tane olduğunu söyler. Görmek için **Diğer
+  filtreler › Kapsam** bölümünde **Yalnız dışarıdakiler**'i seçin. Daha önce aradıklarınız listenizde kalır.
+* **Otomatik kazanımda**, dışarıda kalan ve yanıt vermemiş mal sahiplerine birkaç dakika içinde yazılmaz olur. Yanıt vermiş,
+  randevusu veya yetkisi olanlar devam eder. Hiçbir sözleşme, listeden çıkma talebi veya geçmiş silinmez.
 
 **Uyarılar**: CASAFARI fiyat indirimlerini ve kaldırılan ilanları bildirir. Oluşturmak 1,00 €, her bildirim 0,04 € tutar;
 aylık sınırına ulaşınca durur.

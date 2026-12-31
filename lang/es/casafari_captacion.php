@@ -58,9 +58,10 @@ return [
     ],
     'zonas' => [
         'titulo' => 'Zonas comerciales de CLARTO',
-        'ayuda' => 'Cómo repartimos el territorio. Cambiarlas no cuesta nada ni modifica lo que se pide a CASAFARI. Un anuncio puede estar en varias.',
+        'ayuda' => 'Cómo repartimos el territorio, para las llamadas y para la captación automatizada. Cambiarlas no cuesta nada ni modifica lo que se pide a CASAFARI. Lo que no está en una zona en uso no se trabaja.',
         'nombre' => 'Nombre',
         'municipios' => 'Municipios',
+        'municipios_ayuda' => 'Cada municipio está en una sola zona: si eliges uno de otra, pasa a esta.',
         'responsable' => 'Responsable',
         'responsable_ayuda' => 'Recibe los avisos y se queda con los anuncios nuevos de la zona que nadie lleve.',
         'activa' => 'En uso',
@@ -74,7 +75,7 @@ return [
         'nueva' => 'Nueva zona',
         'editar' => 'Editar',
         'quitar' => 'Quitar',
-        'quitar_ayuda' => 'Se quita la zona, no sus anuncios ni las búsquedas de CASAFARI.',
+        'quitar_ayuda' => 'Se quita la zona, no sus anuncios ni las búsquedas de CASAFARI. Sus municipios dejan de trabajarse hasta que estén en otra zona. Para moverlos, edita la zona de destino.',
         'guardada' => 'Zona guardada',
     ],
     'alertas' => [
@@ -134,6 +135,14 @@ return [
         'repetidos_ocultos' => 'Sin repetidos',
         'repetidos_todos' => 'Todos',
         'repetidos_solo' => 'Solo repetidos',
+        'cobertura' => 'Cobertura',
+        'cobertura_dentro' => 'Nuestras zonas',
+        'cobertura_todos' => 'Todos',
+        'cobertura_fuera' => 'Solo los de fuera',
+    ],
+    'fuera' => [
+        'titulo' => 'Fuera de nuestras zonas',
+        'n' => '{1} :n anuncio nuevo que no se trabaja|[2,*] :n anuncios nuevos que no se trabajan',
     ],
     'senales' => [
         'traspaso' => 'Traspaso',
@@ -144,5 +153,6 @@ return [
     ],
     'errores' => [
         'solape' => '«:lugar» ya está dentro de «:otro», que se busca automáticamente: se pagaría dos veces. Apaga antes «:otro».',
+        'una_al_dia' => '«:lugar» ya se ha buscado hoy. Cada lugar se busca una vez al día como mucho, para no pagar de más.',
     ],
 ];

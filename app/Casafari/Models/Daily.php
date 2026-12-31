@@ -36,8 +36,8 @@ final class Daily extends Model
     }
 
     /** Not marked as done and with someone still to call. */
-    public function scopePending(Builder $query): void
+    public function scopePending(Builder $query, int|string|null $teamId): void
     {
-        $query->whereNull('hecha_en')->whereHas('leads', fn (Builder $q) => $q->where('estado', 'nuevo'));
+        $query->where('team_id', $teamId)->whereNull('hecha_en')->whereHas('leads', fn (Builder $q) => $q->where('estado', 'nuevo')->inCoverage($teamId));
     }
 }

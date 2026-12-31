@@ -58,6 +58,11 @@ Los anuncios se vuelven a clasificar cuando cambian, cuando cambian las reglas y
 del primer contacto ya no. Un anuncio cuenta como «lleva tiempo en venta» desde los 30 días. Lo que se cerró por plazo sin haber
 encajado en ningún perfil vuelve si más adelante encaja.
 
+Solo se trabajan los municipios de las zonas comerciales en uso (`Area::covered()`, la misma cobertura que la lista de llamadas). Cuando cambian,
+en la siguiente vuelta `Ingest` clasifica de nuevo lo que aún no se ha escrito y pasa a Descartado (`fuera_de_zona`) a quien está Autorizado o
+Contactado sin haber contestado: se anulan sus mensajes pendientes y se conserva su historial. Conversación y los estados posteriores no se tocan. Si
+la zona vuelve, vuelve lo que no se había escrito; a quien ya se escribió no se le empieza otra vez.
+
 Lo que no tiene salida no se queda esperando: pasa solo a Perdido, con su motivo. Son los anuncios sin teléfono (vuelven si más
 adelante aparece uno), las agencias (si es un error, se devuelven a Clasificado desde la ficha), los números sin WhatsApp a los
 que nunca se llegó a escribir y los demás anuncios de un propietario al que ya se ha escrito. Nada de eso toca la lista de llamadas.

@@ -211,6 +211,18 @@ final class PrivateSellers
         }
     }
 
+    /**
+     * Once a day in each place at most (owner, 31/12/2026), by itself or by hand. What failed, or was refused, does not count.
+     *
+     * @throws CasafariException
+     */
+    public static function refuseToday(Zone $zone): void
+    {
+        if (Call::query()->where('zone_id', $zone->getKey())->where('resultado', 'ok')->where('created_at', '>=', now('Europe/Madrid')->startOfDay()->utc())->exists()) {
+            throw new CasafariException(__('casafari_captacion.errores.una_al_dia', ['lugar' => $zone->nombre]), 'una_al_dia');
+        }
+    }
+
     /** The most each plan gives per page: every page costs the same. */
     private static function pageSize(): int
     {
