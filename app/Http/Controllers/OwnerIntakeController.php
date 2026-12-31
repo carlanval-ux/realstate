@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Owners\OwnerIntake;
 use App\Owners\OwnerIntakes;
 use App\Valuations\Catastro;
@@ -36,7 +37,7 @@ final class OwnerIntakeController
             return $this->render(['estado' => $found['estado']], $found['estado'] === 'desconocido' ? 404 : 410);
         }
 
-        return $this->form($found['intake'], $codigo, OwnerIntakes::defaults($found['intake']), [], 200);
+        return $this->form($found['intake'], $codigo, OwnerIntakes::defaults($found['intake']), [], 200, $found['intake']->teamUser($request->query('equipo')));
     }
 
     public function store(Request $request, string $codigo): Response
@@ -50,17 +51,23 @@ final class OwnerIntakeController
         if (! $intake->validToken($request->input('_token')) || ! $this->sameOrigin($request)) {
             return $this->render(['estado' => 'pagina_caducada'], 419);
         }
-        $input = $request->only(OwnerIntakes::FIELDS);
-        $result = OwnerIntakes::submit($intake, $input, $request->ip(), $request->userAgent(), strtoupper($codigo));
+        // A public page: a field that comes as a list instead of a text is as if it had not come.
+        $plain = fn (mixed $fields): array => array_filter((array) $fields, fn (mixed $value): bool => $value === null || is_scalar($value));
+        $sent = $request->only(OwnerIntakes::FIELDS);
+        $input = $plain($sent) + ['co_owners' => array_map($plain, array_values((array) ($sent['co_owners'] ?? [])))];
+        $team = $intake->teamUser($request->input('equipo'));
+        $files = (array) $request->file('documentos');
+        $result = OwnerIntakes::submit($intake, $input, $request->ip(), $request->userAgent(), strtoupper($codigo), $team);
         if (! $result['ok']) {
             $state = $intake->refresh()->state();
 
             return $state === 'activo'
-                ? $this->form($intake, $codigo, array_diff_key($input, ['privacy' => 1, 'iban' => 1]) + array_intersect_key(OwnerIntakes::defaults($intake), ['iban_masked' => 1]), $result['errors'], 422)
+                ? $this->form($intake, $codigo, array_diff_key($input, ['privacy' => 1, 'iban' => 1]) + array_intersect_key(OwnerIntakes::defaults($intake), ['iban_masked' => 1]),
+                    [...$result['errors'], ...$files === [] ? [] : [__('captacion.formulario.archivos_otra_vez')]], 422, $team)
                 : $this->render(['estado' => $state], 410);
         }
 
-        return $this->render(['estado' => 'enviado', 'intake' => $intake], 200);
+        return $this->render(['estado' => 'enviado', 'intake' => $intake, 'equipo' => $team, 'sinGuardar' => OwnerIntakes::attach($intake->refresh(), $files, $team)], 200);
     }
 
     /**
@@ -144,9 +151,9 @@ final class OwnerIntakeController
      * @param  array<string, mixed>  $old
      * @param  list<string>  $problems
      */
-    private function form(OwnerIntake $intake, string $codigo, array $old, array $problems, int $status): Response
+    private function form(OwnerIntake $intake, string $codigo, array $old, array $problems, int $status, ?User $team = null): Response
     {
-        return $this->render(['estado' => 'activo', 'intake' => $intake, 'old' => $old, 'problems' => $problems,
+        return $this->render(['estado' => 'activo', 'intake' => $intake, 'old' => $old, 'problems' => $problems, 'equipo' => $team,
             'action' => '/alta/'.strtoupper($codigo), 'token' => $intake->formToken()], $status);
     }
 

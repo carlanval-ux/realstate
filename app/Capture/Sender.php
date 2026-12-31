@@ -223,6 +223,7 @@ final class Sender
             'key' => 'captacion:mensaje:'.$message->getKey(), 'source' => 'captacion', 'related' => $on,
             'subject' => __('captacion.asuntos.'.(Sequences::of($stage) ?? $stage)), 'attachments' => match ($stage) {
                 'firmado' => self::signedCopy($on),
+                'datos' => filled($pdf = SalesDocument::stored($on->team_id)) ? [[SalesDocument::NAME, $pdf, 'application/pdf']] : [],
                 Drafts::STAGE => [[$on->reference().'.pdf', (string) Drafts::stored($on), 'application/pdf']], default => [],
             },
         ]), report: true);

@@ -103,7 +103,13 @@
                         @if ($left)<div><dt>{{ __('captacion.encargo.falta_firma') }}</dt><dd>{{ $left->name }}</dd></div>@endif
                     </dl>
                     @if ($on->encargo_estado === 'pendiente_datos' && filled($agreed['enlace'] ?? null))
-                        <p><a href="{{ $agreed['enlace'] }}" target="_blank" rel="noopener noreferrer">{{ __('captacion.encargo.ver_formulario') }}</a></p>
+                        <p><a href="{{ $agreed['enlace'] }}" target="_blank" rel="noopener noreferrer">{{ __('captacion.encargo.ver_formulario') }}</a>
+                            @if ($form = \App\Owners\OwnerIntake::query()->find($on->intake_id))· <a href="{{ $agreed['enlace'].'?equipo='.$form->teamToken((int) auth()->id()) }}" target="_blank" rel="noopener noreferrer">{{ __('captacion.encargo.rellenar_formulario') }}</a>@endif</p>
+                        <p><small>{{ __('captacion.encargo.rellenar_ayuda') }}</small></p>
+                    @endif
+                    @if (in_array($on->encargo_estado, ['datos_recibidos', 'preparado'], true) && filled($why = \App\Owners\OwnerIntake::query()->find($on->intake_id)?->outcome_detail))
+                        <p role="note" style="white-space: pre-wrap">{{ $why }}</p>
+                        @if ($on->party_id !== null)<p><a href="{{ \App\Filament\Owners\OwnerResource::getUrl('edit', ['record' => $on->party_id]) }}">{{ __('captacion.encargo.corregir_ficha') }}</a></p>@endif
                     @endif
                 </section>
             @endif

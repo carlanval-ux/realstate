@@ -27,6 +27,8 @@ return [
     'sections' => [
         'own' => 'Müşteri belgeleri',
         'own_help' => 'Kimlik/NIE, tapular, sözleşmeler, vekâletnameler, ödeme gücü belgeleri… Kimlik ve ödeme gücü belgelerini yalnızca bu izne sahip kullanıcılar görür.',
+        'homes' => 'Mülklerinin belgeleri',
+        'homes_help' => 'Tapu, tapu kaydı özeti, IBI, enerji sertifikası… Her mülkün kartındakilerle aynıdır.',
         'generated' => 'Diğer modüllerde oluşturulanlar',
         'generated_help' => 'Bu müşterinin imzalı belgeleri, değerleme raporları, irsaliyeleri ve kira belgeleri. Başlık, kaynağını açar.',
         'properties' => 'Bağlı mülkler',

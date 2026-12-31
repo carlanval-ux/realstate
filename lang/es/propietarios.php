@@ -51,6 +51,9 @@ return [
         'ayuda' => 'La persona de esta ficha es el titular principal. Con «Añadir titular» se suman los demás, tantos como haga falta: salen en el contrato y lo firman todos.',
         'tipo_principal' => 'Tipo de titular (principal)',
         'pct_principal' => '% Propiedad (principal)',
+        'opcional' => 'opcional',
+        'sin_movil' => 'Sin móvil, el contrato le llega solo por correo.',
+        'pct_por_revisar' => 'Se guarda igual. El contrato no saldrá a firmar hasta que lo corrijas o dejes el porcentaje en blanco.',
         'anadir' => 'Añadir titular',
         'otro' => 'Nuevo titular',
         'principal' => 'principal',
@@ -309,6 +312,8 @@ return [
     'events' => [
         'owner_since' => 'Alta del propietario',
         'owner_created' => 'Ficha creada en el panel',
+        'owner_files' => 'Documentos adjuntados con el formulario: :count',
+        'owner_form_by_team' => 'Formulario del propietario rellenado por :por, del equipo · inmueble :property · cambios: :fields',
         'owner_form_completed' => 'Formulario del propietario recibido · inmueble :property · cambios: :fields',
         'early_start' => 'pide empezar antes de los 14 días',
         'ghl_won' => 'Captación ganada en GoHighLevel (oportunidad :opportunity) · inmueble :property',

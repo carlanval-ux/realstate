@@ -6,11 +6,14 @@ namespace App\Filament\Documents;
 
 use App\Documents\ClientFiles;
 use App\Filament\Owners\OwnerTabs;
+use App\Owners\OwnerProfile;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Liberu\RealEstate\MediaAndDocuments\Models\MediaDocument;
 use Liberu\RealEstate\Parties\Models\Party;
 use Liberu\RealEstate\Properties\Models\Property;
@@ -59,6 +62,10 @@ final class DocumentsUi
 
         return [
             Section::make(__('documentos.sections.own'))->description(__('documentos.sections.own_help'))->schema([self::files('party', $for)]),
+            Section::make(__('documentos.sections.homes'))->description(__('documentos.sections.homes_help'))
+                ->visible(fn (?Model $record): bool => ($p = $party($record)) !== null && self::homes($p)->isNotEmpty())
+                ->schema(fn (?Model $record): array => ($p = $party($record)) === null ? [] : self::homes($p)
+                    ->map(fn (Property $home): Section => Section::make($home->reference().' · '.$home->address)->compact()->collapsible()->schema([self::files('property', $home)]))->values()->all()),
             Section::make(__('documentos.sections.generated'))->description(__('documentos.sections.generated_help'))->collapsible()
                 ->schema([Html::make(fn (?Model $record): string => ($p = $party($record)) ? OwnerTabs::table(
                     ['documentos.fields.type', 'documentos.fields.title', 'documentos.fields.date', 'documentos.fields.file'],
@@ -83,6 +90,13 @@ final class DocumentsUi
                     return OwnerTabs::table(['documentos.fields.reference', 'documentos.fields.address', 'documentos.fields.relation'], $rows);
                 })]),
         ];
+    }
+
+    /** @return Collection<int, Property> the owner's homes that this user may work on: their files are seen and uploaded here too */
+    private static function homes(Party $party): Collection
+    {
+        return Property::query()->where('team_id', $party->team_id)->whereIn('id', OwnerProfile::propertyIds($party))->latest('id')->get()
+            ->filter(fn (Property $home): bool => Gate::allows('update', $home));
     }
 
     private static function files(string $owner, ?Model $for = null): Livewire

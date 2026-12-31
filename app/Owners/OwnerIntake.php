@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Owners;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Liberu\RealEstate\Instructions\Models\Instruction;
@@ -161,6 +162,19 @@ final class OwnerIntake extends Model
         $time ??= now()->getTimestamp();
 
         return $time.'.'.hash_hmac('sha256', 'alta|'.$this->getKey().'|'.$time, (string) config('app.key'));
+    }
+
+    /** Opens the form for somebody of the team who fills it in for the owner: it says who, and nobody else can make one. */
+    public function teamToken(int $userId): string
+    {
+        return $userId.'.'.hash_hmac('sha256', 'alta-equipo|'.$this->getKey().'|'.$userId, (string) config('app.key'));
+    }
+
+    /** Who of the team is filling it in; null when it is the owner. */
+    public function teamUser(mixed $token): ?User
+    {
+        return is_string($token) && preg_match('/^(\d{1,10})\.[0-9a-f]{64}$/', $token, $m) && hash_equals($this->teamToken((int) $m[1]), $token)
+            ? User::query()->find((int) $m[1]) : null;
     }
 
     public function validToken(mixed $token): bool

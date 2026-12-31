@@ -38,6 +38,8 @@ final class Settings extends Model
             'firma' => ['firma' => 0, 'firma_1' => 1, 'firma_2' => 3, 'firma_3' => 7],
         ],
         'firma_dias' => 14,
+        // The PDF that explains how the company sells, for whoever accepts on the call (SalesDocument).
+        'documento_propuestas' => null,
         // Hours before an appointment to remind whoever has it, and hours after it to ask what came of it.
         'avisos_comercial' => [24, 1], 'avisos_resultado' => [1, 24, 72],
         'ia_max_mes' => 200,

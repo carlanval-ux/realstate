@@ -10,7 +10,7 @@
     use App\Owners\OwnerProfile;
     // A sale link (only owner, location and account; the agency sets the rest): its own wording where it differs.
     $sale = isset($intake) && $intake->isSale();
-$capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the mandate is agreed: every owner, start at once
+    $capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the mandate is agreed: every owner, start at once
     $t = fn (string $k, array $r = []) => __('propietarios.formulario.'.($sale && \Illuminate\Support\Facades\Lang::has('propietarios.formulario.venta.'.$k) ? 'venta.' : '').$k, $r);
     $c = fn (string $k) => __('propietarios.formulario.campo.'.$k);
     $v = fn (string $k) => $old[$k] ?? null;
@@ -23,6 +23,7 @@ $capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the
     // Unticked boxes are not sent: after a sending with errors, absent means «no»; on opening, «yes» by default.
     $sameOffice = array_key_exists('registered_same_as_fiscal', $old) ? filter_var($old['registered_same_as_fiscal'], FILTER_VALIDATE_BOOLEAN) : empty($problems);
     $f = fn (string $k) => __('propietarios.fields.'.$k);
+    $holding = fn (?string $chosen): string => collect(OwnerProfile::HOLDER_TYPES)->map(fn (string $type): string => '<option value="'.$type.'"'.($chosen === $type ? ' selected' : '').'>'.e(__('propietarios.titulares.tipos.'.$type)).'</option>')->implode('');
     $svg = fn (string $file) => 'data:image/svg+xml;base64,'.base64_encode((string) file_get_contents(public_path($file)));
     $lang = app()->getLocale();
     $langs = ['es' => 'Español', 'en' => 'English', 'tr' => 'Türkçe'];
@@ -35,7 +36,7 @@ $capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
-<title>{{ $t('titulo') }} · CLARTO</title>
+<title>{{ $capture ? __('captacion.formulario.titulo') : $t('titulo') }} · CLARTO</title>
 <link rel="icon" type="image/svg+xml" href="{{ $svg(Brand::ISOTIPO) }}">
 <meta name="theme-color" content="#{{ Brand::GREEN }}">
 <style nonce="{{ $nonce }}">
@@ -77,8 +78,16 @@ $capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the
     .help { color: var(--muted); font-size: .88rem; }
     a { color: var(--green); }
     .hidden { display: none; }
-    button.secundario { margin-top: 6px; padding: 8px 18px; background: #fff; color: var(--green); border: 1px solid var(--green); font-weight: 600; }
+    fieldset.titular { border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px 14px; margin: 16px 0 0; min-width: 0; }
+    fieldset.titular legend { font-weight: 700; padding: 0 6px; color: var(--green); }
+    button.secundario { margin-top: 14px; padding: 8px 18px; background: #fff; color: var(--green); border: 1px solid var(--green); font-weight: 600; }
     button.secundario:hover { background: var(--aqua); }
+    input[type=file] { width: 100%; font: inherit; font-size: .88rem; color: var(--muted); }
+    input[type=file]::file-selector-button { margin-right: 10px; padding: 7px 16px; border-radius: 999px; background: #fff; color: var(--green); border: 1px solid var(--green); font: inherit; font-weight: 600; cursor: pointer; }
+    .archivos { list-style: none; padding: 0; margin: 4px 0 0; font-size: .9rem; }
+    .archivos li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0; overflow-wrap: anywhere; }
+    .archivos button.secundario { margin: 0; padding: 4px 12px; font-size: .85rem; }
+    p.err { padding: 10px 12px; border-radius: 10px; }
     .rc-opciones { list-style: none; padding: 0; margin: 6px 0; max-height: 260px; overflow-y: auto; }
     .rc-opciones button { margin: 4px 0; width: 100%; text-align: left; padding: 8px 12px; border-radius: 8px; background: #fff; color: var(--navy); border: 1px solid #d6dde3; font-weight: 400; }
     .rc-opciones button:hover { background: var(--aqua); }
@@ -89,22 +98,25 @@ $capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the
 </head>
 <body>
 <header><div class="wrap"><img src="{{ $svg(Brand::LOGO) }}" alt="CLARTO SOLUTIONS" height="44">
-    <nav class="lang" aria-label="{{ $t('idioma') }}">@foreach ($langs as $code => $name)<a href="{{ $path }}?lang={{ $code }}" lang="{{ $code }}" hreflang="{{ $code }}" @if ($code === $lang) aria-current="true" @endif>{{ $name }}</a>@endforeach</nav>
+    <nav class="lang" aria-label="{{ $t('idioma') }}">@foreach ($langs as $code => $name)<a href="{{ $path }}?lang={{ $code }}{{ ($equipo ?? null) && isset($action) ? '&equipo='.$intake->teamToken($equipo->id) : '' }}" lang="{{ $code }}" hreflang="{{ $code }}" @if ($code === $lang) aria-current="true" @endif>{{ $name }}</a>@endforeach</nav>
 </div></header>
 <main><div class="wrap">
 @if ($estado === 'enviado')
-    <div class="card ok"><h1>{{ $t('gracias') }}</h1><p>{{ $capture ? __('captacion.formulario.gracias') : $t('gracias_texto') }}</p></div>
+    <div class="card ok"><h1>{{ $t('gracias') }}</h1><p>{{ ($equipo ?? null) ? __('captacion.formulario.equipo_gracias') : ($capture ? __('captacion.formulario.gracias') : $t('gracias_texto')) }}</p></div>
+    @if ($sinGuardar ?? [])<div class="card err" role="alert"><p>{{ __('captacion.formulario.archivos_sin_guardar') }}</p><ul>@foreach ($sinGuardar as $name)<li>{{ $name }}</li>@endforeach</ul></div>@endif
 @elseif ($estado !== 'activo')
     <div class="card err"><h1>{{ $t('estado_'.$estado) }}</h1><p>{{ $t($estado === 'pagina_caducada' ? 'pagina_caducada_texto' : 'estado_texto') }}</p>
         @if ($contacto)<p><strong>CLARTO</strong> · {{ $contacto }}</p>@endif</div>
 @else
-    <div class="card lead"><h1>{{ $t('titulo') }}</h1><p>{{ $t('intro') }}</p><p class="help">{{ $t('obligatorios') }}</p>
+    @if ($equipo ?? null)<div class="card err" role="note"><strong>{{ __('captacion.formulario.equipo', ['nombre' => $equipo->name]) }}</strong><br>{{ __('captacion.formulario.equipo_ayuda') }}</div>@endif
+    <div class="card lead"><h1>{{ $capture ? __('captacion.formulario.titulo') : $t('titulo') }}</h1><p>{{ $capture ? __('captacion.formulario.intro') : $t('intro') }}</p><p class="help">{{ $capture ? __('captacion.formulario.sin_bloqueo') : $t('obligatorios') }}</p>
         <p class="help">{{ $t('caduca', ['fecha' => $intake->expires_at->timezone('Europe/Madrid')->format('d/m/Y')]) }}</p></div>
     @if (! empty($problems))<div class="card err" role="alert">@foreach ($problems as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 
-    <form method="post" action="{{ $action }}" autocomplete="on">
+    <form method="post" action="{{ $action }}" enctype="multipart/form-data" autocomplete="on" @if ($capture) novalidate @endif>
         <input type="hidden" name="_token" value="{{ $token }}">
         <input type="hidden" name="lang" value="{{ $lang }}">
+        @if ($equipo ?? null)<input type="hidden" name="equipo" value="{{ $intake->teamToken($equipo->id) }}">@endif
         <div class="card"><h2>{{ $t('seccion_tipo') }}</h2>
             <div class="choice">
                 <label><input type="radio" name="person_type" value="fisica" @checked(! $isCompany)> {{ __('propietarios.person_types.fisica') }}</label>
@@ -124,6 +136,12 @@ $capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the
                 </select></div>
                 <div><label for="tax_id">{{ $c('tax_id') }}</label><input type="text" id="tax_id" name="tax_id" value="{{ $v('tax_id') }}" required maxlength="20"></div>
             </div>
+            @if ($capture)
+            <div class="grid">
+                <div><label for="holder_type">{{ $f('holder_type') }}</label><select id="holder_type" name="holder_type">{!! $holding($v('holder_type')) !!}</select></div>
+                <div><label for="ownership_pct">{{ $f('ownership_pct') }} ({{ __('propietarios.titulares.opcional') }})</label><input type="number" id="ownership_pct" name="ownership_pct" value="{{ $v('ownership_pct') }}" min="0.01" max="100" step="0.01" inputmode="decimal"></div>
+            </div>
+            @endif
         </div>
 
         <div class="{{ $isCompany ? '' : 'hidden' }}" data-tipo="juridica">
@@ -218,6 +236,31 @@ $capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the
             <p class="help">{{ $t('provincia_ayuda') }}</p>
         </div>
 
+        @if ($capture)
+        @php($others = array_values((array) ($old['co_owners'] ?? [])))
+        <div class="card" data-tipo="fisica"><h2>{{ __('captacion.formulario.titulares') }}</h2>
+            <p class="help">{{ __('captacion.formulario.titulares_ayuda') }}</p>
+            <div id="otros-titulares" data-max="{{ OwnerIntakes::coOwnerRows($intake) }}">
+            @foreach ([...array_keys($others), '__i__'] as $i)
+                @if ($i === '__i__')</div><template id="otro-titular">@endif
+                <fieldset class="titular">
+                    <legend data-titulo="{{ __('captacion.formulario.titular', ['n' => '__n__']) }}">{{ __('captacion.formulario.titular', ['n' => is_int($i) ? $i + 2 : '']) }}</legend>
+                    <div class="grid">
+                        <div><label for="co_{{ $i }}_name">{{ __('captacion.formulario.nombre') }}</label><input type="text" id="co_{{ $i }}_name" name="co_owners[{{ $i }}][name]" value="{{ $others[$i]['name'] ?? '' }}" required maxlength="200"></div>
+                        <div><label for="co_{{ $i }}_tax_id">{{ __('captacion.formulario.documento') }}</label><input type="text" id="co_{{ $i }}_tax_id" name="co_owners[{{ $i }}][tax_id]" value="{{ $others[$i]['tax_id'] ?? '' }}" required maxlength="20"></div>
+                        <div><label for="co_{{ $i }}_email">{{ $c('email') }}</label><input type="email" id="co_{{ $i }}_email" name="co_owners[{{ $i }}][email]" value="{{ $others[$i]['email'] ?? '' }}" required maxlength="255"></div>
+                        <div><label for="co_{{ $i }}_phone">{{ $c('phone') }} ({{ __('propietarios.titulares.opcional') }})</label><input type="tel" id="co_{{ $i }}_phone" name="co_owners[{{ $i }}][phone]" value="{{ $others[$i]['phone'] ?? '' }}" maxlength="30" aria-describedby="co_{{ $i }}_phone_ayuda"><span class="help" id="co_{{ $i }}_phone_ayuda">{{ __('propietarios.titulares.sin_movil') }}</span></div>
+                        <div><label for="co_{{ $i }}_type">{{ $f('holder_type') }}</label><select id="co_{{ $i }}_type" name="co_owners[{{ $i }}][type]">{!! $holding($others[$i]['type'] ?? null) !!}</select></div>
+                        <div><label for="co_{{ $i }}_share">{{ $f('ownership_pct') }} ({{ __('propietarios.titulares.opcional') }})</label><input type="number" id="co_{{ $i }}_share" name="co_owners[{{ $i }}][share]" value="{{ $others[$i]['share'] ?? '' }}" min="0.01" max="100" step="0.01" inputmode="decimal"></div>
+                    </div>
+                    <button type="button" class="secundario" data-quitar>{{ __('captacion.formulario.quitar') }}</button>
+                </fieldset>
+            @endforeach
+            </template>
+            <button type="button" class="secundario" id="anadir-titular">+ {{ __('captacion.formulario.anadir') }}</button>
+        </div>
+        @endif
+
         <div class="card"><h2>{{ $t('seccion_inmueble') }}</h2>
             @unless ($sale && ! $capture)
             <label for="property_type">{{ $c('property_type') }}</label><select id="property_type" name="property_type" required>
@@ -255,24 +298,6 @@ $capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the
             @unless ($sale)<label for="expenses_included">{{ $c('expenses_included') }}</label><textarea id="expenses_included" name="expenses_included" required maxlength="500" placeholder="{{ $t('gastos_ejemplo') }}">{{ $v('expenses_included') }}</textarea>@endunless
         </div>
 
-        @if ($capture)
-        @php($others = array_values((array) ($old['co_owners'] ?? [])))
-        <div class="card" data-tipo="fisica"><h2>{{ __('captacion.formulario.titulares') }}</h2>
-            <p class="help">{{ __('captacion.formulario.titulares_ayuda') }}</p>
-            @foreach (range(0, OwnerIntakes::coOwnerRows($intake) - 1) as $i)
-                <details @if (isset($others[$i])) open @endif><summary>{{ __('captacion.formulario.titular', ['n' => $i + 2]) }}</summary>
-                    <div class="grid">
-                        <div><label for="co_{{ $i }}_name">{{ __('captacion.formulario.nombre') }}</label><input type="text" id="co_{{ $i }}_name" name="co_owners[{{ $i }}][name]" value="{{ $others[$i]['name'] ?? '' }}" maxlength="200"></div>
-                        <div><label for="co_{{ $i }}_tax_id">{{ __('captacion.formulario.documento') }}</label><input type="text" id="co_{{ $i }}_tax_id" name="co_owners[{{ $i }}][tax_id]" value="{{ $others[$i]['tax_id'] ?? '' }}" maxlength="20"></div>
-                        <div><label for="co_{{ $i }}_email">{{ $c('email') }}</label><input type="email" id="co_{{ $i }}_email" name="co_owners[{{ $i }}][email]" value="{{ $others[$i]['email'] ?? '' }}" maxlength="255"></div>
-                        <div><label for="co_{{ $i }}_phone">{{ $c('phone') }}</label><input type="tel" id="co_{{ $i }}_phone" name="co_owners[{{ $i }}][phone]" value="{{ $others[$i]['phone'] ?? '' }}" maxlength="30"></div>
-                    </div>
-                </details>
-            @endforeach
-        </div>
-
-        @endif
-
         @unless ($sale)
         <div class="card"><h2>{{ $t('seccion_cobro') }}</h2>
             <p class="help">{{ $t('cobro_ayuda') }}</p>
@@ -290,11 +315,28 @@ $capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the
         </div>
         @endunless
 
+        @if (OwnerIntakes::takesFiles($intake))
+        <div class="card" id="adjuntar" data-max="{{ OwnerIntakes::MAX_FILES }}" data-max-mb="{{ OwnerIntakes::MAX_FILES_MB }}" data-max-uno="{{ intdiv(\App\Documents\RecordDocument::MAX_KB, 1024) }}" data-quitar="{{ __('captacion.formulario.quitar') }}"><h2>{{ __('captacion.formulario.adjuntar') }}</h2>
+            <p>{{ __('captacion.formulario.adjuntar_texto') }}</p>
+            <p class="help" id="adjuntar-ayuda">{{ __('captacion.formulario.adjuntar_ayuda') }}</p>
+            @foreach (array_keys(OwnerIntakes::FILES) as $category)
+            <div @if (str_starts_with($category, 'dni_')) data-tipo="{{ $category === 'dni_nie' ? 'fisica' : 'juridica' }}" @class(['hidden' => $isCompany === ($category === 'dni_nie')]) @endif>
+                <label for="doc_{{ $category }}">{{ __('captacion.formulario.adjuntos.'.$category) }}</label>
+                <input type="file" id="doc_{{ $category }}" name="documentos[{{ $category }}][]" multiple accept="{{ implode(',', OwnerIntakes::FILE_TYPES) }}" aria-describedby="adjuntar-ayuda">
+                <ul class="archivos"></ul>
+            </div>
+            @endforeach
+            <p class="err hidden" id="adjuntar-limite" role="alert">{{ __('captacion.formulario.adjuntar_limite', ['uno' => intdiv(\App\Documents\RecordDocument::MAX_KB, 1024), 'todos' => OwnerIntakes::MAX_FILES_MB, 'numero' => OwnerIntakes::MAX_FILES]) }}</p>
+        </div>
+        @endif
+
         <div class="card"><h2>{{ $t('seccion_privacidad') }}</h2>
+            @if ($equipo ?? null)<p>{{ __('captacion.formulario.equipo_privacidad') }}</p>@else
             <p class="help">{{ $t('privacidad_resumen') }}</p>
             <label class="check"><input type="checkbox" name="privacy" value="1" required> <span>{{ $t('privacidad_acepto') }} <a href="{{ OwnerIntakes::PRIVACY_URL }}" target="_blank" rel="noopener noreferrer">{{ $t('privacidad_enlace') }}</a>.</span></label>
-            <button type="submit">{{ $t('enviar') }}</button>
-            <p class="help">{{ $capture ? __('captacion.formulario.tras_enviar') : $t('tras_enviar') }}</p>
+            @endif
+            <button type="submit" data-enviando="{{ __('captacion.formulario.enviando') }}">{{ $t('enviar') }}</button>
+            <p class="help">{{ ($equipo ?? null) ? __('captacion.formulario.equipo_tras_enviar') : ($capture ? __('captacion.formulario.tras_enviar') : $t('tras_enviar')) }}</p>
         </div>
     </form>
     <script nonce="{{ $nonce }}">
@@ -328,6 +370,67 @@ $capture = $sale && \App\Capture\Mandates::forIntake($intake) !== null;   // the
             }
             form.addEventListener('change', sync);
             sync();
+
+            // The other owners: one more each time, as many as the contract has room for.
+            var others = document.getElementById('otros-titulares'), more = document.getElementById('anadir-titular'), next = others ? others.children.length : 0;
+            function renumber() {
+                others.querySelectorAll('legend').forEach(function (l, i) { l.textContent = l.getAttribute('data-titulo').replace('__n__', i + 2); });
+                more.classList.toggle('hidden', others.children.length >= Number(others.getAttribute('data-max')));
+            }
+            if (others) {
+                more.addEventListener('click', function () {
+                    others.insertAdjacentHTML('beforeend', document.getElementById('otro-titular').innerHTML.replaceAll('__i__', next++));
+                    renumber();
+                    others.lastElementChild.querySelector('input').focus();
+                });
+                others.addEventListener('click', function (e) {
+                    if (e.target.closest('[data-quitar]')) { e.target.closest('fieldset').remove(); renumber(); more.focus(); }
+                });
+                renumber();
+            }
+
+            // Papers: each choice adds to the ones before (a phone gives its photos one by one) and any can be taken off.
+            var papers = document.getElementById('adjuntar'), send = form.querySelector('button[type=submit]'), sendText = send.textContent;
+            function fits() {
+                if (!papers) { return true; }
+                var all = [], mb = 1048576;
+                papers.querySelectorAll('input[type=file]').forEach(function (i) { if (!i.disabled) { all = all.concat(Array.from(i.files)); } });
+                var ok = all.length <= Number(papers.dataset.max) && all.every(function (f) { return f.size <= papers.dataset.maxUno * mb; })
+                    && all.reduce(function (sum, f) { return sum + f.size; }, 0) <= papers.dataset.maxMb * mb;
+                document.getElementById('adjuntar-limite').classList.toggle('hidden', ok);
+                return ok;
+            }
+            if (papers) {
+                papers.querySelectorAll('input[type=file]').forEach(function (input) {
+                    var list = input.parentNode.querySelector('.archivos'), kept = [];
+                    function draw() {
+                        var box = new DataTransfer();
+                        list.textContent = '';
+                        kept.forEach(function (file, i) {
+                            box.items.add(file);
+                            var row = document.createElement('li'), name = document.createElement('span'), off = document.createElement('button');
+                            name.textContent = file.name;
+                            off.type = 'button';
+                            off.className = 'secundario';
+                            off.textContent = papers.dataset.quitar;
+                            off.setAttribute('aria-label', papers.dataset.quitar + ' ' + file.name);
+                            off.addEventListener('click', function () { kept.splice(i, 1); draw(); input.focus(); });
+                            row.append(name, off);
+                            list.append(row);
+                        });
+                        input.files = box.files;
+                        fits();
+                    }
+                    input.addEventListener('change', function () { kept = kept.concat(Array.from(input.files)); draw(); });
+                });
+            }
+            // Photos take a while to go up: once is enough, because the link works only once.
+            form.addEventListener('submit', function (e) {
+                if (!fits()) { e.preventDefault(); papers.scrollIntoView(); return; }
+                send.disabled = true;
+                send.textContent = send.getAttribute('data-enviando');
+            });
+            window.addEventListener('pageshow', function () { send.disabled = false; send.textContent = sendText; });
 
             // Municipality from the INE's official list (as in the valuations web): suggestions for the postcode's
             // province; the one chosen leaves its INE code in «…_city_ine». The server checks it either way.

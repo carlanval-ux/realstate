@@ -51,6 +51,9 @@ return [
         'ayuda' => 'The person of this profile is the main holder. Use “Add holder” for the others, as many as needed: they appear in the contract and all of them sign it.',
         'tipo_principal' => 'Type of holder (main)',
         'pct_principal' => '% Ownership (main)',
+        'opcional' => 'optional',
+        'sin_movil' => 'Without a mobile, the contract reaches them only by email.',
+        'pct_por_revisar' => 'It is saved anyway. The contract will not go out for signature until you correct it or leave the percentage blank.',
         'anadir' => 'Add holder',
         'otro' => 'New holder',
         'principal' => 'main',
@@ -305,6 +308,8 @@ return [
     'events' => [
         'owner_since' => 'Owner created',
         'owner_created' => 'Profile created in the panel',
+        'owner_files' => 'Documents attached to the form: :count',
+        'owner_form_by_team' => 'Owner form filled in by :por, from the team · property :property · changes: :fields',
         'owner_form_completed' => 'Owner form received · property :property · changes: :fields',
         'early_start' => 'asks to start before the 14 days',
         'ghl_won' => 'Acquisition won in GoHighLevel (opportunity :opportunity) · property :property',

@@ -51,6 +51,9 @@ return [
         'ayuda' => 'Bu karttaki kişi asıl hak sahibidir. Diğerleri «Hak sahibi ekle» ile gerektiği kadar eklenir: sözleşmede yer alırlar ve hepsi imzalar.',
         'tipo_principal' => 'Hak sahibi türü (asıl)',
         'pct_principal' => '% Mülkiyet (asıl)',
+        'opcional' => 'isteğe bağlı',
+        'sin_movil' => 'Cep telefonu yoksa sözleşme yalnızca e-postayla gider.',
+        'pct_por_revisar' => 'Yine de kaydedilir. Düzeltene veya yüzdeyi boş bırakana kadar sözleşme imzaya gönderilmez.',
         'anadir' => 'Hak sahibi ekle',
         'otro' => 'Yeni hak sahibi',
         'principal' => 'asıl',
@@ -294,6 +297,8 @@ return [
     'events' => [
         'owner_since' => 'Mülk sahibi kaydı',
         'owner_created' => 'Kart panelde oluşturuldu',
+        'owner_files' => 'Formla eklenen belgeler: :count',
+        'owner_form_by_team' => 'Mal sahibi formunu ekipten :por doldurdu · mülk :property · değişiklikler: :fields',
         'owner_form_completed' => 'Owner form received · property :property · changes: :fields',
         'early_start' => 'asks to start before the 14 days',
         'ghl_won' => 'GoHighLevel’de kazanılan portföy (fırsat :opportunity) · mülk :property',
