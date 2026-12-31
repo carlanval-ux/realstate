@@ -50,15 +50,17 @@ Route::get('/propuesta/{opportunity}/{clave}.pdf', CaptureProposalController::cl
     ->middleware('throttle:60,1')
     ->withoutMiddleware(RequireStaffLogin::class)
     ->name('captacion.propuesta');
-// The draft of the mandate they have been sent to read before signing it, by its signed link.
-Route::get('/borrador/{opportunity}/{clave}.pdf', CaptureDraftController::class)
+// The draft of the mandate they have been sent to read before signing it, by its short link.
+Route::get('/borrador/{opportunity}-{clave}', CaptureDraftController::class)
     ->whereNumber('opportunity')
+    ->whereAlphaNumeric('clave')
     ->middleware('throttle:60,1')
     ->withoutMiddleware(RequireStaffLogin::class)
     ->name('captacion.borrador');
-// How the company sells, for whoever has accepted on the call, by its signed link.
-Route::get('/propuestas-de-venta/{team}.pdf', CaptureDocumentController::class)
+// How the company sells, for whoever has accepted on the call, by its short link.
+Route::get('/propuestas/{team}-{clave}', CaptureDocumentController::class)
     ->whereNumber('team')
+    ->whereAlphaNumeric('clave')
     ->middleware('throttle:60,1')
     ->withoutMiddleware(RequireStaffLogin::class)
     ->name('captacion.documento');

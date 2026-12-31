@@ -6,7 +6,6 @@ namespace App\Capture;
 
 use App\Capture\Models\Settings;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
 
 /**
  * The company's own PDF that explains how it sells, uploaded in «Configuración». Whoever accepts on the call gets it with the
@@ -15,8 +14,6 @@ use Illuminate\Support\Facades\URL;
 final class SalesDocument
 {
     public const NAME = 'CLARTO-propuestas-de-venta.pdf';
-
-    private const LINK_DAYS = 60;
 
     public static function folder(int|string $teamId): string
     {
@@ -31,9 +28,14 @@ final class SalesDocument
         return dirname($path) === self::folder($teamId) ? Storage::disk(config('firma.disk'))->get($path) : null;
     }
 
-    /** It opens without a session, for some days. It is always the last one uploaded. */
+    /** It opens without a session, and is always the last one uploaded. Short, as every link a client gets: its code is the credential. */
     public static function link(int|string $teamId): ?string
     {
-        return blank(self::stored($teamId)) ? null : URL::temporarySignedRoute('captacion.documento', now()->addDays(self::LINK_DAYS), ['team' => $teamId]);
+        return blank(self::stored($teamId)) ? null : rtrim((string) config('app.url'), '/').route('captacion.documento', ['team' => $teamId, 'clave' => self::code($teamId)], false);
+    }
+
+    public static function code(int|string $teamId): string
+    {
+        return substr(hash_hmac('sha256', 'propuestas-de-venta:'.$teamId, (string) config('app.key')), 0, 10);
     }
 }
