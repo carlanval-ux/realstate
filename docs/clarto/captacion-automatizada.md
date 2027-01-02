@@ -134,6 +134,8 @@ Encendido, llegan solo quienes están autorizados, con referencia, municipio, pe
 | Los dos | Vale Liberu |
 | Baja, descartado o perdido | Cada uno tiene su fase allí, con su motivo |
 
+* El valor de la tarjeta (`monetaryValue`) son nuestros honorarios sin IVA (`Opportunity::fee()`), nunca el precio del inmueble. Se envía
+  desde que hay condiciones acordadas o propuestas y se corrige si cambian. Mientras no las hay, no se toca.
 * Cada estado necesita su fase. Sin las trece no se enciende. Al elegir el embudo se emparejan por el nombre.
 * No necesita flujos de trabajo: cada cinco minutos lee el embudo y, de quien está hablando, su contacto y sus citas. El agente
   apunta el resultado en el campo de contacto `captacion_resultado` (`interesado`, `sin_interes`, `no_elegible`, `persona`, `baja`) y el interés en `captacion_interes` (`alto`, `medio`, `bajo`,

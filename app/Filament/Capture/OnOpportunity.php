@@ -432,7 +432,7 @@ trait OnOpportunity
     {
         $services = self::mandateServices();
         $chosen = $services->firstWhere('id', $on->servicio_id) ?? ($services->count() === 1 ? $services->first() : null);
-        $agreed = array_filter(array_intersect_key((array) (isset($on->encargo['comision']) ? $on->encargo : ($on->propuesta ?: $on->borrador)), ['comision' => 1, 'meses' => 1, 'precio' => 1]), filled(...));
+        $agreed = array_filter(array_intersect_key($on->terms(), ['comision' => 1, 'meses' => 1, 'precio' => 1]), filled(...));
 
         return ['servicio_id' => $chosen?->getKey(), ...self::usualTerms($chosen), 'precio' => $on->lead?->precio, ...$agreed, 'email' => $on->email()];
     }

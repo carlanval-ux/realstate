@@ -915,6 +915,8 @@ From then on:
 * If someone sets a stage there that does not apply, such as an appointment nobody booked or a win nobody signed, the card goes back to its place
   and you are told.
 * Only contacts with permission reach it. An opt-out is closed there too.
+* The **value** of the card is our fee before VAT, not the price of the home: a €180,000 flat at 1 % is worth €1,800. The panel fills it in as
+  soon as there are terms proposed or agreed, and corrects it if they change. There is no need to type it or to create another card by hand.
 
 ### Statistics
 
