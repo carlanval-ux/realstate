@@ -181,6 +181,20 @@ final class Opportunity extends Model
         ])->filter()->map(fn (string $value, string $label): string => __('captacion.'.$label).': '.$value)->implode("\n");
     }
 
+    /** @return array<string, mixed> the terms last agreed or proposed (comision, meses, precio…); empty while there are none */
+    public function terms(): array
+    {
+        return (array) (isset($this->encargo['comision']) ? $this->encargo : ($this->propuesta ?: $this->borrador));
+    }
+
+    /** What we would charge with them, before tax; once signed, what was signed. Null while nothing has been agreed. */
+    public function fee(): ?float
+    {
+        $terms = $this->terms();
+
+        return $this->honorarios ?? (isset($terms['precio'], $terms['comision']) ? round($terms['precio'] * $terms['comision'] / 100, 2) : null);
+    }
+
     /** There is an appointment still to come, besides that one. */
     public function hasAppointmentAhead(?int $besides = null): bool
     {

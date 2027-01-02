@@ -1252,6 +1252,8 @@ Desde entonces:
 * Lo que se mueve en un sitio se mueve en el otro al momento. Si un aviso se pierde, el panel lo recupera en unos cinco minutos.
 * Si alguien pone allí una fase que no toca, como **Cita concertada** sin cita o ganada sin firma, la tarjeta vuelve a su sitio y te avisa.
 * Solo llegan los contactos con permiso. Una baja se cierra también allí.
+* El **valor** de la tarjeta son nuestros honorarios sin IVA, no el precio del inmueble: un piso de 180.000 € al 1 % vale 1.800 €. Lo pone el
+  panel en cuanto hay condiciones propuestas o acordadas, y lo corrige si cambian. No hace falta escribirlo ni crear otra tarjeta a mano.
 
 ### Estadísticas
 

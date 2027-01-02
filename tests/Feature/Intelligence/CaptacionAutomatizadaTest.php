@@ -1060,8 +1060,9 @@ it('goes from the first message to the signed mandate without anybody moving it'
     $ghl->opportunities[$on->ghl_opportunity_id]['customFields'][] = ['id' => 'opLlamada', 'value' => __('captacion.resultados.acepta')];
     Engine::tick();
     $card = fn (): array => array_column($ghl->opportunities[$on->ghl_opportunity_id]['customFields'], 'value', 'id');
-    expect($on->refresh()->estado)->toBe('encargo')->and($card())->not->toHaveKey('opLlamada')->and($card()['opPreparar'])->toContain('action=encargo');
-    expect(Mandates::prepare($on, ['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000], $this->sales->id))->toBe('pendiente_datos')->and($card()['opEncargo'])->toBe(__('captacion.encargo.estados.pendiente_datos'));
+    expect($on->refresh()->estado)->toBe('encargo')->and($card())->not->toHaveKey('opLlamada')->and($card()['opPreparar'])->toContain('action=encargo')->and($ghl->opportunities[$on->ghl_opportunity_id])->not->toHaveKey('monetaryValue');
+    expect(Mandates::prepare($on, ['servicio_id' => $service->id, 'comision' => 1, 'meses' => 6, 'precio' => 95000], $this->sales->id))->toBe('pendiente_datos')->and($card()['opEncargo'])->toBe(__('captacion.encargo.estados.pendiente_datos'))
+        ->and($ghl->opportunities[$on->ghl_opportunity_id]['monetaryValue'])->toEqual(950);   // our 1 %, not the price of the home
     expect(OwnerIntakes::submit(OwnerIntake::query()->findOrFail($on->intake_id), CAPTURE_OWNER))->toBe(['ok' => true, 'errors' => []])->and($on->refresh()->encargo_estado)->toBe('pendiente_firma')->and($card()['opEncargo'])->toBe(__('captacion.encargo.estados.pendiente_firma'));
     captureSigns($on->firma);
     expect($on->refresh()->only(['estado', 'motivo']))->toBe(['estado' => 'captado', 'motivo' => 'encargo_firmado'])->and($ghl->opportunities[$on->ghl_opportunity_id])->toMatchArray(['pipelineStageId' => 'f-captado', 'status' => 'won'])
@@ -2148,7 +2149,7 @@ it('sends the draft of the contract to whoever asks for a proposal, and follows 
     $page()->mountAction('encargo')->assertSet('mountedActions.0.data.comision', 4)->assertSet('mountedActions.0.data.meses', 5);   // what was sent is what is prepared
     Engine::tick();
     $card = array_column($ghl->opportunities[$on->ghl_opportunity_id]['customFields'], 'value', 'id');
-    expect($card['opPropuesta'])->toStartWith('WhatsApp ')->and($card)->not->toHaveKeys(['opLlamada', 'opModalidad', 'opComision', 'opMeses', 'opPrecio'])->and(json_encode($ghl->contact))->not->toContain('95');
+    expect($ghl->opportunities[$on->ghl_opportunity_id]['monetaryValue'])->toEqual(3800)->and($card['opPropuesta'])->toStartWith('WhatsApp ')->and($card)->not->toHaveKeys(['opLlamada', 'opModalidad', 'opComision', 'opMeses', 'opPrecio'])->and(json_encode($ghl->contact))->not->toContain('95');
     Carbon::setTestNow(Carbon::parse('2027-01-15 13:00', 'Europe/Madrid')->utc());
     Line::query()->update(['status_at' => now()]);
     Engine::tick();
@@ -2160,6 +2161,7 @@ it('still opens the proposals sent as a PDF before, until the owner gets a draft
     ($this->real)();
     $on = ($this->allowed)();
     $on->forceFill(['propuesta' => ['servicio' => 'Servicio ficticio', 'alcance' => null, 'comision' => 4.0, 'meses' => 5, 'precio' => 95000.0, 'exclusiva' => true, 'penalizacion' => 1, 'clave' => 'ficticia', 'estado' => 'enviada', 'en' => now()->toIso8601String()]])->save();
+    expect($on->fee())->toBe(3800.0);
     config(['app.staff_only' => true]);   // as the panel is in production
     $link = Proposals::link($on);
     expect($this->get($link)->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent())->toStartWith('%PDF');

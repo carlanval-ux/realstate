@@ -908,6 +908,8 @@ takvimin kimliğiyle kaydedin; Google hesabını bağlamasını isteyin.
 * Bir yerde taşınan ötekinde de hemen taşınır. Bir bildirim kaybolursa panel onu yaklaşık beş dakikada telafi eder.
 * Biri orada uygun olmayan bir aşama seçerse, örneğin verilmemiş bir randevu veya imzasız bir kazanç, kart yerine döner ve size haber verilir.
 * Oraya yalnızca izni olan kişiler gider. Listeden çıkan orada da kapatılır.
+* Kartın **değeri** mülkün fiyatı değil, KDV hariç hizmet bedelimizdir: %1 ile 180.000 €'luk bir dairenin değeri 1.800 €'dur. Koşullar önerilir
+  veya kararlaştırılır kararlaştırılmaz panel bunu yazar, değişirse düzeltir. Elle yazmaya veya ayrı bir kart açmaya gerek yoktur.
 
 ### İstatistikler
 
